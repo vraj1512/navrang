@@ -1,472 +1,881 @@
-# Stock module redesign and implementation plan
+# Stock module plan in simple language
 
-**Date:** 2026-07-21  
-**Status:** Product decision pending, implementation not started  
-**Scope:** Responsive web stock workspace for admin and staff, connected to the existing FastAPI, MongoDB, TH240R print bridge, and UTouch2 RFID app
+**Date:** 21 July 2026
+**People in the examples:**
 
-## Design read
+- `VRJA` is the admin and shop owner.
+- `VIVEK` is a staff user.
 
-Reading this as: a responsive jewellery inventory operations product for the owner and floor staff, with a trust-first modern-luxe language, leaning on the existing Navrang Tailwind, shadcn, and Radix component system.
+This plan explains what the new Stock module will do on computers, tablets, phones, the TH240R printer, and the UTouch2 RFID gun.
 
-- Design variance: 4/10. Structured and calm, with selective asymmetry in overview layouts.
-- Motion intensity: 3/10. Tactile feedback and state transitions only.
-- Visual density: 7/10 on desktop, 5/10 on phones. Desktop supports fast comparison; mobile prioritizes one action at a time.
-- Redesign mode: targeted overhaul of the stock module. Preserve backend behavior, existing route compatibility, brand tokens, and RFID safety rules.
+## The simple goal
 
-## Existing foundation to preserve
+Imagine one real item:
 
-### Frontend
+- Tag number: `#14027`
+- Item: `22K Necklace Set`
+- Gross weight: `18.420 g`
+- Less weight: `0.620 g`
+- Net weight: `17.800 g`
+- HUID: `AB12CD`
+- Location: `Showroom, shelf A-15`
 
-- React 19 with React Router.
-- Tailwind 3.4.
-- Existing shadcn-style components backed by Radix primitives.
-- Existing authentication, module access, app layout, sidebar, mobile bottom navigation, Sonner notifications, and responsive utilities.
-- Existing stock routes:
-  - `/stock`
-  - `/stock/new`
-  - `/stock/:tagNumber/edit`
-- Existing pages:
-  - `frontend/src/pages/StockList.js`
-  - `frontend/src/pages/StockEntry.js`
-  - `frontend/src/pages/HUIDManager.js`
+The system must safely take this item through these steps:
 
-### Backend
+1. VRJA or VIVEK enters the item.
+2. The system creates tag number `#14027` only once.
+3. The TH240R prints the physical label and writes the Navrang RFID EPC.
+4. VIVEK attaches that exact label to that exact necklace.
+5. The UTouch2 gun reads both EPC and TID.
+6. The server confirms that the tag belongs to `#14027`.
+7. The item becomes ready for stock counting and billing.
+8. Later, the UTouch2 gun can find it during a whole-shop tally.
 
-- FastAPI and MongoDB.
-- Stock create, recover by idempotency key, list, search, summary, detail, update, soft delete, and status endpoints.
-- TH240R TSPL generation and durable print queue lifecycle.
-- RFID scan proof and exact EPC/TID verification.
-- Persistent append-only RFID tally sessions and reports.
-- Audit logging on stock, printing, verification, and tally mutations.
-- Existing `inventory_read` and `inventory_write` permissions.
-- More granular stock permission constants already declared:
-  - `stock_read`
-  - `stock_write`
-  - `stock_audit`
-  - `stock_import`
-  - `stock_print`
-  - `stock_delete`
+The system must not silently skip a step, create a duplicate, or connect the wrong label to the wrong jewellery item.
 
-### Brand system
+## What is already working
 
-- Background: `#F7F4EF`
-- Surface: `#FFFFFF`
-- Sunken surface: `#F1ECE3`
-- Ink: `#1F1612`
-- Gold accent: `#B58A3A`
-- Wine action color: `#5C0E1B`
-- Paid/success: `#1F6A3F`
-- Owed/destructive: `#8A1414`
-- Space Grotesk or Inter Tight for headings.
-- JetBrains Mono with tabular figures for tag numbers, HUID, EPC/TID, weights, rates, and monetary values.
+We are not starting from zero.
 
-## Product model
+The backend already knows how to:
 
-The UI must keep two lifecycles visually separate.
+- Create a stock item.
+- Generate the next tag number.
+- Prevent duplicate stock creation when a response is lost.
+- Search and list stock.
+- Edit stock.
+- Soft-delete eligible unsold stock.
+- Change stock status and location.
+- Create TH240R print jobs.
+- Track queued, printing, printed, failed, and uncertain print jobs.
+- Generate the TH240R TSPL label data.
+- Verify the exact EPC and TID scanned by UTouch2.
+- Save RFID tally sessions.
+- Report present, missing, unexpected, duplicate, and invalid tags.
+- Write audit records showing who changed what.
 
-### Jewellery lifecycle
+The UTouch2 Android app already reads fresh blank tags correctly and can read the TID during inventory.
 
-`pending_hallmark -> sent_for_hallmarking -> in_stock -> reserved | on_approval | sold | damaged | melted`
+The frontend currently has only a basic stock list and one long stock form. We will turn these into a complete Stock workspace.
 
-`returned` is a transitional state.
+## The two separate journeys
 
-### Physical RFID tag lifecycle
+Every jewellery item has two different journeys. The screen must never mix them.
 
-`product_added -> print_queued -> printing -> tag_printed -> attached_tallied`
+### Journey 1: What is happening to the jewellery?
 
-Failure branches:
+Example with tag `#14027`:
 
-- `print_failed`
-- `print_unknown`
-- reasoned reprint
-- RFID mismatch
-- TID mismatch
+1. `Pending hallmark`
+2. `Sent for hallmarking`
+3. `In stock`
+4. It may become `Reserved` or `On approval`
+5. It may become `Sold`, `Damaged`, or `Melted`
 
-The jewellery status must never imply that RFID attachment is complete. The RFID workflow must never change jewellery status automatically.
+The billing system owns the real sale. VIVEK must not manually mark an item as sold from the Stock screen.
 
-## Recommended role model
+### Journey 2: What is happening to the physical RFID label?
 
-Pending owner confirmation.
+Example with tag `#14027`:
 
-### Admin
+1. Product added
+2. Print queued
+3. Printer writing the label
+4. Label printed
+5. Label attached and verified
 
-- View all stock, commercial fields, costs, history, and audit records.
-- Create and edit all stock fields.
-- Change any valid status or location.
-- Queue print and approve reasoned reprints.
-- Delete eligible unsold stock.
-- Import and export stock.
-- Run, complete, and review tallies.
-- Resolve print failures and data corrections.
-- Manage staff permissions.
+Possible problems:
 
-### Staff
+- Printer failed.
+- Printer result is uncertain.
+- The wrong label was scanned.
+- More than one label was near the gun.
+- EPC is wrong.
+- TID is missing or different.
 
-- View stock required for daily operations.
-- Create stock and correct it before sale.
-- Queue first print and view print status.
-- Search by tag, HUID, name, category, shelf, and supplier batch.
-- Update operational status and location through allowed transitions.
-- Run RFID attachment, verification, and tally workflows.
+An item may be `In stock` but still have an unfinished RFID label. The screen must show both facts separately.
+
+## Who can do what
+
+This is the recommended starting rule. VRJA must confirm it before coding permissions.
+
+### VRJA, admin
+
+VRJA can:
+
+- See every stock field.
+- See buying cost, making information, charges, valuation, and audit history.
+- Create and edit stock.
+- Change allowed status and location.
+- Print and reprint RFID labels.
+- Approve a dangerous reprint when the first printer result is uncertain.
+- Delete an eligible unsold item.
+- Import many stock items.
+- Export stock and audit reports.
+- Review and close tally differences.
+- Correct protected data when there is a genuine mistake.
+- Decide what VIVEK may access.
+
+Example:
+
+The printer says it does not know whether `#14027` printed. VRJA first looks at the printer and checks whether a label came out. If a new label is genuinely needed, VRJA gives a reason such as `Label jammed inside printer` and starts the reprint.
+
+### VIVEK, staff
+
+Recommended permissions for VIVEK:
+
+- Search and view stock needed for daily shop work.
+- Create a new item.
+- Correct normal fields before the label is finally attached.
+- Queue the first RFID print.
+- See whether the printer finished.
+- Attach the printed label and verify it using UTouch2.
+- Move an item between safe locations, such as Showroom to Vault.
+- Use safe working statuses, such as Reserved or On approval.
+- Start or continue a stock tally.
+- Submit UTouch2 scan batches.
+- See the tally result needed to find missing items.
+
+Recommended restrictions for VIVEK:
+
 - Cannot delete stock.
-- Cannot bulk import.
-- Cannot alter protected commercial fields after RFID verification or sale.
-- Cannot force a reprint without an admin-approved reason.
-- Cannot view margin, sensitive valuation, or full audit data unless explicitly granted.
+- Cannot bulk import stock.
+- Cannot manually mark stock as Sold or Melted.
+- Cannot change protected commercial data after RFID verification or sale.
+- Cannot directly edit RFID EPC or TID.
+- Cannot force a reprint after an uncertain printer result without admin approval.
+- Cannot see sensitive buying cost or margin unless VRJA grants it.
 
-## Information architecture
+Example:
 
-Existing route compatibility is retained.
+VIVEK accidentally enters `18.240 g` instead of `18.420 g` before the label is attached. VIVEK can correct it. If the item is already verified or sold, the system asks VRJA to make the protected correction and records the reason.
 
-### Shared admin and staff routes
+## The new Stock workspace
 
-- `/stock`: stock workspace with summary, saved views, filters, and responsive item results.
-- `/stock/new`: create stock.
-- `/stock/:tagNumber`: stock item detail.
-- `/stock/:tagNumber/edit`: edit stock, retained for existing links.
-- `/stock/print-queue`: print queue and exception recovery.
-- `/stock/tallies`: tally sessions and reports.
+### Screen 1: Stock home and list
 
-### Admin routes
+URL: `/stock`
 
-- `/stock/import`: validated bulk import and dry-run review.
-- `/stock/audit`: stock changes, print events, RFID events, and corrections.
-- `/stock/settings`: categories, shelves, workflow policy, and printer defaults if these settings are approved for this module.
+This is where VRJA and VIVEK search and understand stock.
 
-### Route compatibility
+At the top, show useful numbers:
 
-- Existing links to `/stock` remain valid.
-- Existing edit links remain valid.
-- Add `/stock/:tagNumber` without removing `/stock/:tagNumber/edit`.
-- Avoid changing primary navigation labels until the owner approves the final IA.
+- Ready for sale
+- Needs hallmark work
+- Needs RFID printing
+- Needs label attachment
+- Printer problems
+- Current tally differences
 
-## Screen inventory
+Example:
 
-### 1. Stock workspace
+VRJA sees:
 
-Desktop:
+- `1,846 ready for sale`
+- `17 need label attachment`
+- `2 print problems`
+- `4 missing in today's tally`
 
-- Page title, global stock search, Add stock action.
-- Compact operational metrics:
-  - Ready for sale
-  - Tag work pending
-  - Print exceptions
-  - Active tally variance
-- Saved views:
-  - Ready
-  - Needs hallmark
-  - Needs printing
-  - Needs attachment
-  - Print problem
-  - Reserved or approval
-  - Damaged
-- Filter rail or popover for status, location, category, purity, supplier, shelf, hallmark, tag workflow, and date.
-- Sort by tag number, newest, gross weight, net weight, location, or workflow urgency.
-- Responsive data table with row selection and role-safe bulk actions.
+The numbers must come from the real server. We will not invent fake dashboard numbers.
 
-Mobile:
+Useful ready-made views:
 
-- Search first.
-- Filter drawer.
-- Saved-view chips.
-- Stock results as stacked rows, not a horizontally scrolling table.
-- Sticky Add stock action for users with write permission.
-- Each row exposes one primary action based on current workflow.
+- Ready for sale
+- Needs hallmark
+- Needs printing
+- Needs attachment
+- Print problem
+- Reserved
+- On approval
+- Damaged
 
-### 2. Create stock
+Search examples:
 
-Desktop:
+- `14027`
+- `AB12CD`
+- `Necklace`
+- `A-15`
+- Supplier batch number
 
-- One-page grouped form with sticky summary and actions.
-- Sections:
-  - Item identity
-  - Weights
-  - Making and charges
-  - Addons
-  - Hallmark and HUID
-  - Location and supplier
-  - Images and notes
-- Live net-weight calculation.
-- Clear field-level validation.
-- Save draft only if a backend draft contract is added; otherwise do not imply draft persistence.
-- Primary action: Create and queue tag.
-- Secondary action: Create without print only when policy allows it.
+Filters:
 
-Mobile:
+- Jewellery status
+- RFID label stage
+- Location
+- Shelf
+- Category
+- Purity
+- Supplier
+- Hallmark state
+- Date added
 
-- Progressive grouped sections with a visible completion summary.
-- Large numeric inputs suitable for scale-side entry.
-- Sticky bottom action area above the safe area.
-- Preserve entered values after a retryable network error.
-- Idempotency key survives request uncertainty.
+Desktop behavior:
 
-### 3. Stock item detail
+- Use a clear data table.
+- Let VRJA compare several items quickly.
+- Keep important numbers in a mono font so weights and tag numbers line up.
+- Show only actions the logged-in user is allowed to use.
 
-- Hero identity: image, tag number, item name, status, location, weight, HUID.
-- Primary next action derived from state, such as Print tag, Attach tag, Fix print issue, Move item, or View invoice.
-- Tabs or sections:
-  - Overview
-  - Weights and charges
-  - Images
-  - RFID and print
-  - History
-- RFID section shows EPC, TID, print job, printed time, verified time, and safe recovery actions.
-- Sold or invoiced items become read-only except for explicitly allowed corrections.
-- Staff sees only fields allowed by permission policy.
+Phone behavior:
 
-### 4. Edit stock
+- Do not squeeze the desktop table sideways.
+- Show each item as a readable stacked row.
+- Put the most important next action on the row.
+- Example: if printing is done, VIVEK sees `Attach tag` as the main action.
 
-- Same field system as create.
-- Show a before/after change summary for sensitive edits.
-- Lock RFID fields from direct editing.
-- Lock sold/invoiced fields according to backend policy.
-- Require a reason for sensitive corrections if audit policy demands it.
+### Screen 2: Add stock
 
-### 5. Print queue
+URL: `/stock/new`
 
-- Current printer and bridge status.
-- Queued, printing, printed, failed, and unknown jobs.
-- Link each job to the stock item.
-- Clear recovery copy for `print_unknown`.
-- Reasoned reprint flow with physical-inspection confirmation.
-- No duplicate active job action.
-- Admin can resolve exceptions; staff can retry only within approved policy.
+The form will be divided into simple groups:
 
-### 6. RFID attachment handoff
+1. Item name and category
+2. Weight
+3. Making and charges
+4. Stones and other addons
+5. HUID and hallmark
+6. Location and supplier
+7. Images and notes
 
-The web app does not pretend to read the UTouch2 radio directly.
+Example:
 
-- Web shows the expected tag and print-confirmed state.
-- UTouch2 performs physical EPC/TID scan and verification.
-- Web polls or refreshes the stock record and shows completion.
-- Optional deep link or QR handoff can be added only if Android route support is implemented and tested.
-- Manual EPC/TID entry remains a guarded diagnostics fallback, not the primary production UI.
+VIVEK enters:
 
-### 7. Tally workspace
+- Item name: `22K Necklace Set`
+- Category: `Necklace Set`
+- Purity: `22K`
+- Touch: `916`
+- Gross: `18.420`
+- Less: `0.620`
+- Packaging: `0.000`
+- Melting ghat: `0.000`
 
-- Active tally summary by location.
-- Start or resume tally.
-- Expected, counted, missing, unexpected, duplicate, and invalid counts.
-- Completed report with searchable discrepancy rows.
-- Web provides review and reporting.
-- UTouch2 remains the primary physical scan interface.
-- Admin can close and resolve discrepancies; staff can scan and submit batches.
+The screen calculates:
 
-### 8. Import and audit
+`18.420 - 0.620 - 0.000 - 0.000 = 17.800 g net`
+
+The main button says `Create and print tag`.
+
+When VIVEK taps it:
+
+1. The button locks so a double tap cannot create two items.
+2. The server creates `#14027` using an idempotency key.
+3. The system queues the TH240R job.
+4. The screen moves to the item detail.
+5. It shows the real printer state.
+
+If the internet response is lost, the system checks the saved operation ID. It must find the same `#14027`, not create `#14028` by mistake.
+
+Phone form rules:
+
+- Large inputs that are easy to use beside the weighing scale.
+- Numeric keyboard for weights and charges.
+- Labels stay above fields.
+- Errors appear below the exact field.
+- The action button stays visible above the phone safe area.
+- Entered information remains on screen after a retryable network problem.
+
+### Screen 3: Stock item detail
+
+New URL: `/stock/:tagNumber`
+
+Example: `/stock/14027`
+
+The top area shows:
+
+- Product image
+- `#14027`
+- `22K Necklace Set`
+- `17.800 g net`
+- HUID `AB12CD`
+- Showroom, shelf A-15
+- Jewellery status
+- RFID label status
+
+The main action changes according to the real situation:
+
+- `Print tag`
+- `Waiting for printer`
+- `Attach tag`
+- `Fix print problem`
+- `Move item`
+- `View invoice`
+
+Detail sections:
+
+- Overview
+- Weights and charges
+- Images
+- RFID and printer
+- History
+
+The RFID section shows:
+
+- Expected EPC
+- Saved TID
+- Print job number
+- When it printed
+- When VIVEK attached it
+- Whether a reprint happened
+- Any mismatch or failure
+
+VIVEK sees only permitted fields. VRJA sees the full commercial and audit detail.
+
+### Screen 4: Edit stock
+
+Existing URL stays: `/stock/:tagNumber/edit`
+
+We keep this URL so old links do not break.
+
+Safe editing example:
+
+- VIVEK may change shelf `A-15` to `A-16`.
+- VIVEK may correct a spelling mistake before verification.
+- VIVEK cannot type a different EPC or TID.
+- VIVEK cannot change a sold necklace back to In stock.
+- VRJA can make a protected correction with a recorded reason.
+
+Before a sensitive save, VRJA sees a simple change summary:
+
+- Old gross weight: `18.420 g`
+- New gross weight: `18.520 g`
+- Reason: `Scale entry corrected from supplier slip`
+
+### Screen 5: Printer queue
+
+URL: `/stock/print-queue`
+
+Show:
+
+- TH240R connection state
+- Queued jobs
+- Job currently printing
+- Successful jobs
+- Failed jobs
+- Jobs where the result is unknown
+
+Normal example:
+
+1. `#14027` is queued.
+2. Print Bridge claims it.
+3. TH240R prints and writes EPC.
+4. Print Bridge reports success.
+5. Stock item changes to `Tag printed`.
+
+Failure example:
+
+The printer reports `RFID encoding failed`. The product record remains safe. The screen shows a clear retry action.
+
+Unknown example:
+
+The computer loses connection after sending the print command. The system does not immediately print another label. It tells VRJA to physically inspect the printer. A reprint needs a reason.
+
+### Screen 6: Attach and verify RFID
+
+The UTouch2 gun remains the main production scanner.
+
+Example:
+
+1. VIVEK sees that `#14027` has printed.
+2. VIVEK attaches the label to the necklace.
+3. VIVEK keeps other RFID labels away.
+4. VIVEK opens `Attach and verify` on UTouch2.
+5. VIVEK enters `14027` or its HUID.
+6. The gun reads EPC and TID.
+7. The server checks the exact expected EPC and the chip TID.
+8. The server marks it `Attached and tallied`.
+9. The web page refreshes and shows the completed state.
+
+Important:
+
+- A fresh blank tag has a factory EPC and TID.
+- That does not mean it belongs to `#14027`.
+- The TH240R must first write the Navrang EPC.
+- The server accepts RFID only after exact scan proof.
+
+The current web form that manually types EPC and TID will become a protected diagnostics fallback. It will not be the normal shop workflow.
+
+### Screen 7: Stock tally
+
+URL: `/stock/tallies`
+
+Example:
+
+VIVEK starts a Showroom tally.
+
+The server freezes a list of all eligible Showroom RFID stock at that moment. Suppose it expects `1,846` items.
+
+VIVEK walks around with UTouch2 and saves scan batches.
+
+The screen shows:
+
+- Expected: `1,846`
+- Counted: `1,842`
+- Missing: `4`
+- Unexpected: `1`
+- Duplicate scans: `0`
+- Invalid tags: `0`
+
+VIVEK can continue the scan later without losing saved batches.
+
+VRJA reviews the final four missing items:
+
+- `#14027` expected at Showroom A-15
+- `#14611` expected at Vault V-03
+- and so on
+
+The screen helps VRJA decide whether an item moved, was sold incorrectly, has a damaged tag, or is genuinely missing.
+
+### Screen 8: Import stock
+
+URL: `/stock/import`
 
 Admin only.
 
-- Upload, map fields, validate, dry run, error review, and commit.
-- Do not partially import an invalid batch unless the product policy explicitly permits it.
-- Audit timeline filters by user, tag, event type, date, print job, and tally.
-- Export audit results through an existing or approved export mechanism.
+Example:
 
-## Component architecture
+VRJA uploads a sheet containing 300 old items.
 
-Create a stock feature area instead of expanding the current page files indefinitely.
+Before saving anything, the system shows:
+
+- 287 valid rows
+- 8 missing weights
+- 3 duplicate HUID values
+- 2 unknown categories
+
+VRJA corrects the errors and runs validation again.
+
+The system does not quietly import a broken half of the file unless VRJA explicitly approves a partial-import policy.
+
+### Screen 9: Audit history
+
+URL: `/stock/audit`
+
+Admin only by default.
+
+Example history for `#14027`:
+
+- 10:14 - VIVEK created the item.
+- 10:15 - VIVEK queued the first print.
+- 10:16 - Print Bridge reported printed.
+- 10:20 - VIVEK verified EPC and TID using UTouch2.
+- 16:42 - VIVEK moved it from Showroom to Vault.
+- 17:10 - VRJA corrected shelf from V-03 to V-04 with a reason.
+
+VRJA can filter history by:
+
+- User
+- Tag number
+- Event type
+- Date
+- Printer job
+- Tally session
+
+## Web design rules
+
+The module uses the existing Navrang design system.
+
+- Warm cream background: `#F7F4EF`
+- White cards
+- Gold highlight: `#B58A3A`
+- Wine primary action: `#5C0E1B`
+- Warm dark text: `#1F1612`
+- Green only for real success
+- Red only for real danger or loss
+- No blue/purple AI gradients
+- No glass effects
+- No emoji icons in the product UI
+- Use the existing shadcn and Radix components
+- Do not add Fluent, Carbon, or another second component system
+
+Numbers such as `#14027`, `17.800 g`, HUID, EPC, TID, and money use JetBrains Mono with tabular figures.
+
+Desktop:
+
+- Fast searching and comparison.
+- Maximum content width around 1,400 px.
+- Clear table or split detail layouts.
+
+Phone:
+
+- One main task at a time.
+- At least 44 px touch targets.
+- Bottom navigation stays usable.
+- No sideways stock table.
+- Safe-area support.
+- Works with the keyboard open.
+
+Motion:
+
+- Small button press feedback.
+- Smooth drawer and status changes.
+- No decorative animation that slows shop work.
+- Respect reduced-motion settings.
+
+## What happens when things go wrong
+
+### Internet fails while creating stock
+
+VIVEK taps Create. The server creates `#14027`, but the phone never receives the answer.
+
+Correct behavior:
+
+- The screen keeps the same operation ID.
+- Retry asks the server what happened.
+- The server returns `#14027`.
+- The system does not create a duplicate.
+
+### Printer fails
+
+Correct behavior:
+
+- Product stays saved.
+- Print job shows Failed.
+- VIVEK or VRJA sees the printer message.
+- A safe retry is offered.
+
+### Printer result is unknown
+
+Correct behavior:
+
+- Do not print again automatically.
+- Ask for physical printer inspection.
+- Require an approved reason for reprint.
+
+### Wrong tag is scanned
+
+VIVEK loads `#14027` but scans the label for `#14028`.
+
+Correct behavior:
+
+- Server rejects it.
+- No RFID data is saved.
+- Screen says that the scanned label does not match the selected product.
+
+### Two tags are near the gun
+
+Correct behavior:
+
+- Verification stops.
+- VIVEK is asked to move other tags away and scan again.
+
+### Staff has no permission
+
+Example:
+
+VIVEK opens the Import page.
+
+Correct behavior:
+
+- The button should normally be hidden.
+- If VIVEK opens the URL manually, the frontend blocks it.
+- The backend also returns `403 Forbidden`.
+- Security never depends only on hiding a button.
+
+## Frontend code plan
+
+Instead of keeping all logic inside two large page files, create a Stock feature folder.
 
 ```text
 frontend/src/features/stock/
-  api/
-    stockApi.js
-    stockQueries.js
-  components/
-    StockModuleShell.jsx
-    StockMetrics.jsx
-    StockFilters.jsx
-    StockSavedViews.jsx
-    StockTable.jsx
-    StockMobileList.jsx
-    StockRowActions.jsx
-    StockStatusBadge.jsx
-    TagWorkflowBadge.jsx
-    StockForm.jsx
-    WeightFields.jsx
-    ChargeFields.jsx
-    AddonEditor.jsx
-    HallmarkFields.jsx
-    LocationFields.jsx
-    StockHero.jsx
-    StockHistory.jsx
-    PrintQueuePanel.jsx
-    RfidWorkflowPanel.jsx
-    TallySummary.jsx
-    PermissionGate.jsx
-  hooks/
-    useStockList.js
-    useStockItem.js
-    useStockPermissions.js
-    usePrintQueue.js
-    useTally.js
-  model/
-    stockConstants.js
-    stockSchemas.js
-    stockViewState.js
-  pages/
-    StockWorkspacePage.jsx
-    StockCreatePage.jsx
-    StockDetailPage.jsx
-    StockEditPage.jsx
-    StockPrintQueuePage.jsx
-    StockTalliesPage.jsx
-    StockImportPage.jsx
-    StockAuditPage.jsx
+  api/          server calls
+  components/   reusable stock screen pieces
+  hooks/        loading, search, printer and tally behavior
+  model/        statuses, validation and screen rules
+  pages/        complete Stock pages
 ```
 
-Do not introduce a second global UI library. Reuse the current Tailwind, shadcn, and Radix foundation.
+Important reusable pieces:
 
-## Frontend data behavior
+- Stock search and filters
+- Desktop stock table
+- Mobile stock list
+- Jewellery status badge
+- RFID workflow badge
+- Shared create/edit form
+- Weight calculator
+- Charge and addon editor
+- Item detail header
+- Printer panel
+- RFID panel
+- Tally summary
+- Permission checks
 
-- Use a single API adapter for stock contracts.
-- Preserve server responses as the source of truth.
-- Debounce search and cancel stale requests.
-- Keep filters in the URL so desktop links are shareable and browser back works.
-- Retain form input after retryable failures.
-- Continue to use durable idempotency keys for create.
-- Poll only active print jobs, and stop polling at a terminal state.
-- Avoid optimistic updates for RFID, delete, print completion, and tally completion.
-- Allow optimistic location or status changes only if rollback is explicit and backend transitions are validated.
-- Provide shaped loading skeletons, useful empty states, inline form errors, permission-denied states, offline states, and recoverable print states.
+The old URLs continue working while the new pages are rolled out.
 
-## Backend work
+## Backend work in simple language
 
-Reuse existing endpoints first. Add only contracts that remove real frontend duplication or close safety gaps.
+The frontend will reuse existing APIs first. We add a new API only when the existing backend cannot safely provide the screen data.
 
-### Permission hardening
+### Permission upgrade
 
-- Activate the declared stock permissions or document why inventory permissions remain canonical.
-- Recommended mapping:
-  - Read stock: `stock_read`
-  - Create/update stock: `stock_write`
-  - Print and reprint: `stock_print`
-  - Delete: `stock_delete`
-  - Import: `stock_import`
-  - Full history and audit: `stock_audit`
-- Admin retains fallback access.
-- Apply field-level and transition-level policy on the backend, not only in React.
-- Separate print-bridge authentication from ordinary staff permissions if the bridge currently uses a user token.
+The backend already has names for these smaller permissions:
 
-### Candidate API additions
+- `stock_read`
+- `stock_write`
+- `stock_print`
+- `stock_delete`
+- `stock_import`
+- `stock_audit`
 
-- `GET /stock/dashboard`
-  - Combined operational metrics and exception counts.
-- `GET /stock/filter-options`
-  - Real categories, subcategories, suppliers, locations, and shelves.
-- `GET /stock/{tag_number}/history`
-  - Stock audit events, print jobs, RFID verification, and tally appearances.
-- `GET /stock/print-jobs`
-  - Paginated operator-facing print queue.
-- `POST /stock/bulk/status`
-- `POST /stock/bulk/location`
-- `POST /stock/import/validate`
-- `POST /stock/import/commit`
-- `GET /stock/export`
+Example:
 
-These are candidates. Each is added only after confirming no existing endpoint or report already satisfies it.
+- VIVEK receives `stock_read`, `stock_write`, and `stock_print`.
+- VIVEK does not receive `stock_delete`, `stock_import`, or `stock_audit`.
+- VRJA can use all stock permissions because VRJA is admin.
 
-### Backend policy gaps to close
+The frontend and backend must use the same rule.
 
-- Validate allowed status transitions.
-- Prevent direct movement to `sold` when billing owns the sale transition.
-- Restrict `melted`, delete, force reprint, and protected financial corrections.
-- Decide when verified RFID stock becomes immutable.
-- Remove the duplicate `addons` field declaration in `StockItemUpdate`.
-- Define consistent deleted-item filtering for every stats and location query.
-- Add pagination and operator-safe filtering to print jobs and audit history.
-- Add request/response models for new bulk and dashboard contracts.
-- Ensure indexes support tag workflow, status, location, category, HUID, RFID EPC/TID, print jobs, and tally queries.
+### Likely new API calls
 
-## OpenDesign deliverables
+These will be added only if the audit confirms they are missing.
 
-Create one dedicated OpenDesign project for this module after the role decision is confirmed.
+#### Stock dashboard
 
-Required frames and states:
+`GET /api/stock/dashboard`
 
-- Stock workspace desktop, tablet, and phone.
-- Admin stock item detail desktop and phone.
-- Staff stock item detail phone.
-- Create stock desktop and phone.
-- Print queue normal, failed, and unknown states.
-- Tally dashboard and discrepancy report.
-- Import validation screen.
-- Loading, empty, error, permission denied, offline, and destructive-confirmation states.
+Returns real counts such as ready items, label work, print failures, and tally exceptions.
 
-OpenDesign output must use the existing `DESIGN.md` tokens and real stock data shapes. It must not invent metrics that lack backend support.
+#### Filter choices
 
-## Delivery phases
+`GET /api/stock/filter-options`
 
-### Phase 0: Contract and permission lock
+Returns real categories, shelves, suppliers, locations, and purities instead of hard-coding them in the browser.
 
-- Confirm staff capabilities.
-- Confirm which commercial fields staff may see.
-- Confirm whether staff can force reprint or only request admin approval.
-- Freeze route and API compatibility requirements.
+#### Item history
 
-### Phase 1: OpenDesign and UI system
+`GET /api/stock/14027/history`
 
-- Generate the responsive screen family.
-- Review desktop and phone flows.
-- Extract reusable stock tokens and component specifications.
-- Approve one design direction before implementation.
+Returns stock edits, print jobs, RFID verification, and tally appearances for `#14027`.
 
-### Phase 2: Backend safety and read APIs
+#### Print queue list
 
-- Permission dependencies.
-- Transition validation.
-- Dashboard, filter options, history, and print-job reads as required.
-- Backend tests.
+`GET /api/stock/print-jobs`
 
-### Phase 3: Stock workspace and detail
+Lets VRJA and VIVEK see real printer jobs.
 
-- Responsive list, saved views, filters, item detail, and permission-aware actions.
-- Preserve existing routes.
-- Frontend tests and accessibility checks.
+#### Safe bulk work
 
-### Phase 4: Create and edit
+- `POST /api/stock/bulk/status`
+- `POST /api/stock/bulk/location`
 
-- Shared form architecture.
-- Full schema coverage, including piece count, making type/rate, wastage, addons, images, supplier references, and notes.
-- Idempotent create and print queue handoff.
+Only allowed actions and allowed users are accepted.
 
-### Phase 5: Print, RFID, and tally operations
+#### Import
 
-- Print queue UI.
-- Web-to-UTouch2 handoff.
-- Tally review and discrepancy reporting.
-- Recovery states for failed and unknown printing.
+- `POST /api/stock/import/validate`
+- `POST /api/stock/import/commit`
 
-### Phase 6: Admin import, audit, and bulk actions
+Validation happens before database changes.
 
-- Validated import.
-- Audit history.
-- Role-safe bulk operations.
-- Export where approved.
+#### Export
 
-### Phase 7: Verification and rollout
+`GET /api/stock/export`
 
-- Responsive checks at 375, 390, 428, 768, 1024, 1280, and 1440 widths.
-- Keyboard and screen-reader checks.
-- WCAG AA contrast.
-- Role and module-permission matrix tests.
-- Backend contract and security tests.
-- E2E tests for create, print, attach, verify, tally, sell, and exception recovery.
-- One real item through the complete TH240R and UTouch2 workflow.
-- Ship behind a rollback-safe route or feature flag until accepted.
+Admin-only unless VRJA grants a smaller export permission later.
 
-## Acceptance criteria
+### Backend safety rules
 
-- Admin and staff see only authorized data and actions.
-- Existing stock URLs and API consumers continue working.
-- A new stock record cannot duplicate because of a lost response or repeated tap.
-- A print job cannot be duplicated accidentally.
-- `print_unknown` always requires physical inspection and a reason before reprint.
-- RFID cannot be saved without exact EPC proof and required TID.
-- Product and tag lifecycles remain independent and understandable.
-- Mobile forms remain usable with the keyboard open and safe-area padding.
-- Desktop stock comparison is fast without forcing mobile horizontal scrolling.
-- Every view has loading, empty, error, permission, and recovery states.
-- One real product completes create, print, attach, verify, tally, and sale readiness successfully.
+- VIVEK cannot set Sold from the Stock screen.
+- Only billing can mark a genuine sale.
+- Melted requires admin permission and a safe confirmation flow.
+- Delete requires `stock_delete`.
+- Import requires `stock_import`.
+- Force reprint requires the correct permission and a reason.
+- EPC and TID can only change through verified RFID APIs.
+- Sensitive changes are written to audit history.
+- Sold or invoiced items cannot be deleted.
+- Every stats query must ignore deleted stock consistently.
+- Add indexes so stock search, RFID lookup, printing, and tally stay fast.
+- Remove the duplicate `addons` declaration currently present in the stock update model.
 
-## Current blocker
+## Work order
 
-OpenDesign MCP is registered and the desktop app is running, but calls currently return `Transport closed`. The design generation step starts after the role decision and after the MCP transport reconnects.
+### Part 1: Answer the owner questions
+
+VRJA confirms what VIVEK may do and see.
+
+### Part 2: OpenDesign screens
+
+Create the complete responsive design in OpenDesign using the real Navrang colors and real examples such as `#14027`.
+
+Design these states:
+
+- Desktop stock list
+- Phone stock list
+- Admin item detail
+- Staff item detail
+- Desktop create form
+- Phone create form
+- Printer queue
+- Printer failed
+- Printer unknown
+- Tally progress
+- Tally discrepancy report
+- Import validation
+- Loading
+- Empty
+- Offline
+- Error
+- Permission denied
+- Delete confirmation
+
+### Part 3: Backend safety
+
+- Activate granular stock permissions.
+- Add missing read APIs.
+- Add safe status-transition rules.
+- Add history and print-queue reads.
+- Add tests before wiring dangerous actions.
+
+### Part 4: Stock home and item detail
+
+- Build responsive list.
+- Build search, filters, and ready-made views.
+- Build role-aware detail screen.
+- Keep old links working.
+
+### Part 5: Add and edit stock
+
+- Build one shared form.
+- Cover every backend stock field.
+- Keep idempotent creation.
+- Connect create to print queue.
+
+### Part 6: Printer, RFID and tally
+
+- Build printer queue UI.
+- Connect web status to UTouch2 workflow.
+- Build tally review and discrepancy pages.
+- Test failure recovery.
+
+### Part 7: Admin tools
+
+- Import
+- Audit
+- Bulk location and status work
+- Export
+
+### Part 8: Test with one real item
+
+Use a real jewellery item and complete:
+
+1. VIVEK enters the item.
+2. Server creates one tag number.
+3. TH240R prints and encodes.
+4. VIVEK attaches the label.
+5. UTouch2 reads EPC and TID.
+6. Server verifies it.
+7. UTouch2 finds it in a tally.
+8. Web shows the correct history.
+9. POS can use the item when eligible.
+
+Only after this passes should bulk stock entry begin.
+
+## Testing checklist
+
+### VRJA tests
+
+- Can see all allowed fields.
+- Can import and export.
+- Can delete only eligible items.
+- Can resolve print exceptions.
+- Can see audit history.
+- Can review tally differences.
+
+### VIVEK tests
+
+- Can see only permitted pages and fields.
+- Can create without creating duplicates.
+- Can print the first tag.
+- Can attach and verify using UTouch2.
+- Can update only safe fields.
+- Cannot delete or import.
+- Cannot manually mark an item Sold.
+- Cannot directly change EPC or TID.
+
+### Screen-size tests
+
+- 375 px phone
+- 390 px phone
+- 428 px phone
+- 768 px tablet
+- 1,024 px small desktop
+- 1,280 px desktop
+- 1,440 px large desktop
+
+### Safety tests
+
+- Double tap Create
+- Lost create response
+- Printer failure
+- Unknown printer result
+- Wrong EPC
+- Missing TID
+- Different TID after reprint
+- Two nearby tags
+- Staff opening an admin URL
+- Sold item edit
+- Sold item delete
+- Interrupted tally
+- Duplicate tally scan
+- Deleted item appearing in stats
+
+## Definition of finished
+
+The module is finished when:
+
+- VRJA and VIVEK see the correct pages and fields.
+- Stock creation cannot duplicate because of retries or double taps.
+- Printing cannot accidentally create duplicate labels.
+- Unknown print results require physical inspection.
+- RFID cannot save without exact EPC and required TID proof.
+- Staff cannot bypass admin rules by typing an API URL.
+- Product status and RFID status remain separate and clear.
+- All screens work on phone, tablet, and desktop.
+- Loading, empty, offline, error, and permission states are designed and built.
+- One real jewellery item passes the complete print, attach, verify, tally, and POS-readiness journey.
+
+## Questions for VRJA in simple language
+
+Please answer these before permissions and OpenDesign screens are locked.
+
+### Question 1: Can VIVEK create new stock?
+
+Example: A new necklace arrives while VRJA is busy. Should VIVEK be able to weigh it, enter it, create `#14027`, and send its first tag to the printer?
+
+Recommended answer: Yes. VIVEK can create and print the first tag, while VRJA keeps dangerous correction and deletion powers.
+
+### Question 2: What money information may VIVEK see?
+
+Example: Should VIVEK see supplier cost, making rate, wastage, full valuation, and profit margin, or only the information needed to enter and sell the item?
+
+Recommended answer: VIVEK sees operational charges needed for entry and POS, but only VRJA sees buying cost, valuation, and margin reports.
+
+### Question 3: Can VIVEK change weight after RFID verification?
+
+Example: `#14027` is already attached and verified. VIVEK notices gross weight should be `18.520 g`, not `18.420 g`. Should VIVEK change it directly, or should VRJA approve and record the reason?
+
+Recommended answer: VRJA approval is required after RFID verification or sale readiness.
+
+### Question 4: Who can reprint when the printer result is uncertain?
+
+Example: The system sent `#14027` to TH240R but lost the printer response. A label may already exist. Can VIVEK inspect and reprint with a reason, or must VRJA approve it?
+
+Recommended answer: VRJA approves uncertain reprints. VIVEK may retry a clear printer failure that definitely produced no label.
+
+### Question 5: Can VIVEK delete an unsold mistake?
+
+Example: VIVEK creates the wrong item and notices before printing. Should VIVEK delete it, or send it to VRJA for deletion?
+
+Recommended answer: VRJA performs all stock deletion. VIVEK can mark the entry as needing admin correction.
+
+### Question 6: Who finishes a tally with missing items?
+
+Example: VIVEK counts `1,842` of `1,846` expected items. Should VIVEK be allowed to close the tally with four missing items, or should VRJA review and close it?
+
+Recommended answer: VIVEK can scan and save batches. VRJA reviews and closes a tally that has differences.
+
+## OpenDesign connection note
+
+The OpenDesign desktop app is running, but its MCP calls currently return `Transport closed`. After VRJA answers the questions, reconnect the OpenDesign helper and generate the full desktop and mobile screen family from this plan.
