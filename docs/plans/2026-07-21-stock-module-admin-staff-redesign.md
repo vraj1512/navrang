@@ -47,11 +47,27 @@ VIVEK finds and rescans only `14027`. The other 21 stay completed.
 - Close a stock count with missing items.
 - See the full change history.
 
-## Boxes, display and vault
+## Name trays and boxes by scanning
 
-VIVEK will not move every item between Showroom and Vault in the software.
+After all labels are attached, VIVEK can use UTouch2 to name where items are kept.
 
-Stock is displayed in trays during the day and all stock goes to the vault at night. The system only remembers the normal stock box or tray number if VRJA wants this.
+Example:
+
+1. VIVEK puts the first group of ladies rings in one display tray.
+2. On UTouch2, he taps **Name tray or box**.
+3. He enters `Display Tray 1`.
+4. He scans the tray.
+5. The gun finds 23 rings and shows the list.
+6. VIVEK confirms it.
+7. All 23 items now show location `Display Tray 1`.
+
+The same works for `Ladies Ring Box 1`, `Chain Box 2` or any other named box.
+
+If an item is later scanned into another box, its current box name changes. The system remembers the old change in history.
+
+VIVEK can search tag `14027` and immediately see which tray or box contains it. Items without a tray or box appear under **Location not assigned**.
+
+We will not record the normal daily movement from display to vault and back. The saved name tells staff which physical tray or stock box the item belongs to.
 
 ## Main screens
 
@@ -59,10 +75,11 @@ Stock is displayed in trays during the day and all stock goes to the vault at ni
 2. Batch review and missing-photo check
 3. Bulk tag printing
 4. Bulk UTouch2 scanning
-5. Stock search and item details
-6. Tag-number POS lookup
-7. Stock counting
-8. VRJA-only corrections, deletion, import and history
+5. Name tray or box by bulk scan
+6. Stock search and item details
+7. Tag-number POS lookup
+8. Stock counting
+9. VRJA-only corrections, deletion, import and history
 
 All screens work on phone and computer using the existing Navrang design.
 
@@ -73,6 +90,8 @@ All screens work on phone and computer using the existing Navrang design.
 - Uncertain printing waits for VRJA approval.
 - Bulk scan accepts only tags belonging to the selected batch.
 - A wrong-batch tag is rejected and saved nowhere.
+- Tray or box naming changes only the scanned items after VIVEK confirms the list.
+- One item has only one current tray or box name.
 - EPC and TID cannot be edited manually.
 - VIVEK cannot finish an item without both photos.
 - VIVEK cannot bypass VRJA-only controls.
@@ -82,12 +101,12 @@ All screens work on phone and computer using the existing Navrang design.
 1. Design these screens in OpenDesign.
 2. Build batch entry with supplier, wastage and photos.
 3. Build ordered bulk printing and safe bulk scanning.
-4. Connect tag-number search to POS.
-5. Add VRJA-only controls.
-6. Test one real mixed batch before bulk stock entry.
+4. Build bulk tray and box naming on UTouch2.
+5. Connect tag-number search to POS.
+6. Add VRJA-only controls.
+7. Test one real mixed batch before bulk stock entry.
 
-## Three answers needed
+## Two answers needed
 
 1. Is supplier wastage always a percentage, such as `8.5%`?
-2. Should every item save a permanent box or tray number, such as `Ring Box R-03`?
-3. Before bulk scanning, will VIVEK attach every label to its exact jewellery item and then scan all attached items together?
+2. Before bulk verification, will VIVEK attach every label to its exact jewellery item and then scan all attached items together?
