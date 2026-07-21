@@ -1,7 +1,7 @@
 """
 Stock Item Model for KARAT ERP
 Individual jewellery pieces with barcode tracking and full weight/pricing details.
-Design based on STOCK_BARCODE_DESIGN.md - February 2026
+Tracks individual jewellery pieces, tag numbers, printing and RFID identity.
 """
 
 from pydantic import BaseModel, Field
