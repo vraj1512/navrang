@@ -6,7 +6,7 @@ Example supplier lot: 10 rings, 10 chains and 2 tops.
 
 1. VIVEK starts one batch and chooses the supplier.
 2. He adds all 22 jewellery items.
-3. He enters the wastage received from the supplier.
+3. He chooses the supplier touch and enters wastage.
 4. For every item, he adds one jewellery photo and one supplier-tag photo.
 5. Both photos are compulsory for VIVEK and optional for VRJA.
 6. The system gives every item its own tag number.
@@ -25,6 +25,17 @@ Example scan result:
 - Wrong: 0
 
 VIVEK finds and rescans only `14027`. The other 21 stay completed.
+
+## Supplier touch and wastage
+
+- Reuse the existing Jewellery Entry rules.
+- Supplier purity `92` means approximately `22K / 916`.
+- Supplier purity `84` means approximately `20K / 833`.
+- After VIVEK chooses the supplier and purity, the supplier's saved wastage fills automatically.
+- Wastage can be `4`, `4.5` or another supplier value. VIVEK can correct it for one item when needed.
+- Fine payable uses the same calculation as Jewellery Entry: net weight multiplied by purity plus wastage, then ghat is added.
+
+Example: `10 g` net at purity `92` with wastage `4` gives `9.600 g` fine payable before ghat.
 
 ## VIVEK can
 
@@ -106,7 +117,6 @@ All screens work on phone and computer using the existing Navrang design.
 6. Add VRJA-only controls.
 7. Test one real mixed batch before bulk stock entry.
 
-## Two answers needed
+## One answer needed
 
-1. Is supplier wastage always a percentage, such as `8.5%`?
-2. Before bulk verification, will VIVEK attach every label to its exact jewellery item and then scan all attached items together?
+Before bulk verification, will VIVEK attach every label to its exact jewellery item and then scan all attached items together?
