@@ -47,9 +47,6 @@ class SeuicUhfScanner private constructor(
         require(config.tidLengthBytes in 2..MAX_TID_LENGTH_BYTES) {
             "SEUIC TID byte length must be between 2 and $MAX_TID_LENGTH_BYTES"
         }
-        require(config.tidLengthBytes % 2 == 0) {
-            "SEUIC TID byte length must be an even number (the SDK length argument is in 2-byte words)"
-        }
         require(config.inventoryTimeoutMs in 1..MAX_INVENTORY_TIMEOUT_MS) {
             "SEUIC inventory timeout must be between 1 and $MAX_INVENTORY_TIMEOUT_MS ms"
         }
@@ -381,14 +378,23 @@ class SeuicUhfScanner private constructor(
         )
         val detailedRead = readTagDetailed(radio, tag)
         val read = detailedRead.read
-        TidDiagnosticResult(
-            success = true,
-            epc = read.epc,
-            tid = read.tid,
-            byteLength = read.tid.length / 2,
-            message = "Isolated-tag TID read succeeded using a " +
-                "${detailedRead.passwordBufferBytes}-byte zero access-password buffer",
-        )
+        if (read.tid.isBlank()) {
+            TidDiagnosticResult(
+                success = false,
+                epc = read.epc,
+                message = "EPC inventory succeeded, but the tag did not return its factory TID. " +
+                    (detailedRead.tidReadFailure ?: "Keep one tag in the antenna field and retry."),
+            )
+        } else {
+            TidDiagnosticResult(
+                success = true,
+                epc = read.epc,
+                tid = read.tid,
+                byteLength = read.tid.length / 2,
+                message = "Isolated-tag TID read succeeded using a " +
+                    "${detailedRead.passwordBufferBytes}-byte zero access-password buffer",
+            )
+        }
     } catch (error: Throwable) {
         TidDiagnosticResult(
             success = false,
@@ -482,40 +488,44 @@ class SeuicUhfScanner private constructor(
         } catch (error: IllegalArgumentException) {
             throw ScannerException.InvalidTag(error.message ?: "SEUIC returned an invalid inventory ID")
         }
-        val tidLengthWords = configuredTidLengthBytes / 2
-        val tidHex: String = try {
+        val tidRead = try {
             val outcome = SeuicTidReader.read(configuredTidLengthBytes) { password, output ->
                 val sdkBuffer = ByteArray(maxOf(output.size, SDK_MIN_BUFFER_BYTES))
                 val ok = radio.readTagData(
                     parsed.selectorBytes,
                     password,
                     TID_MEMORY_BANK,
-                    TID_START_OFFSET_WORDS,
-                    tidLengthWords,
+                    TID_START_OFFSET_BYTES,
+                    configuredTidLengthBytes,
                     sdkBuffer,
                 )
                 if (ok) sdkBuffer.copyInto(output, endIndex = output.size)
                 ok
             }
-            SeuicEpcParser.normalizeTid(outcome.tidBytes.toHex(), configuredTidLengthBytes)
+            TidReadAttempt(
+                tid = SeuicEpcParser.normalizeTid(outcome.tidBytes.toHex(), configuredTidLengthBytes),
+                passwordBufferBytes = outcome.passwordBufferBytes,
+            )
         } catch (error: ScannerException.TidReadFailed) {
-            // TID is optional. Some chip batches have TID permalocked; the scan still succeeds
-            // with EPC-only. TID will be populated once hardware with accessible TID arrives.
+            // Inventory is allowed to complete so diagnostics can report the actual label state,
+            // but attach verification and tally remain TID-gated by their ERP contracts.
+            val detail = error.message ?: "TID read failed"
             Log.w(
                 TAG,
                 "TID read skipped (selector=${parsed.selectorBytes.toHex()} " +
-                    "bank=$TID_MEMORY_BANK address=$TID_START_OFFSET_WORDS words " +
-                    "length=$tidLengthWords words): ${error.message}",
+                    "bank=$TID_MEMORY_BANK address=$TID_START_OFFSET_BYTES bytes " +
+                    "length=$configuredTidLengthBytes bytes): $detail",
             )
-            ""
+            TidReadAttempt(tid = "", tidReadFailure = detail)
         }
         return DetailedTagRead(
             read = RfidTagRead(
                 epc = parsed.epcHex,
-                tid = tidHex,
+                tid = tidRead.tid,
                 rssi = vendorTag.rssi,
             ),
-            passwordBufferBytes = 0,
+            passwordBufferBytes = tidRead.passwordBufferBytes,
+            tidReadFailure = tidRead.tidReadFailure,
         )
     }
 
@@ -575,7 +585,14 @@ class SeuicUhfScanner private constructor(
 
     private data class DetailedTagRead(
         val read: RfidTagRead,
-        val passwordBufferBytes: Int,
+        val passwordBufferBytes: Int? = null,
+        val tidReadFailure: String? = null,
+    )
+
+    private data class TidReadAttempt(
+        val tid: String,
+        val passwordBufferBytes: Int? = null,
+        val tidReadFailure: String? = null,
     )
 
     private data class SeuicConfig(
@@ -588,9 +605,9 @@ class SeuicUhfScanner private constructor(
     companion object {
         const val TAG = "SeuicUhfScanner"
         const val TID_MEMORY_BANK = 2
-        // EPC Gen2 READ command uses word (2-byte) addressing. This offset is 0 words = 0 bytes.
-        const val TID_START_OFFSET_WORDS = 0
-        // Bytes of TID to read (must be even; converted to words when calling the SDK).
+        // SEUIC readTagData documents both offset and length in bytes.
+        const val TID_START_OFFSET_BYTES = 0
+        // Bytes of TID to read.
         const val DEFAULT_TID_LENGTH_BYTES = 12
         // Vendor demo (InventoryFragment.MAX_LEN) always allocates 64 bytes for readTagData output.
         // The SDK returns false immediately if the buffer is smaller than this floor.
