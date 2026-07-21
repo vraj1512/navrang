@@ -2,11 +2,12 @@ package com.navrang.rfidscanner.ui.location
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.navrang.rfidscanner.data.LocationPreviewResult
 import com.navrang.rfidscanner.databinding.ActivityNameLocationBinding
-import com.navrang.rfidscanner.scanner.RfidTagRead
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
@@ -21,8 +22,7 @@ import kotlinx.coroutines.withContext
 
 class NameLocationActivity : AppCompatActivity() {
     private lateinit var binding: ActivityNameLocationBinding
-    private var pendingReads: List<RfidTagRead> = emptyList()
-    private var pendingLocationName: String? = null
+    private var pendingPreview: LocationPreviewResult? = null
     private var scannerOwnerToken = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,8 +32,9 @@ class NameLocationActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this) { returnHome() }
         binding.backButton.setOnClickListener { returnHome() }
         binding.scanButton.setOnClickListener {
-            if (pendingReads.isEmpty()) scanLocation() else savePendingReads()
+            if (pendingPreview == null) scanLocation() else savePendingPreview()
         }
+        binding.rescanButton.setOnClickListener { clearPreviewForRescan() }
     }
 
     private fun scanLocation() {
@@ -42,69 +43,118 @@ class NameLocationActivity : AppCompatActivity() {
             binding.status.text = "Enter a name such as Display Tray 1 or Ring Box 4."
             return
         }
-        pendingLocationName = locationName
         binding.locationName.isEnabled = false
         binding.scanButton.busy(true)
         binding.status.text = "Reading every tag in this tray or box…"
         lifecycleScope.launch {
             runCatching {
-                pendingReads = withContext(Dispatchers.IO) {
+                val reads = withContext(Dispatchers.IO) {
                     if (!container.scanner.status().ready) container.scanner.open()
                     container.scanner.scanBatch(5_000)
                 }
-                require(pendingReads.isNotEmpty()) { "No RFID tags were read." }
-                if (pendingReads.isNotEmpty() && pendingReads.any { it.tid.isNotBlank() }) playRfidReadConfirmation()
-            }.onSuccess { savePendingReads() }.onFailure {
-                pendingReads = emptyList()
-                pendingLocationName = null
+                require(reads.isNotEmpty()) { "No RFID tags were read." }
+                if (reads.any { it.tid.isNotBlank() }) playRfidReadConfirmation()
+                container.stockOperationsRepository.previewLocation(locationName, reads)
+            }.onSuccess(::renderPreview).onFailure {
+                pendingPreview = null
                 binding.locationName.isEnabled = true
                 binding.status.text = "Nothing was changed in ERP."
-                binding.scanButton.busy(false)
                 showError(it)
             }
+            binding.scanButton.busy(false)
+            pendingPreview?.let { binding.scanButton.isEnabled = it.items.isNotEmpty() }
         }
     }
 
-    private fun savePendingReads() {
-        if (pendingReads.isEmpty()) return
-        val locationName = pendingLocationName ?: return
+    private fun renderPreview(preview: LocationPreviewResult) {
+        pendingPreview = preview
+        binding.assignedLabel.text = "READY TO SAVE"
+        binding.assignedCount.text = preview.items.size.toString()
+        binding.rejectedCount.text = preview.rejectedDetails.size.toString()
+        binding.status.text = if (preview.items.isEmpty()) {
+            "No verified products are ready. Nothing has been changed in ERP."
+        } else {
+            "Review ${preview.items.size} product(s) for ${preview.locationName}. Nothing is saved until you confirm."
+        }
+        binding.details.text = buildString {
+            if (preview.items.isNotEmpty()) {
+                append("READY TO SAVE\n")
+                preview.items.forEach { append("#${it.tagNumber} · ${it.itemName}\n") }
+            }
+            if (preview.rejectedDetails.isNotEmpty()) {
+                if (isNotEmpty()) append("\n")
+                append("NOT READY / RESCAN\n")
+                preview.rejectedDetails.forEach { append("$it\n") }
+            }
+        }.trim()
+        binding.scanButton.text = if (preview.items.isEmpty()) {
+            "No products ready"
+        } else {
+            "Confirm ${preview.items.size} product(s)"
+        }
+        binding.scanButton.isEnabled = preview.items.isNotEmpty()
+        binding.rescanButton.visibility = View.VISIBLE
+    }
+
+    private fun savePendingPreview() {
+        val preview = pendingPreview ?: return
+        if (preview.reads.isEmpty()) return
         binding.scanButton.busy(true)
-        binding.scanButton.text = "Saving ${pendingReads.size} tag(s)…"
+        binding.rescanButton.isEnabled = false
+        binding.scanButton.text = "Saving ${preview.reads.size} tag(s)…"
         lifecycleScope.launch {
-            runCatching { container.stockOperationsRepository.assignLocation(locationName, pendingReads) }
+            runCatching {
+                container.stockOperationsRepository.assignLocation(preview.locationName, preview.reads)
+            }
                 .onSuccess { result ->
-                    pendingReads = emptyList()
-                    pendingLocationName = null
+                    pendingPreview = null
                     binding.locationName.isEnabled = true
+                    binding.assignedLabel.text = "ASSIGNED"
                     binding.assignedCount.text = result.assigned.size.toString()
-                    binding.rejectedCount.text = result.rejected.size.toString()
+                    binding.rejectedCount.text = (
+                        result.rejected.size + preview.rejectedDetails.size
+                    ).toString()
                     binding.status.text = "${result.assigned.size} product(s) are now saved in ${result.locationName}."
-                    binding.details.text = if (result.rejected.isEmpty()) {
-                        result.assigned.joinToString("\n") { "#${it.tagNumber} · ${it.itemName}" }
-                    } else {
-                        buildString {
+                    binding.details.text = buildString {
+                        if (result.assigned.isNotEmpty()) {
                             append("ASSIGNED\n")
                             result.assigned.forEach { append("#${it.tagNumber} · ${it.itemName}\n") }
-                            append("\nREJECTED\n")
-                            result.rejected.forEach { append("${it.tagNumber?.let { tag -> "#$tag" } ?: it.epc} · ${it.detail}\n") }
-                        }.trim()
-                    }
+                        }
+                        val rejectedLines = buildList {
+                            addAll(preview.rejectedDetails)
+                            addAll(result.rejected.map {
+                                "${it.tagNumber?.let { tag -> "#$tag" } ?: it.epc} · ${it.detail}"
+                            })
+                        }
+                        if (rejectedLines.isNotEmpty()) {
+                            if (isNotEmpty()) append("\n")
+                            append("NOT ASSIGNED / RESCAN\n")
+                            rejectedLines.forEach { append("$it\n") }
+                        }
+                    }.trim()
                     binding.scanButton.text = "Scan another tray or box"
+                    binding.rescanButton.visibility = View.GONE
                 }.onFailure {
-                    if (it is IllegalArgumentException) {
-                        pendingReads = emptyList()
-                        pendingLocationName = null
-                        binding.locationName.isEnabled = true
-                        binding.status.text = "Nothing was saved. Scan this tray or box again."
-                        binding.scanButton.text = "Scan and name all products"
-                    } else {
-                        binding.status.text = "Save failed. The same ${pendingReads.size} reads are kept for a safe retry."
-                        binding.scanButton.text = "Retry same ${pendingReads.size} tag(s)"
-                    }
+                    binding.status.text = "Save failed. Review is kept; retry or scan again."
+                    binding.scanButton.text = "Retry ${preview.reads.size} product(s)"
                     showError(it)
                 }
             binding.scanButton.busy(false)
+            binding.rescanButton.isEnabled = true
         }
+    }
+
+    private fun clearPreviewForRescan() {
+        pendingPreview = null
+        binding.locationName.isEnabled = true
+        binding.assignedLabel.text = "READY TO SAVE"
+        binding.assignedCount.text = "0"
+        binding.rejectedCount.text = "0"
+        binding.status.text = "Nothing was saved. Keep only this tray or box nearby, then scan again."
+        binding.details.text = "Scanned products will appear here before anything is saved."
+        binding.scanButton.text = "Scan and review products"
+        binding.scanButton.isEnabled = true
+        binding.rescanButton.visibility = View.GONE
     }
 
     override fun onStart() {
@@ -126,7 +176,7 @@ class NameLocationActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
         if (event.isSeuicTriggerPress() && binding.scanButton.isEnabled) {
-            if (pendingReads.isEmpty()) scanLocation() else savePendingReads()
+            if (pendingPreview == null) scanLocation() else savePendingPreview()
             return true
         }
         return super.dispatchKeyEvent(event)

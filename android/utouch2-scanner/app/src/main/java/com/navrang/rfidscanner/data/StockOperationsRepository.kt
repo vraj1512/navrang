@@ -14,6 +14,13 @@ data class BatchVerificationResult(
     val wrongDetails: List<String>,
 )
 
+data class LocationPreviewResult(
+    val locationName: String,
+    val items: List<StockItemDto>,
+    val reads: List<RfidTagRead>,
+    val rejectedDetails: List<String>,
+)
+
 class StockOperationsRepository(private val api: NavrangApi) {
     suspend fun loadBatch(rawBatchId: String): List<StockItemDto> {
         val batchId = rawBatchId.trim()
@@ -34,15 +41,28 @@ class StockOperationsRepository(private val api: NavrangApi) {
     ): BatchVerificationResult {
         val expected = expectedTagNumbers.distinct()
         require(expected.isNotEmpty()) { "This batch has no printed tags waiting for verification." }
-        val normalizedReads = normalizeReads(rawReads)
+        val normalizedReads = normalizeReads(rawReads, distinctByEpc = false)
         require(normalizedReads.isNotEmpty()) { "No RFID tags were read." }
 
-        val completeReads = normalizedReads.filter { it.tid.isNotBlank() }
-        require(completeReads.isNotEmpty()) { "The scanner did not read any chip TIDs. Nothing was saved." }
+        val duplicateEpcs = normalizedReads.groupingBy { it.epc }.eachCount()
+            .filterValues { it > 1 }
+            .keys
+        val uniqueReads = normalizedReads
+            .filterNot { it.epc in duplicateEpcs }
+            .distinctBy { it.epc }
+        val completeReads = uniqueReads.filter { isValidTid(it.tid) }
+        val localWrongDetails = buildList {
+            duplicateEpcs.forEach { add("Duplicate EPC on more than one chip: $it") }
+            uniqueReads.filterNot { isValidTid(it.tid) }
+                .forEach { add("TID was not read: ${it.epc}") }
+        }
+        if (completeReads.isEmpty()) {
+            return BatchVerificationResult(emptyList(), expected, localWrongDetails)
+        }
         val tidByEpc = completeReads.associate { it.epc to it.tid }
         val scan = api.scanRfid(
             com.navrang.rfidscanner.network.RfidScanRequest(
-                epcs = normalizedReads.map { it.epc },
+                epcs = completeReads.map { it.epc },
                 expectedTagNumbers = expected,
                 tidByEpc = tidByEpc,
             ),
@@ -51,7 +71,7 @@ class StockOperationsRepository(private val api: NavrangApi) {
         val proofItems = scan.present.mapNotNull { item ->
             val token = scan.verificationTokens[item.tagNumber.toString()] ?: return@mapNotNull null
             val epc = item.rfidEpc?.let(::normalizeHex)
-                ?: normalizedReads.firstOrNull { read ->
+                ?: completeReads.firstOrNull { read ->
                     runCatching { com.navrang.rfidscanner.domain.EpcCodec.forTag(item.tagNumber) == read.epc }.getOrDefault(false)
                 }?.epc
                 ?: return@mapNotNull null
@@ -62,30 +82,86 @@ class StockOperationsRepository(private val api: NavrangApi) {
         val verified = bulk?.verified.orEmpty()
         val verifiedTags = verified.mapTo(mutableSetOf()) { it.tagNumber }
         val remaining = expected.filterNot(verifiedTags::contains)
-        val duplicateDetails = scan.duplicateEpcs.map { "Duplicate read: $it" }
-        val noTidDetails = normalizedReads.filter { it.tid.isBlank() }.map { "TID was not read: ${it.epc}" }
         val wrongDetails = buildList {
+            addAll(localWrongDetails)
             addAll(scan.unexpected.map { "${it.epc}: ${it.reason}" })
             addAll(scan.invalid.map { "${it.epc}: ${it.reason}" })
-            addAll(duplicateDetails)
-            addAll(noTidDetails)
+            addAll(scan.duplicateEpcs.map { "Duplicate read: $it" })
             addAll(bulk?.failed.orEmpty().map { "#${it.tagNumber}: ${it.detail}" })
         }
         return BatchVerificationResult(verified, remaining, wrongDetails)
+    }
+
+    suspend fun previewLocation(
+        rawLocationName: String,
+        rawReads: List<RfidTagRead>,
+    ): LocationPreviewResult {
+        val locationName = normalizeLocationName(rawLocationName)
+        val normalizedReads = normalizeReads(rawReads, distinctByEpc = false)
+        require(normalizedReads.isNotEmpty()) { "No RFID tags were read." }
+
+        val duplicateEpcs = normalizedReads.groupingBy { it.epc }.eachCount()
+            .filterValues { it > 1 }
+            .keys
+        val rejected = mutableListOf<String>()
+        duplicateEpcs.forEach { rejected += "$it - duplicate EPC was detected on more than one chip" }
+        val completeReads = normalizedReads
+            .filterNot { it.epc in duplicateEpcs }
+            .distinctBy { it.epc }
+            .filter { read ->
+                if (isValidTid(read.tid)) {
+                    true
+                } else {
+                    rejected += "${read.epc} - TID was not read; scan this product again"
+                    false
+                }
+            }
+
+        if (completeReads.isEmpty()) {
+            return LocationPreviewResult(locationName, emptyList(), emptyList(), rejected)
+        }
+
+        val readsByEpc = completeReads.associateBy { it.epc }
+        val scan = api.scanRfid(
+            com.navrang.rfidscanner.network.RfidScanRequest(
+                epcs = completeReads.map { it.epc },
+                expectedTagNumbers = emptyList(),
+                tidByEpc = completeReads.associate { it.epc to it.tid },
+            ),
+        )
+        val items = mutableListOf<StockItemDto>()
+        val assignableReads = mutableListOf<RfidTagRead>()
+        scan.present.forEach { item ->
+            val epc = item.rfidEpc?.let(::normalizeHex)
+            val read = epc?.let(readsByEpc::get)
+            val storedTid = item.rfidTid?.let(::normalizeHex).orEmpty()
+            val businessEligible = item.status !in setOf("sold", "melted") && item.invoiceId == null
+            if (read != null && storedTid.isNotBlank() && storedTid == read.tid && businessEligible) {
+                items += item
+                assignableReads += read
+            } else {
+                rejected += if (!businessEligible) {
+                    "#${item.tagNumber} - sold, melted, or invoiced products cannot be assigned"
+                } else {
+                    "#${item.tagNumber} - RFID identity is not verified for location naming"
+                }
+            }
+        }
+        rejected += scan.unexpected.map { "${it.epc} - ${it.reason}" }
+        rejected += scan.invalid.map { "${it.epc} - ${it.reason}" }
+        rejected += scan.duplicateEpcs.map { "$it - ERP received this EPC more than once" }
+
+        return LocationPreviewResult(locationName, items, assignableReads, rejected.distinct())
     }
 
     suspend fun assignLocation(
         rawLocationName: String,
         rawReads: List<RfidTagRead>,
     ): BulkLocationAssignResponse {
-        val locationName = rawLocationName.trim().replace(Regex("\\s+"), " ")
-        require(locationName.isNotBlank()) { "Enter a tray or box name." }
-        require(locationName.length <= 80) { "Tray or box name must be 80 characters or less." }
+        val locationName = normalizeLocationName(rawLocationName)
         val reads = normalizeReads(rawReads)
         require(reads.isNotEmpty()) { "No RFID tags were read." }
-        require(reads.all { it.tid.isNotBlank() }) {
-            "Every tag must include its chip TID. Scan the tray or box again."
-        }
+        require(reads.all { isValidTid(it.tid) }) { "Only reads with a valid chip TID can be saved." }
         return api.assignLocationBulk(
             BulkLocationAssignRequest(
                 locationName = locationName,
@@ -95,10 +171,26 @@ class StockOperationsRepository(private val api: NavrangApi) {
         )
     }
 
-    private fun normalizeReads(reads: List<RfidTagRead>): List<RfidTagRead> = reads
-        .map { RfidTagRead(normalizeHex(it.epc), normalizeHex(it.tid), it.rssi) }
-        .filter { it.epc.isNotBlank() }
-        .distinctBy { it.epc }
+    private fun normalizeReads(
+        reads: List<RfidTagRead>,
+        distinctByEpc: Boolean = true,
+    ): List<RfidTagRead> {
+        val normalized = reads
+            .map { RfidTagRead(normalizeHex(it.epc), normalizeHex(it.tid), it.rssi) }
+            .filter { it.epc.isNotBlank() }
+        return if (distinctByEpc) normalized.distinctBy { it.epc } else normalized
+    }
+
+    private fun normalizeLocationName(rawLocationName: String): String =
+        rawLocationName.trim().replace(Regex("\\s+"), " ").also {
+            require(it.isNotBlank()) { "Enter a tray or box name." }
+            require(it.length <= 80) { "Tray or box name must be 80 characters or less." }
+        }
+
+    private fun isValidTid(value: String): Boolean =
+        value.isNotBlank() && value.length % 2 == 0 &&
+            value.all { it in '0'..'9' || it in 'A'..'F' } &&
+            value.any { it != '0' }
 
     private fun normalizeHex(value: String): String = value.filterNot(Char::isWhitespace).uppercase()
 }

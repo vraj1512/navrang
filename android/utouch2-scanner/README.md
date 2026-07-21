@@ -23,7 +23,7 @@ Dedicated Android 11 application for the SEUIC UTouch2. It supports single-tag R
      -PSEUIC_APPROVED_REGION=CONFIRMED_VALUE \
      -PSEUIC_VERIFY_POWER=CONFIRMED_LOW_POWER \
      -PSEUIC_TID_BYTE_LENGTH=CONFIRMED_TID_BYTES \
-     -PSEUIC_BATCH_TALLY_ENABLED=false
+     -PSEUIC_BATCH_TALLY_ENABLED=true
    ```
 
 An empty, FCC, or mismatched region fails closed and blocks UHF scanning.
@@ -42,7 +42,7 @@ The committed defaults are intentionally locked:
 
 ```text
 SEUIC_APPROVED_REGION=
-SEUIC_BATCH_TALLY_ENABLED=false
+SEUIC_BATCH_TALLY_ENABLED=true
 ```
 
 Do not produce or install a live-use APK until all of these are recorded:
