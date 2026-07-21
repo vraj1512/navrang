@@ -63,4 +63,27 @@ class SeuicTidReaderTest {
         assertTrue(failure.message.orEmpty().contains("4-byte zero password returned false"))
         assertTrue(failure.message.orEmpty().contains("16-byte zero password returned all-zero TID data"))
     }
+
+    @Test
+    fun inventoryAccumulatorUpgradesBlankObservationToEmbeddedTid() {
+        val accumulator = SeuicInventoryAccumulator<String>()
+
+        accumulator.add("EPC-A", null, "A without TID")
+        accumulator.add("EPC-B", "TID-B", "B with TID")
+        accumulator.add("EPC-A", "TID-A", "A with TID")
+        accumulator.add("EPC-A", null, "A blank again")
+
+        assertEquals(listOf("A with TID", "B with TID"), accumulator.values())
+    }
+
+    @Test
+    fun inventoryAccumulatorPreservesTwoTidsSharingOneEpc() {
+        val accumulator = SeuicInventoryAccumulator<String>()
+
+        accumulator.add("EPC-A", "TID-1", "first chip")
+        accumulator.add("EPC-A", "TID-2", "second chip")
+        accumulator.add("EPC-A", "TID-1", "repeat of first chip")
+
+        assertEquals(listOf("first chip", "second chip"), accumulator.values())
+    }
 }
