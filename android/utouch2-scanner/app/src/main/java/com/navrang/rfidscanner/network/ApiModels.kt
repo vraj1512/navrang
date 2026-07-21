@@ -25,7 +25,11 @@ data class StockItemDto(
     val huid: String? = null, @Json(name = "has_bis_hallmark") val hasBisHallmark: Boolean = false,
     val size: String? = null, val status: String, val location: String, val shelf: String? = null,
     @Json(name = "supplier_id") val supplierId: String? = null,
+    @Json(name = "supplier_name") val supplierName: String? = null,
+    @Json(name = "supplier_purity") val supplierPurity: Double? = null,
     @Json(name = "supplier_batch") val supplierBatch: String? = null,
+    @Json(name = "batch_id") val batchId: String? = null,
+    @Json(name = "storage_location_name") val storageLocationName: String? = null,
     @Json(name = "po_number") val poNumber: String? = null, val notes: String? = null,
     @Json(name = "invoice_id") val invoiceId: String? = null,
     @Json(name = "rfid_epc") val rfidEpc: String? = null,
@@ -100,6 +104,34 @@ data class RfidScanResponse(
     @Json(name = "verification_tokens") val verificationTokens: Map<String, String> = emptyMap(),
 )
 data class RfidVerifyRequest(@Json(name = "rfid_epc") val rfidEpc: String, @Json(name = "rfid_tid") val rfidTid: String, @Json(name = "verification_token") val verificationToken: String, val source: String = "utouch2")
+data class BulkRfidVerifyItem(
+    @Json(name = "tag_number") val tagNumber: Long,
+    @Json(name = "rfid_epc") val rfidEpc: String,
+    @Json(name = "verification_token") val verificationToken: String,
+    @Json(name = "rfid_tid") val rfidTid: String,
+)
+data class BulkRfidVerifyRequest(val items: List<BulkRfidVerifyItem>, val source: String = "utouch2")
+data class BulkRfidFailureDto(@Json(name = "tag_number") val tagNumber: Long, val detail: String)
+data class BulkRfidVerifyResponse(
+    val verified: List<StockItemDto> = emptyList(),
+    val failed: List<BulkRfidFailureDto> = emptyList(),
+)
+
+data class BulkLocationAssignRequest(
+    @Json(name = "location_name") val locationName: String,
+    val epcs: List<String>,
+    @Json(name = "tid_by_epc") val tidByEpc: Map<String, String>,
+)
+data class BulkLocationRejectedDto(
+    val epc: String,
+    @Json(name = "tag_number") val tagNumber: Long? = null,
+    val detail: String,
+)
+data class BulkLocationAssignResponse(
+    @Json(name = "location_name") val locationName: String,
+    val assigned: List<StockItemDto> = emptyList(),
+    val rejected: List<BulkLocationRejectedDto> = emptyList(),
+)
 
 data class CreateTallyRequest(
     val name: String,
