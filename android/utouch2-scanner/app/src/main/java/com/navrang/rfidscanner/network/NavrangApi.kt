@@ -20,6 +20,7 @@ interface NavrangApi {
         @Query("category") category: String? = null,
         @Query("tag_workflow") tagWorkflow: String? = null,
         @Query("search") search: String? = null,
+        @Query("batch_id") batchId: String? = null,
     ): StockListResponse
     @POST("stock") suspend fun createStock(
         @Header("Idempotency-Key") idempotencyKey: String,
@@ -29,6 +30,8 @@ interface NavrangApi {
     @POST("stock/print-queue") suspend fun queuePrint(@Body request: PrintQueueRequest): PrintQueueResponse
     @POST("stock/rfid/scan") suspend fun scanRfid(@Body request: RfidScanRequest): RfidScanResponse
     @PATCH("stock/{tagNumber}/rfid") suspend fun verifyRfid(@Path("tagNumber") tagNumber: Long, @Body request: RfidVerifyRequest): StockItemDto
+    @PATCH("stock/rfid/bulk") suspend fun verifyRfidBulk(@Body request: BulkRfidVerifyRequest): BulkRfidVerifyResponse
+    @PATCH("stock/location/bulk") suspend fun assignLocationBulk(@Body request: BulkLocationAssignRequest): BulkLocationAssignResponse
     @GET("stock-tallies") suspend fun tallies(): TallyListResponse
     @POST("stock-tallies") suspend fun createTally(@Body request: CreateTallyRequest): TallyMutationResponse
     @GET("stock-tallies/{id}") suspend fun tally(@Path("id") id: String): StockTallyDto

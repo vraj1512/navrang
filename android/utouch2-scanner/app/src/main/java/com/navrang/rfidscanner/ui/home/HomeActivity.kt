@@ -12,6 +12,8 @@ import com.navrang.rfidscanner.ui.diagnostics.DiagnosticsActivity
 import com.navrang.rfidscanner.ui.find.FindTagActivity
 import com.navrang.rfidscanner.ui.tally.TallyActivity
 import com.navrang.rfidscanner.ui.verify.VerifyActivity
+import com.navrang.rfidscanner.ui.batch.VerifyBatchActivity
+import com.navrang.rfidscanner.ui.location.NameLocationActivity
 import com.navrang.rfidscanner.scanner.ScannerDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,6 +28,8 @@ class HomeActivity : AppCompatActivity() {
         val user = container.authRepository.currentUser
         binding.userName.text = user?.fullName ?: user?.username ?: "Scanner operator"
         binding.verifyButton.setOnClickListener { startActivity(Intent(this, VerifyActivity::class.java)) }
+        binding.verifyBatchButton.setOnClickListener { startActivity(Intent(this, VerifyBatchActivity::class.java)) }
+        binding.nameLocationButton.setOnClickListener { startActivity(Intent(this, NameLocationActivity::class.java)) }
         binding.tallyButton.setOnClickListener { startActivity(Intent(this, TallyActivity::class.java)) }
         binding.findButton.setOnClickListener { startActivity(Intent(this, FindTagActivity::class.java)) }
         binding.diagnosticsButton.setOnClickListener { startActivity(Intent(this, DiagnosticsActivity::class.java)) }

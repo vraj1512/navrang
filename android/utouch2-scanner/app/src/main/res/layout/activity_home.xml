@@ -96,22 +96,34 @@
                 android:text="01   Attach &amp; verify one tag" />
 
             <Button
+                android:id="@+id/verify_batch_button"
+                style="@style/Button.Secondary"
+                android:layout_height="64dp"
+                android:text="02   Verify printed batch" />
+
+            <Button
+                android:id="@+id/name_location_button"
+                style="@style/Button.Secondary"
+                android:layout_height="64dp"
+                android:text="03   Name tray or box" />
+
+            <Button
                 android:id="@+id/tally_button"
                 style="@style/Button.Secondary"
                 android:layout_height="64dp"
-                android:text="02   Daily whole-shop tally" />
+                android:text="04   Daily whole-shop tally" />
 
             <Button
                 android:id="@+id/find_button"
                 style="@style/Button.Secondary"
                 android:layout_height="64dp"
-                android:text="03   Find my tag" />
+                android:text="05   Find my tag" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
-                android:text="Products are created and tags are printed in ERP. This handheld verifies physical attachment, counts the shop, and locates tagged products."
+                android:text="Products are created and tags are printed in ERP. This handheld verifies one or many attached tags, names trays and boxes, counts the shop, and locates products."
                 android:textColor="@color/muted"
                 android:textSize="14sp"
                 android:lineSpacingExtra="3dp" />
