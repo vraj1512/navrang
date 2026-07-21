@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
@@ -67,5 +68,34 @@ class SeuicDeviceDiagnosticsTest {
             diagnostics.powerDbm?.let { it in 0..30 } == true,
         )
         assertNotNull("SEUIC firmware version should be exposed", diagnostics.firmwareVersion)
+    }
+
+    @Test
+    fun isolatedPhysicalTagReturnsFactoryTid() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val scanner = ScannerFactory.create(context)
+        val ownerToken = scanner.arm()
+        var lastResult: TidDiagnosticResult? = null
+
+        try {
+            scanner.open()
+            for (attempt in 1..10) {
+                lastResult = scanner.diagnostics(testTid = true).tidTest
+                if (lastResult?.success == true) break
+                delay(200)
+            }
+        } finally {
+            scanner.disarm(ownerToken)
+            runCatching { scanner.close(ownerToken) }
+        }
+
+        assertTrue(
+            "Isolated physical tag TID read failed: ${lastResult?.message ?: "no diagnostic result"}",
+            lastResult?.success == true,
+        )
+        assertTrue(
+            "Physical tag TID must contain data",
+            !lastResult?.tid.isNullOrBlank(),
+        )
     }
 }

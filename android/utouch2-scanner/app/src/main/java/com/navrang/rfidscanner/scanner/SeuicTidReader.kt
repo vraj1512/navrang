@@ -10,6 +10,15 @@ internal object SeuicTidReader {
     const val DOCUMENTED_PASSWORD_BYTES = 4
     const val VENDOR_DEMO_PASSWORD_BUFFER_BYTES = 16
 
+    fun parseEmbedded(rawTid: String?, expectedByteLength: Int): String? {
+        if (rawTid.isNullOrBlank() || expectedByteLength <= 0) return null
+        val normalized = rawTid.filterNot(Char::isWhitespace).uppercase()
+        if (normalized.length != expectedByteLength * 2) return null
+        if (!normalized.all { it in '0'..'9' || it in 'A'..'F' }) return null
+        if (normalized.all { it == '0' }) return null
+        return normalized
+    }
+
     fun read(
         expectedByteLength: Int,
         attempt: (zeroPassword: ByteArray, output: ByteArray) -> Boolean,

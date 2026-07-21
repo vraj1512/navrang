@@ -7,6 +7,17 @@ import org.junit.Test
 
 class SeuicTidReaderTest {
     @Test
+    fun acceptsExactNonZeroEmbeddedTid() {
+        assertEquals(
+            "E28069150000502A5858C110",
+            SeuicTidReader.parseEmbedded("e280 69150000502a5858c110", 12),
+        )
+        assertEquals(null, SeuicTidReader.parseEmbedded("", 12))
+        assertEquals(null, SeuicTidReader.parseEmbedded("000000000000000000000000", 12))
+        assertEquals(null, SeuicTidReader.parseEmbedded("E280", 12))
+    }
+
+    @Test
     fun triesDocumentedFourBytePasswordBeforeVendorDemoBuffer() {
         val attemptedSizes = mutableListOf<Int>()
 

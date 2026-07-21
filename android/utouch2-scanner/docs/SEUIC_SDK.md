@@ -28,12 +28,19 @@ configuration, then the configured power must set and read back exactly.
 `EPC.getId()` returns the vendor selector `PC+EPC`. The adapter decodes the EPC
 word count from the 16-bit Gen2 Protocol Control word and verifies that it
 matches the returned bytes before retaining the full selector for a TID read
-from bank `2`, offset `0`, using a four-byte zero access password. EPC length is
-not restricted at this hardware boundary: the supplied Alien Higgs 10 labels
-have a factory 128-bit EPC, while the TH240R print command replaces it with
-Navrang's 96-bit EPC. The ERP verification boundary continues to require that
-exact printed 96-bit value. The supplied label specification declares a 96-bit
-(12-byte), read-only TID.
+from bank `2`. The primary TID path uses the SDK's documented embedded-data
+inventory parameter (`PARAMETER_TAG_EMBEDEDDATA`) for bank `2`, byte offset `0`,
+and 12 bytes. This returns EPC and TID in one RF inventory transaction and avoids
+a second SELECT/READ transaction that times out on the installed R106G firmware.
+The direct `readTagData` call remains a compatibility fallback. Decompilation of
+the installed UHF server confirms that its public offset and length arguments
+are bytes and are converted to Gen2 words internally.
+
+EPC length is not restricted at this hardware boundary: the supplied Alien
+Higgs 10 specification allows a 128-bit EPC, while the TH240R print command
+replaces the factory value with Navrang's 96-bit EPC. The ERP verification
+boundary continues to require that exact printed 96-bit value. The supplied
+label specification declares a 96-bit (12-byte), read-only TID.
 
 `approvedRegion` must come from an explicit regulatory decision. FCC is hard
 rejected. The supplied manuals document FCC and ETSI but do not document an

@@ -36,7 +36,11 @@ class RfidRepository(private val api: NavrangApi) {
         }
         val tid = rawTid.filterNot(Char::isWhitespace).uppercase()
         if (tid.isBlank()) return VerifyOutcome.Rejected("The scanner did not read a TID. RFID was not saved.")
-        if (epc != EpcCodec.forTag(tagNumber)) return VerifyOutcome.Rejected("Scanned EPC does not match tag $tagNumber.")
+        if (epc != EpcCodec.forTag(tagNumber)) {
+            return VerifyOutcome.Rejected(
+                "Scanned EPC does not match tag $tagNumber. It may still contain factory data; print and encode it first.",
+            )
+        }
 
         val scan = api.scanRfid(RfidScanRequest(listOf(epc), listOf(tagNumber), mapOf(epc to tid)))
         val exact = scan.present.singleOrNull()?.tagNumber == tagNumber
