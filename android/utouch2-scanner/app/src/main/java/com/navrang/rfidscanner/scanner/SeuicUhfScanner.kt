@@ -88,11 +88,10 @@ class SeuicUhfScanner private constructor(
             val regionCheck = regionPolicy.check(reportedRegion)
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
 
-            // PARAMETER_HIDE_PC=0 exposes the Protocol Control word in EPC.getId(), producing a
-            // 28-char PC+EPC string. The PC word is required in the readTagData selector so the
-            // R106G module knows the EPC bit-length when building the RF SELECT command. Without
-            // it, the module reads the first 2 EPC bytes as a PC word, misreads the EPC length,
-            // and the TID READ gets no response (rlen: -1).
+            // PARAMETER_HIDE_PC=0 exposes the Protocol Control word in EPC.getId(). Printed
+            // Navrang tags return 4 PC + 24 EPC hex characters; fresh Alien Higgs 10 tags return
+            // 4 PC + 32 factory-EPC characters. The PC word is required in readTagData so the
+            // module knows the selector's actual EPC length when building the RF SELECT command.
             if (!radio.setParameters(UHFService.PARAMETER_HIDE_PC, 0)) {
                 throw ScannerException.Unavailable("SEUIC reader could not expose the EPC protocol-control word")
             }

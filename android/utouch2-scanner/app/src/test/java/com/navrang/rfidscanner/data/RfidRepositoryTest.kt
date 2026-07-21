@@ -32,4 +32,22 @@ class RfidRepositoryTest {
         assertTrue(outcome is VerifyOutcome.Rejected)
         assertEquals(0, server.requestCount)
     }
+
+    @Test fun freshHiggs10FactoryEpcExplainsThatPrintingMustHappenFirst() = runTest {
+        val repository = RfidRepository(ApiClient(server.url("api/").toString()).api)
+
+        val outcome = repository.verify(
+            14001,
+            "00000000000000000000000000000000",
+            "E2801105200074523D189ABC",
+        )
+
+        assertEquals(
+            VerifyOutcome.Rejected(
+                "This label still has its 128-bit factory EPC. Print and encode it first, then scan it again.",
+            ),
+            outcome,
+        )
+        assertEquals(0, server.requestCount)
+    }
 }

@@ -49,8 +49,11 @@ Do not produce or install a live-use APK until all of these are recorded:
 
 1. SRK/SEUIC confirms the exact India region string and legal power range for this device.
 2. The device-reported region exactly matches that approved string. FCC must be rejected.
-3. One isolated tag returns four PC hex characters plus the expected 24-character EPC.
-4. Bank-2 TID length is confirmed for the delivered UCODE U9 tags and is stable across repeated reads.
+3. One isolated fresh Alien Higgs 10 tag returns four PC hex characters plus its
+   32-character factory EPC, and the same tag returns four PC plus the expected
+   24-character Navrang EPC after TH240R printing/encoding.
+4. Bank-2 TID is confirmed as the specified 12 bytes for the delivered Alien
+   Higgs 10 tags and is stable before and after EPC encoding.
 5. Zero-tag and two-tag verification attempts are rejected without changing ERP stock. The two-tag test must include different EPCs and, if test media permits, the same EPC programmed onto two chips with different TIDs.
 6. Five printed test tags pass print, attach, EPC scan, TID read, proof consumption, and ERP save 5/5.
 7. After gates 1-6 pass, build a controlled batch-test APK with `SEUIC_BATCH_TALLY_ENABLED=true`. Confirm that one tally batch reads several tags, deduplicates them, verifies every TID, survives an identical network retry, and displays complete missing/unexpected variance.

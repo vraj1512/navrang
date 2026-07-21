@@ -23,7 +23,17 @@ class RfidRepository(private val api: NavrangApi) {
     }
 
     suspend fun verify(tagNumber: Long, rawEpc: String, rawTid: String): VerifyOutcome {
-        val epc = EpcCodec.normalize(rawEpc)
+        val observedEpc = rawEpc.filterNot(Char::isWhitespace).uppercase()
+        if (observedEpc.length == 32 && observedEpc.all { it in '0'..'9' || it in 'A'..'F' }) {
+            return VerifyOutcome.Rejected(
+                "This label still has its 128-bit factory EPC. Print and encode it first, then scan it again.",
+            )
+        }
+        val epc = runCatching { EpcCodec.normalize(observedEpc) }.getOrElse {
+            return VerifyOutcome.Rejected(
+                "The scanned label does not contain a valid 96-bit Navrang EPC. Print and encode it, then retry.",
+            )
+        }
         val tid = rawTid.filterNot(Char::isWhitespace).uppercase()
         if (tid.isBlank()) return VerifyOutcome.Rejected("The scanner did not read a TID. RFID was not saved.")
         if (epc != EpcCodec.forTag(tagNumber)) return VerifyOutcome.Rejected("Scanned EPC does not match tag $tagNumber.")

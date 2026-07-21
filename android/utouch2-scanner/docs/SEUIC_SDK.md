@@ -25,12 +25,15 @@ or kill API. It serializes service lifecycle and inventory calls. Inventory is
 permitted only when the device-reported region exactly matches the approved
 configuration, then the configured power must set and read back exactly.
 
-`EPC.getId()` returns the vendor selector `PC+EPC`. The adapter decodes the
-EPC word count from the 16-bit Gen2 Protocol Control word, requires exactly six
-words, and only then extracts the 24-character EPC used by Navrang. It retains
-the full selector for a TID read from bank `2`, offset `0`, using an exact
-four-byte zero access password. TID byte length is configurable because it
-depends on the tag IC.
+`EPC.getId()` returns the vendor selector `PC+EPC`. The adapter decodes the EPC
+word count from the 16-bit Gen2 Protocol Control word and verifies that it
+matches the returned bytes before retaining the full selector for a TID read
+from bank `2`, offset `0`, using a four-byte zero access password. EPC length is
+not restricted at this hardware boundary: the supplied Alien Higgs 10 labels
+have a factory 128-bit EPC, while the TH240R print command replaces it with
+Navrang's 96-bit EPC. The ERP verification boundary continues to require that
+exact printed 96-bit value. The supplied label specification declares a 96-bit
+(12-byte), read-only TID.
 
 `approvedRegion` must come from an explicit regulatory decision. FCC is hard
 rejected. The supplied manuals document FCC and ETSI but do not document an
@@ -65,10 +68,13 @@ SRK/SEUIC before binding it. Do not guess a key code or intercept barcode keys.
    configuration change.
 3. Confirm the approved India region with the vendor, configure low power, and
    verify both values read back.
-4. Isolate one test tag and run one bounded inventory window. Confirm the
-   returned value is 4 PC hex characters plus the expected 24 EPC characters.
-5. Confirm the configured TID length with the delivered tag IC and compare the
-   bank-2 TID against the vendor demo or reader diagnostics.
+4. Isolate one test tag and run one bounded inventory window. A fresh supplied
+   Alien Higgs 10 tag should return 4 PC hex characters plus 32 factory EPC hex
+   characters; after TH240R encoding it should return 4 PC plus Navrang's 24 EPC
+   characters.
+5. Confirm the configured 12-byte TID against the vendor demo or reader
+   diagnostics before and after EPC encoding. EPC programming must not change
+   the factory TID.
 6. Submit the bare EPC and TID to the scan endpoint. Save RFID only using the
    returned one-use verification proof after an exact match.
 7. Complete five test tags successfully before scanning real inventory.

@@ -55,7 +55,18 @@ class SeuicEpcParserTest {
     }
 
     @Test
-    fun rejectsPcWordThatDoesNotDeclareSixEpcWords() {
+    fun parsesFreshHiggs10Factory128BitEpcForTidSelection() {
+        val parsed = SeuicEpcParser.parseInventoryId(
+            "4000 00000000000000000000000000000000",
+        )
+
+        assertEquals("400000000000000000000000000000000000", parsed.pcEpcHex)
+        assertEquals("00000000000000000000000000000000", parsed.epcHex)
+        assertEquals(18, parsed.selectorBytes.size)
+    }
+
+    @Test
+    fun rejectsPcWordWhoseDeclaredLengthDoesNotMatchTheInventoryId() {
         assertThrows(IllegalArgumentException::class.java) {
             SeuicEpcParser.parsePcEpc("28000000000000000000000036B1")
         }

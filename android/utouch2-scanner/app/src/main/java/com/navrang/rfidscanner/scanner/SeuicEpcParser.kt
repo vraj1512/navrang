@@ -2,7 +2,7 @@ package com.navrang.rfidscanner.scanner
 
 import java.util.Locale
 
-/** Parsed SEUIC inventory identifier. The TID selector contains EPC bytes without the PC word. */
+/** Parsed SEUIC inventory identifier. The TID selector preserves the OEM's exact PC+EPC bytes. */
 data class SeuicParsedEpc(
     /** Empty when the OEM reports a raw EPC ID without its PC word. */
     val pcEpcHex: String,
@@ -23,26 +23,26 @@ data class SeuicParsedEpc(
     }
 }
 
-/** Converts the SEUIC SDK's PC+EPC value into Navrang's exact 96-bit EPC representation. */
+/** Separates the SEUIC SDK's PC+EPC selector without imposing the ERP's 96-bit EPC contract. */
 object SeuicEpcParser {
     private const val PC_HEX_LENGTH = 4
     private const val NAVRANG_EPC_HEX_LENGTH = 24
-    private const val NAVRANG_EPC_WORDS = 6
 
     @Throws(IllegalArgumentException::class)
     fun parsePcEpc(rawPcEpc: String): SeuicParsedEpc {
         val normalized = normalizeHex(rawPcEpc)
-        require(normalized.length == PC_HEX_LENGTH + NAVRANG_EPC_HEX_LENGTH) {
-            "SEUIC inventory ID must contain 4 PC hex characters followed by 24 EPC hex characters"
+        require(normalized.length >= PC_HEX_LENGTH && normalized.length % 2 == 0) {
+            "SEUIC PC+EPC inventory ID must contain a two-byte PC word and complete bytes"
         }
-
         val pcHex = normalized.substring(0, PC_HEX_LENGTH)
-        val epcHex = normalized.substring(PC_HEX_LENGTH)
         val pcWord = pcHex.toInt(16)
         val encodedEpcWords = (pcWord ushr 11) and 0x1F
-        require(encodedEpcWords == NAVRANG_EPC_WORDS) {
-            "SEUIC PC word declares $encodedEpcWords EPC words; Navrang requires 6 (96-bit EPC)"
+        val expectedHexLength = PC_HEX_LENGTH + encodedEpcWords * 4
+        require(normalized.length == expectedHexLength) {
+            "SEUIC PC word declares $encodedEpcWords EPC words, but the inventory ID contains " +
+                "${(normalized.length - PC_HEX_LENGTH) / 4} words"
         }
+        val epcHex = normalized.substring(PC_HEX_LENGTH)
 
         return SeuicParsedEpc(
             pcEpcHex = normalized,
@@ -57,23 +57,28 @@ object SeuicEpcParser {
 
     /**
      * Parses an ID returned by a SEUIC inventory API. The reader is configured to expose PC+EPC
-     * because the vendor's readTagData contract requires that full selector. Raw EPC support is
-     * retained only for inventory and target matching compatibility.
+     * because the vendor's readTagData contract requires that full selector. The EPC length comes
+     * from the PC word: printed Navrang labels use 96-bit EPCs, while fresh Alien Higgs 10 labels
+     * from the supplied roll expose a factory 128-bit EPC. Raw EPC support is retained only for
+     * firmware compatibility when the PC word is unexpectedly hidden.
      */
     @Throws(IllegalArgumentException::class)
     fun parseInventoryId(rawInventoryId: String): SeuicParsedEpc {
         val normalized = normalizeHex(rawInventoryId)
-        return when (normalized.length) {
-            NAVRANG_EPC_HEX_LENGTH -> SeuicParsedEpc(
-                pcEpcHex = "",
-                epcHex = normalized,
-                selectorBytes = hexToBytes(normalized),
-            )
-            PC_HEX_LENGTH + NAVRANG_EPC_HEX_LENGTH -> parsePcEpc(normalized)
-            else -> throw IllegalArgumentException(
-                "SEUIC inventory ID must contain either 24 raw EPC or 4 PC + 24 EPC hex characters",
-            )
+        val declaresItsOwnLength = normalized.length >= PC_HEX_LENGTH && run {
+            val encodedEpcWords = (normalized.substring(0, PC_HEX_LENGTH).toInt(16) ushr 11) and 0x1F
+            normalized.length == PC_HEX_LENGTH + encodedEpcWords * 4
         }
+        if (declaresItsOwnLength) return parsePcEpc(normalized)
+
+        require(normalized.length % 2 == 0) {
+            "SEUIC raw EPC inventory ID must contain complete bytes"
+        }
+        return SeuicParsedEpc(
+            pcEpcHex = "",
+            epcHex = normalized,
+            selectorBytes = hexToBytes(normalized),
+        )
     }
 
     @Throws(IllegalArgumentException::class)

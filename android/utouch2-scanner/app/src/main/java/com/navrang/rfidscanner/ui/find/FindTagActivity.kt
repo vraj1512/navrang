@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.setPadding
@@ -60,6 +61,7 @@ class FindTagActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityFindTagBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this) { returnHome() }
         tone = ToneGenerator(AudioManager.STREAM_MUSIC, 75)
         binding.backButton.setOnClickListener { returnHome() }
         binding.searchButton.setOnClickListener { search(binding.searchInput.text?.toString().orEmpty()) }
@@ -262,9 +264,6 @@ class FindTagActivity : AppCompatActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
-
-    @Deprecated("Use onBackPressedDispatcher")
-    override fun onBackPressed() = returnHome()
 
     private fun color(id: Int) = ContextCompat.getColor(this, id)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
