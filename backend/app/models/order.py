@@ -681,6 +681,7 @@ class OrderPayment(BaseModel):
     # Audit
     received_by: str
     received_by_name: Optional[str] = None
+    idempotency_key: Optional[str] = Field(None, max_length=255)
     created_at: str = Field(default_factory=get_ist_now_isoformat)
 
     # PDF

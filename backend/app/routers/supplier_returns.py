@@ -2,18 +2,19 @@
 Supplier Returns API Routes
 Handle returns of faulty/damaged items to suppliers
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Union, Optional
 import logging
+from pymongo.errors import DuplicateKeyError
 
 from app import database
 from app.models.supplier_return import SupplierReturn, SupplierReturnCreate, SupplierReturnUpdate, ReturnReason
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
-from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role
 from app.services.cache_service import invalidate_cache
+from app.utils.doc_utils import sanitize_doc
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -124,7 +125,13 @@ async def create_supplier_return(
         return_dict = return_obj.dict()
         return_dict["created_by"] = current_user["username"]
         return_dict["created_by_name"] = current_user["full_name"]
-        await database.db.supplier_returns.insert_one(return_dict)
+        try:
+            await database.db.supplier_returns.insert_one(return_dict)
+        except DuplicateKeyError:
+            raise HTTPException(
+                status_code=409,
+                detail="This item has already been returned. Refresh the page to see the existing return.",
+            )
 
         # 🚨 CRITICAL FIX: Invalidate BOTH supplier-specific AND global ledger cache
         await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
@@ -171,8 +178,8 @@ async def get_supplier_returns(
     supplier_id: Optional[str] = None,
     status: Optional[str] = None,
     return_reason: Optional[str] = None,
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -195,8 +202,14 @@ async def get_supplier_returns(
         if return_reason:
             query["return_reason"] = return_reason
 
-        cursor = database.db.supplier_returns.find(query).sort("created_at", -1)
-        returns = await paginate_results(cursor, skip, limit)
+        cursor = (
+            database.db.supplier_returns
+            .find(query, {"_id": 0})
+            .sort("created_at", -1)
+            .skip(skip)
+            .limit(limit)
+        )
+        returns = await cursor.to_list(length=limit)
 
         total = await database.db.supplier_returns.count_documents(query)
 
@@ -232,7 +245,7 @@ async def get_supplier_return(
                 "item": entry['items'][supplier_return['item_index']] if supplier_return['item_index'] < len(entry['items']) else None
             }
 
-        return supplier_return
+        return sanitize_doc(supplier_return)
     except HTTPException:
         raise
     except Exception as e:
@@ -271,7 +284,7 @@ async def update_supplier_return(
             update_dict["acknowledged_at"] = get_ist_now_isoformat()
 
         result = await database.db.supplier_returns.update_one(
-            {"id": return_id},
+            {"id": return_id, "deleted_at": None},
             {"$set": update_dict}
         )
 
@@ -298,8 +311,8 @@ async def update_supplier_return(
         except Exception as audit_err:
             logging.warning(f"Failed to write audit log for supplier return update {return_id}: {audit_err}")
 
-        updated_return = await database.db.supplier_returns.find_one({"id": return_id})
-        return updated_return
+        updated_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
+        return sanitize_doc(updated_return)
 
     except HTTPException:
         raise
@@ -332,7 +345,7 @@ async def delete_supplier_return(
 
         # Soft delete: Set deleted_at timestamp
         result = await database.db.supplier_returns.update_one(
-            {"id": return_id},
+            {"id": return_id, "deleted_at": None},
             {"$set": {
                 "deleted_at": get_ist_now_isoformat(),
                 "deleted_by": current_user["username"]
@@ -340,7 +353,10 @@ async def delete_supplier_return(
         )
 
         if result.modified_count == 0:
-            raise HTTPException(status_code=500, detail="Failed to delete supplier return")
+            raise HTTPException(
+                status_code=409,
+                detail="Supplier return changed or was already deleted. Refresh and try again.",
+            )
 
         # 🚨 CRITICAL: Invalidate cache so ledger recalculates without this return
         await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")

@@ -25,7 +25,7 @@
   <EditText android:id="@+id/making_code" style="@style/Input" android:hint="Making code *"/>
   <Spinner android:id="@+id/making_charge_type" style="@style/Input"/>
   <EditText android:id="@+id/making_charge_rate" style="@style/Input" android:hint="Making value (fixed, per gram, or %)" android:inputType="numberDecimal"/>
-  <EditText android:id="@+id/wastage_percent" style="@style/Input" android:hint="Wastage %" android:inputType="numberDecimal"/>
+  <EditText android:id="@+id/wastage_percent" style="@style/Input" android:hint="Supplier wastage %" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/diamond_charges" style="@style/Input" android:hint="Diamond charges" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/rhodium_charges" style="@style/Input" android:hint="Rhodium charges" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/hallmark_charges" style="@style/Input" android:hint="Hallmark charges" android:inputType="numberDecimal"/>
@@ -40,13 +40,27 @@
   <EditText android:id="@+id/addon_rate" style="@style/Input" android:hint="Addon rate" android:inputType="numberDecimal"/>
   <EditText android:id="@+id/addon_amount" style="@style/Input" android:hint="Addon amount" android:inputType="numberDecimal"/>
 
+  <TextView style="@style/Text.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SUPPLIER AND PHOTOS"/>
+  <Spinner android:id="@+id/supplier" style="@style/Input"/>
+  <Spinner android:id="@+id/supplier_purity" style="@style/Input"/>
+  <TextView android:id="@+id/photo_requirement" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="@color/muted" android:textSize="13sp"/>
+
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="Jewellery photo" android:textColor="@color/charcoal" android:textStyle="bold"/>
+  <ImageView android:id="@+id/jewellery_photo_preview" android:layout_width="match_parent" android:layout_height="180dp" android:layout_marginTop="8dp" android:background="@color/surface_alt" android:contentDescription="Jewellery photo preview" android:scaleType="centerCrop" android:visibility="gone"/>
+  <Button android:id="@+id/jewellery_photo_button" style="@style/Button.Secondary" android:text="Take jewellery photo"/>
+  <TextView android:id="@+id/jewellery_photo_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="13sp"/>
+
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="Supplier tag photo" android:textColor="@color/charcoal" android:textStyle="bold"/>
+  <ImageView android:id="@+id/supplier_tag_photo_preview" android:layout_width="match_parent" android:layout_height="180dp" android:layout_marginTop="8dp" android:background="@color/surface_alt" android:contentDescription="Supplier tag photo preview" android:scaleType="centerCrop" android:visibility="gone"/>
+  <Button android:id="@+id/supplier_tag_photo_button" style="@style/Button.Secondary" android:text="Take supplier tag photo"/>
+  <TextView android:id="@+id/supplier_tag_photo_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="13sp"/>
+
   <TextView style="@style/Text.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HALLMARK AND LOCATION"/>
   <EditText android:id="@+id/huid" style="@style/Input" android:hint="HUID(s), comma-separated" android:maxLength="100"/>
   <CheckBox android:id="@+id/has_bis_hallmark" android:layout_width="match_parent" android:layout_height="52dp" android:text="Has BIS hallmark" android:textColor="@color/charcoal"/>
   <Spinner android:id="@+id/status" style="@style/Input"/>
   <Spinner android:id="@+id/location" style="@style/Input"/>
   <EditText android:id="@+id/shelf" style="@style/Input" android:hint="Shelf"/>
-  <EditText android:id="@+id/supplier_id" style="@style/Input" android:hint="Supplier ID"/>
   <EditText android:id="@+id/supplier_batch" style="@style/Input" android:hint="Supplier batch"/>
   <EditText android:id="@+id/po_number" style="@style/Input" android:hint="PO number"/>
   <EditText android:id="@+id/notes" android:layout_width="match_parent" android:layout_height="100dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input" android:padding="14dp" android:gravity="top" android:hint="Notes" android:textColor="@color/charcoal"/>

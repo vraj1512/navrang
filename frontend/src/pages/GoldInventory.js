@@ -1,12 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Search, Plus, Filter, RefreshCw, TrendingUp, TrendingDown, Package } from 'lucide-react';
+import { ChevronLeft, Search, RefreshCw, TrendingUp, TrendingDown, Package } from 'lucide-react';
 import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
 const PURITY_TABS = ['All', '24K', '22K', '18K', 'Silver'];
+
+const TRANSACTION_LABELS = {
+  purchase: 'Purchase',
+  order_allocation: 'Order Allocation',
+  order_return: 'Order Return',
+  adjustment: 'Adjustment',
+  wastage: 'Wastage',
+  sale: 'Sale',
+};
 
 function fmtMoney(n) {
   if (!n && n !== 0) return '—';
@@ -16,6 +25,18 @@ function fmtMoney(n) {
 function fmtWeight(g) {
   if (!g && g !== 0) return '—';
   return `${Number(g).toFixed(2)}g`;
+}
+
+function transactionPresentation(tx) {
+  const quantity = Number(tx.quantity_grams) || 0;
+  const rawType = String(tx.transaction_type || '');
+
+  return {
+    inbound: quantity >= 0,
+    label: TRANSACTION_LABELS[rawType]
+      || rawType.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    quantity: Math.abs(quantity),
+  };
 }
 
 export default function GoldInventory() {
@@ -36,23 +57,27 @@ export default function GoldInventory() {
         get(`/inventory/balance${purityParam}`),
         get(`/inventory/transactions?limit=50${activePurity !== 'All' ? `&purity=${activePurity}` : ''}`),
       ]);
+      const balancePayload = balanceData.data || balanceData;
+      const txPayload = txData.data || txData;
 
-      if (balanceData.success) {
-        if (balanceData.balance) {
-          setBalances([balanceData.balance]);
+      setAccessDenied(false);
+
+      if (balancePayload.success) {
+        if (balancePayload.balance) {
+          setBalances([balancePayload.balance]);
           setTotals({
-            total_stock_grams: balanceData.balance.current_stock_grams || 0,
-            total_available_grams: balanceData.balance.available_stock_grams || 0,
-            total_value: balanceData.balance.total_value || 0,
+            total_stock_grams: balancePayload.balance.current_stock_grams || 0,
+            total_available_grams: balancePayload.balance.available_stock_grams || 0,
+            total_value: balancePayload.balance.total_value || 0,
           });
         } else {
-          setBalances(balanceData.balances || []);
-          setTotals(balanceData.totals || {});
+          setBalances(balancePayload.balances || []);
+          setTotals(balancePayload.totals || {});
         }
       }
 
-      if (txData.success) {
-        setTransactions(txData.transactions || []);
+      if (txPayload.success) {
+        setTransactions(txPayload.transactions || []);
       }
     } catch (error) {
       console.error('Inventory fetch error:', error);
@@ -158,7 +183,7 @@ export default function GoldInventory() {
                 <div className="flex items-center justify-between mb-2">
                   <div className="font-bold text-gray-900 text-sm">{b.purity || 'Unknown'}</div>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
-                    {fmtMoney(b.rate_per_gram)}/g
+                    {fmtMoney(b.current_rate_per_gram)}/g
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-xs text-gray-600">
@@ -203,30 +228,34 @@ export default function GoldInventory() {
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {filteredTx.map((tx) => (
-              <div key={tx.id || tx._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-2">
-                    {tx.transaction_type === 'IN' ? (
-                      <TrendingUp size={14} className="text-emerald-500" />
-                    ) : (
-                      <TrendingDown size={14} className="text-red-500" />
-                    )}
-                    <span className={`text-xs font-bold ${tx.transaction_type === 'IN' ? 'text-emerald-600' : 'text-red-600'}`}>
-                      {tx.transaction_type}
-                    </span>
-                    <span className="text-xs text-gray-400">{tx.purity}</span>
+            {filteredTx.map((tx) => {
+              const presentation = transactionPresentation(tx);
+
+              return (
+                <div key={tx.id || tx._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center gap-2">
+                      {presentation.inbound ? (
+                        <TrendingUp size={14} className="text-emerald-500" />
+                      ) : (
+                        <TrendingDown size={14} className="text-red-500" />
+                      )}
+                      <span className={`text-xs font-bold ${presentation.inbound ? 'text-emerald-600' : 'text-red-600'}`}>
+                        {presentation.label}
+                      </span>
+                      <span className="text-xs text-gray-400">{tx.purity}</span>
+                    </div>
+                    <div className="font-semibold text-gray-900 text-sm">
+                      {presentation.inbound ? '+' : '-'}{fmtWeight(presentation.quantity)}
+                    </div>
                   </div>
-                  <div className="font-semibold text-gray-900 text-sm">
-                    {tx.transaction_type === 'IN' ? '+' : '-'}{fmtWeight(tx.quantity_grams)}
+                  {tx.notes && <div className="text-xs text-gray-500 truncate">{tx.notes}</div>}
+                  <div className="text-xs text-gray-400 mt-1">
+                    {tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }) : ''}
                   </div>
                 </div>
-                {tx.notes && <div className="text-xs text-gray-500 truncate">{tx.notes}</div>}
-                <div className="text-xs text-gray-400 mt-1">
-                  {tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }) : ''}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

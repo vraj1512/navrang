@@ -263,8 +263,15 @@ async def create_database_indexes():
         await safe_create_index(db.order_payments, "order_id", name="idx_order_payments_order_id")
         await safe_create_index(db.order_payments, "receipt_number", unique=True, name="idx_order_payments_receipt_number")
         await safe_create_index(db.order_payments, "payment_date", name="idx_order_payments_payment_date")
-        # SECURITY: Sparse unique index on (order_id, idempotency_key) for idempotency
-        await safe_create_index(db.order_payments, [("order_id", 1), ("idempotency_key", 1)], unique=True, sparse=True, name="idx_order_payments_idempotency")
+        # Only retry-keyed payments participate. A sparse compound index still
+        # indexes documents where order_id exists but idempotency_key is missing.
+        await safe_create_index(
+            db.order_payments,
+            [("order_id", 1), ("idempotency_key", 1)],
+            unique=True,
+            name="idx_order_payments_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
 
         # 🚨 P0 FIX: Order changes collection indexes
         await safe_create_index(db.order_changes, "id", unique=True, name="idx_order_changes_id")
@@ -363,6 +370,18 @@ async def create_database_indexes():
         await safe_create_index(db.supplier_returns, "return_date", name="idx_supplier_returns_return_date")
         await safe_create_index(db.supplier_returns, "deleted_at", name="idx_supplier_returns_deleted_at")
         await safe_create_index(db.supplier_returns, [("supplier_id", 1), ("deleted_at", 1)], name="idx_supplier_returns_supplier_deleted")
+        if not await safe_create_index(
+            db.supplier_returns,
+            [("entry_id", 1), ("item_index", 1)],
+            unique=True,
+            name="idx_supplier_returns_live_entry_item",
+            partialFilterExpression={
+                "deleted_at": None,
+                "entry_id": {"$type": "string"},
+                "item_index": {"$type": "number"},
+            },
+        ):
+            critical_index_failures.append("idx_supplier_returns_live_entry_item")
 
         # ====================================================================
         # Invoices collection
@@ -374,25 +393,32 @@ async def create_database_indexes():
         await safe_create_index(db.invoices, "deleted_at", name="idx_invoices_deleted_at")
         await safe_create_index(db.invoices, [("status", 1), ("created_at", -1)], name="idx_invoices_status_date")
 
-        # invoice_number uniqueness: only enforce on LIVE (non-Cancelled) invoices.
-        # Cancelled invoices must be excluded so their numbers can be reused after
-        # deletion, and drafts (no invoice_number field) must not be counted either.
-        # The old index (unique+sparse, created before this logic) covers ALL documents
-        # including Cancelled ones — we EXPLICITLY DROP IT before recreating so that
-        # IndexOptionsConflict detection is not needed.
-        try:
-            await db.invoices.drop_index("idx_invoices_number")
-            logging.info("  ♻️  Dropped stale idx_invoices_number — recreating with correct partialFilterExpression")
-        except Exception:
-            pass  # Not found = already gone, that's fine
-        await safe_create_index(
-            db.invoices, "invoice_number", unique=True,
-            name="idx_invoices_number",
+        # Production contains historical cancelled/deleted rows whose numbers were
+        # later reused by finalized bills. Preserve that audit history, while making
+        # every finalized statutory invoice unique from now on.
+        finalized_number_index = "idx_invoices_finalized_number_v2"
+        if not await safe_create_index(
+            db.invoices,
+            [("invoice_number", 1), ("status", 1)],
+            unique=True,
+            name=finalized_number_index,
             partialFilterExpression={
                 "invoice_number": {"$type": "string"},
-                "status": {"$ne": "Cancelled"},
+                "status": "Finalized",
             },
-        )
+        ):
+            critical_index_failures.append(finalized_number_index)
+        else:
+            # Build the replacement first. Only then remove the legacy definition,
+            # so a failed build never leaves finalized invoice numbers unprotected.
+            try:
+                await db.invoices.drop_index("idx_invoices_number")
+                logging.info("  ♻️  Removed legacy idx_invoices_number after v2 became active")
+            except OperationFailure as drop_error:
+                if drop_error.code != 27:  # IndexNotFound is expected after the first startup.
+                    logging.warning(f"  ⚠️  Could not remove legacy invoice index: {drop_error}")
+            except Exception as drop_error:
+                logging.warning(f"  ⚠️  Could not remove legacy invoice index: {drop_error}")
         # Compound: "live invoices for customer X" — Customer 360 + ledger queries
         await safe_create_index(
             db.invoices,
@@ -667,7 +693,7 @@ async def create_database_indexes():
 
     if critical_index_failures:
         raise RuntimeError(
-            "Critical RFID indexes failed: " + ", ".join(critical_index_failures)
+            "Critical indexes failed: " + ", ".join(critical_index_failures)
         )
 
 

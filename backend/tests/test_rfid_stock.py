@@ -94,6 +94,70 @@ def stock_create(**overrides):
     return StockItemCreate(**values)
 
 
+def test_stock_create_calculates_net_weight_and_rejects_nonpositive_net():
+    calculated = stock_create(
+        gross_weight_grams=10,
+        less_weight_grams=1,
+        packaging_weight_grams=0.5,
+        melting_ghat_grams=0.25,
+        net_weight_grams=999,
+    )
+    assert calculated.net_weight_grams == 8.25
+
+    with pytest.raises(ValueError, match="Net weight must be greater than zero"):
+        stock_create(gross_weight_grams=5, less_weight_grams=5)
+
+
+def test_stock_update_rejects_invalid_weights_before_write(monkeypatch):
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=stock_item(14001, gross_weight_grams=5)),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.update_stock_item(
+            14001,
+            StockItemUpdate(less_weight_grams=6),
+            request=SimpleNamespace(client=None),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 422
+    collection.update_one.assert_not_awaited()
+
+
+def test_stock_delete_rejects_item_claimed_after_initial_read(monkeypatch):
+    item = stock_item(14001, status="in_stock", invoice_id=None)
+
+    async def claim_before_delete(*_args, **_kwargs):
+        item.update({"status": "sold", "invoice_id": "invoice-1"})
+        return SimpleNamespace(modified_count=0)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        update_one=AsyncMock(side_effect=claim_before_delete),
+    )
+    audit = AsyncMock()
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.delete_stock_item(
+            14001,
+            request=SimpleNamespace(client=None),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "changed" in exc_info.value.detail.lower()
+    delete_filter = collection.update_one.await_args.args[0]
+    assert delete_filter["deleted_at"] is None
+    assert delete_filter["invoice_id"] is None
+    assert set(delete_filter["status"]["$nin"]) == {"sold", "finalizing", "Finalizing"}
+    audit.assert_not_awaited()
+
+
 def request_with_idempotency(key):
     return SimpleNamespace(headers={"Idempotency-Key": key}, client=None)
 

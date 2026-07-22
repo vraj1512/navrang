@@ -8,6 +8,7 @@ from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
 import logging
+import math
 
 from pydantic import BaseModel, Field
 
@@ -53,19 +54,42 @@ router = APIRouter(tags=["Billing & POS"])
 
 
 def _validate_invoice_stock_lines(items: list[dict]) -> None:
-    """A tracked stock identity may never be disguised as an off-book line."""
+    """Reject tracked stock lines that cannot be safely claimed and valued."""
     for index, item in enumerate(items or [], start=1):
         if not isinstance(item, dict):
             continue
-        has_stock_identity = bool(
-            str(item.get("barcode") or "").strip()
-            or str(item.get("item_id") or "").strip()
-        )
+        barcode = str(item.get("barcode") or "").strip()
+        item_id = str(item.get("item_id") or "").strip()
+        has_stock_identity = bool(barcode or item_id)
         if item.get("is_unstock") and has_stock_identity:
             raise HTTPException(
                 status_code=422,
                 detail=f"Invoice item {index} has a stock tag and cannot be marked off-book",
             )
+        if item_id and not barcode:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invoice item {index} has a stock identity but no claimable barcode",
+            )
+        if barcode:
+            try:
+                net_weight = float(item.get("net_weight") or 0)
+                metal_rate = float(item.get("metal_rate") or 0)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invoice item {index} has invalid stock weight or gold rate",
+                ) from exc
+            if not math.isfinite(net_weight) or net_weight <= 0:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invoice item {index} must have positive net weight",
+                )
+            if not math.isfinite(metal_rate) or metal_rate <= 0:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invoice item {index} must have a positive gold rate",
+                )
 
 
 async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
@@ -722,6 +746,246 @@ async def get_invoice(
 
 # ── Delete Draft/Estimate Invoice ─────────────────────────────────────────────
 
+async def _restore_invoice_stock_in_session(invoice: dict, *, session) -> None:
+    invoice_id = invoice["id"]
+    for item in invoice.get("items", []):
+        if not item.get("barcode") or item.get("is_unstock", False):
+            continue
+        result = await database.db.stock_items.update_one(
+            {
+                "id": str(item["barcode"]),
+                "status": "sold",
+                "invoice_id": invoice_id,
+            },
+            {
+                "$set": {"status": "in_stock", "last_modified": get_ist_now_isoformat()},
+                "$unset": {"sold_at": "", "invoice_id": ""},
+            },
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Stock tag {item['barcode']} is no longer linked to this invoice",
+            )
+
+
+def _advance_restore_values(advance: dict, restore_amount: float) -> tuple[float, float]:
+    """Validate an advance ledger and return its balances after one restoration."""
+    try:
+        original_amount = float(advance.get("amount"))
+        used_amount = float(advance.get("used_amount", 0) or 0)
+        raw_remaining = advance.get("remaining_amount")
+        remaining_amount = (
+            float(raw_remaining)
+            if raw_remaining is not None
+            else original_amount - used_amount
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance.get('id', '')} has invalid balance data",
+        ) from exc
+    values = (original_amount, used_amount, remaining_amount, restore_amount)
+    if not all(math.isfinite(value) for value in values):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance.get('id', '')} has non-finite balance data",
+        )
+    if original_amount <= 0 or used_amount < 0 or remaining_amount < 0:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance.get('id', '')} has inconsistent balance data",
+        )
+    if abs((used_amount + remaining_amount) - original_amount) > 0.01:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance.get('id', '')} balances do not match its original amount",
+        )
+    if restore_amount <= 0 or restore_amount > used_amount + 0.005:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance.get('id', '')} cannot restore the requested amount",
+        )
+    remaining_after = round(remaining_amount + restore_amount, 2)
+    used_after = round(used_amount - restore_amount, 2)
+    if remaining_after > original_amount + 0.005 or used_after < -0.005:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance.get('id', '')} restoration would exceed its original amount",
+        )
+    return remaining_after, max(0, used_after)
+
+
+async def _restore_one_advance_in_session(
+    advance_id: str,
+    invoice_id: str,
+    restore_amount: float,
+    *,
+    session,
+) -> None:
+    advance = await database.db.advances.find_one(
+        {"id": advance_id, "used_in_invoices": invoice_id},
+        session=session,
+    )
+    if not advance:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance_id} is no longer linked to this invoice",
+        )
+    remaining_after, used_after = _advance_restore_values(advance, restore_amount)
+    balance_match: dict = {
+        "id": advance_id,
+        "used_in_invoices": invoice_id,
+        "amount": advance.get("amount"),
+    }
+    if "used_amount" in advance:
+        balance_match["used_amount"] = advance.get("used_amount")
+    else:
+        balance_match["used_amount"] = {"$exists": False}
+    if advance.get("remaining_amount") is None:
+        balance_match["$or"] = [
+            {"remaining_amount": {"$exists": False}},
+            {"remaining_amount": None},
+        ]
+    else:
+        balance_match["remaining_amount"] = advance.get("remaining_amount")
+    result = await database.db.advances.update_one(
+        balance_match,
+        {
+            "$pull": {
+                "used_in_invoices": invoice_id,
+                "usage_records": {"invoice_id": invoice_id},
+            },
+            "$set": {
+                "remaining_amount": remaining_after,
+                "used_amount": used_after,
+                "status": "Active",
+                "updated_at": get_ist_now_isoformat(),
+            },
+        },
+        session=session,
+    )
+    if result.modified_count != 1:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance_id} changed while restoring this invoice",
+        )
+
+
+async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> None:
+    """Restore each linked advance once and remove retry identities for this invoice."""
+    invoice_id = invoice["id"]
+    totals_by_advance: dict[str, float] = {}
+    for entry in invoice.get("advance_breakdown", []):
+        advance_id = str(entry.get("advance_id") or "").strip()
+        try:
+            amount = float(entry.get("amount"))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(status_code=409, detail="Invoice has an invalid advance breakdown") from exc
+        if not advance_id or not math.isfinite(amount) or amount <= 0:
+            raise HTTPException(status_code=409, detail="Invoice has an invalid advance breakdown")
+        running_total = totals_by_advance.get(advance_id, 0) + amount
+        if not math.isfinite(running_total):
+            raise HTTPException(status_code=409, detail="Invoice has a non-finite advance breakdown")
+        totals_by_advance[advance_id] = round(running_total, 2)
+
+    if totals_by_advance:
+        try:
+            invoice_advance_amount = float(invoice.get("advance_amount"))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(status_code=409, detail="Invoice has an invalid advance total") from exc
+        breakdown_total = round(sum(totals_by_advance.values()), 2)
+        if (
+            not math.isfinite(invoice_advance_amount)
+            or invoice_advance_amount <= 0
+            or abs(breakdown_total - invoice_advance_amount) > 0.01
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Invoice advance breakdown does not match its advance total",
+            )
+        for advance_id, restore_amount in totals_by_advance.items():
+            await _restore_one_advance_in_session(
+                advance_id,
+                invoice_id,
+                restore_amount,
+                session=session,
+            )
+        return
+
+    try:
+        legacy_amount = float(invoice.get("advance_amount", 0) or 0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=409, detail="Invoice has an invalid legacy advance total") from exc
+    if not math.isfinite(legacy_amount) or legacy_amount < 0:
+        raise HTTPException(status_code=409, detail="Invoice has an invalid legacy advance total")
+    if legacy_amount == 0:
+        return
+    linked_advances = await database.db.advances.find(
+        {"used_in_invoices": invoice_id},
+        session=session,
+    ).to_list(None)
+    if not linked_advances:
+        return
+    if len(linked_advances) != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Legacy invoice uses multiple advances without a breakdown; admin review is required",
+        )
+    advance_id = linked_advances[0]["id"]
+    await _restore_one_advance_in_session(
+        advance_id,
+        invoice_id,
+        legacy_amount,
+        session=session,
+    )
+
+
+async def _delete_finalized_invoice_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    current_user: dict,
+    *,
+    session,
+) -> dict:
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    invoice = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+        session=session,
+    )
+    if not invoice:
+        raise HTTPException(status_code=409, detail="Invoice is no longer finalized")
+    invoice_firm = invoice.get("firm_id") or "NJ"
+    if (firm_id == "IE1" and invoice_firm != "IE1") or (firm_id != "IE1" and invoice_firm == "IE1"):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    await _restore_invoice_stock_in_session(invoice, session=session)
+    await _restore_invoice_advances_in_session(invoice, session=session)
+    for linked_id in invoice.get("connected_bills", []):
+        await database.db.invoices.update_one(
+            {"id": linked_id},
+            {"$pull": {"connected_bills": invoice_id}},
+            session=session,
+        )
+
+    result = await database.db.invoices.update_one(
+        {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+        {"$set": {
+            "deleted_at": get_ist_now_isoformat(),
+            "deleted_by": str(current_user.get("id", current_user.get("_id", ""))),
+            "deleted_by_username": current_user.get("username", ""),
+            "status": InvoiceStatus.CANCELLED.value,
+            "updated_at": get_ist_now_isoformat(),
+        }},
+        session=session,
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Invoice changed while it was being deleted")
+    return invoice
+
+
 @router.delete("/invoices/{invoice_id}")
 async def delete_invoice(
     invoice_id: str,
@@ -739,7 +1003,9 @@ async def delete_invoice(
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
     # Firm isolation: prevent cross-firm deletions
-    firm_id = firm_id or "NJ"
+    firm_id = (firm_id or "NJ").strip()
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
     firm_id = verify_firm_access(firm_id, request)
     inv_firm = existing.get("firm_id") or "NJ"
     if firm_id == "IE1":
@@ -764,100 +1030,40 @@ async def delete_invoice(
                 detail="Only admins can delete finalized invoices. Contact your admin."
             )
 
-    # 1. Un-mark stock items (restore from "sold" to "in_stock")
-    if existing.get("status") == InvoiceStatus.FINALIZED.value:
-        for item in existing.get("items", []):
-            if item.get("barcode") and not item.get("is_unstock", False):
-                await database.db.stock_items.update_one(
-                    {"id": str(item["barcode"]), "invoice_id": invoice_id},
-                    {"$set": {"status": "in_stock"}, "$unset": {"sold_at": "", "invoice_id": ""}}
+    is_finalized = existing_status == InvoiceStatus.FINALIZED.value
+    if is_finalized:
+        client = database.get_mongo_client()
+        if client is None:
+            raise HTTPException(status_code=503, detail="Invoice safety transaction is unavailable")
+        try:
+            async with await client.start_session() as session:
+                existing = await session.with_transaction(
+                    lambda active_session: _delete_finalized_invoice_in_transaction(
+                        invoice_id,
+                        firm_id,
+                        current_user,
+                        session=active_session,
+                    )
                 )
-
-    # 2. Restore advance money if used (uses per-advance breakdown for accuracy)
-    advance_breakdown = existing.get("advance_breakdown", [])
-    if advance_breakdown:
-        # Accurate restore using exact per-advance deduction amounts
-        for entry in advance_breakdown:
-            adv_id = entry.get("advance_id")
-            restore_amount = entry.get("amount", 0)
-            if adv_id and restore_amount > 0:
-                await database.db.advances.update_one(
-                    {"id": adv_id},
-                    {
-                        "$pull": {"used_in_invoices": invoice_id},
-                        "$inc": {"remaining_amount": restore_amount, "used_amount": -restore_amount},
-                        "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
-                    }
-                )
-                logging.info(f"Restored advance {adv_id} (+{restore_amount}) after invoice {invoice_id} deleted")
-    elif (existing.get("advance_amount", 0) or 0) > 0:
-        # Fallback: invoice has advance_amount but no advance_breakdown (pre-tracking legacy data).
-        # Behaviour depends on how many advances are referenced to avoid fabricating phantom credit.
-        legacy_advances = await database.db.advances.find(
-            {"used_in_invoices": invoice_id}
-        ).to_list(None)
-        legacy_amt = existing.get("advance_amount", 0) or 0
-        if not legacy_advances:
-            # No linked advances — advance_amount was entered manually or advance already cleaned up.
-            logging.warning(
-                f"BUG-002 skip: invoice {invoice_id} has advance_amount={legacy_amt} "
-                f"but no advances reference it in used_in_invoices. No restore performed."
-            )
-        elif len(legacy_advances) == 1:
-            # Exactly one advance — complete information, safe to restore the full amount.
-            adv = legacy_advances[0]
-            await database.db.advances.update_one(
-                {"id": adv["id"]},
-                {
-                    "$pull": {"used_in_invoices": invoice_id},
-                    "$inc": {"remaining_amount": legacy_amt, "used_amount": -legacy_amt},
-                    "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
-                }
-            )
-            logging.info(
-                f"BUG-002 fallback restore: advance {adv['id']} (+{legacy_amt}) "
-                f"for invoice {invoice_id} (single-advance, no breakdown)."
-            )
-        else:
-            # Multiple advances, no breakdown — cannot safely apportion. Skip restore,
-            # flag each advance for manual review, and log a CRITICAL alert.
-            adv_ids = [a["id"] for a in legacy_advances]
-            logging.critical(
-                f"BUG-002 MANUAL REVIEW REQUIRED: invoice {invoice_id} has "
-                f"advance_amount={legacy_amt} split across {len(legacy_advances)} advances "
-                f"{adv_ids} but no advance_breakdown. Restore skipped to prevent phantom credit. "
-                f"Admin must manually restore correct amounts."
-            )
-            for adv in legacy_advances:
-                await database.db.advances.update_one(
-                    {"id": adv["id"]},
-                    {
-                        "$pull": {"used_in_invoices": invoice_id},
-                        "$set": {
-                            "requires_manual_review": True,
-                            "manual_review_reason": (
-                                f"Invoice {invoice_id} deleted without advance_breakdown. "
-                                f"Total advance_amount={legacy_amt} split across {adv_ids}. "
-                                f"Remaining balance may be understated — verify and correct manually."
-                            ),
-                            "updated_at": get_ist_now_isoformat(),
-                        },
-                    }
-                )
-
-    # 3. Remove from connected bills
-    connected = existing.get("connected_bills", [])
-    if connected:
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logging.exception("Finalized invoice delete transaction failed for %s", invoice_id)
+            raise HTTPException(
+                status_code=500,
+                detail="Invoice deletion failed safely; stock and advance money were not changed.",
+            ) from exc
+    else:
+        connected = existing.get("connected_bills", [])
         for linked_id in connected:
             await database.db.invoices.update_one(
                 {"id": linked_id},
-                {"$pull": {"connected_bills": invoice_id}}
+                {"$pull": {"connected_bills": invoice_id}},
             )
 
     # 4. Delete item images from R2 ONLY for non-finalized invoices.
     #    Finalized invoices are soft-deleted and may need to be restored later,
     #    so we keep their images. Drafts/estimates are hard-deleted, free their R2 storage.
-    is_finalized = existing.get("status") == InvoiceStatus.FINALIZED.value
     if not is_finalized:
         try:
             from app.services.r2_service import delete_file_from_r2
@@ -875,33 +1081,27 @@ async def delete_invoice(
     # SOFT DELETE for finalized invoices (preserve financial history for audit/legal).
     # HARD DELETE for drafts/estimates (no sequential number, no financial impact).
     if is_finalized:
-        await database.db.invoices.update_one(
-            {"id": invoice_id},
-            {"$set": {
-                "deleted_at": get_ist_now_isoformat(),
-                "deleted_by": str(current_user.get("id", current_user.get("_id", ""))),
-                "deleted_by_username": current_user.get("username", ""),
-                "status": InvoiceStatus.CANCELLED.value,
-                "updated_at": get_ist_now_isoformat(),
-            }}
-        )
         logging.warning(f"Invoice {invoice_id} (FINALIZED, {existing.get('invoice_number')}) SOFT-DELETED by {current_user.get('username', 'unknown')}")
     else:
         await database.db.invoices.delete_one({"id": invoice_id})
         logging.info(f"Invoice {invoice_id} (status={existing.get('status')}) hard-deleted by {current_user.get('username', 'unknown')}")
 
-    await create_audit_log(
-        action="delete",
-        resource_type="invoice",
-        resource_id=invoice_id,
-        user=current_user,
-        details={
-            "invoice_number": existing.get("invoice_number"),
-            "grand_total": existing.get("grand_total"),
-            "status": existing.get("status"),
-            "delete_type": "soft" if is_finalized else "hard",
-        },
-    )
+    try:
+        await create_audit_log(
+            action="delete",
+            resource_type="invoice",
+            resource_id=invoice_id,
+            user=current_user,
+            details={
+                "invoice_number": existing.get("invoice_number"),
+                "grand_total": existing.get("grand_total"),
+                "status": existing.get("status"),
+                "delete_type": "soft" if is_finalized else "hard",
+            },
+            firm_id=firm_id,
+        )
+    except Exception as audit_error:
+        logging.warning("Post-commit delete audit failed for invoice %s: %s", invoice_id, audit_error)
     return {"message": "Invoice deleted"}
 
 
@@ -1663,39 +1863,361 @@ async def _claim_invoice_stock_items_in_session(
     return claimed
 
 
-async def _claim_invoice_stock_items(invoice_id: str, items: list[dict]) -> list[str]:
-    barcodes = _invoice_stock_barcodes(items)
-    if not barcodes:
-        return []
-    client = database.get_mongo_client()
-    if client is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Stock safety check is unavailable; invoice was not finalized",
+def _normalized_purity(value) -> str:
+    normalized = re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+    return normalized.replace("KT", "K")
+
+
+async def _validate_invoice_stock_records_in_session(items: list[dict], *, session) -> None:
+    """Compare every tracked bill line to its authoritative stock record."""
+    for item in items:
+        barcode = str(item.get("barcode") or "").strip()
+        if not barcode or item.get("is_unstock", False):
+            continue
+        stock = await database.db.stock_items.find_one(
+            {"id": barcode, "deleted_at": None},
+            session=session,
         )
-    async with await client.start_session() as session:
-        async with session.start_transaction():
-            return await _claim_invoice_stock_items_in_session(
-                invoice_id,
-                barcodes,
-                session=session,
+        if not stock:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} was not found")
+        item_id = str(item.get("item_id") or "").strip()
+        if item_id and item_id != str(stock.get("id") or ""):
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} has a mismatched item identity")
+        try:
+            billed_weight = float(item.get("net_weight"))
+            stock_weight = float(stock.get("net_weight_grams"))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} has invalid weight data") from exc
+        if (
+            not math.isfinite(billed_weight)
+            or not math.isfinite(stock_weight)
+            or abs(billed_weight - stock_weight) > 0.005
+        ):
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} net weight does not match inventory")
+        if _normalized_purity(item.get("purity")) != _normalized_purity(stock.get("purity")):
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} purity does not match inventory")
+
+
+async def _normalize_active_advance_in_session(advance: dict, *, session) -> dict:
+    """Validate one active credit and persist a missing legacy balance safely."""
+    advance_id = str(advance.get("id") or "").strip()
+    try:
+        original_amount = float(advance.get("amount"))
+        used_amount = float(advance.get("used_amount", 0) or 0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance_id} has invalid balance data and requires review",
+        ) from exc
+    if (
+        not advance_id
+        or not math.isfinite(original_amount)
+        or not math.isfinite(used_amount)
+        or original_amount <= 0
+        or used_amount < 0
+        or used_amount > original_amount + 0.005
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance_id} has inconsistent balance data and requires review",
+        )
+
+    raw_remaining = advance.get("remaining_amount")
+    if raw_remaining is None:
+        remaining_amount = round(original_amount - used_amount, 2)
+        balance_match: dict = {
+            "id": advance_id,
+            "status": "Active",
+            "amount": advance.get("amount"),
+            "$or": [
+                {"remaining_amount": {"$exists": False}},
+                {"remaining_amount": None},
+            ],
+        }
+        if "used_amount" in advance:
+            balance_match["used_amount"] = advance.get("used_amount")
+        else:
+            balance_match["used_amount"] = {"$exists": False}
+        normalized = await database.db.advances.find_one_and_update(
+            balance_match,
+            {"$set": {
+                "remaining_amount": remaining_amount,
+                "updated_at": get_ist_now_isoformat(),
+            }},
+            return_document=True,
+            session=session,
+        )
+        if not normalized:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Advance {advance_id} changed while normalizing its legacy balance",
+            )
+        advance = normalized
+        raw_remaining = normalized.get("remaining_amount")
+
+    try:
+        remaining_amount = float(raw_remaining)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance_id} has invalid remaining balance and requires review",
+        ) from exc
+    if (
+        not math.isfinite(remaining_amount)
+        or remaining_amount < 0
+        or remaining_amount > original_amount + 0.005
+        or abs((remaining_amount + used_amount) - original_amount) > 0.01
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Advance {advance_id} balances do not match its original amount",
+        )
+    return advance
+
+
+def _validate_invoice_for_finalization(
+    invoice: dict,
+    firm_id: str,
+    idempotency_key: Optional[str],
+) -> bool:
+    """Validate a finalization snapshot; return True for an idempotent replay."""
+    if firm_id not in {"NJ", "IE1"}:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if inv_firm not in {"NJ", "IE1"}:
+        raise HTTPException(status_code=409, detail="Invoice has an unsupported firm and requires admin review")
+    if (firm_id == "IE1" and inv_firm != "IE1") or (firm_id != "IE1" and inv_firm == "IE1"):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    if invoice.get("status") == InvoiceStatus.FINALIZED.value:
+        if idempotency_key and invoice.get("finalize_idempotency_key") == idempotency_key:
+            return True
+        raise HTTPException(status_code=400, detail="Invoice is already finalized")
+    if invoice.get("status") not in {
+        InvoiceStatus.DRAFT.value,
+        InvoiceStatus.ESTIMATE.value,
+    }:
+        raise HTTPException(status_code=409, detail="Only a live Draft or Estimate can be finalized")
+    if not invoice.get("items"):
+        raise HTTPException(status_code=400, detail="Cannot finalize an invoice with no items")
+
+    _validate_invoice_stock_lines(invoice.get("items", []))
+    try:
+        grand_total = float(invoice.get("grand_total", 0) or 0)
+        advance_amount = float(invoice.get("advance_amount", 0) or 0)
+        payment_amounts = [
+            float(payment.get("amount", 0) or 0)
+            for payment in invoice.get("payments", [])
+        ]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=400, detail="Invoice contains an invalid money amount") from exc
+    if (
+        not math.isfinite(grand_total)
+        or not math.isfinite(advance_amount)
+        or grand_total < 0
+        or advance_amount < 0
+        or any(not math.isfinite(amount) or amount < 0 for amount in payment_amounts)
+    ):
+        raise HTTPException(status_code=400, detail="Invoice money amounts must be finite and non-negative")
+    if advance_amount > grand_total:
+        raise HTTPException(status_code=400, detail="Advance cannot exceed the invoice total")
+    if advance_amount > 0 and not invoice.get("customer_id"):
+        raise HTTPException(status_code=400, detail="Select a customer before applying an advance")
+
+    payments_total = sum(payment_amounts)
+    max_payable = grand_total - advance_amount
+    if payments_total > max_payable + 1:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Payments (₹{payments_total:.2f}) exceed payable amount "
+                f"(₹{max_payable:.2f}). Please correct the payment amounts."
+            ),
+        )
+    return False
+
+
+async def _finalize_invoice_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    idempotency_key: Optional[str],
+    current_user: dict,
+    *,
+    session,
+) -> tuple[dict, bool]:
+    """Finalize one invoice using only writes owned by the supplied transaction."""
+    existing = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": None},
+        session=session,
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if _validate_invoice_for_finalization(existing, firm_id, idempotency_key):
+        return existing, True
+
+    locked = await database.db.invoices.find_one_and_update(
+        {
+            "id": invoice_id,
+            "deleted_at": None,
+            "status": {"$in": [InvoiceStatus.DRAFT.value, InvoiceStatus.ESTIMATE.value]},
+        },
+        {"$set": {"status": "Finalizing", "updated_at": get_ist_now_isoformat()}},
+        return_document=True,
+        session=session,
+    )
+    if not locked:
+        raise HTTPException(status_code=409, detail="Invoice is already being finalized")
+
+    await _validate_invoice_stock_records_in_session(existing.get("items", []), session=session)
+    barcodes = _invoice_stock_barcodes(existing.get("items", []))
+    await _claim_invoice_stock_items_in_session(invoice_id, barcodes, session=session)
+
+    invoice_firm = locked.get("firm_id") or "NJ"
+    counter = await database.db.counters.find_one_and_update(
+        {"_id": f"invoice_number_{invoice_firm}"},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
+        session=session,
+    )
+    sequence = counter["sequence_value"]
+    invoice_number = (
+        f"IE1/{sequence:04d}"
+        if invoice_firm == "IE1"
+        else f"NJ/1/INV/{sequence:04d}"
+    )
+
+    requested_advance = float(existing.get("advance_amount", 0) or 0)
+    advance_breakdown: list[dict] = []
+    if requested_advance > 0:
+        customer_id = existing["customer_id"]
+        advance_firm_filter = (
+            {"firm_id": "IE1"}
+            if invoice_firm == "IE1"
+            else {"$or": [
+                {"firm_id": "NJ"},
+                {"firm_id": None},
+                {"firm_id": {"$exists": False}},
+            ]}
+        )
+        active_advances = await database.db.advances.find(
+            {
+                "customer_id": customer_id,
+                "status": "Active",
+                **advance_firm_filter,
+            },
+            session=session,
+        ).sort("created_at", 1).to_list(None)
+        active_advances = [
+            await _normalize_active_advance_in_session(advance, session=session)
+            for advance in active_advances
+        ]
+        available = sum(
+            float(advance.get("remaining_amount", 0) or 0)
+            for advance in active_advances
+        )
+        if not math.isfinite(available):
+            raise HTTPException(
+                status_code=409,
+                detail="Customer advance balances cannot be totaled and require review",
             )
 
+        advance_payment_method = existing.get("advance_payment_method")
+        if available < requested_advance and advance_payment_method:
+            shortfall = round(requested_advance - available, 2)
+            new_advance = {
+                "id": str(__import__("uuid").uuid4()),
+                "customer_id": customer_id,
+                "customer_name": existing.get("customer_name", ""),
+                "customer_phone": existing.get("customer_whatsapp") or existing.get("customer_phone") or "",
+                "amount": shortfall,
+                "remaining_amount": shortfall,
+                "used_amount": 0,
+                "payment_method": advance_payment_method,
+                "reference_number": existing.get("advance_reference"),
+                "status": "Active",
+                "used_in_invoices": [],
+                "notes": f"Auto-recorded from POS during finalization of {invoice_number}",
+                "created_at": get_ist_now_isoformat(),
+                "created_by": str(current_user.get("id", current_user.get("_id", ""))),
+                "source": "pos_inline",
+                "source_invoice_id": invoice_id,
+                "firm_id": invoice_firm,
+            }
+            await database.db.advances.insert_one(new_advance, session=session)
+            active_advances.append(new_advance)
 
-async def _release_invoice_stock_claims(invoice_id: str, barcodes: list[str]) -> None:
-    if not barcodes:
-        return
-    await database.db.stock_items.update_many(
-        {
-            "id": {"$in": barcodes},
-            "status": "sold",
-            "invoice_id": invoice_id,
-        },
-        {
-            "$set": {"status": "in_stock", "last_modified": get_ist_now_isoformat()},
-            "$unset": {"sold_at": "", "invoice_id": ""},
-        },
+        remaining_to_deduct = requested_advance
+        for advance in active_advances:
+            if remaining_to_deduct <= 0:
+                break
+            advance_remaining = float(
+                advance.get("remaining_amount", advance.get("amount", 0)) or 0
+            )
+            deduct = min(remaining_to_deduct, advance_remaining)
+            if deduct <= 0:
+                continue
+            updated_advance = await database.db.advances.find_one_and_update(
+                {
+                    "id": advance["id"],
+                    "status": "Active",
+                    "remaining_amount": {"$gte": deduct},
+                    "used_in_invoices": {"$ne": invoice_id},
+                    **advance_firm_filter,
+                },
+                {
+                    "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
+                    "$addToSet": {"used_in_invoices": invoice_id},
+                    "$set": {"updated_at": get_ist_now_isoformat()},
+                },
+                return_document=True,
+                session=session,
+            )
+            if not updated_advance:
+                continue
+            if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
+                await database.db.advances.update_one(
+                    {"id": advance["id"]},
+                    {"$set": {"status": "Used"}},
+                    session=session,
+                )
+            advance_breakdown.append({"advance_id": advance["id"], "amount": deduct})
+            remaining_to_deduct = round(remaining_to_deduct - deduct, 2)
+
+        if remaining_to_deduct > 0:
+            raise HTTPException(
+                status_code=409,
+                detail="The requested customer advance is no longer available. Refresh and try again.",
+            )
+
+    payments_total = sum(float(payment.get("amount", 0) or 0) for payment in existing.get("payments", []))
+    corrected_balance = round(
+        max(0, float(existing.get("grand_total", 0) or 0) - payments_total - requested_advance),
+        2,
     )
+    final_values = {
+        "status": InvoiceStatus.FINALIZED.value,
+        "invoice_number": invoice_number,
+        "firm_id": invoice_firm,
+        "advance_breakdown": advance_breakdown,
+        "advance_amount": requested_advance,
+        "balance_due": corrected_balance,
+        "updated_at": get_ist_now_isoformat(),
+    }
+    if idempotency_key:
+        final_values["finalize_idempotency_key"] = idempotency_key
+    final_result = await database.db.invoices.update_one(
+        {"id": invoice_id, "deleted_at": None, "status": "Finalizing"},
+        {"$set": final_values},
+        session=session,
+    )
+    if final_result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Invoice changed while it was being finalized")
+
+    updated = await database.db.invoices.find_one({"id": invoice_id}, session=session)
+    if not updated:
+        raise HTTPException(status_code=409, detail="Finalized invoice could not be reloaded")
+    return updated, False
 
 
 @router.put("/invoices/{invoice_id}/finalize")
@@ -1705,214 +2227,100 @@ async def finalize_invoice(
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
-    """Finalize an invoice and assign sequential invoice number"""
-    existing = await database.db.invoices.find_one({"id": invoice_id})
+    """Finalize an invoice, its stock and advance as one durable operation."""
+    idempotency_key = (request.headers.get("Idempotency-Key") or "").strip() or None
+    if idempotency_key and len(idempotency_key) > 200:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is too long")
+
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    existing = await database.db.invoices.find_one({
+        "id": invoice_id,
+        "deleted_at": None,
+    })
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    # Firm isolation: prevent cross-firm finalization
-    firm_id = firm_id or "NJ"
-    firm_id = verify_firm_access(firm_id, request)
-    inv_firm = existing.get("firm_id") or "NJ"
-    if firm_id == "IE1":
-        if inv_firm != "IE1":
-            raise HTTPException(status_code=404, detail="Invoice not found")
-    else:
-        if inv_firm == "IE1":
-            raise HTTPException(status_code=404, detail="Invoice not found")
+    if _validate_invoice_for_finalization(existing, firm_id, idempotency_key):
+        return sanitize_doc(existing)
 
-    if existing.get("status") == InvoiceStatus.FINALIZED.value:
-        raise HTTPException(status_code=400, detail="Invoice is already finalized")
-
-    if not existing.get("items"):
-        raise HTTPException(status_code=400, detail="Cannot finalize an invoice with no items")
-
-    # Atomic lock: only match Draft/Estimate — exclude Finalized AND Finalizing.
-    # Excluding "Finalizing" prevents a stuck invoice from re-incrementing the counter.
-    lock_result = await database.db.invoices.find_one_and_update(
-        {"id": invoice_id, "status": {"$nin": [InvoiceStatus.FINALIZED.value, "Finalizing"]}},
-        {"$set": {"status": "Finalizing", "updated_at": get_ist_now_isoformat()}},
-        return_document=True,
-    )
-    if not lock_result:
-        raise HTTPException(status_code=409, detail="Invoice is already being finalized. Refresh and try again, or ask admin to reset it to Draft.")
-
-    # All work after this point is wrapped in try/except so any failure resets
-    # the invoice back to Draft — prevents invoices getting permanently stuck.
-    claimed_stock_barcodes: list[str] = []
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Invoice safety transaction is unavailable; invoice was not finalized",
+        )
     try:
-        grand_total_val = existing.get("grand_total", 0) or 0
-        advance_val = existing.get("advance_amount", 0) or 0
-        payments_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
-        max_payable = grand_total_val - advance_val
-        if payments_total > max_payable + 1:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Payments (₹{payments_total:.2f}) exceed payable amount (₹{max_payable:.2f}). Please correct the payment amounts."
-            )
-
-        # Claim all tracked tags before consuming an invoice number or customer money.
-        # A single unavailable tag aborts the transaction, leaving every tag untouched.
-        claimed_stock_barcodes = await _claim_invoice_stock_items(
-            invoice_id,
-            existing.get("items", []),
-        )
-
-        firm_id = lock_result.get("firm_id", "NJ") or "NJ"
-        counter_key = f"invoice_number_{firm_id}"
-        counter = await database.db.counters.find_one_and_update(
-            {"_id": counter_key},
-            {"$inc": {"sequence_value": 1}},
-            upsert=True,
-            return_document=True
-        )
-        seq = counter["sequence_value"]
-        if firm_id == "IE1":
-            invoice_number = f"IE1/{seq:04d}"
-        else:
-            invoice_number = f"NJ/1/INV/{seq:04d}"
-
-        await database.db.invoices.update_one({"id": invoice_id}, {"$set": {
-            "status": InvoiceStatus.FINALIZED.value,
-            "invoice_number": invoice_number,
-            "firm_id": firm_id,
-            "updated_at": get_ist_now_isoformat(),
-        }})
-
-        advance_amount = existing.get("advance_amount", 0) or 0
-        advance_pm = existing.get("advance_payment_method")
-        advance_ref = existing.get("advance_reference")
-        customer_id = existing.get("customer_id", "")
-        advance_breakdown = []
-        if advance_amount > 0 and customer_id:
-            active_advances = await database.db.advances.find(
-                {"customer_id": customer_id, "status": "Active"}
-            ).sort("created_at", 1).to_list(100)
-
-            available = sum((adv.get("remaining_amount", adv.get("amount", 0)) or 0) for adv in active_advances)
-
-            if available < advance_amount and advance_pm:
-                shortfall = advance_amount - available
-                new_advance = {
-                    "id": str(__import__("uuid").uuid4()),
-                    "customer_id": customer_id,
-                    "customer_name": existing.get("customer_name", ""),
-                    "customer_phone": existing.get("customer_whatsapp") or existing.get("customer_phone") or "",
-                    "amount": shortfall,
-                    "remaining_amount": shortfall,
-                    "used_amount": 0,
-                    "payment_method": advance_pm,
-                    "reference_number": advance_ref,
-                    "status": "Active",
-                    "used_in_invoices": [],
-                    "notes": f"Auto-recorded from POS during finalization of {invoice_number}",
-                    "created_at": get_ist_now_isoformat(),
-                    "created_by": str(current_user.get("id", current_user.get("_id", ""))),
-                    "source": "pos_inline",
-                    "source_invoice_id": invoice_id,
-                }
-                await database.db.advances.insert_one(new_advance)
-                active_advances.append(new_advance)
-                logging.info(f"Auto-created advance {new_advance['id']} for ₹{shortfall} via {advance_pm} (invoice {invoice_number})")
-                # Audit the auto-created advance (a money record). Wrapped so an
-                # audit failure can never break finalize.
-                try:
-                    await create_audit_log(
-                        action="create", resource_type="advance",
-                        resource_id=new_advance["id"], user=current_user,
-                        details={"amount": shortfall, "source": "pos_inline",
-                                 "invoice_number": invoice_number, "auto_created": True},
-                    )
-                except Exception as _audit_err:
-                    logging.warning(f"audit log for auto-advance failed: {_audit_err}")
-
-            remaining_to_deduct = advance_amount
-            for adv in active_advances:
-                if remaining_to_deduct <= 0:
-                    break
-                adv_remaining = adv.get("remaining_amount", adv.get("amount", 0))
-                deduct = min(remaining_to_deduct, adv_remaining)
-                if deduct <= 0:
-                    continue
-                result = await database.db.advances.find_one_and_update(
-                    {
-                        "id": adv["id"],
-                        "status": "Active",
-                        "remaining_amount": {"$gte": deduct},
-                        "used_in_invoices": {"$ne": invoice_id},
-                    },
-                    {
-                        "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
-                        "$addToSet": {"used_in_invoices": invoice_id},
-                        "$set": {"updated_at": get_ist_now_isoformat()},
-                    },
-                    return_document=True,
+        async with await client.start_session() as session:
+            updated, replayed = await session.with_transaction(
+                lambda active_session: _finalize_invoice_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    idempotency_key,
+                    current_user,
+                    session=active_session,
                 )
-                if result:
-                    if result.get("remaining_amount", 0) <= 0:
-                        await database.db.advances.update_one(
-                            {"id": adv["id"]}, {"$set": {"status": "Used"}}
-                        )
-                    advance_breakdown.append({"advance_id": adv["id"], "amount": deduct})
-                    remaining_to_deduct -= deduct
-                    logging.info(f"Advance {adv['id']}: deducted {deduct} for invoice {invoice_id}")
-                else:
-                    logging.warning(f"Advance {adv['id']}: atomic deduct failed for invoice {invoice_id}")
-
-            if remaining_to_deduct > 0:
-                logging.warning(f"Invoice {invoice_id}: {remaining_to_deduct} advance could not be deducted")
-
-            actual_deducted = advance_amount - remaining_to_deduct
-            breakdown_update: dict = {"advance_breakdown": advance_breakdown}
-            paid_total = sum(p.get("amount", 0) for p in existing.get("payments", []))
-            corrected_balance = round(max(0, existing.get("grand_total", 0) - paid_total - actual_deducted), 2)
-            breakdown_update["advance_amount"] = actual_deducted
-            breakdown_update["balance_due"] = corrected_balance
-            await database.db.invoices.update_one(
-                {"id": invoice_id},
-                {"$set": breakdown_update}
             )
-        elif advance_amount > 0 and not customer_id:
-            logging.warning(f"Invoice {invoice_id}: advance_amount set but no customer_id — advance NOT deducted.")
-
-        updated = await database.db.invoices.find_one({"id": invoice_id})
-        await create_audit_log(
-            action="finalize",
-            resource_type="invoice",
-            resource_id=invoice_id,
-            user=current_user,
-            details={"invoice_number": invoice_number, "grand_total": existing.get("grand_total")},
-        )
-        return sanitize_doc(updated)
-
     except HTTPException:
-        try:
-            await _release_invoice_stock_claims(invoice_id, claimed_stock_barcodes)
-        except Exception as rollback_exc:
-            logging.critical(
-                "Stock rollback failed for invoice %s after finalization rejection: %s",
-                invoice_id,
-                rollback_exc,
-            )
-        await database.db.invoices.update_one(
-            {"id": invoice_id},
-            {"$set": {"status": existing.get("status", InvoiceStatus.DRAFT.value)}}
-        )
         raise
     except Exception as exc:
-        logging.error(f"Finalize failed for invoice {invoice_id}, resetting to Draft: {exc}")
+        logging.exception("Finalize transaction failed for invoice %s", invoice_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Finalization failed safely; no stock, invoice number, or advance was changed. Please try again.",
+        ) from exc
+
+    if not replayed:
         try:
-            await _release_invoice_stock_claims(invoice_id, claimed_stock_barcodes)
-        except Exception as rollback_exc:
-            logging.critical(
-                "Stock rollback failed for invoice %s after finalization error: %s",
-                invoice_id,
-                rollback_exc,
+            invoice_number = updated.get("invoice_number")
+            for entry in updated.get("advance_breakdown", []):
+                await create_audit_log(
+                    action="use",
+                    resource_type="advance",
+                    resource_id=entry.get("advance_id", ""),
+                    user=current_user,
+                    details={
+                        "amount": entry.get("amount", 0),
+                        "invoice_number": invoice_number,
+                        "invoice_id": invoice_id,
+                    },
+                    firm_id=firm_id,
+                )
+            auto_advance = await database.db.advances.find_one({
+                "source_invoice_id": invoice_id,
+                "source": "pos_inline",
+            })
+            if auto_advance:
+                await create_audit_log(
+                    action="create",
+                    resource_type="advance",
+                    resource_id=auto_advance["id"],
+                    user=current_user,
+                    details={
+                        "amount": auto_advance.get("amount", 0),
+                        "source": "pos_inline",
+                        "invoice_number": invoice_number,
+                        "auto_created": True,
+                    },
+                    firm_id=firm_id,
+                )
+            await create_audit_log(
+                action="finalize",
+                resource_type="invoice",
+                resource_id=invoice_id,
+                user=current_user,
+                details={
+                    "invoice_number": invoice_number,
+                    "grand_total": updated.get("grand_total"),
+                },
+                firm_id=firm_id,
             )
-        await database.db.invoices.update_one(
-            {"id": invoice_id},
-            {"$set": {"status": existing.get("status", InvoiceStatus.DRAFT.value)}}
-        )
-        raise HTTPException(status_code=500, detail="Finalization failed. Invoice reset to Draft — please try again.")
+        except Exception as audit_error:
+            logging.warning(
+                "Post-commit audit failed for finalized invoice %s: %s",
+                invoice_id,
+                audit_error,
+            )
+
+    return sanitize_doc(updated)
 
 
 # ── Convert Draft to Estimate ─────────────────────────────────────────────────
@@ -2170,6 +2578,72 @@ async def convert_invoice_firm(
 
 # ── Convert Finalized Invoice → Estimate ──────────────────────────────────────
 
+async def _convert_finalized_to_estimate_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    *,
+    session,
+) -> tuple[dict, str]:
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    existing = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+        session=session,
+    )
+    if not existing:
+        raise HTTPException(status_code=409, detail="Invoice is no longer finalized")
+    invoice_firm = existing.get("firm_id") or "NJ"
+    if (firm_id == "IE1" and invoice_firm != "IE1") or (firm_id != "IE1" and invoice_firm == "IE1"):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    await _restore_invoice_stock_in_session(existing, session=session)
+    await _restore_invoice_advances_in_session(existing, session=session)
+
+    queue_counter = await database.db.counters.find_one_and_update(
+        {"_id": "estimate_queue_order"},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
+        session=session,
+    )
+    quotation_number = existing.get("quotation_number")
+    if not quotation_number:
+        quotation_counter = await database.db.counters.find_one_and_update(
+            {"_id": f"quotation_number_{invoice_firm}"},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+            session=session,
+        )
+        sequence = quotation_counter["sequence_value"]
+        quotation_number = (
+            f"IE1/QUO/{sequence:04d}"
+            if invoice_firm == "IE1"
+            else f"NJ/1/QUO/{sequence:04d}"
+        )
+
+    old_invoice_number = existing.get("invoice_number", "")
+    result = await database.db.invoices.update_one(
+        {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+        {
+            "$set": {
+                "status": InvoiceStatus.ESTIMATE.value,
+                "queue_order": queue_counter["sequence_value"],
+                "quotation_number": quotation_number,
+                "updated_at": get_ist_now_isoformat(),
+            },
+            "$unset": {"invoice_number": "", "finalize_idempotency_key": ""},
+        },
+        session=session,
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Invoice changed while reverting to Estimate")
+    updated = await database.db.invoices.find_one({"id": invoice_id}, session=session)
+    if not updated:
+        raise HTTPException(status_code=409, detail="Estimate could not be reloaded")
+    return updated, old_invoice_number
+
+
 @router.put("/invoices/{invoice_id}/finalized-to-estimate")
 async def convert_finalized_to_estimate(
     invoice_id: str,
@@ -2193,7 +2667,9 @@ async def convert_finalized_to_estimate(
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     # Firm isolation — mirrors delete_invoice
-    firm_id = firm_id or "NJ"
+    firm_id = (firm_id or "NJ").strip()
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
     firm_id = verify_firm_access(firm_id, request)
     inv_firm = existing.get("firm_id") or "NJ"
     if firm_id == "IE1":
@@ -2210,107 +2686,47 @@ async def convert_finalized_to_estimate(
                    f"Current status: '{existing.get('status')}'.",
         )
 
-    # 1. Un-mark stock items (restore "sold" → "in_stock") — mirrors delete_invoice
-    for item in existing.get("items", []):
-        if item.get("barcode") and not item.get("is_unstock", False):
-            await database.db.stock_items.update_one(
-                {"id": str(item["barcode"]), "invoice_id": invoice_id},
-                {"$set": {"status": "in_stock"}, "$unset": {"sold_at": "", "invoice_id": ""}},
-            )
-
-    # 2. Restore advance money — exact mirror of delete_invoice advance logic
-    advance_breakdown = existing.get("advance_breakdown", [])
-    if advance_breakdown:
-        for entry in advance_breakdown:
-            adv_id = entry.get("advance_id")
-            restore_amount = entry.get("amount", 0)
-            if adv_id and restore_amount > 0:
-                await database.db.advances.update_one(
-                    {"id": adv_id},
-                    {
-                        "$pull": {"used_in_invoices": invoice_id},
-                        "$inc": {"remaining_amount": restore_amount, "used_amount": -restore_amount},
-                        "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
-                    },
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice safety transaction is unavailable")
+    try:
+        async with await client.start_session() as session:
+            updated, old_invoice_number = await session.with_transaction(
+                lambda active_session: _convert_finalized_to_estimate_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    session=active_session,
                 )
-                logging.info(f"finalized-to-estimate: restored advance {adv_id} (+{restore_amount}) for invoice {invoice_id}")
-    elif (existing.get("advance_amount", 0) or 0) > 0:
-        # Fallback for pre-breakdown legacy invoices (single advance only)
-        legacy_advances = await database.db.advances.find(
-            {"used_in_invoices": invoice_id}
-        ).to_list(None)
-        legacy_amt = existing.get("advance_amount", 0) or 0
-        if len(legacy_advances) == 1:
-            adv = legacy_advances[0]
-            await database.db.advances.update_one(
-                {"id": adv["id"]},
-                {
-                    "$pull": {"used_in_invoices": invoice_id},
-                    "$inc": {"remaining_amount": legacy_amt, "used_amount": -legacy_amt},
-                    "$set": {"status": "Active", "updated_at": get_ist_now_isoformat()},
-                },
             )
-            logging.info(f"finalized-to-estimate (legacy): restored advance {adv['id']} (+{legacy_amt}) for invoice {invoice_id}")
-        elif len(legacy_advances) > 1:
-            logging.warning(
-                f"finalized-to-estimate {invoice_id}: multiple advances found but no advance_breakdown — "
-                f"advance restore skipped to prevent double-credit. advance_amount={legacy_amt}, "
-                f"advance_ids={[a['id'] for a in legacy_advances]}"
-            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Finalized-to-estimate transaction failed for %s", invoice_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Revert failed safely; stock and advance money were not changed.",
+        ) from exc
 
-    # 3. Get next queue_order for the Estimate queue
-    q_counter = await database.db.counters.find_one_and_update(
-        {"_id": "estimate_queue_order"},
-        {"$inc": {"sequence_value": 1}},
-        upsert=True,
-        return_document=True,
-    )
-    next_order = q_counter["sequence_value"]
-
-    # 4. Keep existing quotation_number; assign a new one if missing
-    quotation_number = existing.get("quotation_number")
-    if not quotation_number:
-        quo_counter_key = f"quotation_number_{firm_id}"
-        quo_counter = await database.db.counters.find_one_and_update(
-            {"_id": quo_counter_key},
-            {"$inc": {"sequence_value": 1}},
-            upsert=True,
-            return_document=True,
-        )
-        q_seq = quo_counter["sequence_value"]
-        quotation_number = (
-            f"IE1/QUO/{q_seq:04d}" if firm_id == "IE1" else f"NJ/1/QUO/{q_seq:04d}"
-        )
-
-    # 5. Set status → Estimate, clear invoice_number (permanently consumed)
-    old_invoice_number = existing.get("invoice_number", "")
-    await database.db.invoices.update_one(
-        {"id": invoice_id},
-        {
-            "$set": {
-                "status": InvoiceStatus.ESTIMATE.value,
-                "queue_order": next_order,
-                "quotation_number": quotation_number,
-                "updated_at": get_ist_now_isoformat(),
+    try:
+        await create_audit_log(
+            action="finalized_to_estimate",
+            resource_type="invoice",
+            resource_id=invoice_id,
+            user=current_user,
+            details={
+                "old_invoice_number": old_invoice_number,
+                "quotation_number": updated.get("quotation_number"),
+                "grand_total": existing.get("grand_total"),
+                "customer_name": existing.get("customer_name"),
             },
-            "$unset": {"invoice_number": ""},
-        },
-    )
-
-    updated = await database.db.invoices.find_one({"id": invoice_id})
-
-    await create_audit_log(
-        action="finalized_to_estimate",
-        resource_type="invoice",
-        resource_id=invoice_id,
-        user=current_user,
-        details={
-            "old_invoice_number": old_invoice_number,
-            "quotation_number": quotation_number,
-            "grand_total": existing.get("grand_total"),
-            "customer_name": existing.get("customer_name"),
-        },
-    )
+            firm_id=firm_id,
+        )
+    except Exception as audit_error:
+        logging.warning(
+            "Post-commit finalized-to-estimate audit failed for invoice %s: %s",
+            invoice_id,
+            audit_error,
+        )
 
     return sanitize_doc(updated)
 

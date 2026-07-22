@@ -6,21 +6,31 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from typing import Optional
+import hashlib
 import io
+import json
+import logging
+import math
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from app import database
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, verify_firm_access
 from app.models.user import UserRole
 from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
 
 
+SUPPORTED_FIRMS = {"NJ", "IE1"}
+
+
 class UseAdvanceRequest(BaseModel):
     invoice_id: str = Field(..., min_length=1)
     amount_used: float = Field(..., gt=0)
+    idempotency_key: str = Field(..., min_length=8, max_length=255)
     # firm_id scopes advance lookup — NJ advance cannot be used for IE1 invoices
-    firm_id: Optional[str] = "NJ"
+    firm_id: Optional[str] = None
 
 router = APIRouter(tags=["Advances"])
 
@@ -28,63 +38,147 @@ router = APIRouter(tags=["Advances"])
 from app.utils.doc_utils import sanitize_doc
 
 
+def _resolve_advance_firm(request: Request, body_firm: Optional[str]) -> str:
+    query_firm = request.query_params.get("firm_id")
+    normalized_body_firm = (body_firm or "").strip() or None
+    if query_firm and normalized_body_firm and query_firm != normalized_body_firm:
+        raise HTTPException(
+            status_code=400,
+            detail="Firm in the request does not match the selected firm",
+        )
+    firm_id = (query_firm or normalized_body_firm or "NJ").strip()
+    if firm_id not in SUPPORTED_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    return verify_firm_access(firm_id, request)
+
+
+def _advance_create_fingerprint(data: AdvanceCreate, firm_id: str) -> str:
+    payment_method = data.payment_method
+    if hasattr(payment_method, "value"):
+        payment_method = payment_method.value
+    canonical = {
+        "customer_id": (data.customer_id or "").strip(),
+        "customer_name": data.customer_name.strip(),
+        "amount": round(float(data.amount), 2),
+        "payment_method": str(payment_method),
+        "reference_number": (data.reference_number or "").strip() or None,
+        "notes": (data.notes or "").strip() or None,
+        "firm_id": firm_id,
+    }
+    encoded = json.dumps(
+        canonical,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _stored_advance_create_fingerprint(advance: dict) -> str:
+    stored = advance.get("idempotency_fingerprint")
+    if stored:
+        return str(stored)
+    return _advance_create_fingerprint(
+        AdvanceCreate(
+            customer_id=advance.get("customer_id"),
+            customer_name=advance.get("customer_name", ""),
+            amount=advance.get("amount"),
+            payment_method=advance.get("payment_method", "Cash"),
+            reference_number=advance.get("reference_number"),
+            notes=advance.get("notes"),
+            idempotency_key=advance.get("idempotency_key"),
+            firm_id=advance.get("firm_id") or "NJ",
+        ),
+        advance.get("firm_id") or "NJ",
+    )
+
+
+def _idempotent_advance_replay(advance: dict, expected_fingerprint: str) -> dict:
+    if _stored_advance_create_fingerprint(advance) != expected_fingerprint:
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency key was reused with different advance details",
+        )
+    return sanitize_doc(advance)
+
+
 # ── Create Advance Entry ─────────────────────────────────────────────────────
 
 @router.post("/advances")
 async def create_advance(
     data: AdvanceCreate,
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Create a new advance payment entry.
 
     Supports optional `idempotency_key` to prevent duplicate inserts on network
-    retry — if the same key was used in the last 24h, returns the existing record.
+    retry. Reusing a key with different advance details is rejected.
     """
+    firm_id = _resolve_advance_firm(request, data.firm_id)
+    customer_id = (data.customer_id or "").strip()
+    if not customer_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Select an existing customer before recording advance money",
+        )
+    if not data.customer_name.strip():
+        raise HTTPException(status_code=400, detail="Customer name is required")
+    amount = round(float(data.amount), 2)
+    if not math.isfinite(amount) or amount <= 0:
+        raise HTTPException(status_code=400, detail="Advance amount must be at least 0.01")
+    fingerprint = _advance_create_fingerprint(data, firm_id)
+
     # Idempotency check — protect against double-tap / network retry
     if data.idempotency_key:
         existing = await database.db.advances.find_one({"idempotency_key": data.idempotency_key})
         if existing:
-            return sanitize_doc(existing)
+            return _idempotent_advance_replay(existing, fingerprint)
 
     entry = AdvanceEntry(
-        customer_id=data.customer_id,
-        customer_name=data.customer_name,
-        amount=data.amount,
+        customer_id=customer_id,
+        customer_name=data.customer_name.strip(),
+        amount=amount,
         payment_method=data.payment_method,
-        reference_number=data.reference_number,
-        notes=data.notes,
-        remaining_amount=data.amount,  # initially full amount is remaining
+        reference_number=(data.reference_number or "").strip() or None,
+        notes=(data.notes or "").strip() or None,
+        remaining_amount=amount,
         idempotency_key=data.idempotency_key,
-        firm_id=data.firm_id or "NJ",
+        firm_id=firm_id,
         created_by=str(current_user.get("_id", current_user.get("id", ""))),
         created_at=get_ist_now_isoformat(),
         updated_at=get_ist_now_isoformat(),
     )
     entry_dict = entry.model_dump()
+    entry_dict["customer_phone"] = (data.customer_phone or "").strip() or None
+    if data.idempotency_key:
+        entry_dict["idempotency_fingerprint"] = fingerprint
     try:
         await database.db.advances.insert_one(entry_dict)
     except Exception as e:
         # If the unique idempotency index rejects a concurrent double-tap, return
         # the advance that won the race (idempotent replay) instead of a 500.
-        from pymongo.errors import DuplicateKeyError
         if isinstance(e, DuplicateKeyError) and data.idempotency_key:
             existing = await database.db.advances.find_one({"idempotency_key": data.idempotency_key})
             if existing:
-                return sanitize_doc(existing)
+                return _idempotent_advance_replay(existing, fingerprint)
         raise
-    await create_audit_log(
-        action="create",
-        resource_type="advance",
-        resource_id=entry_dict.get("id"),
-        user=current_user,
-        details={
-            "customer_id": entry_dict.get("customer_id"),
-            "customer_name": entry_dict.get("customer_name"),
-            "amount": entry_dict.get("amount"),
-            "payment_method": str(entry_dict.get("payment_method")),
-            "reference_number": entry_dict.get("reference_number"),
-        },
-    )
+    try:
+        await create_audit_log(
+            action="create",
+            resource_type="advance",
+            resource_id=entry_dict.get("id"),
+            user=current_user,
+            details={
+                "customer_id": entry_dict.get("customer_id"),
+                "customer_name": entry_dict.get("customer_name"),
+                "amount": entry_dict.get("amount"),
+                "payment_method": str(entry_dict.get("payment_method")),
+                "reference_number": entry_dict.get("reference_number"),
+            },
+        )
+    except Exception as exc:
+        logging.warning("Advance creation audit failed for %s: %s", entry.id, exc)
     return sanitize_doc(entry_dict)
 
 
@@ -193,85 +287,214 @@ async def get_advance(
 async def use_advance(
     advance_id: str,
     body: UseAdvanceRequest,
+    request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
-    """Mark advance as used against an invoice.
-
-    Uses atomic MongoDB conditional update to prevent double-spend race condition.
-    The update only succeeds if remaining_amount >= amount_used at DB level.
-    """
+    """Atomically apply customer advance money to a finalized invoice."""
     invoice_id = body.invoice_id
-    amount_used = body.amount_used
-    firm_id = body.firm_id or "NJ"
+    amount_used = round(float(body.amount_used), 2)
+    if not math.isfinite(amount_used) or amount_used <= 0:
+        raise HTTPException(status_code=400, detail="Advance use amount must be at least 0.01")
+    idempotency_key = body.idempotency_key.strip()
+    if len(idempotency_key) < 8:
+        raise HTTPException(status_code=400, detail="Retry key is too short")
+    requested_firm = _resolve_advance_firm(request, body.firm_id)
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Advance safety check is unavailable. No money was changed.",
+        )
 
-    # Build firm filter for the atomic match — prevents NJ advance being consumed by IE1
-    if firm_id != "NJ":
-        firm_match: dict = {"firm_id": firm_id}
-    else:
-        firm_match = {
-            "$or": [
-                {"firm_id": "NJ"},
-                {"firm_id": None},
-                {"firm_id": {"$exists": False}},
-            ]
-        }
+    async def apply_usage(session):
+        invoice = await database.db.invoices.find_one(
+            {"id": invoice_id, "deleted_at": None},
+            session=session,
+        )
+        if not invoice:
+            raise HTTPException(status_code=404, detail="Invoice not found")
+        if invoice.get("status") != "Finalized":
+            raise HTTPException(status_code=409, detail="Advance can only be applied to a finalized invoice")
 
-    # Atomic conditional update: only succeeds if advance is active AND has enough remaining
-    # AND belongs to the same firm. Prevents TOCTOU race + cross-firm misuse.
-    result = await database.db.advances.find_one_and_update(
-        {
-            "id": advance_id,
-            "status": AdvanceStatus.ACTIVE.value,
-            "remaining_amount": {"$gte": amount_used},
-            **firm_match,
-        },
-        {
-            "$inc": {
-                "used_amount": amount_used,
-                "remaining_amount": -amount_used,
-            },
-            "$set": {"updated_at": get_ist_now_isoformat()},
-            "$addToSet": {"used_in_invoices": invoice_id},
-        },
-        return_document=True,  # return the updated document
-    )
-
-    if not result:
-        # Distinguish between not found, not active, firm mismatch, and insufficient funds
-        advance = await database.db.advances.find_one({"id": advance_id})
-        if not advance:
-            raise HTTPException(status_code=404, detail="Advance not found")
-        if advance.get("status") != AdvanceStatus.ACTIVE.value:
-            raise HTTPException(status_code=400, detail="Advance is not active")
-        # Firm mismatch check — cross-firm advance usage is blocked
-        adv_firm = advance.get("firm_id") or "NJ"
-        req_firm = firm_id or "NJ"
-        if adv_firm != req_firm:
+        invoice_firm = invoice.get("firm_id") or "NJ"
+        if requested_firm != invoice_firm:
             raise HTTPException(
                 status_code=400,
-                detail=f"Advance belongs to firm '{adv_firm}', cannot be used for firm '{req_firm}'"
+                detail=f"Invoice belongs to firm '{invoice_firm}', not '{requested_firm}'",
             )
-        remaining = advance.get("remaining_amount", 0)
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot use {amount_used}, only {remaining} remaining"
-        )
+        invoice_customer_id = invoice.get("customer_id")
+        if not invoice_customer_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Invoice has no linked customer, so advance money cannot be used.",
+            )
 
-    # If remaining hit 0, mark as Used
-    if result.get("remaining_amount", 0) <= 0:
-        await database.db.advances.update_one(
-            {"id": advance_id, "remaining_amount": {"$lte": 0}},
-            {"$set": {"status": AdvanceStatus.USED.value}}
-        )
-        result["status"] = AdvanceStatus.USED.value
+        advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+        if not advance:
+            raise HTTPException(status_code=404, detail="Advance not found")
 
-    await create_audit_log(
-        action="use",
-        resource_type="advance",
-        resource_id=advance_id,
-        user=current_user,
-        details={"invoice_id": invoice_id, "amount_used": amount_used, "remaining": result.get("remaining_amount", 0)},
-    )
+        existing_usage = next(
+            (
+                usage for usage in (advance.get("usage_records") or [])
+                if usage.get("idempotency_key") == idempotency_key
+            ),
+            None,
+        )
+        if existing_usage:
+            same_request = (
+                existing_usage.get("invoice_id") == invoice_id
+                and abs(float(existing_usage.get("amount", 0)) - amount_used) < 0.005
+            )
+            if not same_request:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This retry key was already used for a different advance amount or invoice",
+                )
+            return advance, True
+
+        advance_firm = advance.get("firm_id") or "NJ"
+        if advance_firm != invoice_firm:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Advance belongs to firm '{advance_firm}', cannot be used for firm '{invoice_firm}'",
+            )
+        if advance.get("customer_id") != invoice_customer_id:
+            raise HTTPException(status_code=400, detail="Advance and invoice belong to different customers.")
+        if advance.get("status") != AdvanceStatus.ACTIVE.value:
+            raise HTTPException(status_code=400, detail="Advance is not active")
+
+        if advance.get("remaining_amount") is None:
+            try:
+                legacy_amount = round(float(advance.get("amount", 0) or 0), 2)
+                legacy_used = round(float(advance.get("used_amount", 0) or 0), 2)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Legacy advance balance is invalid and requires review",
+                ) from exc
+            legacy_remaining = round(max(0, legacy_amount - legacy_used), 2)
+            legacy_match = {
+                "id": advance_id,
+                "status": AdvanceStatus.ACTIVE.value,
+                "customer_id": invoice_customer_id,
+                "$or": [
+                    {"remaining_amount": {"$exists": False}},
+                    {"remaining_amount": None},
+                ],
+            }
+            if "amount" in advance:
+                legacy_match["amount"] = advance.get("amount")
+            if "used_amount" in advance:
+                legacy_match["used_amount"] = advance.get("used_amount")
+            else:
+                legacy_match["used_amount"] = {"$exists": False}
+            advance = await database.db.advances.find_one_and_update(
+                legacy_match,
+                {"$set": {
+                    "remaining_amount": legacy_remaining,
+                    "updated_at": get_ist_now_isoformat(),
+                }},
+                return_document=ReturnDocument.AFTER,
+                session=session,
+            )
+            if not advance:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Legacy advance balance changed. Refresh and try again.",
+                )
+
+        invoice_due = float(invoice.get("balance_due", 0) or 0)
+        if amount_used > invoice_due + 0.005:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot apply {amount_used}, invoice balance is only {invoice_due}",
+            )
+
+        usage = {
+            "idempotency_key": idempotency_key,
+            "invoice_id": invoice_id,
+            "amount": amount_used,
+            "used_at": get_ist_now_isoformat(),
+            "used_by": current_user.get("id"),
+        }
+        updated_advance = await database.db.advances.find_one_and_update(
+            {
+                "id": advance_id,
+                "status": AdvanceStatus.ACTIVE.value,
+                "customer_id": invoice_customer_id,
+                "remaining_amount": {"$gte": amount_used},
+                "usage_records.idempotency_key": {"$ne": idempotency_key},
+            },
+            {
+                "$inc": {"used_amount": amount_used, "remaining_amount": -amount_used},
+                "$set": {"updated_at": usage["used_at"]},
+                "$addToSet": {"used_in_invoices": invoice_id},
+                "$push": {"usage_records": usage},
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
+        if not updated_advance:
+            raise HTTPException(
+                status_code=409,
+                detail="Advance balance changed. Refresh and try again.",
+            )
+
+        updated_invoice = await database.db.invoices.find_one_and_update(
+            {
+                "id": invoice_id,
+                "deleted_at": None,
+                "status": "Finalized",
+                "customer_id": invoice_customer_id,
+                "balance_due": {"$gte": amount_used},
+                "advance_breakdown.idempotency_key": {"$ne": idempotency_key},
+            },
+            {
+                "$inc": {"advance_amount": amount_used, "balance_due": -amount_used},
+                "$push": {"advance_breakdown": {
+                    "advance_id": advance_id,
+                    "amount": amount_used,
+                    "idempotency_key": idempotency_key,
+                }},
+                "$set": {"updated_at": usage["used_at"]},
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
+        if not updated_invoice:
+            raise HTTPException(
+                status_code=409,
+                detail="Invoice balance changed. Refresh and try again.",
+            )
+
+        if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
+            await database.db.advances.update_one(
+                {"id": advance_id, "remaining_amount": {"$lte": 0}},
+                {"$set": {"status": AdvanceStatus.USED.value}},
+                session=session,
+            )
+            updated_advance["status"] = AdvanceStatus.USED.value
+        return updated_advance, False
+
+    async with await client.start_session() as session:
+        result, replayed = await session.with_transaction(apply_usage)
+
+    if not replayed:
+        try:
+            await create_audit_log(
+                action="use",
+                resource_type="advance",
+                resource_id=advance_id,
+                user=current_user,
+                details={
+                    "invoice_id": invoice_id,
+                    "amount_used": amount_used,
+                    "remaining": result.get("remaining_amount", 0),
+                    "idempotency_key": idempotency_key,
+                },
+            )
+        except Exception as exc:
+            logging.warning("Advance usage audit failed for %s: %s", advance_id, exc)
     return sanitize_doc(result)
 
 

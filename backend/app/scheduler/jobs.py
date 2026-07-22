@@ -2,15 +2,12 @@
 
 import logging
 import uuid
-from datetime import datetime, timedelta, date
+from datetime import datetime, timedelta
 from functools import wraps
 
-import pytz
-
-from app.database import db
+from app import database
 from app.services.cache_service import redis_client
-from app.utils.datetime_utils import get_ist_now_isoformat
-from app.config import Config
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 
 # ============== DISTRIBUTED JOB LOCKING ==============
@@ -105,7 +102,7 @@ async def create_reminder_atomic(
 
     Returns True if reminder was created, False if duplicate existed.
     """
-    collection = db[collection_name]
+    collection = database.db[collection_name]
 
     try:
         # Use findOneAndUpdate with upsert=True and setOnInsert
@@ -137,8 +134,8 @@ async def update_overdue_statuses():
     logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
-        today = date.today().isoformat()
-        result = await db.installment_plans.update_many(
+        today = get_ist_now().date().isoformat()
+        result = await database.db.installment_plans.update_many(
             {
                 "status": {"$ne": "completed"},
                 "end_date": {"$lt": today}
@@ -151,7 +148,7 @@ async def update_overdue_statuses():
         # CustomerDebit model uses `status` (pending/partial/paid/overdue), not
         # `payment_status`/`fully_paid` — the old field names never matched, so
         # debits never auto-marked overdue. Exclude already-paid/overdue.
-        result = await db.customer_debits.update_many(
+        result = await database.db.customer_debits.update_many(
             {
                 "status": {"$nin": ["paid", "overdue"]},
                 "due_date": {"$lt": today}
@@ -187,13 +184,13 @@ async def cleanup_delivered_entries():
         # SAFETY: Only delete lightweight delivery stubs (is_manual_delivery=True).
         # Real settlement/return records also carry a delivery_token after PDF download —
         # removing this filter would permanently destroy live financial records.
-        deleted_s = await db.settlements.delete_many({
+        deleted_s = await database.db.settlements.delete_many({
             "delivery_status": "delivered",
             "delivered_at": {"$lte": cutoff},
             "delivery_token": {"$ne": None},
             "is_manual_delivery": True,
         })
-        deleted_r = await db.supplier_returns.delete_many({
+        deleted_r = await database.db.supplier_returns.delete_many({
             "delivery_status": "delivered",
             "delivered_at": {"$lte": cutoff},
             "delivery_token": {"$ne": None},
@@ -215,7 +212,7 @@ async def create_payment_reminders():
     logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
-        today = date.today()
+        today = get_ist_now().date()
         # Query the per-installment SCHEDULE rows (the real due-data). The plan
         # header has no `status`/`next_payment_date` fields — the old query matched
         # nothing, so reminders never got created. Bound the window on BOTH sides
@@ -224,7 +221,7 @@ async def create_payment_reminders():
         window_start = (today - timedelta(days=2)).isoformat()
         window_end = (today + timedelta(days=3)).isoformat()
 
-        schedules = await db.installment_schedules.find({
+        schedules = await database.db.installment_schedules.find({
             "status": {"$in": ["pending", "overdue", "partial"]},
             "due_date": {"$gte": window_start, "$lte": window_end},
             "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
@@ -234,7 +231,7 @@ async def create_payment_reminders():
         skipped_count = 0
 
         for sch in schedules:
-            plan = await db.installment_plans.find_one({"id": sch.get("plan_id")})
+            plan = await database.db.installment_plans.find_one({"id": sch.get("plan_id")})
             if not plan or not plan.get("is_active", True):
                 skipped_count += 1
                 continue
@@ -287,12 +284,12 @@ async def process_order_reminders():
     logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
-        today = date.today()
+        today = get_ist_now().date()
         stats = {"production": 0, "delivery": 0, "low_advance": 0, "skipped": 0}
 
         # ========== PRODUCTION START REMINDERS ==========
         production_start_date = today + timedelta(days=30)
-        orders_needing_production = await db.orders.find({
+        orders_needing_production = await database.db.orders.find({
             "deleted_at": None,
             "status": "booked",
             "expected_delivery_date": {"$lte": production_start_date.isoformat()}
@@ -332,7 +329,7 @@ async def process_order_reminders():
 
         # ========== DELIVERY TOMORROW REMINDERS ==========
         tomorrow = (today + timedelta(days=1)).isoformat()
-        orders_due_tomorrow = await db.orders.find({
+        orders_due_tomorrow = await database.db.orders.find({
             "deleted_at": None,
             "status": {"$nin": ["delivered", "cancelled"]},
             "expected_delivery_date": tomorrow
@@ -372,7 +369,7 @@ async def process_order_reminders():
 
         # ========== LOW ADVANCE WARNINGS ==========
         week_ago = (today - timedelta(days=7)).isoformat()
-        low_advance_orders = await db.orders.find({
+        low_advance_orders = await database.db.orders.find({
             "deleted_at": None,
             "status": {"$nin": ["delivered", "cancelled"]},
             "payment_percentage": {"$lt": 30}
@@ -428,8 +425,7 @@ async def send_pending_notifications():
     summary notification per run — so staff can follow up. (OneSignal removed.)
     """
     job_name = "send_pending_notifications"
-    ist = pytz.timezone('Asia/Kolkata')
-    current_hour = datetime.now(ist).hour
+    current_hour = get_ist_now().hour
 
     if current_hour < 11 or current_hour > 21:
         logging.debug("Outside notification window (11 AM - 9 PM IST)")
@@ -438,7 +434,7 @@ async def send_pending_notifications():
     logging.info("[AUDIT:START] Job=%s", job_name)
 
     try:
-        reminders = await db.payment_reminders.find({
+        reminders = await database.db.payment_reminders.find({
             "status": "pending",
             "sent_at": {"$exists": False}
         }).limit(50).to_list(None)
@@ -471,7 +467,7 @@ async def send_pending_notifications():
         # Mark these reminders sent so they aren't re-notified next run.
         ids = [r["id"] for r in reminders if r.get("id")]
         if ids:
-            await db.payment_reminders.update_many(
+            await database.db.payment_reminders.update_many(
                 {"id": {"$in": ids}, "status": "pending"},
                 {"$set": {"status": "sent", "sent_at": get_ist_now_isoformat()}}
             )

@@ -6,13 +6,22 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.Query
+import okhttp3.MultipartBody
 
 interface NavrangApi {
     @POST("auth/login") suspend fun login(@Body request: LoginRequest): LoginResponse
     @GET("auth/me") suspend fun me(): UserDto
     @POST("auth/logout") suspend fun logout(): MessageResponse
     @GET("stock/{tagNumber}") suspend fun stock(@Path("tagNumber") tagNumber: Long): StockItemDto
+    @GET("suppliers") suspend fun suppliers(
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 100,
+    ): SupplierListResponse
+    @Multipart
+    @POST("upload") suspend fun uploadImage(@Part file: MultipartBody.Part): ImageUploadResponse
     @GET("stock") suspend fun stockItems(
         @Query("page") page: Int = 1,
         @Query("page_size") pageSize: Int = 100,

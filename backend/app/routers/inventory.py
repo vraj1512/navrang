@@ -22,7 +22,11 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from pymongo import ReturnDocument
 from app import database
-from app.dependencies import get_current_user, require_role, require_inventory_access
+from app.dependencies import (
+    require_role,
+    require_inventory_access,
+    require_inventory_write,
+)
 from app.utils.security import sanitize_mongodb_input
 from app.models.user import UserRole
 from app.models.inventory import (
@@ -37,6 +41,89 @@ from app.utils.doc_utils import sanitize_doc
 import logging
 
 router = APIRouter(tags=["Inventory"])
+
+
+POSITIVE_TRANSACTION_TYPES = {
+    TransactionType.PURCHASE,
+    TransactionType.ORDER_RETURN,
+}
+NEGATIVE_TRANSACTION_TYPES = {
+    TransactionType.ORDER_ALLOCATION,
+    TransactionType.WASTAGE,
+    TransactionType.SALE,
+}
+
+
+def validate_transaction_quantity_sign(
+    transaction_type: TransactionType,
+    quantity_grams: float,
+) -> None:
+    """Keep the signed movement consistent with its ledger meaning."""
+    if transaction_type in POSITIVE_TRANSACTION_TYPES and quantity_grams <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{transaction_type.value} quantity_grams must be positive",
+        )
+    if transaction_type in NEGATIVE_TRANSACTION_TYPES and quantity_grams >= 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{transaction_type.value} quantity_grams must be negative",
+        )
+
+
+def _already_reversed_allocation_ids(
+    allocations: list[dict],
+    returns: list[dict],
+) -> set[str]:
+    """Resolve linked reversals and safely pair pre-link legacy return rows."""
+    allocation_by_id = {
+        str(allocation.get("id")): allocation
+        for allocation in allocations
+        if allocation.get("id")
+    }
+    reversed_ids = {
+        str(allocation.get("id"))
+        for allocation in allocations
+        if allocation.get("id") and allocation.get("reversed_by_transaction_id")
+    }
+
+    legacy_returns = []
+    for return_transaction in returns:
+        allocation_id = return_transaction.get("reversal_of_transaction_id")
+        if allocation_id and str(allocation_id) in allocation_by_id:
+            reversed_ids.add(str(allocation_id))
+        else:
+            legacy_returns.append(return_transaction)
+
+    # ORDER_RETURN rows created before reversal links mirrored one allocation row.
+    # Pair them deterministically so deployment cannot make old releases actionable again.
+    for return_transaction in legacy_returns:
+        try:
+            return_weight = abs(float(return_transaction.get("quantity_grams", 0)))
+        except (TypeError, ValueError):
+            continue
+        return_purity = str(return_transaction.get("purity") or "").upper().strip()
+        for allocation in allocations:
+            allocation_id = str(allocation.get("id") or "")
+            if not allocation_id or allocation_id in reversed_ids:
+                continue
+            try:
+                allocation_weight = abs(float(allocation.get("quantity_grams", 0)))
+            except (TypeError, ValueError):
+                continue
+            if (
+                str(allocation.get("purity") or "").upper().strip() == return_purity
+                and math.isclose(
+                    allocation_weight,
+                    return_weight,
+                    rel_tol=0.0,
+                    abs_tol=1e-9,
+                )
+            ):
+                reversed_ids.add(allocation_id)
+                break
+
+    return reversed_ids
 
 
 async def get_inventory_rate(purity: str, balance: Optional[dict] = None) -> float:
@@ -281,6 +368,21 @@ async def create_transaction(
         # Validate quantity (Pydantic allows any float; reject zero / unsafe magnitudes here)
         if request.quantity_grams == 0:
             raise HTTPException(status_code=400, detail="quantity_grams cannot be zero")
+        if request.transaction_type in {
+            TransactionType.ORDER_ALLOCATION,
+            TransactionType.ORDER_RETURN,
+        }:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"{request.transaction_type.value} must use the dedicated "
+                    "order inventory lifecycle endpoint"
+                ),
+            )
+        validate_transaction_quantity_sign(
+            request.transaction_type,
+            request.quantity_grams,
+        )
         if abs(request.quantity_grams) > 1_000_000:
             raise HTTPException(status_code=400, detail="quantity_grams exceeds safe limit (1,000,000g)")
         if request.rate_per_gram > 1_000_000:
@@ -289,7 +391,7 @@ async def create_transaction(
         # Calculate transaction value
         transaction_value = abs(request.quantity_grams) * request.rate_per_gram
 
-        async with database.client.start_session() as session:
+        async with await database.client.start_session() as session:
             async with session.start_transaction():
                 updated_balance = await update_balance(
                     purity_normalized,
@@ -364,7 +466,7 @@ async def create_transaction(
 @router.post("/inventory/allocate-order")
 async def allocate_order(
     order_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_inventory_write)
 ):
     """
     Allocate gold to an order
@@ -387,7 +489,7 @@ async def allocate_order(
     purity_allocations = {}
     for item in order.get("items", []):
         purity = item.get("purity", "").upper()
-        weight = item.get("estimated_weight_grams", 0)
+        weight = item.get("estimated_weight_grams", 0) * (item.get("quantity") or 1)
         purity_allocations[purity] = purity_allocations.get(purity, 0) + weight
 
     if not purity_allocations:
@@ -403,7 +505,7 @@ async def allocate_order(
         balances_by_purity[purity] = await get_or_create_balance(purity)
 
     # Use MongoDB transaction for atomic allocation
-    async with database.client.start_session() as session:
+    async with await database.client.start_session() as session:
         async with session.start_transaction():
             try:
                 # CRITICAL FIX: Check for existing allocation INSIDE the transaction
@@ -504,106 +606,155 @@ async def allocate_order(
                 raise HTTPException(status_code=500, detail=f"Failed to allocate inventory: {str(e)}")
 
 
+async def _release_order_in_transaction(
+    order_id: str,
+    current_user: dict,
+    session,
+) -> dict:
+    allocations = await database.db.inventory_transactions.find({
+        "order_id": order_id,
+        "transaction_type": "order_allocation"
+    }, session=session).to_list(None)
+    if not allocations:
+        return {"success": True, "message": "No allocations to release"}
+
+    existing_returns = await database.db.inventory_transactions.find({
+        "order_id": order_id,
+        "transaction_type": "order_return",
+    }, session=session).to_list(None)
+    reversed_allocation_ids = _already_reversed_allocation_ids(
+        allocations,
+        existing_returns,
+    )
+    pending_allocations = [
+        allocation
+        for allocation in allocations
+        if str(allocation.get("id") or "") not in reversed_allocation_ids
+    ]
+    if not pending_allocations:
+        return {
+            "success": True,
+            "message": "Order allocations already released",
+            "releases": [],
+        }
+
+    releases = []
+    for alloc in pending_allocations:
+        allocation_id = str(alloc.get("id") or "")
+        if not allocation_id:
+            raise ValueError("Inventory allocation is missing its transaction id")
+        purity = alloc["purity"]
+        allocated_weight = abs(alloc["quantity_grams"])
+        balance = await get_or_create_balance(purity, session=session)
+
+        allocation_rate = alloc.get("rate_per_gram", 0)
+        try:
+            allocation_rate = float(allocation_rate)
+        except (TypeError, ValueError):
+            allocation_rate = 0
+        if not math.isfinite(allocation_rate) or allocation_rate <= 0:
+            allocation_rate = await get_inventory_rate(purity, balance)
+
+        transaction = InventoryTransaction(
+            transaction_type=TransactionType.ORDER_RETURN,
+            purity=purity,
+            quantity_grams=allocated_weight,
+            rate_per_gram=allocation_rate,
+            transaction_value=allocated_weight * allocation_rate,
+            order_id=order_id,
+            order_number=alloc.get("order_number"),
+            reversal_of_transaction_id=allocation_id,
+            created_by_id=current_user["id"],
+            created_by_name=current_user["full_name"],
+            balance_after_grams=balance["current_stock_grams"],
+            notes=f"Released {allocated_weight}g {purity} from cancelled order"
+        )
+
+        # Claim the exact allocation in the same transaction as its balance and
+        # return row. with_transaction retries a concurrent write conflict.
+        claim_result = await database.db.inventory_transactions.update_one(
+            {
+                "id": allocation_id,
+                "transaction_type": "order_allocation",
+                "$or": [
+                    {"reversed_by_transaction_id": {"$exists": False}},
+                    {"reversed_by_transaction_id": None},
+                ],
+            },
+            {"$set": {
+                "reversed_by_transaction_id": transaction.id,
+                "reversed_at": get_ist_now_isoformat(),
+            }},
+            session=session,
+        )
+        if claim_result.modified_count != 1:
+            continue
+
+        updated_balance = await database.db.inventory_balances.find_one_and_update(
+            {
+                "purity": purity,
+                "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
+            },
+            {
+                "$inc": {
+                    "allocated_stock_grams": -allocated_weight,
+                    "available_stock_grams": allocated_weight
+                },
+                "$set": {"last_updated": get_ist_now_isoformat()}
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session
+        )
+        if not updated_balance:
+            raise ValueError(
+                f"Insufficient allocated stock for {purity}. Required: {allocated_weight}g"
+            )
+
+        transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
+        transaction_dict["balance_after_grams"] = updated_balance["current_stock_grams"]
+        insert_result = await database.db.inventory_transactions.insert_one(
+            transaction_dict, session=session
+        )
+        if not insert_result.inserted_id:
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to record allocation transaction"
+            )
+        releases.append(transaction_dict)
+
+    if not releases:
+        return {
+            "success": True,
+            "message": "Order allocations already released",
+            "releases": [],
+        }
+
+    logging.info(f"Inventory released for order {order_id}")
+    return {
+        "success": True,
+        "message": "Inventory released successfully",
+        "releases": sanitize_doc(releases)
+    }
+
+
 @router.post("/inventory/release-order")
 async def release_order(
     order_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_inventory_write)
 ):
-    """
-    Release allocated gold from cancelled order
-
-    Returns allocated stock back to available pool
-    """
+    """Release each order allocation exactly once."""
     order_id = sanitize_mongodb_input(order_id)
 
     try:
-        async with database.client.start_session() as session:
-            async with session.start_transaction():
-                # A failed record insert must roll back the corresponding balance update.
-                allocations = await database.db.inventory_transactions.find({
-                    "order_id": order_id,
-                    "transaction_type": "order_allocation"
-                }, session=session).to_list(None)
+        async with await database.client.start_session() as session:
+            async def release_callback(active_session):
+                return await _release_order_in_transaction(
+                    order_id,
+                    current_user,
+                    active_session,
+                )
 
-                if not allocations:
-                    await session.abort_transaction()
-                    return {
-                        "success": True,
-                        "message": "No allocations to release"
-                    }
-
-                releases = []
-                for alloc in allocations:
-                    purity = alloc["purity"]
-                    allocated_weight = abs(alloc["quantity_grams"])
-                    balance = await get_or_create_balance(purity)
-
-                    # Returns retain the rate of the original allocation. Legacy
-                    # zero-rate allocations fall back to the current inventory rate.
-                    allocation_rate = alloc.get("rate_per_gram", 0)
-                    try:
-                        allocation_rate = float(allocation_rate)
-                    except (TypeError, ValueError):
-                        allocation_rate = 0
-                    if not math.isfinite(allocation_rate) or allocation_rate <= 0:
-                        allocation_rate = await get_inventory_rate(purity, balance)
-
-                    # Validate the transaction before changing the balance.
-                    transaction = InventoryTransaction(
-                        transaction_type=TransactionType.ORDER_RETURN,
-                        purity=purity,
-                        quantity_grams=allocated_weight,
-                        rate_per_gram=allocation_rate,
-                        transaction_value=allocated_weight * allocation_rate,
-                        order_id=order_id,
-                        order_number=alloc.get("order_number"),
-                        created_by_id=current_user["id"],
-                        created_by_name=current_user["full_name"],
-                        balance_after_grams=balance["current_stock_grams"],
-                        notes=f"Released {allocated_weight}g {purity} from cancelled order"
-                    )
-
-                    updated_balance = await database.db.inventory_balances.find_one_and_update(
-                        {
-                            "purity": purity,
-                            "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
-                        },
-                        {
-                            "$inc": {
-                                "allocated_stock_grams": -allocated_weight,
-                                "available_stock_grams": allocated_weight
-                            },
-                            "$set": {"last_updated": get_ist_now_isoformat()}
-                        },
-                        return_document=ReturnDocument.AFTER,
-                        session=session
-                    )
-
-                    if not updated_balance:
-                        raise ValueError(
-                            f"Insufficient allocated stock for {purity}. Required: {allocated_weight}g"
-                        )
-
-                    transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-                    transaction_dict["balance_after_grams"] = updated_balance["current_stock_grams"]
-                    insert_result = await database.db.inventory_transactions.insert_one(
-                        transaction_dict, session=session
-                    )
-                    if not insert_result.inserted_id:
-                        raise HTTPException(
-                            status_code=500,
-                            detail="Failed to record allocation transaction"
-                        )
-                    releases.append(transaction_dict)
-
-                await session.commit_transaction()
-                logging.info(f"Inventory released for order {order_id}")
-
-                return {
-                    "success": True,
-                    "message": "Inventory released successfully",
-                    "releases": sanitize_doc(releases)
-                }
+            return await session.with_transaction(release_callback)
 
     except HTTPException:
         raise

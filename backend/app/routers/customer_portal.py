@@ -23,8 +23,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from app.database import db
-from app.utils.datetime_utils import get_ist_now_isoformat
+from app import database
 import hashlib
 import hmac
 import logging
@@ -105,7 +104,7 @@ async def track_order(
         phone_variations = clean_phone_for_match(track_request.customer_phone)
 
         # Find order
-        order = await db.orders.find_one({
+        order = await database.db.orders.find_one({
             "order_number": track_request.order_number.upper(),
             "customer_phone": {"$in": phone_variations},
             "deleted_at": None
@@ -162,7 +161,7 @@ async def get_order_details_secure(
     """
     try:
         # Find order
-        order = await db.orders.find_one({
+        order = await database.db.orders.find_one({
             "order_number": details_request.order_number.upper(),
             "deleted_at": None
         })
@@ -176,12 +175,12 @@ async def get_order_details_secure(
             raise HTTPException(status_code=403, detail="Invalid access token")
 
         # Get payment history
-        payments = await db.order_payments.find({
+        payments = await database.db.order_payments.find({
             "order_id": order["id"]
         }).sort("payment_date", -1).to_list(None)
 
         # Get change history
-        changes = await db.order_changes.find({
+        changes = await database.db.order_changes.find({
             "order_id": order["id"]
         }).sort("change_date", -1).to_list(None)
 

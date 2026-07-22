@@ -1,0 +1,451 @@
+import asyncio
+import copy
+import os
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+
+os.environ.setdefault(
+    "JWT_SECRET_KEY",
+    "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+)
+os.environ.setdefault("R2_ACCOUNT_ID", "dummy_id")
+os.environ.setdefault("R2_ACCESS_KEY_ID", "dummy_key")
+os.environ.setdefault("R2_SECRET_ACCESS_KEY", "dummy_secret")
+os.environ.setdefault("R2_BUCKET_NAME", "dummy_bucket")
+os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
+os.environ.setdefault("DB_NAME", "test_db")
+
+from app.routers import advance
+
+
+def _nested_values(document, path):
+    values = [document]
+    for part in path.split("."):
+        next_values = []
+        for value in values:
+            if isinstance(value, list):
+                next_values.extend(item.get(part) for item in value if isinstance(item, dict))
+            elif isinstance(value, dict) and part in value:
+                next_values.append(value[part])
+        values = next_values
+    return values
+
+
+def _matches(document, query):
+    for key, expected in query.items():
+        if key == "$or":
+            if not any(_matches(document, option) for option in expected):
+                return False
+            continue
+        values = _nested_values(document, key)
+        actual = values[0] if values else None
+        if isinstance(expected, dict) and "$gte" in expected:
+            if actual is None or actual < expected["$gte"]:
+                return False
+        elif isinstance(expected, dict) and "$lte" in expected:
+            if actual is None or actual > expected["$lte"]:
+                return False
+        elif isinstance(expected, dict) and "$ne" in expected:
+            if expected["$ne"] in values:
+                return False
+        elif isinstance(expected, dict) and "$exists" in expected:
+            if bool(values) != expected["$exists"]:
+                return False
+        elif actual != expected:
+            return False
+    return True
+
+
+class FakeCollection:
+    def __init__(self, document, fail_update=False):
+        self.document = document
+        self.fail_update = fail_update
+        self.sessions = []
+
+    async def find_one(self, query, session=None):
+        self.sessions.append(session)
+        return copy.deepcopy(self.document) if _matches(self.document, query) else None
+
+    async def find_one_and_update(self, query, update, return_document=None, session=None):
+        self.sessions.append(session)
+        if self.fail_update or not _matches(self.document, query):
+            return None
+        for key, amount in update.get("$inc", {}).items():
+            self.document[key] = self.document.get(key, 0) + amount
+        for key, value in update.get("$set", {}).items():
+            self.document[key] = value
+        for key, value in update.get("$addToSet", {}).items():
+            target = self.document.setdefault(key, [])
+            if value not in target:
+                target.append(copy.deepcopy(value))
+        for key, value in update.get("$push", {}).items():
+            self.document.setdefault(key, []).append(copy.deepcopy(value))
+        return copy.deepcopy(self.document)
+
+    async def update_one(self, query, update, session=None):
+        self.sessions.append(session)
+        if not _matches(self.document, query):
+            return SimpleNamespace(modified_count=0)
+        for key, value in update.get("$set", {}).items():
+            self.document[key] = value
+        return SimpleNamespace(modified_count=1)
+
+
+class FakeSession:
+    def __init__(self, db):
+        self.db = db
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return False
+
+    async def with_transaction(self, callback):
+        while True:
+            before_invoice = copy.deepcopy(self.db.invoices.document)
+            before_advance = copy.deepcopy(self.db.advances.document)
+            self.db.transaction_attempts += 1
+            try:
+                result = await callback(self)
+            except Exception:
+                self.db.invoices.document = before_invoice
+                self.db.advances.document = before_advance
+                raise
+            if self.db.transient_commit_failures > 0:
+                self.db.transient_commit_failures -= 1
+                self.db.invoices.document = before_invoice
+                self.db.advances.document = before_advance
+                continue
+            return result
+
+
+class FakeClient:
+    def __init__(self, db):
+        self.db = db
+
+    async def start_session(self):
+        return FakeSession(self.db)
+
+
+def invoice(*, customer_id="customer-1", balance_due=300, status="Finalized", firm_id="NJ"):
+    return {
+        "id": "invoice-1",
+        "customer_id": customer_id,
+        "firm_id": firm_id,
+        "status": status,
+        "deleted_at": None,
+        "balance_due": balance_due,
+        "advance_amount": 0,
+        "advance_breakdown": [],
+    }
+
+
+def advance_doc(*, customer_id="customer-1", remaining=500, firm_id="NJ"):
+    document = {
+        "id": "advance-1",
+        "customer_id": customer_id,
+        "firm_id": firm_id,
+        "status": "Active",
+        "amount": 500,
+        "remaining_amount": remaining,
+        "used_amount": 0,
+        "used_in_invoices": [],
+        "usage_records": [],
+    }
+    if remaining is None:
+        document.pop("remaining_amount")
+    return document
+
+
+def body(*, amount=100, key="advance-use-0001"):
+    return advance.UseAdvanceRequest(
+        invoice_id="invoice-1",
+        amount_used=amount,
+        idempotency_key=key,
+    )
+
+
+def install(
+    monkeypatch,
+    invoice_document=None,
+    advance_document=None,
+    fail_invoice_update=False,
+    transient_commit_failures=0,
+    request_firm="NJ",
+):
+    db = SimpleNamespace(
+        invoices=FakeCollection(invoice_document or invoice(), fail_update=fail_invoice_update),
+        advances=FakeCollection(advance_document or advance_doc()),
+    )
+    db.transient_commit_failures = transient_commit_failures
+    db.transaction_attempts = 0
+    monkeypatch.setattr(advance.database, "db", db)
+    monkeypatch.setattr(advance.database, "get_mongo_client", lambda: FakeClient(db))
+    monkeypatch.setattr(advance, "create_audit_log", AsyncMock())
+    monkeypatch.setattr(advance, "verify_firm_access", lambda firm_id, _request: firm_id)
+    request = SimpleNamespace(query_params={"firm_id": request_firm}, headers={})
+    user = {"id": "admin-1", "username": "VRJA"}
+    return db, request, user
+
+
+def test_advance_and_invoice_change_together(monkeypatch):
+    db, request, user = install(monkeypatch)
+
+    result = asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert result["remaining_amount"] == 400
+    assert db.advances.document["used_amount"] == 100
+    assert db.invoices.document["balance_due"] == 200
+    assert db.invoices.document["advance_amount"] == 100
+    assert db.invoices.document["advance_breakdown"] == [{
+        "advance_id": "advance-1",
+        "amount": 100,
+        "idempotency_key": "advance-use-0001",
+    }]
+    assert all(session is not None for session in db.advances.sessions)
+    assert all(session is not None for session in db.invoices.sessions)
+
+
+def test_exact_retry_is_a_noop_but_changed_payload_conflicts(monkeypatch):
+    db, request, user = install(monkeypatch)
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+    replay = asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert replay["remaining_amount"] == 400
+    assert db.invoices.document["balance_due"] == 200
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance("advance-1", body(amount=50), request, user))
+    assert exc_info.value.status_code == 409
+    assert db.advances.document["remaining_amount"] == 400
+
+
+def test_invoice_write_failure_rolls_back_advance(monkeypatch):
+    db, request, user = install(monkeypatch, fail_invoice_update=True)
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert exc_info.value.status_code == 409
+    assert db.advances.document["remaining_amount"] == 500
+    assert db.advances.document["usage_records"] == []
+    assert db.invoices.document["balance_due"] == 300
+
+
+@pytest.mark.parametrize(
+    "invoice_document,advance_document,detail",
+    [
+        (invoice(status="Draft"), advance_doc(), "finalized invoice"),
+        (invoice(customer_id="customer-2"), advance_doc(), "different customers"),
+        (invoice(balance_due=50), advance_doc(), "invoice balance"),
+    ],
+)
+def test_invalid_target_never_changes_money(
+    monkeypatch, invoice_document, advance_document, detail
+):
+    db, request, user = install(monkeypatch, invoice_document, advance_document)
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert detail in exc_info.value.detail
+    assert db.advances.document["remaining_amount"] == 500
+    assert db.invoices.document["advance_amount"] == 0
+
+
+def test_audit_failure_does_not_turn_committed_usage_into_retry(monkeypatch):
+    db, request, user = install(monkeypatch)
+    advance.create_audit_log.side_effect = RuntimeError("audit unavailable")
+
+    result = asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert result["remaining_amount"] == 400
+    assert db.invoices.document["balance_due"] == 200
+
+
+def test_transient_commit_retry_does_not_double_apply_advance(monkeypatch):
+    db, request, user = install(monkeypatch, transient_commit_failures=1)
+
+    result = asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert result["remaining_amount"] == 400
+    assert db.transaction_attempts == 2
+    assert db.advances.document["used_amount"] == 100
+    assert len(db.advances.document["usage_records"]) == 1
+    assert db.invoices.document["balance_due"] == 200
+    assert len(db.invoices.document["advance_breakdown"]) == 1
+
+
+def test_legacy_advance_balance_is_normalized_inside_transaction(monkeypatch):
+    legacy = advance_doc(remaining=None)
+    legacy["used_amount"] = 125
+    db, request, user = install(monkeypatch, advance_document=legacy)
+
+    result = asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert result["remaining_amount"] == 275
+    assert db.advances.document["remaining_amount"] == 275
+    assert db.advances.document["used_amount"] == 225
+    assert db.invoices.document["balance_due"] == 200
+    assert all(session is not None for session in db.advances.sessions)
+
+
+def test_requested_firm_must_match_invoice_and_advance(monkeypatch):
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="IE1"),
+        advance_document=advance_doc(firm_id="IE1"),
+        request_firm="NJ",
+    )
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert exc_info.value.status_code == 400
+    assert "Invoice belongs to firm" in exc_info.value.detail
+    assert db.advances.document["remaining_amount"] == 500
+    assert db.invoices.document["balance_due"] == 300
+
+
+def test_sub_cent_use_is_rejected_without_a_transaction(monkeypatch):
+    db, request, user = install(monkeypatch)
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance(
+            "advance-1", body(amount=0.001), request, user,
+        ))
+
+    assert exc_info.value.status_code == 400
+    assert db.transaction_attempts == 0
+    assert db.advances.document["remaining_amount"] == 500
+
+
+class FakeCreateAdvances:
+    def __init__(self):
+        self.documents = []
+
+    async def find_one(self, query):
+        return next((
+            copy.deepcopy(document)
+            for document in self.documents
+            if all(document.get(key) == value for key, value in query.items())
+        ), None)
+
+    async def insert_one(self, document):
+        self.documents.append(copy.deepcopy(document))
+        return SimpleNamespace(inserted_id=document["id"])
+
+
+def create_data(
+    *,
+    key="advance-create-0001",
+    amount=500,
+    firm_id="NJ",
+    customer_id="customer-1",
+    **changes,
+):
+    values = {
+        "customer_id": customer_id,
+        "customer_name": "Vraj",
+        "customer_phone": "9999999999",
+        "amount": amount,
+        "payment_method": "Cash",
+        "reference_number": "REF-1",
+        "notes": "Ring deposit",
+        "idempotency_key": key,
+        "firm_id": firm_id,
+    }
+    values.update(changes)
+    return advance.AdvanceCreate(**values)
+
+
+def install_create(monkeypatch, *, request_firm="NJ"):
+    advances = FakeCreateAdvances()
+    monkeypatch.setattr(advance.database, "db", SimpleNamespace(advances=advances))
+    monkeypatch.setattr(advance, "create_audit_log", AsyncMock())
+    monkeypatch.setattr(advance, "verify_firm_access", lambda firm_id, _request: firm_id)
+    request = SimpleNamespace(query_params={"firm_id": request_firm}, headers={})
+    user = {"id": "admin-1", "username": "VRJA"}
+    return advances, request, user
+
+
+def test_create_exact_retry_returns_original(monkeypatch):
+    advances, request, user = install_create(monkeypatch)
+    original = create_data()
+
+    first = asyncio.run(advance.create_advance(original, request, user))
+    replay = asyncio.run(advance.create_advance(original, request, user))
+
+    assert replay["id"] == first["id"]
+    assert len(advances.documents) == 1
+    assert advances.documents[0]["idempotency_fingerprint"]
+
+
+@pytest.mark.parametrize(
+    "changed_fields",
+    [
+        {"customer_id": "customer-2"},
+        {"customer_name": "Vraj Changed"},
+        {"amount": 600},
+        {"payment_method": "UPI"},
+        {"reference_number": "REF-2"},
+        {"notes": "Different purpose"},
+    ],
+)
+def test_create_retry_key_rejects_changed_payload(monkeypatch, changed_fields):
+    advances, request, user = install_create(monkeypatch)
+    asyncio.run(advance.create_advance(create_data(), request, user))
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.create_advance(
+            create_data(**changed_fields), request, user,
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "different advance details" in exc_info.value.detail
+    assert len(advances.documents) == 1
+
+
+def test_create_audit_failure_does_not_fail_committed_advance(monkeypatch):
+    advances, request, user = install_create(monkeypatch)
+    advance.create_audit_log.side_effect = RuntimeError("audit unavailable")
+
+    result = asyncio.run(advance.create_advance(create_data(), request, user))
+
+    assert result["amount"] == 500
+    assert len(advances.documents) == 1
+
+
+def test_create_requires_selected_customer_and_matching_firm(monkeypatch):
+    advances, request, user = install_create(monkeypatch)
+
+    with pytest.raises(advance.HTTPException) as customer_error:
+        asyncio.run(advance.create_advance(
+            create_data(customer_id=None), request, user,
+        ))
+    assert customer_error.value.status_code == 400
+    assert "existing customer" in customer_error.value.detail
+
+    with pytest.raises(advance.HTTPException) as firm_error:
+        asyncio.run(advance.create_advance(
+            create_data(firm_id="IE1"), request, user,
+        ))
+    assert firm_error.value.status_code == 400
+    assert "does not match" in firm_error.value.detail
+    assert advances.documents == []
+
+
+def test_create_rejects_amount_that_rounds_to_zero(monkeypatch):
+    advances, request, user = install_create(monkeypatch)
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.create_advance(
+            create_data(amount=0.001), request, user,
+        ))
+
+    assert exc_info.value.status_code == 400
+    assert advances.documents == []
