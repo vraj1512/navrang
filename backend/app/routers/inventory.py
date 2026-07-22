@@ -20,7 +20,6 @@ from fastapi import APIRouter, HTTPException, Depends
 from typing import Optional
 from pymongo import ReturnDocument
 from app import database
-from app.database import db
 from app.dependencies import get_current_user, require_role, require_inventory_access
 from app.utils.security import sanitize_mongodb_input
 from app.models.user import UserRole
@@ -32,6 +31,7 @@ from app.models.inventory import (
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
+from app.utils.doc_utils import sanitize_doc
 import logging
 
 router = APIRouter(tags=["Inventory"])
@@ -44,7 +44,7 @@ async def get_or_create_balance(purity: str) -> dict:
     balance_dict = new_balance.model_dump() if hasattr(new_balance, 'model_dump') else new_balance.dict()
 
     for _ in range(3):
-        balance = await db.inventory_balances.find_one_and_update(
+        balance = await database.db.inventory_balances.find_one_and_update(
             {"purity": normalized},
             {"$setOnInsert": balance_dict},
             upsert=True,
@@ -90,7 +90,7 @@ async def update_balance(purity: str, quantity_change: float) -> dict:
         }
     }
 
-    result = await db.inventory_balances.find_one_and_update(
+    result = await database.db.inventory_balances.find_one_and_update(
         filter_query,
         update_operations,
         return_document=ReturnDocument.AFTER
@@ -101,7 +101,7 @@ async def update_balance(purity: str, quantity_change: float) -> dict:
 
     if result["current_stock_grams"] < -1e-6 or result["available_stock_grams"] < -1e-6:
         # Roll back immediately to prevent corruption
-        await db.inventory_balances.find_one_and_update(
+        await database.db.inventory_balances.find_one_and_update(
             {"purity": normalized},
             {
                 "$inc": {
@@ -134,11 +134,11 @@ async def get_inventory_balance(
             balance = await get_or_create_balance(purity)
             return {
                 "success": True,
-                "balance": balance
+                "balance": sanitize_doc(balance)
             }
         else:
             # All purities
-            balances = await db.inventory_balances.find({}).to_list(None)
+            balances = await database.db.inventory_balances.find({}).to_list(None)
 
             # Calculate totals
             total_stock = sum(b.get("current_stock_grams", 0) for b in balances)
@@ -148,7 +148,7 @@ async def get_inventory_balance(
 
             return {
                 "success": True,
-                "balances": balances,
+                "balances": sanitize_doc(balances),
                 "totals": {
                     "total_stock_grams": total_stock,
                     "total_allocated_grams": total_allocated,
@@ -159,7 +159,7 @@ async def get_inventory_balance(
 
     except Exception as e:
         logging.error(f"Error fetching inventory balance: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to fetch balance: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch inventory balance")
 
 
 @router.get("/inventory/transactions")
@@ -182,17 +182,17 @@ async def list_transactions(
             filter_query["order_id"] = order_id
 
         # Fetch transactions
-        transactions = await db.inventory_transactions.find(filter_query).sort("created_at", -1).limit(limit).to_list(None)
+        transactions = await database.db.inventory_transactions.find(filter_query).sort("created_at", -1).limit(limit).to_list(None)
 
         return {
             "success": True,
-            "transactions": transactions,
+            "transactions": sanitize_doc(transactions),
             "total": len(transactions)
         }
 
     except Exception as e:
         logging.error(f"Error listing transactions: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to list transactions: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to list inventory transactions")
 
 
 @router.post("/inventory/transactions", status_code=201)
@@ -242,7 +242,7 @@ async def create_transaction(
         )
 
         transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-        insert_result = await db.inventory_transactions.insert_one(transaction_dict)
+        insert_result = await database.db.inventory_transactions.insert_one(transaction_dict)
         if not insert_result.inserted_id:
             logging.error("Failed to record inventory transaction for purity %s", request.purity)
             raise HTTPException(status_code=500, detail="Failed to record inventory transaction")
@@ -301,7 +301,7 @@ async def allocate_order(
     order_id = sanitize_mongodb_input(order_id)
 
     # Get order first (outside transaction for validation - read-only, safe)
-    order = await db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -330,7 +330,7 @@ async def allocate_order(
                 # CRITICAL FIX: Check for existing allocation INSIDE the transaction
                 # This prevents race condition where two concurrent requests could both
                 # pass an outside-transaction check and create duplicate allocations
-                existing = await db.inventory_transactions.find_one(
+                existing = await database.db.inventory_transactions.find_one(
                     {
                         "order_id": order_id,
                         "transaction_type": "order_allocation"
@@ -351,7 +351,7 @@ async def allocate_order(
 
                 for purity, total_weight in purity_allocations.items():
                     # Atomic update within transaction
-                    updated_balance = await db.inventory_balances.find_one_and_update(
+                    updated_balance = await database.db.inventory_balances.find_one_and_update(
                         {
                             "purity": purity,
                             "available_stock_grams": {"$gte": total_weight - 1e-9}
@@ -394,7 +394,7 @@ async def allocate_order(
 
                 # Insert all transactions within the same transaction
                 if created_transactions:
-                    await db.inventory_transactions.insert_many(created_transactions, session=session)
+                    await database.db.inventory_transactions.insert_many(created_transactions, session=session)
 
                 # Commit transaction - all allocations succeed together
                 await session.commit_transaction()
@@ -432,7 +432,7 @@ async def release_order(
     """
     try:
         # Get allocations for this order
-        allocations = await db.inventory_transactions.find({
+        allocations = await database.db.inventory_transactions.find({
             "order_id": order_id,
             "transaction_type": "order_allocation"
         }).to_list(None)
@@ -451,7 +451,7 @@ async def release_order(
 
             await get_or_create_balance(purity)
 
-            updated_balance = await db.inventory_balances.find_one_and_update(
+            updated_balance = await database.db.inventory_balances.find_one_and_update(
                 {
                     "purity": purity,
                     "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
@@ -488,7 +488,7 @@ async def release_order(
             )
 
             transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-            insert_result = await db.inventory_transactions.insert_one(transaction_dict)
+            insert_result = await database.db.inventory_transactions.insert_one(transaction_dict)
             if not insert_result.inserted_id:
                 logging.error("Failed to record inventory allocation for order %s", order_id)
                 raise HTTPException(status_code=500, detail="Failed to record allocation transaction")
@@ -518,7 +518,7 @@ async def sync_gold_rates(
     """
     try:
         # Get latest gold rate entry
-        latest_rate = await db.gold_rates.find_one({}, sort=[("rate_date", -1)])
+        latest_rate = await database.db.gold_rates.find_one({}, sort=[("rate_date", -1)])
 
         if not latest_rate:
             return {
@@ -536,7 +536,7 @@ async def sync_gold_rates(
         }
 
         # Update balances
-        balances = await db.inventory_balances.find({}).to_list(None)
+        balances = await database.db.inventory_balances.find({}).to_list(None)
         updated_count = 0
 
         for balance in balances:
@@ -545,7 +545,7 @@ async def sync_gold_rates(
                 new_rate = rate_map[purity]
                 new_value = balance["current_stock_grams"] * new_rate
 
-                await db.inventory_balances.update_one(
+                await database.db.inventory_balances.update_one(
                     {"purity": balance["purity"]},
                     {
                         "$set": {

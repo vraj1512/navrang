@@ -207,7 +207,7 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
         '22': '22K', '22K': '22K', '916': '22K',
         '18': '18K', '18K': '18K', '750': '18K',
         '14': '14K', '14K': '14K', '585': '14K',
-        '20': '20K', '20K': '20K',
+        '20': '20K', '20K': '20K', '833': '20K',
         '21': '21K', '21K': '21K',
     }
     normalized = purity_map.get(purity, '22K')
@@ -228,12 +228,17 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
     if rate_24k <= 0:
         rate_24k = 1  # fallback to prevent division by zero; rate will be 0 anyway
 
+    if normalized == '20K':
+        saved_rate_20k = rate.get("rate_20k")
+        if saved_rate_20k and saved_rate_20k > 0:
+            return round(saved_rate_20k, 2)
+        return round(rate_24k * 0.89, 2)
+
     multipliers = {
         '24K': 1.0,
         '22K': rate["rate_22k"] / rate_24k if rate["rate_22k"] else 0.916,
         '18K': 0.75,
         '14K': 0.585,
-        '20K': 0.833,
         '21K': 0.875,
     }
 
@@ -2526,7 +2531,7 @@ async def get_order_summary(
             summary.inventory_18k += weight
         elif purity in ["24K", "24 KT", "999"]:
             summary.inventory_24k += weight
-        elif purity in ["20K", "20 KT"]:
+        elif purity in ["20K", "20 KT", "20", "833"]:
             summary.inventory_20k += weight
 
     # Production percentage (orders on schedule)

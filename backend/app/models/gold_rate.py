@@ -24,6 +24,7 @@ class GoldRate(BaseModel):
 
     # Rates per gram for different purities
     rate_24k: float = Field(..., gt=0, le=100000, description="24K rate per gram")
+    rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000, description="24K GST rate per gram")
     rate_22k: float = Field(..., gt=0, le=100000, description="22K rate per gram")
     rate_20k: Optional[float] = Field(None, description="20K rate per gram")
     rate_18k: Optional[float] = Field(None, description="18K rate per gram")
@@ -35,6 +36,7 @@ class GoldRate(BaseModel):
     # Source of rate
     source: str = "manual"  # "manual", "radhika_api", "imported"
     source_reference: Optional[str] = None  # API response ID or reference
+    source_updated_at: Optional[str] = None
 
     # Market info
     market_name: Optional[str] = "Ahmedabad"  # Which market rate
@@ -67,6 +69,7 @@ class GoldRateCreate(BaseModel):
     rate_date: Optional[str] = None  # Defaults to today
 
     rate_24k: float = Field(..., gt=0, le=100000)
+    rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000)
     rate_22k: float = Field(..., gt=0, le=100000)
     rate_20k: Optional[float] = Field(None)
     rate_18k: Optional[float] = Field(None)
@@ -102,6 +105,7 @@ class GoldRateCreate(BaseModel):
 class GoldRateUpdate(BaseModel):
     """Gold rate update model"""
     rate_24k: Optional[float] = Field(None, gt=0, le=100000)
+    rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000)
     rate_22k: Optional[float] = Field(None, gt=0, le=100000)
     rate_20k: Optional[float] = Field(None)
     rate_18k: Optional[float] = Field(None)
@@ -136,6 +140,7 @@ class TodayRateResponse(BaseModel):
     """Today's rate response"""
     date: str
     rate_24k: float
+    rate_24k_gst: Optional[float] = None
     rate_22k: float
     rate_20k: Optional[float] = None
     rate_18k: Optional[float] = None
@@ -146,6 +151,7 @@ class TodayRateResponse(BaseModel):
     change_from_yesterday: Optional[float] = None
     last_updated: str
     source: str
+    source_updated_at: Optional[str] = None
 
     # Helper method to get rate by purity
     def get_rate(self, purity: str) -> float:
@@ -155,6 +161,8 @@ class TodayRateResponse(BaseModel):
             return self.rate_24k
         elif purity in ['22K', '22', '916']:
             return self.rate_22k
+        elif purity in ['20K', '20', '833'] and self.rate_20k is not None:
+            return self.rate_20k
         elif purity in ['18K', '18', '750'] and self.rate_18k:
             return self.rate_18k
         elif purity in ['14K', '14', '585'] and self.rate_14k:
@@ -163,6 +171,8 @@ class TodayRateResponse(BaseModel):
             # Calculate based on 24K
             if purity in ['18K', '18', '750']:
                 return self.rate_24k * 0.75
+            elif purity in ['20K', '20', '833']:
+                return round(self.rate_24k * 0.89, 2)
             elif purity in ['14K', '14', '585']:
                 return self.rate_24k * 0.585
             else:
