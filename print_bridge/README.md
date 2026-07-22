@@ -1,11 +1,11 @@
 # Navrang RFID Print Bridge
 
 This iMac service logs into Navrang ERP, claims one frozen TSPL print job at a
-time, sends it to the TSC TH240R raw TCP port, and reports `printed`, `failed`,
-or `unknown`. `unknown` means the socket failed during delivery, so operators
-must investigate before a reasoned reprint. A `printed` result means only that the printer socket accepted all
-bytes. RFID encoding is saved separately only after a UTouch2 scan verifies
-the expected EPC.
+time, sends it to the TSC TH340R through the raw macOS USB/CUPS queue, and
+reports `printed`, `failed`, or `unknown`. `unknown` means delivery timed out,
+so operators must investigate before a reasoned reprint. A `printed` result
+means only that CUPS accepted the job. RFID encoding is saved separately only
+after a UTouch2 scan verifies the expected EPC.
 
 ## Setup
 
@@ -24,5 +24,8 @@ Dry run authenticates and exits without claiming a live job. After that
 succeeds, set it to `false`, queue one test tag, and perform the documented
 five-tag physical verification before printing real inventory.
 
-The printer must have a stable shop-LAN address and accept raw TSPL on port
-`9100`. Stop the bridge before backend rollback or printer troubleshooting.
+The USB printer must be installed as the `TSC_TH340_Series` macOS queue with
+the official TH340RC PPD. Set the printer's Command Set to `TSPL`, not ZPL2 or
+DPL. The 103x36 mm carrier/backing feed is handled by the completed printer
+calibration; ERP does not override its gap and keeps output inside the 68x26 mm
+RFID label. Stop the bridge before backend rollback or printer troubleshooting.

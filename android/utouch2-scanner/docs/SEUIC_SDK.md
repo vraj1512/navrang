@@ -37,7 +37,7 @@ the installed UHF server confirms that its public offset and length arguments
 are bytes and are converted to Gen2 words internally.
 
 EPC length is not restricted at this hardware boundary: the supplied Alien
-Higgs 10 specification allows a 128-bit EPC, while the TH240R print command
+Higgs 10 specification allows a 128-bit EPC, while the TH340R print command
 replaces the factory value with Navrang's 96-bit EPC. The ERP verification
 boundary continues to require that exact printed 96-bit value. The supplied
 label specification declares a 96-bit (12-byte), read-only TID.
@@ -77,7 +77,7 @@ SRK/SEUIC before binding it. Do not guess a key code or intercept barcode keys.
    verify both values read back.
 4. Isolate one test tag and run one bounded inventory window. A fresh supplied
    Alien Higgs 10 tag should return 4 PC hex characters plus 32 factory EPC hex
-   characters; after TH240R encoding it should return 4 PC plus Navrang's 24 EPC
+   characters; after TH340R encoding it should return 4 PC plus Navrang's 24 EPC
    characters.
 5. Confirm the configured 12-byte TID against the vendor demo or reader
    diagnostics before and after EPC encoding. EPC programming must not change

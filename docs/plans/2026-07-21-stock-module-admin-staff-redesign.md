@@ -11,7 +11,7 @@ Example supplier lot: 10 rings, 10 chains and 2 tops.
 5. Both photos are compulsory for VIVEK and optional for VRJA.
 6. The system gives every item its own tag number.
 7. VIVEK checks the list and taps **Print all tags**.
-8. TH240R prints all labels in the same order as the list.
+8. TH340R prints all labels in the same order as the list.
 9. VIVEK attaches every label to its matching jewellery item.
 10. He scans the complete attached batch together using UTouch2.
 11. The system checks every EPC and TID.
