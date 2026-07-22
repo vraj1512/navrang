@@ -304,3 +304,53 @@ def test_payment_transaction_retries_transient_commit_without_duplicate_money(mo
     assert db.orders.document["total_paid"] == 100
     assert db.orders.document["balance_remaining"] == 900
     assert db.counters.sequence == 1
+
+
+def test_sub_rupee_overpayment_clamps_balance_and_tracks_excess(monkeypatch):
+    db = install_database(monkeypatch)
+    db.orders.document.update({
+        "total_paid": 999.75,
+        "balance_remaining": 0.25,
+    })
+
+    payment, _, updated, is_overpayment, replay = asyncio.run(
+        orders._record_payment_atomic(
+            "order-1",
+            payment_request(amount=0.75),
+            0.75,
+            None,
+            current_user(),
+        )
+    )
+
+    assert is_overpayment is True
+    assert replay is False
+    assert payment.balance_after == 0
+    assert updated["balance_remaining"] == 0
+    assert updated["overpayment_amount"] == 0.5
+
+
+def test_cumulative_overpayment_cannot_exceed_one_rupee(monkeypatch):
+    db = install_database(monkeypatch)
+    db.orders.document.update({
+        "total_paid": 1000.75,
+        "balance_remaining": 0,
+        "overpayment_amount": 0.75,
+    })
+
+    with pytest.raises(orders.HTTPException) as exc_info:
+        asyncio.run(
+            orders._record_payment_atomic(
+                "order-1",
+                payment_request(amount=0.50),
+                0.50,
+                None,
+                current_user(),
+            )
+        )
+
+    assert exc_info.value.status_code == 400
+    assert "Maximum overpayment allowed is" in exc_info.value.detail
+    assert db.orders.document["total_paid"] == 1000.75
+    assert db.orders.document["balance_remaining"] == 0
+    assert db.order_payments.documents == []

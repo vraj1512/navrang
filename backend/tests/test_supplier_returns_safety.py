@@ -168,3 +168,35 @@ def test_soft_delete_lost_race_returns_conflict_without_cache_or_audit(monkeypat
         "deleted_at": None,
     }
     invalidate.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("purity", -1),
+        ("gross_weight", 0),
+        ("net_weight", float("nan")),
+        ("fine_metal_returned", float("inf")),
+        ("fine_metal_returned", -0.001),
+    ],
+)
+def test_supplier_return_rejects_invalid_gold_numbers(field, value):
+    payload = {
+        "supplier_id": "supplier-1",
+        "supplier_name": "Supplier One",
+        "entry_id": "entry-1",
+        "entry_date": "2026-07-22",
+        "item_index": 0,
+        "item_description": "Ring",
+        "purity": 91.6,
+        "gross_weight": 5,
+        "net_weight": 5,
+        "fine_metal_returned": 4.58,
+        "return_reason": "faulty",
+        "insurance_value": 10000,
+        "courier": "Hand delivery",
+    }
+    payload[field] = value
+
+    with pytest.raises(ValueError):
+        SupplierReturnCreate(**payload)
