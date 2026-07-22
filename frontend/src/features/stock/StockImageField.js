@@ -14,23 +14,42 @@ export default function StockImageField({ label, value, onChange, multiple = fal
     const files = Array.from(event.target.files || []);
     event.target.value = '';
     if (!files.length) return;
+    const availableSlots = multiple ? Math.max(0, 5 - urls.length) : 1;
+    const selectedFiles = files.slice(0, availableSlots);
+    if (selectedFiles.some((file) => file.size > 10 * 1024 * 1024)) {
+      toast.error('Photo is too large (maximum 10 MB)');
+      return;
+    }
     setUploading(true);
+    const toastId = toast.loading('Compressing photo...');
     try {
       const uploaded = [];
-      for (const file of files.slice(0, multiple ? 5 : 1)) {
-        const compressed = await imageCompression(file, {
-          maxSizeMB: 1,
-          maxWidthOrHeight: 1600,
-          useWebWorker: true,
-        });
+      for (const file of selectedFiles) {
+        let compressed = file;
+        try {
+          compressed = await imageCompression(file, {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+            quality: 0.85,
+            preserveExif: false,
+          });
+        } catch (_) {
+          toast.loading('Compression skipped. Uploading original photo...', { id: toastId });
+        }
+        toast.loading('Uploading photo...', { id: toastId });
         const form = new FormData();
-        form.append('file', compressed, file.name);
+        form.append('file', new File([compressed], file.name, {
+          type: file.type,
+          lastModified: Date.now(),
+        }));
         const result = await postFormData('/upload', form);
         uploaded.push(result.url);
       }
       onChange(multiple ? [...urls, ...uploaded].slice(0, 5) : uploaded[0]);
+      toast.success(uploaded.length > 1 ? `${uploaded.length} photos uploaded` : 'Photo uploaded', { id: toastId });
     } catch (error) {
-      toast.error(error?.response?.data?.detail || error?.sanitizedMessage || 'Photo upload failed');
+      toast.error(error?.response?.data?.detail || error?.sanitizedMessage || 'Photo upload failed', { id: toastId });
     } finally {
       setUploading(false);
     }

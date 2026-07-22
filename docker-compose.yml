@@ -54,6 +54,7 @@ services:
       retries: 5
 
   backend:
+    image: navrang-backend
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -83,6 +84,22 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+  radhika-rates:
+    image: navrang-backend
+    container_name: nj-radhika-rates
+    restart: always
+    command: ["python", "-m", "app.scheduler.radhika_worker"]
+    env_file: .env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - nj-network
 
   frontend:
     build:

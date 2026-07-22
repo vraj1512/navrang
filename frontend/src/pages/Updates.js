@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 22, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-22',
+    updates: [
+      { type: 'fix', title: 'Stock Screen and Gold Rates Fixed', desc: 'The Stock screen now loads correctly again. Gold rates can update from Radhika Live: 24K Cash and GST are shown separately, 916 uses 92% of Cash, and 20K uses 89% of Cash. Stock photos are also compressed before upload and show a preview.', commit: 'pending' },
+    ],
+  },
   // ── Jul 18, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-18',

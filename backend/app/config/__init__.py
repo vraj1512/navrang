@@ -124,6 +124,13 @@ class Config:
     # ============ TUFTECH API PROXY (admin credit dashboard) ============
     TUFTECH_API_KEY: str = os.getenv('TUFTECH_API_KEY', '')
 
+    # ============ RADHIKA LIVE GOLD RATES ============
+    RADHIKA_RATE_URL: str = os.getenv(
+        'RADHIKA_RATE_URL',
+        'http://www.radhikalive.com/radhikasms/M1/Ajax/ViewInfo.aspx?username=94291598&Theme=WhiteBlue'
+    )
+    RADHIKA_RATE_TIMEOUT_SECONDS: float = float(os.getenv('RADHIKA_RATE_TIMEOUT_SECONDS', '15'))
+
     # ============ AI / RAG ============
     # OpenAI API key — used for embeddings (text-embedding-3-small) and voice/vision AI.
     OPENAI_API_KEY: Optional[str] = os.getenv('OPENAI_API_KEY')

@@ -10,8 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import date, timedelta
 from typing import Optional, List
 import logging
+import math
+import uuid
+
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from app import database
+from app.config import Config
 from app.models.gold_rate import (
     GoldRate, GoldRateCreate, GoldRateUpdate,
     GoldRateHistory, TodayRateResponse
@@ -21,6 +27,11 @@ from app.dependencies import require_role
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.services.cache_service import invalidate_cache
+from app.services.radhika_rate_service import (
+    MAX_GOLD_RATE_PER_GRAM,
+    RadhikaRateError,
+    fetch_radhika_rates,
+)
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -82,6 +93,7 @@ async def get_today_rate(
     return TodayRateResponse(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
+        rate_24k_gst=rate_obj.rate_24k_gst,
         rate_22k=rate_obj.rate_22k,
         rate_20k=rate_obj.rate_20k,
         rate_18k=rate_obj.rate_18k,
@@ -90,8 +102,9 @@ async def get_today_rate(
         market_name=rate_obj.market_name or "Ahmedabad",
         trend=trend,
         change_from_yesterday=change,
-        last_updated=rate_obj.created_at,
-        source=rate_obj.source
+        last_updated=rate_obj.updated_at or rate_obj.created_at,
+        source=rate_obj.source,
+        source_updated_at=rate_obj.source_updated_at,
     )
 
 
@@ -125,6 +138,7 @@ async def get_rate_for_date(
     return TodayRateResponse(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
+        rate_24k_gst=rate_obj.rate_24k_gst,
         rate_22k=rate_obj.rate_22k,
         rate_20k=rate_obj.rate_20k,
         rate_18k=rate_obj.rate_18k,
@@ -133,9 +147,255 @@ async def get_rate_for_date(
         market_name=rate_obj.market_name or "Ahmedabad",
         trend=rate_obj.trend,
         change_from_yesterday=rate_obj.change_from_yesterday,
-        last_updated=rate_obj.created_at,
-        source=rate_obj.source
+        last_updated=rate_obj.updated_at or rate_obj.created_at,
+        source=rate_obj.source,
+        source_updated_at=rate_obj.source_updated_at,
     )
+
+
+# ============== RADHIKA LIVE RATES ==============
+
+async def _load_radhika_live_rates():
+    try:
+        return await fetch_radhika_rates(
+            Config.RADHIKA_RATE_URL,
+            timeout_seconds=Config.RADHIKA_RATE_TIMEOUT_SECONDS,
+        )
+    except RadhikaRateError as exc:
+        logging.warning("Radhika live-rate fetch failed: %s", exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+def _radhika_values_changed(existing: Optional[dict], rates) -> bool:
+    if not existing:
+        return True
+    expected = {
+        "rate_24k": rates.rate_24k_cash,
+        "rate_24k_gst": rates.rate_24k_gst,
+        "rate_22k": rates.rate_22k,
+        "rate_20k": rates.rate_20k,
+    }
+    return any(
+        abs(float(existing.get(field) or 0) - float(value)) > 0.001
+        for field, value in expected.items()
+    )
+
+
+def _validate_radhika_candidate(rates, rate_date: str, current_user: dict, now: str) -> None:
+    """Reject unsafe upstream values before any Mongo mutation can occur."""
+    try:
+        rate_24k_cash = float(rates.rate_24k_cash)
+        candidate_rates = {
+            "rate_24k": rate_24k_cash,
+            "rate_24k_gst": float(rates.rate_24k_gst),
+            "rate_22k": float(rates.rate_22k),
+            "rate_20k": float(rates.rate_20k),
+            "rate_18k": round(rate_24k_cash * 0.75, 2),
+            "rate_14k": round(rate_24k_cash * 0.585, 2),
+        }
+        unsafe_rate = any(
+            not math.isfinite(value) or not 0 < value <= MAX_GOLD_RATE_PER_GRAM
+            for value in candidate_rates.values()
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Radhika returned a gold rate outside ERP safety limits.",
+        ) from exc
+    if unsafe_rate:
+        raise HTTPException(
+            status_code=502,
+            detail="Radhika returned a gold rate outside ERP safety limits.",
+        )
+
+    try:
+        GoldRate(
+            rate_date=rate_date,
+            **candidate_rates,
+            source="radhika_api",
+            market_name="Radhika Live",
+            created_by=current_user["id"],
+            created_by_name=current_user.get("username"),
+            created_at=now,
+            updated_at=now,
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        logging.warning("Radhika candidate validation failed: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="Radhika returned a gold rate outside ERP safety limits.",
+        ) from exc
+
+
+async def _guard_radhika_rate_change(rate_date: str, candidate_24k: float) -> None:
+    """Refuse a >20% upstream jump versus the latest active seven-day baseline."""
+    baseline_start = (date.fromisoformat(rate_date) - timedelta(days=7)).isoformat()
+    baseline = await database.db.gold_rates.find_one(
+        {
+            "rate_date": {"$gte": baseline_start, "$lte": rate_date},
+            "rate_24k": {"$gt": 0},
+            "deleted_at": None,
+        },
+        sort=[("rate_date", -1), ("updated_at", -1)],
+    )
+    if not baseline:
+        return
+
+    try:
+        baseline_24k = float(baseline["rate_24k"])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Recent saved gold rate is invalid; Radhika sync was stopped.",
+        ) from exc
+    if not math.isfinite(baseline_24k) or baseline_24k <= 0:
+        raise HTTPException(
+            status_code=503,
+            detail="Recent saved gold rate is invalid; Radhika sync was stopped.",
+        )
+
+    change_ratio = abs(float(candidate_24k) - baseline_24k) / baseline_24k
+    if change_ratio > 0.20:
+        raise HTTPException(
+            status_code=409,
+            detail="Radhika 24K Cash rate changed by more than 20% from the recent saved rate; sync was stopped for safety.",
+        )
+
+
+async def sync_radhika_rates(current_user: dict) -> GoldRate:
+    """Fetch and safely upsert today's rate for HTTP and scheduler callers."""
+    rates = await _load_radhika_live_rates()
+    rate_date = get_ist_now().date().isoformat()
+    now = get_ist_now_isoformat()
+    _validate_radhika_candidate(rates, rate_date, current_user, now)
+
+    existing = await database.db.gold_rates.find_one({"rate_date": rate_date})
+    if existing and existing.get("deleted_at"):
+        raise HTTPException(
+            status_code=409,
+            detail="Today's gold rate is in Trash. Restore or permanently remove it before syncing Radhika.",
+        )
+
+    await _guard_radhika_rate_change(rate_date, rates.rate_24k_cash)
+
+    changed = _radhika_values_changed(existing, rates)
+    if not changed:
+        await database.db.gold_rates.update_one(
+            {"rate_date": rate_date, "deleted_at": None},
+            {"$set": {
+                "source_checked_at": now,
+                "source_updated_at": rates.source_updated_at,
+                "updated_at": now,
+            }},
+        )
+        refreshed = await database.db.gold_rates.find_one({
+            "rate_date": rate_date,
+            "deleted_at": None,
+        })
+        if not refreshed:
+            raise HTTPException(
+                status_code=409,
+                detail="Today's gold rate changed during Radhika sync; please try again.",
+            )
+        return GoldRate(**refreshed)
+
+    yesterday = (date.fromisoformat(rate_date) - timedelta(days=1)).isoformat()
+    yesterday_rate = await database.db.gold_rates.find_one({
+        "rate_date": yesterday,
+        "deleted_at": None,
+    })
+    change = None
+    trend = None
+    if yesterday_rate and yesterday_rate.get("rate_22k") is not None:
+        change = round(rates.rate_22k - float(yesterday_rate["rate_22k"]), 2)
+        trend = "up" if change > 0 else "down" if change < 0 else "stable"
+
+    values = {
+        "rate_24k": rates.rate_24k_cash,
+        "rate_24k_gst": rates.rate_24k_gst,
+        "rate_22k": rates.rate_22k,
+        "rate_20k": rates.rate_20k,
+        "rate_18k": round(rates.rate_24k_cash * 0.75, 2),
+        "rate_14k": round(rates.rate_24k_cash * 0.585, 2),
+        "source": "radhika_api",
+        "source_reference": Config.RADHIKA_RATE_URL,
+        "source_checked_at": now,
+        "source_updated_at": rates.source_updated_at,
+        "market_name": "Radhika Live",
+        "trend": trend,
+        "change_from_yesterday": change,
+        "notes": (
+            f"Radhika cash 10g {rates.cash_10g:g}; GST 10g {rates.gst_10g:g}; "
+            "916 = cash x 92%; 20K = cash x 89%"
+        ),
+        "updated_at": now,
+        "deleted_at": None,
+    }
+    try:
+        saved = await database.db.gold_rates.find_one_and_update(
+            {"rate_date": rate_date, "deleted_at": None},
+            {
+                "$set": values,
+                "$setOnInsert": {
+                    "id": str(uuid.uuid4()),
+                    "rate_date": rate_date,
+                    "created_by": current_user["id"],
+                    "created_by_name": current_user.get("username"),
+                    "created_at": now,
+                },
+            },
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+    except DuplicateKeyError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="Today's gold rate changed during Radhika sync; a trashed rate was not restored.",
+        ) from exc
+    if not saved:
+        raise HTTPException(status_code=503, detail="Radhika rate could not be saved")
+
+    await invalidate_cache("gold_rate:*")
+    await invalidate_cache("dashboard:*")
+    await create_audit_log(
+        action="gold_rate_radhika_sync",
+        resource_type="gold_rate",
+        resource_id=saved["id"],
+        user=current_user,
+        details={
+            "rate_date": rate_date,
+            "cash_10g": rates.cash_10g,
+            "gst_10g": rates.gst_10g,
+            "rate_24k": rates.rate_24k_cash,
+            "rate_24k_gst": rates.rate_24k_gst,
+            "rate_22k": rates.rate_22k,
+            "rate_20k": rates.rate_20k,
+        },
+    )
+    return GoldRate(**saved)
+
+
+@router.get("/gold-rates/radhika/live")
+@limiter.limit("12/minute")
+async def get_radhika_live_rates(
+    request: Request,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Preview Radhika rates without changing the saved ERP rate."""
+    del request, _
+    rates = await _load_radhika_live_rates()
+    return rates.as_dict()
+
+
+@router.post("/gold-rates/radhika/sync", response_model=GoldRate)
+@limiter.limit("6/minute")
+async def sync_radhika_live_rates(
+    request: Request,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Fetch Radhika and idempotently save today's cash-derived ERP rates."""
+    del request
+    return await sync_radhika_rates(current_user)
 
 
 # ============== RATE ENTRY ==============
@@ -181,6 +441,7 @@ async def create_gold_rate(
     gold_rate = GoldRate(
         rate_date=rate_date,
         rate_24k=rate_data.rate_24k,
+        rate_24k_gst=rate_data.rate_24k_gst,
         rate_22k=rate_data.rate_22k,
         rate_20k=rate_data.rate_20k,
         rate_18k=rate_data.rate_18k,
@@ -399,6 +660,7 @@ async def get_rate_for_purity(
     # Get rate for purity
     rate_24k = rate["rate_24k"]
     rate_22k = rate["rate_22k"]
+    rate_20k = rate.get("rate_20k")
     rate_18k = rate.get("rate_18k")
     rate_14k = rate.get("rate_14k")
 
@@ -413,7 +675,7 @@ async def get_rate_for_purity(
     elif normalized == "21K":
         final_rate = round(rate_24k * 0.875, 2)
     elif normalized == "20K":
-        final_rate = round(rate_24k * 0.833, 2)
+        final_rate = rate_20k if rate_20k else round(rate_24k * 0.89, 2)
     else:
         # Default to 22K
         final_rate = rate_22k
