@@ -157,8 +157,8 @@ def build_rfid_tspl(item: dict) -> tuple[str, str]:
     gross_weight = float(item.get("gross_weight_grams") or 0)
     net_weight = float(item.get("net_weight_grams") or 0)
 
-    tspl = f'''SIZE 103 mm,36 mm
-GAP 3 mm,0 mm
+    tspl = f'''SIZE 80 mm,36 mm
+GAP 4 mm,0 mm
 DIRECTION 0
 REFERENCE 0,0
 DENSITY 12
