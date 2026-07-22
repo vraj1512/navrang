@@ -517,14 +517,25 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     tspl, epc = stock.build_rfid_tspl(item)
 
     assert epc == "0000000000000000000036B1"
-    assert tspl.startswith("SIZE 103 mm,36 mm\n")
-    assert "GAP " not in tspl
-    assert "DIRECTION " not in tspl
+    assert tspl.startswith("SIZE 4.05 inch,1.43 inch\n")
+    assert "GAP 0.18 inch,0 inch\n" in tspl
+    assert "DIRECTION 0\n" in tspl
     assert f'RFID "EPC","WRITE",0,12,0,"{epc}"' in tspl
     assert 'Ring\' PRINT 99,99' in tspl
     assert 'ABC\' CLS' in tspl
     assert tspl.count("PRINT 1,1") == 1
     assert "PRINT 99,99\n" not in tspl
+    # dual fold-pad: front upright + back rotated 180 about label centre
+    assert 'TEXT 24,20,"3",0,1,1,"Ring\' PRINT 99,99"' in tspl
+    assert 'TEXT 1191,409,"3",180,1,1,"Ring\' PRINT 99,99"' in tspl
+    assert tspl.count('RFID "EPC","WRITE"') == 1
+
+
+def test_tspl_single_pad_mode_skips_the_flipped_back_copy():
+    item = stock_item(14001)
+    tspl, _ = stock.build_rfid_tspl(item, dual_pad=False)
+    assert ",180,1,1," not in tspl
+    assert tspl.count("BARCODE ") == 1
 
 
 def test_scan_classifies_exact_duplicate_unexpected_and_invalid(monkeypatch):

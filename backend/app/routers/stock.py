@@ -145,10 +145,18 @@ RFID_PRINTER_NAME = "TSC_TH340R"
 RFID_PRINTER_ALIASES = frozenset({RFID_PRINTER_NAME, "TSC_TH240R"})
 
 
-def build_rfid_tspl(item: dict) -> tuple[str, str]:
-    """Build the frozen TH340R TSPL payload and deterministic EPC for one item."""
+# ---- TH340 label geometry (300 dpi) — tune these if the print lands off ----
+RFID_DPI = 300
+RFID_LABEL_W_DOTS = 1215   # 4.05 inch across the print head
+RFID_LABEL_H_DOTS = 429    # 1.43 inch in the feed direction
+RFID_DIRECTION = 0         # global feed orientation: flip to 1 if the whole print exits upside down
+RFID_BASE_ROTATION = 0     # 0/90/180/270 — rotate the whole readable block if it prints sideways
+RFID_FOLD_DUAL_PAD = True  # print a second copy rotated 180 about centre so the folded-over back face reads upright
+
+
+def _rfid_elements(item: dict) -> list[tuple]:
+    """One readable block for a fold-over jewellery tag: (kind, x, y, arg, data)."""
     tag_number = int(item["tag_number"])
-    epc = tag_number_to_epc(tag_number)
     item_name = sanitize_tspl_text(item.get("item_name"), 36)
     purity = sanitize_tspl_text(item.get("purity"), 8)
     huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
@@ -156,21 +164,57 @@ def build_rfid_tspl(item: dict) -> tuple[str, str]:
     making_code = sanitize_tspl_text(item.get("making_code") or "-", 16)
     gross_weight = float(item.get("gross_weight_grams") or 0)
     net_weight = float(item.get("net_weight_grams") or 0)
+    return [
+        ("text", 24, 20, "3", item_name),
+        ("text", 24, 58, "2", f"{purity}  GW:{gross_weight:.3f}g  NW:{net_weight:.3f}g"),
+        ("text", 24, 91, "2", f"MC:{making_code}  SIZE:{size}"),
+        ("text", 24, 124, "2", f"HUID:{huid}"),
+        ("barcode", 470, 18, 88, str(tag_number)),
+        ("text", 500, 116, "3", str(tag_number)),
+    ]
 
+
+def _render_rfid_element(kind: str, x: int, y: int, arg, data: str, rotation: int) -> str:
+    if kind == "barcode":
+        return f'BARCODE {x},{y},"128",{arg},1,{rotation},2,2,"{data}"'
+    return f'TEXT {x},{y},"{arg}",{rotation},1,1,"{data}"'
+
+
+def build_rfid_tspl(
+    item: dict,
+    *,
+    direction: int | None = None,
+    base_rotation: int | None = None,
+    dual_pad: bool | None = None,
+) -> tuple[str, str]:
+    """Build the TH340 TSPL payload and deterministic EPC for one fold-over jewellery tag."""
+    direction = RFID_DIRECTION if direction is None else direction
+    base_rotation = RFID_BASE_ROTATION if base_rotation is None else base_rotation
+    dual_pad = RFID_FOLD_DUAL_PAD if dual_pad is None else dual_pad
+
+    tag_number = int(item["tag_number"])
+    epc = tag_number_to_epc(tag_number)
+
+    elements = _rfid_elements(item)
+    lines = [_render_rfid_element(k, x, y, arg, data, base_rotation) for (k, x, y, arg, data) in elements]
+
+    if dual_pad:
+        back_rotation = (base_rotation + 180) % 360
+        for (k, x, y, arg, data) in elements:
+            bx = RFID_LABEL_W_DOTS - x
+            by = RFID_LABEL_H_DOTS - y
+            lines.append(_render_rfid_element(k, bx, by, arg, data, back_rotation))
+
+    body = "\n".join(lines)
     tspl = f'''SIZE 4.05 inch,1.43 inch
 GAP 0.18 inch,0 inch
-DIRECTION 0
+DIRECTION {direction}
 REFERENCE 0,0
 DENSITY 12
 SPEED 3
 CLS
 RFID "EPC","WRITE",0,12,0,"{epc}"
-TEXT 24,20,"3",0,1,1,"{item_name}"
-TEXT 24,58,"2",0,1,1,"{purity}  GW:{gross_weight:.3f}g  NW:{net_weight:.3f}g"
-TEXT 24,91,"2",0,1,1,"MC:{making_code}  SIZE:{size}"
-TEXT 24,124,"2",0,1,1,"HUID:{huid}"
-BARCODE 470,18,"128",88,1,0,2,2,"{tag_number}"
-TEXT 500,116,"3",0,1,1,"{tag_number}"
+{body}
 PRINT 1,1
 '''
     return tspl, epc
