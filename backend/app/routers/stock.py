@@ -141,8 +141,12 @@ def sanitize_tspl_text(value: object, max_len: int) -> str:
     return text.replace('"', "'")[:max_len]
 
 
+RFID_PRINTER_NAME = "TSC_TH340R"
+RFID_PRINTER_ALIASES = frozenset({RFID_PRINTER_NAME, "TSC_TH240R"})
+
+
 def build_rfid_tspl(item: dict) -> tuple[str, str]:
-    """Build the frozen TH240R TSPL payload and deterministic EPC for one item."""
+    """Build the frozen TH340R TSPL payload and deterministic EPC for one item."""
     tag_number = int(item["tag_number"])
     epc = tag_number_to_epc(tag_number)
     item_name = sanitize_tspl_text(item.get("item_name"), 36)
@@ -153,8 +157,7 @@ def build_rfid_tspl(item: dict) -> tuple[str, str]:
     gross_weight = float(item.get("gross_weight_grams") or 0)
     net_weight = float(item.get("net_weight_grams") or 0)
 
-    tspl = f'''SIZE 100 mm,36 mm
-GAP 4 mm,0 mm
+    tspl = f'''SIZE 68 mm,26 mm
 DIRECTION 1
 REFERENCE 0,0
 CLS
@@ -986,7 +989,7 @@ async def queue_rfid_print_job(
     request: Request,
     current_user: dict = Depends(require_inventory_write),
 ):
-    """Freeze one RFID label payload into the TH240R print queue."""
+    """Freeze one RFID label payload into the TH340R print queue."""
     item = await database.db.stock_items.find_one({"tag_number": payload.tag_number})
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {payload.tag_number}")
@@ -1073,7 +1076,7 @@ async def queue_rfid_print_job(
         "type": "stock_rfid_tag",
         "tag_number": payload.tag_number,
         "stock_item_id": str(item.get("id") or payload.tag_number),
-        "printer": "TSC_TH240R",
+        "printer": RFID_PRINTER_NAME,
         "command_language": "TSPL",
         "tspl": tspl,
         "rfid_epc": epc,
@@ -1163,12 +1166,12 @@ async def queue_rfid_print_jobs_bulk(
 @router.post("/print-queue/next")
 async def claim_next_rfid_print_job(
     request: Request,
-    printer: str = Query("TSC_TH240R"),
+    printer: str = Query(RFID_PRINTER_NAME),
     bridge_id: str = Query(..., min_length=1, max_length=80),
     current_user: dict = Depends(require_inventory_write),
 ):
     """Atomically claim the oldest queued job for one printer bridge."""
-    if printer != "TSC_TH240R":
+    if printer not in RFID_PRINTER_ALIASES:
         raise HTTPException(status_code=400, detail="Unsupported printer")
     normalized_bridge_id = str(bridge_id).strip()
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", normalized_bridge_id):
@@ -1180,7 +1183,7 @@ async def claim_next_rfid_print_job(
             {
                 "status": "queued",
                 "active": True,
-                "printer": printer,
+                "printer": {"$in": list(RFID_PRINTER_ALIASES)},
                 "type": "stock_rfid_tag",
             },
             {
@@ -1294,7 +1297,7 @@ async def get_label_tspl(
     request: Request,
     current_user: dict = Depends(require_inventory_write),
 ):
-    """Generate a TH240R label payload containing the deterministic RFID EPC."""
+    """Generate a TH340R label payload containing the deterministic RFID EPC."""
     del request, current_user
     item = await database.db.stock_items.find_one({
         "tag_number": tag_number,
@@ -1310,8 +1313,8 @@ async def get_label_tspl(
         "tag_number": tag_number,
         "rfid_epc": epc,
         "tspl": tspl,
-        "label_size_mm": {"width": 100, "height": 36},
-        "printer": "TSC TH240R",
+        "label_size_mm": {"width": 68, "height": 26},
+        "printer": "TSC TH340R",
         "verify_required": True,
     }
 

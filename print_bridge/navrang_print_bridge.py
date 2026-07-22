@@ -1,13 +1,15 @@
 """Navrang RFID print queue bridge for the shop iMac.
 
-This process claims frozen TSPL jobs from the ERP, sends them to the printer's
-raw TCP socket, and reports transport success or failure. It never verifies an
-RFID encoding and never updates stock items directly.
+This process claims frozen TSPL jobs from the ERP, sends them to the printer by
+raw TCP or a macOS USB/CUPS queue, and reports transport success or failure. It
+never verifies an RFID encoding and never updates stock items directly.
 """
 
 import logging
 import os
+import re
 import socket
+import subprocess
 import time
 from urllib.parse import urlparse
 
@@ -18,10 +20,12 @@ DEFAULT_API_BASE = "https://api.nj.zexus.co/api"
 HTTP_TIMEOUT_SECONDS = 15.0
 STATUS_UPDATE_ATTEMPTS = 3
 MAX_ERROR_LENGTH = 500
+SUPPORTED_PRINTER_TRANSPORTS = {"tcp", "usb"}
+SAFE_CUPS_QUEUE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 class PrinterDeliveryUnknown(OSError):
-    """The socket failed during sendall, so byte delivery cannot be proven."""
+    """Transport timed out, so delivery to the printer cannot be proven."""
 
 
 def _required_env(name):
@@ -63,8 +67,10 @@ class BridgeConfig:
         bridge_id,
         username,
         password,
+        printer_transport,
         printer_host,
         printer_port,
+        printer_queue,
         printer_name,
         poll_seconds,
         socket_timeout_seconds,
@@ -75,8 +81,10 @@ class BridgeConfig:
         self.bridge_id = bridge_id
         self.username = username
         self.password = password
+        self.printer_transport = printer_transport
         self.printer_host = printer_host
         self.printer_port = printer_port
+        self.printer_queue = printer_queue
         self.printer_name = printer_name
         self.poll_seconds = poll_seconds
         self.socket_timeout_seconds = socket_timeout_seconds
@@ -99,21 +107,38 @@ class BridgeConfig:
         if "@" in authority:
             raise ValueError("NAVRANG_API_BASE must not contain credentials")
 
-        printer_port = _positive_number("NAVRANG_PRINTER_PORT", 9100, int)
-        if printer_port > 65535:
-            raise ValueError("NAVRANG_PRINTER_PORT must be at most 65535")
+        printer_transport = os.environ.get(
+            "NAVRANG_PRINTER_TRANSPORT", "tcp"
+        ).strip().lower()
+        if printer_transport not in SUPPORTED_PRINTER_TRANSPORTS:
+            raise ValueError("NAVRANG_PRINTER_TRANSPORT must be tcp or usb")
+
+        printer_host = None
+        printer_port = None
+        printer_queue = None
+        if printer_transport == "tcp":
+            printer_host = _required_env("NAVRANG_PRINTER_HOST")
+            printer_port = _positive_number("NAVRANG_PRINTER_PORT", 9100, int)
+            if printer_port > 65535:
+                raise ValueError("NAVRANG_PRINTER_PORT must be at most 65535")
+        else:
+            printer_queue = _required_env("NAVRANG_PRINTER_QUEUE")
+            if not SAFE_CUPS_QUEUE.fullmatch(printer_queue):
+                raise ValueError("NAVRANG_PRINTER_QUEUE contains unsafe characters")
 
         return cls(
             api_base=api_base,
             bridge_id=_required_env("NAVRANG_BRIDGE_ID"),
             username=_required_env("NAVRANG_BRIDGE_USERNAME"),
             password=_required_env("NAVRANG_BRIDGE_PASSWORD"),
-            printer_host=_required_env("NAVRANG_PRINTER_HOST"),
+            printer_transport=printer_transport,
+            printer_host=printer_host,
             printer_port=printer_port,
+            printer_queue=printer_queue,
             printer_name=os.environ.get(
-                "NAVRANG_PRINTER_NAME", "TSC_TH240R"
+                "NAVRANG_PRINTER_NAME", "TSC_TH340R"
             ).strip()
-            or "TSC_TH240R",
+            or "TSC_TH340R",
             poll_seconds=_positive_number("NAVRANG_POLL_SECONDS", 2),
             socket_timeout_seconds=_positive_number(
                 "NAVRANG_SOCKET_TIMEOUT_SECONDS", 10
@@ -218,6 +243,31 @@ class PrintBridge:
         if not isinstance(tspl, str) or not tspl.strip():
             raise ValueError("Print job contains empty or invalid TSPL")
         data = tspl.encode("utf-8")
+        if self.config.printer_transport == "usb":
+            try:
+                result = subprocess.run(
+                    [
+                        "lp",
+                        "-d",
+                        self.config.printer_queue,
+                        "-o",
+                        "raw",
+                        "-t",
+                        "Navrang RFID tag",
+                    ],
+                    input=data,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=self.config.socket_timeout_seconds,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise PrinterDeliveryUnknown("CUPS submission timed out") from exc
+            if result.returncode != 0:
+                detail = result.stderr.decode("utf-8", errors="replace").strip()
+                raise OSError(detail or f"CUPS submission failed ({result.returncode})")
+            return len(data)
+
         with socket.create_connection(
             (self.config.printer_host, self.config.printer_port),
             timeout=self.config.socket_timeout_seconds,

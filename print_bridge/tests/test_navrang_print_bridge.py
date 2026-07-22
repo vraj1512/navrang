@@ -15,15 +15,17 @@ bridge_module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bridge_module)
 
 
-def config(dry_run=False):
+def config(dry_run=False, transport="tcp"):
     return bridge_module.BridgeConfig(
         api_base="https://example.test/api",
         bridge_id="shop-imac-1",
         username="bridge-user",
         password="top-secret",
+        printer_transport=transport,
         printer_host="192.0.2.10",
         printer_port=9100,
-        printer_name="TSC_TH240R",
+        printer_queue="TSC_TH340_Series",
+        printer_name="TSC_TH340R",
         poll_seconds=2,
         socket_timeout_seconds=10,
         log_path="",
@@ -45,6 +47,50 @@ class Response:
 
 
 class PrintBridgeTests(unittest.TestCase):
+    def test_usb_config_requires_only_the_cups_queue(self):
+        environment = {
+            "NAVRANG_API_BASE": "https://example.test/api",
+            "NAVRANG_BRIDGE_ID": "shop-imac-1",
+            "NAVRANG_BRIDGE_USERNAME": "bridge-user",
+            "NAVRANG_BRIDGE_PASSWORD": "top-secret",
+            "NAVRANG_PRINTER_TRANSPORT": "usb",
+            "NAVRANG_PRINTER_QUEUE": "TSC_TH340_Series",
+        }
+
+        with mock.patch.dict(os.environ, environment, clear=True):
+            loaded = bridge_module.BridgeConfig.from_env()
+
+        self.assertEqual(loaded.printer_transport, "usb")
+        self.assertEqual(loaded.printer_queue, "TSC_TH340_Series")
+        self.assertIsNone(loaded.printer_host)
+        self.assertIsNone(loaded.printer_port)
+        self.assertEqual(loaded.printer_name, "TSC_TH340R")
+
+    def test_usb_config_rejects_unsafe_cups_queue(self):
+        environment = {
+            "NAVRANG_BRIDGE_ID": "shop-imac-1",
+            "NAVRANG_BRIDGE_USERNAME": "bridge-user",
+            "NAVRANG_BRIDGE_PASSWORD": "top-secret",
+            "NAVRANG_PRINTER_TRANSPORT": "usb",
+            "NAVRANG_PRINTER_QUEUE": "TSC_TH340_Series; whoami",
+        }
+
+        with mock.patch.dict(os.environ, environment, clear=True):
+            with self.assertRaisesRegex(ValueError, "unsafe characters"):
+                bridge_module.BridgeConfig.from_env()
+
+    def test_config_rejects_unknown_printer_transport(self):
+        environment = {
+            "NAVRANG_BRIDGE_ID": "shop-imac-1",
+            "NAVRANG_BRIDGE_USERNAME": "bridge-user",
+            "NAVRANG_BRIDGE_PASSWORD": "top-secret",
+            "NAVRANG_PRINTER_TRANSPORT": "bluetooth",
+        }
+
+        with mock.patch.dict(os.environ, environment, clear=True):
+            with self.assertRaisesRegex(ValueError, "must be tcp or usb"):
+                bridge_module.BridgeConfig.from_env()
+
     def test_request_reauthenticates_once_after_401(self):
         session = mock.Mock()
         session.headers = {}
@@ -89,8 +135,41 @@ class PrintBridgeTests(unittest.TestCase):
         bridge._request.assert_called_once_with(
             "POST",
             "/stock/print-queue/next",
-            params={"printer": "TSC_TH240R", "bridge_id": "shop-imac-1"},
+            params={"printer": "TSC_TH340R", "bridge_id": "shop-imac-1"},
         )
+
+    @mock.patch.object(bridge_module.subprocess, "run")
+    def test_usb_transport_submits_raw_tspl_to_cups_queue(self, run):
+        run.return_value = mock.Mock(returncode=0, stderr=b"")
+        bridge = bridge_module.PrintBridge(config(transport="usb"), session=mock.Mock())
+
+        byte_count = bridge.send_to_printer('SIZE 68 mm,26 mm\r\nPRINT 1,1\r\n')
+
+        self.assertEqual(byte_count, 29)
+        run.assert_called_once_with(
+            ["lp", "-d", "TSC_TH340_Series", "-o", "raw", "-t", "Navrang RFID tag"],
+            input=b'SIZE 68 mm,26 mm\r\nPRINT 1,1\r\n',
+            stdout=bridge_module.subprocess.PIPE,
+            stderr=bridge_module.subprocess.PIPE,
+            timeout=10,
+            check=False,
+        )
+
+    @mock.patch.object(bridge_module.subprocess, "run")
+    def test_usb_cups_timeout_is_unknown_delivery(self, run):
+        run.side_effect = bridge_module.subprocess.TimeoutExpired("lp", 10)
+        bridge = bridge_module.PrintBridge(config(transport="usb"), session=mock.Mock())
+
+        with self.assertRaises(bridge_module.PrinterDeliveryUnknown):
+            bridge.send_to_printer("PRINT 1,1\n")
+
+    @mock.patch.object(bridge_module.subprocess, "run")
+    def test_usb_cups_rejection_is_failed_delivery(self, run):
+        run.return_value = mock.Mock(returncode=1, stderr=b"queue is stopped\n")
+        bridge = bridge_module.PrintBridge(config(transport="usb"), session=mock.Mock())
+
+        with self.assertRaisesRegex(OSError, "queue is stopped"):
+            bridge.send_to_printer("PRINT 1,1\n")
 
     def test_process_job_reports_sanitized_failure(self):
         bridge = bridge_module.PrintBridge(config(), session=mock.Mock())

@@ -517,6 +517,8 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     tspl, epc = stock.build_rfid_tspl(item)
 
     assert epc == "0000000000000000000036B1"
+    assert tspl.startswith("SIZE 68 mm,26 mm\n")
+    assert "GAP " not in tspl
     assert f'RFID "EPC","WRITE",0,12,0,"{epc}"' in tspl
     assert 'Ring\' PRINT 99,99' in tspl
     assert 'ABC\' CLS' in tspl
@@ -830,7 +832,7 @@ def test_claim_cancels_job_if_stock_became_ineligible(monkeypatch):
     result = asyncio.run(
         stock.claim_next_rfid_print_job(
             request=SimpleNamespace(client=None),
-            printer="TSC_TH240R",
+            printer="TSC_TH340R",
             bridge_id="shop-imac-1",
             current_user={"username": "bridge"},
         )

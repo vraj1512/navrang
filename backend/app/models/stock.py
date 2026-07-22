@@ -156,7 +156,7 @@ class StockItem(StockItemBase):
     id: str = Field(..., description="Primary key — str(tag_number). e.g. '1058'.")
     tag_number: int = Field(..., description="Short integer on the physical tag (e.g. 1058). Primary POS lookup field. id = str(tag_number).")
 
-    # RFID (populated after tag is encoded on TH240R printer)
+    # RFID (populated after tag is encoded on the TH340R printer)
     rfid_epc: Optional[str] = Field(None, description="96-bit EPC written to chip, 24-char hex. Encodes tag_number.")
     rfid_tid: Optional[str] = Field(None, description="Factory-burned TID read back from chip after encode. Used for anti-counterfeit scan at POS.")
     rfid_encoded_at: Optional[str] = Field(None, description="IST timestamp of last successful RFID encode")

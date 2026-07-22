@@ -51,7 +51,7 @@ Do not produce or install a live-use APK until all of these are recorded:
 2. The device-reported region exactly matches that approved string. FCC must be rejected.
 3. One isolated fresh Alien Higgs 10 tag returns a PC word whose declared EPC
    length matches the factory value (the tested roll returned a 24-character
-   factory EPC). After TH240R printing/encoding it must return four PC characters
+   factory EPC). After TH340R printing/encoding it must return four PC characters
    plus the expected 24-character Navrang EPC.
 4. Bank-2 TID is confirmed as the specified 12 bytes for the delivered Alien
    Higgs 10 tags and is stable before and after EPC encoding.
