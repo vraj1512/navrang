@@ -51,3 +51,18 @@ def test_order_20k_aliases_fallback_to_24k_cash_times_89_percent(monkeypatch, pu
 
 def test_order_model_normalizes_833_as_20k():
     assert normalize_purity("833") == "20K"
+
+
+def test_order_rate_lookup_excludes_deleted_rates(monkeypatch):
+    gold_rates = SimpleNamespace(find_one=AsyncMock(return_value={
+        "rate_24k": 14426.70,
+        "rate_22k": 13272.56,
+    }))
+    monkeypatch.setattr(orders.database, "db", SimpleNamespace(gold_rates=gold_rates))
+
+    asyncio.run(orders.get_rate_for_purity("916"))
+
+    gold_rates.find_one.assert_awaited_once_with(
+        {"deleted_at": None},
+        sort=[("rate_date", -1)],
+    )

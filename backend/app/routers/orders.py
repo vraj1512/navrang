@@ -214,9 +214,15 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
 
     # Get rate
     if rate_date:
-        rate = await database.db.gold_rates.find_one({"rate_date": rate_date})
+        rate = await database.db.gold_rates.find_one({
+            "rate_date": rate_date,
+            "deleted_at": None,
+        })
     else:
-        rate = await database.db.gold_rates.find_one({}, sort=[("rate_date", -1)])
+        rate = await database.db.gold_rates.find_one(
+            {"deleted_at": None},
+            sort=[("rate_date", -1)],
+        )
 
     if not rate:
         raise HTTPException(

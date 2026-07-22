@@ -27,10 +27,13 @@ from app.dependencies import require_role
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.services.cache_service import invalidate_cache
+from app.services import cache_service
 from app.services.radhika_rate_service import (
     MAX_GOLD_RATE_PER_GRAM,
     RadhikaRateError,
+    acquire_radhika_sync_lock,
     fetch_radhika_rates,
+    release_radhika_sync_lock,
 )
 
 from slowapi import Limiter
@@ -54,7 +57,8 @@ async def get_today_rate(
     Returns the most recent rate entry (today or latest available).
     Used for new orders and general reference.
     """
-    today = date.today().isoformat()
+    today_date = get_ist_now().date()
+    today = today_date.isoformat()
 
     # First try to get today's rate (exclude soft-deleted)
     rate = await database.db.gold_rates.find_one({"rate_date": today, "deleted_at": None})
@@ -75,7 +79,7 @@ async def get_today_rate(
     rate_obj = GoldRate(**rate)
 
     # Calculate trend if we have yesterday's rate
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (today_date - timedelta(days=1)).isoformat()
     yesterday_rate = await database.db.gold_rates.find_one({"rate_date": yesterday, "deleted_at": None})
 
     trend = None
@@ -94,6 +98,8 @@ async def get_today_rate(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
         rate_24k_gst=rate_obj.rate_24k_gst,
+        cash_10g=rate_obj.cash_10g,
+        gst_10g=rate_obj.gst_10g,
         rate_22k=rate_obj.rate_22k,
         rate_20k=rate_obj.rate_20k,
         rate_18k=rate_obj.rate_18k,
@@ -139,6 +145,8 @@ async def get_rate_for_date(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
         rate_24k_gst=rate_obj.rate_24k_gst,
+        cash_10g=rate_obj.cash_10g,
+        gst_10g=rate_obj.gst_10g,
         rate_22k=rate_obj.rate_22k,
         rate_20k=rate_obj.rate_20k,
         rate_18k=rate_obj.rate_18k,
@@ -170,6 +178,8 @@ def _radhika_values_changed(existing: Optional[dict], rates) -> bool:
     if not existing:
         return True
     expected = {
+        "cash_10g": rates.cash_10g,
+        "gst_10g": rates.gst_10g,
         "rate_24k": rates.rate_24k_cash,
         "rate_24k_gst": rates.rate_24k_gst,
         "rate_22k": rates.rate_22k,
@@ -227,17 +237,23 @@ def _validate_radhika_candidate(rates, rate_date: str, current_user: dict, now: 
         ) from exc
 
 
-async def _guard_radhika_rate_change(rate_date: str, candidate_24k: float) -> None:
-    """Refuse a >20% upstream jump versus the latest active seven-day baseline."""
+async def _guard_radhika_rate_change(
+    rate_date: str,
+    candidate_24k: float,
+    existing: Optional[dict] = None,
+) -> None:
+    """Refuse a >20% jump versus a stable prior-day or existing baseline."""
     baseline_start = (date.fromisoformat(rate_date) - timedelta(days=7)).isoformat()
     baseline = await database.db.gold_rates.find_one(
         {
-            "rate_date": {"$gte": baseline_start, "$lte": rate_date},
+            "rate_date": {"$gte": baseline_start, "$lt": rate_date},
             "rate_24k": {"$gt": 0},
             "deleted_at": None,
         },
         sort=[("rate_date", -1), ("updated_at", -1)],
     )
+    if not baseline and existing and not existing.get("deleted_at"):
+        baseline = existing
     if not baseline:
         return
 
@@ -276,7 +292,7 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
             detail="Today's gold rate is in Trash. Restore or permanently remove it before syncing Radhika.",
         )
 
-    await _guard_radhika_rate_change(rate_date, rates.rate_24k_cash)
+    await _guard_radhika_rate_change(rate_date, rates.rate_24k_cash, existing)
 
     changed = _radhika_values_changed(existing, rates)
     if not changed:
@@ -311,6 +327,8 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
         trend = "up" if change > 0 else "down" if change < 0 else "stable"
 
     values = {
+        "cash_10g": rates.cash_10g,
+        "gst_10g": rates.gst_10g,
         "rate_24k": rates.rate_24k_cash,
         "rate_24k_gst": rates.rate_24k_gst,
         "rate_22k": rates.rate_22k,
@@ -331,9 +349,17 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
         "updated_at": now,
         "deleted_at": None,
     }
+    write_filter = {"rate_date": rate_date, "deleted_at": None}
+    upsert = existing is None
+    if existing:
+        write_filter.update({
+            "id": existing["id"],
+            "updated_at": existing.get("updated_at"),
+        })
+
     try:
         saved = await database.db.gold_rates.find_one_and_update(
-            {"rate_date": rate_date, "deleted_at": None},
+            write_filter,
             {
                 "$set": values,
                 "$setOnInsert": {
@@ -344,7 +370,7 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
                     "created_at": now,
                 },
             },
-            upsert=True,
+            upsert=upsert,
             return_document=ReturnDocument.AFTER,
         )
     except DuplicateKeyError as exc:
@@ -353,7 +379,10 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
             detail="Today's gold rate changed during Radhika sync; a trashed rate was not restored.",
         ) from exc
     if not saved:
-        raise HTTPException(status_code=503, detail="Radhika rate could not be saved")
+        raise HTTPException(
+            status_code=409,
+            detail="Today's gold rate changed during Radhika sync; the newer change was kept.",
+        )
 
     await invalidate_cache("gold_rate:*")
     await invalidate_cache("dashboard:*")
@@ -395,7 +424,29 @@ async def sync_radhika_live_rates(
 ):
     """Fetch Radhika and idempotently save today's cash-derived ERP rates."""
     del request
-    return await sync_radhika_rates(current_user)
+    redis = cache_service.redis_client
+    if redis is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Rate sync is temporarily unavailable; the previous saved rate is still active.",
+        )
+    try:
+        lock_value = await acquire_radhika_sync_lock(redis)
+    except Exception as exc:
+        logging.warning("Manual Radhika sync lock failed: %s", exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Rate sync is temporarily unavailable; the previous saved rate is still active.",
+        ) from exc
+    if not lock_value:
+        raise HTTPException(status_code=409, detail="A rate refresh is already running.")
+    try:
+        return await sync_radhika_rates(current_user)
+    finally:
+        try:
+            await release_radhika_sync_lock(redis, lock_value)
+        except Exception as exc:
+            logging.warning("Manual Radhika sync lock cleanup failed: %s", exc)
 
 
 # ============== RATE ENTRY ==============
@@ -551,7 +602,7 @@ async def get_rate_history(
 
     Returns rates, averages, min/max for analytics.
     """
-    end_date = date.today()
+    end_date = get_ist_now().date()
     start_date = end_date - timedelta(days=days)
 
     rates = await database.db.gold_rates.find({
@@ -633,7 +684,7 @@ async def get_rate_for_purity(
         '24': '24K', '24K': '24K', '999': '24K',
         '22': '22K', '22K': '22K', '916': '22K',
         '21': '21K', '21K': '21K',
-        '20': '20K', '20K': '20K',
+        '20': '20K', '20K': '20K', '833': '20K',
         '18': '18K', '18K': '18K', '750': '18K',
         '14': '14K', '14K': '14K', '585': '14K',
     }
@@ -649,7 +700,7 @@ async def get_rate_for_purity(
             )
     else:
         # Today or latest (exclude soft-deleted)
-        today = date.today().isoformat()
+        today = get_ist_now().date().isoformat()
         rate = await database.db.gold_rates.find_one({"rate_date": today, "deleted_at": None})
         if not rate:
             rate = await database.db.gold_rates.find_one({"deleted_at": None}, sort=[("rate_date", -1)])

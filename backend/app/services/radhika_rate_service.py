@@ -4,16 +4,42 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import re
+import uuid
 
 import httpx
 
 
 MAX_GOLD_RATE_PER_GRAM = 100_000
 MAX_RADHIKA_10G_RATE = MAX_GOLD_RATE_PER_GRAM * 10
+RADHIKA_SYNC_LOCK_KEY = "job_lock:radhika_gold_rates"
+RADHIKA_SYNC_LOCK_TTL_SECONDS = 120
 
 
 class RadhikaRateError(RuntimeError):
     pass
+
+
+async def acquire_radhika_sync_lock(redis_client) -> str | None:
+    """Return an owner token, or None when another sync already holds the lock."""
+    token = uuid.uuid4().hex
+    acquired = await redis_client.set(
+        RADHIKA_SYNC_LOCK_KEY,
+        token,
+        ex=RADHIKA_SYNC_LOCK_TTL_SECONDS,
+        nx=True,
+    )
+    return token if acquired else None
+
+
+async def release_radhika_sync_lock(redis_client, token: str) -> None:
+    """Release only the lock owned by this caller."""
+    await redis_client.eval(
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+        "return redis.call('del', KEYS[1]) else return 0 end",
+        1,
+        RADHIKA_SYNC_LOCK_KEY,
+        token,
+    )
 
 
 @dataclass(frozen=True)

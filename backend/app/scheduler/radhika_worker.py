@@ -3,16 +3,17 @@
 import asyncio
 import logging
 import time
-import uuid
 
 from app import database
 from app.services import cache_service
+from app.services.radhika_rate_service import (
+    acquire_radhika_sync_lock,
+    release_radhika_sync_lock,
+)
 
 
 POLL_INTERVAL_SECONDS = 300
 RUN_TIMEOUT_SECONDS = 60
-LOCK_TTL_SECONDS = 120
-LOCK_KEY = "job_lock:radhika_gold_rates"
 SYSTEM_USER = {
     "id": "system:radhika-rates",
     "username": "radhika_rate_worker",
@@ -27,18 +28,12 @@ async def sync_once() -> bool:
         logging.warning("Radhika sync skipped because Redis is unavailable")
         return False
 
-    lock_value = uuid.uuid4().hex
     try:
-        acquired = await redis.set(
-            LOCK_KEY,
-            lock_value,
-            ex=LOCK_TTL_SECONDS,
-            nx=True,
-        )
+        lock_value = await acquire_radhika_sync_lock(redis)
     except Exception as exc:
         logging.warning("Radhika sync lock failed; keeping the previous rate: %s", exc)
         return False
-    if not acquired:
+    if not lock_value:
         logging.info("Radhika sync already running; this cycle was skipped")
         return False
 
@@ -65,13 +60,7 @@ async def sync_once() -> bool:
         return False
     finally:
         try:
-            await redis.eval(
-                "if redis.call('get', KEYS[1]) == ARGV[1] then "
-                "return redis.call('del', KEYS[1]) else return 0 end",
-                1,
-                LOCK_KEY,
-                lock_value,
-            )
+            await release_radhika_sync_lock(redis, lock_value)
         except Exception as exc:
             logging.warning("Radhika sync lock cleanup failed: %s", exc)
 
