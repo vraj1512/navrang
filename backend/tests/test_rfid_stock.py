@@ -519,6 +519,7 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     assert epc == "0000000000000000000036B1"
     assert tspl.startswith("SIZE 68 mm,26 mm\n")
     assert "GAP " not in tspl
+    assert "DIRECTION " not in tspl
     assert f'RFID "EPC","WRITE",0,12,0,"{epc}"' in tspl
     assert 'Ring\' PRINT 99,99' in tspl
     assert 'ABC\' CLS' in tspl

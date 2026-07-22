@@ -158,7 +158,6 @@ def build_rfid_tspl(item: dict) -> tuple[str, str]:
     net_weight = float(item.get("net_weight_grams") or 0)
 
     tspl = f'''SIZE 68 mm,26 mm
-DIRECTION 1
 REFERENCE 0,0
 CLS
 RFID "EPC","WRITE",0,12,0,"{epc}"

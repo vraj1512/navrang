@@ -28,4 +28,6 @@ The USB printer must be installed as the `TSC_TH340_Series` macOS queue with
 the official TH340RC PPD. Set the printer's Command Set to `TSPL`, not ZPL2 or
 DPL. The 103x36 mm carrier/backing feed is handled by the completed printer
 calibration; ERP does not override its gap and keeps output inside the 68x26 mm
-RFID label. Stop the bridge before backend rollback or printer troubleshooting.
+RFID label. Keep the saved first-test defaults at 3 IPS, density 8, direction 0,
+batch mode, and zero offsets/reference. Stop the bridge before backend rollback
+or printer troubleshooting.
