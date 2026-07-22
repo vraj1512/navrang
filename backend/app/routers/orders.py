@@ -12,9 +12,12 @@ Complete order lifecycle:
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import date, timedelta, datetime
 from typing import Optional, List
+import hashlib
+import json
 import logging
 import re
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 # Import rate limiter
 from slowapi import Limiter
@@ -38,7 +41,6 @@ from app.utils.audit import create_audit_log
 from app.utils.doc_utils import sanitize_doc
 from app.utils.pagination import paginate_results
 from app.services.r2_service import delete_files_from_r2
-from app.models.inventory import InventoryTransaction, TransactionType
 from app.utils.security import validate_field_name, sanitize_mongodb_input
 
 # SECURITY: Whitelist of allowed sort fields for orders endpoint
@@ -55,94 +57,39 @@ router = APIRouter(tags=["Orders"])
 # ============== HELPER FUNCTIONS ==============
 
 async def release_inventory_for_order(order_id: str, current_user: dict, session=None) -> dict:
-    """
-    Release allocated inventory when an order is cancelled.
-    Returns allocated stock back to available pool.
-    
-    CRITICAL: Uses MongoDB transaction to ensure atomicity.
-    Either ALL inventory items are released, or NONE are (prevents partial corruption).
-    
-    Args:
-        order_id: The order ID to release inventory for
-        current_user: The user performing the action
-        session: Optional MongoDB session for transaction support
-    """
-    use_external_session = session is not None
-    
-    if not use_external_session:
-        session = await database.client.start_session()
-    
-    try:
-        if not use_external_session:
-            session.start_transaction()
-        
-        allocations = await database.db.inventory_transactions.find({
-            "order_id": order_id,
-            "transaction_type": "order_allocation"
-        }, session=session).to_list(None)
+    """Release order allocations through the canonical replay-safe lifecycle."""
+    from app.routers.inventory import _release_order_in_transaction, release_order
 
-        if not allocations:
-            if not use_external_session:
-                await session.abort_transaction()
-            return {"released": 0, "message": "No allocations to release"}
+    actor = {
+        **current_user,
+        "full_name": current_user.get("full_name") or current_user.get("username") or "Unknown",
+    }
+    if session is None:
+        result = await release_order(order_id, actor)
+    else:
+        result = await _release_order_in_transaction(order_id, actor, session)
 
-        releases = []
-        for alloc in allocations:
-            purity = alloc["purity"]
-            allocated_weight = abs(alloc["quantity_grams"])
+    releases = result.get("releases") or []
+    details = [
+        {
+            "purity": release.get("purity"),
+            "weight": abs(release.get("quantity_grams", 0)),
+            "transaction_id": release.get("id"),
+            "reversal_of_transaction_id": release.get("reversal_of_transaction_id"),
+        }
+        for release in releases
+    ]
+    logging.info(
+        "Inventory release checked for cancelled order %s: %s new reversals",
+        order_id,
+        len(releases),
+    )
+    return {
+        "released": len(releases),
+        "details": details,
+        "message": result.get("message"),
+    }
 
-            updated_balance = await database.db.inventory_balances.find_one_and_update(
-                {
-                    "purity": purity,
-                    "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
-                },
-                {
-                    "$inc": {
-                        "allocated_stock_grams": -allocated_weight,
-                        "available_stock_grams": allocated_weight
-                    },
-                    "$set": {"last_updated": get_ist_now_isoformat()}
-                },
-                return_document=ReturnDocument.AFTER,
-                session=session
-            )
-
-            if not updated_balance:
-                logging.warning(f"Failed to release inventory for purity {purity}: insufficient allocated stock")
-                continue
-
-            transaction = InventoryTransaction(
-                transaction_type=TransactionType.ORDER_RETURN,
-                purity=purity,
-                quantity_grams=allocated_weight,
-                rate_per_gram=0,
-                transaction_value=0,
-                order_id=order_id,
-                order_number=alloc.get("order_number"),
-                created_by_id=current_user["id"],
-                created_by_name=current_user.get("full_name") or current_user.get("username"),
-                balance_after_grams=updated_balance["current_stock_grams"],
-                notes=f"Released {allocated_weight}g {purity} from cancelled order"
-            )
-
-            transaction_dict = transaction.model_dump() if hasattr(transaction, 'model_dump') else transaction.dict()
-            await database.db.inventory_transactions.insert_one(transaction_dict, session=session)
-            releases.append({"purity": purity, "weight": allocated_weight})
-
-        if not use_external_session:
-            await session.commit_transaction()
-        
-        logging.info(f"Inventory released for cancelled order {order_id}: {len(releases)} allocations")
-        return {"released": len(releases), "details": releases}
-    
-    except Exception as e:
-        if not use_external_session:
-            await session.abort_transaction()
-        logging.error(f"Failed to release inventory for order {order_id}: {e}")
-        raise
-    finally:
-        if not use_external_session:
-            await session.end_session()
 
 async def generate_order_number(firm_id: str = "NJ") -> str:
     """
@@ -172,7 +119,7 @@ async def generate_order_number(firm_id: str = "NJ") -> str:
         return f"NJ-{year}-{sequence_number:04d}"
 
 
-async def generate_receipt_number(firm_id: str = "NJ") -> str:
+async def generate_receipt_number(firm_id: str = "NJ", session=None) -> str:
     """
     🔒 P0 FIX: Generate unique receipt number using atomic counter
 
@@ -189,7 +136,8 @@ async def generate_receipt_number(firm_id: str = "NJ") -> str:
         {"_id": counter_id},
         {"$inc": {"sequence": 1}},
         upsert=True,
-        return_document=ReturnDocument.AFTER
+        return_document=ReturnDocument.AFTER,
+        session=session,
     )
 
     sequence_number = counter_doc["sequence"]
@@ -433,7 +381,10 @@ async def create_order(
 
                 # Record advance payment if provided (INSIDE TRANSACTION)
                 if order_data.advance_amount and order_data.advance_amount > 0:
-                    receipt_number = await generate_receipt_number(firm_id=order_firm_id)
+                    receipt_number = await generate_receipt_number(
+                        firm_id=order_firm_id,
+                        session=session,
+                    )
 
                     payment = OrderPayment(
                         order_id=order.id,
@@ -1300,6 +1251,218 @@ async def remove_order_item(
 
 # ============== PAYMENTS (JAMA CHITTI) ==============
 
+PAYMENT_TOLERANCE = 0.005
+
+
+def _payment_request_fingerprint(payment_data: OrderPaymentCreate) -> str:
+    """Bind an idempotency key to the normalized payment request semantics."""
+    payment_method = payment_data.payment_method
+    if hasattr(payment_method, "value"):
+        payment_method = payment_method.value
+    canonical = {
+        "amount": round(float(payment_data.amount or 0), 2),
+        "payment_date": payment_data.payment_date,
+        "payment_method": str(payment_method),
+        "notes": payment_data.notes,
+        "is_gold_payment": bool(payment_data.is_gold_payment),
+        "gold_weight_grams": payment_data.gold_weight_grams,
+        "gold_purity": payment_data.gold_purity,
+        "gold_rate_used": payment_data.gold_rate_used,
+    }
+    encoded = json.dumps(
+        canonical,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _stored_payment_fingerprint(payment: dict) -> str:
+    stored = payment.get("idempotency_fingerprint")
+    if stored:
+        return str(stored)
+    return _payment_request_fingerprint(OrderPaymentCreate(
+        amount=payment.get("amount"),
+        payment_date=payment.get("payment_date"),
+        payment_method=payment.get("payment_method"),
+        notes=payment.get("notes"),
+        is_gold_payment=payment.get("is_gold_payment", False),
+        gold_weight_grams=payment.get("gold_weight_grams"),
+        gold_purity=payment.get("gold_purity"),
+        gold_rate_used=payment.get("gold_rate_used"),
+        idempotency_key=payment.get("idempotency_key"),
+    ))
+
+
+def _idempotent_payment_replay(payment: dict, expected_fingerprint: str) -> OrderPayment:
+    if _stored_payment_fingerprint(payment) != expected_fingerprint:
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency key was reused with different payment details",
+        )
+    return OrderPayment(**payment)
+
+
+def _validate_payment_balance(order: dict, payment_amount: float) -> bool:
+    current_total_paid = float(order.get("total_paid", 0) or 0)
+    current_balance = float(
+        order.get("balance_remaining", order["grand_total"] - current_total_paid)
+    )
+    is_overpayment = payment_amount > current_balance + PAYMENT_TOLERANCE
+    if is_overpayment:
+        excess = payment_amount - current_balance
+        if excess > 1.0:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Payment amount ₹{payment_amount} exceeds balance ₹{current_balance:.2f} "
+                    f"by ₹{excess:.2f}. Maximum overpayment allowed is ₹1.00"
+                ),
+            )
+    return is_overpayment
+
+
+async def _record_payment_atomic(
+    order_id: str,
+    payment_data: OrderPaymentCreate,
+    payment_amount: float,
+    gold_value: Optional[float],
+    current_user: dict,
+    idempotency_fingerprint: Optional[str] = None,
+) -> tuple[OrderPayment, Optional[dict], Optional[dict], bool, bool]:
+    """Commit the payment row, receipt counter and order totals together."""
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Payment safety check is unavailable. No payment was recorded.",
+        )
+
+    caller_key = payment_data.idempotency_key
+    request_fingerprint = (
+        idempotency_fingerprint or _payment_request_fingerprint(payment_data)
+    )
+
+    try:
+        async with await client.start_session() as session:
+            async def payment_transaction(active_session):
+                if caller_key:
+                    existing_payment = await database.db.order_payments.find_one(
+                        {"order_id": order_id, "idempotency_key": caller_key},
+                        session=active_session,
+                    )
+                    if existing_payment:
+                        payment = _idempotent_payment_replay(
+                            existing_payment,
+                            request_fingerprint,
+                        )
+                        return payment, None, None, False, True
+
+                order = await database.db.orders.find_one(
+                    {"id": order_id, "deleted_at": None},
+                    session=active_session,
+                )
+                if not order:
+                    raise HTTPException(status_code=404, detail="Order not found")
+                if order.get("status") == "cancelled":
+                    raise HTTPException(status_code=400, detail="Cannot pay for cancelled orders")
+
+                is_overpayment = _validate_payment_balance(order, payment_amount)
+                current_total_paid = float(order.get("total_paid", 0) or 0)
+                current_balance = float(
+                    order.get("balance_remaining", order["grand_total"] - current_total_paid)
+                )
+                total_paid_after = round(current_total_paid + payment_amount, 2)
+                balance_after = round(current_balance - payment_amount, 2)
+                payment_count = int(order.get("payment_count", 0) or 0) + 1
+                payment_percentage = min(
+                    round((total_paid_after / float(order["grand_total"])) * 100, 2),
+                    100,
+                ) if float(order["grand_total"]) > 0 else 0
+
+                receipt_number = await generate_receipt_number(
+                    firm_id=order.get("firm_id") or "NJ",
+                    session=active_session,
+                )
+                payment = OrderPayment(
+                    order_id=order_id,
+                    order_number=order["order_number"],
+                    customer_name=order["customer_name"],
+                    customer_phone=order["customer_phone"],
+                    payment_date=payment_data.payment_date,
+                    amount=payment_amount,
+                    payment_method=payment_data.payment_method,
+                    receipt_number=receipt_number,
+                    order_total=order["grand_total"],
+                    previous_paid=current_total_paid,
+                    total_paid_after=total_paid_after,
+                    balance_after=balance_after,
+                    notes=payment_data.notes,
+                    is_gold_payment=payment_data.is_gold_payment,
+                    gold_weight_grams=payment_data.gold_weight_grams,
+                    gold_purity=payment_data.gold_purity,
+                    gold_rate_used=payment_data.gold_rate_used,
+                    gold_value=gold_value,
+                    received_by=current_user["id"],
+                    received_by_name=current_user.get("username"),
+                    idempotency_key=caller_key,
+                )
+                payment_document = payment.dict()
+                if caller_key:
+                    payment_document["idempotency_fingerprint"] = request_fingerprint
+                await database.db.order_payments.insert_one(
+                    payment_document,
+                    session=active_session,
+                )
+
+                order_match = {
+                    "id": order_id,
+                    "deleted_at": None,
+                    "status": {"$ne": "cancelled"},
+                }
+                if "total_paid" in order:
+                    order_match["total_paid"] = order.get("total_paid")
+                else:
+                    order_match["total_paid"] = {"$exists": False}
+
+                updated_order = await database.db.orders.find_one_and_update(
+                    order_match,
+                    {"$set": {
+                        "total_paid": total_paid_after,
+                        "balance_remaining": balance_after,
+                        "payment_count": payment_count,
+                        "payment_percentage": payment_percentage,
+                        "overpayment_amount": abs(balance_after) if balance_after < 0 else 0,
+                        "updated_at": get_ist_now_isoformat(),
+                        "updated_by": current_user["id"],
+                    }},
+                    return_document=ReturnDocument.AFTER,
+                    session=active_session,
+                )
+                if not updated_order:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Payment could not be recorded. Order balance changed. Please refresh and try again.",
+                    )
+
+                return payment, order, updated_order, is_overpayment, False
+            return await session.with_transaction(payment_transaction)
+    except DuplicateKeyError:
+        if caller_key:
+            existing_payment = await database.db.order_payments.find_one({
+                "order_id": order_id,
+                "idempotency_key": caller_key,
+            })
+            if existing_payment:
+                payment = _idempotent_payment_replay(
+                    existing_payment,
+                    request_fingerprint,
+                )
+                return payment, None, None, False, True
+        raise
+
+
 @router.post("/orders/{order_id}/payments", response_model=OrderPayment)
 async def record_payment(
     order_id: str,
@@ -1314,11 +1477,22 @@ async def record_payment(
     - Updates order balance
     - Generates PDF receipt (Phase 2)
     """
+    idempotency_fingerprint = _payment_request_fingerprint(payment_data)
+    if payment_data.idempotency_key:
+        existing_payment = await database.db.order_payments.find_one({
+            "order_id": order_id,
+            "idempotency_key": payment_data.idempotency_key,
+        })
+        if existing_payment:
+            return _idempotent_payment_replay(
+                existing_payment,
+                idempotency_fingerprint,
+            )
+
     order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-
-    if order["status"] == "cancelled":
+    if order.get("status") == "cancelled":
         raise HTTPException(status_code=400, detail="Cannot pay for cancelled orders")
 
     # Calculate gold value if gold payment
@@ -1341,158 +1515,37 @@ async def record_payment(
     if payment_amount <= 0:
         raise HTTPException(status_code=400, detail="Payment amount must be greater than zero")
 
-    # Check payment doesn't exceed balance - allow small rounding tolerance only
-    current_total_paid = float(order.get("total_paid", 0))
-    current_balance = float(order.get("balance_remaining", order["grand_total"] - current_total_paid))
-
-    # SECURITY FIX #9: Further tighten overpayment tolerance from 0.01 to 0.005 (0.5%)
-    # This reduces the maximum overpayment to prevent abuse while allowing minor rounding
-    PAYMENT_TOLERANCE = 0.005
-    is_overpayment = payment_amount > current_balance + PAYMENT_TOLERANCE
-
-    if is_overpayment:
-        excess = payment_amount - current_balance
-        if excess > 1.0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Payment amount ₹{payment_amount} exceeds balance ₹{current_balance:.2f} by ₹{excess:.2f}. Maximum overpayment allowed is ₹1.00"
-            )
-        logging.warning(
-            f"Small overpayment for order {order['order_number']}: "
-            f"Payment ₹{payment_amount} exceeds balance ₹{current_balance:.2f} by ₹{excess:.2f}"
-        )
-
-    now_iso = get_ist_now_isoformat()
-
-    # SECURITY: Idempotency check - prevent duplicate payments from network retries
-    # If an idempotency key is provided, check if this exact payment was already recorded
-    if payment_data.idempotency_key:
-        existing_payment = await database.db.order_payments.find_one({
-            "order_id": order_id,
-            "idempotency_key": payment_data.idempotency_key
-        })
-        if existing_payment:
-            logging.info(
-                f"Idempotency key hit for order {order['order_number']}: "
-                f"returning existing payment {existing_payment.get('receipt_number')}"
-            )
-            return OrderPayment(**existing_payment)
-
-    # Atomic order update with optimistic concurrency (total_paid must match)
-    updated_order = await database.db.orders.find_one_and_update(
-        {
-            "id": order_id,
-            "deleted_at": None,
-            "status": {"$ne": "cancelled"},
-            "total_paid": current_total_paid
-        },
-        [
-            {
-                "$set": {
-                    "total_paid": {"$add": [{"$ifNull": ["$total_paid", 0]}, payment_amount]},
-                    "balance_remaining": {
-                        "$subtract": [{"$ifNull": ["$balance_remaining", 0]}, payment_amount]
-                    },
-                    "payment_count": {
-                        "$add": [{"$ifNull": ["$payment_count", 0]}, 1]
-                    },
-                    "payment_percentage": {
-                        "$min": [
-                            {"$round": [
-                                {
-                                    "$multiply": [
-                                        {
-                                            "$cond": [
-                                                {"$gt": ["$grand_total", 0]},
-                                                {
-                                                    "$divide": [
-                                                        {"$add": [{"$ifNull": ["$total_paid", 0]}, payment_amount]},
-                                                        "$grand_total"
-                                                    ]
-                                                },
-                                                0
-                                            ]
-                                        },
-                                        100
-                                    ]
-                                },
-                                2
-                            ]},
-                            100
-                        ]
-                    },
-                    "overpayment_amount": {
-                        "$cond": [
-                            {"$lt": [{"$subtract": [{"$ifNull": ["$balance_remaining", 0]}, payment_amount]}, 0]},
-                            {"$abs": {"$subtract": [{"$ifNull": ["$balance_remaining", 0]}, payment_amount]}},
-                            0
-                        ]
-                    },
-                    "updated_at": now_iso,
-                    "updated_by": current_user["id"]
-                }
-            }
-        ],
-        return_document=ReturnDocument.AFTER
+    payment, order, updated_order, is_overpayment, replayed = await _record_payment_atomic(
+        order_id,
+        payment_data,
+        payment_amount,
+        gold_value,
+        current_user,
+        idempotency_fingerprint,
     )
+    if replayed:
+        return payment
 
-    if not updated_order:
-        logging.warning(
-            "Payment concurrency issue for order %s: refresh required",
-            order["order_number"]
+    receipt_number = payment.receipt_number
+    balance_after = payment.balance_after
+
+    try:
+        await create_audit_log(
+            action="payment",
+            resource_type="order",
+            resource_id=order_id,
+            user=current_user,
+            details={
+                "receipt_number": receipt_number,
+                "amount": payment_amount,
+                "method": payment_data.payment_method,
+                "order_number": order["order_number"],
+                "is_overpayment": is_overpayment,
+                "overpayment_amount": updated_order.get("overpayment_amount", 0),
+            },
         )
-        raise HTTPException(
-            status_code=409,
-            detail="Payment could not be recorded. Order balance changed. Please refresh and try again."
-        )
-
-    # SECURITY: Generate receipt number AFTER successful atomic update
-    # This prevents receipt number gaps when payment recording fails
-    receipt_number = await generate_receipt_number(firm_id=order.get("firm_id") or "NJ")
-
-    previous_paid = float(updated_order["total_paid"]) - payment_amount
-    balance_after = float(updated_order.get("balance_remaining", 0))
-
-    payment = OrderPayment(
-        order_id=order_id,
-        order_number=order["order_number"],
-        customer_name=order["customer_name"],
-        customer_phone=order["customer_phone"],
-        payment_date=payment_data.payment_date,
-        amount=payment_amount,
-        payment_method=payment_data.payment_method,
-        receipt_number=receipt_number,
-        order_total=order["grand_total"],
-        previous_paid=previous_paid,
-        total_paid_after=updated_order["total_paid"],
-        balance_after=balance_after,
-        notes=payment_data.notes,
-        is_gold_payment=payment_data.is_gold_payment,
-        gold_weight_grams=payment_data.gold_weight_grams,
-        gold_purity=payment_data.gold_purity,
-        gold_rate_used=payment_data.gold_rate_used,
-        gold_value=gold_value,
-        received_by=current_user["id"],
-        received_by_name=current_user.get("username"),
-        idempotency_key=payment_data.idempotency_key
-    )
-
-    await database.db.order_payments.insert_one(payment.dict())
-
-    await create_audit_log(
-        action="payment",
-        resource_type="order",
-        resource_id=order_id,
-        user=current_user,
-        details={
-            "receipt_number": receipt_number,
-            "amount": payment_amount,
-            "method": payment_data.payment_method,
-            "order_number": order["order_number"],
-            "is_overpayment": is_overpayment,
-            "overpayment_amount": updated_order.get("overpayment_amount", 0)
-        }
-    )
+    except Exception as exc:
+        logging.warning("Payment audit failed for order %s: %s", order_id, exc)
 
     # Notify admins of the order payment (in-app + push). Best-effort.
     try:

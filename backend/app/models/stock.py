@@ -4,7 +4,7 @@ Individual jewellery pieces with barcode tracking and full weight/pricing detail
 Tracks individual jewellery pieces, tag numbers, printing and RFID identity.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Any, Dict, List, Optional, Literal
 from datetime import datetime
 from enum import Enum
@@ -131,7 +131,20 @@ class StockItemBase(BaseModel):
 
 class StockItemCreate(StockItemBase):
     """Fields for creating a new stock item"""
-    pass
+
+    @model_validator(mode="after")
+    def calculate_and_validate_net_weight(self):
+        net_weight = round(
+            self.gross_weight_grams
+            - self.less_weight_grams
+            - self.packaging_weight_grams
+            - self.melting_ghat_grams,
+            4,
+        )
+        if net_weight <= 0:
+            raise ValueError("Net weight must be greater than zero after deductions")
+        self.net_weight_grams = net_weight
+        return self
 
 
 class StockItem(StockItemBase):
@@ -224,23 +237,23 @@ class StockItemUpdate(BaseModel):
     category: Optional[str] = None
     subcategory: Optional[str] = None
     metal: Optional[Literal["Gold", "Silver"]] = None
-    piece_count: Optional[int] = None
+    piece_count: Optional[int] = Field(None, ge=1)
     purity: Optional[str] = None
     touch: Optional[str] = None
-    gross_weight_grams: Optional[float] = None
-    less_weight_grams: Optional[float] = None
-    packaging_weight_grams: Optional[float] = None
-    melting_ghat_grams: Optional[float] = None
-    net_weight_grams: Optional[float] = None
+    gross_weight_grams: Optional[float] = Field(None, ge=0)
+    less_weight_grams: Optional[float] = Field(None, ge=0)
+    packaging_weight_grams: Optional[float] = Field(None, ge=0)
+    melting_ghat_grams: Optional[float] = Field(None, ge=0)
+    net_weight_grams: Optional[float] = Field(None, ge=0)
     making_code: Optional[str] = None
-    making_charges: Optional[float] = None
+    making_charges: Optional[float] = Field(None, ge=0)
     making_charge_type: Optional[Literal["Fixed", "/g", "%"]] = None
-    making_charge_rate: Optional[float] = None
+    making_charge_rate: Optional[float] = Field(None, ge=0)
     wastage_percent: Optional[float] = Field(None, ge=0, le=50)
-    diamond_charges: Optional[float] = None
-    rhodium_charges: Optional[float] = None
-    hallmark_charges: Optional[float] = None
-    other_charges: Optional[float] = None
+    diamond_charges: Optional[float] = Field(None, ge=0)
+    rhodium_charges: Optional[float] = Field(None, ge=0)
+    hallmark_charges: Optional[float] = Field(None, ge=0)
+    other_charges: Optional[float] = Field(None, ge=0)
     other_charges_desc: Optional[str] = None
     addons: Optional[List[StockAddon]] = None
     huid: Optional[str] = None

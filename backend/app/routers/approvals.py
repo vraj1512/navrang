@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import List, Optional
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 import logging
 import os
 from app.utils.image_utils import extract_r2_key_from_url  # 🚨 CRITICAL FIX: Use centralized URL parser
@@ -118,6 +119,57 @@ def cleanup_rejected_approval_images(approval_data: dict):
         logging.warning(f"Failed to delete {failed_count} images from rejected {approval_type}")
 
     return {"deleted": deleted_count, "failed": failed_count}
+
+
+async def _materialize_supplier_return_approval(approval: dict) -> tuple[dict, bool]:
+    """Create an approved supplier return once; return (document, replayed)."""
+    from app.models.supplier_return import SupplierReturn
+
+    return_obj = SupplierReturn(**approval["data"])
+    supplier = await database.db.suppliers.find_one({
+        "id": return_obj.supplier_id,
+        "deleted_at": None,
+    })
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier no longer exists")
+    if supplier.get("name") != return_obj.supplier_name:
+        raise HTTPException(status_code=400, detail="Supplier name no longer matches")
+
+    entry = await database.db.jewellery_entries.find_one({"id": return_obj.entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Jewellery entry no longer exists")
+    if return_obj.item_index >= len(entry.get("items", [])):
+        raise HTTPException(status_code=400, detail="Supplier return item no longer exists")
+    if entry["items"][return_obj.item_index].get("supplier_id") != return_obj.supplier_id:
+        raise HTTPException(status_code=400, detail="Supplier return item belongs to another supplier")
+
+    identity = {
+        "entry_id": return_obj.entry_id,
+        "item_index": return_obj.item_index,
+        "deleted_at": None,
+    }
+    existing = await database.db.supplier_returns.find_one(identity)
+    if existing:
+        await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
+        await invalidate_cache("ledger:*")
+        return existing, True
+
+    return_data = return_obj.dict()
+    return_data["created_by"] = approval.get("submitted_by")
+    return_data["created_by_name"] = approval.get("submitted_by_name")
+    try:
+        await database.db.supplier_returns.insert_one(return_data)
+    except DuplicateKeyError:
+        existing = await database.db.supplier_returns.find_one(identity)
+        if not existing:
+            raise
+        await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
+        await invalidate_cache("ledger:*")
+        return existing, True
+
+    await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
+    await invalidate_cache("ledger:*")
+    return return_data, False
 
 
 @router.post("/approvals")
@@ -324,6 +376,16 @@ async def approve_entry(
             await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
             await invalidate_cache("ledger:*")
 
+        elif approval["type"] == "supplier_return":
+            try:
+                await _materialize_supplier_return_approval(approval)
+            except Exception:
+                await database.db.pending_approvals.update_one(
+                    {"id": approval_id, "status": "approved"},
+                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}},
+                )
+                raise
+
         # AUDIT LOG
         await create_audit_log(
             action="approve_entry",
@@ -339,7 +401,10 @@ async def approve_entry(
 
         try:
             from app.utils.notify import notify_username
-            _t = "settlement" if approval.get("type") == "settlement" else "jewellery entry"
+            _t = {
+                "settlement": "settlement",
+                "supplier_return": "supplier return",
+            }.get(approval.get("type"), "jewellery entry")
             await notify_username(
                 approval.get("submitted_by"),
                 title="Approval approved",
@@ -505,6 +570,20 @@ async def bulk_approve_entries(
                 results["successful"].append({
                     "id": approval_id,
                     "type": "settlement"
+                })
+
+            elif approval["type"] == "supplier_return":
+                try:
+                    await _materialize_supplier_return_approval(approval)
+                except Exception:
+                    await database.db.pending_approvals.update_one(
+                        {"id": approval_id, "status": "approved"},
+                        {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}},
+                    )
+                    raise
+                results["successful"].append({
+                    "id": approval_id,
+                    "type": "supplier_return",
                 })
 
             else:
@@ -769,6 +848,18 @@ async def edit_and_approve_entry(
         # CRITICAL FIX #24: Invalidate ledger cache for settlement supplier
         await invalidate_cache(f"ledger:supplier:{entry_data['supplier_id']}")
         await invalidate_cache("ledger:*")
+
+    elif approval["type"] == "supplier_return":
+        entry_data["status"] = approval["data"].get("status", "pending")
+        edited_approval = {**approval, "data": entry_data}
+        try:
+            await _materialize_supplier_return_approval(edited_approval)
+        except Exception:
+            await database.db.pending_approvals.update_one(
+                {"id": approval_id, "status": "approved"},
+                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}},
+            )
+            raise
 
     # Save the updated data (status/reviewed_by/reviewed_at already set atomically above)
     await database.db.pending_approvals.update_one(

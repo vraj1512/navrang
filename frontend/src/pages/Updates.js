@@ -10,6 +10,9 @@ const UPDATES = [
   {
     date: '2026-07-22',
     updates: [
+      { type: 'feat', title: 'UTouch Stock Entry Ready for VRJA and VIVEK', desc: 'VIVEK can add stock from the UTouch home screen by choosing the supplier and purity, checking the saved wastage, and adding both the jewellery photo and supplier-tag photo. Both photos are required for staff; VRJA can continue without them when needed. Photos are compressed and previewed before upload.', commit: 'pending' },
+      { type: 'fix', title: 'Bills and Advance Money Now Save Exactly Once', desc: 'Slow internet, a double tap, or a retry can no longer use the same advance twice, record an order payment twice, or leave a bill half-finished. Finalizing, deleting, or returning a bill to Estimate now changes the bill, stock, invoice number, and customer advance together or changes nothing.', commit: 'pending' },
+      { type: 'fix', title: 'Inventory and Supplier Returns Made Reliable', desc: 'Gold Inventory now shows the correct balances and movements. Order cancellation returns the reserved gold correctly, stock cannot be deleted while a bill is claiming it, and an approved supplier return now creates the real return record exactly once.', commit: 'pending' },
       { type: 'fix', title: 'Stock Screen and Gold Rates Fixed', desc: 'The Stock screen now loads correctly again. Gold rates can update from Radhika Live: 24K Cash and GST are shown separately, 916 uses 92% of Cash, and 20K uses 89% of Cash. Stock photos are also compressed before upload and show a preview.', commit: 'pending' },
     ],
   },

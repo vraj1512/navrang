@@ -16,6 +16,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
 import { stockToPosFields } from '../utils/stockToPosItem';
+import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
 
 /*
  * POSNew — modern-luxe POS (Navrang Jewellers). Visual redesign only.
@@ -504,16 +505,16 @@ export default function POSNew() {
     get('/billing/today-stats').then(r => setTodayStat(r.data || r)).catch(() => {});
   }, []);
 
-  // Customer history + advance prefill (same behaviour as CustomerMini360)
+  // Customer history and available advance. Applying it remains an explicit action.
   useEffect(() => {
-    if (!selectedCustomerId) { setMini360(null); return; }
+    if (!selectedCustomerId) { setMini360(null); setAdvanceAvailable(0); return; }
     let cancelled = false;
     get(`/billing/customer-mini360/${selectedCustomerId}`).then(r => {
       if (cancelled) return;
       const d = r.data || r;
       setMini360(d);
-      if (d.advance_balance > 0) { setAdvanceAvailable(d.advance_balance); setAdvanceAmount(String(d.advance_balance)); }
-    }).catch(() => { if (!cancelled) setMini360(null); });
+      setAdvanceAvailable(Math.max(0, Number(d.advance_balance) || 0));
+    }).catch(() => { if (!cancelled) { setMini360(null); setAdvanceAvailable(0); } });
     return () => { cancelled = true; };
   }, [selectedCustomerId]); // eslint-disable-line
 
@@ -619,10 +620,10 @@ export default function POSNew() {
   const isB2B = !!customer.gstin && GSTIN_REGEX.test(customer.gstin);
   const gross = items.reduce((s, i) => s + i.total_value, 0);
   const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
-  const advance = parseFloat(advanceAmount) || 0;
   const afterDiscount = Math.max(0, gross - discount);
   const roundOff = Math.round(afterDiscount) - afterDiscount;
   const grandTotal = Math.round(afterDiscount);
+  const advance = clampAdvanceAmount(advanceAmount, grandTotal);
   const netPayable = Math.max(0, grandTotal - advance);
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
   const balanceDue = Math.max(0, netPayable - totalPaid);
@@ -681,6 +682,11 @@ export default function POSNew() {
   }, []);
 
   const selectCustomer = c => {
+    setAdvanceAmount('');
+    setAdvanceMode('Cash');
+    setAdvanceRef('');
+    setAdvanceAvailable(0);
+    setMini360(null);
     setCustomer({
       prefix: c.prefix || '', name: c.name || '', father_name: c.father_name || '',
       whatsapp: c.contact || '', phone: '', address: c.address || '',
@@ -699,6 +705,11 @@ export default function POSNew() {
   };
 
   const walkIn = () => {
+    setAdvanceAmount('');
+    setAdvanceMode('Cash');
+    setAdvanceRef('');
+    setAdvanceAvailable(0);
+    setMini360(null);
     setCustomer({ ...EMPTY_CUSTOMER, name: 'Walk-in Customer' });
     setCustomerType('individual'); setSelectedCustomerId(null); setErrors({});
     setStep('items');
@@ -753,7 +764,14 @@ export default function POSNew() {
     try {
       const r = await get(`/stock/pos/${barcode.trim()}`); const s = r.data || r;
       const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]);
+      const candidate = calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode);
+      const issue = getTrackedStockIssue(candidate, items);
+      if (issue) {
+        setScanMsg({ ok: false, text: issue });
+        toast.error(issue);
+        return;
+      }
+      setItems(p => [...p, candidate]);
       setScanMsg({ ok: true, text: `Stock tag #${barcode.trim()} added` }); toast.success(`Stock tag #${barcode.trim()} added`);
     } catch (err) {
       if (err?.response?.status === 404) { setScanMsg({ ok: false, text: `Stock tag #${barcode.trim()} was not found` }); toast.error('Stock tag number not found'); }
@@ -885,6 +903,8 @@ export default function POSNew() {
   const checkout = async () => {
     if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
+    const stockIssue = findTrackedStockIssue(items);
+    if (stockIssue) { toast.error(stockIssue); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
     try {
@@ -911,6 +931,8 @@ export default function POSNew() {
   const saveEstimate = async () => {
     if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
+    const stockIssue = findTrackedStockIssue(items);
+    if (stockIssue) { toast.error(stockIssue); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
     try {
@@ -1518,10 +1540,10 @@ export default function POSNew() {
               <div className="card">
                 <div className="sec-h"><h3>Advance paid earlier</h3></div>
                 {advanceAvailable > 0 && (
-                  <button className="advchip" onClick={() => setAdvanceAmount(String(advanceAvailable))}><Info />₹{fmtINR(advanceAvailable)} advance available · tap to apply</button>
+                  <button className="advchip" onClick={() => setAdvanceAmount(String(clampAdvanceAmount(advanceAvailable, grandTotal)))}><Info />₹{fmtINR(advanceAvailable)} advance available · tap to apply</button>
                 )}
                 <div className="grid2">
-                  <div className="field"><label>Amount</label><input className="mono" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} placeholder="₹ 0" /></div>
+                  <div className="field"><label>Amount</label><input className="mono" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} onBlur={() => setAdvanceAmount(advance > 0 ? String(advance) : '')} placeholder="₹ 0" /></div>
                   <div className="field"><label>Method</label>
                     <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}>{ADV_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select>
                   </div>

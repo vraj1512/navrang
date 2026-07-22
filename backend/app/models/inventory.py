@@ -88,6 +88,7 @@ class InventoryTransaction(BaseModel):
     supplier_id: Optional[str] = None
     supplier_name: Optional[str] = None
     reference_number: Optional[str] = None  # Invoice, voucher number
+    reversal_of_transaction_id: Optional[str] = None
 
     # Metadata
     notes: Optional[str] = Field(None, max_length=500)

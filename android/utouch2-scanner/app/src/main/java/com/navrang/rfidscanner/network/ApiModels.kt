@@ -6,6 +6,19 @@ data class LoginRequest(val username: String, val password: String, @Json(name =
 data class LoginResponse(val message: String, val user: UserDto)
 data class UserDto(val id: String, val username: String, @Json(name = "full_name") val fullName: String, val role: String, @Json(name = "allowed_modules") val allowedModules: List<String> = emptyList())
 data class MessageResponse(val message: String? = null)
+data class SupplierDto(
+    val id: String,
+    val name: String,
+    @Json(name = "default_wastage") val defaultWastage: Map<String, Double>? = emptyMap(),
+)
+data class SupplierListResponse(
+    val items: List<SupplierDto> = emptyList(),
+    val total: Int = items.size,
+    val page: Int = 1,
+    @Json(name = "page_size") val pageSize: Int = items.size,
+    @Json(name = "total_pages") val totalPages: Int = 1,
+)
+data class ImageUploadResponse(val filename: String, val url: String)
 
 data class StockItemDto(
     val id: String, @Json(name = "tag_number") val tagNumber: Long, @Json(name = "item_name") val itemName: String,
@@ -28,6 +41,7 @@ data class StockItemDto(
     @Json(name = "supplier_name") val supplierName: String? = null,
     @Json(name = "supplier_purity") val supplierPurity: Double? = null,
     @Json(name = "supplier_batch") val supplierBatch: String? = null,
+    @Json(name = "supplier_tag_image_url") val supplierTagImageUrl: String? = null,
     @Json(name = "batch_id") val batchId: String? = null,
     @Json(name = "storage_location_name") val storageLocationName: String? = null,
     @Json(name = "po_number") val poNumber: String? = null, val notes: String? = null,
@@ -75,8 +89,10 @@ data class StockCreateRequest(
     @Json(name = "other_charges_desc") val otherChargesDesc: String?, val huid: String?,
     @Json(name = "has_bis_hallmark") val hasBisHallmark: Boolean, val size: String?, val status: String, val location: String,
     val shelf: String?, @Json(name = "supplier_id") val supplierId: String?,
+    @Json(name = "supplier_purity") val supplierPurity: Double? = null,
     @Json(name = "supplier_batch") val supplierBatch: String?, @Json(name = "po_number") val poNumber: String?, val notes: String?,
     @Json(name = "image_urls") val imageUrls: List<String> = emptyList(), @Json(name = "thumbnail_url") val thumbnailUrl: String? = null,
+    @Json(name = "supplier_tag_image_url") val supplierTagImageUrl: String? = null,
     val metal: String = "Gold",
     @Json(name = "piece_count") val pieceCount: Int = 1,
     @Json(name = "making_charge_type") val makingChargeType: String = "Fixed",

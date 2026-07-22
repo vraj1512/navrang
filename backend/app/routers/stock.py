@@ -1296,7 +1296,10 @@ async def get_label_tspl(
 ):
     """Generate a TH240R label payload containing the deterministic RFID EPC."""
     del request, current_user
-    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
     unavailable_reason = _stock_item_unavailable_reason(item)
@@ -1321,7 +1324,10 @@ async def verify_and_save_rfid(
     current_user: dict = Depends(require_inventory_write),
 ):
     """Save RFID identity only after an exact scan-back verification."""
-    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
     unavailable_reason = _stock_item_unavailable_reason(item)
@@ -1594,24 +1600,34 @@ async def update_stock_item(
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]
 
-    # net_weight must stay in sync if any weight field changes
+    # Net weight is always server-owned, including when a client submits a stale
+    # calculated value alongside otherwise unchanged component weights.
     weight_fields = {"gross_weight_grams", "less_weight_grams", "packaging_weight_grams", "melting_ghat_grams"}
-    if weight_fields & update_fields.keys():
+    if weight_fields & update_fields.keys() or "net_weight_grams" in update_fields:
         merged = {**item, **update_fields}
-        update_fields["net_weight_grams"] = round(
+        net_weight = round(
             merged.get("gross_weight_grams", 0)
             - merged.get("less_weight_grams", 0)
             - merged.get("packaging_weight_grams", 0)
             - merged.get("melting_ghat_grams", 0),
             4
         )
+        if net_weight <= 0:
+            raise HTTPException(
+                status_code=422,
+                detail="Net weight must be greater than zero after deductions",
+            )
+        update_fields["net_weight_grams"] = net_weight
 
     await database.db.stock_items.update_one(
-        {"tag_number": tag_number},
+        {"tag_number": tag_number, "deleted_at": None},
         {"$set": update_fields}
     )
 
-    updated_item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    updated_item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
 
     await create_audit_log(
         action="stock_update",
@@ -1637,7 +1653,10 @@ async def delete_stock_item(
     Soft-delete a stock item by tag number.
     Only allowed for items that have not been sold (status must not be 'sold').
     """
-    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
 
@@ -1648,10 +1667,20 @@ async def delete_stock_item(
         raise HTTPException(status_code=400, detail="Cannot delete item that has been invoiced")
 
     now = get_ist_now_isoformat()
-    await database.db.stock_items.update_one(
-        {"tag_number": tag_number},
+    result = await database.db.stock_items.update_one(
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "status": {"$nin": [StockStatus.SOLD.value, "finalizing", "Finalizing"]},
+            "invoice_id": None,
+        },
         {"$set": {"deleted_at": now, "modified_by": current_user["username"]}}
     )
+    if result.modified_count != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Stock item changed while deleting. Refresh and try again.",
+        )
 
     await create_audit_log(
         action="stock_delete",
@@ -1676,7 +1705,10 @@ async def update_stock_status(
     current_user: dict = Depends(require_inventory_write)
 ):
     """Update stock item status by tag number."""
-    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
 
@@ -1694,7 +1726,7 @@ async def update_stock_status(
         )
 
     await database.db.stock_items.update_one(
-        {"tag_number": tag_number},
+        {"tag_number": tag_number, "deleted_at": None},
         {"$set": {
             "status": new_status.value,
             "last_modified": get_ist_now_isoformat(),
@@ -1793,7 +1825,10 @@ async def get_stock_by_location(
 ):
     """Get stock breakdown by location"""
     pipeline = [
-        {"$match": {"status": StockStatus.IN_STOCK.value}},
+        {"$match": {
+            "status": StockStatus.IN_STOCK.value,
+            "deleted_at": None,
+        }},
         {
             "$group": {
                 "_id": "$location",
@@ -1820,7 +1855,10 @@ async def get_label_zpl(
     Generate ZPL code for printing label on Zebra ZD220.
     Label size: 81mm x 12mm. Barcode encodes the tag number directly.
     """
-    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
 

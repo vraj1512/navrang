@@ -23,12 +23,87 @@ from app.routers import billing
 def test_invoice_rejects_duplicate_stock_tag_before_claiming():
     with pytest.raises(billing.HTTPException) as exc_info:
         billing._invoice_stock_barcodes([
-            {"barcode": "14001"},
-            {"barcode": 14001},
+            {"barcode": "14001", "net_weight": 5, "metal_rate": 6000},
+            {"barcode": 14001, "net_weight": 5, "metal_rate": 6000},
         ])
 
     assert exc_info.value.status_code == 409
     assert "more than once" in exc_info.value.detail
+
+
+@pytest.mark.parametrize(
+    "item, detail",
+    [
+        ({"item_id": "14001", "net_weight": 5, "metal_rate": 6000}, "no claimable barcode"),
+        ({"barcode": "14001", "net_weight": 0, "metal_rate": 6000}, "positive net weight"),
+        ({"barcode": "14001", "net_weight": 5, "metal_rate": 0}, "positive gold rate"),
+    ],
+)
+def test_invoice_rejects_unclaimable_or_unpriced_stock(item, detail):
+    with pytest.raises(billing.HTTPException) as exc_info:
+        billing._invoice_stock_barcodes([item])
+
+    assert exc_info.value.status_code == 422
+    assert detail in exc_info.value.detail
+
+
+def test_finalize_never_loads_deleted_invoice(monkeypatch):
+    invoices = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(billing.database, "db", SimpleNamespace(invoices=invoices))
+
+    with pytest.raises(billing.HTTPException) as exc_info:
+        asyncio.run(billing.finalize_invoice(
+            "invoice-1",
+            request=SimpleNamespace(headers={}),
+            firm_id="NJ",
+            current_user={"id": "admin-1", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 404
+    invoices.find_one.assert_awaited_once_with({"id": "invoice-1", "deleted_at": None})
+    invoices.find_one_and_update.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "advance_amount, customer_id, detail",
+    [
+        (101, "customer-1", "cannot exceed"),
+        (10, None, "Select a customer"),
+    ],
+)
+def test_finalize_rejects_invalid_advance_before_lock(
+    monkeypatch, advance_amount, customer_id, detail
+):
+    invoice = {
+        "id": "invoice-1",
+        "status": "Draft",
+        "firm_id": "NJ",
+        "deleted_at": None,
+        "items": [{"description": "Manual item", "is_unstock": True}],
+        "grand_total": 100,
+        "advance_amount": advance_amount,
+        "customer_id": customer_id,
+    }
+    invoices = SimpleNamespace(
+        find_one=AsyncMock(return_value=invoice),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(billing.database, "db", SimpleNamespace(invoices=invoices))
+
+    with pytest.raises(billing.HTTPException) as exc_info:
+        asyncio.run(billing.finalize_invoice(
+            "invoice-1",
+            request=SimpleNamespace(headers={}),
+            firm_id="NJ",
+            current_user={"id": "admin-1", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 400
+    assert detail in exc_info.value.detail
+    invoices.find_one_and_update.assert_not_awaited()
 
 
 def test_invoice_stock_claim_requires_ready_verified_tag(monkeypatch):

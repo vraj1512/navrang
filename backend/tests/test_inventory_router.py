@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -52,18 +53,53 @@ class FakeSession:
     def start_transaction(self):
         return self
 
+    async def with_transaction(self, callback):
+        result = await callback(self)
+        await self.commit_transaction()
+        return result
+
+
+class FakeMotorClient:
+    """Match Motor's await client.start_session() contract."""
+
+    def __init__(self, session_or_factory):
+        self.session_or_factory = session_or_factory
+        self.start_session_calls = 0
+
+    async def start_session(self):
+        self.start_session_calls += 1
+        if callable(self.session_or_factory):
+            return self.session_or_factory()
+        return self.session_or_factory
+
 
 class MutatingInsertCollection:
-    def __init__(self, *, existing=None, allocations=None):
+    def __init__(self, *, existing=None, allocations=None, returns=None):
         self.existing = existing
         self.allocations = allocations or []
+        self.returns = returns or []
         self.inserted = []
 
     async def find_one(self, *_args, **_kwargs):
         return self.existing
 
-    def find(self, *_args, **_kwargs):
-        return FakeCursor(self.allocations)
+    def find(self, query, **_kwargs):
+        documents = (
+            self.returns
+            if query.get("transaction_type") == "order_return"
+            else self.allocations
+        )
+        return FakeCursor(documents)
+
+    async def update_one(self, query, update, **_kwargs):
+        for allocation in self.allocations:
+            if allocation.get("id") != query.get("id"):
+                continue
+            if allocation.get("reversed_by_transaction_id") is not None:
+                return SimpleNamespace(modified_count=0)
+            allocation.update(update.get("$set", {}))
+            return SimpleNamespace(modified_count=1)
+        return SimpleNamespace(modified_count=0)
 
     async def insert_one(self, document, **_kwargs):
         mongo_id = ObjectId()
@@ -137,7 +173,7 @@ def test_create_transaction_sanitizes_mutated_insert_and_balance(monkeypatch):
     monkeypatch.setattr(
         inventory.database,
         "client",
-        SimpleNamespace(start_session=lambda: session),
+        FakeMotorClient(session),
     )
     monkeypatch.setattr(
         inventory,
@@ -187,7 +223,7 @@ def test_allocate_order_sanitizes_idempotent_mongo_document(monkeypatch):
     monkeypatch.setattr(
         inventory.database,
         "client",
-        SimpleNamespace(start_session=lambda: session),
+        FakeMotorClient(session),
     )
     monkeypatch.setattr(
         inventory,
@@ -209,7 +245,7 @@ def test_allocate_order_uses_real_rate_and_sanitizes_bulk_insert(monkeypatch):
     orders = SimpleNamespace(find_one=AsyncMock(return_value={
         "id": "order-1",
         "order_number": "ORD-1",
-        "items": [{"purity": "22K", "estimated_weight_grams": 2}],
+        "items": [{"purity": "22K", "estimated_weight_grams": 2, "quantity": 3}],
     }))
     balances = SimpleNamespace(find_one_and_update=AsyncMock(return_value={
         "current_stock_grams": 10,
@@ -227,7 +263,7 @@ def test_allocate_order_uses_real_rate_and_sanitizes_bulk_insert(monkeypatch):
     monkeypatch.setattr(
         inventory.database,
         "client",
-        SimpleNamespace(start_session=lambda: session),
+        FakeMotorClient(session),
     )
     monkeypatch.setattr(
         inventory,
@@ -242,14 +278,18 @@ def test_allocate_order_uses_real_rate_and_sanitizes_bulk_insert(monkeypatch):
 
     jsonable_encoder(result)
     allocation = result["allocations"][0]
+    assert allocation["quantity_grams"] == -6
     assert allocation["rate_per_gram"] == 6500
-    assert allocation["transaction_value"] == 13000
+    assert allocation["transaction_value"] == 39000
     assert isinstance(allocation["_id"], str)
+    balance_query = balances.find_one_and_update.await_args.args[0]
+    assert balance_query["available_stock_grams"]["$gte"] == pytest.approx(6)
 
 
 def test_release_order_sanitizes_insert_and_preserves_allocation_rate(monkeypatch):
     transactions = MutatingInsertCollection(allocations=[{
         "_id": ObjectId(),
+        "id": "allocation-1",
         "transaction_type": "order_allocation",
         "order_id": "order-1",
         "order_number": "ORD-1",
@@ -272,7 +312,7 @@ def test_release_order_sanitizes_insert_and_preserves_allocation_rate(monkeypatc
     monkeypatch.setattr(
         inventory.database,
         "client",
-        SimpleNamespace(start_session=lambda: session),
+        FakeMotorClient(session),
     )
     monkeypatch.setattr(
         inventory,
@@ -292,12 +332,14 @@ def test_release_order_sanitizes_insert_and_preserves_allocation_rate(monkeypatc
     release = result["releases"][0]
     assert release["rate_per_gram"] == 6400
     assert release["transaction_value"] == 12800
+    assert release["reversal_of_transaction_id"] == "allocation-1"
     assert isinstance(release["_id"], str)
     session.commit_transaction.assert_awaited_once()
 
 
 def test_release_order_rejects_missing_rate_before_balance_update(monkeypatch):
     transactions = MutatingInsertCollection(allocations=[{
+        "id": "allocation-1",
         "transaction_type": "order_allocation",
         "order_id": "order-1",
         "purity": "22K",
@@ -319,7 +361,7 @@ def test_release_order_rejects_missing_rate_before_balance_update(monkeypatch):
     monkeypatch.setattr(
         inventory.database,
         "client",
-        SimpleNamespace(start_session=lambda: session),
+        FakeMotorClient(session),
     )
     monkeypatch.setattr(
         inventory,
@@ -338,3 +380,284 @@ def test_release_order_rejects_missing_rate_before_balance_update(monkeypatch):
 
     assert error.value.status_code == 400
     balances.find_one_and_update.assert_not_awaited()
+
+
+class StatefulBalanceCollection:
+    def __init__(self, *, allocated, available, current):
+        self.document = {
+            "purity": "22K",
+            "allocated_stock_grams": allocated,
+            "available_stock_grams": available,
+            "current_stock_grams": current,
+            "current_rate_per_gram": 6400,
+        }
+
+    async def find_one_and_update(self, query, update, **_kwargs):
+        minimum = query.get("allocated_stock_grams", {}).get("$gte", 0)
+        if self.document["allocated_stock_grams"] < minimum:
+            return None
+        for field, change in update.get("$inc", {}).items():
+            self.document[field] += change
+        self.document.update(update.get("$set", {}))
+        return dict(self.document)
+
+
+def test_releasing_order_twice_does_not_release_another_orders_allocation(monkeypatch):
+    transactions = MutatingInsertCollection(allocations=[
+        {
+            "id": "allocation-a",
+            "transaction_type": "order_allocation",
+            "order_id": "order-a",
+            "purity": "22K",
+            "quantity_grams": -10,
+            "rate_per_gram": 6400,
+        },
+        {
+            "id": "allocation-b",
+            "transaction_type": "order_allocation",
+            "order_id": "order-b",
+            "purity": "22K",
+            "quantity_grams": -10,
+            "rate_per_gram": 6400,
+        },
+    ])
+    original_find = transactions.find
+
+    def find_for_order(query, **kwargs):
+        cursor = original_find(query, **kwargs)
+        cursor.documents = [
+            document
+            for document in cursor.documents
+            if document.get("order_id") == query.get("order_id")
+        ]
+        return cursor
+
+    transactions.find = find_for_order
+    balances = StatefulBalanceCollection(allocated=20, available=80, current=100)
+
+    def start_session():
+        return FakeSession()
+
+    monkeypatch.setattr(
+        inventory.database,
+        "db",
+        SimpleNamespace(
+            inventory_transactions=transactions,
+            inventory_balances=balances,
+        ),
+    )
+    monkeypatch.setattr(
+        inventory.database,
+        "client",
+        FakeMotorClient(start_session),
+    )
+    monkeypatch.setattr(
+        inventory,
+        "get_or_create_balance",
+        AsyncMock(side_effect=lambda *_args, **_kwargs: dict(balances.document)),
+    )
+
+    first = asyncio.run(inventory.release_order(
+        "order-a",
+        current_user={"id": "user-1", "full_name": "Test User"},
+    ))
+    replay = asyncio.run(inventory.release_order(
+        "order-a",
+        current_user={"id": "user-1", "full_name": "Test User"},
+    ))
+
+    assert len(first["releases"]) == 1
+    assert replay["releases"] == []
+    assert balances.document["allocated_stock_grams"] == 10
+    assert balances.document["available_stock_grams"] == 90
+    assert transactions.allocations[1].get("reversed_by_transaction_id") is None
+
+
+def test_concurrent_release_loser_does_not_touch_shared_balance(monkeypatch):
+    transactions = MutatingInsertCollection(allocations=[{
+        "id": "allocation-a",
+        "transaction_type": "order_allocation",
+        "order_id": "order-a",
+        "purity": "22K",
+        "quantity_grams": -10,
+        "rate_per_gram": 6400,
+    }])
+    transactions.update_one = AsyncMock(return_value=SimpleNamespace(modified_count=0))
+    balances = SimpleNamespace(find_one_and_update=AsyncMock())
+    session = FakeSession()
+    monkeypatch.setattr(
+        inventory.database,
+        "db",
+        SimpleNamespace(
+            inventory_transactions=transactions,
+            inventory_balances=balances,
+        ),
+    )
+    monkeypatch.setattr(
+        inventory.database,
+        "client",
+        FakeMotorClient(session),
+    )
+    monkeypatch.setattr(
+        inventory,
+        "get_or_create_balance",
+        AsyncMock(return_value={
+            "current_stock_grams": 100,
+            "current_rate_per_gram": 6400,
+        }),
+    )
+
+    result = asyncio.run(inventory.release_order(
+        "order-a",
+        current_user={"id": "user-1", "full_name": "Test User"},
+    ))
+
+    assert result["releases"] == []
+    balances.find_one_and_update.assert_not_awaited()
+    assert transactions.inserted == []
+
+
+def test_legacy_order_return_prevents_releasing_allocation_again(monkeypatch):
+    allocation = {
+        "id": "allocation-legacy",
+        "transaction_type": "order_allocation",
+        "order_id": "order-legacy",
+        "purity": "22K",
+        "quantity_grams": -5,
+        "rate_per_gram": 6200,
+    }
+    legacy_return = {
+        "id": "return-legacy",
+        "transaction_type": "order_return",
+        "order_id": "order-legacy",
+        "purity": "22K",
+        "quantity_grams": 5,
+        "rate_per_gram": 6200,
+    }
+    transactions = MutatingInsertCollection(
+        allocations=[allocation],
+        returns=[legacy_return],
+    )
+    balances = SimpleNamespace(find_one_and_update=AsyncMock())
+    session = FakeSession()
+    monkeypatch.setattr(
+        inventory.database,
+        "db",
+        SimpleNamespace(
+            inventory_transactions=transactions,
+            inventory_balances=balances,
+        ),
+    )
+    monkeypatch.setattr(
+        inventory.database,
+        "client",
+        FakeMotorClient(session),
+    )
+
+    result = asyncio.run(inventory.release_order(
+        "order-legacy",
+        current_user={"id": "user-1", "full_name": "Test User"},
+    ))
+
+    assert result["releases"] == []
+    balances.find_one_and_update.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("transaction_type", "quantity"),
+    [
+        (TransactionType.PURCHASE, -1),
+        (TransactionType.ORDER_RETURN, -1),
+        (TransactionType.ORDER_ALLOCATION, 1),
+        (TransactionType.WASTAGE, 1),
+        (TransactionType.SALE, 1),
+    ],
+)
+def test_inventory_transaction_types_reject_wrong_quantity_sign(
+    transaction_type,
+    quantity,
+):
+    with pytest.raises(HTTPException) as error:
+        inventory.validate_transaction_quantity_sign(transaction_type, quantity)
+
+    assert error.value.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("transaction_type", "quantity"),
+    [
+        (TransactionType.PURCHASE, 1),
+        (TransactionType.ORDER_RETURN, 1),
+        (TransactionType.ORDER_ALLOCATION, -1),
+        (TransactionType.WASTAGE, -1),
+        (TransactionType.SALE, -1),
+        (TransactionType.ADJUSTMENT, 1),
+        (TransactionType.ADJUSTMENT, -1),
+    ],
+)
+def test_inventory_transaction_types_accept_correct_quantity_sign(
+    transaction_type,
+    quantity,
+):
+    inventory.validate_transaction_quantity_sign(transaction_type, quantity)
+
+
+def test_create_transaction_rejects_wrong_sign_before_database_write():
+    request = CreateInventoryTransactionRequest(
+        transaction_type=TransactionType.SALE,
+        purity="22K",
+        quantity_grams=1,
+        rate_per_gram=6500,
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(inventory.create_transaction(
+            request,
+            current_user={"id": "user-1", "full_name": "Test User"},
+        ))
+
+    assert error.value.status_code == 400
+    assert "must be negative" in error.value.detail
+
+
+@pytest.mark.parametrize(
+    ("transaction_type", "quantity"),
+    [
+        (TransactionType.ORDER_ALLOCATION, -1),
+        (TransactionType.ORDER_RETURN, 1),
+    ],
+)
+def test_create_transaction_rejects_dedicated_order_lifecycle_types(
+    transaction_type,
+    quantity,
+):
+    request = CreateInventoryTransactionRequest(
+        transaction_type=transaction_type,
+        purity="22K",
+        quantity_grams=quantity,
+        rate_per_gram=6500,
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(inventory.create_transaction(
+            request,
+            current_user={"id": "user-1", "full_name": "Test User"},
+        ))
+
+    assert error.value.status_code == 400
+    assert "dedicated order inventory lifecycle endpoint" in error.value.detail
+
+
+def test_allocate_and_release_use_inventory_write_permission():
+    for endpoint in (inventory.allocate_order, inventory.release_order):
+        parameter = inspect.signature(endpoint).parameters["current_user"]
+        assert parameter.default.dependency is inventory.require_inventory_write
+
+    admin = {"role": "admin", "allowed_modules": []}
+    staff_writer = {"role": "staff", "allowed_modules": ["inventory_write"]}
+    staff_reader = {"role": "staff", "allowed_modules": ["inventory_read"]}
+    assert asyncio.run(inventory.require_inventory_write(current_user=admin)) == admin
+    assert asyncio.run(inventory.require_inventory_write(current_user=staff_writer)) == staff_writer
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(inventory.require_inventory_write(current_user=staff_reader))
+    assert denied.value.status_code == 403

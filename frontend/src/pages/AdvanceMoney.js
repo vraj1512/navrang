@@ -11,6 +11,15 @@ import BillingPipeline from '../components/billing/BillingPipeline';
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 const STATUS_TABS = ['Active', 'Used', 'All'];
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
+const newIdempotencyKey = prefix => (
+  globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+);
+const remainingForAdvance = advance => {
+  if (advance?.remaining_amount != null) return Number(advance.remaining_amount) || 0;
+  return Math.max(0, (Number(advance?.amount) || 0) - (Number(advance?.used_amount) || 0));
+};
 
 export default function AdvanceMoney() {
   const navigate = useNavigate();
@@ -25,6 +34,7 @@ export default function AdvanceMoney() {
   const [form, setForm] = useState({ customer_name: '', customer_id: '', customer_phone: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
   const [customerResults, setCustomerResults] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const createAdvanceKeyRef = useRef(null);
 
   // Use Advance modal state
   const [showUseModal, setShowUseModal] = useState(false);
@@ -34,6 +44,7 @@ export default function AdvanceMoney() {
   const [useSelectedInvoice, setUseSelectedInvoice] = useState(null);
   const [useAmount, setUseAmount] = useState('');
   const [useSubmitting, setUseSubmitting] = useState(false);
+  const useAdvanceKeyRef = useRef(null);
 
   const statusFilter = activeTab === 0 ? 'Active' : activeTab === 1 ? 'Used' : '';
   const reqIdRef = useRef(0);
@@ -70,12 +81,16 @@ export default function AdvanceMoney() {
 
   const handleSubmit = async () => {
     if (!form.customer_name.trim()) return toast.error('Customer name required');
+    if (!form.customer_id) return toast.error('Select an existing customer');
     if (!form.amount || parseFloat(form.amount) <= 0) return toast.error('Amount must be > 0');
 
+    if (!createAdvanceKeyRef.current) {
+      createAdvanceKeyRef.current = newIdempotencyKey('advance-create');
+    }
     setSubmitting(true);
     try {
       await post('/advances', {
-        customer_id: form.customer_id || undefined,
+        customer_id: form.customer_id,
         customer_name: form.customer_name.trim(),
         customer_phone: form.customer_phone.trim() || undefined,
         amount: parseFloat(form.amount),
@@ -83,9 +98,11 @@ export default function AdvanceMoney() {
         reference_number: form.reference_number || undefined,
         notes: form.notes || undefined,
         firm_id: currentFirmId,
+        idempotency_key: createAdvanceKeyRef.current,
       });
       toast.success('Advance saved!');
       setShowAddModal(false);
+      createAdvanceKeyRef.current = null;
       setForm({ customer_name: '', customer_id: '', customer_phone: '', amount: '', payment_method: 'Cash', reference_number: '', notes: '' });
       fetchAdvances();
     } catch (e) {
@@ -95,12 +112,23 @@ export default function AdvanceMoney() {
     }
   };
 
+  const openAddModal = () => {
+    createAdvanceKeyRef.current = newIdempotencyKey('advance-create');
+    setShowAddModal(true);
+  };
+
+  const closeAddModal = () => {
+    createAdvanceKeyRef.current = null;
+    setShowAddModal(false);
+  };
+
   const handleUse = (adv) => {
     setUseTarget(adv);
-    setUseAmount(String(adv.remaining_amount || ''));
+    setUseAmount(String(remainingForAdvance(adv) || ''));
     setUseSelectedInvoice(null);
     setUseInvoiceQ('');
     setUseInvoiceResults([]);
+    useAdvanceKeyRef.current = newIdempotencyKey('advance-use');
     setShowUseModal(true);
   };
 
@@ -115,16 +143,19 @@ export default function AdvanceMoney() {
   const confirmUseAdvance = async () => {
     const amount = parseFloat(useAmount);
     if (isNaN(amount) || amount <= 0) return toast.error('Enter a valid amount');
-    if (amount > (useTarget?.remaining_amount || 0)) return toast.error('Amount exceeds remaining balance');
+    if (amount > remainingForAdvance(useTarget)) return toast.error('Amount exceeds remaining balance');
+    if (!useSelectedInvoice?.id) return toast.error('Select the invoice receiving this advance');
 
     setUseSubmitting(true);
     try {
       await put(`/advances/${useTarget.id}/use`, {
-        invoice_id: useSelectedInvoice?.id || useSelectedInvoice?.invoice_number || 'manual',
+        invoice_id: useSelectedInvoice.id,
         amount_used: amount,
+        idempotency_key: useAdvanceKeyRef.current,
       });
       toast.success('Advance used successfully!');
       setShowUseModal(false);
+      useAdvanceKeyRef.current = null;
       fetchAdvances();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to use advance');
@@ -141,7 +172,7 @@ export default function AdvanceMoney() {
   };
 
   // KPIs
-  const activeTotal = advances.filter(a => a.status === 'Active').reduce((s, a) => s + (a.remaining_amount || a.amount || 0), 0);
+  const activeTotal = advances.filter(a => a.status === 'Active').reduce((s, a) => s + remainingForAdvance(a), 0);
   const usedTotal = advances.filter(a => a.status === 'Used').reduce((s, a) => s + (a.amount || 0), 0);
   const allTotal = advances.reduce((s, a) => s + (a.amount || 0), 0);
 
@@ -172,7 +203,7 @@ export default function AdvanceMoney() {
               className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
-          <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+          <button onClick={openAddModal} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
             <Plus size={16} /> New Advance
           </button>
         </div>
@@ -185,7 +216,7 @@ export default function AdvanceMoney() {
           <button onClick={fetchAdvances} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
             <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button onClick={() => setShowAddModal(true)} className="w-9 h-9 bg-emerald-600 text-white rounded-full flex items-center justify-center">
+          <button onClick={openAddModal} className="w-9 h-9 bg-emerald-600 text-white rounded-full flex items-center justify-center">
             <Plus size={16} />
           </button>
         </div>
@@ -258,7 +289,7 @@ export default function AdvanceMoney() {
                 <div className="text-right ml-3">
                   <div className="font-bold text-emerald-600 text-lg">{fmt(adv.amount)}</div>
                   {adv.status === 'Active' && adv.used_amount > 0 && (
-                    <div className="text-[10px] text-amber-600">Remaining: {fmt(adv.remaining_amount)}</div>
+                    <div className="text-[10px] text-amber-600">Remaining: {fmt(remainingForAdvance(adv))}</div>
                   )}
                 </div>
               </div>
@@ -309,14 +340,14 @@ export default function AdvanceMoney() {
 
             <div className="bg-emerald-50 rounded-xl p-3 mb-4">
               <div className="text-xs text-emerald-600 font-medium">{useTarget.customer_name}</div>
-              <div className="text-lg font-bold text-emerald-700">{fmt(useTarget.remaining_amount)} remaining</div>
+              <div className="text-lg font-bold text-emerald-700">{fmt(remainingForAdvance(useTarget))} remaining</div>
               <div className="text-xs text-emerald-500">of {fmt(useTarget.amount)} total advance</div>
             </div>
 
             <div className="space-y-3">
               {/* Invoice search */}
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Link to Invoice (optional)</label>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Invoice *</label>
                 <input
                   value={useInvoiceQ}
                   onChange={e => { setUseInvoiceQ(e.target.value); searchInvoicesForUse(e.target.value); }}
@@ -355,10 +386,10 @@ export default function AdvanceMoney() {
                   onChange={e => setUseAmount(e.target.value)}
                   className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   placeholder="Enter amount"
-                  max={useTarget.remaining_amount}
+                  max={remainingForAdvance(useTarget)}
                   min="1"
                 />
-                <p className="text-xs text-gray-400 mt-1">Max: {fmt(useTarget.remaining_amount)}</p>
+                <p className="text-xs text-gray-400 mt-1">Max: {fmt(remainingForAdvance(useTarget))}</p>
               </div>
 
               <button
@@ -375,11 +406,11 @@ export default function AdvanceMoney() {
 
       {/* Add Advance Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={() => setShowAddModal(false)}>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeAddModal}>
           <div className="bg-white rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-gray-900 text-lg">New Advance</h2>
-              <button onClick={() => setShowAddModal(false)} className="p-1 rounded-lg hover:bg-gray-100">
+              <button onClick={closeAddModal} className="p-1 rounded-lg hover:bg-gray-100">
                 <X size={18} className="text-gray-400" />
               </button>
             </div>
@@ -387,7 +418,7 @@ export default function AdvanceMoney() {
             <div className="space-y-3">
               {/* Customer search */}
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Customer Name *</label>
+                <label className="text-xs font-medium text-gray-500 mb-1 block">Customer *</label>
                 <input
                   value={form.customer_name}
                   onChange={e => {
@@ -395,7 +426,7 @@ export default function AdvanceMoney() {
                     searchCustomers(e.target.value);
                   }}
                   className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                  placeholder="Type customer name..."
+                  placeholder="Find existing customer..."
                 />
                 {customerResults.length > 0 && !form.customer_id && (
                   <div className="mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-40 overflow-y-auto">

@@ -18,6 +18,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
 import { stockToPosFields } from '../utils/stockToPosItem';
+import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
@@ -341,10 +342,10 @@ export default function POS() {
   const isB2B = !!customer.gstin && GSTIN_REGEX.test(customer.gstin);
   const gross = items.reduce((s, i) => s + i.total_value, 0);
   const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
-  const advance = parseFloat(advanceAmount) || 0;
   const afterDiscount = Math.max(0, gross - discount);
   const roundOff = Math.round(afterDiscount) - afterDiscount;
   const grandTotal = Math.round(afterDiscount);
+  const advance = clampAdvanceAmount(advanceAmount, grandTotal);
   const netPayable = Math.max(0, grandTotal - advance);
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
   const balanceDue = Math.max(0, netPayable - totalPaid);
@@ -390,6 +391,9 @@ export default function POS() {
   };
 
   const selectCustomer = c => {
+    setAdvanceAmount('');
+    setAdvanceMode('Cash');
+    setAdvanceRef('');
     setCustomer({
       prefix: c.prefix || '',
       name: c.name || '',
@@ -414,6 +418,17 @@ export default function POS() {
     toast.success(`Loaded ${c.name}${Object.keys(c.default_wastage || {}).length ? ' · Ghat defaults loaded' : ''}`);
   };
 
+  const setManualCustomerName = name => {
+    if (selectedCustomerId) {
+      setSelectedCustomerId(null);
+      setCustomerDefaultGhat({});
+      setAdvanceAmount('');
+      setAdvanceMode('Cash');
+      setAdvanceRef('');
+    }
+    setCustomer(p => ({ ...p, name }));
+  };
+
   // Barcode
   const [scanning, setScanning] = useState(false);
   const scanBarcode = async e => {
@@ -421,7 +436,10 @@ export default function POS() {
     setScanning(true);
     try { const r = await get(`/stock/pos/${barcode.trim()}`); const s = r.data || r;
       const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
-      setItems(p => [...p, calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode)]); toast.success(`Stock tag #${barcode.trim()} added`);
+      const candidate = calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode);
+      const issue = getTrackedStockIssue(candidate, items);
+      if (issue) { toast.error(issue); return; }
+      setItems(p => [...p, candidate]); toast.success(`Stock tag #${barcode.trim()} added`);
     } catch (err) {
       if (err?.response?.status === 404) {
         toast.error('Stock tag number not found');
@@ -521,6 +539,8 @@ export default function POS() {
   const checkout = async () => {
     if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
+    const stockIssue = findTrackedStockIssue(items);
+    if (stockIssue) { toast.error(stockIssue); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
     try {
@@ -584,6 +604,8 @@ export default function POS() {
   const saveEstimate = async () => {
     if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
+    const stockIssue = findTrackedStockIssue(items);
+    if (stockIssue) { toast.error(stockIssue); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
     try {
@@ -765,8 +787,12 @@ export default function POS() {
               </div>
               {selectedCustomerId && (
                 <CustomerMini360
+                  key={selectedCustomerId}
                   customerId={selectedCustomerId}
-                  onAdvanceFound={(amt) => setAdvanceAmount(amt.toString())}
+                  onAdvanceFound={(amt) => {
+                    const applied = clampAdvanceAmount(amt, grandTotal);
+                    setAdvanceAmount(applied > 0 ? String(applied) : '');
+                  }}
                 />
               )}
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-4">
@@ -837,7 +863,7 @@ export default function POS() {
                           <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
                         </select>
                       )}
-                      <input value={customer.name} onChange={e => setCustomer(p => ({ ...p, name: e.target.value }))}
+                      <input value={customer.name} onChange={e => setManualCustomerName(e.target.value)}
                         placeholder={customerType === 'firm' ? 'e.g. Mr. Sharma (the buyer)' : ''}
                         className={`flex-1 border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.name ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
                     </div>
@@ -1190,7 +1216,7 @@ export default function POS() {
               <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
                 <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-amber-500" /> Advance Paid Earlier</span>
                 <div className="flex gap-2 items-center mb-2">
-                  <Input className="flex-1" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} placeholder="₹ Advance amount" />
+                  <Input className="flex-1" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} onBlur={() => setAdvanceAmount(advance > 0 ? String(advance) : '')} placeholder="₹ Advance amount" />
                   <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}
                     className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-amber-400 min-w-[90px]">
                     {['Cash','UPI','Card','Bank Transfer','Cheque'].map(m => <option key={m}>{m}</option>)}
