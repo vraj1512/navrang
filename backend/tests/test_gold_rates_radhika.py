@@ -37,6 +37,8 @@ def test_radhika_sync_saves_cash_gst_916_and_20k_rates(monkeypatch):
     saved = {
         "id": "rate-1",
         "rate_date": "2026-07-22",
+        "cash_10g": live.cash_10g,
+        "gst_10g": live.gst_10g,
         "rate_24k": live.rate_24k_cash,
         "rate_24k_gst": live.rate_24k_gst,
         "rate_22k": live.rate_22k,
@@ -67,12 +69,16 @@ def test_radhika_sync_saves_cash_gst_916_and_20k_rates(monkeypatch):
 
     assert result.rate_24k == 14426.70
     assert result.rate_24k_gst == 14978.70
+    assert result.cash_10g == 144267
+    assert result.gst_10g == 149787
     assert result.rate_22k == 13272.56
     assert result.rate_20k == 12839.76
     update = collection.find_one_and_update.await_args.args[1]
     write_filter = collection.find_one_and_update.await_args.args[0]
     assert write_filter == {"rate_date": "2026-07-22", "deleted_at": None}
     assert update["$set"]["source"] == "radhika_api"
+    assert update["$set"]["cash_10g"] == 144267
+    assert update["$set"]["gst_10g"] == 149787
     assert update["$set"]["rate_22k"] == round(update["$set"]["rate_24k"] * 0.92, 2)
     assert update["$set"]["rate_20k"] == round(update["$set"]["rate_24k"] * 0.89, 2)
 
@@ -91,6 +97,8 @@ def test_unchanged_radhika_rates_only_update_check_time(monkeypatch):
     existing = {
         "id": "rate-1",
         "rate_date": "2026-07-22",
+        "cash_10g": live.cash_10g,
+        "gst_10g": live.gst_10g,
         "rate_24k": live.rate_24k_cash,
         "rate_24k_gst": live.rate_24k_gst,
         "rate_22k": live.rate_22k,
@@ -339,3 +347,99 @@ def test_today_rate_helper_uses_saved_20k_then_cash_89_percent_fallback():
 
     response.rate_20k = None
     assert response.get_rate("20") == 12839.76
+
+
+def test_public_833_lookup_uses_ist_today_and_saved_20k(monkeypatch):
+    collection = SimpleNamespace(find_one=AsyncMock(return_value={
+        "rate_date": "2026-07-23",
+        "rate_24k": 14426.70,
+        "rate_22k": 13272.56,
+        "rate_20k": 12839.76,
+        "source": "radhika_api",
+        "market_name": "Radhika Live",
+    }))
+    monkeypatch.setattr(gold_rates.database, "db", SimpleNamespace(gold_rates=collection))
+    monkeypatch.setattr(
+        gold_rates,
+        "get_ist_now",
+        lambda: SimpleNamespace(date=lambda: __import__("datetime").date(2026, 7, 23)),
+    )
+
+    result = asyncio.run(gold_rates.get_rate_for_purity("833", None, {}))
+
+    assert result["purity"] == "20K"
+    assert result["rate_per_gram"] == 12839.76
+    collection.find_one.assert_awaited_once_with({
+        "rate_date": "2026-07-23",
+        "deleted_at": None,
+    })
+
+
+def test_manual_sync_skips_when_five_minute_worker_holds_lock(monkeypatch):
+    redis = SimpleNamespace(
+        set=AsyncMock(return_value=False),
+        eval=AsyncMock(),
+    )
+    sync = AsyncMock()
+    monkeypatch.setattr(gold_rates.cache_service, "redis_client", redis)
+    monkeypatch.setattr(gold_rates, "sync_radhika_rates", sync)
+
+    with pytest.raises(gold_rates.HTTPException) as raised:
+        asyncio.run(gold_rates.sync_radhika_live_rates.__wrapped__(
+            request=None,
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert raised.value.status_code == 409
+    sync.assert_not_awaited()
+    redis.eval.assert_not_awaited()
+
+
+def test_existing_rate_sync_uses_observed_revision(monkeypatch):
+    live = RadhikaRates(
+        cash_10g=144267,
+        gst_10g=149787,
+        rate_24k_cash=14426.70,
+        rate_24k_gst=14978.70,
+        rate_22k=13272.56,
+        rate_20k=12839.76,
+        source_updated_at="7/22/2026 11:45:50 AM",
+        fetched_at="2026-07-22T06:15:00+00:00",
+    )
+    existing = {
+        "id": "rate-1",
+        "rate_date": "2026-07-22",
+        "rate_24k": 14000,
+        "rate_24k_gst": 14500,
+        "rate_22k": 12880,
+        "rate_20k": 12460,
+        "updated_at": "2026-07-22T11:40:00+05:30",
+        "deleted_at": None,
+    }
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=[existing, None, None]),
+        find_one_and_update=AsyncMock(return_value=None),
+    )
+    monkeypatch.setattr(gold_rates, "_load_radhika_live_rates", AsyncMock(return_value=live))
+    monkeypatch.setattr(gold_rates.database, "db", SimpleNamespace(gold_rates=collection))
+    monkeypatch.setattr(
+        gold_rates,
+        "get_ist_now",
+        lambda: SimpleNamespace(date=lambda: __import__("datetime").date(2026, 7, 22)),
+    )
+    monkeypatch.setattr(gold_rates, "get_ist_now_isoformat", lambda: "2026-07-22T11:45:00+05:30")
+
+    with pytest.raises(gold_rates.HTTPException) as raised:
+        asyncio.run(gold_rates.sync_radhika_rates(
+            {"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert raised.value.status_code == 409
+    write_filter = collection.find_one_and_update.await_args.args[0]
+    assert write_filter == {
+        "rate_date": "2026-07-22",
+        "deleted_at": None,
+        "id": "rate-1",
+        "updated_at": "2026-07-22T11:40:00+05:30",
+    }
+    assert collection.find_one_and_update.await_args.kwargs["upsert"] is False

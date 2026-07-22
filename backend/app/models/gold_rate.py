@@ -9,10 +9,10 @@ Daily gold rate tracking for:
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field, validator
-from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 
 class GoldRate(BaseModel):
@@ -25,6 +25,8 @@ class GoldRate(BaseModel):
     # Rates per gram for different purities
     rate_24k: float = Field(..., gt=0, le=100000, description="24K rate per gram")
     rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000, description="24K GST rate per gram")
+    cash_10g: Optional[float] = Field(None, gt=0, le=1000000, description="Radhika cash rate per 10 grams")
+    gst_10g: Optional[float] = Field(None, gt=0, le=1000000, description="Radhika GST rate per 10 grams")
     rate_22k: float = Field(..., gt=0, le=100000, description="22K rate per gram")
     rate_20k: Optional[float] = Field(None, description="20K rate per gram")
     rate_18k: Optional[float] = Field(None, description="18K rate per gram")
@@ -82,7 +84,7 @@ class GoldRateCreate(BaseModel):
     @validator('rate_date', pre=True, always=True)
     def set_rate_date(cls, v):
         if v is None:
-            return date.today().isoformat()
+            return get_ist_now().date().isoformat()
         return v
 
     @validator('rate_20k', 'rate_18k', 'rate_14k', 'silver_rate', pre=True)
@@ -141,6 +143,8 @@ class TodayRateResponse(BaseModel):
     date: str
     rate_24k: float
     rate_24k_gst: Optional[float] = None
+    cash_10g: Optional[float] = None
+    gst_10g: Optional[float] = None
     rate_22k: float
     rate_20k: Optional[float] = None
     rate_18k: Optional[float] = None

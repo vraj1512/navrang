@@ -13,13 +13,16 @@ jest.mock('../components/BottomNavigation', () => () => null);
 
 import { formatRate, RATE_CARDS } from './GoldRatesPage';
 
-test('gold rate manager exposes the four requested Radhika rates', () => {
+test('gold rate manager exposes the six requested Radhika values', () => {
   expect(RATE_CARDS).toEqual([
-    { key: 'rate_24k', label: '24K Cash', detail: 'Radhika cash rate' },
-    { key: 'rate_24k_gst', label: '24K GST', detail: 'Radhika GST rate' },
-    { key: 'rate_22k', label: '916 / 22K', detail: '24K Cash x 92%' },
-    { key: 'rate_20k', label: '20K', detail: '24K Cash x 89%' },
+    { key: 'cash_10g', label: 'Cash 10g', detail: 'Radhika original', unit: '10g' },
+    { key: 'gst_10g', label: 'GST 10g', detail: 'Radhika original', unit: '10g' },
+    { key: 'rate_24k', label: '24K Cash', detail: 'Cash 10g divided by 10', unit: 'gram' },
+    { key: 'rate_24k_gst', label: '24K GST', detail: 'GST 10g divided by 10', unit: 'gram' },
+    { key: 'rate_22k', label: '916 / 22K', detail: '24K Cash x 92%', unit: 'gram' },
+    { key: 'rate_20k', label: '20K', detail: '24K Cash x 89%', unit: 'gram' },
   ]);
   expect(formatRate(13272.56)).toBe('₹13,272.56/g');
+  expect(formatRate(144267, '10g')).toBe('₹1,44,267.00');
   expect(formatRate(null)).toBe('—');
 });

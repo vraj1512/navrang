@@ -14,17 +14,19 @@ export const money = (value) => Number(value).toLocaleString('en-IN', {
 });
 
 export const RATE_CARDS = [
-  { key: 'rate_24k', label: '24K Cash', detail: 'Radhika cash rate' },
-  { key: 'rate_24k_gst', label: '24K GST', detail: 'Radhika GST rate' },
-  { key: 'rate_22k', label: '916 / 22K', detail: '24K Cash x 92%' },
-  { key: 'rate_20k', label: '20K', detail: '24K Cash x 89%' },
+  { key: 'cash_10g', label: 'Cash 10g', detail: 'Radhika original', unit: '10g' },
+  { key: 'gst_10g', label: 'GST 10g', detail: 'Radhika original', unit: '10g' },
+  { key: 'rate_24k', label: '24K Cash', detail: 'Cash 10g divided by 10', unit: 'gram' },
+  { key: 'rate_24k_gst', label: '24K GST', detail: 'GST 10g divided by 10', unit: 'gram' },
+  { key: 'rate_22k', label: '916 / 22K', detail: '24K Cash x 92%', unit: 'gram' },
+  { key: 'rate_20k', label: '20K', detail: '24K Cash x 89%', unit: 'gram' },
 ];
 
-export function formatRate(value) {
+export function formatRate(value, unit = 'gram') {
   const number = Number(value);
   return value == null || value === '' || !Number.isFinite(number) || number <= 0
     ? '—'
-    : `₹${money(number)}/g`;
+    : `₹${money(number)}${unit === 'gram' ? '/g' : ''}`;
 }
 
 function friendlyError(error, fallback) {
@@ -155,11 +157,11 @@ export default function GoldRatesPage() {
         </header>
 
         <main className="mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6">
-          <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             {RATE_CARDS.map((card) => (
               <div key={card.key} className="rounded-lg border border-[#E8E0D2] bg-white p-4">
                 <div className="text-xs font-semibold uppercase text-gray-500">{card.label}</div>
-                <div className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums text-gray-900 md:text-2xl">{loading ? 'Loading…' : formatRate(savedRates?.[card.key])}</div>
+                <div className="mt-2 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 md:text-xl">{loading ? 'Loading…' : formatRate(savedRates?.[card.key], card.unit)}</div>
                 <div className="mt-1 text-xs text-gray-500">{card.detail}</div>
               </div>
             ))}
