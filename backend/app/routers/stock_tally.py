@@ -68,6 +68,12 @@ def _normalize_epc(value: str) -> str:
     normalized = re.sub(r"\s+", "", str(value)).upper()
     if len(normalized) not in LEGACY_EPC_LENGTHS or not re.fullmatch(r"[0-9A-F]+", normalized):
         raise ValueError("EPC must contain 12 or 24 hexadecimal characters")
+    if len(normalized) == 24:
+        # Readers can return a 12-character EPC right- or left-padded to 24 characters.
+        if normalized[12:] == "0" * 12 and normalized[:4] == RFID_EPC_PREFIX:
+            normalized = normalized[:12]
+        elif normalized[:12] == "0" * 12 and normalized[12:16] == RFID_EPC_PREFIX:
+            normalized = normalized[12:]
     if normalized.startswith(RFID_EPC_PREFIX) and (
         len(normalized) != RFID_EPC_LENGTH or not normalized[4:].isdigit()
     ):

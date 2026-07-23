@@ -102,6 +102,22 @@ def tally_document(**overrides):
     return document
 
 
+def test_tally_uses_nj_epcs_for_new_stock_and_preserves_saved_legacy_epcs():
+    assert tally._tag_number_to_epc(14001) == "4E4A00014001"
+    assert tally._decoded_tag_number_for_api("4E4A00014001") == 14001
+    assert tally._normalize_epc("4E4A00014001" + "0" * 12) == "4E4A00014001"
+    assert tally._normalize_epc("0" * 12 + "4E4A00014001") == "4E4A00014001"
+
+    legacy_epc = "0000000000000000000036B1"
+    snapshot = tally._snapshot_item({
+        "tag_number": 14001,
+        "rfid_epc": legacy_epc,
+        "rfid_tid": "E280A1",
+    })
+    assert snapshot["expected_epc"] == legacy_epc
+    assert tally._decoded_tag_number_for_api(legacy_epc) == 14001
+
+
 def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monkeypatch):
     cursor = AsyncCursor([
         {
