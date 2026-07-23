@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronLeft, History, MapPin, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
@@ -65,8 +65,13 @@ export default function StockEntry() {
 }
 
 function StockEntryLanding() {
-  const [mode, setMode] = useState('single');
-  if (mode === 'batch') return <StockBatchEntry />;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mode = searchParams.get('mode') === 'batch' ? 'batch' : 'single';
+  const setMode = (next) => {
+    if (next === 'batch') setSearchParams({ mode: 'batch' });
+    else setSearchParams({});
+  };
+  if (mode === 'batch') return <StockBatchEntry onSwitchToSingle={() => setMode('single')} />;
   return <SingleStockAdd onSwitchToBatch={() => setMode('batch')} />;
 }
 

@@ -34,7 +34,7 @@ function statusTone(status) {
   return 'border-[#E7D9BE] bg-white text-[#5C4A3F]';
 }
 
-export default function StockBatchEntry() {
+export default function StockBatchEntry({ onSwitchToSingle }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -195,9 +195,14 @@ export default function StockBatchEntry() {
                 <h1 className="truncate text-xl font-semibold tracking-tight">Add rings, chains and other items together</h1>
               </div>
             </div>
-            <div className="hidden rounded-xl border border-white/15 px-3 py-2 text-right md:block">
-              <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Batch</div>
-              <div className="font-mono text-xs">{batchFields.batch_id}</div>
+            <div className="flex items-center gap-3">
+              {onSwitchToSingle ? (
+                <button type="button" onClick={onSwitchToSingle} className="rounded-lg border border-white/25 px-3 py-2 text-xs font-medium text-[#FFF7E8] transition hover:bg-white/10">Switch to single add</button>
+              ) : null}
+              <div className="hidden rounded-xl border border-white/15 px-3 py-2 text-right md:block">
+                <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Batch</div>
+                <div className="font-mono text-xs">{batchFields.batch_id}</div>
+              </div>
             </div>
           </div>
         </header>
