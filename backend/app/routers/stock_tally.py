@@ -44,23 +44,34 @@ MAX_SCAN_BATCHES = 100
 MAX_EXPECTED_ITEMS = 5000
 MAX_ERP_TAG_NUMBER = 2**63 - 1
 MAX_TALLY_DOCUMENT_BYTES = 12 * 1024 * 1024
+NEW_STOCK_TAG_NUMBER_START = 14000
+MAX_RFID_TAG_NUMBER = 99_999_999
+RFID_EPC_PREFIX = "4E4A"
+RFID_EPC_LENGTH = 12
+LEGACY_EPC_LENGTHS = (12, 24)
 
 
 def _decoded_tag_number_for_api(epc: str) -> Optional[int]:
-    value = int(epc, 16)
+    value = int(epc[4:]) if epc.startswith(RFID_EPC_PREFIX) else int(epc, 16)
     return value if value <= MAX_ERP_TAG_NUMBER else None
 
 
 def _tag_number_to_epc(tag_number: int) -> str:
-    if tag_number < 0 or tag_number >= 2**96:
-        raise ValueError("Tag number is outside the 96-bit EPC range")
-    return format(tag_number, "024X")
+    if tag_number < 0 or tag_number > MAX_RFID_TAG_NUMBER:
+        raise ValueError("Tag number must be between 0 and 99,999,999 for RFID")
+    if tag_number >= NEW_STOCK_TAG_NUMBER_START:
+        return f"{RFID_EPC_PREFIX}{tag_number:08d}"
+    return format(tag_number, "012X")
 
 
 def _normalize_epc(value: str) -> str:
     normalized = re.sub(r"\s+", "", str(value)).upper()
-    if not re.fullmatch(r"[0-9A-F]{24}", normalized):
-        raise ValueError("EPC must contain exactly 24 hexadecimal characters")
+    if len(normalized) not in LEGACY_EPC_LENGTHS or not re.fullmatch(r"[0-9A-F]+", normalized):
+        raise ValueError("EPC must contain 12 or 24 hexadecimal characters")
+    if normalized.startswith(RFID_EPC_PREFIX) and (
+        len(normalized) != RFID_EPC_LENGTH or not normalized[4:].isdigit()
+    ):
+        raise ValueError("NJ EPC must contain an eight-digit decimal tag number")
     return normalized
 
 
@@ -153,7 +164,7 @@ def _snapshot_item(item: dict) -> dict:
     tag_number = int(item["tag_number"])
     return {
         "tag_number": tag_number,
-        "expected_epc": _tag_number_to_epc(tag_number),
+        "expected_epc": _normalize_epc(item["rfid_epc"]),
         "item_name": str(item.get("item_name") or "")[:160],
         "category": str(item.get("category") or "")[:80],
         "metal": str(item.get("metal") or "Unknown")[:20],
@@ -491,9 +502,9 @@ async def append_stock_tally_scan(
 
     unexpected_epcs = sorted(unique_reads - expected_epcs)
     decoded_tags = [
-        int(epc, 16)
+        tag_number
         for epc in unexpected_epcs
-        if int(epc, 16) <= MAX_ERP_TAG_NUMBER
+        if (tag_number := _decoded_tag_number_for_api(epc)) is not None
     ]
     stock_by_tag = {}
     if decoded_tags:
@@ -512,13 +523,13 @@ async def append_stock_tally_scan(
 
     unexpected = []
     for epc in unexpected_epcs:
-        tag_number = int(epc, 16)
+        tag_number = _decoded_tag_number_for_api(epc)
         item = stock_by_tag.get(tag_number)
         reason = "not_in_frozen_snapshot"
         if not item:
             reason = (
                 "outside_erp_tag_range"
-                if tag_number > MAX_ERP_TAG_NUMBER
+                if tag_number is None
                 else "stock_item_not_found"
             )
         elif item.get("deleted_at"):
@@ -534,9 +545,7 @@ async def append_stock_tally_scan(
             reason = "wrong_location"
         unexpected.append({
             "epc": epc,
-            "decoded_tag_number": (
-                tag_number if tag_number <= MAX_ERP_TAG_NUMBER else None
-            ),
+            "decoded_tag_number": tag_number,
             "reason": reason,
         })
 
@@ -547,19 +556,19 @@ async def append_stock_tally_scan(
         if not expected_tid:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": int(epc, 16),
+                "decoded_tag_number": _decoded_tag_number_for_api(epc),
                 "reason": "rfid_not_bound",
             })
         elif not scanned_tid:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": int(epc, 16),
+                "decoded_tag_number": _decoded_tag_number_for_api(epc),
                 "reason": "tid_missing",
             })
         elif expected_tid and scanned_tid != expected_tid:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": int(epc, 16),
+                "decoded_tag_number": _decoded_tag_number_for_api(epc),
                 "reason": "tid_mismatch",
             })
         else:
