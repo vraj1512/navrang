@@ -31,6 +31,7 @@ LABEL_W_MM = 103.0                  # The physical backing paper is 103mm wide
 LABEL_H_MM = 36.0                   # The physical backing paper is 36mm tall
 LABEL_W_DOTS = round(LABEL_W_MM * MM)
 LABEL_H_DOTS = round(LABEL_H_MM * MM)
+NEW_STOCK_TAG_NUMBER_START = 14_000
 
 def d(mm):
     """
@@ -141,11 +142,15 @@ def build(it, direction, rfid, paper, grid, outline):
         "DENSITY 12\nSPEED 3\nCLS\n"
     )
     if rfid:
-        # MAGIC FIX: We changed "024X" to "012X" to generate exactly 12 characters.
-        # This prevents the printer from overflowing on the data payload.
-        epc = format(int(it["tag_number"]), "012X")
+        tag_number = int(it["tag_number"])
+        if tag_number < 0 or tag_number > 99_999_999:
+            raise ValueError("Tag number must be between 0 and 99,999,999 for RFID")
+        epc = (
+            f"4E4A{tag_number:08d}"
+            if tag_number >= NEW_STOCK_TAG_NUMBER_START
+            else format(tag_number, "012X")
+        )
         
-        # MAGIC FIX: Exactly matches the manufacturer's syntax.
         # Password 0, Hex, Block 0, Size 12, EPC Bank, 12-character data.
         head += f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n'
         

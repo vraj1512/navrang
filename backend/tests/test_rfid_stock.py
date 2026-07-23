@@ -488,14 +488,29 @@ def test_stock_create_recovery_is_scoped_to_current_creator(monkeypatch):
     })
 
 
-def test_epc_round_trip_and_validation():
-    epc = stock.tag_number_to_epc(14001)
-    assert epc == "0000000000000000000036B1"
-    assert stock.normalize_epc(f"  {epc.lower()}  ") == epc
-    assert stock.normalize_epc(f"{epc[:12]} {epc[12:]}") == epc
-    assert stock.epc_to_tag_number(epc) == 14001
+def test_new_stock_epcs_use_nj_prefix_and_eight_decimal_tag_digits():
+    expected_epcs = {
+        14001: "4E4A00014001",
+        14004: "4E4A00014004",
+        14999: "4E4A00014999",
+        99999: "4E4A00099999",
+        999999: "4E4A00999999",
+        99_999_999: "4E4A99999999",
+    }
 
-    for invalid in ("", "XYZ", "0" * 23, "0" * 25):
+    for tag_number, epc in expected_epcs.items():
+        assert stock.tag_number_to_epc(tag_number) == epc
+        assert stock.normalize_epc(f"  {epc.lower()}  ") == epc
+        assert stock.epc_to_tag_number(epc) == tag_number
+
+    with pytest.raises(ValueError, match="99,999,999"):
+        stock.tag_number_to_epc(100_000_000)
+
+    # Existing tags remain readable while newly printed tags use the NJ scheme.
+    assert stock.epc_to_tag_number("0000000036B1") == 14001
+    assert stock.epc_to_tag_number("0000000000000000000036B1") == 14001
+
+    for invalid in ("", "XYZ", "4E4A1234ABCD", "0" * 11, "0" * 13):
         with pytest.raises(ValueError):
             stock.normalize_epc(invalid)
 
@@ -517,11 +532,11 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
 
     tspl, epc = stock.build_rfid_tspl(item)
 
-    assert epc == "0000000000000000000036B1"
+    assert epc == "4E4A00014001"
     assert tspl.startswith("SIZE 103.0 mm,36.0 mm\n")
     assert "GAP 0.18 inch,0 inch\n" in tspl
     assert "DIRECTION 1\n" in tspl
-    assert f'RFID "EPC","WRITE",0,12,0,"{epc}"' in tspl
+    assert f'RFID WRITE,0,H,0,12,EPC,"{epc}"' in tspl
     assert tspl.count("PRINT 1,1") == 1
     assert "PRINT 99,99\n" not in tspl
     # front flap: item name upright (rotation 0), on its own line
@@ -532,7 +547,7 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     # single upright barcode carrying the tag number
     assert '"128",34,0,0,2,2,"14001"' in tspl
     assert ",180," not in tspl
-    assert tspl.count('RFID "EPC","WRITE"') == 1
+    assert tspl.count("RFID WRITE") == 1
 
 
 def test_tspl_calendar_fold_all_upright_single_barcode():

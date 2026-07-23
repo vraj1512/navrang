@@ -48,6 +48,11 @@ from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 router = APIRouter(prefix="/stock", tags=["Stock"])
 MAX_MONGO_TAG_NUMBER = 2**63 - 1
+NEW_STOCK_TAG_NUMBER_START = 14000
+MAX_RFID_TAG_NUMBER = 99_999_999
+RFID_EPC_PREFIX = "4E4A"  # ASCII hex for "NJ"
+RFID_EPC_LENGTH = 12
+LEGACY_EPC_LENGTHS = (12, 24)
 
 # Tag number ranges (fixed — see CONTEXT.md):
 #   1001–13999 : Online Munim import stock (preserved from physical tags)
@@ -101,16 +106,23 @@ def generate_tag_data(tag_number: int) -> dict:
 
 
 def tag_number_to_epc(tag_number: int) -> str:
-    if tag_number < 0 or tag_number >= 2**48:
-        raise ValueError("Tag number is outside the supported EPC range")
+    """Encode a tag number for RFID, using the NJ format for new stock."""
+    if tag_number < 0 or tag_number > MAX_RFID_TAG_NUMBER:
+        raise ValueError("Tag number must be between 0 and 99,999,999 for RFID")
+    if tag_number >= NEW_STOCK_TAG_NUMBER_START:
+        return f"{RFID_EPC_PREFIX}{tag_number:08d}"
     return format(tag_number, "012X")
 
 
 def normalize_epc(epc: str) -> str:
-    """Normalize and validate a 96-bit EPC value."""
+    """Normalize a new 12-character NJ EPC or a legacy 12/24-character EPC."""
     normalized = re.sub(r"\s+", "", str(epc)).upper()
-    if not re.fullmatch(r"[0-9A-F]{24}", normalized):
-        raise ValueError("EPC must contain exactly 24 hexadecimal characters")
+    if len(normalized) not in LEGACY_EPC_LENGTHS or not re.fullmatch(r"[0-9A-F]+", normalized):
+        raise ValueError("EPC must contain 12 or 24 hexadecimal characters")
+    if normalized.startswith(RFID_EPC_PREFIX) and (
+        len(normalized) != RFID_EPC_LENGTH or not normalized[4:].isdigit()
+    ):
+        raise ValueError("NJ EPC must contain an eight-digit decimal tag number")
     return normalized
 
 
@@ -130,8 +142,11 @@ def normalize_tid(tid: object, *, required: bool = False) -> Optional[str]:
 
 
 def epc_to_tag_number(epc: str) -> int:
-    """Decode a validated 96-bit EPC into its stock tag number."""
-    return int(normalize_epc(epc), 16)
+    """Decode a validated new or legacy EPC into its stock tag number."""
+    normalized = normalize_epc(epc)
+    if normalized.startswith(RFID_EPC_PREFIX):
+        return int(normalized[4:])
+    return int(normalized, 16)
 
 
 def sanitize_tspl_text(value: object, max_len: int) -> str:
@@ -749,8 +764,8 @@ async def scan_rfid_tags(
 ):
     """Classify scanned EPCs without mutating any stock item."""
     del request
-    if any(tag_number < 0 or tag_number >= 2**96 for tag_number in scan.expected_tag_numbers):
-        raise HTTPException(status_code=400, detail="Expected tag number is outside the 96-bit EPC range")
+    if any(tag_number < 0 or tag_number > MAX_RFID_TAG_NUMBER for tag_number in scan.expected_tag_numbers):
+        raise HTTPException(status_code=400, detail="Expected tag number is outside the supported RFID range")
     invalid = []
     duplicate_epcs = []
     valid_epcs = []
