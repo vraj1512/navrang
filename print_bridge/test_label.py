@@ -141,9 +141,14 @@ def build(it, direction, rfid, paper, grid, outline):
         "DENSITY 12\nSPEED 3\nCLS\n"
     )
     if rfid:
-        epc = format(int(it["tag_number"]), "024X")
-        # CORRECTED: 0 password, Hex format, block 2, 6 words (12 bytes/24 chars), EPC bank.
-        head += f'RFID WRITE,0,H,2,6,EPC,"{epc}"\n'
+        # MAGIC FIX: We changed "024X" to "012X" to generate exactly 12 characters.
+        # This prevents the printer from overflowing on the data payload.
+        epc = format(int(it["tag_number"]), "012X")
+        
+        # MAGIC FIX: Exactly matches the manufacturer's syntax.
+        # Password 0, Hex, Block 0, Size 12, EPC Bank, 12-character data.
+        head += f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n'
+        
     body = build_grid() if grid else build_calendar(it, outline=outline)
     return head + body + "\nPRINT 1,1\n"
 

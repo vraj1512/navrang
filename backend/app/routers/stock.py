@@ -101,10 +101,9 @@ def generate_tag_data(tag_number: int) -> dict:
 
 
 def tag_number_to_epc(tag_number: int) -> str:
-    """Encode a stock tag number as a 96-bit EPC hex string."""
-    if tag_number < 0 or tag_number >= 2**96:
-        raise ValueError("Tag number is outside the 96-bit EPC range")
-    return format(tag_number, "024X")
+    if tag_number < 0 or tag_number >= 2**48:
+        raise ValueError("Tag number is outside the supported EPC range")
+    return format(tag_number, "012X")
 
 
 def normalize_epc(epc: str) -> str:
