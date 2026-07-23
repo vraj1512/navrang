@@ -8,6 +8,8 @@ import StockBatchEntry from '../features/stock/StockBatchEntry';
 import StockImageField from '../features/stock/StockImageField';
 import { useAuth } from '../contexts/AuthContext';
 import { supplierWastageFor, loadCatalogSuggestions, saveCatalogEntry } from '../features/stock/stockBatchUtils';
+import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
+import { X } from 'lucide-react';
 
 const STATUS_OPTIONS = [
   'pending_hallmark', 'sent_for_hallmarking', 'in_stock', 'reserved',
@@ -31,7 +33,7 @@ const BLANK = {
   huid: '', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
-  image_urls: [], supplier_tag_image_url: '',
+  image_urls: [], supplier_tag_image_url: '', addons: [],
 };
 
 const Field = ({ label, children }) => (
@@ -92,6 +94,13 @@ function SingleStockAdd({ onSwitchToBatch }) {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setF((prev) => ({ ...prev, [k]: v }));
   };
+
+  const addAddon = (type) => setF((p) => ({ ...p, addons: [...(p.addons || []), makeAddon(type)] }));
+  const updateAddon = (i, field, value) => setF((p) => ({
+    ...p,
+    addons: (p.addons || []).map((a, j) => (j === i ? recalcAddon(a, field, value) : a)),
+  }));
+  const rmAddon = (i) => setF((p) => ({ ...p, addons: (p.addons || []).filter((_, j) => j !== i) }));
 
   useEffect(() => {
     get('/stock/tag/next').then((res) => setNextTag((res.data || res).tag_number)).catch(() => {});
@@ -157,7 +166,16 @@ function SingleStockAdd({ onSwitchToBatch }) {
         'making_charges', 'diamond_charges', 'rhodium_charges',
         'hallmark_charges', 'other_charges', 'making_charge_rate', 'wastage_percent',
       ];
-      const p = { ...f, net_weight_grams: computeNet(f) };
+      const addons = (f.addons || []).map((a) => ({
+        addon_type: a.addon_type,
+        label: a.label || a.addon_type,
+        quantity: parseInt(a.quantity, 10) || 0,
+        weight: Number(a.weight) || 0,
+        rate: Number(a.rate) || 0,
+        amount: Number(a.amount) || 0,
+      }));
+      const rollup = rollUpAddonCharges(addons);
+      const p = { ...f, ...rollup, addons, net_weight_grams: computeNet(f) };
       p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null ? null : Number(p.supplier_purity);
       numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
       const res = await post('/stock', p, { headers: { 'Idempotency-Key': createKeyRef.current } });
@@ -231,16 +249,40 @@ function SingleStockAdd({ onSwitchToBatch }) {
           </div>
           <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
 
-          <div className="text-xs font-semibold text-gray-400 pt-1">CHARGES (₹)</div>
+          <div className="text-xs font-semibold text-gray-400 pt-1">MAKING</div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Field label="Making code *"><input className={inputCls} value={f.making_code || ''} onChange={setField('making_code')} placeholder="AJ9.5" /></Field>
             <Field label="Making"><input type="number" step="0.01" className={inputCls} value={f.making_charges} onChange={setField('making_charges')} /></Field>
-            <Field label="Diamond"><input type="number" step="0.01" className={inputCls} value={f.diamond_charges} onChange={setField('diamond_charges')} /></Field>
-            <Field label="Rhodium"><input type="number" step="0.01" className={inputCls} value={f.rhodium_charges} onChange={setField('rhodium_charges')} /></Field>
-            <Field label="Hallmark"><input type="number" step="0.01" className={inputCls} value={f.hallmark_charges} onChange={setField('hallmark_charges')} /></Field>
-            <Field label="Other"><input type="number" step="0.01" className={inputCls} value={f.other_charges} onChange={setField('other_charges')} /></Field>
-            <div className="col-span-2 md:col-span-3">
-              <Field label="Other charges description"><input className={inputCls} value={f.other_charges_desc || ''} onChange={setField('other_charges_desc')} placeholder="e.g. Enamel, Kundan, Meenakari" /></Field>
+          </div>
+
+          <div className="text-xs font-semibold text-gray-400 pt-1">ADDITIONAL CHARGES</div>
+          <div className="space-y-2">
+            {(f.addons || []).map((a, i) => {
+              const c = ADDON_TYPES.find((t) => t.type === a.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
+              return (
+                <div key={i} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg flex-wrap">
+                  <input value={a.label ?? a.addon_type} onChange={(e) => updateAddon(i, 'label', e.target.value)} className={`border rounded px-2 py-1 text-[11px] font-bold ${c.color}`} style={{ width: `${Math.max(7, (a.label ?? a.addon_type).length + 1)}ch` }} title="Rename (prints on tag)" />
+                  {c.hasQty && <input value={a.quantity} onChange={(e) => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-gray-200 rounded px-1 py-1 text-[11px] text-center" placeholder="qty" />}
+                  {c.hasWeight && <input value={a.weight} onChange={(e) => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-gray-200 rounded px-1 py-1 text-[11px]" placeholder="wt(g)" />}
+                  {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={(e) => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-gray-200 rounded px-1 py-1 text-[11px]" placeholder="rate" />}
+                  <span className="text-[11px] text-gray-400 ml-auto">₹</span>
+                  <input value={a.amount} onChange={(e) => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-gray-200 rounded px-1 py-1 text-[11px] font-semibold" />
+                  <button type="button" aria-label="Remove charge" onClick={() => rmAddon(i)}><X size={13} className="text-gray-400" /></button>
+                </div>
+              );
+            })}
+            <div className="flex flex-wrap gap-1.5">
+              {COMMON_ADDONS.map((name) => (
+                <button key={name} type="button" onClick={() => addAddon(name)} className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50 transition-all min-h-[32px]">+ {name}</button>
+              ))}
+              <details className="inline-block">
+                <summary className="cursor-pointer list-none text-[11px] font-semibold px-3 py-1.5 rounded-md border border-dashed border-gray-300 text-gray-500 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50 transition-all min-h-[32px] inline-flex items-center">More charges ▾</summary>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {ADDON_TYPES.filter((a) => !COMMON_ADDONS.includes(a.type)).map((a) => (
+                    <button key={a.type} type="button" onClick={() => addAddon(a.type)} className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50 transition-all min-h-[32px]">+ {a.type}</button>
+                  ))}
+                </div>
+              </details>
             </div>
           </div>
 
