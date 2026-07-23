@@ -503,6 +503,9 @@ def test_new_stock_epcs_use_nj_prefix_and_eight_decimal_tag_digits():
         assert stock.normalize_epc(f"  {epc.lower()}  ") == epc
         assert stock.epc_to_tag_number(epc) == tag_number
 
+    assert stock.normalize_epc("4E4A00014001" + "0" * 12) == "4E4A00014001"
+    assert stock.normalize_epc("0" * 12 + "4E4A00014001") == "4E4A00014001"
+
     with pytest.raises(ValueError, match="99,999,999"):
         stock.tag_number_to_epc(100_000_000)
 
@@ -588,7 +591,7 @@ def test_tspl_charge_boxes_are_dynamic_and_skip_zero_slots():
 def test_tspl_skips_rfid_encode_when_disabled():
     item = stock_item(14001)
     tspl, _ = stock.build_rfid_tspl(item, encode_rfid=False)
-    assert 'RFID "EPC","WRITE"' not in tspl
+    assert "RFID WRITE" not in tspl
     assert tspl.count("PRINT 1,1") == 1
     assert tspl.count("BARCODE ") == 1
 
@@ -655,6 +658,35 @@ def test_scan_without_tid_classifies_epc_but_does_not_mint_attachment_proof(monk
     assert [item.tag_number for item in result["present"]] == [14001]
     assert result["verification_tokens"] == {}
     proof_collection.insert_many.assert_not_awaited()
+
+
+def test_scan_accepts_zero_padded_nj_epc_from_reader(monkeypatch):
+    expected = stock_item(14001)
+    collection = SimpleNamespace(find=lambda query: AsyncCursor([expected]))
+    proof_collection = SimpleNamespace(insert_many=AsyncMock())
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=collection, rfid_scan_proofs=proof_collection),
+    )
+    epc = stock.tag_number_to_epc(14001)
+    padded_epc = epc + "0" * 12
+
+    result = asyncio.run(
+        stock.scan_rfid_tags(
+            RfidScanRequest(
+                epcs=[padded_epc],
+                expected_tag_numbers=[14001],
+                tid_by_epc={padded_epc: "E280A1"},
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        )
+    )
+
+    assert [item.tag_number for item in result["present"]] == [14001]
+    assert result["verification_tokens"]["14001"]
+    assert proof_collection.insert_many.await_args.args[0][0]["rfid_epc"] == epc
 
 
 def test_scan_classifies_96_bit_epc_without_querying_out_of_range_mongo_int(monkeypatch):
