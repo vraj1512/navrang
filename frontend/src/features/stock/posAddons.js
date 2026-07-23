@@ -1,0 +1,70 @@
+export const ADDON_TYPES = [
+  { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
+  { type: 'Swaroski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
+  { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
+  { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
+  { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
+  { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
+  { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
+  { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
+  { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
+];
+
+export const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
+
+export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Hallmark'];
+
+export function makeAddon(type) {
+  const c = ADDON_TYPES.find((t) => t.type === type) || ADDON_TYPES[ADDON_TYPES.length - 1];
+  return {
+    ...EMPTY_ADDON,
+    addon_type: type,
+    label: type,
+    rate: c.defaultRate || 0,
+    amount: c.hasQty ? (c.defaultRate || 0) * 1 : (c.defaultRate || 0),
+  };
+}
+
+export function recalcAddon(addon, field, value) {
+  const updated = { ...addon, [field]: value };
+  const c = ADDON_TYPES.find((t) => t.type === updated.addon_type);
+  if (field !== 'amount' && c && parseFloat(updated.rate) > 0) {
+    if (c.hasQty) updated.amount = (parseInt(updated.quantity, 10) || 1) * (parseFloat(updated.rate) || 0);
+  }
+  return updated;
+}
+
+export function addonsTotal(addons = []) {
+  return (addons || []).reduce((sum, a) => sum + (parseFloat(a.amount) || 0), 0);
+}
+
+export function rollUpAddonCharges(addons = []) {
+  let diamond = 0;
+  let rhodium = 0;
+  let hallmark = 0;
+  let other = 0;
+  const otherParts = [];
+  (addons || []).forEach((a) => {
+    const amt = parseFloat(a.amount) || 0;
+    if (amt <= 0) return;
+    const t = a.addon_type;
+    if (t === 'Diamond') {
+      diamond += amt;
+    } else if (t === 'Rhodium') {
+      rhodium += amt;
+    } else if (t === 'Hallmark') {
+      hallmark += amt;
+    } else {
+      other += amt;
+      otherParts.push(`${a.label || t}:${amt}`);
+    }
+  });
+  return {
+    diamond_charges: diamond,
+    rhodium_charges: rhodium,
+    hallmark_charges: hallmark,
+    other_charges: other,
+    other_charges_desc: otherParts.join(', ') || null,
+  };
+}
