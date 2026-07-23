@@ -11,7 +11,14 @@ import re
 import socket
 import subprocess
 import time
+from pathlib import Path
 from urllib.parse import urlparse
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).parent / ".env")
+except ImportError:
+    pass
 
 import requests
 
