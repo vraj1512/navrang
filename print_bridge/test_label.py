@@ -142,7 +142,8 @@ def build(it, direction, rfid, paper, grid, outline):
     )
     if rfid:
         epc = format(int(it["tag_number"]), "024X")
-        head += f'RFID "EPC","WRITE",0,12,0,"{epc}"\n'
+        # CORRECTED: 0 password, Hex format, block 2, 6 words (12 bytes/24 chars), EPC bank.
+        head += f'RFID WRITE,0,H,2,6,EPC,"{epc}"\n'
     body = build_grid() if grid else build_calendar(it, outline=outline)
     return head + body + "\nPRINT 1,1\n"
 
