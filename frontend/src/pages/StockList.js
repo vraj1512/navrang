@@ -191,7 +191,7 @@ export default function StockList() {
               onClick={() => navigate('/stock/new')}
               className="flex items-center gap-1 bg-amber-600 text-white text-sm px-3 py-2 rounded-lg hover:bg-amber-700"
             >
-              <Plus size={16} /> New batch
+              <Plus size={16} /> Add item
             </button>
           </div>
         </div>
@@ -222,7 +222,7 @@ export default function StockList() {
           <section className="mb-4 rounded-2xl border border-[#E7D9BE] bg-[#F7EEDB] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#4A2F1E]"><Boxes size={16} /> Recent stock batches</div>
-              <button type="button" onClick={() => navigate('/stock/new')} className="text-xs font-semibold text-[#7A1A2C] hover:underline">Add mixed items</button>
+              <button type="button" onClick={() => navigate('/stock/new?mode=batch')} className="text-xs font-semibold text-[#7A1A2C] hover:underline">Add mixed items</button>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {recentBatches.map((batch) => {

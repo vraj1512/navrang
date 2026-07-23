@@ -11,6 +11,7 @@ const UPDATES = [
     date: '2026-07-23',
     updates: [
       { type: 'feat', title: 'Stock: single add, charges, smart suggestions', desc: 'Add one jewellery piece at a time without opening the full batch screen. Diamond, rhodium, hallmark and other charge fields are now available when adding new stock. Category and item name suggestions appear as you type and get saved for next time.', commit: 'pending' },
+      { type: 'feat', title: 'Menu: separate Add Stock Item and Add Stock Batch', desc: 'The side menu now has two clear options — Add Stock Item for a single piece and Add Stock Batch for many at once — instead of one confusing New Stock Batch link. Works the same on phone and computer. On the Stock Items page the top button now says Add item.', commit: 'pending' },
       { type: 'fix', title: 'RFID tag label layout corrected', desc: 'The jewellery RFID tag now prints the correct details on both sides. Front shows item name, gross and net weight, and purity. Back shows HUID, barcode, size, and only the charges that were actually entered — diamond, rhodium, hallmark, or other. Empty charge fields no longer print a blank box.', commit: 'pending' },
     ],
   },

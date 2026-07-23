@@ -83,7 +83,8 @@ const navConfig = [
       // Module IDs match backend ALL_MODULE_IDS (dependencies.py): inventory, jewellery, ledger, settlements
       { label: 'Stock', icon: Package, path: '/inventory', module: 'inventory' },
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
-      { label: 'New Stock Batch', icon: PlusCircle, path: '/stock/new', module: 'inventory_write' },
+      { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
+      { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
       { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
       // /gold-rates and /gold-purchase are admin-only at the route level (App.js)
       { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },
@@ -109,13 +110,19 @@ const navConfig = [
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
-function childIsActive(child, pathname) {
-  if (child.exact) return pathname === child.path;
-  return pathname === child.path || pathname.startsWith(child.path + '/');
+function childIsActive(child, location) {
+  const [childPath, childQuery = ''] = child.path.split('?');
+  const currentMode = new URLSearchParams(location.search).get('mode') || '';
+  const childMode = new URLSearchParams(childQuery).get('mode') || '';
+  if (childPath === '/stock/new') {
+    return location.pathname === '/stock/new' && currentMode === childMode;
+  }
+  if (child.exact) return location.pathname === childPath;
+  return location.pathname === childPath || location.pathname.startsWith(childPath + '/');
 }
 
-function sectionHasActiveChild(children, pathname) {
-  return children.some(child => childIsActive(child, pathname));
+function sectionHasActiveChild(children, location) {
+  return children.some(child => childIsActive(child, location));
 }
 
 export default function Sidebar({ isOpen = false, onClose = () => {} }) {
@@ -170,11 +177,11 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   // Uses visibleNav indices to match the render's iteration index.
   useEffect(() => {
     visibleNav.forEach((item, i) => {
-      if (item.children && sectionHasActiveChild(item.children, location.pathname)) {
+      if (item.children && sectionHasActiveChild(item.children, location)) {
         setOpenSections(prev => prev[i] ? prev : { ...prev, [i]: true });
       }
     });
-  }, [location.pathname, visibleNav]);
+  }, [location.pathname, location.search, visibleNav]);
 
   // Close drawer on route change (mobile)
   useEffect(() => {
@@ -241,7 +248,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           {visibleNav.map((item, index) => {
             if (item.children) {
               const isOpenSection = !!openSections[index];
-              const hasActiveChild = sectionHasActiveChild(item.children, location.pathname);
+              const hasActiveChild = sectionHasActiveChild(item.children, location);
               return (
                 <div key={index}>
                   <button
@@ -263,7 +270,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                   {isOpenSection && (
                     <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-[#F0E8D6] pl-2">
                       {item.children.map(child => {
-                        const isActive = childIsActive(child, location.pathname);
+                        const isActive = childIsActive(child, location);
                         return (
                           <Link
                             key={child.path}
