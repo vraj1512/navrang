@@ -145,76 +145,116 @@ RFID_PRINTER_NAME = "TSC_TH340R"
 RFID_PRINTER_ALIASES = frozenset({RFID_PRINTER_NAME, "TSC_TH240R"})
 
 
-# ---- TH340 label geometry (300 dpi) — tune these if the print lands off ----
+# ---- TH340 label geometry (300 dpi) — mm-based, matches print_bridge/test_label.py ----
+# Confirmed on the shop TH340: 103x36mm liner, 26mm square RFID pad on the LEFT,
+# tail runs right and stays blank. Both flaps print UPRIGHT (the fold is NOT flipped).
+#   TOP flap    = item name, GW, NW, "NJ {purity}{touch} {tag}"
+#   BOTTOM flap = HUID, barcode, "S:{size}", then a 2x2 block of extra-charge boxes
 RFID_DPI = 300
-RFID_LABEL_W_DOTS = 1215   # 4.05 inch across the print head
-RFID_LABEL_H_DOTS = 429    # 1.43 inch in the feed direction
-RFID_DIRECTION = 0         # global feed orientation: flip to 1 if the whole print exits upside down
-RFID_BASE_ROTATION = 0     # 0/90/180/270 — rotate the whole readable block if it prints sideways
-RFID_FOLD_DUAL_PAD = True  # print a second copy rotated 180 about centre so the folded-over back face reads upright
+RFID_MM = RFID_DPI / 25.4          # ~11.81 dots per millimetre
+RFID_LABEL_W_MM = 103.0            # backing paper across the print head
+RFID_LABEL_H_MM = 36.0             # backing paper in the feed direction
+RFID_DIRECTION = 1                 # feed orientation confirmed on the shop TH340
 
 
-def _rfid_elements(item: dict) -> list[tuple]:
-    """One readable block for a fold-over jewellery tag: (kind, x, y, arg, data)."""
+def _rfid_d(mm: float) -> int:
+    """Millimetres off the ruler → printer dots."""
+    return round(mm * RFID_MM)
+
+
+def _rfid_fmt_charge(value: float) -> str:
+    """Rupee amount for a charge box — drop the trailing .00 on whole numbers."""
+    number = float(value or 0)
+    if number == int(number):
+        return str(int(number))
+    return f"{number:.2f}"
+
+
+def _rfid_info_lines(item: dict) -> list[tuple]:
+    """Top-flap detail lines (font, text) — the confirmed test_label.py set.
+
+    Firm is always NJ (stock lives in NJ); touch comes from the item so 22K/916,
+    18K/750 etc. print correctly instead of a hardcoded value.
+    """
     tag_number = int(item["tag_number"])
-    item_name = sanitize_tspl_text(item.get("item_name"), 36)
+    item_name = sanitize_tspl_text(item.get("item_name"), 20)
     purity = sanitize_tspl_text(item.get("purity"), 8)
-    huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
-    size = sanitize_tspl_text(item.get("size") or "-", 12)
-    making_code = sanitize_tspl_text(item.get("making_code") or "-", 16)
+    touch = sanitize_tspl_text(item.get("touch"), 8)
     gross_weight = float(item.get("gross_weight_grams") or 0)
     net_weight = float(item.get("net_weight_grams") or 0)
     return [
-        ("text", 24, 20, "3", item_name),
-        ("text", 24, 58, "2", f"{purity}  GW:{gross_weight:.3f}g  NW:{net_weight:.3f}g"),
-        ("text", 24, 91, "2", f"MC:{making_code}  SIZE:{size}"),
-        ("text", 24, 124, "2", f"HUID:{huid}"),
-        ("barcode", 470, 18, 88, str(tag_number)),
-        ("text", 500, 116, "3", str(tag_number)),
+        ("3", item_name),
+        ("3", f"GW:{gross_weight:.3f}g"),
+        ("3", f"NW:{net_weight:.3f}g"),
+        ("3", f"NJ {purity}{touch} {tag_number}"),
     ]
-
-
-def _render_rfid_element(kind: str, x: int, y: int, arg, data: str, rotation: int) -> str:
-    if kind == "barcode":
-        return f'BARCODE {x},{y},"128",{arg},1,{rotation},2,2,"{data}"'
-    return f'TEXT {x},{y},"{arg}",{rotation},1,1,"{data}"'
 
 
 def build_rfid_tspl(
     item: dict,
     *,
     direction: int | None = None,
-    base_rotation: int | None = None,
-    dual_pad: bool | None = None,
+    encode_rfid: bool = True,
 ) -> tuple[str, str]:
-    """Build the TH340 TSPL payload and deterministic EPC for one fold-over jewellery tag."""
+    """Build the TH340 TSPL payload and deterministic EPC for one calendar-fold tag.
+
+    Layout mirrors the shop-confirmed print_bridge/test_label.py:
+      - 103x36mm liner, 26mm square RFID pad on the LEFT (tail runs right, blank).
+      - Both flaps print UPRIGHT (rotation 0); the fold is not flipped.
+      - TOP flap    = item name, GW, NW, "NJ {purity}{touch} {tag}".
+      - BOTTOM flap = HUID, barcode, "S:{size}", then a 2x2 block of extra-charge
+        boxes (diamond / rhodium / hallmark / other) — only the non-zero ones print,
+        each keeping its fixed slot so position identifies the charge.
+    """
     direction = RFID_DIRECTION if direction is None else direction
-    base_rotation = RFID_BASE_ROTATION if base_rotation is None else base_rotation
-    dual_pad = RFID_FOLD_DUAL_PAD if dual_pad is None else dual_pad
 
     tag_number = int(item["tag_number"])
+    tag = str(tag_number)
     epc = tag_number_to_epc(tag_number)
 
-    elements = _rfid_elements(item)
-    lines = [_render_rfid_element(k, x, y, arg, data, base_rotation) for (k, x, y, arg, data) in elements]
+    huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
+    size = sanitize_tspl_text(item.get("size") or "-", 12)
 
-    if dual_pad:
-        back_rotation = (base_rotation + 180) % 360
-        for (k, x, y, arg, data) in elements:
-            bx = RFID_LABEL_W_DOTS - x
-            by = RFID_LABEL_H_DOTS - y
-            lines.append(_render_rfid_element(k, bx, by, arg, data, back_rotation))
+    inx = _rfid_d(3.9)
+
+    lines: list[str] = []
+
+    # FRONT (top half) — detail lines, upright (rotation 0)
+    y = _rfid_d(3.0)
+    for font, text in _rfid_info_lines(item):
+        lines.append(f'TEXT {inx},{y},"{font}",0,1,1,"{text}"')
+        y += _rfid_d(3.1)
+
+    # BACK (bottom half) — upright HUID, barcode, size, charge grid
+    lines.append(f'TEXT {inx},{_rfid_d(17.0)},"3",0,1,1,"{huid}"')
+    lines.append(f'BARCODE {inx},{_rfid_d(20.0)},"128",34,0,0,2,2,"{tag}"')
+    lines.append(f'TEXT {_rfid_d(22.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
+
+    cx1 = inx
+    cx2 = _rfid_d(18.0)
+    cy1 = _rfid_d(24.0)
+    cy2 = _rfid_d(27.0)
+    charge_slots = (
+        (cx1, cy1, item.get("diamond_charges")),
+        (cx2, cy1, item.get("rhodium_charges")),
+        (cx1, cy2, item.get("hallmark_charges")),
+        (cx2, cy2, item.get("other_charges")),
+    )
+    for cx, cy, value in charge_slots:
+        if float(value or 0) <= 0:
+            continue
+        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(value)}"')
 
     body = "\n".join(lines)
-    tspl = f'''SIZE 4.05 inch,1.43 inch
+    rfid_cmd = f'RFID "EPC","WRITE",0,12,0,"{epc}"\n' if encode_rfid else ""
+    tspl = f'''SIZE {RFID_LABEL_W_MM} mm,{RFID_LABEL_H_MM} mm
 GAP 0.18 inch,0 inch
 DIRECTION {direction}
 REFERENCE 0,0
 DENSITY 12
 SPEED 3
 CLS
-RFID "EPC","WRITE",0,12,0,"{epc}"
-{body}
+{rfid_cmd}{body}
 PRINT 1,1
 '''
     return tspl, epc

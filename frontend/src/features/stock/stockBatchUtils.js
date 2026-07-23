@@ -39,6 +39,7 @@ export function makeBlankStockRow(defaults = {}) {
     rhodium_charges: '',
     hallmark_charges: '',
     other_charges: '',
+    other_charges_desc: '',
     huid: '',
     has_bis_hallmark: false,
     size: '',
@@ -74,6 +75,7 @@ export function duplicateStockRow(row) {
     rhodium_charges: row.rhodium_charges,
     hallmark_charges: row.hallmark_charges,
     other_charges: row.other_charges,
+    other_charges_desc: row.other_charges_desc,
     status: row.status,
     location: row.location,
     shelf: row.shelf,
@@ -162,4 +164,59 @@ export function getBatchItems(data) {
 export function getBatchList(data) {
   if (Array.isArray(data)) return data;
   return data?.batches || data?.items || [];
+}
+
+export const DEFAULT_CATEGORIES = [
+  'Ring', 'Necklace', 'Necklace Set', 'Bangle Set', 'Bangles', 'Bracelet',
+  'Earrings', 'Mangalsutra', 'Chain', 'Pendant', 'Pendant Set', 'Maang Tikka',
+  'Nose Ring', 'Toe Ring', 'Anklet', 'Payal', 'Kada', 'Haath Phool',
+  'Haar', 'Choker', 'Layered Set', 'Waist Belt', 'Other',
+];
+
+export const DEFAULT_ITEM_NAMES = [
+  'Ladies Ring', 'Gents Ring', 'Engagement Ring', 'Plain Ring',
+  'Plain Chain', 'Box Chain', 'Figaro Chain', 'Singapore Chain',
+  'Ladies Bangles', 'Gents Kada',
+  'Lightweight Necklace', 'Bridal Necklace Set', 'Temple Necklace',
+  'Diamond Necklace', 'Kundan Necklace', 'Antique Necklace',
+  'Jhumka Earrings', 'Tops Earrings', 'Daily Wear Earrings',
+  'Plain Mangalsutra', 'Diamond Mangalsutra', 'Long Mangalsutra',
+  'Pendant with Chain', 'Om Pendant', 'Ganesh Pendant',
+];
+
+const CATALOG_LS_KEY = 'navrang_stock_catalog_v1';
+
+function readLocalCatalog() {
+  try {
+    return JSON.parse(localStorage.getItem(CATALOG_LS_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+export function loadCatalogSuggestions(type) {
+  const defaults = type === 'category' ? DEFAULT_CATEGORIES : DEFAULT_ITEM_NAMES;
+  const local = readLocalCatalog();
+  const saved = local[type] || [];
+  const seen = new Set();
+  const merged = [];
+  for (const v of [...saved, ...defaults]) {
+    const key = String(v).trim().toLowerCase();
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      merged.push(String(v).trim());
+    }
+  }
+  return merged;
+}
+
+export function saveCatalogEntry(type, value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed || trimmed.length > 80) return;
+  const local = readLocalCatalog();
+  const existing = local[type] || [];
+  if (!existing.some((v) => v.toLowerCase() === trimmed.toLowerCase())) {
+    local[type] = [trimmed, ...existing].slice(0, 150);
+    try { localStorage.setItem(CATALOG_LS_KEY, JSON.stringify(local)); } catch { /* storage full */ }
+  }
 }

@@ -6,6 +6,14 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 23, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-23',
+    updates: [
+      { type: 'feat', title: 'Stock: single add, charges, smart suggestions', desc: 'Add one jewellery piece at a time without opening the full batch screen. Diamond, rhodium, hallmark and other charge fields are now available when adding new stock. Category and item name suggestions appear as you type and get saved for next time.', commit: 'pending' },
+      { type: 'fix', title: 'RFID tag label layout corrected', desc: 'The jewellery RFID tag now prints the correct details on both sides. Front shows item name, gross and net weight, and purity. Back shows HUID, barcode, size, and only the charges that were actually entered — diamond, rhodium, hallmark, or other. Empty charge fields no longer print a blank box.', commit: 'pending' },
+    ],
+  },
   // ── Jul 22, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-22',

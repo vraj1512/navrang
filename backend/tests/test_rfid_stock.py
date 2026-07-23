@@ -74,6 +74,7 @@ def stock_item(tag_number=14001, **overrides):
         "purity": "22K",
         "touch": "916",
         "gross_weight_grams": 5.125,
+        "net_weight_grams": 5.125,
         "making_code": "AJ9.5",
         "entered_by": "tester",
     }
@@ -517,24 +518,63 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     tspl, epc = stock.build_rfid_tspl(item)
 
     assert epc == "0000000000000000000036B1"
-    assert tspl.startswith("SIZE 4.05 inch,1.43 inch\n")
+    assert tspl.startswith("SIZE 103.0 mm,36.0 mm\n")
     assert "GAP 0.18 inch,0 inch\n" in tspl
-    assert "DIRECTION 0\n" in tspl
+    assert "DIRECTION 1\n" in tspl
     assert f'RFID "EPC","WRITE",0,12,0,"{epc}"' in tspl
-    assert 'Ring\' PRINT 99,99' in tspl
-    assert 'ABC\' CLS' in tspl
     assert tspl.count("PRINT 1,1") == 1
     assert "PRINT 99,99\n" not in tspl
-    # dual fold-pad: front upright + back rotated 180 about label centre
-    assert 'TEXT 24,20,"3",0,1,1,"Ring\' PRINT 99,99"' in tspl
-    assert 'TEXT 1191,409,"3",180,1,1,"Ring\' PRINT 99,99"' in tspl
+    # front flap: item name upright (rotation 0), on its own line
+    assert '"3",0,1,1,"Ring\' PRINT 99,99"' in tspl
+    # back flap prints upright too (calendar fold, not flipped)
+    assert '"3",0,1,1,"ABC\' CLS"' in tspl
+    assert '"3",0,1,1,"S:12\' "' in tspl
+    # single upright barcode carrying the tag number
+    assert '"128",34,0,0,2,2,"14001"' in tspl
+    assert ",180," not in tspl
     assert tspl.count('RFID "EPC","WRITE"') == 1
 
 
-def test_tspl_single_pad_mode_skips_the_flipped_back_copy():
+def test_tspl_calendar_fold_all_upright_single_barcode():
     item = stock_item(14001)
-    tspl, _ = stock.build_rfid_tspl(item, dual_pad=False)
-    assert ",180,1,1," not in tspl
+    tspl, _ = stock.build_rfid_tspl(item)
+    assert tspl.count("BARCODE ") == 1
+    assert '"3",0,1,1,"Test Ring"' in tspl
+    assert '"3",0,1,1,"GW:5.125g"' in tspl
+    assert '"3",0,1,1,"NW:5.125g"' in tspl
+    # firm always NJ, touch pulled from the item (22K/916)
+    assert '"3",0,1,1,"NJ 22K916 14001"' in tspl
+    assert ",180," not in tspl
+
+
+def test_tspl_charge_boxes_are_dynamic_and_skip_zero_slots():
+    # a plain gold ring with no extra charges prints no charge boxes at all
+    plain = stock_item(14001)
+    plain_tspl, _ = stock.build_rfid_tspl(plain)
+    assert "Rs:" not in plain_tspl
+
+    # each charge keeps a fixed 2x2 slot: diamond top-left, rhodium top-right,
+    # hallmark bottom-left, other bottom-right — only the non-zero ones print
+    charged = stock_item(
+        14001,
+        diamond_charges=200,
+        rhodium_charges=0,
+        hallmark_charges=4000,
+        other_charges=5598.5,
+    )
+    charged_tspl, _ = stock.build_rfid_tspl(charged)
+    assert '"2",0,1,1,"Rs:200"' in charged_tspl
+    assert '"2",0,1,1,"Rs:4000"' in charged_tspl
+    assert '"2",0,1,1,"Rs:5598.50"' in charged_tspl
+    assert "Rs:0" not in charged_tspl
+    assert charged_tspl.count("Rs:") == 3
+
+
+def test_tspl_skips_rfid_encode_when_disabled():
+    item = stock_item(14001)
+    tspl, _ = stock.build_rfid_tspl(item, encode_rfid=False)
+    assert 'RFID "EPC","WRITE"' not in tspl
+    assert tspl.count("PRINT 1,1") == 1
     assert tspl.count("BARCODE ") == 1
 
 
