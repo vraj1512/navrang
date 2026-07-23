@@ -11,8 +11,8 @@ import { get, post } from '../../utils/api';
 import StockImageField from './StockImageField';
 import {
   PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
-  duplicateStockRow, makeBatchId, makeBlankStockRow, supplierWastageFor,
-  validateStockRow,
+  duplicateStockRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  saveCatalogEntry, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
 const inputClass = 'mt-1 w-full rounded-xl border border-[#E7D9BE] bg-white px-3 py-2.5 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15 disabled:bg-[#F4EFE5] disabled:text-[#9A8674]';
@@ -48,6 +48,13 @@ export default function StockBatchEntry() {
   const [copyCount, setCopyCount] = useState(1);
   const [step, setStep] = useState('entry');
   const [saving, setSaving] = useState(false);
+  const [itemNameSuggestions, setItemNameSuggestions] = useState([]);
+  const [categorySuggestions, setCategorySuggestions] = useState([]);
+
+  useEffect(() => {
+    setItemNameSuggestions(loadCatalogSuggestions('item_name'));
+    setCategorySuggestions(loadCatalogSuggestions('category'));
+  }, []);
 
   const supplier = useMemo(
     () => suppliers.find((entry) => String(entry.id) === String(supplierId)),
@@ -162,6 +169,10 @@ export default function StockBatchEntry() {
       toast.error(`${failed} item${failed === 1 ? '' : 's'} could not be saved. Saved items are safe; retry only the red rows.`);
       return;
     }
+    rows.forEach((row) => {
+      if (row.item_name) saveCatalogEntry('item_name', row.item_name);
+      if (row.category) saveCatalogEntry('category', row.category);
+    });
     toast.success(`${rows.length} items saved in one batch`);
     navigate(`/stock/batches/${encodeURIComponent(batchFields.batch_id)}`, {
       state: { fallbackTag: lastCreatedTag },
@@ -271,8 +282,8 @@ export default function StockBatchEntry() {
                     <div>
                       <div className="mb-3 flex items-center gap-2"><Gem size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">What is this item?</h3></div>
                       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        <Field label="Item name" required><input className={inputClass} value={activeRow.item_name} onChange={(event) => updateRow(activeIndex, 'item_name', event.target.value)} placeholder="Ladies Ring" /></Field>
-                        <Field label="Category" required><input className={inputClass} value={activeRow.category} onChange={(event) => updateRow(activeIndex, 'category', event.target.value)} placeholder="Ring" /></Field>
+                        <Field label="Item name" required><input list="batch-item-names" className={inputClass} value={activeRow.item_name} onChange={(event) => updateRow(activeIndex, 'item_name', event.target.value)} placeholder="Ladies Ring" /></Field>
+                        <Field label="Category" required><input list="batch-categories" className={inputClass} value={activeRow.category} onChange={(event) => updateRow(activeIndex, 'category', event.target.value)} placeholder="Ring" /></Field>
                         <Field label="Subcategory"><input className={inputClass} value={activeRow.subcategory} onChange={(event) => updateRow(activeIndex, 'subcategory', event.target.value)} placeholder="Ladies Ring" /></Field>
                         <Field label="Supplier purity" required hint="92 becomes 916; 84 becomes 833">
                           <select className={inputClass} value={activeRow.supplier_purity} onChange={(event) => choosePurity(activeIndex, event.target.value)}>
@@ -301,6 +312,17 @@ export default function StockBatchEntry() {
                     </div>
 
                     <div className="border-t border-[#EFE5D2] pt-5">
+                      <div className="mb-3 flex items-center gap-2"><h3 className="text-sm font-semibold">Extra charges (₹)</h3><span className="text-[10px] text-[#9A8674]">Leave 0 if not applicable</span></div>
+                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                        <Field label="Diamond charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.diamond_charges} onChange={(event) => updateRow(activeIndex, 'diamond_charges', event.target.value)} placeholder="0" /></Field>
+                        <Field label="Rhodium charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.rhodium_charges} onChange={(event) => updateRow(activeIndex, 'rhodium_charges', event.target.value)} placeholder="0" /></Field>
+                        <Field label="Hallmark charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.hallmark_charges} onChange={(event) => updateRow(activeIndex, 'hallmark_charges', event.target.value)} placeholder="0" /></Field>
+                        <Field label="Other charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.other_charges} onChange={(event) => updateRow(activeIndex, 'other_charges', event.target.value)} placeholder="0" /></Field>
+                        <Field label="Other charges description" hint="e.g. Enamel, Kundan, Stone setting"><input className={`${inputClass} xl:col-span-3`} value={activeRow.other_charges_desc} onChange={(event) => updateRow(activeIndex, 'other_charges_desc', event.target.value)} placeholder="Describe the extra charge" /></Field>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-[#EFE5D2] pt-5">
                       <div className="mb-3 flex items-center gap-2"><ImageIcon size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">Photos {isAdmin ? <span className="font-normal text-[#9A8674]">(optional for admin)</span> : null}</h3></div>
                       <div className="grid gap-5 md:grid-cols-2">
                         <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={activeRow.image_urls} onChange={(value) => updateRow(activeIndex, 'image_urls', value)} />
@@ -321,6 +343,12 @@ export default function StockBatchEntry() {
           </div>
         </div>
       </main>
+      <datalist id="batch-item-names">
+        {itemNameSuggestions.map((n) => <option key={n} value={n} />)}
+      </datalist>
+      <datalist id="batch-categories">
+        {categorySuggestions.map((c) => <option key={c} value={c} />)}
+      </datalist>
     </AppLayout>
   );
 }
