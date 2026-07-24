@@ -78,6 +78,7 @@ class StockHuid(BaseModel):
     weight_grams: float = Field(0.0, ge=0, description="Piece weight recorded on the HUID certificate")
     issue_date: Optional[str] = Field(None, description="HUID issue date, YYYY-MM-DD")
     centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = Field(None, description="Hallmarking centre")
+    category: Optional[str] = Field(None, max_length=100, description="HUID category for HUID Manager (e.g. RING, TOPS, PENDANT)")
     bis_july2026: bool = Field(False, description="True when issue_date >= 2026-07-01. BIS now stores the image, so this piece cannot flow to HUID Manager or be sold via IE1 firm.")
 
 

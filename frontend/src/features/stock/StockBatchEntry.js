@@ -363,7 +363,7 @@ export default function StockBatchEntry() {
   const totalGross = rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0);
   const totalNet = rows.reduce((sum, r) => sum + computeNetWeight(r), 0);
   const invalidRows = rows.map((r, i) => ({ i, err: validateStockRow(r, { imagesRequired }) })).filter((x) => x.err);
-  const allValid = !!supplierId && invalidRows.length === 0;
+  const allValid = invalidRows.length === 0;
 
   useEffect(() => {
     get('/suppliers?page=1&page_size=100')
@@ -529,12 +529,11 @@ export default function StockBatchEntry() {
         <div className="mx-auto max-w-[1600px] px-4 py-5 md:px-6 md:py-6">
           {/* Batch fields */}
           <section className="mb-5 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid md:grid-cols-3 md:gap-4">
-            <Field label="Supplier" required>
+            <Field label="Supplier">
               <select
                 className={selectF}
                 value={supplierId}
                 onChange={(e) => changeSupplier(e.target.value)}
-                aria-invalid={reviewAttempted && !supplierId}
               >
                 <option value="">Choose supplier</option>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -561,7 +560,7 @@ export default function StockBatchEntry() {
               <div className="flex items-start gap-2.5">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
                 <p><span className="font-semibold text-[#9B2C3D]">Batch needs attention. </span>
-                  {!supplierId ? 'Choose a supplier.' : `${invalidRows.length} item${invalidRows.length !== 1 ? 's are' : ' is'} incomplete.`}
+                  {`${invalidRows.length} item${invalidRows.length !== 1 ? 's are' : ' is'} incomplete.`}
                 </p>
               </div>
               {invalidRows.length > 0 && invalidRows[0].i !== activeIndex && (

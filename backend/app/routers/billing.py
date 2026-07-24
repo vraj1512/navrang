@@ -2076,12 +2076,13 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
                 if existing:
                     continue
                 weight = float(piece.get("weight_grams") or 0) or float(stock.get("net_weight_grams") or 0)
+                piece_category = str(piece.get("category") or "").strip() or category
                 doc = {
                     "id": str(__import__("uuid").uuid4()),
                     "huid": code,
                     "weight_grams": round(weight, 3),
                     "purity": purity,
-                    "category": category[:100],
+                    "category": piece_category[:100],
                     "centre": piece.get("centre") or None,
                     "issue_date": piece.get("issue_date") or now.split("T")[0],
                     "notes": f"Auto-added from sale {invoice.get('invoice_number') or invoice.get('id')}",

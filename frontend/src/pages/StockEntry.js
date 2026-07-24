@@ -164,9 +164,7 @@ function SingleStockEntry({ tagNumber }) {
     if (!f.purity.trim()) return 'Purity is required';
     if (!f.touch.trim()) return 'Touch is required';
     if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
-    if (!f.making_code.trim()) return 'Making code is required';
     if (f.wastage_percent === '' || Number(f.wastage_percent) < 0) return 'Supplier wastage is required';
-    if (imagesRequired && !f.supplier_id) return 'Supplier is required';
     if (imagesRequired && !f.image_urls?.length) return 'Jewellery photo is required';
     if (imagesRequired && !f.supplier_tag_image_url) return 'Supplier tag photo is required';
     return null;
