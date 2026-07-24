@@ -11,6 +11,7 @@
             <EditText android:id="@+id/username" style="@style/Input" android:autofillHints="username" android:hint="Username" android:inputType="text" />
             <EditText android:id="@+id/password" style="@style/Input" android:autofillHints="password" android:hint="Password" android:inputType="textPassword" />
             <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:minHeight="24dp" android:textColor="@color/signal_red" android:textSize="14sp" />
+            <CheckBox android:id="@+id/remember_me" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:minHeight="48dp" android:text="Keep me signed in for 30 days" android:textColor="@color/charcoal" android:textSize="15sp" android:buttonTint="@color/gold" />
             <Button android:id="@+id/login_button" style="@style/Button.Primary" android:layout_height="60dp" android:text="Sign in to operations" />
         </LinearLayout>
     </LinearLayout>
