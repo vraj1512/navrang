@@ -274,16 +274,21 @@ def build_rfid_tspl(
     cx2 = _rfid_d(18.0)
     cy1 = _rfid_d(24.0)
     cy2 = _rfid_d(27.0)
-    charge_slots = (
-        (cx1, cy1, item.get("diamond_charges")),
-        (cx2, cy1, item.get("rhodium_charges")),
-        (cx1, cy2, item.get("hallmark_charges")),
-        (cx2, cy2, item.get("other_charges")),
-    )
-    for cx, cy, value in charge_slots:
-        if float(value or 0) <= 0:
-            continue
-        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(value)}"')
+
+    addons = item.get("addons", [])
+    top_charges = sorted(
+        [(a.get("label", ""), a.get("amount", 0)) for a in addons if a.get("amount", 0) > 0],
+        key=lambda x: x[1],
+        reverse=True
+    )[:4]
+
+    charge_positions = [(cx1, cy1), (cx2, cy1), (cx1, cy2), (cx2, cy2)]
+    for i, (label, amount) in enumerate(top_charges):
+        if i >= 4:
+            break
+        cx, cy = charge_positions[i]
+        short_label = sanitize_tspl_text(label, 8)
+        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"{short_label} Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
     rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n' if encode_rfid else ""
@@ -382,8 +387,6 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
 
     if not is_admin:
         missing = []
-        if not _clean_required_text(item.supplier_id):
-            missing.append("supplier")
         if item.supplier_purity is None:
             missing.append("supplier purity")
         if not any(_clean_required_text(url) for url in item.image_urls):
@@ -1727,8 +1730,6 @@ async def update_stock_item(
     ):
         merged_for_validation = {**item, **update_fields}
         missing = []
-        if not _clean_required_text(merged_for_validation.get("supplier_id")):
-            missing.append("supplier")
         if merged_for_validation.get("supplier_purity") is None:
             missing.append("supplier purity")
         if not any(
