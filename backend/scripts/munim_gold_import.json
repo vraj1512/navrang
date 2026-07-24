@@ -1,5 +1,50 @@
 [
  {
+  "munim_ref": "MS372",
+  "munim_barcode": "11625",
+  "munim_supplier": "Pareshbhai",
+  "item_name": "M S DOKIYU",
+  "category": "MANGALSUTRA",
+  "subcategory": "MS",
+  "metal": "Gold",
+  "purity": "22K",
+  "touch": "916",
+  "supplier_purity": "92",
+  "gross_weight_grams": 7.11,
+  "less_weight_grams": 1.42,
+  "packaging_weight_grams": 0,
+  "melting_ghat_grams": 0,
+  "wastage_percent": 0.0,
+  "making_code": "",
+  "making_charges": 0.0,
+  "addons": [
+   {
+    "addon_type": "Moti",
+    "label": "Black Beads",
+    "quantity": 1,
+    "weight": 1.42,
+    "rate": 0.0,
+    "amount": 0.0
+   }
+  ],
+  "huid": "AFKMUE",
+  "huids": [
+   {
+    "huid": "AFKMUE",
+    "weight_grams": 0,
+    "issue_date": null,
+    "centre": null
+   }
+  ],
+  "piece_count": 1,
+  "has_bis_hallmark": false,
+  "hallmark_state": "huid_done",
+  "size": "",
+  "status": "in_stock",
+  "location": "showroom",
+  "notes": "Imported from Online Munim | old code 11625 / MS372 | supplier Pareshbhai"
+ },
+ {
   "munim_ref": "TOPS517",
   "munim_barcode": "13381",
   "munim_supplier": "",
@@ -75,130 +120,114 @@
   "notes": "Imported from Online Munim | old code 13381 / TOPS517"
  },
  {
-  "munim_ref": "MS459",
-  "munim_barcode": "13396",
-  "munim_supplier": "",
-  "item_name": "FANCY MS DOKIYU",
-  "category": "MANGALSUTRA",
-  "subcategory": "MS",
+  "munim_ref": "HALFSET334",
+  "munim_barcode": "13241",
+  "munim_supplier": "SMIT",
+  "item_name": "ANTIQUE ZALAR",
+  "category": "HALFSET",
+  "subcategory": "",
   "metal": "Gold",
   "purity": "22K",
   "touch": "916",
   "supplier_purity": "92",
-  "gross_weight_grams": 14.11,
-  "less_weight_grams": 1.64,
+  "gross_weight_grams": 34.53,
+  "less_weight_grams": 2.119,
   "packaging_weight_grams": 0,
   "melting_ghat_grams": 0,
-  "wastage_percent": 4.4,
+  "wastage_percent": 6.9,
   "making_code": "",
   "making_charges": 0.0,
   "addons": [
    {
-    "addon_type": "Moti",
-    "label": "MOTI",
-    "quantity": 1,
-    "weight": 1.28,
-    "rate": 1055.0,
-    "amount": 1055.0
+    "addon_type": "Swaroski",
+    "label": "SWAROVSKI",
+    "quantity": 360,
+    "weight": 1.2397,
+    "rate": 22.0,
+    "amount": 7920.0
+   },
+   {
+    "addon_type": "Poto",
+    "label": "POTA",
+    "quantity": 28,
+    "weight": 0.5373,
+    "rate": 125.0,
+    "amount": 3500.0
    },
    {
     "addon_type": "Kundan",
-    "label": "KUNDAN",
-    "quantity": 4,
-    "weight": 0.34,
-    "rate": 650.0,
-    "amount": 2600.0
+    "label": "Tar Jadtar",
+    "quantity": 7,
+    "weight": 0.342,
+    "rate": 90.0,
+    "amount": 630.0
+   }
+  ],
+  "huid": "1ZEPWF",
+  "huids": [
+   {
+    "huid": "1ZEPWF",
+    "weight_grams": 0,
+    "issue_date": null,
+    "centre": null
+   }
+  ],
+  "piece_count": 1,
+  "has_bis_hallmark": false,
+  "hallmark_state": "huid_done",
+  "size": "",
+  "status": "in_stock",
+  "location": "showroom",
+  "notes": "Imported from Online Munim | old code 13241 / HALFSET334 | supplier SMIT"
+ },
+ {
+  "munim_ref": "RING714",
+  "munim_barcode": "13473",
+  "munim_supplier": "RAMANI",
+  "item_name": "Gents Ring",
+  "category": "RING",
+  "subcategory": "",
+  "metal": "Gold",
+  "purity": "22K",
+  "touch": "916",
+  "supplier_purity": "92",
+  "gross_weight_grams": 3.29,
+  "less_weight_grams": 0.051,
+  "packaging_weight_grams": 0,
+  "melting_ghat_grams": 0,
+  "wastage_percent": 5.4,
+  "making_code": "",
+  "making_charges": 0.0,
+  "addons": [
+   {
+    "addon_type": "Diamond",
+    "label": "Diamond",
+    "quantity": 1,
+    "weight": 0.051,
+    "rate": 775.0,
+    "amount": 775.0
    },
    {
     "addon_type": "Other",
     "label": "Rodium",
     "quantity": 1,
-    "weight": 0.01,
-    "rate": 1140.0,
-    "amount": 1140.0
+    "weight": 0.0,
+    "rate": 370.0,
+    "amount": 370.0
    },
    {
     "addon_type": "Hallmark",
     "label": "Hallmark",
     "quantity": 1,
-    "weight": 0.01,
-    "rate": 45.0,
-    "amount": 45.0
-   }
-  ],
-  "huid": "6K6R1D",
-  "huids": [
-   {
-    "huid": "6K6R1D",
-    "weight_grams": 0,
-    "issue_date": null,
-    "centre": null
-   }
-  ],
-  "piece_count": 1,
-  "has_bis_hallmark": false,
-  "hallmark_state": "huid_done",
-  "size": "19",
-  "status": "in_stock",
-  "location": "showroom",
-  "notes": "Imported from Online Munim | old code 13396 / MS459"
- },
- {
-  "munim_ref": "CHAIN399",
-  "munim_barcode": "13519",
-  "munim_supplier": "",
-  "item_name": "ANTIQUE MARA",
-  "category": "CHAIN",
-  "subcategory": "CHAIN",
-  "metal": "Gold",
-  "purity": "22K",
-  "touch": "916",
-  "supplier_purity": "92",
-  "gross_weight_grams": 17.13,
-  "less_weight_grams": 3.14,
-  "packaging_weight_grams": 0,
-  "melting_ghat_grams": 0,
-  "wastage_percent": 5.4,
-  "making_code": "",
-  "making_charges": 8625.0,
-  "addons": [
-   {
-    "addon_type": "Kundan",
-    "label": "KUNDAN",
-    "quantity": 4,
-    "weight": 0.23,
-    "rate": 690.0,
-    "amount": 690.0
-   },
-   {
-    "addon_type": "Moti",
-    "label": "MOTI",
-    "quantity": 8,
-    "weight": 2.91,
-    "rate": 465.0,
-    "amount": 465.0
-   },
-   {
-    "addon_type": "Other",
-    "label": "Oxodise",
-    "quantity": 1,
     "weight": 0.0,
-    "rate": 0.0,
+    "rate": 45.0,
     "amount": 0.0
-   },
-   {
-    "addon_type": "Hallmark",
-    "label": "Hallmark",
-    "quantity": 1,
-    "weight": 0.0,
-    "rate": 45.0,
-    "amount": 45.0
    }
   ],
-  "huid": "AMQV6K",
+  "huid": "JFT149",
   "huids": [
    {
-    "huid": "AMQV6K",
+    "huid": "JFT149",
     "weight_grams": 0,
     "issue_date": null,
     "centre": null
@@ -207,10 +236,10 @@
   "piece_count": 1,
   "has_bis_hallmark": false,
   "hallmark_state": "huid_done",
-  "size": "18",
+  "size": "21",
   "status": "in_stock",
   "location": "showroom",
-  "notes": "Imported from Online Munim | old code 13519 / CHAIN399"
+  "notes": "Imported from Online Munim | old code 13473 / RING714 | supplier RAMANI"
  },
  {
   "munim_ref": "BNG97",
@@ -278,74 +307,5 @@
   "status": "in_stock",
   "location": "showroom",
   "notes": "Imported from Online Munim | old code 13522 / BNG97 | supplier SMIT"
- },
- {
-  "munim_ref": "HALFSET342",
-  "munim_barcode": "13525",
-  "munim_supplier": "RAMANI",
-  "item_name": "ANTIQUE PENDENT ZUMRU",
-  "category": "HALFSET",
-  "subcategory": "",
-  "metal": "Gold",
-  "purity": "22K",
-  "touch": "916",
-  "supplier_purity": "92",
-  "gross_weight_grams": 24.57,
-  "less_weight_grams": 2.12,
-  "packaging_weight_grams": 0,
-  "melting_ghat_grams": 0,
-  "wastage_percent": 6.4,
-  "making_code": "",
-  "making_charges": 0.0,
-  "addons": [
-   {
-    "addon_type": "Swaroski",
-    "label": "SWAROVSKI",
-    "quantity": 329,
-    "weight": 1.349,
-    "rate": 10.0,
-    "amount": 3290.0
-   },
-   {
-    "addon_type": "Poto",
-    "label": "POTO",
-    "quantity": 20,
-    "weight": 0.771,
-    "rate": 110.0,
-    "amount": 2200.0
-   },
-   {
-    "addon_type": "Other",
-    "label": "Oxodise",
-    "quantity": 1,
-    "weight": 0.0,
-    "rate": 0.0,
-    "amount": 0.0
-   },
-   {
-    "addon_type": "Hallmark",
-    "label": "Hallmark",
-    "quantity": 1,
-    "weight": 0.0,
-    "rate": 45.0,
-    "amount": 45.0
-   }
-  ],
-  "huid": "1NVN8X",
-  "huids": [
-   {
-    "huid": "1NVN8X",
-    "weight_grams": 0,
-    "issue_date": null,
-    "centre": null
-   }
-  ],
-  "piece_count": 1,
-  "has_bis_hallmark": false,
-  "hallmark_state": "huid_done",
-  "size": "",
-  "status": "in_stock",
-  "location": "showroom",
-  "notes": "Imported from Online Munim | old code 13525 / HALFSET342 | supplier RAMANI"
  }
 ]

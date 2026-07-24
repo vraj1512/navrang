@@ -85,6 +85,7 @@ const navConfig = [
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
       { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
       { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
+      { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },
       { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
       // /gold-rates and /gold-purchase are admin-only at the route level (App.js)
       { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },

@@ -1,31 +1,3 @@
-"""
-Parse an Online Munim (MariaDB) SQL dump and emit Navrang stock-import rows.
-
-Offline tool. Reads a .sql (or .sql.gz) dump on the local machine, extracts the
-live GOLD pieces and their stone children, and writes a JSON array where each
-element is a prefill row shaped exactly like the frontend batch stock form row.
-This never touches any database or the live app.
-
-Usage:
-    python3 backend/scripts/parse_munim_dump.py \
-        --dump ~/Downloads/2026_07_18_04_07_46_103113_jsknj.sql.gz \
-        --out  backend/scripts/munim_gold_import.json \
-        [--only MS459,TOPS517,HALFSET342,BNG97,CHAIN399]
-
-Field notes (verified against the real dump):
-  - A stock piece = one PARENT row (sttr_indicator='stock', sttr_metal_type='Gold')
-    plus zero+ CHILD stone rows (sttr_indicator='stockCrystal') joined by
-    child.sttr_sttr_id == parent.sttr_id.
-  - Child row carries the real stone NAME (sttr_item_name), gram weight
-    (sttr_gs_weight, GM), qty (sttr_quantity), per-piece rate (sttr_purchase_rate)
-    and total amount (sttr_final_valuation / sttr_valuation).
-  - less_weight = sum(child gram weights) so gold NET is preserved exactly.
-  - HUID lives on parent sttr_hallmark_uid; may be junk-prefixed or comma-joined
-    (a comma list = multi-piece tag -> piece_count).
-  - making_code is NOT in the old data -> left blank for the operator to fill.
-  - Price is not imported (Navrang prices live at POS from the day's gold rate).
-"""
-
 import argparse
 import gzip
 import json
@@ -46,7 +18,6 @@ PURITY_MAP = {
 
 HUID_RE = re.compile(r"^[A-Z0-9]{6}$")
 
-# maps an old stone name to a Navrang addon type (posAddons.js ADDON_TYPES)
 ADDON_TYPES = {"Diamond", "Swaroski", "Poto", "Moti", "Rhodium",
                "Oxidise", "Color Painting", "Kundan", "Hallmark", "Other"}
 
@@ -65,7 +36,6 @@ def table_columns(sql, table):
 
 
 def parse_table(sql, table):
-    """Return (columns, rows) for one table. Rows are lists of string cells."""
     cols = table_columns(sql, table)
     pat = re.compile(r"INSERT INTO `%s` VALUES (.*?);\n" % re.escape(table), re.S)
     rows = []
@@ -149,7 +119,6 @@ def build_rows(sql, only=None):
         v = r[i]
         return "" if v == "NULL" else v
 
-    # group stone children by parent sttr_id
     kids = {}
     for r in srows:
         if g(r, "sttr_indicator") == "stockCrystal" and g(r, "sttr_sttr_id"):
@@ -175,7 +144,6 @@ def build_rows(sql, only=None):
         net = fnum(g(p, "sttr_nt_weight"))
         children = kids.get(g(p, "sttr_id"), [])
         stone_gm = round(sum(fnum(g(k, "sttr_gs_weight")) for k in children), 3)
-        # less = child gram sum when present, else gross-net (preserves net either way)
         less = stone_gm if stone_gm > 0 else (round(gross - net, 3) if gross > net > 0 else 0.0)
 
         pur_raw = g(p, "sttr_purity")
@@ -209,7 +177,7 @@ def build_rows(sql, only=None):
             note += f" | supplier {supplier}"
 
         row = {
-            "munim_ref": code,                      # unique old item code (search key)
+            "munim_ref": code,
             "munim_barcode": old_code,
             "munim_supplier": supplier,
             "item_name": g(p, "sttr_item_name"),
@@ -224,7 +192,7 @@ def build_rows(sql, only=None):
             "packaging_weight_grams": 0,
             "melting_ghat_grams": 0,
             "wastage_percent": fnum(g(p, "sttr_wastage")),
-            "making_code": "",                      # operator fills (not in old data)
+            "making_code": "",
             "making_charges": fnum(g(p, "sttr_making_charges")),
             "addons": addons,
             "huid": ", ".join(huids),

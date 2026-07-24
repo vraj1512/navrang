@@ -23,9 +23,6 @@ const selectF = Fh + ' appearance-none bg-[image:url("data:image/svg+xml,%3Csvg 
 const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d));
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-// Convert an Online Munim import piece into a batch stock row. Everything the
-// old data gives us is pre-filled; the operator still finishes making code,
-// picks a supplier and verifies before saving. Weights are kept as-is (grams).
 function rowFromMunim(p) {
   const huids = (p.huids || [])
     .map((h) => (h.huid || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
@@ -344,7 +341,6 @@ export default function StockBatchEntry() {
   const isAdmin = user?.role === 'admin';
   const imagesRequired = !isAdmin;
 
-  // Online Munim import: a piece handed over from the Import Stock screen.
   const munimPrefill = location.state?.munimPrefill || null;
   const [munimRef] = useState(() => location.state?.munimRef || null);
 
@@ -372,7 +368,6 @@ export default function StockBatchEntry() {
         const data = res.data || res;
         const list = data.items || (Array.isArray(data) ? data : []);
         setSuppliers(list);
-        // On a Munim import, auto-pick the supplier only on an exact name match.
         const wanted = (munimPrefill?.munim_supplier || '').trim().toLowerCase();
         if (wanted) {
           const match = list.find((s) => String(s.name || '').trim().toLowerCase() === wanted);
@@ -472,6 +467,11 @@ export default function StockBatchEntry() {
         });
         const created = res.data || res;
         lastTag = created.tag_number;
+        try {
+          await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
+        } catch {
+          toast.error(`Tag #${created.tag_number} saved, but printing was not queued.`);
+        }
         setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'created', created_tag_number: created.tag_number, create_error: '' } : r));
         saveCatalogEntry('item_name', row.item_name);
         saveCatalogEntry('category', row.category);
@@ -485,8 +485,6 @@ export default function StockBatchEntry() {
       toast.error(`${failed} item${failed !== 1 ? 's' : ''} failed — red rows show the error`);
       return;
     }
-    // Online Munim import: mark this old piece done so it drops off the queue
-    // (old count −1, Navrang +1 → stock tally stays matched). Never blocks the save.
     if (munimRef && lastTag) {
       try {
         await post(`/stock-import/${encodeURIComponent(munimRef)}/imported`, { tag_number: Number(lastTag) });

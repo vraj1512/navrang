@@ -7,8 +7,8 @@ import {
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import { get, post } from '../utils/api';
+import MUNIM_IMPORT_TRIAL from '../data/munimImportTrial';
 
-// Net weight preview = gross - less - packaging - melting_ghat (mirrors backend).
 function netOf(p) {
   const n = (x) => Number(x) || 0;
   const net = n(p.gross_weight_grams) - n(p.less_weight_grams)
@@ -112,7 +112,6 @@ export default function StockImport() {
   }, [search, loadQueue]);
 
   const addPiece = useCallback((piece) => {
-    // Hand the pre-fill to the normal batch stock form via router state.
     navigate('/stock/new?mode=batch', { state: { munimPrefill: piece, munimRef: piece.munim_ref } });
   }, [navigate]);
 
@@ -129,6 +128,20 @@ export default function StockImport() {
       setBusyRef('');
     }
   }, [loadStats]);
+
+  const loadTrialPieces = useCallback(async () => {
+    setBusyRef('__seed__');
+    try {
+      await post('/stock-import/seed', { rows: MUNIM_IMPORT_TRIAL });
+      toast.success('5 real trial pieces loaded');
+      loadStats();
+      loadQueue(search.trim());
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not load trial pieces');
+    } finally {
+      setBusyRef('');
+    }
+  }, [loadStats, loadQueue, search]);
 
   const progress = useMemo(() => {
     if (!stats || !stats.total) return 0;
@@ -192,10 +205,15 @@ export default function StockImport() {
           {loading ? (
             <div className="flex items-center justify-center py-16 text-[#9A8674]"><Loader2 className="animate-spin" /></div>
           ) : items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E7D9BE] bg-white py-16 text-center text-[#9A8674]">
+            <div className="rounded-2xl border border-dashed border-[#E7D9BE] bg-white px-5 py-16 text-center text-[#9A8674]">
               <PackageSearch className="mx-auto mb-2" />
-              <p className="font-semibold text-[#5C4A3F]">Nothing pending here</p>
-              <p className="text-sm">Either everything is imported, or nothing has been loaded yet.</p>
+              <p className="font-semibold text-[#5C4A3F]">No pending pieces loaded</p>
+              <p className="mx-auto mt-1 max-w-md text-sm">Start with 5 real Online Munim products: Gents Ring 13473, MS372 black beads, Halfset334 zalar, Tops517 and BNG97.</p>
+              <button type="button" onClick={loadTrialPieces} disabled={busyRef === '__seed__'}
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A] disabled:opacity-60">
+                {busyRef === '__seed__' ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
+                Load 5 trial pieces
+              </button>
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
