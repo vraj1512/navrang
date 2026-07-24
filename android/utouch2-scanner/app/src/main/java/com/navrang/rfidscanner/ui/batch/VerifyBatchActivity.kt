@@ -34,8 +34,45 @@ class VerifyBatchActivity : AppCompatActivity() {
         setContentView(binding.root)
         onBackPressedDispatcher.addCallback(this) { returnHome() }
         binding.backButton.setOnClickListener { returnHome() }
+        binding.pickBatchButton.setOnClickListener { pickRecentBatch() }
         binding.loadButton.setOnClickListener { loadBatch() }
         binding.scanButton.setOnClickListener { scanRemaining() }
+    }
+
+    private fun pickRecentBatch() {
+        binding.pickBatchButton.busy(true)
+        binding.status.text = "Loading recent batches from ERP…"
+        lifecycleScope.launch {
+            runCatching { container.stockOperationsRepository.recentBatches() }
+                .onSuccess { batches ->
+                    if (batches.isEmpty()) {
+                        binding.status.text = "No recent batches were found. Type the batch ID instead."
+                    } else {
+                        showBatchChooser(batches)
+                    }
+                }
+                .onFailure {
+                    binding.status.text = "Could not load recent batches. Type the batch ID instead."
+                    showError(it)
+                }
+            binding.pickBatchButton.busy(false)
+        }
+    }
+
+    private fun showBatchChooser(batches: List<com.navrang.rfidscanner.network.RecentBatchDto>) {
+        val labels = batches.map { batch ->
+            val supplier = batch.supplierNames.firstOrNull()?.takeIf { it.isNotBlank() } ?: "Supplier"
+            val pending = if (batch.printPendingCount > 0) " · ${batch.printPendingCount} to print" else ""
+            "${batch.batchId}\n${batch.itemCount} items · $supplier$pending"
+        }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Pick a batch")
+            .setItems(labels) { _, index ->
+                binding.batchId.setText(batches[index].batchId)
+                loadBatch()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun loadBatch() {

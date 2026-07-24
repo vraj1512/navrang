@@ -4,6 +4,7 @@ import com.navrang.rfidscanner.network.BulkLocationAssignRequest
 import com.navrang.rfidscanner.network.BulkLocationAssignResponse
 import com.navrang.rfidscanner.network.BulkRfidVerifyItem
 import com.navrang.rfidscanner.network.BulkRfidVerifyRequest
+import com.navrang.rfidscanner.domain.EpcCodec
 import com.navrang.rfidscanner.network.NavrangApi
 import com.navrang.rfidscanner.network.StockItemDto
 import com.navrang.rfidscanner.scanner.RfidTagRead
@@ -22,6 +23,9 @@ data class LocationPreviewResult(
 )
 
 class StockOperationsRepository(private val api: NavrangApi) {
+    suspend fun recentBatches(limit: Int = 20): List<com.navrang.rfidscanner.network.RecentBatchDto> =
+        api.recentBatches(limit)
+
     suspend fun loadBatch(rawBatchId: String): List<StockItemDto> {
         val batchId = rawBatchId.trim()
         require(batchId.isNotBlank()) { "Enter the ERP batch ID." }
@@ -68,15 +72,19 @@ class StockOperationsRepository(private val api: NavrangApi) {
             ),
         )
 
+        // Reader firmware may return an NJ EPC either as 12 hex or zero-padded to 24. Match
+        // proof reads by canonical EPC so a padded read still finds its TID for bulk verify.
+        val tidByCanonicalEpc = completeReads.mapNotNull { read ->
+            canonicalEpcOrNull(read.epc)?.let { it to read.tid }
+        }.toMap()
+
         val proofItems = scan.present.mapNotNull { item ->
             val token = scan.verificationTokens[item.tagNumber.toString()] ?: return@mapNotNull null
-            val epc = item.rfidEpc?.let(::normalizeHex)
-                ?: completeReads.firstOrNull { read ->
-                    runCatching { com.navrang.rfidscanner.domain.EpcCodec.forTag(item.tagNumber) == read.epc }.getOrDefault(false)
-                }?.epc
+            val canonicalEpc = item.rfidEpc?.let(::canonicalEpcOrNull)
+                ?: runCatching { EpcCodec.forTag(item.tagNumber) }.getOrNull()
                 ?: return@mapNotNull null
-            val tid = tidByEpc[epc] ?: return@mapNotNull null
-            BulkRfidVerifyItem(item.tagNumber, epc, token, tid)
+            val tid = tidByCanonicalEpc[canonicalEpc] ?: return@mapNotNull null
+            BulkRfidVerifyItem(item.tagNumber, canonicalEpc, token, tid)
         }
         val bulk = if (proofItems.isEmpty()) null else api.verifyRfidBulk(BulkRfidVerifyRequest(proofItems))
         val verified = bulk?.verified.orEmpty()
@@ -121,7 +129,9 @@ class StockOperationsRepository(private val api: NavrangApi) {
             return LocationPreviewResult(locationName, emptyList(), emptyList(), rejected)
         }
 
-        val readsByEpc = completeReads.associateBy { it.epc }
+        val readsByCanonicalEpc = completeReads.mapNotNull { read ->
+            canonicalEpcOrNull(read.epc)?.let { it to read }
+        }.toMap()
         val scan = api.scanRfid(
             com.navrang.rfidscanner.network.RfidScanRequest(
                 epcs = completeReads.map { it.epc },
@@ -132,8 +142,8 @@ class StockOperationsRepository(private val api: NavrangApi) {
         val items = mutableListOf<StockItemDto>()
         val assignableReads = mutableListOf<RfidTagRead>()
         scan.present.forEach { item ->
-            val epc = item.rfidEpc?.let(::normalizeHex)
-            val read = epc?.let(readsByEpc::get)
+            val epc = item.rfidEpc?.let(::canonicalEpcOrNull)
+            val read = epc?.let(readsByCanonicalEpc::get)
             val storedTid = item.rfidTid?.let(::normalizeHex).orEmpty()
             val businessEligible = item.status !in setOf("sold", "melted") && item.invoiceId == null
             if (read != null && storedTid.isNotBlank() && storedTid == read.tid && businessEligible) {
@@ -193,4 +203,7 @@ class StockOperationsRepository(private val api: NavrangApi) {
             value.any { it != '0' }
 
     private fun normalizeHex(value: String): String = value.filterNot(Char::isWhitespace).uppercase()
+
+    private fun canonicalEpcOrNull(value: String): String? =
+        runCatching { EpcCodec.normalize(value) }.getOrNull()
 }

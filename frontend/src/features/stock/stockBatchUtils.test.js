@@ -78,3 +78,24 @@ test('builds a backend stock payload with batch, supplier and numeric values', (
   });
   expect(payload.idempotency_key).toBeUndefined();
 });
+
+test('rolls batch addons into charge fields exactly like single-item entry', () => {
+  const rowWithAddons = {
+    ...completeRow,
+    addons: [
+      { addon_type: 'Diamond', label: 'Diamond', quantity: 2, weight: 0.1, rate: 500, amount: 1000 },
+      { addon_type: 'Hallmark', label: 'Hallmark', quantity: 1, weight: 0, rate: 45, amount: 45 },
+      { addon_type: 'Kundan', label: 'Kundan work', quantity: 1, weight: 0, rate: 0, amount: 300 },
+    ],
+  };
+  const payload = buildStockPayload(
+    rowWithAddons,
+    { batch_id: 'NJ-260724-01', supplier_batch: '', po_number: '' },
+    { id: 'supplier-1', name: 'Rajkot Gold Works' },
+  );
+  expect(payload.diamond_charges).toBe(1000);
+  expect(payload.hallmark_charges).toBe(45);
+  expect(payload.other_charges).toBe(300);
+  expect(payload.other_charges_desc).toBe('Kundan work:300');
+  expect(payload.addons).toHaveLength(3);
+});

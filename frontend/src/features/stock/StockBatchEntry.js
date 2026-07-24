@@ -14,6 +14,7 @@ import {
   duplicateStockRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   saveCatalogEntry, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
+import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 
 const inputClass = 'mt-1 w-full rounded-xl border border-[#E7D9BE] bg-white px-3 py-2.5 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15 disabled:bg-[#F4EFE5] disabled:text-[#9A8674]';
 
@@ -39,8 +40,7 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const imagesRequired = !isAdmin;
-  const [batch] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
-  const [batchFields, setBatchFields] = useState(batch);
+  const [batchFields, setBatchFields] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
   const [rows, setRows] = useState(() => [makeBlankStockRow()]);
@@ -54,6 +54,19 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
   useEffect(() => {
     setItemNameSuggestions(loadCatalogSuggestions('item_name'));
     setCategorySuggestions(loadCatalogSuggestions('category'));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    get('/stock/batch/next')
+      .then((response) => {
+        const data = response.data || response;
+        if (active && data?.batch_id) {
+          setBatchFields((current) => ({ ...current, batch_id: data.batch_id }));
+        }
+      })
+      .catch(() => { /* keep the local fallback batch id */ });
+    return () => { active = false; };
   }, []);
 
   const supplier = useMemo(
@@ -76,6 +89,32 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
   function updateRow(index, key, value) {
     setRows((current) => current.map((row, rowIndex) => (
       rowIndex === index ? { ...row, [key]: value, create_error: '' } : row
+    )));
+  }
+
+  function addAddon(index, type) {
+    setRows((current) => current.map((row, rowIndex) => (
+      rowIndex === index ? { ...row, addons: [...(row.addons || []), makeAddon(type)], create_error: '' } : row
+    )));
+  }
+
+  function updateAddon(index, addonIndex, field, value) {
+    setRows((current) => current.map((row, rowIndex) => (
+      rowIndex === index
+        ? {
+            ...row,
+            addons: (row.addons || []).map((addon, j) => (j === addonIndex ? recalcAddon(addon, field, value) : addon)),
+            create_error: '',
+          }
+        : row
+    )));
+  }
+
+  function removeAddon(index, addonIndex) {
+    setRows((current) => current.map((row, rowIndex) => (
+      rowIndex === index
+        ? { ...row, addons: (row.addons || []).filter((_, j) => j !== addonIndex) }
+        : row
     )));
   }
 
@@ -317,13 +356,35 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
                     </div>
 
                     <div className="border-t border-[#EFE5D2] pt-5">
-                      <div className="mb-3 flex items-center gap-2"><h3 className="text-sm font-semibold">Extra charges (₹)</h3><span className="text-[10px] text-[#9A8674]">Leave 0 if not applicable</span></div>
-                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                        <Field label="Diamond charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.diamond_charges} onChange={(event) => updateRow(activeIndex, 'diamond_charges', event.target.value)} placeholder="0" /></Field>
-                        <Field label="Rhodium charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.rhodium_charges} onChange={(event) => updateRow(activeIndex, 'rhodium_charges', event.target.value)} placeholder="0" /></Field>
-                        <Field label="Hallmark charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.hallmark_charges} onChange={(event) => updateRow(activeIndex, 'hallmark_charges', event.target.value)} placeholder="0" /></Field>
-                        <Field label="Other charges"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.other_charges} onChange={(event) => updateRow(activeIndex, 'other_charges', event.target.value)} placeholder="0" /></Field>
-                        <Field label="Other charges description" hint="e.g. Enamel, Kundan, Stone setting"><input className={`${inputClass} xl:col-span-3`} value={activeRow.other_charges_desc} onChange={(event) => updateRow(activeIndex, 'other_charges_desc', event.target.value)} placeholder="Describe the extra charge" /></Field>
+                      <div className="mb-3 flex items-center gap-2"><h3 className="text-sm font-semibold">Extra charges (₹)</h3><span className="text-[10px] text-[#9A8674]">Add only what applies</span></div>
+                      <div className="space-y-2">
+                        {(activeRow.addons || []).map((addon, addonIndex) => {
+                          const meta = ADDON_TYPES.find((type) => type.type === addon.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
+                          return (
+                            <div key={addonIndex} className="flex flex-wrap items-center gap-2 rounded-lg bg-[#F5EEDC] p-2">
+                              <input value={addon.label ?? addon.addon_type} onChange={(event) => updateAddon(activeIndex, addonIndex, 'label', event.target.value)} className={`rounded border px-2 py-1 text-[11px] font-bold ${meta.color}`} style={{ width: `${Math.max(7, (addon.label ?? addon.addon_type).length + 1)}ch` }} title="Rename (prints on tag)" />
+                              {meta.hasQty && <input value={addon.quantity} onChange={(event) => updateAddon(activeIndex, addonIndex, 'quantity', event.target.value)} type="number" min="1" className="w-12 rounded border border-[#E7D9BE] px-1 py-1 text-center text-[11px]" placeholder="qty" />}
+                              {meta.hasWeight && <input value={addon.weight} onChange={(event) => updateAddon(activeIndex, addonIndex, 'weight', event.target.value)} type="number" step="0.001" className="w-16 rounded border border-[#E7D9BE] px-1 py-1 text-[11px]" placeholder="wt(g)" />}
+                              {(meta.hasWeight || meta.hasQty) && <input value={addon.rate} onChange={(event) => updateAddon(activeIndex, addonIndex, 'rate', event.target.value)} type="number" className="w-16 rounded border border-[#E7D9BE] px-1 py-1 text-[11px]" placeholder="rate" />}
+                              <span className="ml-auto text-[11px] text-[#9A8674]">₹</span>
+                              <input value={addon.amount} onChange={(event) => updateAddon(activeIndex, addonIndex, 'amount', parseFloat(event.target.value) || 0)} type="number" className="w-20 rounded border border-[#E7D9BE] px-1 py-1 text-[11px] font-semibold" />
+                              <button type="button" aria-label="Remove charge" onClick={() => removeAddon(activeIndex, addonIndex)} className="text-[#9B2C3D]"><Trash2 size={13} /></button>
+                            </div>
+                          );
+                        })}
+                        <div className="flex flex-wrap gap-1.5">
+                          {COMMON_ADDONS.map((name) => (
+                            <button key={name} type="button" onClick={() => addAddon(activeIndex, name)} className="min-h-[32px] rounded-md border border-[#E7D9BE] px-3 py-1.5 text-[11px] font-semibold text-[#5C4A3F] transition-all hover:border-[#B58A3A] hover:bg-[#FFF9EA] hover:text-[#7A5A24]">+ {name}</button>
+                          ))}
+                          <details className="inline-block">
+                            <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center rounded-md border border-dashed border-[#D6C08E] px-3 py-1.5 text-[11px] font-semibold text-[#9A8674] transition-all hover:border-[#B58A3A] hover:bg-[#FFF9EA] hover:text-[#7A5A24]">More charges ▾</summary>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {ADDON_TYPES.filter((type) => !COMMON_ADDONS.includes(type.type)).map((type) => (
+                                <button key={type.type} type="button" onClick={() => addAddon(activeIndex, type.type)} className="min-h-[32px] rounded-md border border-[#E7D9BE] px-3 py-1.5 text-[11px] font-semibold text-[#5C4A3F] transition-all hover:border-[#B58A3A] hover:bg-[#FFF9EA] hover:text-[#7A5A24]">+ {type.type}</button>
+                              ))}
+                            </div>
+                          </details>
+                        </div>
                       </div>
                     </div>
 

@@ -218,3 +218,14 @@ data class StockListResponse(
     @Json(name = "page_size") val pageSize: Int = items.size,
     @Json(name = "total_pages") val totalPages: Int = 1,
 )
+
+data class RecentBatchDto(
+    @Json(name = "batch_id") val batchId: String,
+    @Json(name = "item_count") val itemCount: Int = 0,
+    @Json(name = "gross_weight_grams") val grossWeightGrams: Double = 0.0,
+    @Json(name = "net_weight_grams") val netWeightGrams: Double = 0.0,
+    @Json(name = "supplier_names") val supplierNames: List<String> = emptyList(),
+    @Json(name = "tag_ready_count") val tagReadyCount: Int = 0,
+    @Json(name = "print_pending_count") val printPendingCount: Int = 0,
+    @Json(name = "last_entry_at") val lastEntryAt: String? = null,
+)
