@@ -387,8 +387,6 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
 
     if not is_admin:
         missing = []
-        if item.supplier_purity is None:
-            missing.append("supplier purity")
         if not any(_clean_required_text(url) for url in item.image_urls):
             missing.append("jewellery image")
         if not _clean_required_text(item.supplier_tag_image_url):
@@ -398,12 +396,8 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
                 status_code=422,
                 detail=f"Staff stock entry requires: {', '.join(missing)}",
             )
-        if "wastage_percent" not in item.model_fields_set:
-            raise HTTPException(
-                status_code=422,
-                detail="Staff stock entry requires: supplier wastage",
-            )
-        _validate_staff_supplier_terms(item_data)
+        if item.supplier_purity is not None:
+            _validate_staff_supplier_terms(item_data)
 
     supplier_id = _clean_required_text(item.supplier_id)
     if supplier_id:
@@ -1730,8 +1724,6 @@ async def update_stock_item(
     ):
         merged_for_validation = {**item, **update_fields}
         missing = []
-        if merged_for_validation.get("supplier_purity") is None:
-            missing.append("supplier purity")
         if not any(
             _clean_required_text(url)
             for url in (merged_for_validation.get("image_urls") or [])
@@ -1748,7 +1740,8 @@ async def update_stock_item(
     if current_user.get("role") != "admin" and {
         "supplier_purity", "purity", "touch"
     } & update_fields.keys():
-        _validate_staff_supplier_terms({**item, **update_fields})
+        if merged_for_validation.get("supplier_purity") is not None:
+            _validate_staff_supplier_terms({**item, **update_fields})
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]

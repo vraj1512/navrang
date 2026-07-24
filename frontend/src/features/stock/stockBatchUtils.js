@@ -183,7 +183,6 @@ export function validateStockRow(row, { imagesRequired }) {
   if (!row.item_name.trim()) return 'Enter the item name';
   if (!row.category.trim()) return 'Enter the category';
   if (!(Number(row.gross_weight_grams) > 0)) return 'Gross weight must be more than 0';
-  if (row.wastage_percent === '' || Number(row.wastage_percent) < 0) return 'Enter supplier wastage';
   if (imagesRequired && !row.image_urls?.length) return 'Add a jewellery photo';
   if (imagesRequired && !row.supplier_tag_image_url) return 'Add the supplier tag photo';
   const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
