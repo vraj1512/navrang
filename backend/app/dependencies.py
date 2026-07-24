@@ -362,6 +362,7 @@ require_cash_flow_access = require_module_access(MODULE_CASH_FLOW, [UserRole.ADM
 require_audit_logs_view = require_module_access(MODULE_AUDIT_LOGS_VIEW, [UserRole.ADMIN])
 require_inventory_read = require_module_access(MODULE_INVENTORY_READ, [UserRole.ADMIN])
 require_inventory_write = require_module_access(MODULE_INVENTORY_WRITE, [UserRole.ADMIN])
+require_stock_import = require_module_access(MODULE_STOCK_IMPORT, [UserRole.ADMIN])
 require_customer_finance_access = require_module_access(MODULE_CUSTOMER_FINANCE, [UserRole.ADMIN])
 require_approvals_access = require_module_access(MODULE_APPROVALS_MANAGE, [UserRole.ADMIN])
 
