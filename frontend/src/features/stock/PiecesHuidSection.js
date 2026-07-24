@@ -104,7 +104,7 @@ export default function PiecesHuidSection({
                     : <span className="rounded-full bg-[#9A8674]/15 px-2 py-0.5 text-[10px] font-medium text-[#9A8674]">Awaiting HUID</span>}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
                 <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">HUID code</span>
                   <input className={`${slotInput} text-center font-mono font-semibold uppercase tracking-[.18em]`} maxLength={6} placeholder="6-char" value={slot.huid || ''} onChange={(e) => setSlot(index, 'huid', e.target.value)} />
@@ -123,6 +123,10 @@ export default function PiecesHuidSection({
                     <option value="">—</option>
                     {CENTRES.map((centre) => <option key={centre} value={centre}>{centre}</option>)}
                   </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
+                  <input type="text" className={slotInput} placeholder="RING, TOPS..." value={slot.category || ''} onChange={(e) => setSlot(index, 'category', e.target.value)} />
                 </label>
               </div>
             </div>
