@@ -92,6 +92,24 @@ async def peek_next_tag_number_from_counter() -> int:
     return int((counter or {}).get("sequence_value", 0)) + 14000
 
 
+async def generate_next_batch_id() -> str:
+    """Allocate a short, human-friendly batch id: NJ-YYMMDD-NN.
+
+    Uses a per-day atomic MongoDB counter so two concurrent batch screens never
+    receive the same id. An abandoned batch simply skips a sequence number, the
+    same harmless gap behaviour as draft invoice numbers.
+    """
+    day = get_ist_now().strftime("%y%m%d")
+    counter = await database.db.counters.find_one_and_update(
+        {"_id": f"batch_NJ_{day}"},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
+    )
+    sequence = int(counter["sequence_value"])
+    return f"NJ-{day}-{sequence:02d}"
+
+
 def generate_tag_data(tag_number: int) -> dict:
     """Return identity fields for a stock item.
 
@@ -462,6 +480,16 @@ async def get_next_tag_number(
         id=tag_data["id"],
         message=f"Next available tag number: {tag_data['tag_number']}"
     )
+
+
+@router.get("/batch/next")
+async def get_next_batch_id(
+    current_user: dict = Depends(require_inventory_write),
+):
+    """Allocate the next short batch id (NJ-YYMMDD-NN) for a new stock batch."""
+    del current_user
+    batch_id = await generate_next_batch_id()
+    return {"batch_id": batch_id}
 
 
 # ============================================================================

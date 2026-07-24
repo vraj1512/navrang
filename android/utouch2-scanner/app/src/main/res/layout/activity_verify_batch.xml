@@ -53,6 +53,16 @@
             android:padding="20dp">
 
             <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01  LOAD PRINT BATCH" />
+            <Button android:id="@+id/pick_batch_button" style="@style/Button.Primary" android:layout_height="60dp" android:text="Pick a recent batch from ERP" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="4dp"
+                android:gravity="center"
+                android:text="or type the batch ID"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
             <EditText android:id="@+id/batch_id" style="@style/Input" android:hint="Batch ID from ERP" android:inputType="text" android:singleLine="true" />
             <Button android:id="@+id/load_button" style="@style/Button.Secondary" android:text="Load expected products" />
 

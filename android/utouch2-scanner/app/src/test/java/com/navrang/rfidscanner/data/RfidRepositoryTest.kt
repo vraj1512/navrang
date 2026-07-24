@@ -16,11 +16,11 @@ class RfidRepositoryTest {
     @After fun teardown() { server.shutdown() }
 
     @Test fun exactCleanScanUsesProofBeforePatch() = runTest {
-        val stock = """{"id":"14001","tag_number":14001,"item_name":"Test Ring","category":"Ring","purity":"22K","touch":"916","gross_weight_grams":2.0,"net_weight_grams":2.0,"making_code":"A","status":"in_stock","location":"showroom","rfid_epc":"0000000000000000000036B1","rfid_tid":"E28011"}"""
+        val stock = """{"id":"14001","tag_number":14001,"item_name":"Test Ring","category":"Ring","purity":"22K","touch":"916","gross_weight_grams":2.0,"net_weight_grams":2.0,"making_code":"A","status":"in_stock","location":"showroom","rfid_epc":"4E4A00014001","rfid_tid":"E28011"}"""
         server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("""{"present":[$stock],"missing":[],"unexpected":[],"invalid":[],"duplicate_epcs":[],"verification_tokens":{"14001":"abcdefghijklmnopqrstuvwxyz123456"}}"""))
         server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(stock))
         val repository = RfidRepository(ApiClient(server.url("api/").toString()).api)
-        val outcome = repository.verify(14001, "0000000000000000000036b1", "E28011")
+        val outcome = repository.verify(14001, "4e4a00014001", "E28011")
         assertTrue(outcome is VerifyOutcome.Verified)
         assertEquals("/api/stock/rfid/scan", server.takeRequest().path)
         assertEquals("/api/stock/14001/rfid", server.takeRequest().path)
@@ -28,7 +28,7 @@ class RfidRepositoryTest {
 
     @Test fun wrongEpcNeverCallsServer() = runTest {
         val repository = RfidRepository(ApiClient(server.url("api/").toString()).api)
-        val outcome = repository.verify(14001, "0000000000000000000036B2", "E28011")
+        val outcome = repository.verify(14001, "4E4A00014002", "E28011")
         assertTrue(outcome is VerifyOutcome.Rejected)
         assertEquals(0, server.requestCount)
     }

@@ -1,5 +1,6 @@
 package com.navrang.rfidscanner.scanner
 
+import com.navrang.rfidscanner.domain.EpcCodec
 import java.util.Locale
 
 /** Parsed SEUIC inventory identifier. The TID selector preserves the OEM's exact PC+EPC bytes. */
@@ -26,7 +27,6 @@ data class SeuicParsedEpc(
 /** Separates the SEUIC SDK's PC+EPC selector without imposing the ERP's 96-bit EPC contract. */
 object SeuicEpcParser {
     private const val PC_HEX_LENGTH = 4
-    private const val NAVRANG_EPC_HEX_LENGTH = 24
 
     @Throws(IllegalArgumentException::class)
     fun parsePcEpc(rawPcEpc: String): SeuicParsedEpc {
@@ -91,15 +91,9 @@ object SeuicEpcParser {
         return normalized
     }
 
-    /** Normalizes an ERP EPC and enforces Navrang's exact 96-bit EPC contract. */
+    /** Normalizes an ERP EPC to its canonical form, tolerant of reader zero-padding. */
     @Throws(IllegalArgumentException::class)
-    fun normalizeEpc(rawEpc: String): String {
-        val normalized = normalizeHex(rawEpc)
-        require(normalized.length == NAVRANG_EPC_HEX_LENGTH) {
-            "EPC must contain exactly 12 bytes (24 hexadecimal characters)"
-        }
-        return normalized
-    }
+    fun normalizeEpc(rawEpc: String): String = EpcCodec.normalize(rawEpc)
 
     private fun normalizeHex(raw: String): String {
         val normalized = raw.filterNot(Char::isWhitespace).uppercase(Locale.US)

@@ -1,3 +1,5 @@
+import { rollUpAddonCharges } from './posAddons';
+
 export const PURITY_PRESETS = [
   { supplierPurity: '92', purity: '22K', touch: '916', label: '92 → 916 (22K)' },
   { supplierPurity: '84', purity: '20K', touch: '833', label: '84 → 833 (20K)' },
@@ -6,8 +8,8 @@ export const PURITY_PRESETS = [
 ];
 
 export function makeBatchId() {
-  const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-  return `STK-${day}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const day = new Date().toISOString().slice(2, 10).replaceAll('-', '');
+  return `NJ-${day}-R${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
 }
 
 export function makeBlankStockRow(defaults = {}) {
@@ -40,6 +42,7 @@ export function makeBlankStockRow(defaults = {}) {
     hallmark_charges: '',
     other_charges: '',
     other_charges_desc: '',
+    addons: [],
     huid: '',
     has_bis_hallmark: false,
     size: '',
@@ -76,6 +79,7 @@ export function duplicateStockRow(row) {
     hallmark_charges: row.hallmark_charges,
     other_charges: row.other_charges,
     other_charges_desc: row.other_charges_desc,
+    addons: (row.addons || []).map((addon) => ({ ...addon })),
     status: row.status,
     location: row.location,
     shelf: row.shelf,
@@ -137,8 +141,19 @@ export function buildStockPayload(row, batch, supplier) {
     'wastage_percent', 'diamond_charges', 'rhodium_charges',
     'hallmark_charges', 'other_charges',
   ];
+  const addons = (row.addons || []).map((addon) => ({
+    addon_type: addon.addon_type,
+    label: addon.label || addon.addon_type,
+    quantity: parseInt(addon.quantity, 10) || 0,
+    weight: Number(addon.weight) || 0,
+    rate: Number(addon.rate) || 0,
+    amount: Number(addon.amount) || 0,
+  }));
+  const rollup = rollUpAddonCharges(addons);
   const payload = {
     ...row,
+    ...rollup,
+    addons,
     batch_id: batch.batch_id,
     supplier_id: supplier.id,
     supplier_name: supplier.name,

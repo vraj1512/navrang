@@ -36,6 +36,9 @@ interface NavrangApi {
         @Body request: StockCreateRequest,
     ): StockItemDto
     @GET("stock/idempotency/{key}") suspend fun stockByIdempotencyKey(@Path("key") key: String): StockItemDto
+    @GET("stock/batches/recent") suspend fun recentBatches(
+        @Query("limit") limit: Int = 20,
+    ): List<RecentBatchDto>
     @POST("stock/print-queue") suspend fun queuePrint(@Body request: PrintQueueRequest): PrintQueueResponse
     @POST("stock/rfid/scan") suspend fun scanRfid(@Body request: RfidScanRequest): RfidScanResponse
     @PATCH("stock/{tagNumber}/rfid") suspend fun verifyRfid(@Path("tagNumber") tagNumber: Long, @Body request: RfidVerifyRequest): StockItemDto

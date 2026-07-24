@@ -6,6 +6,16 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 24, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-24',
+    updates: [
+      { type: 'fix', title: 'UTouch gun now reads new stock tags correctly', desc: 'The handheld gun and the ERP now speak the exact same tag language, so Verify, Find and Batch verify all recognise every new jewellery tag. Earlier the gun could reject or wrongly match a freshly printed tag; that is fixed and covered by tests.', commit: 'pending' },
+      { type: 'feat', title: 'Pick a batch on the gun instead of typing it', desc: 'On the UTouch Verify Batch screen you can now tap Pick a recent batch and choose from the latest stock batches pulled straight from the ERP — no need to type the batch code by hand. Typing is still there as a backup.', commit: 'pending' },
+      { type: 'feat', title: 'Shorter, cleaner batch numbers', desc: 'New stock batches now get a short code like NJ-260724-01 instead of the long old code. The number is issued by the ERP so two people adding batches at once never clash.', commit: 'pending' },
+      { type: 'feat', title: 'Batch add now has the same charges as single add', desc: 'When adding many items in one batch you can now add Diamond, Kundan, Hallmark and other charges with the same chips used on the single-item and billing screens. Charges are saved with each piece and carry over to billing.', commit: 'pending' },
+    ],
+  },
   // ── Jul 23, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-23',
