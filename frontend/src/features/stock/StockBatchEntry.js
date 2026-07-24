@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { get, post } from '../../utils/api';
 import StockImageField from './StockImageField';
 import PiecesHuidSection from './PiecesHuidSection';
+import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
   duplicateStockRow, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
@@ -394,6 +395,14 @@ export default function StockBatchEntry() {
                         itemName={activeRow.item_name}
                         autoApplied={activeRow.piece_count_auto !== false}
                         onChange={(patch) => updatePieces(activeIndex, patch)}
+                      />
+                    </div>
+
+                    <div className="border-t border-[#EFE5D2] pt-5">
+                      <HallmarkStatusSection
+                        hallmarkState={activeRow.hallmark_state || 'not_hallmarked'}
+                        huids={activeRow.huids}
+                        onChange={(value) => updateRow(activeIndex, 'hallmark_state', value)}
                       />
                     </div>
 

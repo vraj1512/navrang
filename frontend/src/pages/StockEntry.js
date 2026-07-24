@@ -7,6 +7,7 @@ import AppLayout from '../components/AppLayout';
 import StockBatchEntry from '../features/stock/StockBatchEntry';
 import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
+import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
 import { supplierWastageFor, resizeHuids, cleanHuidsForPayload } from '../features/stock/stockBatchUtils';
 
@@ -29,7 +30,7 @@ const BLANK = {
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: 'Fixed', making_charge_rate: '', wastage_percent: '',
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
-  huid: '', huids: [], piece_count: 1, has_bis_hallmark: false, size: '',
+  huid: '', huids: [], piece_count: 1, hallmark_state: 'not_hallmarked', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
   image_urls: [], supplier_tag_image_url: '', addons: [],
@@ -423,6 +424,12 @@ function SingleStockEntry({ tagNumber }) {
             itemName={f.item_name}
             autoApplied={false}
             onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
+          />
+
+          <HallmarkStatusSection
+            hallmarkState={f.hallmark_state || 'not_hallmarked'}
+            huids={f.huids}
+            onChange={(value) => setF((current) => ({ ...current, hallmark_state: value }))}
           />
 
           <div className="text-xs font-semibold text-gray-400 pt-1">HALLMARK & LOCATION</div>

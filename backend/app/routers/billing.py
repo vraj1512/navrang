@@ -2066,6 +2066,8 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
                 code = str(piece.get("huid") or "").strip().upper()
                 if not code or not _HUID_CODE_RE.match(code):
                     continue
+                if piece.get("bis_july2026"):
+                    continue
                 if purity is None:
                     continue
                 existing = await database.db.huid_entries.find_one(
@@ -2307,6 +2309,24 @@ async def finalize_invoice(
         raise HTTPException(status_code=404, detail="Invoice not found")
     if _validate_invoice_for_finalization(existing, firm_id, idempotency_key):
         return sanitize_doc(existing)
+
+    # BIS July 2026 rule: items with a post-July-2026 HUID must NOT be sold via IE1.
+    # BIS now stores the image on their server; the piece cannot flow into HUID Manager.
+    if firm_id == "IE1":
+        barcodes = _invoice_stock_barcodes(existing.get("items", []))
+        for barcode in barcodes:
+            stock = await database.db.stock_items.find_one({"id": barcode, "deleted_at": None})
+            if not stock:
+                continue
+            if any(h.get("bis_july2026") for h in (stock.get("huids") or [])):
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Stock item tag #{stock.get('tag_number')} has a HUID issued after 1 July 2026. "
+                        "From that date BIS registers the item image on their portal. "
+                        "These items must be billed only via the NJ firm."
+                    ),
+                )
 
     client = database.get_mongo_client()
     if client is None:

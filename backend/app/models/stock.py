@@ -69,13 +69,16 @@ class StockHuid(BaseModel):
 
     A single tag can group several pieces (e.g. a pendant set = 3 pieces), so a
     stock item may carry several HUIDs. When such an item is sold on an IE1
-    invoice these entries are copied into the HUID Manager library.
+    invoice these entries are copied into the HUID Manager library —
+    UNLESS bis_july2026 is True, in which case the BIS portal holds the image
+    and the item must only be sold via the NJ firm.
     """
 
     huid: str = Field("", max_length=6, description="6-char BIS Hallmark Unique ID, uppercase alphanumeric")
     weight_grams: float = Field(0.0, ge=0, description="Piece weight recorded on the HUID certificate")
     issue_date: Optional[str] = Field(None, description="HUID issue date, YYYY-MM-DD")
     centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = Field(None, description="Hallmarking centre")
+    bis_july2026: bool = Field(False, description="True when issue_date >= 2026-07-01. BIS now stores the image, so this piece cannot flow to HUID Manager or be sold via IE1 firm.")
 
 
 class StockItemBase(BaseModel):
@@ -115,6 +118,15 @@ class StockItemBase(BaseModel):
     huid: Optional[str] = Field(None, max_length=100, description="One or more comma-separated Hallmark Unique IDs. Derived from huids[] when pieces carry per-piece HUIDs.")
     huids: List[StockHuid] = Field(default_factory=list, description="Per-piece HUID records (one per physical piece). Sold IE1 items copy these into the HUID Manager.")
     has_bis_hallmark: bool = Field(False, description="Whether BIS hallmarked")
+    hallmark_state: Literal["not_hallmarked", "stamped_no_huid", "huid_done"] = Field(
+        "not_hallmarked",
+        description=(
+            "not_hallmarked — no BIS stamp, needs to go to centre. "
+            "stamped_no_huid — physical BIS stamp exists but HUID not yet recorded. "
+            "huid_done — at least one HUID code is saved for this item. "
+            "Auto-set to huid_done when any huids[] entry has a code."
+        ),
+    )
 
     # Size (if applicable)
     size: Optional[str] = Field(None, description="Size e.g. '16', 'S', 'M', 'L'")
@@ -152,17 +164,21 @@ def normalize_stock_huids(huids: Optional[List["StockHuid"]]) -> List["StockHuid
 
     A blank huid string is allowed (piece not hallmarked yet); a non-blank one
     must be exactly 6 alphanumeric characters. Weight/date/centre are kept as-is.
+    bis_july2026 is auto-set True when issue_date >= 2026-07-01.
     """
     cleaned: List[StockHuid] = []
+    cutoff_date = "2026-07-01"
     for entry in (huids or []):
         code = (entry.huid or "").strip().upper()
         if code and not HUID_CODE_PATTERN.match(code):
             raise ValueError(f"HUID '{code}' must be exactly 6 letters or digits (A-Z, 0-9)")
+        bis_july = bool(entry.issue_date and entry.issue_date >= cutoff_date)
         cleaned.append(StockHuid(
             huid=code,
             weight_grams=entry.weight_grams,
             issue_date=(entry.issue_date or None),
             centre=entry.centre,
+            bis_july2026=bis_july,
         ))
     return cleaned
 
@@ -194,6 +210,8 @@ class StockItemCreate(StockItemBase):
         derived = derive_huid_string(self.huids, self.huid)
         if derived:
             self.huid = derived
+        if any(h.huid for h in self.huids):
+            self.hallmark_state = "huid_done"
         return self
 
 
@@ -309,6 +327,7 @@ class StockItemUpdate(BaseModel):
     huid: Optional[str] = None
     huids: Optional[List[StockHuid]] = None
     has_bis_hallmark: Optional[bool] = None
+    hallmark_state: Optional[Literal["not_hallmarked", "stamped_no_huid", "huid_done"]] = None
     size: Optional[str] = None
     image_urls: Optional[List[str]] = None
     thumbnail_url: Optional[str] = None
