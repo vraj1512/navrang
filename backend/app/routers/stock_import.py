@@ -1,16 +1,4 @@
-"""
-Stock Import Router — KARAT ERP
 
-Staging area for migrating existing shop stock out of the old Online Munim ERP,
-one piece at a time. Additive and isolated: it only reads/writes the new
-`munim_import_staging` collection and never touches invoices, advances, or any
-financial record. Actual stock creation still happens through POST /api/stock
-(the normal single-piece path) — this router only holds the pre-filled data and
-tracks which old pieces are done, so the shop's stock tally stays matched as the
-operator imports.
-
-Routes under /api/stock-import/ (admin / stock_import module).
-"""
 
 import logging
 from typing import List, Optional
@@ -32,7 +20,6 @@ STATUS_SKIPPED = "skipped"
 
 
 class SeedRow(BaseModel):
-    """One pre-filled piece produced by parse_munim_dump.py."""
     munim_ref: str = Field(..., min_length=1, max_length=64)
     munim_barcode: Optional[str] = None
     munim_supplier: Optional[str] = None
@@ -75,7 +62,6 @@ class SkipRequest(BaseModel):
 
 
 def _prefill(doc: dict) -> dict:
-    """Return only the fields the batch stock form needs to pre-fill a row."""
     keep = (
         "munim_ref", "munim_barcode", "munim_supplier", "item_name", "category",
         "subcategory", "metal", "purity", "touch", "supplier_purity",
@@ -93,11 +79,6 @@ async def seed_import_queue(
     body: SeedRequest,
     current_user: dict = Depends(require_stock_import),
 ):
-    """Load pre-filled pieces into the staging queue.
-
-    Idempotent by munim_ref: a piece already in the queue is left untouched
-    (so re-seeding never duplicates and never overwrites in-progress work).
-    """
     now = get_ist_now_isoformat()
     inserted, skipped = 0, 0
     for row in body.rows:
@@ -127,7 +108,6 @@ async def seed_import_queue(
 
 @router.get("/stats")
 async def import_stats(current_user: dict = Depends(require_stock_import)):
-    """Progress counts for the import bar."""
     del current_user
     coll = database.db.munim_import_staging
     pending = await coll.count_documents({"import_status": STATUS_PENDING})
@@ -148,7 +128,6 @@ async def import_queue(
     limit: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_stock_import),
 ):
-    """List staged pieces, newest-first, filtered by status and optional search."""
     del current_user
     if status not in (STATUS_PENDING, STATUS_IMPORTED, STATUS_SKIPPED, "all"):
         raise HTTPException(status_code=400, detail="Invalid status filter")
@@ -176,7 +155,6 @@ async def get_import_piece(
     munim_ref: str,
     current_user: dict = Depends(require_stock_import),
 ):
-    """Fetch one staged piece's pre-fill payload for the stock form."""
     del current_user
     doc = await database.db.munim_import_staging.find_one({"munim_ref": munim_ref})
     if not doc:
@@ -193,7 +171,6 @@ async def mark_imported(
     request: Request,
     current_user: dict = Depends(require_stock_import),
 ):
-    """Mark a piece done after it was saved into stock (drops it off the old list)."""
     doc = await database.db.munim_import_staging.find_one({"munim_ref": munim_ref})
     if not doc:
         raise HTTPException(status_code=404, detail="Piece not found in import queue")
@@ -228,7 +205,6 @@ async def skip_import_piece(
     request: Request,
     current_user: dict = Depends(require_stock_import),
 ):
-    """Mark a piece as skipped (kept in the queue, out of the pending list)."""
     doc = await database.db.munim_import_staging.find_one({"munim_ref": munim_ref})
     if not doc:
         raise HTTPException(status_code=404, detail="Piece not found in import queue")
@@ -259,7 +235,6 @@ async def reopen_import_piece(
     request: Request,
     current_user: dict = Depends(require_stock_import),
 ):
-    """Put a skipped/imported piece back to pending (undo)."""
     doc = await database.db.munim_import_staging.find_one({"munim_ref": munim_ref})
     if not doc:
         raise HTTPException(status_code=404, detail="Piece not found in import queue")
