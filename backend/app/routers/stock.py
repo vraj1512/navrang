@@ -287,8 +287,7 @@ def build_rfid_tspl(
         if i >= 4:
             break
         cx, cy = charge_positions[i]
-        short_label = sanitize_tspl_text(label, 8)
-        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"{short_label} Rs:{_rfid_fmt_charge(amount)}"')
+        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
     rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n' if encode_rfid else ""
