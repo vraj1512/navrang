@@ -49,6 +49,7 @@ export default function StockBatchEntry() {
   const [copyCount, setCopyCount] = useState(1);
   const [step, setStep] = useState('entry');
   const [saving, setSaving] = useState(false);
+  const [reviewAttempted, setReviewAttempted] = useState(false);
   const [itemNameSuggestions, setItemNameSuggestions] = useState([]);
   const [categorySuggestions, setCategorySuggestions] = useState([]);
 
@@ -190,6 +191,12 @@ export default function StockBatchEntry() {
     return true;
   }
 
+  function attemptReview() {
+    setReviewAttempted(true);
+    if (!supplier || rows.some((row) => validateStockRow(row, { imagesRequired }))) return;
+    setStep('review');
+  }
+
   async function createBatch() {
     if (!validateBatch()) return;
     setSaving(true);
@@ -238,6 +245,12 @@ export default function StockBatchEntry() {
   }
 
   const rowError = activeRow ? validateStockRow(activeRow, { imagesRequired }) : '';
+  const invalidRows = rows
+    .map((row, index) => ({ index, error: validateStockRow(row, { imagesRequired }) }))
+    .filter((entry) => entry.error);
+  const nextInvalid = invalidRows.find((entry) => entry.index !== activeIndex) || invalidRows[0];
+  const canReview = !!supplier && invalidRows.length === 0;
+  const showBatchAlert = reviewAttempted && !canReview;
 
   return (
     <AppLayout>
@@ -265,7 +278,7 @@ export default function StockBatchEntry() {
         <div className="mx-auto max-w-7xl px-3 py-4 md:px-6 md:py-6">
           <section className="mb-4 grid gap-3 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3">
             <Field label="Supplier" required>
-              <select value={supplierId} onChange={(event) => chooseSupplier(event.target.value)} className={inputClass}>
+              <select value={supplierId} onChange={(event) => chooseSupplier(event.target.value)} className={inputClass} aria-invalid={reviewAttempted && !supplierId}>
                 <option value="">Choose supplier</option>
                 {suppliers.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
               </select>
@@ -317,6 +330,22 @@ export default function StockBatchEntry() {
             </aside>
 
             <section className="min-w-0">
+              {showBatchAlert && (
+                <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-4 py-3.5 text-sm text-[#1F1612] sm:flex-row sm:items-center sm:justify-between" role="alert">
+                  <div className="flex items-start gap-2.5">
+                    <CircleAlert size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
+                    <p>
+                      <span className="font-semibold text-[#9B2C3D]">Batch needs attention. </span>
+                      {!supplier ? 'Choose a supplier first.' : `${invalidRows.length} item${invalidRows.length > 1 ? 's are' : ' is'} incomplete — select each draft and complete the marked fields.`}
+                    </p>
+                  </div>
+                  {nextInvalid && nextInvalid.index !== activeIndex && (
+                    <button type="button" onClick={() => { setActiveIndex(nextInvalid.index); setStep('entry'); }} className="shrink-0 text-left text-sm font-semibold text-[#5C0E1B] underline decoration-[#B58A3A] underline-offset-4 hover:text-[#76172A]">
+                      Open next draft
+                    </button>
+                  )}
+                </div>
+              )}
               {step === 'review' ? (
                 <BatchReview rows={rows} supplier={supplier} imagesRequired={imagesRequired} onBack={() => setStep('entry')} onSave={createBatch} saving={saving} />
               ) : activeRow ? (
@@ -342,8 +371,8 @@ export default function StockBatchEntry() {
                     <div>
                       <div className="mb-3 flex items-center gap-2"><Gem size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">What is this item?</h3></div>
                       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        <Field label="Item name" required><input list="batch-item-names" className={inputClass} value={activeRow.item_name} onChange={(event) => updateRow(activeIndex, 'item_name', event.target.value)} placeholder="Ladies Ring" /></Field>
-                        <Field label="Category" required><input list="batch-categories" className={inputClass} value={activeRow.category} onChange={(event) => updateRow(activeIndex, 'category', event.target.value)} placeholder="Ring" /></Field>
+                        <Field label="Item name" required><input list="batch-item-names" className={inputClass} value={activeRow.item_name} onChange={(event) => updateRow(activeIndex, 'item_name', event.target.value)} placeholder="Ladies Ring" aria-invalid={reviewAttempted && !activeRow.item_name.trim()} /></Field>
+                        <Field label="Category" required><input list="batch-categories" className={inputClass} value={activeRow.category} onChange={(event) => updateRow(activeIndex, 'category', event.target.value)} placeholder="Ring" aria-invalid={reviewAttempted && !activeRow.category.trim()} /></Field>
                         <Field label="Subcategory"><input className={inputClass} value={activeRow.subcategory} onChange={(event) => updateRow(activeIndex, 'subcategory', event.target.value)} placeholder="Ladies Ring" /></Field>
                         <Field label="Supplier purity" required hint="92 becomes 916; 84 becomes 833">
                           <select className={inputClass} value={activeRow.supplier_purity} onChange={(event) => choosePurity(activeIndex, event.target.value)}>
@@ -371,11 +400,11 @@ export default function StockBatchEntry() {
                     <div className="border-t border-[#EFE5D2] pt-5">
                       <div className="mb-3 flex items-center gap-2"><Weight size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">Weight and making</h3></div>
                       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                        <Field label="Gross weight" required><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.gross_weight_grams} onChange={(event) => updateRow(activeIndex, 'gross_weight_grams', event.target.value)} /></Field>
+                        <Field label="Gross weight" required><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.gross_weight_grams} onChange={(event) => updateRow(activeIndex, 'gross_weight_grams', event.target.value)} aria-invalid={reviewAttempted && !(Number(activeRow.gross_weight_grams) > 0)} /></Field>
                         <Field label="Less weight"><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.less_weight_grams} onChange={(event) => updateRow(activeIndex, 'less_weight_grams', event.target.value)} /></Field>
                         <Field label="Packaging weight"><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.packaging_weight_grams} onChange={(event) => updateRow(activeIndex, 'packaging_weight_grams', event.target.value)} /></Field>
                         <div className="rounded-xl bg-[#5C0E1B] p-3 text-[#FFF7E8]"><div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Net weight</div><div className="mt-2 font-mono text-xl font-semibold">{computeNetWeight(activeRow).toFixed(3)}g</div></div>
-                        <Field label="Making code" required><input className={inputClass} value={activeRow.making_code} onChange={(event) => updateRow(activeIndex, 'making_code', event.target.value)} placeholder="AJ9.5" /></Field>
+                        <Field label="Making code" required><input className={inputClass} value={activeRow.making_code} onChange={(event) => updateRow(activeIndex, 'making_code', event.target.value)} placeholder="AJ9.5" aria-invalid={reviewAttempted && !activeRow.making_code.trim()} /></Field>
                         <Field label="Making charge"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.making_charges} onChange={(event) => updateRow(activeIndex, 'making_charges', event.target.value)} /></Field>
                         <div className="col-span-2 rounded-xl border border-dashed border-[#D6C08E] bg-[#FFF9EA] p-3 text-xs leading-5 text-[#6E5428]">Tray or box name is added later with the UTouch gun. Example: scan 23 rings together, enter <b>Display Tray 1</b>, then all 23 items show that location.</div>
                       </div>
@@ -423,8 +452,10 @@ export default function StockBatchEntry() {
                     </div>
 
                     <div className="flex flex-col gap-2 border-t border-[#EFE5D2] pt-5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className={`text-xs ${rowError ? 'text-[#9B2C3D]' : 'text-emerald-700'}`}>{rowError || 'This item is ready'}</div>
-                      <button type="button" onClick={() => { if (validateBatch()) setStep('review'); }} className="flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A] active:scale-[.99]">
+                      <div className={`text-xs ${reviewAttempted && rowError ? 'text-[#9B2C3D]' : !rowError ? 'text-emerald-700' : 'text-[#9A8674]'}`}>
+                        {reviewAttempted && rowError ? rowError : !rowError ? 'This item is ready' : 'Fill in required fields'}
+                      </div>
+                      <button type="button" onClick={attemptReview} className="flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A] active:scale-[.99]">
                         Review {rows.length} items <ChevronRight size={17} />
                       </button>
                     </div>
