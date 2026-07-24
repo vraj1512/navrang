@@ -1,9 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft, Check, ChevronRight, CircleAlert, Copy, Gem, Image as ImageIcon,
-  Loader2, PackagePlus, Plus, Printer, RotateCcw, Trash2, Weight,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, Gem, Loader2, Minus, Plus, Printer, RotateCcw, ShieldCheck, Tag, X } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
 import { useAuth } from '../../contexts/AuthContext';
@@ -18,509 +15,592 @@ import {
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 
-const inputClass = 'mt-1 w-full rounded-xl border border-[#E7D9BE] bg-white px-3 py-2.5 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15 disabled:bg-[#F4EFE5] disabled:text-[#9A8674]';
+// ── shared field class mirrors OpenDesign .field token ──────────────────────
+const F = 'w-full rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15 aria-invalid:border-[#9B2C3D] aria-invalid:ring-2 aria-invalid:ring-[#9B2C3D]/15 disabled:cursor-not-allowed disabled:bg-[#FBF8F1] disabled:opacity-80';
+const Fh = F + ' h-11';
+const selectF = Fh + ' appearance-none bg-[image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%239A8674\' stroke-width=\'2.4\'%3E%3Cpolyline points=\'6 9 12 15 18 9\'/%3E%3C/svg%3E")] bg-no-repeat bg-[right_0.8rem_center] pr-9';
 
-function Field({ label, required, hint, children }) {
+const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d));
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function Lbl({ children, required }) {
   return (
-    <label className="block text-xs font-semibold text-[#5C4A3F]">
-      {label} {required && <span className="text-[#9B2C3D]">*</span>}
+    <span className="text-[.72rem] font-semibold uppercase tracking-[.06em] text-[#9A8674]">
+      {children}{required && <span className="ml-0.5 text-[#9B2C3D]">*</span>}
+    </span>
+  );
+}
+function Field({ label, required, hint, children, className }) {
+  return (
+    <label className={'flex flex-col gap-1.5 ' + (className || '')}>
+      <Lbl required={required}>{label}</Lbl>
       {children}
-      {hint && <span className="mt-1 block text-[10px] font-normal text-[#9A8674]">{hint}</span>}
+      {hint && <span className="text-[.72rem] text-[#9A8674] leading-snug">{hint}</span>}
     </label>
   );
 }
+function SectionHead({ n, title, sub, badge }) {
+  return (
+    <div className="flex items-start gap-3">
+      {n != null && <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#5C0E1B]/8 font-mono text-[.72rem] font-semibold text-[#5C0E1B]">{n}</span>}
+      <div className="flex-1">
+        <div className="flex items-center flex-wrap gap-2">
+          <h3 className="text-[1.05rem] font-semibold text-[#1F1612] leading-none">{title}</h3>
+          {badge}
+        </div>
+        {sub && <p className="mt-1 text-[.8rem] text-[#9A8674] leading-snug">{sub}</p>}
+      </div>
+    </div>
+  );
+}
 
-function statusTone(status) {
-  if (status === 'created') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-  if (status === 'failed') return 'border-red-200 bg-red-50 text-red-800';
-  if (status === 'saving') return 'border-blue-200 bg-blue-50 text-blue-800';
+function statusTone(s) {
+  if (s === 'created') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+  if (s === 'failed') return 'border-red-200 bg-red-50 text-red-800';
+  if (s === 'saving') return 'border-blue-200 bg-blue-50 text-blue-800';
   return 'border-[#E7D9BE] bg-white text-[#5C4A3F]';
 }
 
+// ── Item sidebar card ──────────────────────────────────────────────────────
+function ItemCard({ row, index, active, onClick }) {
+  const net = computeNetWeight(row);
+  const isCreated = row.create_status === 'created';
+  const isFailed = row.create_status === 'failed';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group relative w-full rounded-2xl border p-3.5 text-left transition-all ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
+    >
+      {active && <span className="absolute left-0 top-3.5 h-8 w-1 rounded-r-full bg-[#5C0E1B]" />}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="font-mono text-[.72rem] font-semibold text-[#9A8674]">{index + 1}.</span>
+          <span className="truncate text-[.98rem] font-semibold text-[#1F1612]">{row.item_name || 'New item'}</span>
+        </div>
+        {isCreated
+          ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check size={13} strokeWidth={2.6} /></span>
+          : isFailed
+            ? <span className="h-2 w-2 shrink-0 rounded-full bg-[#9B2C3D] mt-1" />
+            : <span className="shrink-0 rounded-full bg-[#B58A3A]/12 px-1.5 py-0.5 text-[.6rem] font-semibold uppercase tracking-wide text-[#B58A3A]">Draft</span>}
+      </div>
+      <div className="mt-1.5 flex items-center gap-1.5 text-[.76rem] text-[#9A8674]">
+        <span className="truncate">{row.category || 'No category'}</span>
+        <span className="text-[#E7D9BE]">·</span>
+        <span className="font-mono text-[#1F1612]/80">{fmt(row.gross_weight_grams || 0, 2)}g</span>
+      </div>
+      <div className="mt-2 flex items-center gap-2 text-[.68rem] text-[#9A8674]">
+        <span className="rounded-md bg-[#5C0E1B]/6 px-1.5 py-0.5 font-mono text-[#5C0E1B]">{row.purity}</span>
+        <span className="font-mono">net {fmt(net, 2)}g</span>
+        <span className="ml-auto inline-flex items-center gap-1 font-mono text-[#B58A3A]">
+          <ShieldCheck size={11} strokeWidth={2} />{row.piece_count || 1}
+        </span>
+      </div>
+      {row.create_error ? <p className="mt-1.5 text-[10px] text-[#9B2C3D] truncate">{row.create_error}</p> : null}
+    </button>
+  );
+}
+
+// ── Extra charges (addon rows) ──────────────────────────────────────────────
+function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
+  const [more, setMore] = useState(false);
+  const addons = row.addons || [];
+  const total = addons.reduce((sum, a) => sum + (parseFloat(a.amount) || 0), 0);
+  return (
+    <section>
+      <SectionHead n="4" title="Extra charges" sub="Diamonds, stones, hallmark & special labour." />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {COMMON_ADDONS.map((name) => (
+          <button key={name} type="button" onClick={() => onAddAddon(name)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7D9BE] bg-[#FFFDF8] px-3 py-2 text-[.8rem] font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-95">
+            <Plus size={13} strokeWidth={2.4} />{name}
+          </button>
+        ))}
+        <div className="relative">
+          <button type="button" onClick={() => setMore((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7D9BE] bg-[#FFFDF8] px-3 py-2 text-[.8rem] font-semibold text-[#1F1612]/70 transition hover:border-[#B58A3A] active:scale-95">
+            More <ChevronRight size={13} strokeWidth={2.4} className={more ? 'rotate-90' : ''} />
+          </button>
+          {more && (
+            <div className="absolute z-20 mt-1.5 w-44 overflow-hidden rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_60px_-28px_rgba(74,10,21,.35)]">
+              {ADDON_TYPES.filter((t) => !COMMON_ADDONS.includes(t.type)).map((t) => (
+                <button key={t.type} type="button" onClick={() => { onAddAddon(t.type); setMore(false); }}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-[#1F1612] transition hover:bg-[#B58A3A]/10">
+                  <Plus size={13} strokeWidth={2.2} className="text-[#B58A3A]" />{t.type}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {total > 0 && <span className="ml-auto font-mono text-sm font-semibold text-[#5C0E1B]">₹{total.toLocaleString('en-IN')}</span>}
+      </div>
+      {addons.length > 0 && (
+        <div className="mt-3 flex flex-col gap-2">
+          {addons.map((addon, i) => {
+            const meta = ADDON_TYPES.find((t) => t.type === addon.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
+            return (
+              <div key={i} className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8]/70 p-2.5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#B58A3A]/12 text-[#B58A3A]"><Gem size={16} /></span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-[.62rem] uppercase tracking-wide text-[#9A8674]">Charge</span>
+                  <input className={Fh + ' font-medium'} value={addon.label ?? addon.addon_type} onChange={(e) => onUpdateAddon(i, 'label', e.target.value)} />
+                </div>
+                {meta.hasQty && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Qty</span><input type="number" min="1" className={F + ' h-10 w-14 px-2 font-mono'} value={addon.quantity} onChange={(e) => onUpdateAddon(i, 'quantity', e.target.value)} /></div>}
+                {meta.hasWeight && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Wt(g)</span><input type="number" step="0.001" className={F + ' h-10 w-16 px-2 font-mono'} value={addon.weight} onChange={(e) => onUpdateAddon(i, 'weight', e.target.value)} /></div>}
+                {(meta.hasQty || meta.hasWeight) && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Rate</span><input type="number" className={F + ' h-10 w-20 px-2 font-mono'} value={addon.rate} onChange={(e) => onUpdateAddon(i, 'rate', e.target.value)} /></div>}
+                <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Amount ₹</span><input type="number" className={F + ' h-10 w-24 px-2 font-mono font-semibold'} value={addon.amount} onChange={(e) => onUpdateAddon(i, 'amount', parseFloat(e.target.value) || 0)} /></div>
+                <button type="button" aria-label="Remove" onClick={() => onRemoveAddon(i)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={16} strokeWidth={2.2} /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── Item editor (right panel) ──────────────────────────────────────────────
+function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onSupplierChange, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, itemNameSuggestions, categorySuggestions }) {
+  const net = computeNetWeight(row);
+  const missing = [];
+  if (!row.item_name?.trim()) missing.push('item name');
+  if (!row.category?.trim()) missing.push('category');
+  if (!(Number(row.gross_weight_grams) > 0)) missing.push('gross weight');
+  if (!row.making_code?.trim()) missing.push('making code');
+  const nameInvalid = reviewAttempted && !row.item_name?.trim();
+  const catInvalid = reviewAttempted && !row.category?.trim();
+  const grossInvalid = reviewAttempted && !(Number(row.gross_weight_grams) > 0);
+
+  return (
+    <article className="overflow-hidden rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFE5D2] bg-[#FFFDF8] px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#5C0E1B] font-mono text-sm font-semibold text-white">{(row.item_name || 'I')[0].toUpperCase()}</span>
+          <div>
+            <p className="text-[1.05rem] font-semibold leading-none text-[#1F1612]">{row.item_name || 'New item'}</p>
+            <p className="mt-1 text-[.72rem] text-[#9A8674]">Item {index + 1} of {rowCount} · one tag per piece</p>
+          </div>
+        </div>
+        {row.create_status === 'created' && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[.7rem] font-semibold text-emerald-700"><Check size={12} strokeWidth={3} />Saved</span>}
+      </div>
+
+      <div className="space-y-6 p-5">
+        {row.create_error && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">{row.create_error}</div>}
+
+        {/* 1 · What is this item */}
+        <section>
+          <SectionHead n="1" title="What is this item?" />
+          <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+            <Field label="Item name" required className="col-span-2 sm:col-span-1">
+              <input list="batch-item-names" className={Fh} aria-invalid={nameInvalid || undefined} placeholder="Ladies Ring" value={row.item_name} onChange={(e) => onUpdateRow('item_name', e.target.value)} />
+            </Field>
+            <Field label="Category" required>
+              <input list="batch-categories" className={Fh} aria-invalid={catInvalid || undefined} placeholder="Ring" value={row.category} onChange={(e) => onUpdateRow('category', e.target.value)} />
+            </Field>
+            <Field label="Subcategory">
+              <input className={Fh} value={row.subcategory} onChange={(e) => onUpdateRow('subcategory', e.target.value)} placeholder="Ladies Ring" />
+            </Field>
+            <Field label="Supplier purity" required hint="92 → 916 · 84 → 833 · 75 → 750">
+              <select className={selectF} value={row.supplier_purity} onChange={(e) => onPurityChange(e.target.value)}>
+                {PURITY_PRESETS.map((p) => <option key={p.supplierPurity} value={p.supplierPurity}>{p.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Wastage %" required hint={supplier ? 'From this supplier' : 'Choose supplier first'}>
+              <div className="relative">
+                <input type="number" min="0" step="0.1" className={Fh + ' pr-7'} value={row.wastage_percent} onChange={(e) => onUpdateRow('wastage_percent', e.target.value)} placeholder="4" />
+                <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
+              </div>
+            </Field>
+            <Field label="Size">
+              <input className={Fh} value={row.size} onChange={(e) => onUpdateRow('size', e.target.value)} placeholder="12 / S / M / L" />
+            </Field>
+          </div>
+        </section>
+
+        {/* 2 · Pieces & HUID */}
+        <PiecesHuidSection
+          pieceCount={row.piece_count}
+          huids={row.huids}
+          category={row.category}
+          itemName={row.item_name}
+          autoApplied={row.piece_count_auto !== false}
+          onChange={onUpdatePieces}
+        />
+
+        {/* 2b · Hallmark status */}
+        <HallmarkStatusSection
+          hallmarkState={row.hallmark_state || 'stamped_no_huid'}
+          huids={row.huids}
+          onChange={(v) => onUpdateRow('hallmark_state', v)}
+        />
+
+        {/* 3 · Weight & making */}
+        <section>
+          <SectionHead n="3" title="Weight & making" />
+          <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+            <Field label="Gross (g)" required>
+              <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} aria-invalid={grossInvalid || undefined} placeholder="0.000" value={row.gross_weight_grams} onChange={(e) => onUpdateRow('gross_weight_grams', e.target.value)} />
+            </Field>
+            <Field label="Less (g)">
+              <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="0.000" value={row.less_weight_grams} onChange={(e) => onUpdateRow('less_weight_grams', e.target.value)} />
+            </Field>
+            <Field label="Packaging (g)">
+              <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="0.000" value={row.packaging_weight_grams} onChange={(e) => onUpdateRow('packaging_weight_grams', e.target.value)} />
+            </Field>
+            <div className="flex flex-col justify-between rounded-xl bg-[#5C0E1B] p-3 text-white shadow-[0_1px_2px_rgba(31,22,18,.04),0_8px_24px_-12px_rgba(31,22,18,.14)]">
+              <span className="text-[.62rem] font-semibold uppercase tracking-widest text-[#D8BB7B]">Net weight</span>
+              <span className="font-mono text-2xl font-semibold leading-none">{fmt(net)}<span className="ml-1 text-xs font-normal text-white/60">g</span></span>
+            </div>
+          </div>
+          <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-md">
+            <Field label="Making code" required>
+              <input className={Fh + ' font-mono'} placeholder="AJ9.5" value={row.making_code} onChange={(e) => onUpdateRow('making_code', e.target.value)} />
+            </Field>
+            <Field label="Making charge">
+              <div className="flex h-11 items-center gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3">
+                <span className="font-mono text-[#9A8674]">₹</span>
+                <input type="number" min="0" step="0.01" className="w-full bg-transparent text-sm font-mono outline-none" placeholder="0" value={row.making_charges} onChange={(e) => onUpdateRow('making_charges', e.target.value)} />
+              </div>
+            </Field>
+          </div>
+        </section>
+
+        {/* 4 · Extra charges */}
+        <ExtraCharges row={row} onAddAddon={onAddAddon} onUpdateAddon={onUpdateAddon} onRemoveAddon={onRemoveAddon} />
+
+        {/* 5 · Photos */}
+        <section>
+          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Required for staff.' : 'Optional for admin.'} />
+          <div className="mt-3 grid gap-5 md:grid-cols-2">
+            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={row.image_urls} onChange={(v) => onUpdateRow('image_urls', v)} />
+            <StockImageField label="Supplier tag photo" required={imagesRequired} value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
+          </div>
+        </section>
+
+        {/* Footer */}
+        <div className="flex flex-col gap-3 border-t border-[#EFE5D2] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className={'flex items-center gap-1.5 text-[.8rem] ' + (missing.length ? 'text-[#9B2C3D]' : 'text-emerald-700')} aria-live="polite">
+            {missing.length
+              ? <><AlertTriangle size={14} strokeWidth={2.2} />Add {missing.join(' & ')} to continue</>
+              : <><Check size={14} strokeWidth={2.2} />This item is ready to review</>}
+          </p>
+          <button type="button" onClick={onAttemptReview}
+            className={'inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold transition active:scale-[.99] ' + (canReview ? 'bg-[#5C0E1B] text-white shadow-[0_1px_2px_rgba(31,22,18,.04),0_8px_24px_-12px_rgba(31,22,18,.14)] hover:bg-[#76172A]' : 'bg-[#5C0E1B]/25 text-white/80 hover:bg-[#5C0E1B]/35')}>
+            Review {rowCount} item{rowCount !== 1 ? 's' : ''} <ChevronRight size={17} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// ── Main export ────────────────────────────────────────────────────────────
 export default function StockBatchEntry() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const imagesRequired = !isAdmin;
-  const [batchFields, setBatchFields] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
+
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
+  const [batchFields, setBatchFields] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
   const [rows, setRows] = useState(() => [makeBlankStockRow()]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [copyCount, setCopyCount] = useState(1);
-  const [step, setStep] = useState('entry');
-  const [saving, setSaving] = useState(false);
   const [reviewAttempted, setReviewAttempted] = useState(false);
-  const [itemNameSuggestions, setItemNameSuggestions] = useState([]);
-  const [categorySuggestions, setCategorySuggestions] = useState([]);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [itemNameSuggestions] = useState(() => loadCatalogSuggestions('item_name'));
+  const [categorySuggestions] = useState(() => loadCatalogSuggestions('category'));
+
+  const supplier = useMemo(() => suppliers.find((s) => String(s.id) === String(supplierId)), [suppliers, supplierId]);
+  const activeRow = rows[activeIndex] || rows[0];
+  const totalGross = rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0);
+  const totalNet = rows.reduce((sum, r) => sum + computeNetWeight(r), 0);
+  const invalidRows = rows.map((r, i) => ({ i, err: validateStockRow(r, { imagesRequired }) })).filter((x) => x.err);
+  const allValid = !!supplierId && invalidRows.length === 0;
 
   useEffect(() => {
-    setItemNameSuggestions(loadCatalogSuggestions('item_name'));
-    setCategorySuggestions(loadCatalogSuggestions('category'));
+    get('/suppliers?page=1&page_size=100')
+      .then((res) => {
+        const data = res.data || res;
+        setSuppliers(data.items || (Array.isArray(data) ? data : []));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     let active = true;
     get('/stock/batch/next')
-      .then((response) => {
-        const data = response.data || response;
-        if (active && data?.batch_id) {
-          setBatchFields((current) => ({ ...current, batch_id: data.batch_id }));
-        }
+      .then((res) => {
+        const data = res.data || res;
+        if (active && data?.batch_id) setBatchFields((p) => ({ ...p, batch_id: data.batch_id }));
       })
-      .catch(() => { /* keep the local fallback batch id */ });
+      .catch(() => {});
     return () => { active = false; };
   }, []);
 
-  const supplier = useMemo(
-    () => suppliers.find((entry) => String(entry.id) === String(supplierId)),
-    [suppliers, supplierId],
-  );
-  const activeRow = rows[activeIndex] || rows[0];
-  const totalGross = rows.reduce((sum, row) => sum + (Number(row.gross_weight_grams) || 0), 0);
-  const totalNet = rows.reduce((sum, row) => sum + computeNetWeight(row), 0);
-
-  useEffect(() => {
-    get('/suppliers?page=1&page_size=100')
-      .then((response) => {
-        const data = response.data || response;
-        setSuppliers(data.items || data.suppliers || (Array.isArray(data) ? data : []));
-      })
-      .catch(() => toast.error('Could not load suppliers'));
-  }, []);
-
-  function updateRow(index, key, value) {
-    setRows((current) => current.map((row, rowIndex) => {
-      if (rowIndex !== index) return row;
-      const next = { ...row, [key]: value, create_error: '' };
-      if ((key === 'category' || key === 'item_name') && row.piece_count_auto !== false) {
+  const updateRow = useCallback((key, value) => {
+    setRows((prev) => prev.map((r, i) => {
+      if (i !== activeIndex) return r;
+      const next = { ...r, [key]: value };
+      if ((key === 'item_name' || key === 'category') && r.piece_count_auto !== false) {
         const inferred = inferPieceCount(
           key === 'category' ? value : next.category,
           key === 'item_name' ? value : next.item_name,
         );
-        if (inferred !== (Number(row.piece_count) || 1)) {
+        if (inferred !== (Number(r.piece_count) || 1)) {
           next.piece_count = inferred;
-          next.huids = resizeHuids(row.huids, inferred);
+          next.huids = resizeHuids(r.huids, inferred);
         }
       }
       return next;
     }));
-  }
+    if (key === 'item_name' && value) saveCatalogEntry('item_name', value);
+    if (key === 'category' && value) saveCatalogEntry('category', value);
+  }, [activeIndex]);
 
-  function updatePieces(index, patch) {
-    setRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index ? { ...row, ...patch, create_error: '' } : row
-    )));
-  }
+  const updatePieces = useCallback((patch) => {
+    setRows((prev) => prev.map((r, i) => i === activeIndex ? { ...r, ...patch } : r));
+  }, [activeIndex]);
 
-  function addAddon(index, type) {
-    setRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index ? { ...row, addons: [...(row.addons || []), makeAddon(type)], create_error: '' } : row
-    )));
-  }
+  const changePurity = useCallback((sp) => {
+    setRows((prev) => prev.map((r, i) => i === activeIndex ? applyPurityPreset(r, sp, supplier) : r));
+  }, [activeIndex, supplier]);
 
-  function updateAddon(index, addonIndex, field, value) {
-    setRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index
-        ? {
-            ...row,
-            addons: (row.addons || []).map((addon, j) => (j === addonIndex ? recalcAddon(addon, field, value) : addon)),
-            create_error: '',
-          }
-        : row
-    )));
-  }
-
-  function removeAddon(index, addonIndex) {
-    setRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index
-        ? { ...row, addons: (row.addons || []).filter((_, j) => j !== addonIndex) }
-        : row
-    )));
-  }
-
-  function chooseSupplier(id) {
-    const nextSupplier = suppliers.find((entry) => String(entry.id) === String(id));
+  const changeSupplier = useCallback((id) => {
+    const s = suppliers.find((x) => String(x.id) === String(id));
     setSupplierId(id);
-    setRows((current) => current.map((row) => ({
-      ...row,
-      wastage_percent: supplierWastageFor(nextSupplier, row.supplier_purity),
+    setRows((prev) => prev.map((r) => ({
+      ...r,
+      wastage_percent: supplierWastageFor(s, r.supplier_purity) || r.wastage_percent,
     })));
-  }
+  }, [suppliers]);
 
-  function choosePurity(index, value) {
-    setRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index ? applyPurityPreset(row, value, supplier) : row
-    )));
-  }
+  const addAddon = useCallback((type) => {
+    setRows((prev) => prev.map((r, i) => i === activeIndex ? { ...r, addons: [...(r.addons || []), makeAddon(type)] } : r));
+  }, [activeIndex]);
 
-  function addBlank() {
-    const next = makeBlankStockRow({
-      wastage_percent: supplierWastageFor(supplier, '92'),
-    });
-    setRows((current) => [...current, next]);
+  const updateAddon = useCallback((idx, field, value) => {
+    setRows((prev) => prev.map((r, i) => {
+      if (i !== activeIndex) return r;
+      const addons = r.addons.map((a, ai) => ai === idx ? recalcAddon({ ...a, [field]: value }) : a);
+      return { ...r, addons };
+    }));
+  }, [activeIndex]);
+
+  const removeAddon = useCallback((idx) => {
+    setRows((prev) => prev.map((r, i) => i === activeIndex ? { ...r, addons: r.addons.filter((_, ai) => ai !== idx) } : r));
+  }, [activeIndex]);
+
+  const addItem = useCallback(() => {
+    const newRow = makeBlankStockRow({ wastage_percent: supplierWastageFor(supplier, '92') });
+    setRows((prev) => [...prev, newRow]);
     setActiveIndex(rows.length);
-    setStep('entry');
-  }
+  }, [rows.length, supplier]);
 
-  function addCopies() {
-    const amount = Math.max(1, Math.min(25, Number(copyCount) || 1));
-    const copies = Array.from({ length: amount }, () => duplicateStockRow(activeRow));
-    setRows((current) => [...current, ...copies]);
-    setActiveIndex(rows.length);
-    toast.success(`${amount} ${amount === 1 ? 'copy' : 'copies'} added. Enter each weight and photo.`);
-  }
-
-  function removeRow(index) {
-    if (rows.length === 1 || rows[index].create_status === 'created') return;
-    setRows((current) => current.filter((_, rowIndex) => rowIndex !== index));
-    setActiveIndex((current) => Math.max(0, Math.min(current, rows.length - 2)));
-  }
-
-  function validateBatch() {
-    if (!supplier) {
-      toast.error('Choose the supplier first');
-      return false;
-    }
-    const invalidIndex = rows.findIndex((row) => validateStockRow(row, { imagesRequired }));
-    if (invalidIndex !== -1) {
-      setActiveIndex(invalidIndex);
-      setStep('entry');
-      toast.error(`Item ${invalidIndex + 1}: ${validateStockRow(rows[invalidIndex], { imagesRequired })}`);
-      return false;
-    }
-    return true;
-  }
-
-  function attemptReview() {
+  const attemptReview = useCallback(() => {
     setReviewAttempted(true);
-    if (!supplier || rows.some((row) => validateStockRow(row, { imagesRequired }))) return;
-    setStep('review');
-  }
+    if (allValid) setReviewOpen(true);
+  }, [allValid]);
 
-  async function createBatch() {
-    if (!validateBatch()) return;
+  const save = useCallback(async () => {
+    if (!allValid) { toast.error('Fix required fields before saving'); return; }
     setSaving(true);
     let failed = 0;
-    let lastCreatedTag = null;
-
-    for (let index = 0; index < rows.length; index += 1) {
-      const row = rows[index];
+    let lastTag = null;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
       if (row.create_status === 'created') continue;
-      setRows((current) => current.map((item, rowIndex) => (
-        rowIndex === index ? { ...item, create_status: 'saving', create_error: '' } : item
-      )));
+      setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'saving', create_error: '' } : r));
       try {
-        const response = await post('/stock', buildStockPayload(row, batchFields, supplier), {
+        const res = await post('/stock', buildStockPayload(row, batchFields, supplier), {
           headers: { 'Idempotency-Key': row.idempotency_key },
         });
-        const created = response.data || response;
-        lastCreatedTag = created.tag_number;
-        setRows((current) => current.map((item, rowIndex) => (
-          rowIndex === index
-            ? { ...item, create_status: 'created', created_tag_number: created.tag_number, create_error: '' }
-            : item
-        )));
-      } catch (error) {
-        failed += 1;
-        const message = error?.response?.data?.detail || error?.sanitizedMessage || 'Could not save this item';
-        setRows((current) => current.map((item, rowIndex) => (
-          rowIndex === index ? { ...item, create_status: 'failed', create_error: message } : item
-        )));
+        const created = res.data || res;
+        lastTag = created.tag_number;
+        setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'created', created_tag_number: created.tag_number, create_error: '' } : r));
+        saveCatalogEntry('item_name', row.item_name);
+        saveCatalogEntry('category', row.category);
+      } catch (err) {
+        failed++;
+        setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'failed', create_error: err?.response?.data?.detail || 'Save failed' } : r));
       }
     }
-
     setSaving(false);
     if (failed) {
-      toast.error(`${failed} item${failed === 1 ? '' : 's'} could not be saved. Saved items are safe; retry only the red rows.`);
-      return;
+      toast.error(`${failed} item${failed !== 1 ? 's' : ''} failed — red rows show the error`);
+    } else {
+      toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved`);
+      setReviewOpen(false);
+      setTimeout(() => navigate(lastTag ? `/stock/${lastTag}/edit` : '/stock'), 1200);
     }
-    rows.forEach((row) => {
-      if (row.item_name) saveCatalogEntry('item_name', row.item_name);
-      if (row.category) saveCatalogEntry('category', row.category);
-    });
-    toast.success(`${rows.length} items saved in one batch`);
-    navigate(`/stock/batches/${encodeURIComponent(batchFields.batch_id)}`, {
-      state: { fallbackTag: lastCreatedTag },
-    });
-  }
-
-  const rowError = activeRow ? validateStockRow(activeRow, { imagesRequired }) : '';
-  const invalidRows = rows
-    .map((row, index) => ({ index, error: validateStockRow(row, { imagesRequired }) }))
-    .filter((entry) => entry.error);
-  const nextInvalid = invalidRows.find((entry) => entry.index !== activeIndex) || invalidRows[0];
-  const canReview = !!supplier && invalidRows.length === 0;
-  const showBatchAlert = reviewAttempted && !canReview;
+  }, [allValid, rows, batchFields, supplier, navigate]);
 
   return (
     <AppLayout>
-      <main className="min-h-screen bg-[#FBF8F1] pb-28 text-[#1F1612] md:pb-10">
-        <header className="border-b border-[#E7D9BE] bg-[#5C0E1B] text-[#FFF7E8]">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <button type="button" onClick={() => navigate('/stock')} className="rounded-xl p-2 transition hover:bg-white/10" aria-label="Back to stock">
+      <div className="min-h-screen bg-[#FBF8F1]">
+        {/* Maroon header */}
+        <header className="sticky top-0 z-30 border-b border-[#E7D9BE] bg-[#5C0E1B] text-white">
+          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3.5 md:px-6">
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={() => navigate('/stock')} className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-white/10" aria-label="Back">
                 <ArrowLeft size={20} />
               </button>
-              <div className="min-w-0">
+              <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Add stock</p>
-                <h1 className="truncate text-xl font-semibold tracking-tight">Add one item or a whole batch together</h1>
+                <h1 className="text-xl font-semibold leading-none">Add one item or a full batch</h1>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden rounded-xl border border-white/15 px-3 py-2 text-right md:block">
-                <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Batch</div>
-                <div className="font-mono text-xs">{batchFields.batch_id}</div>
-              </div>
+            <div className="hidden rounded-xl border border-white/15 px-3 py-2 text-right md:block">
+              <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Batch</div>
+              <div className="font-mono text-xs">{batchFields.batch_id}</div>
             </div>
           </div>
         </header>
 
-        <div className="mx-auto max-w-7xl px-3 py-4 md:px-6 md:py-6">
-          <section className="mb-4 grid gap-3 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3">
+        <div className="mx-auto max-w-[1600px] px-4 py-5 md:px-6 md:py-6">
+          {/* Batch fields */}
+          <section className="mb-5 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid md:grid-cols-3 md:gap-4">
             <Field label="Supplier" required>
-              <select value={supplierId} onChange={(event) => chooseSupplier(event.target.value)} className={inputClass} aria-invalid={reviewAttempted && !supplierId}>
+              <select
+                className={selectF}
+                value={supplierId}
+                onChange={(e) => changeSupplier(e.target.value)}
+                aria-invalid={reviewAttempted && !supplierId}
+              >
                 <option value="">Choose supplier</option>
-                {suppliers.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </Field>
             <Field label="Supplier batch / bill number">
-              <input value={batchFields.supplier_batch} onChange={(event) => setBatchFields((current) => ({ ...current, supplier_batch: event.target.value }))} className={inputClass} placeholder="Example: JUL-21-RINGS" />
+              <input className={Fh} placeholder="JUL-24-RINGS" value={batchFields.supplier_batch} onChange={(e) => setBatchFields((p) => ({ ...p, supplier_batch: e.target.value }))} />
             </Field>
-            <Field label="Purchase order number">
-              <input value={batchFields.po_number} onChange={(event) => setBatchFields((current) => ({ ...current, po_number: event.target.value }))} className={inputClass} placeholder="Optional" />
+            <Field label="Purchase order">
+              <input className={Fh} placeholder="Optional" value={batchFields.po_number} onChange={(e) => setBatchFields((p) => ({ ...p, po_number: e.target.value }))} />
             </Field>
           </section>
 
-          <div className="mb-4 grid grid-cols-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white">
+          {/* Summary strip */}
+          <div className="mb-5 grid grid-cols-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white">
             <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Items</div><div className="font-mono text-xl font-semibold">{rows.length}</div></div>
-            <div className="border-x border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{totalGross.toFixed(3)}g</div></div>
-            <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Net</div><div className="font-mono text-xl font-semibold">{totalNet.toFixed(3)}g</div></div>
+            <div className="border-x border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{fmt(totalGross, 3)}g</div></div>
+            <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Net</div><div className="font-mono text-xl font-semibold text-[#5C0E1B]">{fmt(totalNet, 3)}g</div></div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-            <aside className="rounded-2xl border border-[#E7D9BE] bg-[#F5EEDC] p-3 lg:sticky lg:top-4 lg:self-start">
+          {/* Validation banner */}
+          {reviewAttempted && !allValid && (
+            <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
+                <p><span className="font-semibold text-[#9B2C3D]">Batch needs attention. </span>
+                  {!supplierId ? 'Choose a supplier.' : `${invalidRows.length} item${invalidRows.length !== 1 ? 's are' : ' is'} incomplete.`}
+                </p>
+              </div>
+              {invalidRows.length > 0 && invalidRows[0].i !== activeIndex && (
+                <button type="button" onClick={() => setActiveIndex(invalidRows[0].i)} className="shrink-0 text-sm font-semibold text-[#5C0E1B] underline decoration-[#B58A3A] underline-offset-4">Open next draft</button>
+              )}
+            </div>
+          )}
+
+          {/* Two-column layout */}
+          <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
+            {/* Item list sidebar */}
+            <aside className="lg:sticky lg:top-[72px] lg:self-start">
               <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-semibold">Items in this batch</h2>
-                  <p className="text-[11px] text-[#7A685C]">One tag will be made for each row</p>
-                </div>
-                <button type="button" onClick={addBlank} className="rounded-xl bg-[#5C0E1B] p-2 text-white transition hover:bg-[#76172A] active:scale-[.98]" aria-label="Add another item"><Plus size={17} /></button>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9A8674]">Items in batch</span>
+                <span className="font-mono text-[.72rem] text-[#9A8674]">{rows.length}</span>
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 lg:max-h-[62vh] lg:flex-col lg:overflow-y-auto">
-                {rows.map((row, index) => (
-                  <button
-                    key={row.client_id}
-                    type="button"
-                    onClick={() => { setActiveIndex(index); setStep('entry'); }}
-                    className={`min-w-[13rem] rounded-xl border p-3 text-left transition lg:min-w-0 ${activeIndex === index ? 'border-[#B58A3A] bg-white shadow-sm' : statusTone(row.create_status)}`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-semibold">{index + 1}. {row.item_name || 'New item'}</span>
-                      {row.create_status === 'created' ? <Check size={15} className="text-emerald-700" /> : row.create_status === 'failed' ? <CircleAlert size={15} className="text-red-700" /> : null}
-                    </div>
-                    <div className="mt-1 font-mono text-[10px] opacity-70">
-                      {row.created_tag_number ? `Tag #${row.created_tag_number}` : `${row.category || 'Category'} · ${Number(row.gross_weight_grams || 0).toFixed(3)}g`}
-                    </div>
-                  </button>
+              <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:max-h-[62vh] lg:overflow-y-auto">
+                {rows.map((r, i) => (
+                  <ItemCard key={r.client_id} row={r} index={i} active={activeIndex === i} onClick={() => setActiveIndex(i)} />
                 ))}
+                <button type="button" onClick={addItem}
+                  className="min-w-[12rem] rounded-2xl border-2 border-dashed border-[#B58A3A]/50 bg-white px-4 py-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-[.99] lg:min-w-0 lg:py-3.5">
+                  <Plus size={15} className="mr-1.5 inline-block" />Add another item
+                </button>
               </div>
-              <button type="button" onClick={addBlank} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#B58A3A] bg-white px-3 py-2.5 text-xs font-semibold text-[#7A5A24] hover:bg-[#FFF9EA]">
-                <Plus size={15} /> Add a different item
-              </button>
             </aside>
 
-            <section className="min-w-0">
-              {showBatchAlert && (
-                <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-4 py-3.5 text-sm text-[#1F1612] sm:flex-row sm:items-center sm:justify-between" role="alert">
-                  <div className="flex items-start gap-2.5">
-                    <CircleAlert size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
-                    <p>
-                      <span className="font-semibold text-[#9B2C3D]">Batch needs attention. </span>
-                      {!supplier ? 'Choose a supplier first.' : `${invalidRows.length} item${invalidRows.length > 1 ? 's are' : ' is'} incomplete — select each draft and complete the marked fields.`}
-                    </p>
-                  </div>
-                  {nextInvalid && nextInvalid.index !== activeIndex && (
-                    <button type="button" onClick={() => { setActiveIndex(nextInvalid.index); setStep('entry'); }} className="shrink-0 text-left text-sm font-semibold text-[#5C0E1B] underline decoration-[#B58A3A] underline-offset-4 hover:text-[#76172A]">
-                      Open next draft
-                    </button>
-                  )}
-                </div>
-              )}
-              {step === 'review' ? (
-                <BatchReview rows={rows} supplier={supplier} imagesRequired={imagesRequired} onBack={() => setStep('entry')} onSave={createBatch} saving={saving} />
-              ) : activeRow ? (
-                <article className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white shadow-[0_18px_40px_rgba(73,43,18,.07)]">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFE5D2] bg-[#FFFDF8] px-4 py-3 md:px-5">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#9C7530]">Item {activeIndex + 1} of {rows.length}</p>
-                      <h2 className="text-lg font-semibold">{activeRow.item_name || 'Enter jewellery details'}</h2>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <select value={copyCount} onChange={(event) => setCopyCount(event.target.value)} className="rounded-lg border border-[#E7D9BE] bg-white px-2 py-2 text-xs" aria-label="Number of copies">
-                        {[1, 2, 5, 10, 20, 25].map((count) => <option key={count} value={count}>{count} {count === 1 ? 'copy' : 'copies'}</option>)}
-                      </select>
-                      <button type="button" onClick={addCopies} disabled={activeRow.create_status === 'created'} className="flex items-center gap-1.5 rounded-lg border border-[#B58A3A] px-3 py-2 text-xs font-semibold text-[#7A5A24] hover:bg-[#F7EEDB] disabled:opacity-40">
-                        <Copy size={14} /> Copy details
-                      </button>
-                      <button type="button" onClick={() => removeRow(activeIndex)} disabled={rows.length === 1 || activeRow.create_status === 'created'} className="rounded-lg p-2 text-[#9B2C3D] hover:bg-red-50 disabled:opacity-30" aria-label="Remove item"><Trash2 size={16} /></button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-6 p-4 md:p-5">
-                    {activeRow.create_error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{activeRow.create_error}</div>}
-                    <div>
-                      <div className="mb-3 flex items-center gap-2"><Gem size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">What is this item?</h3></div>
-                      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        <Field label="Item name" required><input list="batch-item-names" className={inputClass} value={activeRow.item_name} onChange={(event) => updateRow(activeIndex, 'item_name', event.target.value)} placeholder="Ladies Ring" aria-invalid={reviewAttempted && !activeRow.item_name.trim()} /></Field>
-                        <Field label="Category" required><input list="batch-categories" className={inputClass} value={activeRow.category} onChange={(event) => updateRow(activeIndex, 'category', event.target.value)} placeholder="Ring" aria-invalid={reviewAttempted && !activeRow.category.trim()} /></Field>
-                        <Field label="Subcategory"><input className={inputClass} value={activeRow.subcategory} onChange={(event) => updateRow(activeIndex, 'subcategory', event.target.value)} placeholder="Ladies Ring" /></Field>
-                        <Field label="Supplier purity" required hint="92 becomes 916; 84 becomes 833">
-                          <select className={inputClass} value={activeRow.supplier_purity} onChange={(event) => choosePurity(activeIndex, event.target.value)}>
-                            {PURITY_PRESETS.map((option) => <option key={option.supplierPurity} value={option.supplierPurity}>{option.label}</option>)}
-                          </select>
-                        </Field>
-                        <Field label="Wastage received from supplier" required hint={supplier ? 'Filled from this supplier; you can correct it.' : 'Choose supplier to fill automatically.'}>
-                          <div className="relative"><input type="number" min="0" step="0.1" className={`${inputClass} pr-8`} value={activeRow.wastage_percent} onChange={(event) => updateRow(activeIndex, 'wastage_percent', event.target.value)} placeholder="4" /><span className="absolute bottom-2.5 right-3 text-sm text-[#9A8674]">%</span></div>
-                        </Field>
-                        <Field label="Size"><input className={inputClass} value={activeRow.size} onChange={(event) => updateRow(activeIndex, 'size', event.target.value)} placeholder="12 / S / M / L" /></Field>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-[#EFE5D2] pt-5">
-                      <PiecesHuidSection
-                        pieceCount={activeRow.piece_count}
-                        huids={activeRow.huids}
-                        category={activeRow.category}
-                        itemName={activeRow.item_name}
-                        autoApplied={activeRow.piece_count_auto !== false}
-                        onChange={(patch) => updatePieces(activeIndex, patch)}
-                      />
-                    </div>
-
-                    <div className="border-t border-[#EFE5D2] pt-5">
-                      <HallmarkStatusSection
-                        hallmarkState={activeRow.hallmark_state || 'not_hallmarked'}
-                        huids={activeRow.huids}
-                        onChange={(value) => updateRow(activeIndex, 'hallmark_state', value)}
-                      />
-                    </div>
-
-                    <div className="border-t border-[#EFE5D2] pt-5">
-                      <div className="mb-3 flex items-center gap-2"><Weight size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">Weight and making</h3></div>
-                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                        <Field label="Gross weight" required><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.gross_weight_grams} onChange={(event) => updateRow(activeIndex, 'gross_weight_grams', event.target.value)} aria-invalid={reviewAttempted && !(Number(activeRow.gross_weight_grams) > 0)} /></Field>
-                        <Field label="Less weight"><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.less_weight_grams} onChange={(event) => updateRow(activeIndex, 'less_weight_grams', event.target.value)} /></Field>
-                        <Field label="Packaging weight"><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.packaging_weight_grams} onChange={(event) => updateRow(activeIndex, 'packaging_weight_grams', event.target.value)} /></Field>
-                        <div className="rounded-xl bg-[#5C0E1B] p-3 text-[#FFF7E8]"><div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Net weight</div><div className="mt-2 font-mono text-xl font-semibold">{computeNetWeight(activeRow).toFixed(3)}g</div></div>
-                        <Field label="Making code" required><input className={inputClass} value={activeRow.making_code} onChange={(event) => updateRow(activeIndex, 'making_code', event.target.value)} placeholder="AJ9.5" aria-invalid={reviewAttempted && !activeRow.making_code.trim()} /></Field>
-                        <Field label="Making charge"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.making_charges} onChange={(event) => updateRow(activeIndex, 'making_charges', event.target.value)} /></Field>
-                        <div className="col-span-2 rounded-xl border border-dashed border-[#D6C08E] bg-[#FFF9EA] p-3 text-xs leading-5 text-[#6E5428]">Tray or box name is added later with the UTouch gun. Example: scan 23 rings together, enter <b>Display Tray 1</b>, then all 23 items show that location.</div>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-[#EFE5D2] pt-5">
-                      <div className="mb-3 flex items-center gap-2"><h3 className="text-sm font-semibold">Extra charges (₹)</h3><span className="text-[10px] text-[#9A8674]">Add only what applies</span></div>
-                      <div className="space-y-2">
-                        {(activeRow.addons || []).map((addon, addonIndex) => {
-                          const meta = ADDON_TYPES.find((type) => type.type === addon.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
-                          return (
-                            <div key={addonIndex} className="flex flex-wrap items-center gap-2 rounded-lg bg-[#F5EEDC] p-2">
-                              <input value={addon.label ?? addon.addon_type} onChange={(event) => updateAddon(activeIndex, addonIndex, 'label', event.target.value)} className={`rounded border px-2 py-1 text-[11px] font-bold ${meta.color}`} style={{ width: `${Math.max(7, (addon.label ?? addon.addon_type).length + 1)}ch` }} title="Rename (prints on tag)" />
-                              {meta.hasQty && <input value={addon.quantity} onChange={(event) => updateAddon(activeIndex, addonIndex, 'quantity', event.target.value)} type="number" min="1" className="w-12 rounded border border-[#E7D9BE] px-1 py-1 text-center text-[11px]" placeholder="qty" />}
-                              {meta.hasWeight && <input value={addon.weight} onChange={(event) => updateAddon(activeIndex, addonIndex, 'weight', event.target.value)} type="number" step="0.001" className="w-16 rounded border border-[#E7D9BE] px-1 py-1 text-[11px]" placeholder="wt(g)" />}
-                              {(meta.hasWeight || meta.hasQty) && <input value={addon.rate} onChange={(event) => updateAddon(activeIndex, addonIndex, 'rate', event.target.value)} type="number" className="w-16 rounded border border-[#E7D9BE] px-1 py-1 text-[11px]" placeholder="rate" />}
-                              <span className="ml-auto text-[11px] text-[#9A8674]">₹</span>
-                              <input value={addon.amount} onChange={(event) => updateAddon(activeIndex, addonIndex, 'amount', parseFloat(event.target.value) || 0)} type="number" className="w-20 rounded border border-[#E7D9BE] px-1 py-1 text-[11px] font-semibold" />
-                              <button type="button" aria-label="Remove charge" onClick={() => removeAddon(activeIndex, addonIndex)} className="text-[#9B2C3D]"><Trash2 size={13} /></button>
-                            </div>
-                          );
-                        })}
-                        <div className="flex flex-wrap gap-1.5">
-                          {COMMON_ADDONS.map((name) => (
-                            <button key={name} type="button" onClick={() => addAddon(activeIndex, name)} className="min-h-[32px] rounded-md border border-[#E7D9BE] px-3 py-1.5 text-[11px] font-semibold text-[#5C4A3F] transition-all hover:border-[#B58A3A] hover:bg-[#FFF9EA] hover:text-[#7A5A24]">+ {name}</button>
-                          ))}
-                          <details className="inline-block">
-                            <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center rounded-md border border-dashed border-[#D6C08E] px-3 py-1.5 text-[11px] font-semibold text-[#9A8674] transition-all hover:border-[#B58A3A] hover:bg-[#FFF9EA] hover:text-[#7A5A24]">More charges ▾</summary>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {ADDON_TYPES.filter((type) => !COMMON_ADDONS.includes(type.type)).map((type) => (
-                                <button key={type.type} type="button" onClick={() => addAddon(activeIndex, type.type)} className="min-h-[32px] rounded-md border border-[#E7D9BE] px-3 py-1.5 text-[11px] font-semibold text-[#5C4A3F] transition-all hover:border-[#B58A3A] hover:bg-[#FFF9EA] hover:text-[#7A5A24]">+ {type.type}</button>
-                              ))}
-                            </div>
-                          </details>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-[#EFE5D2] pt-5">
-                      <div className="mb-3 flex items-center gap-2"><ImageIcon size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">Photos {isAdmin ? <span className="font-normal text-[#9A8674]">(optional for admin)</span> : null}</h3></div>
-                      <div className="grid gap-5 md:grid-cols-2">
-                        <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={activeRow.image_urls} onChange={(value) => updateRow(activeIndex, 'image_urls', value)} />
-                        <StockImageField label="Supplier tag photo" required={imagesRequired} value={activeRow.supplier_tag_image_url} onChange={(value) => updateRow(activeIndex, 'supplier_tag_image_url', value)} />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2 border-t border-[#EFE5D2] pt-5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className={`text-xs ${reviewAttempted && rowError ? 'text-[#9B2C3D]' : !rowError ? 'text-emerald-700' : 'text-[#9A8674]'}`}>
-                        {reviewAttempted && rowError ? rowError : !rowError ? 'This item is ready' : 'Fill in required fields'}
-                      </div>
-                      <button type="button" onClick={attemptReview} className="flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A] active:scale-[.99]">
-                        Review {rows.length} items <ChevronRight size={17} />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ) : null}
-            </section>
+            {/* Active item editor */}
+            {activeRow && (
+              <ItemEditor
+                row={activeRow}
+                index={activeIndex}
+                rowCount={rows.length}
+                supplier={supplier}
+                supplierId={supplierId}
+                suppliers={suppliers}
+                onSupplierChange={changeSupplier}
+                onPurityChange={changePurity}
+                onUpdateRow={updateRow}
+                onUpdatePieces={updatePieces}
+                onAddAddon={addAddon}
+                onUpdateAddon={updateAddon}
+                onRemoveAddon={removeAddon}
+                onAttemptReview={attemptReview}
+                reviewAttempted={reviewAttempted}
+                canReview={allValid}
+                imagesRequired={imagesRequired}
+                itemNameSuggestions={itemNameSuggestions}
+                categorySuggestions={categorySuggestions}
+              />
+            )}
           </div>
         </div>
-      </main>
-      <datalist id="batch-item-names">
-        {itemNameSuggestions.map((n) => <option key={n} value={n} />)}
-      </datalist>
-      <datalist id="batch-categories">
-        {categorySuggestions.map((c) => <option key={c} value={c} />)}
-      </datalist>
-    </AppLayout>
-  );
-}
-
-function BatchReview({ rows, supplier, imagesRequired, onBack, onSave, saving }) {
-  const totalGross = rows.reduce((sum, row) => sum + Number(row.gross_weight_grams || 0), 0);
-  return (
-    <article className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white shadow-[0_18px_40px_rgba(73,43,18,.07)]">
-      <div className="border-b border-[#E7D9BE] bg-[#5C0E1B] p-5 text-white">
-        <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Check before saving</p>
-        <h2 className="mt-1 text-xl font-semibold">{rows.length} items from {supplier?.name}</h2>
-        <p className="mt-1 text-xs text-[#E6D7BE]">The ERP will safely create one tag number at a time. Printing starts only when you press Bulk print on the next screen.</p>
       </div>
-      <div className="divide-y divide-[#EFE5D2]">
-        {rows.map((row, index) => {
-          const error = validateStockRow(row, { imagesRequired });
-          return (
-            <div key={row.client_id} className="grid gap-2 p-4 md:grid-cols-[3rem_1fr_auto] md:items-center">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F5EEDC] font-mono text-sm font-semibold text-[#7A5A24]">{index + 1}</div>
+
+      {/* Review overlay */}
+      {reviewOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => setReviewOpen(false)}>
+          <div className="w-full max-w-2xl overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
               <div>
-                <div className="font-semibold">{row.item_name} <span className="font-normal text-[#9A8674]">· {row.category}</span></div>
-                <div className="mt-1 text-xs text-[#7A685C]">{row.supplier_purity} purity → {row.touch} · wastage {row.wastage_percent}% · gross {Number(row.gross_weight_grams).toFixed(3)}g · net {computeNetWeight(row).toFixed(3)}g</div>
+                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Before saving</p>
+                <h2 className="text-xl font-semibold">{rows.length} item{rows.length !== 1 ? 's' : ''} from {supplier?.name}</h2>
               </div>
-              <div className={`text-xs font-semibold ${error ? 'text-red-700' : row.create_status === 'created' ? 'text-emerald-700' : 'text-[#7A5A24]'}`}>
-                {error || (row.create_status === 'created' ? `Saved as #${row.created_tag_number}` : 'Ready')}
+              <button type="button" onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><X size={18} /></button>
+            </div>
+            <div className="max-h-[55vh] divide-y divide-[#EFE5D2] overflow-y-auto">
+              {rows.map((r, i) => {
+                const net = computeNetWeight(r);
+                return (
+                  <div key={r.client_id} className="grid items-center gap-2 px-5 py-3.5 md:grid-cols-[2.5rem_1fr_auto]">
+                    <span className="hidden h-9 w-9 place-items-center rounded-lg bg-[#F5EEDC] font-mono text-sm font-semibold text-[#7A5A24] md:grid">{i + 1}</span>
+                    <div>
+                      <p className="font-semibold text-[#1F1612]">{r.item_name} <span className="font-normal text-[#9A8674]">· {r.category}</span></p>
+                      <p className="text-[.78rem] text-[#7A685C]">{r.purity} · wastage {r.wastage_percent}% · gross {fmt(r.gross_weight_grams, 3)}g · net {fmt(net, 3)}g</p>
+                    </div>
+                    <span className={`text-xs font-semibold ${r.create_status === 'created' ? 'text-emerald-700' : r.create_error ? 'text-[#9B2C3D]' : 'text-[#7A5A24]'}`}>
+                      {r.create_status === 'created' ? `Tag #${r.created_tag_number}` : r.create_error || 'Ready'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-col gap-3 border-t border-[#E7D9BE] bg-[#FFFDF8] p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-xs text-[#9A8674]">Batch total</div>
+                <div className="font-mono text-lg font-semibold">{fmt(totalGross, 3)}g gross</div>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setReviewOpen(false)} disabled={saving} className="flex items-center gap-2 rounded-xl border border-[#E7D9BE] px-4 py-3 text-sm font-semibold hover:bg-[#F5EEDC] disabled:opacity-50">
+                  <RotateCcw size={15} />Edit
+                </button>
+                <button type="button" onClick={save} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
+                  {saving ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
+                  {saving ? 'Saving…' : `Save all ${rows.length} items`}
+                </button>
               </div>
             </div>
-          );
-        })}
-      </div>
-      <div className="flex flex-col gap-3 border-t border-[#E7D9BE] bg-[#FFFDF8] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div><div className="text-xs text-[#9A8674]">Batch total</div><div className="font-mono text-lg font-semibold">{totalGross.toFixed(3)}g gross</div></div>
-        <div className="flex gap-2">
-          <button type="button" onClick={onBack} disabled={saving} className="flex items-center gap-2 rounded-xl border border-[#E7D9BE] px-4 py-3 text-sm font-semibold hover:bg-[#F5EEDC] disabled:opacity-50"><RotateCcw size={16} /> Edit</button>
-          <button type="button" onClick={onSave} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
-            {saving ? <Loader2 size={17} className="animate-spin" /> : <PackagePlus size={17} />} {saving ? 'Saving safely…' : 'Save all items'}
-          </button>
+            <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-5 py-3 text-xs text-[#6E5428]">
+              <Printer size={14} className="mt-0.5 shrink-0" />After saving, an RFID tag is queued for each item. Nothing prints from this screen.
+            </div>
+          </div>
         </div>
-      </div>
-      <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-4 py-3 text-xs text-[#6E5428]"><Printer size={15} className="mt-0.5 shrink-0" /> After saving, review the tag numbers and press Bulk print. Nothing prints from this button.</div>
-    </article>
+      )}
+
+      <datalist id="batch-item-names">{itemNameSuggestions.map((v) => <option key={v} value={v} />)}</datalist>
+      <datalist id="batch-categories">{categorySuggestions.map((v) => <option key={v} value={v} />)}</datalist>
+    </AppLayout>
   );
 }
