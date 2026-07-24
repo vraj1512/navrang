@@ -544,6 +544,10 @@ async def create_database_indexes():
         ):
             critical_index_failures.append("idx_stock_items_tally_eligibility")
 
+        # Online Munim stock import staging (additive; never financial).
+        await safe_create_index(db.munim_import_staging, "munim_ref", unique=True, name="idx_munim_import_ref")
+        await safe_create_index(db.munim_import_staging, [("import_status", 1), ("munim_ref", 1)], name="idx_munim_import_status")
+
         # RFID label print queue. The compound index supports atomic oldest-job claims.
         await safe_create_index(db.print_jobs, "id", unique=True, name="idx_print_jobs_id")
         await safe_create_index(db.print_jobs, "tag_number", name="idx_print_jobs_tag_number")

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Check, ChevronRight, Gem, Loader2, Minus, Plus, Printer, RotateCcw, ShieldCheck, Tag, X } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
@@ -11,7 +11,7 @@ import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
   duplicateStockRow, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  resizeHuids, saveCatalogEntry, supplierWastageFor, validateStockRow,
+  makeHuidSlot, resizeHuids, saveCatalogEntry, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 
@@ -22,6 +22,48 @@ const selectF = Fh + ' appearance-none bg-[image:url("data:image/svg+xml,%3Csvg 
 
 const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d));
 const uid = () => Math.random().toString(36).slice(2, 9);
+
+// Convert an Online Munim import piece into a batch stock row. Everything the
+// old data gives us is pre-filled; the operator still finishes making code,
+// picks a supplier and verifies before saving. Weights are kept as-is (grams).
+function rowFromMunim(p) {
+  const huids = (p.huids || [])
+    .map((h) => (h.huid || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
+    .filter(Boolean);
+  const pieceCount = Math.max(1, huids.length || Number(p.piece_count) || 1);
+  return makeBlankStockRow({
+    item_name: p.item_name || '',
+    category: p.category || '',
+    subcategory: p.subcategory || '',
+    metal: p.metal || 'Gold',
+    purity: p.purity || PURITY_PRESETS[0].purity,
+    touch: p.touch || PURITY_PRESETS[0].touch,
+    supplier_purity: p.supplier_purity || PURITY_PRESETS[0].supplierPurity,
+    wastage_percent: p.wastage_percent ?? '',
+    gross_weight_grams: p.gross_weight_grams ?? '',
+    less_weight_grams: p.less_weight_grams ?? '',
+    making_charges: p.making_charges ?? '',
+    size: p.size || '',
+    addons: (p.addons || []).map((a) => ({
+      addon_type: a.addon_type || 'Other',
+      label: a.label || a.addon_type || 'Stone',
+      quantity: Number(a.quantity) || 1,
+      weight: Number(a.weight) || 0,
+      rate: Number(a.rate) || 0,
+      amount: Number(a.amount) || 0,
+    })),
+    piece_count: pieceCount,
+    piece_count_auto: false,
+    huids: huids.length
+      ? huids.map((h) => ({ huid: h, weight_grams: '', issue_date: null, centre: '' }))
+      : [makeHuidSlot()],
+    hallmark_state: huids.length ? 'huid_done' : (p.hallmark_state || 'stamped_no_huid'),
+    has_bis_hallmark: !!p.has_bis_hallmark,
+    status: 'in_stock',
+    location: p.location || 'showroom',
+    notes: p.notes || '',
+  });
+}
 
 function Lbl({ children, required }) {
   return (
@@ -297,14 +339,19 @@ function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onS
 // ── Main export ────────────────────────────────────────────────────────────
 export default function StockBatchEntry() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const imagesRequired = !isAdmin;
 
+  // Online Munim import: a piece handed over from the Import Stock screen.
+  const munimPrefill = location.state?.munimPrefill || null;
+  const [munimRef] = useState(() => location.state?.munimRef || null);
+
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
   const [batchFields, setBatchFields] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
-  const [rows, setRows] = useState(() => [makeBlankStockRow()]);
+  const [rows, setRows] = useState(() => [munimPrefill ? rowFromMunim(munimPrefill) : makeBlankStockRow()]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [reviewAttempted, setReviewAttempted] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -323,10 +370,17 @@ export default function StockBatchEntry() {
     get('/suppliers?page=1&page_size=100')
       .then((res) => {
         const data = res.data || res;
-        setSuppliers(data.items || (Array.isArray(data) ? data : []));
+        const list = data.items || (Array.isArray(data) ? data : []);
+        setSuppliers(list);
+        // On a Munim import, auto-pick the supplier only on an exact name match.
+        const wanted = (munimPrefill?.munim_supplier || '').trim().toLowerCase();
+        if (wanted) {
+          const match = list.find((s) => String(s.name || '').trim().toLowerCase() === wanted);
+          if (match) setSupplierId(String(match.id));
+        }
       })
       .catch(() => {});
-  }, []);
+  }, [munimPrefill]);
 
   useEffect(() => {
     let active = true;
@@ -429,12 +483,25 @@ export default function StockBatchEntry() {
     setSaving(false);
     if (failed) {
       toast.error(`${failed} item${failed !== 1 ? 's' : ''} failed — red rows show the error`);
-    } else {
-      toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved`);
-      setReviewOpen(false);
-      setTimeout(() => navigate(lastTag ? `/stock/${lastTag}/edit` : '/stock'), 1200);
+      return;
     }
-  }, [allValid, rows, batchFields, supplier, navigate]);
+    // Online Munim import: mark this old piece done so it drops off the queue
+    // (old count −1, Navrang +1 → stock tally stays matched). Never blocks the save.
+    if (munimRef && lastTag) {
+      try {
+        await post(`/stock-import/${encodeURIComponent(munimRef)}/imported`, { tag_number: Number(lastTag) });
+      } catch {
+        toast.message('Saved, but could not update the import list — it may show again.');
+      }
+      toast.success(`Imported as tag #${lastTag}`);
+      setReviewOpen(false);
+      setTimeout(() => navigate('/stock/import'), 900);
+      return;
+    }
+    toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved`);
+    setReviewOpen(false);
+    setTimeout(() => navigate(lastTag ? `/stock/${lastTag}/edit` : '/stock'), 1200);
+  }, [allValid, rows, batchFields, supplier, navigate, munimRef]);
 
   return (
     <AppLayout>

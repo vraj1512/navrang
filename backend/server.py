@@ -90,6 +90,7 @@ from app.routers import (
     tuftech_credits_router,
 )
 from app.routers.stock_tally import router as stock_tally_router
+from app.routers.stock_import import router as stock_import_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -369,6 +370,7 @@ app.include_router(sessions_router, prefix="/api")
 # 📦 KARAT ERP - STOCK MODULE
 app.include_router(stock_router, prefix="/api")
 app.include_router(stock_tally_router, prefix="/api")
+app.include_router(stock_import_router, prefix="/api")
 
 # 💰 CASH FLOW MODULE
 app.include_router(cash_flow_router, prefix="/api")
