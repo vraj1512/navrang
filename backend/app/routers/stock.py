@@ -1550,6 +1550,18 @@ async def verify_and_save_rfid(
     }
     update_fields["rfid_tid"] = tid
 
+    # Auto-advance status to in_stock when RFID is verified and the item already has
+    # a BIS hallmark stamp (stamped_no_huid or huid_done). Items still pending their
+    # first hallmarking trip stay at pending_hallmark — they are not yet sellable.
+    # This also makes the item visible to Find Tag and whole-shop tally (both require
+    # status=in_stock). Items with no hallmark_state field (legacy) stay unchanged.
+    hallmark_state = item.get("hallmark_state")
+    if (
+        hallmark_state in ("stamped_no_huid", "huid_done")
+        and item.get("status") == StockStatus.PENDING_HALLMARK.value
+    ):
+        update_fields["status"] = StockStatus.IN_STOCK.value
+
     try:
         updated_item = await database.db.stock_items.find_one_and_update(
             {
