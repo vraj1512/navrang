@@ -3,6 +3,15 @@ import { AlertTriangle, Stamp } from 'lucide-react';
 
 const STATES = [
   {
+    value: 'stamped_no_huid',
+    icon: '🔶',
+    label: 'Hallmarked — HUID not captured yet',
+    detail: 'Physical BIS stamp is on the piece. HUID to be added when certificate arrives.',
+    border: 'border-[#B58A3A]/50 bg-[#F7EEDB]/50',
+    ring: 'text-[#7A5A24]',
+    check: 'accent-[#B58A3A]',
+  },
+  {
     value: 'not_hallmarked',
     icon: '⭕',
     label: 'Not yet hallmarked',
@@ -10,15 +19,6 @@ const STATES = [
     border: 'border-amber-200 bg-amber-50/60',
     ring: 'text-amber-700',
     check: 'accent-amber-600',
-  },
-  {
-    value: 'stamped_no_huid',
-    icon: '🔶',
-    label: 'Hallmark stamp done — HUID not captured yet',
-    detail: 'Physical BIS stamp is on the piece. HUID to be added when certificate arrives.',
-    border: 'border-[#B58A3A]/50 bg-[#F7EEDB]/50',
-    ring: 'text-[#7A5A24]',
-    check: 'accent-[#B58A3A]',
   },
 ];
 
