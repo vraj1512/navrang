@@ -102,7 +102,7 @@ class StockItemBase(BaseModel):
 
     # Making Charges (fixed shop decisions — locked at stock entry)
     # Gold rate is NOT stored here. It is fetched live at POS (today's rate).
-    making_code: str = Field(..., description="Making charge code e.g. 'AJ9.5', 'SK800'")
+    making_code: Optional[str] = Field(None, description="Making charge code e.g. 'AJ9.5', 'SK800'")
     making_charges: float = Field(0.0, ge=0, description="Making charge amount (per gram / flat / % — see making_code)")
     making_charge_type: Literal["Fixed", "/g", "%"] = Field("Fixed", description="POS making charge calculation method")
     making_charge_rate: float = Field(0.0, ge=0, description="POS making charge rate in the selected method")
