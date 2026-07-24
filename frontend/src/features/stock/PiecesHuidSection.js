@@ -22,7 +22,7 @@ export default function PiecesHuidSection({
   const [huidCategories, setHuidCategories] = useState([]);
 
   useEffect(() => {
-    get('/huid/categories')
+    get('/huid-entries/categories')
       .then((categories) => {
         setHuidCategories(Array.isArray(categories) ? categories : []);
       })
