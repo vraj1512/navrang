@@ -24,10 +24,15 @@ const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 function rowFromMunim(p) {
-  const huids = (p.huids || [])
-    .map((h) => (h.huid || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
-    .filter(Boolean);
-  const pieceCount = Math.max(1, huids.length || Number(p.piece_count) || 1);
+  const huidSlots = (p.huids || [])
+    .map((h) => ({
+      huid: (h.huid || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6),
+      weight_grams: h.weight_grams ?? '',
+      issue_date: h.issue_date || null,
+      centre: h.centre || '',
+    }))
+    .filter((h) => h.huid);
+  const pieceCount = Math.max(1, huidSlots.length || Number(p.piece_count) || 1);
   return makeBlankStockRow({
     item_name: p.item_name || '',
     category: p.category || '',
@@ -51,10 +56,8 @@ function rowFromMunim(p) {
     })),
     piece_count: pieceCount,
     piece_count_auto: false,
-    huids: huids.length
-      ? huids.map((h) => ({ huid: h, weight_grams: '', issue_date: null, centre: '' }))
-      : [makeHuidSlot()],
-    hallmark_state: huids.length ? 'huid_done' : (p.hallmark_state || 'stamped_no_huid'),
+    huids: huidSlots.length ? huidSlots : [makeHuidSlot()],
+    hallmark_state: huidSlots.length ? 'huid_done' : (p.hallmark_state || 'stamped_no_huid'),
     has_bis_hallmark: !!p.has_bis_hallmark,
     status: 'in_stock',
     location: p.location || 'showroom',
