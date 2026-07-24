@@ -108,7 +108,7 @@ def addon_type_for(name):
     return "Other"
 
 
-def build_rows(sql, only=None):
+def build_rows(sql, only=None, exclude=None):
     scn, srows = parse_table(sql, "stock_transaction")
     si = {c: i for i, c in enumerate(scn)}
 
@@ -134,9 +134,12 @@ def build_rows(sql, only=None):
     ]
 
     only_set = set(only) if only else None
+    exclude_set = set(exclude or [])
     out, flagged = [], []
     for p in parents:
         code = g(p, "sttr_item_code")
+        if code in exclude_set:
+            continue
         if only_set is not None and code not in only_set:
             continue
 
@@ -151,6 +154,7 @@ def build_rows(sql, only=None):
 
         huids = clean_huids(g(p, "sttr_hallmark_uid"))
         piece_count = max(1, len(huids))
+        huid_weight = round((net or 0) / piece_count, 3) if huids else 0
 
         addons = []
         for k in children:
@@ -196,7 +200,7 @@ def build_rows(sql, only=None):
             "making_charges": fnum(g(p, "sttr_making_charges")),
             "addons": addons,
             "huid": ", ".join(huids),
-            "huids": [{"huid": h, "weight_grams": 0, "issue_date": None, "centre": None}
+            "huids": [{"huid": h, "weight_grams": huid_weight, "issue_date": None, "centre": "OTHER"}
                       for h in huids],
             "piece_count": piece_count,
             "has_bis_hallmark": g(p, "sttr_bis_mark") == "checked",
@@ -224,11 +228,13 @@ def main(argv=None):
     ap.add_argument("--dump", required=True, help="path to .sql or .sql.gz dump")
     ap.add_argument("--out", required=True, help="output JSON path")
     ap.add_argument("--only", default="", help="comma list of item codes to keep (trial mode)")
+    ap.add_argument("--exclude", default="", help="comma list of item codes to skip")
     args = ap.parse_args(argv)
 
     sql = read_dump(args.dump)
     only = [c.strip() for c in args.only.split(",") if c.strip()] or None
-    rows, flagged = build_rows(sql, only=only)
+    exclude = [c.strip() for c in args.exclude.split(",") if c.strip()] or None
+    rows, flagged = build_rows(sql, only=only, exclude=exclude)
 
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(rows, fh, ensure_ascii=False, indent=1)

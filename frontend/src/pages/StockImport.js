@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ChevronLeft, Gem, Loader2, PackageSearch, RefreshCw,
-  Search, ShieldCheck, SkipForward, Tag,
+  ArrowRight, ChevronLeft, Gem, Link2, Loader2, PackageSearch, Printer,
+  RefreshCw, Search, ShieldCheck, SkipForward, Tag,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import { get, post } from '../utils/api';
-import MUNIM_IMPORT_TRIAL from '../data/munimImportTrial';
 
 function netOf(p) {
   const n = (x) => Number(x) || 0;
@@ -18,10 +17,11 @@ function netOf(p) {
 
 const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d));
 
-function PieceCard({ piece, onAdd, onSkip, busy }) {
+function PieceCard({ piece, status, onAdd, onLink, onPrint, onSkip, busy }) {
   const net = netOf(piece);
   const stones = piece.addons || [];
   const huids = (piece.huids || []).map((h) => h.huid).filter(Boolean);
+  const imported = status === 'imported';
   return (
     <article className="rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)]">
       <div className="flex items-start justify-between gap-3">
@@ -35,6 +35,7 @@ function PieceCard({ piece, onAdd, onSkip, busy }) {
             <span className="text-[#E7D9BE]">·</span>
             <span className="font-mono">old code {piece.munim_barcode || piece.munim_ref}</span>
             {piece.munim_supplier ? <><span className="text-[#E7D9BE]">·</span><span>supplier {piece.munim_supplier}</span></> : null}
+            {piece.new_tag_number ? <><span className="text-[#E7D9BE]">·</span><span className="font-mono text-emerald-700">tag {piece.new_tag_number}</span></> : null}
           </div>
         </div>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B58A3A]/12 px-2 py-1 font-mono text-[.7rem] font-semibold text-[#B58A3A]">
@@ -70,15 +71,31 @@ function PieceCard({ piece, onAdd, onSkip, busy }) {
       )}
 
       <div className="mt-3.5 flex items-center gap-2">
-        <button type="button" disabled={busy} onClick={() => onAdd(piece)}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#76172A] disabled:opacity-60">
-          <Tag size={15} /> Add to stock <ArrowRight size={15} />
-        </button>
-        <button type="button" disabled={busy} onClick={() => onSkip(piece)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7D9BE] px-3 py-2.5 text-sm font-semibold text-[#9A8674] transition hover:bg-[#F5EEDC] disabled:opacity-60"
-          title="Skip this piece for now">
-          <SkipForward size={15} />
-        </button>
+        {imported ? (
+          <button type="button" disabled={busy || !piece.new_tag_number} onClick={() => onPrint(piece)}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#76172A] disabled:opacity-60">
+            <Printer size={15} /> Print tag
+          </button>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => onAdd(piece)}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#76172A] disabled:opacity-60">
+            <Tag size={15} /> Add to stock <ArrowRight size={15} />
+          </button>
+        )}
+        {!imported && (
+          <button type="button" disabled={busy} onClick={() => onLink(piece)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7D9BE] px-3 py-2.5 text-sm font-semibold text-[#5C0E1B] transition hover:bg-[#F5EEDC] disabled:opacity-60"
+            title="Already added? Link old piece to existing tag">
+            <Link2 size={15} />
+          </button>
+        )}
+        {!imported && (
+          <button type="button" disabled={busy} onClick={() => onSkip(piece)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7D9BE] px-3 py-2.5 text-sm font-semibold text-[#9A8674] transition hover:bg-[#F5EEDC] disabled:opacity-60"
+            title="Skip this piece for now">
+            <SkipForward size={15} />
+          </button>
+        )}
       </div>
     </article>
   );
@@ -89,6 +106,9 @@ export default function StockImport() {
   const [stats, setStats] = useState(null);
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [categories, setCategories] = useState([]);
+  const [status, setStatus] = useState('pending');
   const [loading, setLoading] = useState(true);
   const [busyRef, setBusyRef] = useState('');
 
@@ -96,20 +116,29 @@ export default function StockImport() {
     get('/stock-import/stats').then((r) => setStats(r.data || r)).catch(() => {});
   }, []);
 
-  const loadQueue = useCallback((term = '') => {
+  const loadCategories = useCallback((currentStatus = status) => {
+    get(`/stock-import/categories?status=${encodeURIComponent(currentStatus)}`)
+      .then((r) => { const d = r.data || r; setCategories(d.categories || []); })
+      .catch(() => {});
+  }, [status]);
+
+  const loadQueue = useCallback((term = search, currentCategory = category, currentStatus = status) => {
     setLoading(true);
-    get(`/stock-import/queue?status=pending&limit=100${term ? `&search=${encodeURIComponent(term)}` : ''}`)
+    const params = new URLSearchParams({ status: currentStatus, limit: '100' });
+    if (term.trim()) params.set('search', term.trim());
+    if (currentCategory) params.set('category', currentCategory);
+    get(`/stock-import/queue?${params.toString()}`)
       .then((r) => { const d = r.data || r; setItems(d.items || []); })
       .catch(() => toast.error('Could not load the import list'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [category, search, status]);
 
-  useEffect(() => { loadStats(); loadQueue(); }, [loadStats, loadQueue]);
+  useEffect(() => { loadStats(); loadCategories(status); loadQueue(search, category, status); }, [loadStats, loadCategories, loadQueue, search, category, status]);
 
   const onSearch = useCallback((e) => {
     e.preventDefault();
-    loadQueue(search.trim());
-  }, [search, loadQueue]);
+    loadQueue(search, category, status);
+  }, [search, category, status, loadQueue]);
 
   const addPiece = useCallback((piece) => {
     navigate('/stock/new?mode=batch', { state: { munimPrefill: piece, munimRef: piece.munim_ref } });
@@ -121,27 +150,78 @@ export default function StockImport() {
       await post(`/stock-import/${encodeURIComponent(piece.munim_ref)}/skip`, { reason: 'Skipped from import list' });
       setItems((prev) => prev.filter((p) => p.munim_ref !== piece.munim_ref));
       loadStats();
-      toast.success('Skipped — still in the queue under "skipped"');
+      loadCategories(status);
+      toast.success('Skipped');
     } catch {
       toast.error('Could not skip this piece');
     } finally {
       setBusyRef('');
     }
-  }, [loadStats]);
+  }, [loadStats, loadCategories, status]);
+
+  const linkPiece = useCallback(async (piece) => {
+    const raw = window.prompt(`Existing tag number for ${piece.munim_ref}?`, piece.munim_ref === 'RING714' ? '14005' : '');
+    if (!raw) return;
+    const tagNumber = Number(raw);
+    if (!Number.isInteger(tagNumber) || tagNumber <= 0) { toast.error('Enter a valid tag number'); return; }
+    setBusyRef(piece.munim_ref);
+    try {
+      await post(`/stock-import/${encodeURIComponent(piece.munim_ref)}/link-existing`, { tag_number: tagNumber });
+      setItems((prev) => prev.filter((p) => p.munim_ref !== piece.munim_ref));
+      loadStats();
+      loadCategories(status);
+      toast.success(`Linked to tag #${tagNumber}`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not link this piece');
+    } finally {
+      setBusyRef('');
+    }
+  }, [loadStats, loadCategories, status]);
+
+  const printPiece = useCallback(async (piece) => {
+    if (!piece.new_tag_number) return;
+    setBusyRef(piece.munim_ref);
+    try {
+      await post('/stock/print-queue', { tag_number: Number(piece.new_tag_number) });
+      toast.success(`Tag #${piece.new_tag_number} sent to printer`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not print this tag');
+    } finally {
+      setBusyRef('');
+    }
+  }, []);
 
   const loadTrialPieces = useCallback(async () => {
     setBusyRef('__seed__');
     try {
-      await post('/stock-import/seed', { rows: MUNIM_IMPORT_TRIAL });
+      await post('/stock-import/seed-trial', {});
       toast.success('5 real trial pieces loaded');
       loadStats();
-      loadQueue(search.trim());
+      loadCategories(status);
+      loadQueue(search, category, status);
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not load trial pieces');
     } finally {
       setBusyRef('');
     }
-  }, [loadStats, loadQueue, search]);
+  }, [loadStats, loadCategories, loadQueue, search, category, status]);
+
+  const loadRemainingPieces = useCallback(async () => {
+    if (!window.confirm('Load remaining 1424 old stock pieces into the import queue? This does not create live stock until you add each piece.')) return;
+    setBusyRef('__remaining__');
+    try {
+      const res = await post('/stock-import/seed-remaining', {});
+      const data = res.data || res;
+      toast.success(`Remaining stock loaded: ${data.inserted || 0} new, ${data.already_present || 0} already there`);
+      loadStats();
+      loadCategories(status);
+      loadQueue(search, category, status);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not load remaining pieces');
+    } finally {
+      setBusyRef('');
+    }
+  }, [loadStats, loadCategories, loadQueue, search, category, status]);
 
   const progress = useMemo(() => {
     if (!stats || !stats.total) return 0;
@@ -162,14 +242,13 @@ export default function StockImport() {
                 <h1 className="text-xl font-semibold leading-none">Import from old software</h1>
               </div>
             </div>
-            <button type="button" onClick={() => { loadStats(); loadQueue(search.trim()); }} className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-white/10" aria-label="Refresh">
+            <button type="button" onClick={() => { loadStats(); loadCategories(status); loadQueue(search, category, status); }} className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-white/10" aria-label="Refresh">
               <RefreshCw size={18} />
             </button>
           </div>
         </header>
 
         <div className="mx-auto max-w-[1100px] px-4 py-5 md:px-6">
-          {/* Progress */}
           <section className="mb-5 rounded-2xl border border-[#E7D9BE] bg-white p-4">
             <div className="flex items-end justify-between">
               <div>
@@ -187,38 +266,52 @@ export default function StockImport() {
             </div>
           </section>
 
-          {/* Search */}
-          <form onSubmit={onSearch} className="mb-4 flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9A8674]" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search old code, name or category (e.g. MS459, Butti, Chain)"
-                className="w-full rounded-xl border border-[#E7D9BE] bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
-              />
+          <div className="mb-4 grid gap-3 rounded-2xl border border-[#E7D9BE] bg-white p-3 md:grid-cols-[1fr_auto_auto]">
+            <form onSubmit={onSearch} className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9A8674]" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search old code, tag, name"
+                  className="w-full rounded-xl border border-[#E7D9BE] bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
+                />
+              </div>
+              <button type="submit" className="rounded-xl bg-[#5C0E1B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A]">Search</button>
+            </form>
+            <select className="rounded-xl border border-[#E7D9BE] bg-white px-3 py-2.5 text-sm outline-none" value={status} onChange={(e) => { setStatus(e.target.value); setCategory(''); }}>
+              <option value="pending">Pending</option>
+              <option value="imported">Imported</option>
+              <option value="skipped">Skipped</option>
+              <option value="all">All</option>
+            </select>
+            <div className="flex gap-2">
+              <button type="button" onClick={loadTrialPieces} disabled={busyRef === '__seed__'} className="rounded-xl border border-[#E7D9BE] px-3 py-2.5 text-sm font-semibold text-[#5C0E1B] hover:bg-[#F5EEDC] disabled:opacity-60">Load 5</button>
+              <button type="button" onClick={loadRemainingPieces} disabled={busyRef === '__remaining__'} className="rounded-xl bg-[#B58A3A] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#A1772D] disabled:opacity-60">Load 1424</button>
             </div>
-            <button type="submit" className="rounded-xl bg-[#5C0E1B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A]">Search</button>
-          </form>
+          </div>
 
-          {/* List */}
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+            <button type="button" onClick={() => setCategory('')} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${category ? 'border border-[#E7D9BE] bg-white text-[#7A685C]' : 'bg-[#5C0E1B] text-white'}`}>All</button>
+            {categories.map((c) => (
+              <button key={c.category} type="button" onClick={() => setCategory(c.category)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${category === c.category ? 'bg-[#5C0E1B] text-white' : 'border border-[#E7D9BE] bg-white text-[#7A685C]'}`}>
+                {c.category} <span className="font-mono opacity-70">{c.count}</span>
+              </button>
+            ))}
+          </div>
+
           {loading ? (
             <div className="flex items-center justify-center py-16 text-[#9A8674]"><Loader2 className="animate-spin" /></div>
           ) : items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#E7D9BE] bg-white px-5 py-16 text-center text-[#9A8674]">
               <PackageSearch className="mx-auto mb-2" />
-              <p className="font-semibold text-[#5C4A3F]">No pending pieces loaded</p>
-              <p className="mx-auto mt-1 max-w-md text-sm">Start with 5 real Online Munim products: Gents Ring 13473, MS372 black beads, Halfset334 zalar, Tops517 and BNG97.</p>
-              <button type="button" onClick={loadTrialPieces} disabled={busyRef === '__seed__'}
-                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A] disabled:opacity-60">
-                {busyRef === '__seed__' ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
-                Load 5 trial pieces
-              </button>
+              <p className="font-semibold text-[#5C4A3F]">No pieces here</p>
+              <p className="mx-auto mt-1 max-w-md text-sm">Load the 5 trial pieces or remaining 1424, then choose a category.</p>
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {items.map((p) => (
-                <PieceCard key={p.munim_ref} piece={p} onAdd={addPiece} onSkip={skipPiece} busy={busyRef === p.munim_ref} />
+                <PieceCard key={p.munim_ref} piece={p} status={status} onAdd={addPiece} onLink={linkPiece} onPrint={printPiece} onSkip={skipPiece} busy={busyRef === p.munim_ref} />
               ))}
             </div>
           )}
