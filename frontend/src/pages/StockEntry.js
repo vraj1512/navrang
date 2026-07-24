@@ -30,7 +30,7 @@ const BLANK = {
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: 'Fixed', making_charge_rate: '', wastage_percent: '',
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
-  huid: '', huids: [], piece_count: 1, hallmark_state: 'not_hallmarked', has_bis_hallmark: false, size: '',
+  huid: '', huids: [], piece_count: 1, hallmark_state: 'stamped_no_huid', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
   image_urls: [], supplier_tag_image_url: '', addons: [],
