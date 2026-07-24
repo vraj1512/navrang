@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronLeft, History, MapPin, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import StockBatchEntry from '../features/stock/StockBatchEntry';
 import StockImageField from '../features/stock/StockImageField';
+import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import { useAuth } from '../contexts/AuthContext';
-import { supplierWastageFor, loadCatalogSuggestions, saveCatalogEntry } from '../features/stock/stockBatchUtils';
-import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
-import { X } from 'lucide-react';
+import { supplierWastageFor, resizeHuids, cleanHuidsForPayload } from '../features/stock/stockBatchUtils';
 
 const STATUS_OPTIONS = [
   'pending_hallmark', 'sent_for_hallmarking', 'in_stock', 'reserved',
@@ -30,7 +29,7 @@ const BLANK = {
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: 'Fixed', making_charge_rate: '', wastage_percent: '',
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
-  huid: '', has_bis_hallmark: false, size: '',
+  huid: '', huids: [], piece_count: 1, has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
   image_urls: [], supplier_tag_image_url: '', addons: [],
@@ -62,267 +61,8 @@ function workflowState(item) {
 
 export default function StockEntry() {
   const { tagNumber } = useParams();
-  if (!tagNumber) return <StockEntryLanding />;
+  if (!tagNumber) return <StockBatchEntry />;
   return <SingleStockEntry tagNumber={tagNumber} />;
-}
-
-function StockEntryLanding() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const mode = searchParams.get('mode') === 'batch' ? 'batch' : 'single';
-  const setMode = (next) => {
-    if (next === 'batch') setSearchParams({ mode: 'batch' });
-    else setSearchParams({});
-  };
-  if (mode === 'batch') return <StockBatchEntry onSwitchToSingle={() => setMode('single')} />;
-  return <SingleStockAdd onSwitchToBatch={() => setMode('batch')} />;
-}
-
-function SingleStockAdd({ onSwitchToBatch }) {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const imagesRequired = !isAdmin;
-  const [f, setF] = useState(BLANK);
-  const [saving, setSaving] = useState(false);
-  const [nextTag, setNextTag] = useState(null);
-  const [suppliers, setSuppliers] = useState([]);
-  const [itemNameSuggestions, setItemNameSuggestions] = useState([]);
-  const [categorySuggestions, setCategorySuggestions] = useState([]);
-  const createKeyRef = useRef(crypto.randomUUID());
-
-  const setField = (k) => (e) => {
-    const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    setF((prev) => ({ ...prev, [k]: v }));
-  };
-
-  const addAddon = (type) => setF((p) => ({ ...p, addons: [...(p.addons || []), makeAddon(type)] }));
-  const updateAddon = (i, field, value) => setF((p) => ({
-    ...p,
-    addons: (p.addons || []).map((a, j) => (j === i ? recalcAddon(a, field, value) : a)),
-  }));
-  const rmAddon = (i) => setF((p) => ({ ...p, addons: (p.addons || []).filter((_, j) => j !== i) }));
-
-  useEffect(() => {
-    get('/stock/tag/next').then((res) => setNextTag((res.data || res).tag_number)).catch(() => {});
-    get('/suppliers?page=1&page_size=100')
-      .then((res) => {
-        const data = res.data || res;
-        setSuppliers(data.items || (Array.isArray(data) ? data : []));
-      })
-      .catch(() => {});
-    setItemNameSuggestions(loadCatalogSuggestions('item_name'));
-    setCategorySuggestions(loadCatalogSuggestions('category'));
-  }, []);
-
-  function chooseSupplierSingle(event) {
-    const supplierId = event.target.value;
-    const supplier = suppliers.find((entry) => String(entry.id) === String(supplierId));
-    setF((current) => ({
-      ...current,
-      supplier_id: supplierId,
-      supplier_name: supplier?.name || '',
-      wastage_percent: supplierWastageFor(supplier, current.supplier_purity) || current.wastage_percent,
-    }));
-  }
-
-  function chooseSupplierPuritySingle(event) {
-    const supplierPurity = event.target.value;
-    const supplier = suppliers.find((entry) => String(entry.id) === String(f.supplier_id));
-    const preset = {
-      '92': { purity: '22K', touch: '916' },
-      '84': { purity: '20K', touch: '833' },
-      '75': { purity: '18K', touch: '750' },
-      '58.5': { purity: '14K', touch: '585' },
-    }[supplierPurity];
-    setF((current) => ({
-      ...current,
-      supplier_purity: supplierPurity,
-      ...(preset || {}),
-      wastage_percent: supplierWastageFor(supplier, supplierPurity) || current.wastage_percent,
-    }));
-  }
-
-  function validateSingle() {
-    if (!f.item_name.trim()) return 'Item name is required';
-    if (!f.category.trim()) return 'Category is required';
-    if (!f.purity.trim()) return 'Purity is required';
-    if (!f.touch.trim()) return 'Touch is required';
-    if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
-    if (!f.making_code.trim()) return 'Making code is required';
-    if (f.wastage_percent === '' || Number(f.wastage_percent) < 0) return 'Supplier wastage is required';
-    if (imagesRequired && !f.supplier_id) return 'Supplier is required';
-    if (imagesRequired && !f.image_urls?.length) return 'Jewellery photo is required';
-    if (imagesRequired && !f.supplier_tag_image_url) return 'Supplier tag photo is required';
-    return null;
-  }
-
-  async function saveSingle() {
-    const err = validateSingle();
-    if (err) { toast.error(err); return; }
-    setSaving(true);
-    try {
-      const numKeys = [
-        'gross_weight_grams', 'less_weight_grams', 'packaging_weight_grams', 'melting_ghat_grams',
-        'making_charges', 'diamond_charges', 'rhodium_charges',
-        'hallmark_charges', 'other_charges', 'making_charge_rate', 'wastage_percent',
-      ];
-      const addons = (f.addons || []).map((a) => ({
-        addon_type: a.addon_type,
-        label: a.label || a.addon_type,
-        quantity: parseInt(a.quantity, 10) || 0,
-        weight: Number(a.weight) || 0,
-        rate: Number(a.rate) || 0,
-        amount: Number(a.amount) || 0,
-      }));
-      const rollup = rollUpAddonCharges(addons);
-      const p = { ...f, ...rollup, addons, net_weight_grams: computeNet(f) };
-      p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null ? null : Number(p.supplier_purity);
-      numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
-      const res = await post('/stock', p, { headers: { 'Idempotency-Key': createKeyRef.current } });
-      const created = res.data || res;
-      saveCatalogEntry('item_name', f.item_name);
-      saveCatalogEntry('category', f.category);
-      try {
-        await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
-        toast.success(`Product added. Tag #${created.tag_number} sent to the printer.`);
-      } catch {
-        toast.error(`Product added as tag #${created.tag_number}, but printing was not queued.`);
-      }
-      navigate(`/stock/${created.tag_number}/edit`);
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Save failed');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <AppLayout>
-      <div className="max-w-2xl mx-auto px-3 pb-24">
-        <div className="flex items-center justify-between gap-2 py-3">
-          <div className="flex items-center gap-2">
-            <button onClick={() => navigate('/stock')} className="p-1.5 rounded-lg hover:bg-gray-100"><ChevronLeft size={20} /></button>
-            <h1 className="text-lg font-semibold">
-              Add single item
-              {nextTag ? <span className="text-sm text-gray-400 font-normal"> → tag #{nextTag}</span> : null}
-            </h1>
-          </div>
-          <button onClick={onSwitchToBatch} className="text-xs border rounded-lg px-3 py-2 hover:bg-gray-50 text-gray-600">Switch to batch add</button>
-        </div>
-
-        <div className="bg-white border rounded-xl p-4 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="Item name *"><input list="sa-item-names" className={inputCls} value={f.item_name} onChange={setField('item_name')} placeholder="Ladies Ring" /></Field>
-            <Field label="Category *"><input list="sa-categories" className={inputCls} value={f.category} onChange={setField('category')} placeholder="Ring" /></Field>
-            <Field label="Subcategory"><input className={inputCls} value={f.subcategory || ''} onChange={setField('subcategory')} /></Field>
-            <Field label="Size"><input className={inputCls} value={f.size || ''} onChange={setField('size')} placeholder="12 / S / M / L" /></Field>
-          </div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER &amp; PURITY</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label={`Supplier${imagesRequired ? ' *' : ''}`}>
-              <select className={inputCls} value={f.supplier_id || ''} onChange={chooseSupplierSingle}>
-                <option value="">Choose supplier</option>
-                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Supplier purity">
-              <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPuritySingle}>
-                <option value="">Choose purity</option>
-                <option value="92">92 → 916 (22K)</option>
-                <option value="84">84 → 833 (20K)</option>
-                <option value="75">75 → 750 (18K)</option>
-                <option value="58.5">58.5 → 585 (14K)</option>
-              </select>
-            </Field>
-            <Field label="Purity *"><input className={inputCls} value={f.purity} onChange={setField('purity')} placeholder="22K" /></Field>
-            <Field label="Touch *"><input className={inputCls} value={f.touch} onChange={setField('touch')} placeholder="916" /></Field>
-            <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={setField('wastage_percent')} /></Field>
-          </div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">WEIGHTS (grams)</div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Field label="Gross *"><input type="number" step="0.001" className={inputCls} value={f.gross_weight_grams} onChange={setField('gross_weight_grams')} /></Field>
-            <Field label="Less (stones)"><input type="number" step="0.001" className={inputCls} value={f.less_weight_grams} onChange={setField('less_weight_grams')} /></Field>
-            <Field label="Packaging"><input type="number" step="0.001" className={inputCls} value={f.packaging_weight_grams} onChange={setField('packaging_weight_grams')} /></Field>
-            <Field label="Melting ghat"><input type="number" step="0.001" className={inputCls} value={f.melting_ghat_grams} onChange={setField('melting_ghat_grams')} /></Field>
-          </div>
-          <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">MAKING</div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Field label="Making code *"><input className={inputCls} value={f.making_code || ''} onChange={setField('making_code')} placeholder="AJ9.5" /></Field>
-            <Field label="Making"><input type="number" step="0.01" className={inputCls} value={f.making_charges} onChange={setField('making_charges')} /></Field>
-          </div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">ADDITIONAL CHARGES</div>
-          <div className="space-y-2">
-            {(f.addons || []).map((a, i) => {
-              const c = ADDON_TYPES.find((t) => t.type === a.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
-              return (
-                <div key={i} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg flex-wrap">
-                  <input value={a.label ?? a.addon_type} onChange={(e) => updateAddon(i, 'label', e.target.value)} className={`border rounded px-2 py-1 text-[11px] font-bold ${c.color}`} style={{ width: `${Math.max(7, (a.label ?? a.addon_type).length + 1)}ch` }} title="Rename (prints on tag)" />
-                  {c.hasQty && <input value={a.quantity} onChange={(e) => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-gray-200 rounded px-1 py-1 text-[11px] text-center" placeholder="qty" />}
-                  {c.hasWeight && <input value={a.weight} onChange={(e) => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-gray-200 rounded px-1 py-1 text-[11px]" placeholder="wt(g)" />}
-                  {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={(e) => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-gray-200 rounded px-1 py-1 text-[11px]" placeholder="rate" />}
-                  <span className="text-[11px] text-gray-400 ml-auto">₹</span>
-                  <input value={a.amount} onChange={(e) => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-gray-200 rounded px-1 py-1 text-[11px] font-semibold" />
-                  <button type="button" aria-label="Remove charge" onClick={() => rmAddon(i)}><X size={13} className="text-gray-400" /></button>
-                </div>
-              );
-            })}
-            <div className="flex flex-wrap gap-1.5">
-              {COMMON_ADDONS.map((name) => (
-                <button key={name} type="button" onClick={() => addAddon(name)} className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50 transition-all min-h-[32px]">+ {name}</button>
-              ))}
-              <details className="inline-block">
-                <summary className="cursor-pointer list-none text-[11px] font-semibold px-3 py-1.5 rounded-md border border-dashed border-gray-300 text-gray-500 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50 transition-all min-h-[32px] inline-flex items-center">More charges ▾</summary>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {ADDON_TYPES.filter((a) => !COMMON_ADDONS.includes(a.type)).map((a) => (
-                    <button key={a.type} type="button" onClick={() => addAddon(a.type)} className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:border-amber-400 hover:text-amber-600 hover:bg-amber-50 transition-all min-h-[32px]">+ {a.type}</button>
-                  ))}
-                </div>
-              </details>
-            </div>
-          </div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">PHOTOS</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={f.image_urls || []} onChange={(value) => setF((c) => ({ ...c, image_urls: value, thumbnail_url: value[0] || null }))} />
-            <StockImageField label="Supplier tag photo" required={imagesRequired} value={f.supplier_tag_image_url || ''} onChange={(value) => setF((c) => ({ ...c, supplier_tag_image_url: value }))} />
-          </div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">HALLMARK &amp; LOCATION</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="HUID (6 chars)"><input maxLength={10} className={inputCls} value={f.huid || ''} onChange={setField('huid')} /></Field>
-            <label className="flex items-center gap-2 mt-5"><input type="checkbox" checked={!!f.has_bis_hallmark} onChange={setField('has_bis_hallmark')} /><span className="text-sm">Has BIS hallmark</span></label>
-            <Field label="Status">
-              <select className={inputCls} value={f.status} onChange={setField('status')}>
-                {STATUS_OPTIONS.filter((s) => isAdmin || s !== 'melted').map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </Field>
-            <Field label="Location">
-              <select className={inputCls} value={f.location} onChange={setField('location')}>
-                {LOCATION_OPTIONS.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </Field>
-            <Field label="Shelf"><input className={inputCls} value={f.shelf || ''} onChange={setField('shelf')} placeholder="A-15" /></Field>
-            <Field label="Supplier batch"><input className={inputCls} value={f.supplier_batch || ''} onChange={setField('supplier_batch')} /></Field>
-          </div>
-
-          <Field label="Notes"><textarea className={inputCls} rows={2} value={f.notes || ''} onChange={setField('notes')} /></Field>
-
-          <div className="flex items-center gap-2 pt-2">
-            <button onClick={saveSingle} disabled={saving} className="flex items-center gap-1 bg-amber-600 text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50">
-              <PackageCheck size={16} /> {saving ? 'Saving…' : 'Create and print tag'}
-            </button>
-          </div>
-        </div>
-      </div>
-      <datalist id="sa-item-names">{itemNameSuggestions.map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="sa-categories">{categorySuggestions.map((c) => <option key={c} value={c} />)}</datalist>
-    </AppLayout>
-  );
 }
 
 function SingleStockEntry({ tagNumber }) {
@@ -352,7 +92,11 @@ function SingleStockEntry({ tagNumber }) {
   useEffect(() => {
     if (isEdit) {
       get(`/stock/${tagNumber}`)
-        .then((res) => setF({ ...BLANK, ...(res.data || res) }))
+        .then((res) => {
+          const item = res.data || res;
+          const pieceCount = Math.max(1, Number(item.piece_count) || 1);
+          setF({ ...BLANK, ...item, piece_count: pieceCount, huids: resizeHuids(item.huids, pieceCount) });
+        })
         .catch(() => toast.error('Could not load item'))
         .finally(() => setLoading(false));
     } else {
@@ -404,6 +148,8 @@ function SingleStockEntry({ tagNumber }) {
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
     delete p.storage_location_name;
+    p.piece_count = Math.max(1, Number(f.piece_count) || 1);
+    p.huids = cleanHuidsForPayload(f.huids);
     p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
       ? null
       : Number(p.supplier_purity);
@@ -670,9 +416,17 @@ function SingleStockEntry({ tagNumber }) {
             <StockImageField label="Supplier tag photo" required={imagesRequired} value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
           </div>
 
+          <PiecesHuidSection
+            pieceCount={f.piece_count}
+            huids={f.huids}
+            category={f.category}
+            itemName={f.item_name}
+            autoApplied={false}
+            onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
+          />
+
           <div className="text-xs font-semibold text-gray-400 pt-1">HALLMARK & LOCATION</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="HUID (6 chars)"><input maxLength={10} className={inputCls} value={f.huid || ''} onChange={set('huid')} /></Field>
             <label className="flex items-center gap-2 mt-5">
               <input type="checkbox" checked={!!f.has_bis_hallmark} onChange={set('has_bis_hallmark')} />
               <span className="text-sm">Has BIS hallmark</span>

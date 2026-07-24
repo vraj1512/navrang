@@ -37,6 +37,8 @@ from app.models.stock import (
     BulkRfidVerifyRequest,
     BulkLocationAssignRequest,
     PrintJobStatusUpdate,
+    normalize_stock_huids,
+    derive_huid_string,
 )
 from app.dependencies import (
     require_inventory_read,
@@ -1673,7 +1675,7 @@ async def update_stock_item(
         "making_code", "making_charges", "making_charge_type",
         "making_charge_rate", "wastage_percent", "diamond_charges",
         "rhodium_charges", "hallmark_charges", "other_charges",
-        "other_charges_desc", "addons", "huid", "has_bis_hallmark", "size",
+        "other_charges_desc", "addons", "huid", "huids", "has_bis_hallmark", "size",
         "image_urls", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
         "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",
     }
@@ -1737,6 +1739,19 @@ async def update_stock_item(
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]
+
+    if "huids" in update_fields:
+        try:
+            normalized_huids = normalize_stock_huids(update_data.huids or [])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        update_fields["huids"] = [h.model_dump() for h in normalized_huids]
+        derived = derive_huid_string(
+            normalized_huids,
+            update_fields.get("huid", item.get("huid")),
+        )
+        if derived:
+            update_fields["huid"] = derived
 
     # Net weight is always server-owned, including when a client submits a stale
     # calculated value alongside otherwise unchanged component weights.

@@ -9,10 +9,11 @@ import AppLayout from '../../components/AppLayout';
 import { useAuth } from '../../contexts/AuthContext';
 import { get, post } from '../../utils/api';
 import StockImageField from './StockImageField';
+import PiecesHuidSection from './PiecesHuidSection';
 import {
   PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
-  duplicateStockRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  saveCatalogEntry, supplierWastageFor, validateStockRow,
+  duplicateStockRow, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  resizeHuids, saveCatalogEntry, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 
@@ -35,7 +36,7 @@ function statusTone(status) {
   return 'border-[#E7D9BE] bg-white text-[#5C4A3F]';
 }
 
-export default function StockBatchEntry({ onSwitchToSingle }) {
+export default function StockBatchEntry() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -87,8 +88,26 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
   }, []);
 
   function updateRow(index, key, value) {
+    setRows((current) => current.map((row, rowIndex) => {
+      if (rowIndex !== index) return row;
+      const next = { ...row, [key]: value, create_error: '' };
+      if ((key === 'category' || key === 'item_name') && row.piece_count_auto !== false) {
+        const inferred = inferPieceCount(
+          key === 'category' ? value : next.category,
+          key === 'item_name' ? value : next.item_name,
+        );
+        if (inferred !== (Number(row.piece_count) || 1)) {
+          next.piece_count = inferred;
+          next.huids = resizeHuids(row.huids, inferred);
+        }
+      }
+      return next;
+    }));
+  }
+
+  function updatePieces(index, patch) {
     setRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index ? { ...row, [key]: value, create_error: '' } : row
+      rowIndex === index ? { ...row, ...patch, create_error: '' } : row
     )));
   }
 
@@ -230,14 +249,11 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
                 <ArrowLeft size={20} />
               </button>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Mixed stock batch</p>
-                <h1 className="truncate text-xl font-semibold tracking-tight">Add rings, chains and other items together</h1>
+                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Add stock</p>
+                <h1 className="truncate text-xl font-semibold tracking-tight">Add one item or a whole batch together</h1>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {onSwitchToSingle ? (
-                <button type="button" onClick={onSwitchToSingle} className="rounded-lg border border-white/25 px-3 py-2 text-xs font-medium text-[#FFF7E8] transition hover:bg-white/10">Switch to single add</button>
-              ) : null}
               <div className="hidden rounded-xl border border-white/15 px-3 py-2 text-right md:block">
                 <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Batch</div>
                 <div className="font-mono text-xs">{batchFields.batch_id}</div>
@@ -342,6 +358,17 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
                     </div>
 
                     <div className="border-t border-[#EFE5D2] pt-5">
+                      <PiecesHuidSection
+                        pieceCount={activeRow.piece_count}
+                        huids={activeRow.huids}
+                        category={activeRow.category}
+                        itemName={activeRow.item_name}
+                        autoApplied={activeRow.piece_count_auto !== false}
+                        onChange={(patch) => updatePieces(activeIndex, patch)}
+                      />
+                    </div>
+
+                    <div className="border-t border-[#EFE5D2] pt-5">
                       <div className="mb-3 flex items-center gap-2"><Weight size={16} className="text-[#9C7530]" /><h3 className="text-sm font-semibold">Weight and making</h3></div>
                       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                         <Field label="Gross weight" required><input type="number" min="0" step="0.001" className={inputClass} value={activeRow.gross_weight_grams} onChange={(event) => updateRow(activeIndex, 'gross_weight_grams', event.target.value)} /></Field>
@@ -350,7 +377,6 @@ export default function StockBatchEntry({ onSwitchToSingle }) {
                         <div className="rounded-xl bg-[#5C0E1B] p-3 text-[#FFF7E8]"><div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Net weight</div><div className="mt-2 font-mono text-xl font-semibold">{computeNetWeight(activeRow).toFixed(3)}g</div></div>
                         <Field label="Making code" required><input className={inputClass} value={activeRow.making_code} onChange={(event) => updateRow(activeIndex, 'making_code', event.target.value)} placeholder="AJ9.5" /></Field>
                         <Field label="Making charge"><input type="number" min="0" step="0.01" className={inputClass} value={activeRow.making_charges} onChange={(event) => updateRow(activeIndex, 'making_charges', event.target.value)} /></Field>
-                        <Field label="HUID"><input className={inputClass} value={activeRow.huid} onChange={(event) => updateRow(activeIndex, 'huid', event.target.value.toUpperCase())} placeholder="Optional" /></Field>
                         <div className="col-span-2 rounded-xl border border-dashed border-[#D6C08E] bg-[#FFF9EA] p-3 text-xs leading-5 text-[#6E5428]">Tray or box name is added later with the UTouch gun. Example: scan 23 rings together, enter <b>Display Tray 1</b>, then all 23 items show that location.</div>
                       </div>
                     </div>

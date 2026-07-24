@@ -1,5 +1,6 @@
 import {
-  applyPurityPreset, buildStockPayload, computeNetWeight,
+  applyPurityPreset, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
+  inferPieceCount, normalizeHuidCode, resizeHuids,
   supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
@@ -98,4 +99,67 @@ test('rolls batch addons into charge fields exactly like single-item entry', () 
   expect(payload.other_charges).toBe(300);
   expect(payload.other_charges_desc).toBe('Kundan work:300');
   expect(payload.addons).toHaveLength(3);
+});
+
+test('infers piece count from category and item name', () => {
+  expect(inferPieceCount('Necklace Set', 'Bridal Pendant Set')).toBe(3);
+  expect(inferPieceCount('Earrings', 'Jhumka')).toBe(2);
+  expect(inferPieceCount('Tops', '')).toBe(2);
+  expect(inferPieceCount('Bangles', '')).toBe(2);
+  expect(inferPieceCount('Ring', 'Ladies Ring')).toBe(1);
+  expect(inferPieceCount('', '')).toBe(1);
+});
+
+test('resizes HUID slots up and down while keeping filled ones', () => {
+  const grown = resizeHuids([{ huid: '7A9K2M', weight_grams: '4.2', issue_date: '2026-07-24', centre: 'VAB' }], 3);
+  expect(grown).toHaveLength(3);
+  expect(grown[0].huid).toBe('7A9K2M');
+  expect(grown[1].huid).toBe('');
+  const shrunk = resizeHuids(grown, 1);
+  expect(shrunk).toHaveLength(1);
+  expect(shrunk[0].huid).toBe('7A9K2M');
+});
+
+test('normalizes HUID codes to 6-char uppercase alphanumeric', () => {
+  expect(normalizeHuidCode('7a9k2m')).toBe('7A9K2M');
+  expect(normalizeHuidCode('ab-12 cd99')).toBe('AB12CD');
+  expect(normalizeHuidCode('')).toBe('');
+});
+
+test('cleans HUID slots into backend shape', () => {
+  const cleaned = cleanHuidsForPayload([
+    { huid: '7a9k2m', weight_grams: '4.21', issue_date: '2026-07-24', centre: 'VAB' },
+    { huid: '', weight_grams: '', issue_date: '', centre: '' },
+  ]);
+  expect(cleaned[0]).toEqual({ huid: '7A9K2M', weight_grams: 4.21, issue_date: '2026-07-24', centre: 'VAB' });
+  expect(cleaned[1]).toEqual({ huid: '', weight_grams: 0, issue_date: null, centre: null });
+});
+
+test('rejects malformed and duplicate HUIDs on a row', () => {
+  const shortHuid = { ...completeRow, huids: [{ huid: 'ABC', weight_grams: '', issue_date: '', centre: '' }] };
+  expect(validateStockRow(shortHuid, { imagesRequired: false })).toBe('Each HUID must be exactly 6 letters or digits');
+  const dupes = {
+    ...completeRow,
+    huids: [
+      { huid: '7A9K2M', weight_grams: '', issue_date: '', centre: '' },
+      { huid: '7A9K2M', weight_grams: '', issue_date: '', centre: '' },
+    ],
+  };
+  expect(validateStockRow(dupes, { imagesRequired: false })).toBe('Two pieces have the same HUID');
+});
+
+test('includes piece count and cleaned HUIDs in the payload', () => {
+  const row = {
+    ...completeRow,
+    piece_count: 2,
+    huids: [
+      { huid: '7a9k2m', weight_grams: '4.2', issue_date: '2026-07-24', centre: 'VAB' },
+      { huid: '', weight_grams: '', issue_date: '', centre: '' },
+    ],
+  };
+  const payload = buildStockPayload(row, { batch_id: 'NJ-260724-01', supplier_batch: '', po_number: '' }, { id: 's1', name: 'X' });
+  expect(payload.piece_count).toBe(2);
+  expect(payload.huids).toHaveLength(2);
+  expect(payload.huids[0].huid).toBe('7A9K2M');
+  expect(payload.piece_count_auto).toBeUndefined();
 });
