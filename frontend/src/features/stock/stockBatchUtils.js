@@ -95,6 +95,7 @@ export function makeBlankStockRow(defaults = {}) {
     huid: '',
     huids: [makeHuidSlot()],
     piece_count_auto: true,
+    hallmark_state: 'not_hallmarked',
     has_bis_hallmark: false,
     size: '',
     status: 'pending_hallmark',
@@ -227,6 +228,17 @@ export function buildStockPayload(row, batch, supplier) {
     'create_error', 'piece_count_auto',
   ].forEach((key) => delete payload[key]);
   numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
+
+  const cleanedHuids = payload.huids || [];
+  const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);
+  if (hasAnyHuid) {
+    payload.hallmark_state = 'huid_done';
+  } else if (row.hallmark_state === 'stamped_no_huid') {
+    payload.hallmark_state = 'stamped_no_huid';
+  } else {
+    payload.hallmark_state = row.hallmark_state || 'not_hallmarked';
+  }
+
   return payload;
 }
 

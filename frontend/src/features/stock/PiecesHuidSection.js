@@ -1,9 +1,14 @@
 import React from 'react';
-import { Minus, Plus, ShieldCheck, Check } from 'lucide-react';
+import { AlertTriangle, Minus, Plus, ShieldCheck, Check } from 'lucide-react';
 import { MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, resizeHuids } from './stockBatchUtils';
 
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
+const BIS_JULY2026_CUTOFF = '2026-07-01';
 const slotInput = 'w-full rounded-lg border border-[#E7D9BE] bg-white px-2 py-2 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15';
+
+function isPostJuly2026(issueDate) {
+  return Boolean(issueDate && issueDate >= BIS_JULY2026_CUTOFF);
+}
 
 export default function PiecesHuidSection({
   pieceCount,
@@ -18,6 +23,7 @@ export default function PiecesHuidSection({
   const autoQty = inferPieceCount(category, itemName);
   const showAutoHint = autoApplied && autoQty > 1 && count === autoQty;
   const taggedCount = slots.filter((slot) => normalizeHuidCode(slot.huid).length === 6).length;
+  const hasPostJuly = slots.some((slot) => normalizeHuidCode(slot.huid).length === 6 && isPostJuly2026(slot.issue_date));
 
   function setCount(next) {
     const target = Math.max(1, Math.min(MAX_PIECE_COUNT, next));
@@ -48,6 +54,15 @@ export default function PiecesHuidSection({
         </span>
       </div>
 
+      {hasPostJuly && (
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-3 py-2.5 text-[11px] text-[#9B2C3D]">
+          <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+          <span>
+            <strong>BIS July 2026 rule:</strong> One or more pieces have a HUID issued on or after 1 July 2026. BIS now registers the item image on their portal. These pieces will only be billable via the <strong>NJ firm</strong> and will NOT flow into the HUID Manager.
+          </span>
+        </div>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <div className="flex flex-col gap-1.5">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9A8674]">Quantity (pieces)</span>
@@ -71,15 +86,23 @@ export default function PiecesHuidSection({
       <div className="mt-4 flex flex-col gap-2.5">
         {slots.map((slot, index) => {
           const filled = normalizeHuidCode(slot.huid).length === 6;
+          const postJuly = filled && isPostJuly2026(slot.issue_date);
           return (
-            <div key={index} className={`rounded-xl border p-3 transition ${filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
-              <div className="mb-2.5 flex items-center justify-between">
+            <div key={index} className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-red-50/40' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5C0E1B]">
-                  <ShieldCheck size={13} className="text-[#B58A3A]" /> Piece {index + 1} of {count}
+                  <ShieldCheck size={13} className={postJuly ? 'text-[#9B2C3D]' : 'text-[#B58A3A]'} /> Piece {index + 1} of {count}
                 </span>
-                {filled
-                  ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Check size={10} /> Tagged</span>
-                  : <span className="rounded-full bg-[#9A8674]/15 px-2 py-0.5 text-[10px] font-medium text-[#9A8674]">Awaiting HUID</span>}
+                <div className="flex items-center gap-1.5">
+                  {postJuly && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2C3D]/10 px-2 py-0.5 text-[10px] font-semibold text-[#9B2C3D]">
+                      <AlertTriangle size={10} /> NJ only
+                    </span>
+                  )}
+                  {filled
+                    ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Check size={10} /> Tagged</span>
+                    : <span className="rounded-full bg-[#9A8674]/15 px-2 py-0.5 text-[10px] font-medium text-[#9A8674]">Awaiting HUID</span>}
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
