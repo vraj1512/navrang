@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Minus, Plus, ShieldCheck, Check } from 'lucide-react';
 import { MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, resizeHuids } from './stockBatchUtils';
+import { get } from '../../utils/api';
 
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
 const BIS_JULY2026_CUTOFF = '2026-07-01';
@@ -18,6 +19,17 @@ export default function PiecesHuidSection({
   autoApplied,
   onChange,
 }) {
+  const [huidCategories, setHuidCategories] = useState([]);
+
+  useEffect(() => {
+    get('/huid/categories')
+      .then((categories) => {
+        setHuidCategories(Array.isArray(categories) ? categories : []);
+      })
+      .catch(() => {
+        setHuidCategories([]);
+      });
+  }, []);
   const count = Math.max(1, Number(pieceCount) || 1);
   const slots = huids && huids.length ? huids : [makeHuidSlot()];
   const autoQty = inferPieceCount(category, itemName);
@@ -126,7 +138,10 @@ export default function PiecesHuidSection({
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
-                  <input type="text" className={slotInput} placeholder="RING, TOPS..." value={slot.category || ''} onChange={(e) => setSlot(index, 'category', e.target.value)} />
+                  <input type="text" list="huid-categories" className={slotInput} placeholder="RING, TOPS..." value={slot.category || ''} onChange={(e) => setSlot(index, 'category', e.target.value)} />
+                  <datalist id="huid-categories">
+                    {huidCategories.map((cat) => <option key={cat} value={cat} />)}
+                  </datalist>
                 </label>
               </div>
             </div>
