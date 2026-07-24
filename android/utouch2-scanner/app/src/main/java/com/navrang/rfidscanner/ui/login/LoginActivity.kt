@@ -25,8 +25,15 @@ class LoginActivity : AppCompatActivity() {
                     if (user != null) {
                         startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
                         finish()
+                        return@launch
                     }
                 }
+            // No active session: auto-fill saved credentials if within the 30-day window
+            container.authRepository.getRememberedCredentials()?.let { (savedUser, savedPass) ->
+                binding.username.setText(savedUser)
+                binding.password.setText(savedPass)
+                binding.rememberMe.isChecked = true
+            }
         }
     }
 
@@ -37,10 +44,11 @@ class LoginActivity : AppCompatActivity() {
             binding.error.text = "Enter username and password."
             return
         }
+        val rememberMe = binding.rememberMe.isChecked
         binding.loginButton.busy(true)
         binding.error.text = ""
         lifecycleScope.launch {
-            runCatching { container.authRepository.login(username, password) }
+            runCatching { container.authRepository.login(username, password, rememberMe) }
                 .onSuccess {
                     binding.password.text?.clear()
                     startActivity(Intent(this@LoginActivity, HomeActivity::class.java))
