@@ -2037,6 +2037,72 @@ def _validate_invoice_for_finalization(
     return False
 
 
+_HUID_TOUCH_TO_PURITY = {"916": "916", "833": "833", "750": "750"}
+_HUID_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
+
+
+async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None:
+    """Copy each sold piece's HUID into the HUID Manager library on an IE1 sale.
+
+    Fully additive and error-swallowed: never touches financial fields, never
+    raises, and is idempotent (a HUID already in the library is left untouched).
+    NJ sales are skipped because the HUID already prints on the NJ invoice.
+    """
+    try:
+        if (invoice.get("firm_id") or "NJ") != "IE1":
+            return
+        barcodes = _invoice_stock_barcodes(invoice.get("items", []))
+        if not barcodes:
+            return
+        now = get_ist_now_isoformat()
+        for barcode in barcodes:
+            stock = await database.db.stock_items.find_one({"id": barcode})
+            if not stock:
+                continue
+            touch = str(stock.get("touch") or "").strip()
+            purity = _HUID_TOUCH_TO_PURITY.get(touch)
+            category = str(stock.get("category") or "Uncategorised").strip() or "Uncategorised"
+            for piece in (stock.get("huids") or []):
+                code = str(piece.get("huid") or "").strip().upper()
+                if not code or not _HUID_CODE_RE.match(code):
+                    continue
+                if purity is None:
+                    continue
+                existing = await database.db.huid_entries.find_one(
+                    {"huid": code, "deleted_at": None}
+                )
+                if existing:
+                    continue
+                weight = float(piece.get("weight_grams") or 0) or float(stock.get("net_weight_grams") or 0)
+                doc = {
+                    "id": str(__import__("uuid").uuid4()),
+                    "huid": code,
+                    "weight_grams": round(weight, 3),
+                    "purity": purity,
+                    "category": category[:100],
+                    "centre": piece.get("centre") or None,
+                    "issue_date": piece.get("issue_date") or now.split("T")[0],
+                    "notes": f"Auto-added from sale {invoice.get('invoice_number') or invoice.get('id')}",
+                    "created_by": current_user.get("username"),
+                    "created_by_name": current_user.get("full_name"),
+                    "created_at": now,
+                    "updated_at": None,
+                    "updated_by": None,
+                    "deleted_at": None,
+                    "deleted_by": None,
+                }
+                try:
+                    await database.db.huid_entries.insert_one(doc)
+                except Exception:
+                    continue
+    except Exception as huid_error:
+        logging.warning(
+            "HUID Manager push after sale of invoice %s failed: %s",
+            invoice.get("id"),
+            huid_error,
+        )
+
+
 async def _finalize_invoice_in_transaction(
     invoice_id: str,
     firm_id: str,
@@ -2319,6 +2385,7 @@ async def finalize_invoice(
                 invoice_id,
                 audit_error,
             )
+        await _push_sold_huids_to_manager(updated, current_user)
 
     return sanitize_doc(updated)
 

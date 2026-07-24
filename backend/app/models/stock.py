@@ -64,6 +64,20 @@ class StockAddon(BaseModel):
     amount: float = Field(0.0, ge=0)
 
 
+class StockHuid(BaseModel):
+    """One physical piece's Hallmark Unique ID and its hallmarking details.
+
+    A single tag can group several pieces (e.g. a pendant set = 3 pieces), so a
+    stock item may carry several HUIDs. When such an item is sold on an IE1
+    invoice these entries are copied into the HUID Manager library.
+    """
+
+    huid: str = Field("", max_length=6, description="6-char BIS Hallmark Unique ID, uppercase alphanumeric")
+    weight_grams: float = Field(0.0, ge=0, description="Piece weight recorded on the HUID certificate")
+    issue_date: Optional[str] = Field(None, description="HUID issue date, YYYY-MM-DD")
+    centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = Field(None, description="Hallmarking centre")
+
+
 class StockItemBase(BaseModel):
     """Base fields for stock item"""
 
@@ -98,7 +112,8 @@ class StockItemBase(BaseModel):
     addons: List[StockAddon] = Field(default_factory=list, description="Detailed fixed addons copied into POS")
 
     # Hallmark
-    huid: Optional[str] = Field(None, max_length=100, description="One or more comma-separated Hallmark Unique IDs")
+    huid: Optional[str] = Field(None, max_length=100, description="One or more comma-separated Hallmark Unique IDs. Derived from huids[] when pieces carry per-piece HUIDs.")
+    huids: List[StockHuid] = Field(default_factory=list, description="Per-piece HUID records (one per physical piece). Sold IE1 items copy these into the HUID Manager.")
     has_bis_hallmark: bool = Field(False, description="Whether BIS hallmarked")
 
     # Size (if applicable)
@@ -129,6 +144,37 @@ class StockItemBase(BaseModel):
     notes: Optional[str] = Field(None, description="Any additional notes")
 
 
+HUID_CODE_PATTERN = __import__("re").compile(r"^[A-Z0-9]{6}$")
+
+
+def normalize_stock_huids(huids: Optional[List["StockHuid"]]) -> List["StockHuid"]:
+    """Uppercase, validate and drop blank per-piece HUID rows.
+
+    A blank huid string is allowed (piece not hallmarked yet); a non-blank one
+    must be exactly 6 alphanumeric characters. Weight/date/centre are kept as-is.
+    """
+    cleaned: List[StockHuid] = []
+    for entry in (huids or []):
+        code = (entry.huid or "").strip().upper()
+        if code and not HUID_CODE_PATTERN.match(code):
+            raise ValueError(f"HUID '{code}' must be exactly 6 letters or digits (A-Z, 0-9)")
+        cleaned.append(StockHuid(
+            huid=code,
+            weight_grams=entry.weight_grams,
+            issue_date=(entry.issue_date or None),
+            centre=entry.centre,
+        ))
+    return cleaned
+
+
+def derive_huid_string(huids: List["StockHuid"], fallback: Optional[str]) -> Optional[str]:
+    """Comma-join the filled per-piece HUID codes; fall back to the plain field."""
+    codes = [h.huid for h in huids if h.huid]
+    if codes:
+        return ", ".join(codes)
+    return fallback
+
+
 class StockItemCreate(StockItemBase):
     """Fields for creating a new stock item"""
 
@@ -144,6 +190,10 @@ class StockItemCreate(StockItemBase):
         if net_weight <= 0:
             raise ValueError("Net weight must be greater than zero after deductions")
         self.net_weight_grams = net_weight
+        self.huids = normalize_stock_huids(self.huids)
+        derived = derive_huid_string(self.huids, self.huid)
+        if derived:
+            self.huid = derived
         return self
 
 
@@ -257,6 +307,7 @@ class StockItemUpdate(BaseModel):
     other_charges_desc: Optional[str] = None
     addons: Optional[List[StockAddon]] = None
     huid: Optional[str] = None
+    huids: Optional[List[StockHuid]] = None
     has_bis_hallmark: Optional[bool] = None
     size: Optional[str] = None
     image_urls: Optional[List[str]] = None

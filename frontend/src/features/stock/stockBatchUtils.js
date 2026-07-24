@@ -12,6 +12,55 @@ export function makeBatchId() {
   return `NJ-${day}-R${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
 }
 
+export const MAX_PIECE_COUNT = 20;
+
+const PIECE_COUNT_RULES = [
+  { count: 3, keywords: ['pendant set', 'necklace set', 'bridal set', 'layered set', 'choker set'] },
+  { count: 2, keywords: ['tops', 'earring', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair'] },
+];
+
+export function inferPieceCount(category, itemName) {
+  const haystack = `${category || ''} ${itemName || ''}`.toLowerCase();
+  if (!haystack.trim()) return 1;
+  for (const rule of PIECE_COUNT_RULES) {
+    if (rule.keywords.some((keyword) => haystack.includes(keyword))) return rule.count;
+  }
+  return 1;
+}
+
+export function makeHuidSlot(defaults = {}) {
+  return {
+    huid: '',
+    weight_grams: '',
+    issue_date: new Date().toISOString().slice(0, 10),
+    centre: '',
+    ...defaults,
+  };
+}
+
+export function resizeHuids(huids, count) {
+  const target = Math.max(1, Math.min(MAX_PIECE_COUNT, Number(count) || 1));
+  const current = Array.isArray(huids) ? huids : [];
+  if (current.length === target) return current;
+  if (current.length > target) return current.slice(0, target);
+  const grown = [...current];
+  while (grown.length < target) grown.push(makeHuidSlot());
+  return grown;
+}
+
+export function normalizeHuidCode(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}
+
+export function cleanHuidsForPayload(huids) {
+  return (huids || []).map((slot) => ({
+    huid: normalizeHuidCode(slot.huid),
+    weight_grams: Number(slot.weight_grams) || 0,
+    issue_date: slot.issue_date || null,
+    centre: slot.centre || null,
+  }));
+}
+
 export function makeBlankStockRow(defaults = {}) {
   const preset = PURITY_PRESETS[0];
   return {
@@ -44,6 +93,8 @@ export function makeBlankStockRow(defaults = {}) {
     other_charges_desc: '',
     addons: [],
     huid: '',
+    huids: [makeHuidSlot()],
+    piece_count_auto: true,
     has_bis_hallmark: false,
     size: '',
     status: 'pending_hallmark',
@@ -80,6 +131,9 @@ export function duplicateStockRow(row) {
     other_charges: row.other_charges,
     other_charges_desc: row.other_charges_desc,
     addons: (row.addons || []).map((addon) => ({ ...addon })),
+    piece_count: row.piece_count || 1,
+    piece_count_auto: row.piece_count_auto,
+    huids: resizeHuids([], row.piece_count || 1),
     status: row.status,
     location: row.location,
     shelf: row.shelf,
@@ -131,6 +185,9 @@ export function validateStockRow(row, { imagesRequired }) {
   if (row.wastage_percent === '' || Number(row.wastage_percent) < 0) return 'Enter supplier wastage';
   if (imagesRequired && !row.image_urls?.length) return 'Add a jewellery photo';
   if (imagesRequired && !row.supplier_tag_image_url) return 'Add the supplier tag photo';
+  const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
+  if (codes.some((code) => code.length !== 6)) return 'Each HUID must be exactly 6 letters or digits';
+  if (new Set(codes).size !== codes.length) return 'Two pieces have the same HUID';
   return '';
 }
 
@@ -154,6 +211,8 @@ export function buildStockPayload(row, batch, supplier) {
     ...row,
     ...rollup,
     addons,
+    piece_count: Math.max(1, Number(row.piece_count) || 1),
+    huids: cleanHuidsForPayload(row.huids),
     batch_id: batch.batch_id,
     supplier_id: supplier.id,
     supplier_name: supplier.name,
@@ -165,7 +224,7 @@ export function buildStockPayload(row, batch, supplier) {
   };
   [
     'client_id', 'idempotency_key', 'create_status', 'created_tag_number',
-    'create_error',
+    'create_error', 'piece_count_auto',
   ].forEach((key) => delete payload[key]);
   numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
   return payload;
