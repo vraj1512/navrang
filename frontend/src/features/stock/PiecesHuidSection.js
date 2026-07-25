@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { AlertTriangle, Check, Minus, Plus, ShieldCheck } from 'lucide-react';
-import { MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, resizeHuids } from './stockBatchUtils';
-import { get } from '../../utils/api';
+import { grossWeightPerPiece, MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, syncHuidSlots } from './stockBatchUtils';
 
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
 const BIS_JULY2026_CUTOFF = '2026-07-01';
@@ -18,23 +17,11 @@ export default function PiecesHuidSection({
   itemName,
   autoApplied,
   grossWeightGrams,
-  huidCategoriesProp,
+  huidCategories = [],
+  categoriesLoading = false,
+  categoriesError = '',
   onChange,
 }) {
-  const [fetchedCategories, setFetchedCategories] = useState(null);
-
-  useEffect(() => {
-    if (huidCategoriesProp != null) return;
-    get('/huid-entries/categories')
-      .then((res) => {
-        const data = res.data ?? res;
-        setFetchedCategories(Array.isArray(data) ? data : []);
-      })
-      .catch(() => setFetchedCategories([]));
-  }, [huidCategoriesProp]);
-
-  const huidCategories = huidCategoriesProp != null ? huidCategoriesProp : (fetchedCategories ?? []);
-
   const count = Math.max(1, Number(pieceCount) || 1);
   const slots = huids && huids.length ? huids : [makeHuidSlot()];
   const autoQty = inferPieceCount(category, itemName);
@@ -42,25 +29,26 @@ export default function PiecesHuidSection({
   const taggedCount = slots.filter((slot) => normalizeHuidCode(slot.huid).length === 6).length;
   const hasPostJuly = slots.some((slot) => normalizeHuidCode(slot.huid).length === 6 && isPostJuly2026(slot.issue_date));
 
-  const grossNum = Number(grossWeightGrams) || 0;
-  const grossPerPiece = count > 0 && grossNum > 0 ? Number((grossNum / count).toFixed(3)) : 0;
+  const grossPerPiece = grossWeightPerPiece(grossWeightGrams, count);
 
   function setCount(next) {
     const target = Math.max(1, Math.min(MAX_PIECE_COUNT, next));
-    const resized = resizeHuids(slots, target).map((slot, i) => {
-      if (i < slots.length) return slot;
-      return {
-        ...slot,
-        category: slot.category || category || '',
-        weight_grams: slot.weight_grams !== '' && slot.weight_grams != null ? slot.weight_grams : (grossPerPiece || ''),
-      };
-    });
+    const resized = syncHuidSlots(slots, target, { grossWeightGrams, category });
     onChange({ piece_count: target, huids: resized, piece_count_auto: false });
   }
 
   function setSlot(index, field, value) {
-    const nextValue = field === 'huid' ? normalizeHuidCode(value) : value;
-    const nextSlots = slots.map((slot, i) => (i === index ? { ...slot, [field]: nextValue } : slot));
+    let nextValue = field === 'huid' ? normalizeHuidCode(value) : value;
+    if (field === 'weight_grams' && value === '') nextValue = grossPerPiece || '';
+    const nextSlots = slots.map((slot, i) => {
+      if (i !== index) return slot;
+      return {
+        ...slot,
+        [field]: nextValue,
+        ...(field === 'weight_grams' ? { _weight_auto: value === '' } : {}),
+        ...(field === 'category' ? { _category_auto: value === '' } : {}),
+      };
+    });
     onChange({ huids: nextSlots });
   }
 
@@ -120,6 +108,8 @@ export default function PiecesHuidSection({
             count={count}
             grossPerPiece={grossPerPiece}
             huidCategories={huidCategories}
+            categoriesLoading={categoriesLoading}
+            categoriesError={categoriesError}
             itemCategory={category}
             onSetSlot={setSlot}
           />
@@ -129,53 +119,15 @@ export default function PiecesHuidSection({
   );
 }
 
-/* ── Per-piece HUID slot with HUIDManager-style category autocomplete ──────── */
-function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, itemCategory, onSetSlot }) {
+function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categoriesLoading, categoriesError, itemCategory, onSetSlot }) {
   const filled = normalizeHuidCode(slot.huid).length === 6;
   const postJuly = filled && isPostJuly2026(slot.issue_date);
-
-  /* category autocomplete state — mirrors HUIDManager exactly */
-  const [catSuggestions, setCatSuggestions] = useState([]);
-  const [showCatDrop, setShowCatDrop] = useState(false);
-  const [catHighlight, setCatHighlight] = useState(-1);
-  const catRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (catRef.current && !catRef.current.contains(e.target)) setShowCatDrop(false);
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside, { passive: true });
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
-  }, []);
-
-  function handleCatInput(val) {
-    onSetSlot(index, 'category', val);
-    if (val.trim()) {
-      setCatSuggestions(huidCategories.filter((c) => c.toLowerCase().includes(val.toLowerCase())));
-    } else {
-      setCatSuggestions(huidCategories);
-    }
-    setShowCatDrop(true);
-    setCatHighlight(-1);
-  }
-
-  function selectCat(cat) {
-    onSetSlot(index, 'category', cat);
-    setShowCatDrop(false);
-    setCatSuggestions([]);
-  }
-
-  function handleCatKeyDown(e) {
-    if (!showCatDrop) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setCatHighlight((h) => Math.min(h + 1, catSuggestions.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setCatHighlight((h) => Math.max(h - 1, 0)); }
-    else if (e.key === 'Enter' && catHighlight >= 0) { e.preventDefault(); selectCat(catSuggestions[catHighlight]); }
-    else if (e.key === 'Escape') { setShowCatDrop(false); }
-  }
+  const categoryOptions = useMemo(() => {
+    const values = [slot.category, itemCategory, ...huidCategories]
+      .map((value) => String(value || '').trim())
+      .filter(Boolean);
+    return [...new Set(values)];
+  }, [slot.category, itemCategory, huidCategories]);
 
   return (
     <div className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-red-50/40' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
@@ -217,12 +169,6 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, itemCateg
             placeholder={grossPerPiece ? String(grossPerPiece) : '0.000'}
             value={slot.weight_grams ?? ''}
             onChange={(e) => onSetSlot(index, 'weight_grams', e.target.value)}
-            onFocus={(e) => {
-              if ((slot.weight_grams === '' || slot.weight_grams == null) && grossPerPiece) {
-                onSetSlot(index, 'weight_grams', grossPerPiece);
-                requestAnimationFrame(() => e.target.select());
-              }
-            }}
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -238,40 +184,19 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, itemCateg
         </label>
       </div>
 
-      {/* Row 2: Category — HUIDManager pattern */}
-      <div ref={catRef} className="relative mt-2">
+      <label className="mt-2 flex flex-col gap-1">
         <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
-        <input
-          type="text"
-          autoComplete="off"
-          className={`${slotInput} mt-1`}
-          placeholder={itemCategory || 'RING, CHAIN, TOPS…'}
+        <select
+          className={slotInput}
           value={slot.category || ''}
-          onChange={(e) => handleCatInput(e.target.value)}
-          onKeyDown={handleCatKeyDown}
-          onFocus={() => {
-            const suggestions = slot.category?.trim()
-              ? huidCategories.filter((c) => c.toLowerCase().includes(slot.category.toLowerCase()))
-              : huidCategories;
-            setCatSuggestions(suggestions);
-            setShowCatDrop(suggestions.length > 0);
-          }}
-        />
-        {showCatDrop && catSuggestions.length > 0 && (
-          <ul className="absolute left-0 right-0 z-30 mt-1 max-h-40 list-none overflow-y-auto rounded-xl border border-[#E7D9BE] bg-white p-1 shadow-[0_8px_24px_-8px_rgba(31,22,18,.18)]" style={{ margin: 0 }}>
-            {catSuggestions.map((cat, i) => (
-              <li
-                key={cat}
-                onMouseDown={() => selectCat(cat)}
-                onTouchStart={(e) => { e.preventDefault(); selectCat(cat); }}
-                className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${i === catHighlight ? 'bg-[#5C0E1B] text-white' : 'text-[#1F1612] hover:bg-[#F5EEDC]'}`}
-              >
-                {cat}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          disabled={categoriesLoading && categoryOptions.length === 0}
+          onChange={(e) => onSetSlot(index, 'category', e.target.value)}
+        >
+          <option value="">{categoriesLoading ? 'Loading saved categories...' : 'Choose saved category'}</option>
+          {categoryOptions.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+        </select>
+        {categoriesError && categoryOptions.length === 0 && <span className="text-[10px] text-[#9B2C3D]">{categoriesError}</span>}
+      </label>
     </div>
   );
 }
