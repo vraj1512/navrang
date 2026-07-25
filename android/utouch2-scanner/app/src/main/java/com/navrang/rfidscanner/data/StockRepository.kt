@@ -57,6 +57,9 @@ class StockRepository(private val api: NavrangApi) {
     suspend fun recover(idempotencyKey: String): StockItemDto =
         api.stockByIdempotencyKey(idempotencyKey)
 
+    suspend fun getByTagNumber(tagNumber: Long): StockItemDto =
+        api.stock(tagNumber)
+
     suspend fun queue(
         item: StockItemDto,
         forceReprint: Boolean = false,

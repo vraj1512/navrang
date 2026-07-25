@@ -13,6 +13,7 @@ import com.navrang.rfidscanner.data.VerifyOutcome
 import com.navrang.rfidscanner.databinding.ActivityVerifyBinding
 import com.navrang.rfidscanner.domain.EpcCodec
 import com.navrang.rfidscanner.network.StockItemDto
+import com.navrang.rfidscanner.ui.apiImageUrl
 import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.showError
@@ -77,7 +78,7 @@ class VerifyActivity : AppCompatActivity() {
         binding.tagNumber.setText(item.tagNumber.toString())
         selectedTag = item.tagNumber
         binding.itemImage.visibility = View.VISIBLE
-        binding.itemImage.load(item.thumbnailUrl ?: item.imageUrls.firstOrNull()) { crossfade(true) }
+        binding.itemImage.load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
         binding.itemSummary.text = "#${item.tagNumber}  ·  ${item.itemName}\n${item.metal} ${item.purity}  ·  ${item.category}  ·  ${"%.3f".format(item.netWeightGrams)} g\nHUID ${item.huid ?: "—"}\nExpected EPC ${EpcCodec.forTag(item.tagNumber)}"
         val businessEligible = item.status !in setOf("sold", "melted") && item.invoiceId == null
         val alreadyComplete = item.tagWorkflowState == "attached_tallied"
