@@ -70,6 +70,10 @@ class SeuicUhfScanner private constructor(
         }
     }
 
+    override fun requestStop() {
+        stopRequested = true
+    }
+
     override suspend fun open(): ScannerStatus {
         val requestedGeneration = sessionGeneration.get()
         return serialized {
@@ -273,6 +277,9 @@ class SeuicUhfScanner private constructor(
             }
             Log.i(TAG, "Continuous inventory completed tags=${tags.size} embeddedTid=$embeddedTidCount")
             if (embeddedTidCount < tags.size) Thread.sleep(DIRECT_READ_SETTLE_MS)
+            // inventoryContinuous honored stopRequested and returned cleanly; clear the flag so the
+            // TID-read loop (which calls requireActiveSession on every tag) doesn't throw.
+            stopRequested = false
             buildList {
                 for (tag in tags) {
                     requireActiveSession(requestedGeneration)
@@ -420,11 +427,10 @@ class SeuicUhfScanner private constructor(
                 throw ScannerException.Unavailable("SEUIC inventory did not stop")
             }
             stopped = true
-            if (
-                stopRequested ||
-                !sessionArmed ||
-                sessionGeneration.get() != expectedGeneration
-            ) {
+            // A user Stop only sets stopRequested; the session is still armed and the generation is
+            // unchanged. That is a clean finish — return everything collected so far. onPause/disarm
+            // additionally clears sessionArmed and bumps the generation, which is a real teardown.
+            if (!sessionArmed || sessionGeneration.get() != expectedGeneration) {
                 throw ScannerException.Unavailable("SEUIC continuous inventory was canceled")
             }
             return accumulated.values()

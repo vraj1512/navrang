@@ -20,4 +20,11 @@ interface UhfScanner {
         onProgress: (tagCount: Int) -> Unit = {},
     ): List<RfidTagRead> = throw ScannerException.Unavailable("Continuous scan is not supported on this scanner")
     suspend fun locate(targetEpc: String, durationMillis: Long = 350): TagSignal?
+
+    /**
+     * Request the scanner to stop any ongoing operation. Sets a volatile flag that the scan loop
+     * checks every poll cycle (~25ms). Non-blocking, safe to call from any thread including UI.
+     * Does NOT enter the scanner's serialized executor queue; returns immediately.
+     */
+    fun requestStop() = Unit
 }
