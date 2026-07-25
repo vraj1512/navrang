@@ -6,6 +6,7 @@ import com.navrang.rfidscanner.network.RfidScanRequest
 import com.navrang.rfidscanner.network.RfidVerifyRequest
 import com.navrang.rfidscanner.network.StockItemDto
 import com.navrang.rfidscanner.network.isAmbiguousNetworkFailure
+import retrofit2.HttpException
 
 sealed interface VerifyOutcome {
     data class Verified(val item: StockItemDto, val reconciled: Boolean = false) : VerifyOutcome
@@ -51,9 +52,14 @@ class RfidRepository(private val api: NavrangApi) {
         return try {
             VerifyOutcome.Verified(api.verifyRfid(tagNumber, RfidVerifyRequest(epc, tid, proof)))
         } catch (failure: Throwable) {
-            if (!failure.isAmbiguousNetworkFailure()) throw failure
-            val item = api.stock(tagNumber)
+            val isConflict = failure is HttpException && failure.code() == 409
+            if (!failure.isAmbiguousNetworkFailure() && !isConflict) throw failure
+            val item = runCatching { api.stock(tagNumber) }.getOrElse {
+                if (isConflict) throw failure
+                throw it
+            }
             if (item.rfidEpc == epc && item.rfidTid == tid) VerifyOutcome.Verified(item, reconciled = true)
+            else if (isConflict) throw failure
             else VerifyOutcome.Rejected("Save result is uncertain. Scan the physical tag again before retrying.")
         }
     }

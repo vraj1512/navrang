@@ -21,7 +21,7 @@ import retrofit2.HttpException
 
 val Activity.container get() = (application as NavrangScannerApp).container
 
-fun Activity.showError(error: Throwable) {
+fun Activity.showError(error: Throwable, message: String = error.userMessage()) {
     if (error is HttpException && error.code() == 401) {
         container.authRepository.clear()
         startActivity(
@@ -30,7 +30,7 @@ fun Activity.showError(error: Throwable) {
         )
         finish()
     }
-    Toast.makeText(this, error.userMessage(), Toast.LENGTH_LONG).show()
+    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }
 fun Activity.showMessage(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 fun View.busy(value: Boolean) { isEnabled = !value; alpha = if (value) 0.55f else 1f }

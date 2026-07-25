@@ -771,6 +771,86 @@ def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
     proofs.delete_one.assert_awaited_once()
 
 
+def test_verify_exact_retry_returns_already_attached_item_without_mutation(monkeypatch):
+    epc = stock.tag_number_to_epc(14001)
+    item = stock_item(
+        14001,
+        rfid_epc=epc,
+        rfid_tid="E280A1",
+        tag_workflow_required=True,
+        tag_workflow_state="attached_tallied",
+        tag_verified_at="2026-07-25T20:23:30+05:30",
+    )
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        find_one_and_update=AsyncMock(),
+    )
+    proofs = SimpleNamespace(find_one_and_update=AsyncMock())
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=collection, rfid_scan_proofs=proofs),
+    )
+    audit = AsyncMock()
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    result = asyncio.run(
+        stock.verify_and_save_rfid(
+            14001,
+            RfidVerifyRequest(
+                rfid_epc=epc,
+                verification_token="x" * 32,
+                rfid_tid="E280A1",
+                source="utouch2",
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "tester"},
+        )
+    )
+
+    assert result.tag_workflow_state == "attached_tallied"
+    assert result.rfid_epc == epc
+    assert result.rfid_tid == "E280A1"
+    collection.find_one_and_update.assert_not_awaited()
+    proofs.find_one_and_update.assert_not_awaited()
+    audit.assert_not_awaited()
+
+
+def test_verify_retry_with_different_tid_still_conflicts(monkeypatch):
+    epc = stock.tag_number_to_epc(14001)
+    item = stock_item(
+        14001,
+        rfid_epc=epc,
+        rfid_tid="E280A1",
+        tag_workflow_required=True,
+        tag_workflow_state="attached_tallied",
+        tag_verified_at="2026-07-25T20:23:30+05:30",
+    )
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(
+            stock.verify_and_save_rfid(
+                14001,
+                RfidVerifyRequest(
+                    rfid_epc=epc,
+                    verification_token="x" * 32,
+                    rfid_tid="E280A2",
+                    source="utouch2",
+                ),
+                request=SimpleNamespace(client=None),
+                current_user={"username": "tester"},
+            )
+        )
+
+    assert exc_info.value.status_code == 409
+    collection.find_one_and_update.assert_not_awaited()
+
+
 def test_verify_rejects_wrong_epc_before_mutation(monkeypatch):
     collection = SimpleNamespace(
         find_one=AsyncMock(return_value=stock_item(14001)),
