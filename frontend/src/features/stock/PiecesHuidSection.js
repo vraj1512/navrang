@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, Minus, Plus, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Check, Minus, Plus, ShieldCheck } from 'lucide-react';
 import { MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, resizeHuids } from './stockBatchUtils';
 import { get } from '../../utils/api';
 
@@ -9,86 +9,6 @@ const slotInput = 'w-full rounded-lg border border-[#E7D9BE] bg-white px-2 py-2.
 
 function isPostJuly2026(issueDate) {
   return Boolean(issueDate && issueDate >= BIS_JULY2026_CUTOFF);
-}
-
-/* ── Chip category picker ──────────────────────────────────────────────────
-   Shows existing HUID-manager categories as tappable chips.
-   Falls back to a plain text input if you type something not in the list.
-   Works on iOS Safari (no datalist needed).
-*/
-function CategoryPicker({ value, onChange, suggestions, placeholder }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const ref = useRef(null);
-
-  useEffect(() => {
-    function handleOutside(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('touchstart', handleOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('touchstart', handleOutside);
-    };
-  }, []);
-
-  const filtered = suggestions.filter((s) =>
-    !query || s.toLowerCase().includes(query.toLowerCase())
-  );
-
-  function pick(cat) {
-    onChange(cat);
-    setQuery('');
-    setOpen(false);
-  }
-
-  function handleInputChange(e) {
-    setQuery(e.target.value);
-    onChange(e.target.value);
-    if (!open) setOpen(true);
-  }
-
-  function handleClear() {
-    onChange('');
-    setQuery('');
-  }
-
-  return (
-    <div ref={ref} className="relative">
-      <div className="flex items-center gap-1 rounded-lg border border-[#E7D9BE] bg-white transition focus-within:border-[#B58A3A] focus-within:ring-2 focus-within:ring-[#B58A3A]/15">
-        <input
-          type="text"
-          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2.5 text-sm text-[#1F1612] outline-none"
-          placeholder={placeholder || 'RING…'}
-          value={value || query}
-          onChange={handleInputChange}
-          onFocus={() => setOpen(true)}
-        />
-        {value
-          ? <button type="button" tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); handleClear(); }} className="grid h-8 w-7 shrink-0 place-items-center text-[#9A8674] hover:text-[#5C0E1B]"><X size={13} /></button>
-          : <button type="button" tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); setOpen((v) => !v); }} className="grid h-8 w-7 shrink-0 place-items-center text-[#9A8674]"><ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}
-      </div>
-
-      {open && filtered.length > 0 && (
-        <div className="absolute left-0 right-0 top-full z-[50] mt-1 max-h-40 overflow-y-auto rounded-xl border border-[#E7D9BE] bg-white shadow-[0_8px_24px_-8px_rgba(31,22,18,.18)]">
-          {filtered.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onMouseDown={(e) => { e.preventDefault(); pick(cat); }}
-              onTouchStart={(e) => { e.preventDefault(); pick(cat); }}
-              className={'flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition hover:bg-[#F5EEDC] '
-                + (value === cat ? 'font-semibold text-[#5C0E1B] bg-[#F5EEDC]' : 'text-[#1F1612]')}
-            >
-              {value === cat && <Check size={13} className="shrink-0 text-[#5C0E1B]" />}
-              {cat}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function PiecesHuidSection({
@@ -104,7 +24,6 @@ export default function PiecesHuidSection({
   const [fetchedCategories, setFetchedCategories] = useState(null);
 
   useEffect(() => {
-    // Only fetch internally if parent hasn't provided the prop (null/undefined)
     if (huidCategoriesProp != null) return;
     get('/huid-entries/categories')
       .then((res) => {
@@ -114,7 +33,6 @@ export default function PiecesHuidSection({
       .catch(() => setFetchedCategories([]));
   }, [huidCategoriesProp]);
 
-  // huidCategoriesProp can be [] (loaded but empty) or null (not provided by parent)
   const huidCategories = huidCategoriesProp != null ? huidCategoriesProp : (fetchedCategories ?? []);
 
   const count = Math.max(1, Number(pieceCount) || 1);
@@ -168,7 +86,7 @@ export default function PiecesHuidSection({
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-3 py-2.5 text-[11px] text-[#9B2C3D]">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           <span>
-            <strong>BIS July 2026 rule:</strong> One or more pieces have a HUID issued on or after 1 July 2026. BIS now registers the item image on their portal. These pieces will only be billable via the <strong>NJ firm</strong> and will NOT flow into the HUID Manager.
+            <strong>BIS July 2026 rule:</strong> One or more pieces have a HUID issued on or after 1 July 2026. These pieces will only be billable via the <strong>NJ firm</strong> and will NOT flow into the HUID Manager.
           </span>
         </div>
       )}
@@ -194,86 +112,166 @@ export default function PiecesHuidSection({
       </div>
 
       <div className="mt-4 flex flex-col gap-2.5">
-        {slots.map((slot, index) => {
-          const filled = normalizeHuidCode(slot.huid).length === 6;
-          const postJuly = filled && isPostJuly2026(slot.issue_date);
-          return (
-            <div key={index} className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-red-50/40' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5C0E1B]">
-                  <ShieldCheck size={13} className={postJuly ? 'text-[#9B2C3D]' : 'text-[#B58A3A]'} /> Piece {index + 1} of {count}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {postJuly && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2C3D]/10 px-2 py-0.5 text-[10px] font-semibold text-[#9B2C3D]">
-                      <AlertTriangle size={10} /> NJ only
-                    </span>
-                  )}
-                  {filled
-                    ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Check size={10} /> Tagged</span>
-                    : <span className="rounded-full bg-[#9A8674]/15 px-2 py-0.5 text-[10px] font-medium text-[#9A8674]">Awaiting HUID</span>}
-                </div>
-              </div>
-
-              {/* HUID + Weight row */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">HUID code</span>
-                  <input
-                    className={`${slotInput} text-center font-mono font-semibold uppercase tracking-[.18em]`}
-                    maxLength={6}
-                    placeholder="6-char"
-                    value={slot.huid || ''}
-                    onChange={(e) => setSlot(index, 'huid', e.target.value)}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Gross wt (g)</span>
-                  <input
-                    className={`${slotInput} text-center font-mono`}
-                    inputMode="decimal"
-                    type="number"
-                    step="0.001"
-                    placeholder={grossPerPiece ? String(grossPerPiece) : '0.000'}
-                    value={slot.weight_grams ?? ''}
-                    onChange={(e) => setSlot(index, 'weight_grams', e.target.value)}
-                    onFocus={(e) => {
-                      if ((slot.weight_grams === '' || slot.weight_grams == null) && grossPerPiece) {
-                        setSlot(index, 'weight_grams', grossPerPiece);
-                        requestAnimationFrame(() => e.target.select());
-                      }
-                    }}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Issued</span>
-                  <input type="date" className={`${slotInput} font-mono text-[12px]`} value={slot.issue_date || ''} onChange={(e) => setSlot(index, 'issue_date', e.target.value)} />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Centre</span>
-                  <select className={slotInput} value={slot.centre || ''} onChange={(e) => setSlot(index, 'centre', e.target.value)}>
-                    <option value="">—</option>
-                    {CENTRES.map((centre) => <option key={centre} value={centre}>{centre}</option>)}
-                  </select>
-                </label>
-              </div>
-
-              {/* Category row — custom picker works on iOS */}
-              <div className="mt-2">
-                <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
-                  <CategoryPicker
-                    value={slot.category || ''}
-                    onChange={(v) => setSlot(index, 'category', v)}
-                    suggestions={huidCategories.length > 0 ? huidCategories : (category ? [category] : [])}
-                    placeholder={category || 'RING, TOPS…'}
-                  />
-                </label>
-              </div>
-            </div>
-          );
-        })}
+        {slots.map((slot, index) => (
+          <HuidSlot
+            key={index}
+            slot={slot}
+            index={index}
+            count={count}
+            grossPerPiece={grossPerPiece}
+            huidCategories={huidCategories}
+            itemCategory={category}
+            onSetSlot={setSlot}
+          />
+        ))}
       </div>
     </section>
+  );
+}
+
+/* ── Per-piece HUID slot with HUIDManager-style category autocomplete ──────── */
+function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, itemCategory, onSetSlot }) {
+  const filled = normalizeHuidCode(slot.huid).length === 6;
+  const postJuly = filled && isPostJuly2026(slot.issue_date);
+
+  /* category autocomplete state — mirrors HUIDManager exactly */
+  const [catSuggestions, setCatSuggestions] = useState([]);
+  const [showCatDrop, setShowCatDrop] = useState(false);
+  const [catHighlight, setCatHighlight] = useState(-1);
+  const catRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (catRef.current && !catRef.current.contains(e.target)) setShowCatDrop(false);
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
+
+  function handleCatInput(val) {
+    onSetSlot(index, 'category', val);
+    if (val.trim()) {
+      setCatSuggestions(huidCategories.filter((c) => c.toLowerCase().includes(val.toLowerCase())));
+    } else {
+      setCatSuggestions(huidCategories);
+    }
+    setShowCatDrop(true);
+    setCatHighlight(-1);
+  }
+
+  function selectCat(cat) {
+    onSetSlot(index, 'category', cat);
+    setShowCatDrop(false);
+    setCatSuggestions([]);
+  }
+
+  function handleCatKeyDown(e) {
+    if (!showCatDrop) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setCatHighlight((h) => Math.min(h + 1, catSuggestions.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setCatHighlight((h) => Math.max(h - 1, 0)); }
+    else if (e.key === 'Enter' && catHighlight >= 0) { e.preventDefault(); selectCat(catSuggestions[catHighlight]); }
+    else if (e.key === 'Escape') { setShowCatDrop(false); }
+  }
+
+  return (
+    <div className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-red-50/40' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5C0E1B]">
+          <ShieldCheck size={13} className={postJuly ? 'text-[#9B2C3D]' : 'text-[#B58A3A]'} /> Piece {index + 1} of {count}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {postJuly && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2C3D]/10 px-2 py-0.5 text-[10px] font-semibold text-[#9B2C3D]">
+              <AlertTriangle size={10} /> NJ only
+            </span>
+          )}
+          {filled
+            ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Check size={10} /> Tagged</span>
+            : <span className="rounded-full bg-[#9A8674]/15 px-2 py-0.5 text-[10px] font-medium text-[#9A8674]">Awaiting HUID</span>}
+        </div>
+      </div>
+
+      {/* Row 1: HUID, weight, issued, centre */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <label className="flex flex-col gap-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">HUID code</span>
+          <input
+            className={`${slotInput} text-center font-mono font-semibold uppercase tracking-[.18em]`}
+            maxLength={6}
+            placeholder="6-char"
+            value={slot.huid || ''}
+            onChange={(e) => onSetSlot(index, 'huid', e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Gross wt (g)</span>
+          <input
+            className={`${slotInput} text-center font-mono`}
+            inputMode="decimal"
+            type="number"
+            step="0.001"
+            placeholder={grossPerPiece ? String(grossPerPiece) : '0.000'}
+            value={slot.weight_grams ?? ''}
+            onChange={(e) => onSetSlot(index, 'weight_grams', e.target.value)}
+            onFocus={(e) => {
+              if ((slot.weight_grams === '' || slot.weight_grams == null) && grossPerPiece) {
+                onSetSlot(index, 'weight_grams', grossPerPiece);
+                requestAnimationFrame(() => e.target.select());
+              }
+            }}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Issued</span>
+          <input type="date" className={`${slotInput} font-mono text-[12px]`} value={slot.issue_date || ''} onChange={(e) => onSetSlot(index, 'issue_date', e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Centre</span>
+          <select className={slotInput} value={slot.centre || ''} onChange={(e) => onSetSlot(index, 'centre', e.target.value)}>
+            <option value="">—</option>
+            {CENTRES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {/* Row 2: Category — HUIDManager pattern */}
+      <div ref={catRef} className="relative mt-2">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
+        <input
+          type="text"
+          autoComplete="off"
+          className={`${slotInput} mt-1`}
+          placeholder={itemCategory || 'RING, CHAIN, TOPS…'}
+          value={slot.category || ''}
+          onChange={(e) => handleCatInput(e.target.value)}
+          onKeyDown={handleCatKeyDown}
+          onFocus={() => {
+            const suggestions = slot.category?.trim()
+              ? huidCategories.filter((c) => c.toLowerCase().includes(slot.category.toLowerCase()))
+              : huidCategories;
+            setCatSuggestions(suggestions);
+            setShowCatDrop(suggestions.length > 0);
+          }}
+        />
+        {showCatDrop && catSuggestions.length > 0 && (
+          <ul className="absolute left-0 right-0 z-30 mt-1 max-h-40 list-none overflow-y-auto rounded-xl border border-[#E7D9BE] bg-white p-1 shadow-[0_8px_24px_-8px_rgba(31,22,18,.18)]" style={{ margin: 0 }}>
+            {catSuggestions.map((cat, i) => (
+              <li
+                key={cat}
+                onMouseDown={() => selectCat(cat)}
+                onTouchStart={(e) => { e.preventDefault(); selectCat(cat); }}
+                className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${i === catHighlight ? 'bg-[#5C0E1B] text-white' : 'text-[#1F1612] hover:bg-[#F5EEDC]'}`}
+              >
+                {cat}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

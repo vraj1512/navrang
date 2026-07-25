@@ -523,6 +523,7 @@ export default function StockBatchEntry() {
   }, [allValid, rows, batchFields, supplier, navigate, munimRef]);
 
   return (
+    <>
     <AppLayout>
       <div className="min-h-screen bg-[#FBF8F1]">
         {/* Maroon header */}
@@ -635,74 +636,77 @@ export default function StockBatchEntry() {
         </div>
       </div>
 
-      {/* Review overlay — z-[200] clears BottomNavigation z-50 */}
-      {reviewOpen && (
-        <div className="fixed inset-0 z-[200] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => setReviewOpen(false)}>
-          <div className="w-full max-w-2xl overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Before saving</p>
-                <h2 className="text-xl font-semibold">{rows.length} item{rows.length !== 1 ? 's' : ''} from {supplier?.name}</h2>
-              </div>
-              <button type="button" onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><X size={18} /></button>
-            </div>
-            <div className="max-h-[55vh] divide-y divide-[#EFE5D2] overflow-y-auto">
-              {rows.map((r, i) => {
-                const net = computeNetWeight(r);
-                return (
-                  <div key={r.client_id} className="grid items-center gap-2 px-5 py-3.5 md:grid-cols-[2.5rem_1fr_auto]">
-                    <span className="hidden h-9 w-9 place-items-center rounded-lg bg-[#F5EEDC] font-mono text-sm font-semibold text-[#7A5A24] md:grid">{i + 1}</span>
-                    <div>
-                      <p className="font-semibold text-[#1F1612]">{r.item_name} <span className="font-normal text-[#9A8674]">· {r.category}</span></p>
-                      <p className="text-[.78rem] text-[#7A685C]">{r.purity} · wastage {r.wastage_percent}% · gross {fmt(r.gross_weight_grams, 3)}g · net {fmt(net, 3)}g</p>
-                    </div>
-                    <span className={`text-xs font-semibold ${r.create_status === 'created' ? 'text-emerald-700' : r.create_error ? 'text-[#9B2C3D]' : 'text-[#7A5A24]'}`}>
-                      {r.create_status === 'created' ? `Tag #${r.created_tag_number}` : r.create_error || 'Ready'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex flex-col gap-3 border-t border-[#E7D9BE] bg-[#FFFDF8] p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="text-xs text-[#9A8674]">Batch total</div>
-                <div className="font-mono text-lg font-semibold">{fmt(totalGross, 3)}g gross</div>
-              </div>
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setReviewOpen(false)} disabled={saving} className="flex items-center gap-2 rounded-xl border border-[#E7D9BE] px-4 py-3 text-sm font-semibold hover:bg-[#F5EEDC] disabled:opacity-50">
-                  <RotateCcw size={15} />Edit
-                </button>
-                <button type="button" onClick={save} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
-                  {saving ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
-                  {saving ? 'Saving…' : `Save all ${rows.length} items`}
-                </button>
-              </div>
-            </div>
-            <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-5 py-3 text-xs text-[#6E5428]">
-              <Printer size={14} className="mt-0.5 shrink-0" />After saving, an RFID tag is queued for each item. Nothing prints from this screen.
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Review overlay removed — moved outside AppLayout below */}
 
       <datalist id="batch-item-names">{itemNameSuggestions.map((v) => <option key={v} value={v} />)}</datalist>
       <datalist id="batch-categories">{categorySuggestions.map((v) => <option key={v} value={v} />)}</datalist>
-
-      {/* Sticky mobile review CTA — sits above BottomNavigation (z-50) */}
-      <div className="fixed bottom-[env(safe-area-inset-bottom,0px)] left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 py-3 backdrop-blur-md md:hidden">
-        <button
-          type="button"
-          onClick={attemptReview}
-          className={'flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-semibold transition active:scale-[.98] '
-            + (allValid
-              ? 'bg-[#5C0E1B] text-white shadow-[0_2px_12px_rgba(92,14,27,.30)]'
-              : 'bg-[#5C0E1B]/20 text-[#5C0E1B]')}
-        >
-          {allValid
-            ? <><Tag size={16} />Review {rows.length} item{rows.length !== 1 ? 's' : ''} &amp; save</>
-            : <><AlertTriangle size={15} />{invalidRows.length} field{invalidRows.length !== 1 ? 's' : ''} need attention</>}
-        </button>
-      </div>
     </AppLayout>
+
+    {/* Review overlay — outside AppLayout so iOS overflow-auto stacking can't trap it */}
+    {reviewOpen && (
+      <div className="fixed inset-0 z-[200] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => setReviewOpen(false)}>
+        <div className="w-full max-w-2xl overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)]" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Before saving</p>
+              <h2 className="text-xl font-semibold">{rows.length} item{rows.length !== 1 ? 's' : ''} from {supplier?.name}</h2>
+            </div>
+            <button type="button" onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><X size={18} /></button>
+          </div>
+          <div className="max-h-[45vh] divide-y divide-[#EFE5D2] overflow-y-auto">
+            {rows.map((r, i) => {
+              const net = computeNetWeight(r);
+              return (
+                <div key={r.client_id} className="grid items-center gap-2 px-5 py-3.5 md:grid-cols-[2.5rem_1fr_auto]">
+                  <span className="hidden h-9 w-9 place-items-center rounded-lg bg-[#F5EEDC] font-mono text-sm font-semibold text-[#7A5A24] md:grid">{i + 1}</span>
+                  <div>
+                    <p className="font-semibold text-[#1F1612]">{r.item_name} <span className="font-normal text-[#9A8674]">· {r.category}</span></p>
+                    <p className="text-[.78rem] text-[#7A685C]">{r.purity} · wastage {r.wastage_percent}% · gross {fmt(r.gross_weight_grams, 3)}g · net {fmt(net, 3)}g</p>
+                  </div>
+                  <span className={`text-xs font-semibold ${r.create_status === 'created' ? 'text-emerald-700' : r.create_error ? 'text-[#9B2C3D]' : 'text-[#7A5A24]'}`}>
+                    {r.create_status === 'created' ? `Tag #${r.created_tag_number}` : r.create_error || 'Ready'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-col gap-3 border-t border-[#E7D9BE] bg-[#FFFDF8] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-xs text-[#9A8674]">Batch total</div>
+              <div className="font-mono text-lg font-semibold">{fmt(totalGross, 3)}g gross</div>
+            </div>
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setReviewOpen(false)} disabled={saving} className="flex items-center gap-2 rounded-xl border border-[#E7D9BE] px-4 py-3 text-sm font-semibold hover:bg-[#F5EEDC] disabled:opacity-50">
+                <RotateCcw size={15} />Edit
+              </button>
+              <button type="button" onClick={save} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
+                {saving ? 'Saving…' : `Save all ${rows.length} items`}
+              </button>
+            </div>
+          </div>
+          <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-5 py-3 text-xs text-[#6E5428]">
+            <Printer size={14} className="mt-0.5 shrink-0" />After saving, an RFID tag is queued for each item. Nothing prints from this screen.
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* Sticky mobile review CTA — outside AppLayout, clears BottomNavigation (~82px from bottom) */}
+    <div className="fixed left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 py-3 backdrop-blur-md md:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 82px)' }}>
+      <button
+        type="button"
+        onClick={attemptReview}
+        className={'flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-semibold transition active:scale-[.98] '
+          + (allValid
+            ? 'bg-[#5C0E1B] text-white shadow-[0_2px_12px_rgba(92,14,27,.30)]'
+            : 'bg-[#5C0E1B]/20 text-[#5C0E1B]')}
+      >
+        {allValid
+          ? <><Tag size={16} />Review {rows.length} item{rows.length !== 1 ? 's' : ''} &amp; save</>
+          : <><AlertTriangle size={15} />{invalidRows.length} field{invalidRows.length !== 1 ? 's' : ''} need attention</>}
+      </button>
+    </div>
+    </>
   );
 }
