@@ -182,9 +182,9 @@ class TallyActivity : AppCompatActivity() {
         if (!isScanning) return
         binding.status.text = "Stopping scan…"
         binding.stopButton.busy(true)
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { container.scanner.stop(scannerOwnerToken) }
-        }
+        // requestStop() is a direct volatile write — non-blocking, no executor queue.
+        // The scan loop sees it within one poll cycle (~25ms) and exits cleanly.
+        container.scanner.requestStop()
     }
 
     /** Toggles the Scan/Stop button pair. Scan is hidden while scanning; Stop is hidden otherwise. */

@@ -38,6 +38,10 @@ class FakeUhfScanner(
         if (ownerToken == this.ownerToken) armed = false
     }
 
+    override fun requestStop() {
+        armed = false
+    }
+
     override suspend fun stop(ownerToken: Long?) {
         if (ownerToken == null || ownerToken == this.ownerToken) armed = false
     }
