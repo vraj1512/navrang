@@ -75,6 +75,8 @@ class VerifyActivity : AppCompatActivity() {
     }
 
     private fun selectItem(item: StockItemDto) {
+        // Reset scan state — staff may be loading a new product after a successful verify
+        isScanning = false
         binding.tagNumber.setText(item.tagNumber.toString())
         selectedTag = item.tagNumber
         binding.itemImage.visibility = View.VISIBLE
@@ -84,12 +86,14 @@ class VerifyActivity : AppCompatActivity() {
         val alreadyComplete = item.tagWorkflowState == "attached_tallied"
             || (item.tagWorkflowState == null && !item.rfidEpc.isNullOrBlank() && !item.rfidTid.isNullOrBlank())
         val printerReady = item.tagWorkflowState == "tag_printed" || !item.tagWorkflowRequired
-        binding.scanButton.isEnabled = businessEligible && printerReady && !alreadyComplete
+        val canScan = businessEligible && printerReady && !alreadyComplete
+        binding.scanButton.isEnabled = canScan
+        binding.scanButton.busy(false)
         binding.result.text = when {
             alreadyComplete -> "ATTACHED AND TALLIED\nThis product and RFID chip are already linked in ERP."
             !businessEligible -> "This item is not eligible for RFID verification."
             !printerReady -> "ERP has not confirmed tag printing yet. Refresh after the label prints."
-            else -> "Stick the printed tag on this exact product. Keep every other tag away from the reader."
+            else -> "Stick the printed tag on this exact product. Keep every other tag away from the reader, then press the trigger."
         }
     }
 
@@ -98,32 +102,44 @@ class VerifyActivity : AppCompatActivity() {
         if (isScanning) return
         isScanning = true
         binding.scanButton.busy(true)
-        binding.result.text = "Reading EPC and TID…"
+        binding.result.text = "Confirm the tag is physically attached to the product before scanning."
         lifecycleScope.launch {
             var verified = false
             runCatching {
-                binding.result.text = "Confirm the tag is physically attached to the product before scanning."
+                val expectedEpc = EpcCodec.forTag(tag)
                 val read = withContext(Dispatchers.IO) {
                     if (!container.scanner.status().ready) container.scanner.open()
-                    container.scanner.scanSingle()
+                    // Use a short batch window then pick the tag matching the expected EPC.
+                    // This handles the case where nearby tags or the reader gun's own label
+                    // are in the field — we only care about the one product we're verifying.
+                    try {
+                        val single = container.scanner.scanSingle()
+                        single
+                    } catch (e: com.navrang.rfidscanner.scanner.ScannerException.MultipleTags) {
+                        // Multiple tags detected — run a short batch and pick the expected one
+                        val reads = container.scanner.scanBatch(1_500)
+                        val normalized = expectedEpc.uppercase().trim()
+                        reads.firstOrNull { it.epc.uppercase().trim() == normalized }
+                            ?: throw com.navrang.rfidscanner.scanner.ScannerException.InvalidTag(
+                                "Scanned ${reads.size} tags but none matched tag #$tag. Remove other tags and retry."
+                            )
+                    }
                 }
                 if (read.epc.isNotBlank() && read.tid.isNotBlank()) playRfidReadConfirmation()
-                binding.result.text = "Read ${read.epc}\nCertifying with server…"
+                binding.result.text = "Read EPC ${read.epc}\nCertifying with server…"
                 container.rfidRepository.verify(tag, read.epc, read.tid)
             }.onSuccess { outcome ->
                 when (outcome) {
                     is VerifyOutcome.Verified -> {
                         verified = true
-                        binding.result.text = "ATTACHED AND TALLIED\nTag #${outcome.item.tagNumber}\nProduct and chip updated in ERP${if (outcome.reconciled) "\nConfirmed after network reconciliation" else ""}"
+                        binding.result.text = "ATTACHED AND TALLIED ✓\nTag #${outcome.item.tagNumber} — ${outcome.item.itemName}\nRFID chip linked in ERP.${if (outcome.reconciled) "\nConfirmed after network reconciliation." else ""}\n\nSearch a new product above to verify another."
                         binding.scanButton.isEnabled = false
                     }
                     is VerifyOutcome.Rejected -> binding.result.text = outcome.reason
                 }
-            }.onFailure { binding.result.text = "RFID was not saved."; showError(it) }
-            if (!verified) {
-                isScanning = false
-                binding.scanButton.busy(false)
-            }
+            }.onFailure { binding.result.text = "RFID was not saved.\n${it.message}"; showError(it) }
+            isScanning = false
+            if (!verified) binding.scanButton.busy(false)
         }
     }
 
