@@ -132,14 +132,20 @@ class TallyActivity : AppCompatActivity() {
     private fun scanBatch() {
         val current = tally ?: return
         binding.scanButton.busy(true)
-        binding.status.text = "Reading nearby tags…"
+        binding.status.text = "Scanning for NJ tags…"
         lifecycleScope.launch {
             runCatching {
                 val reads = withContext(Dispatchers.IO) {
                     if (!container.scanner.status().ready) container.scanner.open()
-                    container.scanner.scanBatch()
+                    container.scanner.scanContinuous(
+                        onProgress = { count ->
+                            runOnUiThread {
+                                binding.status.text = "Scanning… $count NJ tag(s) found"
+                            }
+                        },
+                    )
                 }
-                if (reads.isNotEmpty() && reads.all { it.epc.isNotBlank() && it.tid.isNotBlank() }) {
+                if (reads.isNotEmpty() && reads.any { it.tid.isNotBlank() }) {
                     playRfidReadConfirmation()
                 }
                 pendingBatchId = UUID.randomUUID().toString()

@@ -70,7 +70,36 @@ class FakeUhfScannerTest {
         expectFailure<ScannerException.Unavailable> { scanner.open() }
         expectFailure<ScannerException.Unavailable> { scanner.scanSingle() }
         expectFailure<ScannerException.Unavailable> { scanner.scanBatch() }
+        expectFailure<ScannerException.Unavailable> { scanner.scanContinuous() }
         expectFailure<ScannerException.Unavailable> { scanner.locate(read.epc) }
+    }
+
+    @Test
+    fun scanContinuousReturnsAllQueuedTagsAndFiresProgress() = runTest {
+        val second = read.copy(epc = "4E4A00014002", tid = "E28068940000502D3A9C4321")
+        val scanner = FakeUhfScanner(listOf(read, second))
+        val progressEvents = mutableListOf<Int>()
+        scanner.open()
+
+        val reads = scanner.scanContinuous(onProgress = { progressEvents += it })
+
+        assertEquals(2, reads.size)
+        assertEquals(listOf(2), progressEvents)
+    }
+
+    @Test
+    fun scanContinuousThrowsNoTagOnEmptyQueue() = runTest {
+        val scanner = FakeUhfScanner()
+        scanner.open()
+
+        expectFailure<ScannerException.NoTag> { scanner.scanContinuous() }
+    }
+
+    @Test
+    fun scanContinuousRequiresOpenScanner() = runTest {
+        val scanner = FakeUhfScanner(listOf(read))
+
+        expectFailure<ScannerException.Unavailable> { scanner.scanContinuous() }
     }
 
     @Test

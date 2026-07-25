@@ -27,7 +27,7 @@ class TallyRepositoryTest {
     }
 
     @Test
-    fun blankTidFailsLocallyWithoutSubmittingTheBatch() = runTest {
+    fun allBlankTidsFailsLocallyWithoutSubmittingTheBatch() = runTest {
         val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
 
         val error = try {
@@ -42,8 +42,36 @@ class TallyRepositoryTest {
         }
 
         assertNotNull(error)
-        assertEquals("Every RFID tally read must include a TID.", error?.message)
+        assertEquals("No RFID tags returned a readable TID.", error?.message)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun mixedTidBatchSubmitsOnlyTagsWithValidTid() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"session":{"id":"tally-1","status":"active"}}"""),
+        )
+        val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
+        val goodEpc = "4E4A00014001"
+        val goodTid = "E2801160600002051C248198"
+        val badEpc = "4E4A00014002"
+
+        val tally = repository.saveBatch(
+            id = "tally-1",
+            reads = listOf(
+                RfidTagRead(goodEpc, goodTid),
+                RfidTagRead(badEpc, ""),
+            ),
+            batchId = "batch-2",
+        )
+
+        val request = server.takeRequest()
+        val body = request.body.readUtf8()
+        assertTrue(body.contains("\"$goodEpc\""))
+        assertTrue(!body.contains("\"$badEpc\""))
+        assertEquals("tally-1", tally.id)
     }
 
     @Test
