@@ -72,5 +72,7 @@ internal class SeuicInventoryAccumulator<T> {
         byTid.putIfAbsent(tid, value)
     }
 
+    fun count(): Int = observations.values.sumOf { it.size }
+
     fun values(): List<T> = observations.values.flatMap { it.values }
 }

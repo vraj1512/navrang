@@ -40,4 +40,12 @@ class EpcCodecTest {
     @Test fun rejectsTagOutsideRfidRange() {
         assertThrows(IllegalArgumentException::class.java) { EpcCodec.forTag(100_000_000) }
     }
+
+    @Test fun detectsNavrangEpcPrefix() {
+        assertEquals(true, EpcCodec.isNavrangEpc("4E4A00014001"))
+        assertEquals(true, EpcCodec.isNavrangEpc("4e4a 0001 7000\n"))
+        assertEquals(true, EpcCodec.isNavrangEpc("4E4A00014001000000000000"))
+        assertEquals(false, EpcCodec.isNavrangEpc("0000000000000000000036B1"))
+        assertEquals(false, EpcCodec.isNavrangEpc("E28069150000502A5858C110"))
+    }
 }

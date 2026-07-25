@@ -8,6 +8,12 @@ object EpcCodec {
     private const val MAX_RFID_TAG_NUMBER = 99_999_999L
     private val hexPattern = Regex("^[0-9A-F]+$")
 
+    /** Returns true if the normalized EPC starts with the NJ prefix (4E4A = "NJ"). */
+    fun isNavrangEpc(epc: String): Boolean {
+        val normalized = epc.filterNot(Char::isWhitespace).uppercase()
+        return normalized.startsWith(NJ_PREFIX)
+    }
+
     fun forTag(tagNumber: Long): String {
         require(tagNumber >= 0) { "Tag number cannot be negative." }
         require(tagNumber <= MAX_RFID_TAG_NUMBER) { "Tag number is outside the RFID range." }
