@@ -27,6 +27,10 @@
         <item name="android:layout_width">match_parent</item><item name="android:layout_height">54dp</item><item name="android:layout_marginTop">10dp</item>
         <item name="strokeColor">@color/line</item><item name="android:textColor">@color/charcoal</item><item name="android:textStyle">bold</item><item name="cornerRadius">6dp</item>
     </style>
+    <style name="Button.Danger" parent="Widget.MaterialComponents.Button">
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">56dp</item><item name="android:layout_marginTop">16dp</item>
+        <item name="backgroundTint">@color/signal_red</item><item name="android:textColor">@color/surface</item><item name="android:textStyle">bold</item><item name="android:textSize">15sp</item><item name="cornerRadius">6dp</item><item name="android:letterSpacing">0.01</item>
+    </style>
     <style name="Text.Eyebrow" parent="">
         <item name="android:textColor">@color/gold</item><item name="android:textSize">12sp</item><item name="android:textStyle">bold</item><item name="android:letterSpacing">0.12</item>
     </style>

@@ -22,6 +22,7 @@
             </GridLayout>
 
             <Button android:id="@+id/scan_button" style="@style/Button.Primary" android:layout_height="64dp" android:enabled="false" android:text="Scan this area and save batch" />
+            <Button android:id="@+id/stop_button" style="@style/Button.Danger" android:layout_height="64dp" android:layout_marginTop="12dp" android:text="⏹  Stop scanning" android:visibility="gone" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                 <Button android:id="@+id/resume_button" style="@style/Button.Secondary" android:layout_width="0dp" android:layout_weight="1" android:text="Refresh" />
                 <Space android:layout_width="8dp" android:layout_height="1dp" />
