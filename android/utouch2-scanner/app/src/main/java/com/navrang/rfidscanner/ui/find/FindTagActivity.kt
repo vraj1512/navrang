@@ -143,7 +143,7 @@ class FindTagActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(ContextCompat.getColor(context, R.color.surface_alt))
             contentDescription = "${item.itemName} product image"
-            load(item.thumbnailUrl ?: item.imageUrls.firstOrNull()) { crossfade(true) }
+            load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
         }
         row.addView(image, LinearLayout.LayoutParams(dp(74), dp(74)))
         val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
