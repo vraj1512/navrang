@@ -81,7 +81,7 @@ const navConfig = [
     icon: Package,
     children: [
       // Module IDs match backend ALL_MODULE_IDS (dependencies.py): inventory, jewellery, ledger, settlements
-      { label: 'Stock', icon: Package, path: '/inventory', module: 'inventory' },
+      { label: 'Gold Inventory', icon: Package, path: '/inventory', module: 'inventory' },
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
       { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
       { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
