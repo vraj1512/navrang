@@ -125,4 +125,21 @@ class FakeUhfScanner(
         window.forEach { accumulator.observe(it.epc, it.rssi) }
         return accumulator.result(nowMillis())
     }
+
+    override suspend fun locateContinuous(
+        targetEpc: String,
+        onSignal: (TagSignal?) -> Unit,
+    ): TagSignal? {
+        if (!ready || !armed) throw ScannerException.Unavailable("Fake scanner is not open")
+        val accumulator = try {
+            TagSignalAccumulator(targetEpc)
+        } catch (error: IllegalArgumentException) {
+            throw ScannerException.InvalidTag(error.message ?: "Invalid target EPC")
+        }
+        val window = pendingLocationWindows.pollFirst() ?: pendingReads.toList()
+        window.forEach { accumulator.observe(it.epc, it.rssi) }
+        val result = accumulator.result(nowMillis())
+        onSignal(result)
+        return result
+    }
 }

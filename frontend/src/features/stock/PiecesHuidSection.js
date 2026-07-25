@@ -17,19 +17,24 @@ export default function PiecesHuidSection({
   category,
   itemName,
   autoApplied,
+  grossWeightGrams,
+  huidCategoriesProp,
   onChange,
 }) {
-  const [huidCategories, setHuidCategories] = useState([]);
+  const [fetchedCategories, setFetchedCategories] = useState([]);
 
   useEffect(() => {
+    if (huidCategoriesProp) return;
     get('/huid-entries/categories')
-      .then((categories) => {
-        setHuidCategories(Array.isArray(categories) ? categories : []);
+      .then((res) => {
+        const data = res.data || res;
+        setFetchedCategories(Array.isArray(data) ? data : []);
       })
-      .catch(() => {
-        setHuidCategories([]);
-      });
-  }, []);
+      .catch(() => setFetchedCategories([]));
+  }, [huidCategoriesProp]);
+
+  const huidCategories = huidCategoriesProp || fetchedCategories;
+
   const count = Math.max(1, Number(pieceCount) || 1);
   const slots = huids && huids.length ? huids : [makeHuidSlot()];
   const autoQty = inferPieceCount(category, itemName);
@@ -37,9 +42,20 @@ export default function PiecesHuidSection({
   const taggedCount = slots.filter((slot) => normalizeHuidCode(slot.huid).length === 6).length;
   const hasPostJuly = slots.some((slot) => normalizeHuidCode(slot.huid).length === 6 && isPostJuly2026(slot.issue_date));
 
+  const grossNum = Number(grossWeightGrams) || 0;
+  const grossPerPiece = count > 0 && grossNum > 0 ? Number((grossNum / count).toFixed(3)) : 0;
+
   function setCount(next) {
     const target = Math.max(1, Math.min(MAX_PIECE_COUNT, next));
-    onChange({ piece_count: target, huids: resizeHuids(slots, target), piece_count_auto: false });
+    const resized = resizeHuids(slots, target).map((slot, i) => {
+      if (i < slots.length) return slot;
+      return {
+        ...slot,
+        category: slot.category || category || '',
+        weight_grams: slot.weight_grams || grossPerPiece || '',
+      };
+    });
+    onChange({ piece_count: target, huids: resized, piece_count_auto: false });
   }
 
   function setSlot(index, field, value) {
@@ -99,6 +115,9 @@ export default function PiecesHuidSection({
         {slots.map((slot, index) => {
           const filled = normalizeHuidCode(slot.huid).length === 6;
           const postJuly = filled && isPostJuly2026(slot.issue_date);
+          const displayWeight = slot.weight_grams !== '' && slot.weight_grams != null
+            ? slot.weight_grams
+            : (grossPerPiece || '');
           return (
             <div key={index} className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-red-50/40' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
               <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -122,8 +141,22 @@ export default function PiecesHuidSection({
                   <input className={`${slotInput} text-center font-mono font-semibold uppercase tracking-[.18em]`} maxLength={6} placeholder="6-char" value={slot.huid || ''} onChange={(e) => setSlot(index, 'huid', e.target.value)} />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Weight (g)</span>
-                  <input className={`${slotInput} text-center font-mono`} inputMode="decimal" type="number" step="0.001" placeholder="0.000" value={slot.weight_grams ?? ''} onChange={(e) => setSlot(index, 'weight_grams', e.target.value)} />
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Gross wt (g)</span>
+                  <input
+                    className={`${slotInput} text-center font-mono`}
+                    inputMode="decimal"
+                    type="number"
+                    step="0.001"
+                    placeholder={grossPerPiece ? String(grossPerPiece) : '0.000'}
+                    value={slot.weight_grams ?? ''}
+                    onChange={(e) => setSlot(index, 'weight_grams', e.target.value)}
+                    onFocus={(e) => {
+                      if (!slot.weight_grams && grossPerPiece) {
+                        setSlot(index, 'weight_grams', grossPerPiece);
+                        e.target.select();
+                      }
+                    }}
+                  />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Issued</span>
@@ -138,16 +171,31 @@ export default function PiecesHuidSection({
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
-                  <input type="text" list="huid-categories" className={slotInput} placeholder="RING, TOPS..." value={slot.category || ''} onChange={(e) => setSlot(index, 'category', e.target.value)} />
-                  <datalist id="huid-categories">
-                    {huidCategories.map((cat) => <option key={cat} value={cat} />)}
-                  </datalist>
+                  <input
+                    type="text"
+                    list="huid-slot-categories"
+                    className={slotInput}
+                    placeholder={category || 'RING, TOPS...'}
+                    value={slot.category || ''}
+                    onChange={(e) => setSlot(index, 'category', e.target.value)}
+                    onFocus={(e) => {
+                      if (!slot.category && category) {
+                        setSlot(index, 'category', category);
+                        e.target.select();
+                      }
+                    }}
+                  />
                 </label>
               </div>
             </div>
           );
         })}
       </div>
+
+      <datalist id="huid-slot-categories">
+        {huidCategories.map((cat) => <option key={cat} value={cat} />)}
+        {category && !huidCategories.includes(category) && <option value={category} />}
+      </datalist>
     </section>
   );
 }
