@@ -29,6 +29,7 @@ class VerifyActivity : AppCompatActivity() {
     private lateinit var binding: ActivityVerifyBinding
     private var selectedTag: Long? = null
     private var scannerOwnerToken = 0L
+    private var isScanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,6 +94,8 @@ class VerifyActivity : AppCompatActivity() {
 
     private fun scanAndVerify() {
         val tag = selectedTag ?: return
+        if (isScanning) return
+        isScanning = true
         binding.scanButton.busy(true)
         binding.result.text = "Reading EPC and TID…"
         lifecycleScope.launch {
@@ -116,12 +119,16 @@ class VerifyActivity : AppCompatActivity() {
                     is VerifyOutcome.Rejected -> binding.result.text = outcome.reason
                 }
             }.onFailure { binding.result.text = "RFID was not saved."; showError(it) }
-            if (!verified) binding.scanButton.busy(false)
+            if (!verified) {
+                isScanning = false
+                binding.scanButton.busy(false)
+            }
         }
     }
 
     override fun onPause() {
         super.onPause()
+        isScanning = false
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -138,7 +145,7 @@ class VerifyActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
-        if (event.isSeuicTriggerPress() && binding.scanButton.isEnabled && selectedTag != null) {
+        if (event.isSeuicTriggerPress() && !isScanning && binding.scanButton.isEnabled && selectedTag != null) {
             scanAndVerify()
             return true
         }
