@@ -22,6 +22,7 @@ import com.navrang.rfidscanner.ui.returnHome
 import com.navrang.rfidscanner.ui.isSeuicTriggerPress
 import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
+import com.navrang.rfidscanner.network.userMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -137,7 +138,11 @@ class VerifyActivity : AppCompatActivity() {
                     }
                     is VerifyOutcome.Rejected -> binding.result.text = outcome.reason
                 }
-            }.onFailure { binding.result.text = "RFID was not saved.\n${it.message}"; showError(it) }
+            }.onFailure {
+                val message = it.userMessage()
+                binding.result.text = "RFID was not saved.\n$message"
+                showError(it, message)
+            }
             isScanning = false
             if (!verified) binding.scanButton.busy(false)
         }

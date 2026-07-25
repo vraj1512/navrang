@@ -1485,19 +1485,30 @@ async def verify_and_save_rfid(
         tid = normalize_tid(payload.rfid_tid, required=True)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:
+        stored_epc = normalize_epc(item.get("rfid_epc")) if item.get("rfid_epc") else ""
+        stored_tid = normalize_tid(item.get("rfid_tid")) or ""
+    except ValueError:
+        raise HTTPException(
+            status_code=409,
+            detail="Stored RFID identity is invalid; repair the stock record before verification",
+        )
+
+    if item.get("tag_workflow_state") == "attached_tallied":
+        if stored_epc == expected_epc and stored_tid == tid:
+            return StockItem(**item)
+        raise HTTPException(
+            status_code=409,
+            detail="This product is already linked to a different RFID chip",
+        )
+
     if item.get("tag_workflow_required"):
         if item.get("tag_workflow_state") != "tag_printed":
             raise HTTPException(
                 status_code=409,
                 detail="Wait for the printer to confirm the tag, then attach it to the product before scanning",
             )
-    try:
-        stored_tid = normalize_tid(item.get("rfid_tid")) or ""
-    except ValueError:
-        raise HTTPException(
-            status_code=409,
-            detail="Stored RFID TID is invalid; repair the stock record before verification",
-        )
     if stored_tid and tid and stored_tid != tid:
         reprint = await database.db.print_jobs.find_one(
             {
