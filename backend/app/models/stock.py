@@ -164,8 +164,9 @@ def normalize_stock_huids(huids: Optional[List["StockHuid"]]) -> List["StockHuid
     """Uppercase, validate and drop blank per-piece HUID rows.
 
     A blank huid string is allowed (piece not hallmarked yet); a non-blank one
-    must be exactly 6 alphanumeric characters. Weight/date/centre are kept as-is.
-    bis_july2026 is auto-set True when issue_date >= 2026-07-01.
+    must be exactly 6 alphanumeric characters. Weight/date/centre are kept as-is,
+    category is trimmed and capped, and bis_july2026 is auto-set True when
+    issue_date >= 2026-07-01.
     """
     cleaned: List[StockHuid] = []
     cutoff_date = "2026-07-01"
@@ -179,6 +180,7 @@ def normalize_stock_huids(huids: Optional[List["StockHuid"]]) -> List["StockHuid
             weight_grams=entry.weight_grams,
             issue_date=(entry.issue_date or None),
             centre=entry.centre,
+            category=(entry.category or "").strip()[:100] or None,
             bis_july2026=bis_july,
         ))
     return cleaned

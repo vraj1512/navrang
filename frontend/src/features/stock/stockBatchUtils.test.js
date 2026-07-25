@@ -1,6 +1,6 @@
 import {
   applyPurityPreset, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
-  inferPieceCount, normalizeHuidCode, resizeHuids,
+  grossWeightPerPiece, inferPieceCount, normalizeHuidCode, resizeHuids, syncHuidSlots,
   supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
@@ -128,11 +128,25 @@ test('normalizes HUID codes to 6-char uppercase alphanumeric', () => {
 
 test('cleans HUID slots into backend shape', () => {
   const cleaned = cleanHuidsForPayload([
-    { huid: '7a9k2m', weight_grams: '4.21', issue_date: '2026-07-24', centre: 'VAB' },
+    { huid: '7a9k2m', weight_grams: '4.21', issue_date: '2026-07-24', centre: 'VAB', category: ' Ring ' },
     { huid: '', weight_grams: '', issue_date: '', centre: '' },
-  ]);
-  expect(cleaned[0]).toEqual({ huid: '7A9K2M', weight_grams: 4.21, issue_date: '2026-07-24', centre: 'VAB' });
-  expect(cleaned[1]).toEqual({ huid: '', weight_grams: 0, issue_date: null, centre: null });
+  ], 'Fallback');
+  expect(cleaned[0]).toEqual({ huid: '7A9K2M', weight_grams: 4.21, issue_date: '2026-07-24', centre: 'VAB', category: 'Ring' });
+  expect(cleaned[1]).toEqual({ huid: '', weight_grams: 0, issue_date: null, centre: null, category: 'Fallback' });
+});
+
+test('derives per-piece HUID weights from gross weight while preserving manual overrides', () => {
+  expect(grossWeightPerPiece('5', 2)).toBe(2.5);
+  const synced = syncHuidSlots([
+    { huid: '7A9K2M', weight_grams: '', category: '', _weight_auto: true, _category_auto: true },
+    { huid: '8B9K2M', weight_grams: '2.2', category: 'TOPS', _weight_auto: false, _category_auto: false },
+  ], 2, { grossWeightGrams: '5', category: 'Earrings' });
+  expect(synced[0]).toMatchObject({ weight_grams: 2.5, category: 'Earrings', _weight_auto: true, _category_auto: true });
+  expect(synced[1]).toMatchObject({ weight_grams: '2.2', category: 'TOPS', _weight_auto: false, _category_auto: false });
+
+  const resynced = syncHuidSlots(synced, 2, { grossWeightGrams: '6', category: 'Tops' });
+  expect(resynced[0]).toMatchObject({ weight_grams: 3, category: 'Tops' });
+  expect(resynced[1]).toMatchObject({ weight_grams: '2.2', category: 'TOPS' });
 });
 
 test('rejects malformed and duplicate HUIDs on a row', () => {
@@ -161,5 +175,6 @@ test('includes piece count and cleaned HUIDs in the payload', () => {
   expect(payload.piece_count).toBe(2);
   expect(payload.huids).toHaveLength(2);
   expect(payload.huids[0].huid).toBe('7A9K2M');
+  expect(payload.huids[0].category).toBe('Ring');
   expect(payload.piece_count_auto).toBeUndefined();
 });

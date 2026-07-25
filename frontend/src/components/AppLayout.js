@@ -8,7 +8,7 @@ import BottomNavigation from './BottomNavigation';
  * Mobile:  sidebar is a slide-out drawer (triggered by BottomNavigation's Menu tab
  *          via the 'navrang:open-sidebar' custom event). BottomNavigation shows at bottom.
  */
-export default function AppLayout({ children }) {
+export default function AppLayout({ children, hideBottomNavigation = false }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -29,13 +29,12 @@ export default function AppLayout({ children }) {
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* pb-24 reserves space for the floating bottom nav bar on mobile */}
-      <main className="flex-1 min-w-0 overflow-auto pb-24 md:pb-0">
+      <main className={`min-w-0 flex-1 overflow-auto ${hideBottomNavigation ? 'pb-0' : 'pb-24 md:pb-0'}`}>
         {children}
       </main>
 
       {/* Mobile bottom navigation — hidden on md+ (sidebar takes over) */}
-      <BottomNavigation />
+      {!hideBottomNavigation && <BottomNavigation />}
     </div>
   );
 }

@@ -10,10 +10,11 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
-  duplicateStockRow, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, resizeHuids, saveCatalogEntry, supplierWastageFor, validateStockRow,
+  inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  makeHuidSlot, saveCatalogEntry, supplierWastageFor, syncHuidSlots, validateStockRow,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
+import useHuidCategories from './useHuidCategories';
 
 // ── shared field class mirrors OpenDesign .field token ──────────────────────
 const F = 'w-full rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15 aria-invalid:border-[#9B2C3D] aria-invalid:ring-2 aria-invalid:ring-[#9B2C3D]/15 disabled:cursor-not-allowed disabled:bg-[#FBF8F1] disabled:opacity-80';
@@ -21,8 +22,6 @@ const Fh = F + ' h-11';
 const selectF = Fh + ' appearance-none bg-[image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%239A8674\' stroke-width=\'2.4\'%3E%3Cpolyline points=\'6 9 12 15 18 9\'/%3E%3C/svg%3E")] bg-no-repeat bg-[right_0.8rem_center] pr-9';
 
 const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d));
-const uid = () => Math.random().toString(36).slice(2, 9);
-
 function rowFromMunim(p) {
   const pieceCount = Math.max(1, Number(p.piece_count) || 1);
   const rawHuids = (p.huids || []).filter((h) => h.huid);
@@ -37,6 +36,8 @@ function rowFromMunim(p) {
       issue_date: h.issue_date || null,
       centre: h.centre || '',
       category: h.category || p.category || '',
+      _weight_auto: true,
+      _category_auto: !h.category,
     }))
     .filter((h) => h.huid);
   return makeBlankStockRow({
@@ -110,14 +111,14 @@ function statusTone(s) {
 }
 
 // ── Item sidebar card ──────────────────────────────────────────────────────
-const ItemCard = memo(function ItemCard({ row, index, active, onClick }) {
+const ItemCard = memo(function ItemCard({ row, index, active, onSelect }) {
   const net = computeNetWeight(row);
   const isCreated = row.create_status === 'created';
   const isFailed = row.create_status === 'failed';
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => onSelect(index)}
       className={`group relative w-full rounded-2xl border p-3.5 text-left transition-all ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
     >
       {active && <span className="absolute left-0 top-3.5 h-8 w-1 rounded-r-full bg-[#5C0E1B]" />}
@@ -208,7 +209,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onSupplierChange, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, itemNameSuggestions, categorySuggestions, huidCategories }) {
+function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, huidCategories, huidCategoriesLoading, huidCategoriesError }) {
   const net = computeNetWeight(row);
   const missing = [];
   if (!row.item_name?.trim()) missing.push('item name');
@@ -273,7 +274,9 @@ function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onS
           itemName={row.item_name}
           autoApplied={row.piece_count_auto !== false}
           grossWeightGrams={row.gross_weight_grams}
-          huidCategoriesProp={huidCategories}
+          huidCategories={huidCategories}
+          categoriesLoading={huidCategoriesLoading}
+          categoriesError={huidCategoriesError}
           onChange={onUpdatePieces}
         />
 
@@ -363,9 +366,10 @@ export default function StockBatchEntry() {
   const [reviewAttempted, setReviewAttempted] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveProgress, setSaveProgress] = useState({ completed: 0, total: 0 });
   const [itemNameSuggestions] = useState(() => loadCatalogSuggestions('item_name'));
   const [categorySuggestions] = useState(() => loadCatalogSuggestions('category'));
-  const [huidCategories, setHuidCategories] = useState([]);
+  const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError } = useHuidCategories();
 
   const supplier = useMemo(() => suppliers.find((s) => String(s.id) === String(supplierId)), [suppliers, supplierId]);
   const activeRow = rows[activeIndex] || rows[0];
@@ -373,15 +377,6 @@ export default function StockBatchEntry() {
   const totalNet = useMemo(() => rows.reduce((sum, r) => sum + computeNetWeight(r), 0), [rows]);
   const invalidRows = useMemo(() => rows.map((r, i) => ({ i, err: validateStockRow(r, { imagesRequired }) })).filter((x) => x.err), [rows, imagesRequired]);
   const allValid = invalidRows.length === 0;
-
-  useEffect(() => {
-    get('/huid-entries/categories')
-      .then((res) => {
-        const data = res.data || res;
-        setHuidCategories(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     get('/suppliers?page=1&page_size=100')
@@ -409,6 +404,13 @@ export default function StockBatchEntry() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!reviewOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [reviewOpen]);
+
   const updateRow = useCallback((key, value) => {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
@@ -420,8 +422,13 @@ export default function StockBatchEntry() {
         );
         if (inferred !== (Number(r.piece_count) || 1)) {
           next.piece_count = inferred;
-          next.huids = resizeHuids(r.huids, inferred);
         }
+      }
+      if (['item_name', 'category', 'gross_weight_grams'].includes(key)) {
+        next.huids = syncHuidSlots(next.huids, next.piece_count, {
+          grossWeightGrams: next.gross_weight_grams,
+          category: next.category,
+        });
       }
       return next;
     }));
@@ -476,8 +483,12 @@ export default function StockBatchEntry() {
   const save = useCallback(async () => {
     if (!allValid) { toast.error('Fix required fields before saving'); return; }
     setSaving(true);
+    const pendingCount = rows.filter((row) => row.create_status !== 'created').length;
+    setSaveProgress({ completed: 0, total: pendingCount });
     let failed = 0;
     let lastTag = null;
+    const printQueueFailures = [];
+    let completed = 0;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (row.create_status === 'created') continue;
@@ -491,7 +502,7 @@ export default function StockBatchEntry() {
         try {
           await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
         } catch {
-          toast.error(`Tag #${created.tag_number} saved, but printing was not queued.`);
+          printQueueFailures.push(created.tag_number);
         }
         setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'created', created_tag_number: created.tag_number, create_error: '' } : r));
         saveCatalogEntry('item_name', row.item_name);
@@ -499,9 +510,15 @@ export default function StockBatchEntry() {
       } catch (err) {
         failed++;
         setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'failed', create_error: err?.response?.data?.detail || 'Save failed' } : r));
+      } finally {
+        completed++;
+        setSaveProgress({ completed, total: pendingCount });
       }
     }
     setSaving(false);
+    if (printQueueFailures.length) {
+      toast.error(`Saved, but printing was not queued for tag${printQueueFailures.length === 1 ? '' : 's'} ${printQueueFailures.map((tag) => `#${tag}`).join(', ')}.`);
+    }
     if (failed) {
       toast.error(`${failed} item${failed !== 1 ? 's' : ''} failed — red rows show the error`);
       return;
@@ -524,7 +541,7 @@ export default function StockBatchEntry() {
 
   return (
     <>
-    <AppLayout>
+    <AppLayout hideBottomNavigation>
       <div className="min-h-screen bg-[#FBF8F1]">
         {/* Maroon header */}
         <header className="sticky top-0 z-30 border-b border-[#E7D9BE] bg-[#5C0E1B] text-white">
@@ -545,7 +562,7 @@ export default function StockBatchEntry() {
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1600px] px-4 py-5 pb-32 md:px-6 md:py-6 md:pb-6">
+        <div className="mx-auto max-w-[1600px] px-4 py-5 pb-28 md:px-6 md:py-6 md:pb-6">
           {/* Batch fields */}
           <section className="mb-5 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid md:grid-cols-3 md:gap-4">
             <Field label="Supplier">
@@ -598,12 +615,12 @@ export default function StockBatchEntry() {
               </div>
               <div className="flex flex-col gap-2 lg:max-h-[62vh] lg:overflow-y-auto lg:flex-col overflow-x-hidden">
                 {rows.map((r, i) => (
-                  <ItemCard key={r.client_id} row={r} index={i} active={activeIndex === i} onClick={() => setActiveIndex(i)} />
+                  <ItemCard key={r.client_id} row={r} index={i} active={activeIndex === i} onSelect={setActiveIndex} />
                 ))}
-                <button type="button" onClick={addItem}
+                {!munimRef && <button type="button" onClick={addItem}
                   className="min-w-[12rem] rounded-2xl border-2 border-dashed border-[#B58A3A]/50 bg-white px-4 py-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-[.99] lg:min-w-0 lg:py-3.5">
                   <Plus size={15} className="mr-1.5 inline-block" />Add another item
-                </button>
+                </button>}
               </div>
             </aside>
 
@@ -614,9 +631,6 @@ export default function StockBatchEntry() {
                 index={activeIndex}
                 rowCount={rows.length}
                 supplier={supplier}
-                supplierId={supplierId}
-                suppliers={suppliers}
-                onSupplierChange={changeSupplier}
                 onPurityChange={changePurity}
                 onUpdateRow={updateRow}
                 onUpdatePieces={updatePieces}
@@ -627,9 +641,9 @@ export default function StockBatchEntry() {
                 reviewAttempted={reviewAttempted}
                 canReview={allValid}
                 imagesRequired={imagesRequired}
-                itemNameSuggestions={itemNameSuggestions}
-                categorySuggestions={categorySuggestions}
                 huidCategories={huidCategories}
+                huidCategoriesLoading={huidCategoriesLoading}
+                huidCategoriesError={huidCategoriesError}
               />
             )}
           </div>
@@ -644,16 +658,16 @@ export default function StockBatchEntry() {
 
     {/* Review overlay — outside AppLayout so iOS overflow-auto stacking can't trap it */}
     {reviewOpen && (
-      <div className="fixed inset-0 z-[200] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => setReviewOpen(false)}>
-        <div className="w-full max-w-2xl overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)]" onClick={(e) => e.stopPropagation()}>
+      <div className="fixed inset-0 z-[200] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => !saving && setReviewOpen(false)}>
+        <div className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)] sm:max-h-[90dvh] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Before saving</p>
-              <h2 className="text-xl font-semibold">{rows.length} item{rows.length !== 1 ? 's' : ''} from {supplier?.name}</h2>
+              <h2 className="text-xl font-semibold">{rows.length} item{rows.length !== 1 ? 's' : ''}{supplier?.name ? ` from ${supplier.name}` : ''}</h2>
             </div>
-            <button type="button" onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><X size={18} /></button>
+            <button type="button" disabled={saving} onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X size={18} /></button>
           </div>
-          <div className="max-h-[45vh] divide-y divide-[#EFE5D2] overflow-y-auto">
+          <div className="min-h-0 flex-1 divide-y divide-[#EFE5D2] overflow-y-auto">
             {rows.map((r, i) => {
               const net = computeNetWeight(r);
               return (
@@ -681,19 +695,18 @@ export default function StockBatchEntry() {
               </button>
               <button type="button" onClick={save} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
-                {saving ? 'Saving…' : `Save all ${rows.length} items`}
+                {saving ? `Saving ${saveProgress.completed}/${saveProgress.total}...` : `Save all ${rows.length} items`}
               </button>
             </div>
           </div>
-          <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-5 py-3 text-xs text-[#6E5428]">
-            <Printer size={14} className="mt-0.5 shrink-0" />After saving, an RFID tag is queued for each item. Nothing prints from this screen.
+          <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-5 py-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] text-xs text-[#6E5428]">
+            <Printer size={14} className="mt-0.5 shrink-0" />After saving, the iMac printer bridge will print each queued RFID tag.
           </div>
         </div>
       </div>
     )}
 
-    {/* Sticky mobile review CTA — outside AppLayout, clears BottomNavigation (~82px from bottom) */}
-    <div className="fixed left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 py-3 backdrop-blur-md md:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 82px)' }}>
+    <div className="fixed bottom-0 left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
       <button
         type="button"
         onClick={attemptReview}
@@ -704,7 +717,7 @@ export default function StockBatchEntry() {
       >
         {allValid
           ? <><Tag size={16} />Review {rows.length} item{rows.length !== 1 ? 's' : ''} &amp; save</>
-          : <><AlertTriangle size={15} />{invalidRows.length} field{invalidRows.length !== 1 ? 's' : ''} need attention</>}
+          : <><AlertTriangle size={15} />{invalidRows.length} item{invalidRows.length !== 1 ? 's' : ''} need attention</>}
       </button>
     </div>
     </>

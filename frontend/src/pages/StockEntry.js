@@ -9,7 +9,8 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { supplierWastageFor, resizeHuids, cleanHuidsForPayload } from '../features/stock/stockBatchUtils';
+import { cleanHuidsForPayload, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import useHuidCategories from '../features/stock/useHuidCategories';
 
 const STATUS_OPTIONS = [
   'pending_hallmark', 'sent_for_hallmarking', 'in_stock', 'reserved',
@@ -42,7 +43,7 @@ const Field = ({ label, children }) => (
     {children}
   </label>
 );
-const inputCls = 'mt-0.5 w-full border rounded-lg px-2 py-2 text-sm';
+const inputCls = 'mt-1 h-11 w-full rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15';
 
 const WORKFLOW_COPY = {
   product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
@@ -83,11 +84,21 @@ function SingleStockEntry({ tagNumber }) {
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
   const [suppliers, setSuppliers] = useState([]);
+  const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError } = useHuidCategories();
   const createKeyRef = useRef(crypto.randomUUID());
 
   const set = (k) => (e) => {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    setF((prev) => ({ ...prev, [k]: v }));
+    setF((prev) => {
+      const next = { ...prev, [k]: v };
+      if (['item_name', 'category', 'gross_weight_grams'].includes(k)) {
+        next.huids = syncHuidSlots(next.huids, next.piece_count, {
+          grossWeightGrams: next.gross_weight_grams,
+          category: next.category,
+        });
+      }
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -96,7 +107,15 @@ function SingleStockEntry({ tagNumber }) {
         .then((res) => {
           const item = res.data || res;
           const pieceCount = Math.max(1, Number(item.piece_count) || 1);
-          setF({ ...BLANK, ...item, piece_count: pieceCount, huids: resizeHuids(item.huids, pieceCount) });
+          setF({
+            ...BLANK,
+            ...item,
+            piece_count: pieceCount,
+            huids: syncHuidSlots(item.huids, pieceCount, {
+              grossWeightGrams: item.gross_weight_grams,
+              category: item.category,
+            }),
+          });
         })
         .catch(() => toast.error('Could not load item'))
         .finally(() => setLoading(false));
@@ -150,7 +169,7 @@ function SingleStockEntry({ tagNumber }) {
     delete p.rfid_encoded_at;
     delete p.storage_location_name;
     p.piece_count = Math.max(1, Number(f.piece_count) || 1);
-    p.huids = cleanHuidsForPayload(f.huids);
+    p.huids = cleanHuidsForPayload(f.huids, f.category);
     p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
       ? null
       : Number(p.supplier_purity);
@@ -164,6 +183,8 @@ function SingleStockEntry({ tagNumber }) {
     if (!f.purity.trim()) return 'Purity is required';
     if (!f.touch.trim()) return 'Touch is required';
     if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
+    const stockError = validateStockRow(f, { imagesRequired });
+    if (stockError) return stockError;
     if (imagesRequired && !f.image_urls?.length) return 'Jewellery photo is required';
     if (imagesRequired && !f.supplier_tag_image_url) return 'Supplier tag photo is required';
     return null;
@@ -320,7 +341,7 @@ function SingleStockEntry({ tagNumber }) {
   }
 
   if (loading) {
-    return <AppLayout><div className="p-6 text-center text-gray-400">Loading…</div></AppLayout>;
+    return <AppLayout hideBottomNavigation><div className="p-6 text-center text-gray-400">Loading...</div></AppLayout>;
   }
 
   const tagState = workflowState(f);
@@ -329,10 +350,12 @@ function SingleStockEntry({ tagNumber }) {
     || (!f.tag_workflow_required && !f.rfid_epc);
 
   return (
-    <AppLayout>
-      <div className="max-w-2xl mx-auto px-3 pb-24">
-        <div className="flex items-center gap-2 py-3">
-          <button onClick={() => navigate('/stock')} className="p-1.5 rounded-lg hover:bg-gray-100">
+    <>
+      <AppLayout hideBottomNavigation>
+      <div className="min-h-screen bg-[#FBF8F1] pb-28 md:pb-8">
+        <div className="mx-auto max-w-2xl px-3 sm:px-5">
+        <div className="sticky top-0 z-30 -mx-3 flex items-center gap-2 border-b border-[#E7D9BE] bg-[#5C0E1B] px-3 py-3 text-white sm:-mx-5 sm:px-5 md:static md:mt-5 md:rounded-2xl md:border">
+          <button onClick={() => navigate('/stock')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label="Back to stock">
             <ChevronLeft size={20} />
           </button>
           <h1 className="text-lg font-semibold">
@@ -358,7 +381,7 @@ function SingleStockEntry({ tagNumber }) {
           </section>
         )}
 
-        <div className="bg-white border rounded-xl p-4 space-y-3">
+        <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Item name *"><input className={inputCls} value={f.item_name} onChange={set('item_name')} placeholder="22K Necklace Set" /></Field>
             <Field label="Category *"><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Necklace Set" /></Field>
@@ -420,6 +443,10 @@ function SingleStockEntry({ tagNumber }) {
             category={f.category}
             itemName={f.item_name}
             autoApplied={false}
+            grossWeightGrams={f.gross_weight_grams}
+            huidCategories={huidCategories}
+            categoriesLoading={huidCategoriesLoading}
+            categoriesError={huidCategoriesError}
             onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
           />
 
@@ -471,7 +498,7 @@ function SingleStockEntry({ tagNumber }) {
             </section>
           )}
 
-          <div className="flex items-center gap-2 pt-2">
+          <div className="hidden items-center gap-2 pt-2 md:flex">
             <button
               onClick={save}
               disabled={saving}
@@ -533,7 +560,31 @@ function SingleStockEntry({ tagNumber }) {
             </div>
           )}
         </div>
+        </div>
       </div>
-    </AppLayout>
+      </AppLayout>
+
+      <div className="fixed bottom-0 left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-3 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+        <div className="mx-auto flex max-w-2xl gap-2">
+          <button
+            onClick={save}
+            disabled={saving}
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            <PackageCheck size={17} /> {saving ? 'Saving...' : 'Save changes'}
+          </button>
+          {isEdit && (
+            <button
+              onClick={queuePrint}
+              aria-label="Print RFID tag"
+              disabled={printing || ['sold', 'melted'].includes(f.status) || !!f.invoice_id || !!f.deleted_at}
+              className="grid min-h-12 w-14 place-items-center rounded-xl border border-[#E7D9BE] bg-white text-[#5C0E1B] disabled:opacity-50"
+            >
+              <Printer size={19} />
+            </button>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

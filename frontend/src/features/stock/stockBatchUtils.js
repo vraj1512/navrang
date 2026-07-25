@@ -35,6 +35,8 @@ export function makeHuidSlot(defaults = {}) {
     issue_date: new Date().toISOString().slice(0, 10),
     centre: '',
     category: '',
+    _weight_auto: true,
+    _category_auto: true,
     ...defaults,
   };
 }
@@ -53,12 +55,35 @@ export function normalizeHuidCode(value) {
   return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 }
 
-export function cleanHuidsForPayload(huids) {
+export function grossWeightPerPiece(grossWeightGrams, pieceCount) {
+  const count = Math.max(1, Number(pieceCount) || 1);
+  const gross = Number(grossWeightGrams) || 0;
+  return gross > 0 ? Number((gross / count).toFixed(3)) : 0;
+}
+
+export function syncHuidSlots(huids, pieceCount, { grossWeightGrams, category } = {}) {
+  const perPiece = grossWeightPerPiece(grossWeightGrams, pieceCount);
+  return resizeHuids(huids, pieceCount).map((slot) => {
+    const hasPositiveWeight = Number(slot.weight_grams) > 0;
+    const weightIsAutomatic = slot._weight_auto === true || !hasPositiveWeight;
+    const categoryIsAutomatic = slot._category_auto === true || !String(slot.category || '').trim();
+    return {
+      ...slot,
+      category: String(categoryIsAutomatic ? category || '' : slot.category).trim().slice(0, 100),
+      weight_grams: weightIsAutomatic ? (perPiece || '') : slot.weight_grams,
+      _weight_auto: weightIsAutomatic,
+      _category_auto: categoryIsAutomatic,
+    };
+  });
+}
+
+export function cleanHuidsForPayload(huids, fallbackCategory = '') {
   return (huids || []).map((slot) => ({
     huid: normalizeHuidCode(slot.huid),
     weight_grams: Number(slot.weight_grams) || 0,
     issue_date: slot.issue_date || null,
     centre: slot.centre || null,
+    category: String(slot.category || fallbackCategory || '').trim().slice(0, 100) || null,
   }));
 }
 
@@ -212,7 +237,7 @@ export function buildStockPayload(row, batch, supplier) {
     ...rollup,
     addons,
     piece_count: Math.max(1, Number(row.piece_count) || 1),
-    huids: cleanHuidsForPayload(row.huids),
+    huids: cleanHuidsForPayload(row.huids, row.category),
     batch_id: batch.batch_id,
     supplier_id: supplier?.id || null,
     supplier_name: supplier?.name || null,
