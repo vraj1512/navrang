@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Check, ChevronRight, Gem, Loader2, Minus, Plus, Printer, RotateCcw, ShieldCheck, Tag, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,15 +24,21 @@ const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 function rowFromMunim(p) {
-  const huidSlots = (p.huids || [])
+  const pieceCount = Math.max(1, Number(p.piece_count) || 1);
+  const rawHuids = (p.huids || []).filter((h) => h.huid);
+  const effectivePieceCount = Math.max(pieceCount, rawHuids.length);
+  const grossPerPiece = effectivePieceCount > 0 && Number(p.gross_weight_grams) > 0
+    ? Number((Number(p.gross_weight_grams) / effectivePieceCount).toFixed(3))
+    : 0;
+  const huidSlots = rawHuids
     .map((h) => ({
       huid: (h.huid || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6),
-      weight_grams: h.weight_grams ?? '',
+      weight_grams: grossPerPiece || (h.weight_grams ?? ''),
       issue_date: h.issue_date || null,
       centre: h.centre || '',
+      category: h.category || p.category || '',
     }))
     .filter((h) => h.huid);
-  const pieceCount = Math.max(1, huidSlots.length || Number(p.piece_count) || 1);
   return makeBlankStockRow({
     item_name: p.item_name || '',
     category: p.category || '',
@@ -54,7 +60,7 @@ function rowFromMunim(p) {
       rate: Number(a.rate) || 0,
       amount: Number(a.amount) || 0,
     })),
-    piece_count: pieceCount,
+    piece_count: effectivePieceCount,
     piece_count_auto: false,
     huids: huidSlots.length ? huidSlots : [makeHuidSlot()],
     hallmark_state: huidSlots.length ? 'huid_done' : (p.hallmark_state || 'stamped_no_huid'),
@@ -104,7 +110,7 @@ function statusTone(s) {
 }
 
 // ── Item sidebar card ──────────────────────────────────────────────────────
-function ItemCard({ row, index, active, onClick }) {
+const ItemCard = memo(function ItemCard({ row, index, active, onClick }) {
   const net = computeNetWeight(row);
   const isCreated = row.create_status === 'created';
   const isFailed = row.create_status === 'failed';
@@ -141,7 +147,7 @@ function ItemCard({ row, index, active, onClick }) {
       {row.create_error ? <p className="mt-1.5 text-[10px] text-[#9B2C3D] truncate">{row.create_error}</p> : null}
     </button>
   );
-}
+});
 
 // ── Extra charges (addon rows) ──────────────────────────────────────────────
 function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
@@ -202,7 +208,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onSupplierChange, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, itemNameSuggestions, categorySuggestions }) {
+function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onSupplierChange, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, itemNameSuggestions, categorySuggestions, huidCategories }) {
   const net = computeNetWeight(row);
   const missing = [];
   if (!row.item_name?.trim()) missing.push('item name');
@@ -266,6 +272,8 @@ function ItemEditor({ row, index, rowCount, supplier, supplierId, suppliers, onS
           category={row.category}
           itemName={row.item_name}
           autoApplied={row.piece_count_auto !== false}
+          grossWeightGrams={row.gross_weight_grams}
+          huidCategoriesProp={huidCategories}
           onChange={onUpdatePieces}
         />
 
@@ -357,13 +365,23 @@ export default function StockBatchEntry() {
   const [saving, setSaving] = useState(false);
   const [itemNameSuggestions] = useState(() => loadCatalogSuggestions('item_name'));
   const [categorySuggestions] = useState(() => loadCatalogSuggestions('category'));
+  const [huidCategories, setHuidCategories] = useState([]);
 
   const supplier = useMemo(() => suppliers.find((s) => String(s.id) === String(supplierId)), [suppliers, supplierId]);
   const activeRow = rows[activeIndex] || rows[0];
-  const totalGross = rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0);
-  const totalNet = rows.reduce((sum, r) => sum + computeNetWeight(r), 0);
-  const invalidRows = rows.map((r, i) => ({ i, err: validateStockRow(r, { imagesRequired }) })).filter((x) => x.err);
+  const totalGross = useMemo(() => rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0), [rows]);
+  const totalNet = useMemo(() => rows.reduce((sum, r) => sum + computeNetWeight(r), 0), [rows]);
+  const invalidRows = useMemo(() => rows.map((r, i) => ({ i, err: validateStockRow(r, { imagesRequired }) })).filter((x) => x.err), [rows, imagesRequired]);
   const allValid = invalidRows.length === 0;
+
+  useEffect(() => {
+    get('/huid-entries/categories')
+      .then((res) => {
+        const data = res.data || res;
+        setHuidCategories(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     get('/suppliers?page=1&page_size=100')
@@ -610,6 +628,7 @@ export default function StockBatchEntry() {
                 imagesRequired={imagesRequired}
                 itemNameSuggestions={itemNameSuggestions}
                 categorySuggestions={categorySuggestions}
+                huidCategories={huidCategories}
               />
             )}
           </div>

@@ -57,5 +57,7 @@ class UnavailableUhfScanner(
 
     override suspend fun locate(targetEpc: String, durationMillis: Long): TagSignal? = throwUnavailable()
 
+    override suspend fun locateContinuous(targetEpc: String, onSignal: (TagSignal?) -> Unit): TagSignal? = throwUnavailable()
+
     private fun <T> throwUnavailable(): T = throw ScannerException.Unavailable(message)
 }

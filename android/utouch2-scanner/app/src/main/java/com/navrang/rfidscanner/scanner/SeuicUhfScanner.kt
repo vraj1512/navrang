@@ -312,6 +312,57 @@ class SeuicUhfScanner private constructor(
         }
     }
 
+    override suspend fun locateContinuous(
+        targetEpc: String,
+        onSignal: (TagSignal?) -> Unit,
+    ): TagSignal? {
+        val requestedGeneration = sessionGeneration.get()
+        val accumulator = try {
+            TagSignalAccumulator(targetEpc)
+        } catch (error: IllegalArgumentException) {
+            throw ScannerException.InvalidTag(error.message ?: "Invalid target EPC")
+        }
+        return serialized {
+            requireActiveSession(requestedGeneration)
+            stopRequested = false
+            val radio = requireOpenDevice()
+            state = State.SCANNING
+            var stopped = false
+            var lastSignal: TagSignal? = null
+            try {
+                if (!radio.inventoryStart()) {
+                    throw ScannerException.Unavailable("SEUIC continuous locate did not start")
+                }
+                while (
+                    !stopRequested &&
+                    sessionArmed &&
+                    sessionGeneration.get() == requestedGeneration
+                ) {
+                    for (tag in radio.getTagIDs().orEmpty()) {
+                        val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                            ?: continue
+                        accumulator.observe(parsed.epcHex, tag.rssi)
+                    }
+                    val signal = accumulator.result(System.currentTimeMillis())
+                    onSignal(signal)
+                    if (signal != null) lastSignal = signal
+                    Thread.sleep(INVENTORY_POLL_INTERVAL_MS)
+                }
+                if (!radio.inventoryStop()) {
+                    throw ScannerException.Unavailable("SEUIC continuous locate did not stop")
+                }
+                stopped = true
+                if (!sessionArmed || sessionGeneration.get() != requestedGeneration) {
+                    throw ScannerException.Unavailable("SEUIC continuous locate was canceled")
+                }
+                lastSignal
+            } finally {
+                if (!stopped) runCatching { radio.inventoryStop() }
+                if (state != State.CLOSED) state = State.OPEN
+            }
+        }
+    }
+
     override suspend fun stop(ownerToken: Long?) {
         if (ownerToken != null && currentOwner.get() !in setOf(0L, ownerToken)) return
         if (ownerToken == null) {

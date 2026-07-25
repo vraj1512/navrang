@@ -36,10 +36,10 @@ import com.navrang.rfidscanner.ui.isSeuicTriggerPress
 import com.navrang.rfidscanner.ui.showError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class FindTagActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFindTagBinding
@@ -47,8 +47,14 @@ class FindTagActivity : AppCompatActivity() {
     private var target: StockItemDto? = null
     private var locateJob: Job? = null
     private var scannerOwnerToken = 0L
+    private var isLocating = false
     private var tone: ToneGenerator? = null
     private var lastCueAt = 0L
+
+    // Exponential moving average for signal smoothing — removes jitter like AirTag
+    private var smoothedRssi: Double? = null
+    private val SMOOTH_ALPHA = 0.25
+
     private val vibrator: Vibrator by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
@@ -62,17 +68,22 @@ class FindTagActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityFindTagBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        onBackPressedDispatcher.addCallback(this) { returnHome() }
-        tone = ToneGenerator(AudioManager.STREAM_MUSIC, 75)
-        binding.backButton.setOnClickListener { returnHome() }
+        onBackPressedDispatcher.addCallback(this) {
+            stopLocating()
+            returnHome()
+        }
+        tone = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+        binding.backButton.setOnClickListener {
+            stopLocating()
+            returnHome()
+        }
         binding.searchButton.setOnClickListener { search(binding.searchInput.text?.toString().orEmpty()) }
         binding.searchInput.setOnEditorActionListener { _, _, _ ->
             search(binding.searchInput.text?.toString().orEmpty())
             true
         }
-        binding.locateButton.setOnClickListener {
-            if (locateJob?.isActive == true) stopLocating() else startLocating()
-        }
+        binding.locateButton.setOnClickListener { toggleLocating() }
+        binding.changeTargetButton.setOnClickListener { clearTarget() }
         loadTaggedStock()
     }
 
@@ -90,10 +101,7 @@ class FindTagActivity : AppCompatActivity() {
     }
 
     private fun search(query: String) {
-        if (query.isBlank()) {
-            renderProducts(allItems)
-            return
-        }
+        if (query.isBlank()) { renderProducts(allItems); return }
         binding.searchButton.busy(true)
         binding.resultStatus.text = "Searching ERP…"
         lifecycleScope.launch {
@@ -148,7 +156,10 @@ class FindTagActivity : AppCompatActivity() {
         row.addView(image, LinearLayout.LayoutParams(dp(74), dp(74)))
         val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
         copy.addView(TextView(this).apply { text = item.itemName; setTextColor(color(R.color.charcoal)); textSize = 16f; setTypeface(typeface, Typeface.BOLD) })
-        copy.addView(TextView(this).apply { text = "#${item.tagNumber}  ·  ${item.huid ?: "No HUID"}\n${item.category}  ·  ${item.purity}  ·  ${"%.3f".format(item.netWeightGrams)} g"; setTextColor(color(R.color.muted)); textSize = 13f })
+        copy.addView(TextView(this).apply {
+            text = "#${item.tagNumber}  ·  ${item.huid ?: "No HUID"}\n${item.category}  ·  ${item.purity}  ·  ${"%.3f".format(item.netWeightGrams)} g"
+            setTextColor(color(R.color.muted)); textSize = 13f
+        })
         row.addView(copy, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(Button(this).apply {
             text = "Find"
@@ -165,73 +176,123 @@ class FindTagActivity : AppCompatActivity() {
     private fun selectTarget(item: StockItemDto) {
         stopLocating()
         target = item
+        smoothedRssi = null
+        binding.searchPanel.visibility = View.GONE
         binding.locatorPanel.visibility = View.VISIBLE
         binding.targetTitle.text = item.itemName
         binding.targetMeta.text = "Tag #${item.tagNumber}  ·  HUID ${item.huid ?: "—"}\n${item.category}  ·  ${item.purity}  ·  ${"%.3f".format(item.netWeightGrams)} g"
-        binding.targetImage.load(item.thumbnailUrl ?: item.imageUrls.firstOrNull()) { crossfade(true) }
-        binding.signalLabel.text = "READY"
-        binding.rssiValue.text = "Move through the shop with the reader pointed ahead."
-        binding.signalMeter.progress = 0
-        binding.locateButton.text = "Start proximity search"
+        binding.targetImage.load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
+        renderSignal(null)
+        binding.locateButton.text = "Start searching"
         binding.locatorPanel.requestFocus()
+    }
+
+    private fun clearTarget() {
+        stopLocating()
+        target = null
+        smoothedRssi = null
+        binding.locatorPanel.visibility = View.GONE
+        binding.searchPanel.visibility = View.VISIBLE
+    }
+
+    private fun toggleLocating() {
+        if (isLocating) stopLocating() else startLocating()
     }
 
     private fun startLocating() {
         val item = target ?: return
         val epc = item.rfidEpc ?: return
-        binding.locateButton.text = "Stop proximity search"
-        binding.signalLabel.text = "SEARCHING"
+        if (isLocating) return
+        isLocating = true
+        smoothedRssi = null
+        binding.locateButton.text = "Stop searching"
+        binding.signalLabel.text = "SCANNING"
+        binding.signalLabel.setTextColor(color(R.color.muted))
+        binding.rssiValue.text = "Sweep the reader — moving signal means you're close."
+
         locateJob = lifecycleScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     if (!container.scanner.status().ready) container.scanner.open()
                 }
-                while (isActive) {
-                    val signal = withContext(Dispatchers.IO) { container.scanner.locate(epc, 300) }
-                    renderSignal(signal)
-                    if (signal == null) delay(120)
+                container.scanner.locateContinuous(epc) { signal ->
+                    if (!isActive) return@locateContinuous
+                    runOnUiThread { onSignalUpdate(signal) }
                 }
-            }.onFailure {
+            }.onFailure { error ->
                 if (isActive) {
-                    binding.signalLabel.text = "NOT FOUND"
-                    binding.rssiValue.text = "Keep moving and point the reader toward each display."
-                    showError(it)
+                    runOnUiThread {
+                        binding.signalLabel.text = "ERROR"
+                        binding.signalLabel.setTextColor(color(R.color.signal_red))
+                        binding.rssiValue.text = error.message ?: "Scanner error"
+                    }
+                    showError(error)
                 }
             }
-            binding.locateButton.text = "Start proximity search"
+            runOnUiThread {
+                isLocating = false
+                binding.locateButton.text = "Start searching"
+                tone?.stopTone()
+            }
         }
     }
 
-    private fun renderSignal(signal: TagSignal?) {
+    private fun onSignalUpdate(signal: TagSignal?) {
+        if (!isLocating) return
         if (signal == null) {
-            binding.signalLabel.text = "NOT FOUND"
-            binding.rssiValue.text = "Keep moving through the shop"
+            // Tag not seen this cycle — fade smoothed value toward null slowly
+            val current = smoothedRssi
+            if (current != null) {
+                smoothedRssi = current - 3.0  // drift down 3dBm per cycle when not seen
+                if (smoothedRssi!! < -95) smoothedRssi = null
+            }
+        } else {
+            smoothedRssi = if (smoothedRssi == null) {
+                signal.rssi.toDouble()
+            } else {
+                SMOOTH_ALPHA * signal.rssi + (1 - SMOOTH_ALPHA) * smoothedRssi!!
+            }
+        }
+        renderSignal(smoothedRssi?.roundToInt()?.let { TagSignal(signal?.epc ?: "", it, System.currentTimeMillis()) })
+    }
+
+    private fun renderSignal(signal: TagSignal?) {
+        if (signal == null || smoothedRssi == null) {
+            binding.signalLabel.text = if (isLocating) "SCANNING" else "READY"
+            binding.signalLabel.setTextColor(color(R.color.muted))
+            binding.rssiValue.text = "Sweep the reader through each display shelf."
             binding.signalMeter.progress = 0
+            binding.signalMeter.progressTintList = ColorStateList.valueOf(color(R.color.muted))
             return
         }
-        val level = SignalLevel.from(signal.rssi)
+        val rssi = smoothedRssi!!.roundToInt()
+        val level = SignalLevel.from(rssi)
+        val progress = ((rssi + 90) * 2).coerceIn(4, 100)
         binding.signalLabel.text = level.label
-        binding.rssiValue.text = "Signal ${signal.rssi} dBm"
-        binding.signalMeter.progress = ((signal.rssi + 90) * 2).coerceIn(4, 100)
-        val tint = color(level.color)
-        binding.signalLabel.setTextColor(tint)
-        binding.signalMeter.progressTintList = ColorStateList.valueOf(tint)
+        binding.signalLabel.setTextColor(color(level.color))
+        binding.signalMeter.progress = progress
+        binding.signalMeter.progressTintList = ColorStateList.valueOf(color(level.color))
+        binding.rssiValue.text = level.hint
+
         val now = System.currentTimeMillis()
         if (now - lastCueAt >= level.cadenceMillis) {
-            tone?.startTone(ToneGenerator.TONE_PROP_BEEP, level.toneMillis)
-            if (level == SignalLevel.HOT && vibrator.hasVibrator()) {
-                vibrator.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE))
-            }
             lastCueAt = now
+            tone?.startTone(ToneGenerator.TONE_PROP_BEEP, level.toneMillis)
+            if (level.vibrate && vibrator.hasVibrator()) {
+                vibrator.vibrate(VibrationEffect.createOneShot(level.vibrateDurationMs, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
         }
     }
 
     private fun stopLocating() {
+        if (!isLocating && locateJob == null) return
+        isLocating = false
+        container.scanner.requestStop()
         locateJob?.cancel()
         locateJob = null
         tone?.stopTone()
-        vibrator.cancel()
-        binding.locateButton.text = "Start proximity search"
+        runCatching { vibrator.cancel() }
+        binding.locateButton.text = "Start searching"
     }
 
     override fun onStart() {
@@ -242,6 +303,7 @@ class FindTagActivity : AppCompatActivity() {
 
     override fun onPause() {
         stopLocating()
+        isLocating = false
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -259,8 +321,8 @@ class FindTagActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
-        if (event.keyCode == 142) {
-            if (event.isSeuicTriggerPress() && target != null && locateJob?.isActive != true) startLocating()
+        if (event.isSeuicTriggerPress() && target != null) {
+            toggleLocating()
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -269,14 +331,46 @@ class FindTagActivity : AppCompatActivity() {
     private fun color(id: Int) = ContextCompat.getColor(this, id)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private enum class SignalLevel(val label: String, val color: Int, val cadenceMillis: Long, val toneMillis: Int) {
-        COLD("COLD", R.color.signal_amber, 1_200, 70),
-        WARMER("WARMER", R.color.gold, 650, 90),
-        HOT("HOT", R.color.signal_green, 250, 120);
+    private enum class SignalLevel(
+        val label: String,
+        val hint: String,
+        val color: Int,
+        val cadenceMillis: Long,
+        val toneMillis: Int,
+        val vibrate: Boolean = false,
+        val vibrateDurationMs: Long = 0L,
+    ) {
+        COLD(
+            "COLD",
+            "Keep moving — you're far away.",
+            R.color.signal_amber,
+            1_200, 80,
+        ),
+        WARMER(
+            "WARMER",
+            "Getting closer — slow down and sweep.",
+            R.color.gold,
+            600, 100,
+        ),
+        HOT(
+            "HOT",
+            "Very close — check nearby items.",
+            R.color.signal_green,
+            250, 120,
+            vibrate = true, vibrateDurationMs = 60,
+        ),
+        FOUND(
+            "FOUND",
+            "Tag is right here!",
+            R.color.signal_green,
+            150, 140,
+            vibrate = true, vibrateDurationMs = 100,
+        );
 
         companion object {
             fun from(rssi: Int): SignalLevel = when {
-                rssi >= -48 -> HOT
+                rssi >= -38 -> FOUND
+                rssi >= -52 -> HOT
                 rssi >= -66 -> WARMER
                 else -> COLD
             }

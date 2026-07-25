@@ -11,15 +11,21 @@ interface UhfScanner {
     suspend fun scanSingle(timeoutMillis: Long = 500): RfidTagRead
     suspend fun scanBatch(durationMillis: Long = 3_000): List<RfidTagRead>
     /**
-     * Scans continuously, accumulating unique NJ-prefixed (4E4A) tags until no new tag has been
-     * seen for [idleTimeoutMs]. [onProgress] is called on each poll cycle where the unique count
-     * increased — may be called from a background thread, callers must marshal to main as needed.
+     * Scans continuously, accumulating unique NJ-prefixed (4E4A) tags until [requestStop] is called.
+     * [onProgress] is called on each poll cycle where the unique count increased.
      */
     suspend fun scanContinuous(
         idleTimeoutMs: Long = 2_500L,
         onProgress: (tagCount: Int) -> Unit = {},
     ): List<RfidTagRead> = throw ScannerException.Unavailable("Continuous scan is not supported on this scanner")
+
     suspend fun locate(targetEpc: String, durationMillis: Long = 350): TagSignal?
+
+    /** Continuous target search, like the SEUIC UHF app's Inventory loop, until [requestStop]. */
+    suspend fun locateContinuous(
+        targetEpc: String,
+        onSignal: (TagSignal?) -> Unit,
+    ): TagSignal? = throw ScannerException.Unavailable("Continuous locate is not supported on this scanner")
 
     /**
      * Request the scanner to stop any ongoing operation. Sets a volatile flag that the scan loop
