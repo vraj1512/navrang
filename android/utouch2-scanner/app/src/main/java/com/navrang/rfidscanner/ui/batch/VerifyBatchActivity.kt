@@ -27,6 +27,7 @@ class VerifyBatchActivity : AppCompatActivity() {
     private var verifiedTags: MutableSet<Long> = mutableSetOf()
     private var lastWrongDetails: List<String> = emptyList()
     private var scannerOwnerToken = 0L
+    private var isScanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,7 +101,8 @@ class VerifyBatchActivity : AppCompatActivity() {
     }
 
     private fun scanRemaining() {
-        if (remainingTags.isEmpty()) return
+        if (remainingTags.isEmpty() || isScanning) return
+        isScanning = true
         binding.scanButton.busy(true)
         binding.loadButton.isEnabled = false
         binding.status.text = "Reading every attached tag nearby…"
@@ -126,6 +128,7 @@ class VerifyBatchActivity : AppCompatActivity() {
                 }
                 showError(it)
             }
+            isScanning = false
             binding.scanButton.busy(false)
             binding.loadButton.isEnabled = true
         }
@@ -137,11 +140,13 @@ class VerifyBatchActivity : AppCompatActivity() {
         binding.verifiedCount.text = verifiedTags.size.toString()
         binding.missingCount.text = remainingTags.size.toString()
         binding.wrongCount.text = lastWrongDetails.size.toString()
-        binding.scanButton.isEnabled = remainingTags.isNotEmpty()
-        binding.scanButton.text = when {
-            remainingTags.isEmpty() -> "Batch verification complete"
-            verifiedTags.isEmpty() -> "Scan all attached tags"
-            else -> "Rescan ${remainingTags.size} missing tag(s) only"
+        if (!isScanning) {
+            binding.scanButton.isEnabled = remainingTags.isNotEmpty()
+            binding.scanButton.text = when {
+                remainingTags.isEmpty() -> "Batch verification complete"
+                verifiedTags.isEmpty() -> "Scan all attached tags"
+                else -> "Rescan ${remainingTags.size} missing tag(s) only"
+            }
         }
         binding.status.text = when {
             batchItems.isEmpty() -> "No products were found for this batch ID."
@@ -179,6 +184,7 @@ class VerifyBatchActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        isScanning = false
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -189,7 +195,7 @@ class VerifyBatchActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
-        if (event.isSeuicTriggerPress() && binding.scanButton.isEnabled && remainingTags.isNotEmpty()) {
+        if (event.isSeuicTriggerPress() && !isScanning && binding.scanButton.isEnabled && remainingTags.isNotEmpty()) {
             scanRemaining()
             return true
         }

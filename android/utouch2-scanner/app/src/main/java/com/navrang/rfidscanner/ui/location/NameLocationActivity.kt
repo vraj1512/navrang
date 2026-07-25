@@ -24,6 +24,7 @@ class NameLocationActivity : AppCompatActivity() {
     private lateinit var binding: ActivityNameLocationBinding
     private var pendingPreview: LocationPreviewResult? = null
     private var scannerOwnerToken = 0L
+    private var isScanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +44,8 @@ class NameLocationActivity : AppCompatActivity() {
             binding.status.text = "Enter a name such as Display Tray 1 or Ring Box 4."
             return
         }
+        if (isScanning) return
+        isScanning = true
         binding.locationName.isEnabled = false
         binding.scanButton.busy(true)
         binding.status.text = "Reading every tag in this tray or box…"
@@ -61,6 +64,7 @@ class NameLocationActivity : AppCompatActivity() {
                 binding.status.text = "Nothing was changed in ERP."
                 showError(it)
             }
+            isScanning = false
             binding.scanButton.busy(false)
             pendingPreview?.let { binding.scanButton.isEnabled = it.items.isNotEmpty() }
         }
@@ -99,6 +103,8 @@ class NameLocationActivity : AppCompatActivity() {
     private fun savePendingPreview() {
         val preview = pendingPreview ?: return
         if (preview.reads.isEmpty()) return
+        if (isScanning) return
+        isScanning = true
         binding.scanButton.busy(true)
         binding.rescanButton.isEnabled = false
         binding.scanButton.text = "Saving ${preview.reads.size} tag(s)…"
@@ -139,6 +145,7 @@ class NameLocationActivity : AppCompatActivity() {
                     binding.scanButton.text = "Retry ${preview.reads.size} product(s)"
                     showError(it)
                 }
+            isScanning = false
             binding.scanButton.busy(false)
             binding.rescanButton.isEnabled = true
         }
@@ -165,6 +172,7 @@ class NameLocationActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        isScanning = false
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -175,7 +183,7 @@ class NameLocationActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         SeuicTriggerDiagnostics.observe(event)
-        if (event.isSeuicTriggerPress() && binding.scanButton.isEnabled) {
+        if (event.isSeuicTriggerPress() && !isScanning && binding.scanButton.isEnabled) {
             if (pendingPreview == null) scanLocation() else savePendingPreview()
             return true
         }
