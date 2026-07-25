@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import { AlertTriangle, Check, Minus, Plus, ShieldCheck } from 'lucide-react';
 import { grossWeightPerPiece, MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, syncHuidSlots } from './stockBatchUtils';
 
@@ -120,6 +120,7 @@ export default function PiecesHuidSection({
 }
 
 function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categoriesLoading, categoriesError, itemCategory, onSetSlot }) {
+  const categoryListId = useId();
   const filled = normalizeHuidCode(slot.huid).length === 6;
   const postJuly = filled && isPostJuly2026(slot.issue_date);
   const categoryOptions = useMemo(() => {
@@ -186,15 +187,17 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
 
       <label className="mt-2 flex flex-col gap-1">
         <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Category</span>
-        <select
+        <input
           className={slotInput}
+          list={categoryListId}
           value={slot.category || ''}
-          disabled={categoriesLoading && categoryOptions.length === 0}
+          placeholder={categoriesLoading ? 'Loading saved categories...' : 'Choose saved or type a new category'}
+          autoComplete="off"
           onChange={(e) => onSetSlot(index, 'category', e.target.value)}
-        >
-          <option value="">{categoriesLoading ? 'Loading saved categories...' : 'Choose saved category'}</option>
+        />
+        <datalist id={categoryListId}>
           {categoryOptions.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
-        </select>
+        </datalist>
         {categoriesError && categoryOptions.length === 0 && <span className="text-[10px] text-[#9B2C3D]">{categoriesError}</span>}
       </label>
     </div>
