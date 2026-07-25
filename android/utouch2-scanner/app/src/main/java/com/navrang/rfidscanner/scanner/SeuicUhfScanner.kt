@@ -263,8 +263,7 @@ class SeuicUhfScanner private constructor(
             requireActiveSession(requestedGeneration)
             stopRequested = false
             val radio = requireOpenDevice()
-            val timeout = idleTimeoutMs.coerceIn(MIN_CONTINUOUS_IDLE_MS, MAX_CONTINUOUS_IDLE_MS)
-            val tags = inventoryContinuous(radio, timeout, requestedGeneration, onProgress)
+            val tags = inventoryContinuous(radio, requestedGeneration, onProgress)
             if (tags.isEmpty()) throw ScannerException.NoTag()
             if (tags.size > MAX_BATCH_TAGS) {
                 throw ScannerException.Unavailable("More than $MAX_BATCH_TAGS tags were detected; scan a smaller area")
@@ -390,7 +389,6 @@ class SeuicUhfScanner private constructor(
 
     private fun inventoryContinuous(
         radio: UHFService,
-        idleTimeoutMs: Long,
         expectedGeneration: Long,
         onProgress: (tagCount: Int) -> Unit,
     ): List<EPC> {
@@ -402,7 +400,6 @@ class SeuicUhfScanner private constructor(
             if (!radio.inventoryStart()) {
                 throw ScannerException.Unavailable("SEUIC inventory did not start")
             }
-            var lastNewTagNanos = System.nanoTime()
             while (
                 !stopRequested &&
                 sessionArmed &&
@@ -413,16 +410,10 @@ class SeuicUhfScanner private constructor(
                     accumulated.addVendorTag(tag)
                 }
                 val afterCount = accumulated.count()
-                if (afterCount > beforeCount) {
-                    lastNewTagNanos = System.nanoTime()
-                    if (afterCount != lastProgressCount) {
-                        lastProgressCount = afterCount
-                        onProgress(afterCount)
-                    }
+                if (afterCount > beforeCount && afterCount != lastProgressCount) {
+                    lastProgressCount = afterCount
+                    onProgress(afterCount)
                 }
-                val idleNanos = System.nanoTime() - lastNewTagNanos
-                val idleMillis = idleNanos / 1_000_000L
-                if (idleMillis >= idleTimeoutMs) break
                 Thread.sleep(INVENTORY_POLL_INTERVAL_MS)
             }
             if (!radio.inventoryStop()) {
