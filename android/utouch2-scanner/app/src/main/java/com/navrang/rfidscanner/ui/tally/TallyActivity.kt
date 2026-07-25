@@ -40,6 +40,8 @@ class TallyActivity : AppCompatActivity() {
         getSharedPreferences("tally_recovery", MODE_PRIVATE)
     }
 
+    private var isScanning = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityTallyBinding.inflate(layoutInflater)
@@ -64,7 +66,13 @@ class TallyActivity : AppCompatActivity() {
             if (pendingCreateKey != null) retryCreateTally() else confirmNewDailyTally()
         }
         binding.scanButton.setOnClickListener {
-            if (pendingBatchId != null) savePendingBatch() else scanBatch()
+            if (isScanning) {
+                stopScanning()
+            } else if (pendingBatchId != null) {
+                savePendingBatch()
+            } else {
+                scanBatch()
+            }
         }
         binding.completeButton.setOnClickListener { confirmComplete() }
         loadTallies()
@@ -131,7 +139,9 @@ class TallyActivity : AppCompatActivity() {
 
     private fun scanBatch() {
         val current = tally ?: return
-        binding.scanButton.busy(true)
+        isScanning = true
+        binding.scanButton.text = "Press trigger to stop"
+        binding.scanButton.busy(false)
         binding.status.text = "Scanning for NJ tags…"
         lifecycleScope.launch {
             runCatching {
@@ -151,11 +161,24 @@ class TallyActivity : AppCompatActivity() {
                 pendingBatchId = UUID.randomUUID().toString()
                 pendingReads = reads
                 persistPendingBatch(current.id)
-            }.onSuccess { savePendingBatch() }.onFailure {
+            }.onSuccess {
+                isScanning = false
+                savePendingBatch()
+            }.onFailure {
+                isScanning = false
                 binding.status.text = "No tally batch was saved."
+                binding.scanButton.text = "Scan area and save batch"
                 binding.scanButton.busy(false)
                 showError(it)
             }
+        }
+    }
+
+    private fun stopScanning() {
+        binding.status.text = "Stopping scan…"
+        binding.scanButton.busy(true)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { container.scanner.stop(scannerOwnerToken) }
         }
     }
 
@@ -163,14 +186,17 @@ class TallyActivity : AppCompatActivity() {
         val current = tally ?: return
         val batchId = pendingBatchId ?: return
         val reads = pendingReads
+        isScanning = false
         if (pendingTallyId != current.id) {
             binding.status.text = "Saved batch belongs to tally ${pendingTallyId ?: "unknown"}. Resume that tally first."
             binding.scanButton.busy(false)
+            binding.scanButton.text = "Scan area and save batch"
             return
         }
         runCatching { persistPendingBatch(current.id) }.onFailure {
             binding.status.text = it.message
             binding.scanButton.busy(false)
+            binding.scanButton.text = "Scan area and save batch"
             return
         }
         binding.scanButton.busy(true)
