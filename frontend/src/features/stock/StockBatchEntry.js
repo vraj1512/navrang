@@ -544,7 +544,7 @@ export default function StockBatchEntry() {
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1600px] px-4 py-5 md:px-6 md:py-6">
+        <div className="mx-auto max-w-[1600px] px-4 py-5 pb-32 md:px-6 md:py-6 md:pb-6">
           {/* Batch fields */}
           <section className="mb-5 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid md:grid-cols-3 md:gap-4">
             <Field label="Supplier">
@@ -595,7 +595,7 @@ export default function StockBatchEntry() {
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9A8674]">Items in batch</span>
                 <span className="font-mono text-[.72rem] text-[#9A8674]">{rows.length}</span>
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:max-h-[62vh] lg:overflow-y-auto">
+              <div className="flex flex-col gap-2 lg:max-h-[62vh] lg:overflow-y-auto lg:flex-col overflow-x-hidden">
                 {rows.map((r, i) => (
                   <ItemCard key={r.client_id} row={r} index={i} active={activeIndex === i} onClick={() => setActiveIndex(i)} />
                 ))}
@@ -635,9 +635,9 @@ export default function StockBatchEntry() {
         </div>
       </div>
 
-      {/* Review overlay */}
+      {/* Review overlay — z-[200] clears BottomNavigation z-50 */}
       {reviewOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => setReviewOpen(false)}>
+        <div className="fixed inset-0 z-[200] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => setReviewOpen(false)}>
           <div className="w-full max-w-2xl overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
               <div>
@@ -687,6 +687,22 @@ export default function StockBatchEntry() {
 
       <datalist id="batch-item-names">{itemNameSuggestions.map((v) => <option key={v} value={v} />)}</datalist>
       <datalist id="batch-categories">{categorySuggestions.map((v) => <option key={v} value={v} />)}</datalist>
+
+      {/* Sticky mobile review CTA — sits above BottomNavigation (z-50) */}
+      <div className="fixed bottom-[env(safe-area-inset-bottom,0px)] left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 py-3 backdrop-blur-md md:hidden">
+        <button
+          type="button"
+          onClick={attemptReview}
+          className={'flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-semibold transition active:scale-[.98] '
+            + (allValid
+              ? 'bg-[#5C0E1B] text-white shadow-[0_2px_12px_rgba(92,14,27,.30)]'
+              : 'bg-[#5C0E1B]/20 text-[#5C0E1B]')}
+        >
+          {allValid
+            ? <><Tag size={16} />Review {rows.length} item{rows.length !== 1 ? 's' : ''} &amp; save</>
+            : <><AlertTriangle size={15} />{invalidRows.length} field{invalidRows.length !== 1 ? 's' : ''} need attention</>}
+        </button>
+      </div>
     </AppLayout>
   );
 }

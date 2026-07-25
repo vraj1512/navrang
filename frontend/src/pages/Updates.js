@@ -6,6 +6,15 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 25, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-25',
+    updates: [
+      { type: 'fix', title: 'HUID weight now uses gross weight correctly', desc: 'When adding stock from Import Old Stock, the weight shown inside each piece\'s HUID slot now shows the gross weight per piece instead of the net weight. For a 2-piece set weighing 5g gross, each slot now correctly shows 2.500g instead of a smaller net value.', commit: 'pending' },
+      { type: 'fix', title: 'HUID category connected to HUID Manager', desc: 'The Category field inside the Pieces & HUID section now pulls suggestions directly from your HUID Manager categories. When importing a piece, the category is pre-filled from the item\'s own category. New pieces added to a batch also get the category pre-filled.', commit: 'pending' },
+      { type: 'fix', title: 'Add Stock and batch screens faster on phone', desc: 'The Add Stock screen no longer re-fetches HUID Manager data every time you switch between items in a batch. Item cards in the sidebar no longer flicker on every keystroke. The whole screen is noticeably faster on staff phones.', commit: 'pending' },
+    ],
+  },
   // ── Jul 24, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-24',
