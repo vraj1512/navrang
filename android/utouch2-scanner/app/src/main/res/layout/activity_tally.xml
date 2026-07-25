@@ -34,6 +34,14 @@
             <TextView android:id="@+id/breakdown_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:background="@drawable/bg_surface" android:lineSpacingExtra="5dp" android:padding="16dp" android:text="Gold / silver and category progress will appear here." android:textColor="@color/charcoal" android:textSize="14sp" />
 
             <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="FULL VARIANCE" />
+            <Button
+                android:id="@+id/view_missing_button"
+                style="@style/Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:text="📷  View missing items with photos"
+                android:visibility="gone" />
             <TextView android:id="@+id/report_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:background="@drawable/bg_surface" android:lineSpacingExtra="5dp" android:padding="16dp" android:text="Missing and unexpected products will appear here." android:textColor="@color/charcoal" android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>

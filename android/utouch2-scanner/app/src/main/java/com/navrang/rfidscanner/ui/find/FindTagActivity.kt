@@ -27,6 +27,7 @@ import com.navrang.rfidscanner.databinding.ActivityFindTagBinding
 import com.navrang.rfidscanner.network.StockItemDto
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import com.navrang.rfidscanner.scanner.TagSignal
+import com.navrang.rfidscanner.ui.apiImageUrl
 import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.requireScannerSession

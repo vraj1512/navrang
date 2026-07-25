@@ -1,15 +1,22 @@
 package com.navrang.rfidscanner.ui.tally
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.navrang.rfidscanner.databinding.ActivityTallyBinding
+import com.navrang.rfidscanner.databinding.BottomSheetMissingItemsBinding
 import com.navrang.rfidscanner.network.StockTallyDto
 import com.navrang.rfidscanner.network.isAmbiguousNetworkFailure
 import com.navrang.rfidscanner.scanner.RfidTagRead
+import com.navrang.rfidscanner.ui.MissingItemsAdapter
+import com.navrang.rfidscanner.ui.MissingItemWithImages
 import com.navrang.rfidscanner.ui.busy
 import com.navrang.rfidscanner.ui.container
 import com.navrang.rfidscanner.ui.showError
@@ -18,7 +25,10 @@ import com.navrang.rfidscanner.ui.returnHome
 import com.navrang.rfidscanner.ui.isSeuicTriggerPress
 import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
+import com.navrang.rfidscanner.ui.verify.VerifyActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -74,6 +84,7 @@ class TallyActivity : AppCompatActivity() {
         }
         binding.stopButton.setOnClickListener { stopScanning() }
         binding.completeButton.setOnClickListener { confirmComplete() }
+        binding.viewMissingButton.setOnClickListener { showMissingItemsSheet() }
         loadTallies()
     }
 
@@ -272,6 +283,9 @@ class TallyActivity : AppCompatActivity() {
         binding.completeButton.isEnabled = active && pendingBatchId == null && !isScanning
         binding.breakdownDetails.text = value?.let(::formatBreakdown).orEmpty()
         binding.reportDetails.text = value?.let(::formatVariance).orEmpty()
+        val hasMissing = (value?.missingItems?.size ?: 0) > 0
+        binding.viewMissingButton.visibility = if (hasMissing) View.VISIBLE else View.GONE
+        binding.viewMissingButton.text = "📷  View ${value?.missingItems?.size ?: 0} missing item(s) with photos"
     }
 
     private fun formatBreakdown(value: StockTallyDto): String {
@@ -322,6 +336,46 @@ class TallyActivity : AppCompatActivity() {
         }
         return lines.joinToString("\n")
     }
+
+    private fun showMissingItemsSheet() {
+        val currentTally = tally ?: return
+        if (currentTally.missingItems.isEmpty()) return
+        val dialog = BottomSheetDialog(this)
+        val sheetBinding = BottomSheetMissingItemsBinding.inflate(layoutInflater)
+        dialog.setContentView(sheetBinding.root)
+        sheetBinding.missingSheetSubtitle.text = "Find these ${currentTally.missingItems.size} item(s) and scan again"
+        val adapter = MissingItemsAdapter { tagNumber ->
+            dialog.dismiss()
+            val intent = Intent(this, VerifyActivity::class.java)
+            intent.putExtra("TAG_NUMBER", tagNumber)
+            startActivity(intent)
+        }
+        sheetBinding.missingItemsRecycler.adapter = adapter
+        sheetBinding.missingItemsRecycler.layoutManager = LinearLayoutManager(this)
+        sheetBinding.closeSheetButton.setOnClickListener { dialog.dismiss() }
+        sheetBinding.missingSheetSubtitle.text = "Fetching product details…"
+        lifecycleScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                currentTally.missingItems.map { item ->
+                    async {
+                        runCatching { container.stockRepository.getByTagNumber(item.tagNumber) }
+                            .map { stock ->
+                                MissingItemWithImages(
+                                    tagNumber = item.tagNumber,
+                                    itemName = item.itemName,
+                                    location = item.shelf ?: item.location,
+                                    imageUrl = stock.thumbnailUrl ?: stock.imageUrls.firstOrNull()
+                                )
+                            }.getOrNull()
+                    }
+                }.awaitAll().filterNotNull()
+            }
+            sheetBinding.missingSheetSubtitle.text = "Find these items and scan again"
+            adapter.submitList(items)
+        }
+        dialog.show()
+    }
+
 
     private fun persistPendingBatch(tallyId: String) {
         pendingTallyId = tallyId

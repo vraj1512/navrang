@@ -22,7 +22,7 @@ class ApiClient(baseUrl: String, context: Context? = null, val cookieJar: Sessio
         redactHeader("Cookie")
         redactHeader("Set-Cookie")
     }
-    private val client = OkHttpClient.Builder()
+    val client = OkHttpClient.Builder()
         .cookieJar(cookieJar)
         .addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder()
