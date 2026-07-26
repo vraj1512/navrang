@@ -342,6 +342,40 @@ def test_report_clears_transient_tid_mismatch_after_correct_rescan():
     assert report["unexpected_reads"] == []
 
 
+def test_report_keeps_snapshot_identity_change_after_later_accepted_read():
+    epc = tally._tag_number_to_epc(14100)
+    report = tally.build_tally_detail(tally_document(
+        expected_snapshot=[expected_item(14100, expected_tid="E2800000")],
+        scan_batches=[
+            {
+                "batch_id": "batch-changed-identity",
+                "reads": [epc],
+                "accepted_reads": [],
+                "invalid": [],
+                "unexpected": [{
+                    "epc": epc,
+                    "decoded_tag_number": 14100,
+                    "reason": "rfid_changed_after_snapshot",
+                }],
+            },
+            {
+                "batch_id": "batch-later-accepted",
+                "reads": [epc],
+                "accepted_reads": [epc],
+                "invalid": [],
+                "unexpected": [],
+            },
+        ],
+    ))
+
+    assert report["counts"]["scanned"] == 1
+    assert report["unexpected_reads"] == [{
+        "epc": epc,
+        "decoded_tag_number": 14100,
+        "reason": "rfid_changed_after_snapshot",
+    }]
+
+
 def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypatch):
     wrong_location_epc = tally._tag_number_to_epc(15001)
     wrong_status_epc = tally._tag_number_to_epc(15002)

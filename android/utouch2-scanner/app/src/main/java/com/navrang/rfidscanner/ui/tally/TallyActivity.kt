@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import retrofit2.HttpException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -262,7 +263,12 @@ class TallyActivity : AppCompatActivity() {
             .setMessage("Review missing and unexpected counts first. Completion locks this tally.")
             .setPositiveButton("Complete") { _, _ ->
                 lifecycleScope.launch {
-                    runCatching { container.tallyRepository.complete(current.id) }.onSuccess(::render).onFailure(::showError)
+                    runCatching { container.tallyRepository.complete(current.id) }
+                        .onSuccess(::render)
+                        .onFailure {
+                            showError(it)
+                            if (it is HttpException && it.code() == 409) resume(current.id)
+                        }
                 }
             }.setNegativeButton("Cancel", null).show()
     }
