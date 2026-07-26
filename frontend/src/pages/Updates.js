@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 26, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-26',
+    updates: [
+      { type: 'fix', title: 'Daily RFID tally blocks unsafe completion', desc: 'A tally can no longer be completed while a chip is unattached, unverified, mismatched, unreadable, or changed after the tally started. A correct rescan clears a temporary read error, but replacing a tag after the snapshot requires a fresh tally. The handheld now explains the exact next step and reloads the latest tally after a conflict.', commit: 'pending' },
+    ],
+  },
   // ── Jul 25, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-25',

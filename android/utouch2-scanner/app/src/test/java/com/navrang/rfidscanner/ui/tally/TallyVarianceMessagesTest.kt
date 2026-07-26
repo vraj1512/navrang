@@ -29,6 +29,22 @@ class TallyVarianceMessagesTest {
     }
 
     @Test
+    fun `missing chip tid directs staff to rescan closer`() {
+        assertEquals(
+            "Chip TID was not read. Scan this item again closer.",
+            tallyUnexpectedReasonMessage("tid_missing"),
+        )
+    }
+
+    @Test
+    fun `unbound RFID directs staff to attach and verify`() {
+        assertEquals(
+            "ERP has no verified RFID binding. Use Attach & Verify.",
+            tallyUnexpectedReasonMessage("rfid_not_bound"),
+        )
+    }
+
+    @Test
     fun `unknown backend reason remains readable`() {
         assertEquals(
             "wrong location",
