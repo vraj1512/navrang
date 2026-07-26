@@ -35,4 +35,19 @@ class TallyVarianceMessagesTest {
             tallyUnexpectedReasonMessage("wrong_location"),
         )
     }
+
+    @Test
+    fun `stale and unverifiable RFID reasons block tally completion`() {
+        assertEquals(true, tallyReasonBlocksCompletion("rfid_changed_after_snapshot"))
+        assertEquals(true, tallyReasonBlocksCompletion("tid_mismatch"))
+        assertEquals(true, tallyReasonBlocksCompletion("rfid_not_attached"))
+        assertEquals(true, tallyReasonBlocksCompletion("tid_missing"))
+        assertEquals(true, tallyReasonBlocksCompletion("rfid_not_bound"))
+    }
+
+    @Test
+    fun `non RFID inventory variance does not use the stale RFID completion block`() {
+        assertEquals(false, tallyReasonBlocksCompletion("wrong_location"))
+        assertEquals(false, tallyReasonBlocksCompletion("stock_item_not_found"))
+    }
 }

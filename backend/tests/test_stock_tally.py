@@ -311,6 +311,37 @@ def test_report_uses_latest_unexpected_reason_for_rescanned_epc():
     assert report["counts"]["duplicate"] == 1
 
 
+def test_report_clears_transient_tid_mismatch_after_correct_rescan():
+    epc = tally._tag_number_to_epc(14001)
+    report = tally.build_tally_detail(tally_document(
+        expected_snapshot=[expected_item(14001, expected_tid="E2800000")],
+        scan_batches=[
+            {
+                "batch_id": "batch-wrong-tid",
+                "reads": [epc],
+                "accepted_reads": [],
+                "invalid": [],
+                "unexpected": [{
+                    "epc": epc,
+                    "decoded_tag_number": 14001,
+                    "reason": "tid_mismatch",
+                }],
+            },
+            {
+                "batch_id": "batch-correct-tid",
+                "reads": [epc],
+                "accepted_reads": [epc],
+                "invalid": [],
+                "unexpected": [],
+            },
+        ],
+    ))
+
+    assert report["counts"]["scanned"] == 1
+    assert report["counts"]["unexpected"] == 0
+    assert report["unexpected_reads"] == []
+
+
 def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypatch):
     wrong_location_epc = tally._tag_number_to_epc(15001)
     wrong_status_epc = tally._tag_number_to_epc(15002)
@@ -627,10 +658,17 @@ def test_scan_classifies_96_bit_epc_without_exposing_non_android_integer(monkeyp
 
 
 def test_complete_is_atomic_idempotent_and_preserves_missing(monkeypatch):
+    active = tally_document(scan_batch_count=1, scan_batches=[{
+        "batch_id": "batch-0001",
+        "reads": [tally._tag_number_to_epc(14001)],
+        "invalid": [],
+        "unexpected": [],
+    }])
     completed = tally_document(
         status="completed",
         completed_at="2026-07-18T10:00:00+05:30",
         completed_by="tester",
+        scan_batch_count=1,
         scan_batches=[{
             "batch_id": "batch-0001",
             "reads": [tally._tag_number_to_epc(14001)],
@@ -638,7 +676,10 @@ def test_complete_is_atomic_idempotent_and_preserves_missing(monkeypatch):
             "unexpected": [],
         }],
     )
-    stock_tallies = SimpleNamespace(find_one_and_update=AsyncMock(return_value=completed))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=active),
+        find_one_and_update=AsyncMock(return_value=completed),
+    )
     monkeypatch.setattr(tally.database, "db", SimpleNamespace(stock_tallies=stock_tallies))
     audit = AsyncMock()
     monkeypatch.setattr(tally, "create_audit_log", audit)
@@ -650,11 +691,144 @@ def test_complete_is_atomic_idempotent_and_preserves_missing(monkeypatch):
     ))
 
     assert stock_tallies.find_one_and_update.call_args.args[0] == {
-        "id": "tally-1", "status": "active"
+        "id": "tally-1", "status": "active", "scan_batch_count": 1
     }
     assert result["session"]["status"] == "completed"
     assert result["session"]["counts"]["missing"] == 1
     audit.assert_awaited_once()
+
+
+def test_complete_rejects_tally_with_stale_rfid_identity(monkeypatch):
+    epc = tally._tag_number_to_epc(14100)
+    active = tally_document(
+        expected_snapshot=[expected_item(14100, expected_tid="E2800000")],
+        scan_batches=[{
+            "batch_id": "batch-replacement",
+            "reads": [epc],
+            "accepted_reads": [],
+            "invalid": [],
+            "unexpected": [{
+                "epc": epc,
+                "decoded_tag_number": 14100,
+                "reason": "rfid_changed_after_snapshot",
+            }],
+        }],
+        scan_batch_count=1,
+    )
+    completed = dict(
+        active,
+        status="completed",
+        completed_at="2026-07-26T13:30:00+05:30",
+        completed_by="tester",
+    )
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=active),
+        find_one_and_update=AsyncMock(return_value=completed),
+    )
+    monkeypatch.setattr(tally.database, "db", SimpleNamespace(stock_tallies=stock_tallies))
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    with pytest.raises(tally.HTTPException) as exc_info:
+        asyncio.run(tally.complete_stock_tally(
+            "tally-1",
+            request=SimpleNamespace(client=None),
+            current_user={"id": "user-1", "username": "tester"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "fresh tally" in exc_info.value.detail.lower()
+    stock_tallies.find_one_and_update.assert_not_awaited()
+
+
+def test_complete_allows_correct_rescan_after_transient_tid_mismatch(monkeypatch):
+    epc = tally._tag_number_to_epc(14001)
+    batches = [
+        {
+            "batch_id": "batch-wrong-tid",
+            "reads": [epc],
+            "accepted_reads": [],
+            "invalid": [],
+            "unexpected": [{
+                "epc": epc,
+                "decoded_tag_number": 14001,
+                "reason": "tid_mismatch",
+            }],
+        },
+        {
+            "batch_id": "batch-correct-tid",
+            "reads": [epc],
+            "accepted_reads": [epc],
+            "invalid": [],
+            "unexpected": [],
+        },
+    ]
+    active = tally_document(
+        expected_snapshot=[expected_item(14001, expected_tid="E2800000")],
+        scan_batches=batches,
+        scan_batch_count=2,
+    )
+    completed = dict(
+        active,
+        status="completed",
+        completed_at="2026-07-26T13:30:00+05:30",
+        completed_by="tester",
+    )
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=active),
+        find_one_and_update=AsyncMock(return_value=completed),
+    )
+    monkeypatch.setattr(tally.database, "db", SimpleNamespace(stock_tallies=stock_tallies))
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(tally.complete_stock_tally(
+        "tally-1",
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result["session"]["status"] == "completed"
+    assert result["session"]["counts"]["unexpected"] == 0
+    stock_tallies.find_one_and_update.assert_awaited_once()
+
+
+def test_complete_rejects_when_scan_arrives_during_completion(monkeypatch):
+    epc = tally._tag_number_to_epc(14001)
+    active = tally_document(scan_batch_count=0)
+    latest = tally_document(
+        scan_batch_count=1,
+        scan_batches=[{
+            "batch_id": "batch-concurrent",
+            "reads": [epc],
+            "accepted_reads": [],
+            "invalid": [],
+            "unexpected": [{
+                "epc": epc,
+                "decoded_tag_number": 14001,
+                "reason": "tid_missing",
+            }],
+        }],
+    )
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(side_effect=[active, latest]),
+        find_one_and_update=AsyncMock(return_value=None),
+    )
+    monkeypatch.setattr(tally.database, "db", SimpleNamespace(stock_tallies=stock_tallies))
+    audit = AsyncMock()
+    monkeypatch.setattr(tally, "create_audit_log", audit)
+
+    with pytest.raises(tally.HTTPException) as exc_info:
+        asyncio.run(tally.complete_stock_tally(
+            "tally-1",
+            request=SimpleNamespace(client=None),
+            current_user={"id": "user-1", "username": "tester"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "changed while completing" in exc_info.value.detail.lower()
+    assert stock_tallies.find_one_and_update.call_args.args[0] == {
+        "id": "tally-1", "status": "active", "scan_batch_count": 0
+    }
+    audit.assert_not_awaited()
 
 
 def test_scan_requires_matching_tid_when_snapshot_has_factory_tid(monkeypatch):

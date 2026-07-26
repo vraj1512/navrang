@@ -44,6 +44,14 @@ MAX_SCAN_BATCHES = 100
 MAX_EXPECTED_ITEMS = 5000
 MAX_ERP_TAG_NUMBER = 2**63 - 1
 MAX_TALLY_DOCUMENT_BYTES = 12 * 1024 * 1024
+BLOCKING_COMPLETION_REASONS = frozenset({
+    "rfid_changed_after_snapshot",
+    "rfid_not_attached",
+    "rfid_not_bound",
+    "tid_mismatch",
+    "tid_missing",
+})
+RESOLVABLE_SCAN_REASONS = frozenset({"tid_mismatch", "tid_missing"})
 NEW_STOCK_TAG_NUMBER_START = 14000
 MAX_RFID_TAG_NUMBER = 99_999_999
 RFID_EPC_PREFIX = "4E4A"
@@ -240,6 +248,9 @@ def build_tally_detail(document: dict) -> dict:
                 seen_epcs.add(epc)
             if epc in accepted_epcs and epc in expected_by_epc:
                 scanned_epcs.add(epc)
+                prior_unexpected = unexpected_by_epc.get(epc)
+                if prior_unexpected and prior_unexpected.get("reason") in RESOLVABLE_SCAN_REASONS:
+                    unexpected_by_epc.pop(epc, None)
             elif epc not in expected_by_epc:
                 unexpected_by_epc.setdefault(epc, {
                     "epc": epc,
@@ -304,6 +315,14 @@ def _summary(document: dict) -> dict:
         "id", "name", "location_scope", "status", "counts", "scan_batch_count",
         "created_at", "created_by", "completed_at",
     )}
+
+
+def _blocking_completion_reasons(report: dict) -> list[str]:
+    return sorted({
+        read.get("reason")
+        for read in report.get("unexpected_reads", [])
+        if read.get("reason") in BLOCKING_COMPLETION_REASONS
+    })
 
 
 @router.post("", response_model=StockTallyMutationResponse, status_code=201)
@@ -750,9 +769,31 @@ async def complete_stock_tally(
     request: Request,
     current_user: dict = Depends(require_inventory_write),
 ):
+    existing = await database.db.stock_tallies.find_one({"id": tally_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Stock tally not found")
+    if existing.get("status") != "active":
+        return {"session": build_tally_detail(existing), "idempotent_replay": True}
+
+    report_before = build_tally_detail(existing)
+    if _blocking_completion_reasons(report_before):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Tally has unresolved RFID exceptions. Resolve Attach & Verify "
+                "issues or start a fresh tally before completion."
+            ),
+        )
+
     now = get_ist_now_isoformat()
     document = await database.db.stock_tallies.find_one_and_update(
-        {"id": tally_id, "status": "active"},
+        {
+            "id": tally_id,
+            "status": "active",
+            "scan_batch_count": existing.get(
+                "scan_batch_count", len(existing.get("scan_batches", []))
+            ),
+        },
         {"$set": {
             "status": "completed",
             "completed_at": now,
@@ -762,10 +803,15 @@ async def complete_stock_tally(
         return_document=ReturnDocument.AFTER,
     )
     if not document:
-        existing = await database.db.stock_tallies.find_one({"id": tally_id})
-        if not existing:
+        latest = await database.db.stock_tallies.find_one({"id": tally_id})
+        if not latest:
             raise HTTPException(status_code=404, detail="Stock tally not found")
-        return {"session": build_tally_detail(existing), "idempotent_replay": True}
+        if latest.get("status") != "active":
+            return {"session": build_tally_detail(latest), "idempotent_replay": True}
+        raise HTTPException(
+            status_code=409,
+            detail="Tally changed while completing. Review the latest scan results and try again.",
+        )
 
     report = build_tally_detail(document)
     await create_audit_log(

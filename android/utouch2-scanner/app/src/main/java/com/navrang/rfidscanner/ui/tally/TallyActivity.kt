@@ -253,6 +253,10 @@ class TallyActivity : AppCompatActivity() {
 
     private fun confirmComplete() {
         val current = tally ?: return
+        if (current.unexpectedReads.any { tallyReasonBlocksCompletion(it.reason) }) {
+            binding.status.text = "RFID EXCEPTION - RESOLVE IT OR START A FRESH TALLY"
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("Complete tally?")
             .setMessage("Review missing and unexpected counts first. Completion locks this tally.")
@@ -277,10 +281,18 @@ class TallyActivity : AppCompatActivity() {
         binding.progressBar.progress = progress
         binding.progressLabel.text = "$progress% counted · ${value?.scanBatchCount ?: 0} saved batches"
         val active = value?.status in setOf("active", "in_progress")
+        val hasBlockingRfidException = value?.unexpectedReads
+            ?.any { tallyReasonBlocksCompletion(it.reason) } == true
         if (!isScanning) {
             binding.scanButton.isEnabled = active
         }
-        binding.completeButton.isEnabled = active && pendingBatchId == null && !isScanning
+        binding.completeButton.isEnabled = active &&
+            pendingBatchId == null &&
+            !isScanning &&
+            !hasBlockingRfidException
+        if (hasBlockingRfidException) {
+            binding.status.text = "RFID EXCEPTION - RESOLVE IT OR START A FRESH TALLY"
+        }
         binding.breakdownDetails.text = value?.let(::formatBreakdown).orEmpty()
         binding.reportDetails.text = value?.let(::formatVariance).orEmpty()
         val hasMissing = (value?.missingItems?.size ?: 0) > 0
@@ -327,6 +339,9 @@ class TallyActivity : AppCompatActivity() {
             value.missingItems.forEach { item ->
                 lines += "#${item.tagNumber} · ${item.itemName} · ${item.metal} ${item.purity} · ${item.category} · ${item.shelf ?: item.location}${item.huid?.let { " · HUID $it" }.orEmpty()}"
             }
+        } else if (value.unexpectedReads.any { tallyReasonBlocksCompletion(it.reason) }) {
+            lines += "\nNo frozen-snapshot products are missing, but this tally has unresolved RFID exceptions."
+            lines += "Do not complete it. Resolve the RFID issue or start a fresh tally."
         } else lines += "\nNo products missing from the frozen snapshot."
         if (value.unexpectedReads.isNotEmpty()) {
             lines += "\nUNEXPECTED"
