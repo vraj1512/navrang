@@ -270,7 +270,7 @@ def build_rfid_tspl(
     lines.append(f'TEXT {inx},{_rfid_d(17.0)},"3",0,1,1,"{huid}"')
     lines.append(f'BARCODE {inx},{_rfid_d(20.0)},"128",34,0,0,2,2,"{tag}"')
     if size:
-        lines.append(f'TEXT {_rfid_d(21.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
+        lines.append(f'TEXT {_rfid_d(20.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
 
     cx1 = inx
     cx2 = _rfid_d(18.0)
