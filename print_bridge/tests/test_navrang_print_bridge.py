@@ -117,6 +117,24 @@ class PrintBridgeTests(unittest.TestCase):
         create_connection.assert_called_once_with(("192.0.2.10", 9100), timeout=10)
 
     @mock.patch.object(bridge_module.socket, "create_connection")
+    def test_send_to_printer_preserves_raw_bitmap_bytes(self, create_connection):
+        # A logo BITMAP command embeds raw image bytes (any value 0-255) inside
+        # the TSPL string via latin-1. utf-8 would re-encode bytes >= 0x80 into
+        # two bytes each and corrupt the bitmap plus everything printed after it.
+        printer_socket = mock.MagicMock()
+        create_connection.return_value.__enter__.return_value = printer_socket
+        bridge = bridge_module.PrintBridge(config(), session=mock.Mock())
+
+        raw_bitmap_bytes = bytes(range(256))
+        tspl = "BITMAP 0,0,32,8,0," + raw_bitmap_bytes.decode("latin-1") + "\nPRINT 1,1\n"
+
+        byte_count = bridge.send_to_printer(tspl)
+
+        sent_bytes = printer_socket.sendall.call_args[0][0]
+        self.assertEqual(byte_count, len(sent_bytes))
+        self.assertIn(raw_bitmap_bytes, sent_bytes)
+
+    @mock.patch.object(bridge_module.socket, "create_connection")
     def test_sendall_failure_is_unknown_delivery(self, create_connection):
         printer_socket = mock.MagicMock()
         printer_socket.sendall.side_effect = socket.timeout("timed out")

@@ -560,9 +560,24 @@ def test_tspl_calendar_fold_all_upright_single_barcode():
     assert '"3",0,1,1,"Test Ring"' in tspl
     assert '"3",0,1,1,"GW:5.125g"' in tspl
     assert '"3",0,1,1,"NW:5.125g"' in tspl
-    # firm always NJ, touch pulled from the item (22K/916)
-    assert '"3",0,1,1,"NJ 22K916 14001"' in tspl
+    # "NJ " prefix dropped — the logo bitmap sits in that freed space instead;
+    # touch is still pulled from the item (22K/916)
+    assert '"3",0,1,1,"22K916 14001"' in tspl
+    assert '"3",0,1,1,"NJ 22K916 14001"' not in tspl
     assert ",180," not in tspl
+
+
+def test_tspl_embeds_nj_logo_bitmap_on_top_flap():
+    item = stock_item(14001)
+    tspl, _ = stock.build_rfid_tspl(item)
+    if stock.Image is None:
+        pytest.skip("Pillow is not installed in this environment")
+    assert "BITMAP " in tspl
+    # exactly one bitmap command, placed at the configured logo position
+    bx = stock._rfid_d(stock.RFID_LOGO_X_MM)
+    by = stock._rfid_d(stock.RFID_LOGO_Y_MM)
+    assert f"BITMAP {bx},{by}," in tspl
+    assert tspl.count("BITMAP ") == 1
 
 
 def test_tspl_charge_boxes_are_dynamic_and_skip_zero_slots():
