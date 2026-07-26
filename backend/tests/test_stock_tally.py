@@ -273,6 +273,44 @@ def test_report_is_frozen_and_counts_duplicate_missing_and_unexpected():
     assert report["missing_items"][0] == expected_item(14002, purity="18K")
 
 
+def test_report_uses_latest_unexpected_reason_for_rescanned_epc():
+    epc = tally._tag_number_to_epc(14097)
+    report = tally.build_tally_detail(tally_document(
+        expected_snapshot=[],
+        scan_batches=[
+            {
+                "batch_id": "batch-old",
+                "reads": [epc],
+                "accepted_reads": [],
+                "invalid": [],
+                "unexpected": [{
+                    "epc": epc,
+                    "decoded_tag_number": 14097,
+                    "reason": "not_in_frozen_snapshot",
+                }],
+            },
+            {
+                "batch_id": "batch-new",
+                "reads": [epc],
+                "accepted_reads": [],
+                "invalid": [],
+                "unexpected": [{
+                    "epc": epc,
+                    "decoded_tag_number": 14097,
+                    "reason": "rfid_not_attached",
+                }],
+            },
+        ],
+    ))
+
+    assert report["unexpected_reads"] == [{
+        "epc": epc,
+        "decoded_tag_number": 14097,
+        "reason": "rfid_not_attached",
+    }]
+    assert report["counts"]["duplicate"] == 1
+
+
 def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypatch):
     wrong_location_epc = tally._tag_number_to_epc(15001)
     wrong_status_epc = tally._tag_number_to_epc(15002)
@@ -330,6 +368,180 @@ def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypa
     assert not hasattr(stock_items, "update_one")
 
 
+def test_scan_classifies_printed_but_unattached_tag(monkeypatch):
+    epc = tally._tag_number_to_epc(14097)
+    before = tally_document(expected_snapshot=[], location_scope="all")
+
+    async def append_batch(_filter, update, **_kwargs):
+        batch = update["$push"]["scan_batches"]
+        return tally_document(
+            expected_snapshot=[],
+            location_scope="all",
+            scan_batch_ids=[batch["batch_id"]],
+            scan_batches=[batch],
+            scan_batch_count=1,
+        )
+
+    stock_items = SimpleNamespace(find=Mock(return_value=AsyncCursor([{
+        "tag_number": 14097,
+        "status": "in_stock",
+        "location": "showroom",
+        "rfid_epc": None,
+        "rfid_tid": None,
+        "tag_workflow_required": True,
+        "tag_workflow_state": "tag_printed",
+        "tag_verified_at": None,
+    }])))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=before),
+        find_one_and_update=AsyncMock(side_effect=append_batch),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(tally.append_stock_tally_scan(
+        "tally-1",
+        StockTallyScanBatchRequest(
+            batch_id="batch-unattached-14097",
+            epcs=[epc],
+            tid_by_epc={epc: "E28069152000502A5856150F"},
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result["session"]["unexpected_reads"] == [{
+        "epc": epc,
+        "decoded_tag_number": 14097,
+        "reason": "rfid_not_attached",
+    }]
+
+
+def test_scan_classifies_rfid_changed_after_snapshot(monkeypatch):
+    epc = tally._tag_number_to_epc(14100)
+    old_tid = "E28069152000402A5856050F"
+    replacement_tid = "E28069152000502A5855FD0F"
+    before = tally_document(
+        expected_snapshot=[expected_item(14100, expected_tid=old_tid)],
+        location_scope="all",
+    )
+
+    async def append_batch(_filter, update, **_kwargs):
+        batch = update["$push"]["scan_batches"]
+        return tally_document(
+            expected_snapshot=before["expected_snapshot"],
+            location_scope="all",
+            scan_batch_ids=[batch["batch_id"]],
+            scan_batches=[batch],
+            scan_batch_count=1,
+        )
+
+    stock_items = SimpleNamespace(find=Mock(return_value=AsyncCursor([{
+        "tag_number": 14100,
+        "status": "in_stock",
+        "location": "showroom",
+        "rfid_epc": epc,
+        "rfid_tid": replacement_tid,
+        "tag_workflow_required": True,
+        "tag_workflow_state": "attached_tallied",
+        "tag_verified_at": "2026-07-25T20:48:14.665462+05:30",
+    }])))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=before),
+        find_one_and_update=AsyncMock(side_effect=append_batch),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(tally.append_stock_tally_scan(
+        "tally-1",
+        StockTallyScanBatchRequest(
+            batch_id="batch-replaced-14100",
+            epcs=[epc],
+            tid_by_epc={epc: replacement_tid},
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result["session"]["counts"]["scanned"] == 0
+    assert result["session"]["unexpected_reads"] == [{
+        "epc": epc,
+        "decoded_tag_number": 14100,
+        "reason": "rfid_changed_after_snapshot",
+    }]
+
+
+def test_scan_rejects_old_chip_after_rfid_changed_from_snapshot(monkeypatch):
+    epc = tally._tag_number_to_epc(14100)
+    old_tid = "E28069152000402A5856050F"
+    replacement_tid = "E28069152000502A5855FD0F"
+    before = tally_document(
+        expected_snapshot=[expected_item(14100, expected_tid=old_tid)],
+        location_scope="all",
+    )
+
+    async def append_batch(_filter, update, **_kwargs):
+        batch = update["$push"]["scan_batches"]
+        return tally_document(
+            expected_snapshot=before["expected_snapshot"],
+            location_scope="all",
+            scan_batch_ids=[batch["batch_id"]],
+            scan_batches=[batch],
+            scan_batch_count=1,
+        )
+
+    stock_items = SimpleNamespace(find=Mock(return_value=AsyncCursor([{
+        "tag_number": 14100,
+        "status": "in_stock",
+        "location": "showroom",
+        "rfid_epc": epc,
+        "rfid_tid": replacement_tid,
+        "tag_workflow_required": True,
+        "tag_workflow_state": "attached_tallied",
+        "tag_verified_at": "2026-07-25T20:48:14.665462+05:30",
+    }])))
+    stock_tallies = SimpleNamespace(
+        find_one=AsyncMock(return_value=before),
+        find_one_and_update=AsyncMock(side_effect=append_batch),
+        update_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        tally.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, stock_tallies=stock_tallies),
+    )
+    monkeypatch.setattr(tally, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(tally.append_stock_tally_scan(
+        "tally-1",
+        StockTallyScanBatchRequest(
+            batch_id="batch-retired-chip-14100",
+            epcs=[epc],
+            tid_by_epc={epc: old_tid},
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "user-1", "username": "tester"},
+    ))
+
+    assert result["session"]["counts"]["scanned"] == 0
+    assert result["session"]["unexpected_reads"] == [{
+        "epc": epc,
+        "decoded_tag_number": 14100,
+        "reason": "rfid_changed_after_snapshot",
+    }]
+
+
 def test_scan_batch_retry_is_idempotent(monkeypatch):
     existing = tally_document(scan_batch_ids=["batch-0001"], scan_batches=[{
         "batch_id": "batch-0001",
@@ -350,7 +562,10 @@ def test_scan_batch_retry_is_idempotent(monkeypatch):
     monkeypatch.setattr(
         tally.database,
         "db",
-        SimpleNamespace(stock_items=SimpleNamespace(find=Mock()), stock_tallies=stock_tallies),
+        SimpleNamespace(
+            stock_items=SimpleNamespace(find=Mock(return_value=AsyncCursor([]))),
+            stock_tallies=stock_tallies,
+        ),
     )
 
     result = asyncio.run(tally.append_stock_tally_scan(
@@ -468,7 +683,16 @@ def test_scan_requires_matching_tid_when_snapshot_has_factory_tid(monkeypatch):
             tally.database,
             "db",
             SimpleNamespace(
-                stock_items=SimpleNamespace(find=Mock()),
+                stock_items=SimpleNamespace(find=Mock(return_value=AsyncCursor([{
+                    "tag_number": 14001,
+                    "status": "in_stock",
+                    "location": "showroom",
+                    "rfid_epc": epc,
+                    "rfid_tid": "E280A1",
+                    "tag_workflow_required": True,
+                    "tag_workflow_state": "attached_tallied",
+                    "tag_verified_at": "2026-07-18T08:00:00+05:30",
+                }]))),
                 stock_tallies=stock_tallies,
             ),
         )
