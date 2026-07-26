@@ -253,7 +253,8 @@ def build_rfid_tspl(
     epc = tag_number_to_epc(tag_number)
 
     huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
-    size = sanitize_tspl_text(item.get("size") or "-", 12)
+    raw_size = str(item.get("size") or "").strip()
+    size = sanitize_tspl_text(raw_size, 12) if raw_size else ""
 
     inx = _rfid_d(3.9)
 
@@ -268,7 +269,8 @@ def build_rfid_tspl(
     # BACK (bottom half) — upright HUID, barcode, size, charge grid
     lines.append(f'TEXT {inx},{_rfid_d(17.0)},"3",0,1,1,"{huid}"')
     lines.append(f'BARCODE {inx},{_rfid_d(20.0)},"128",34,0,0,2,2,"{tag}"')
-    lines.append(f'TEXT {_rfid_d(22.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
+    if size:
+        lines.append(f'TEXT {_rfid_d(21.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
 
     cx1 = inx
     cx2 = _rfid_d(18.0)
