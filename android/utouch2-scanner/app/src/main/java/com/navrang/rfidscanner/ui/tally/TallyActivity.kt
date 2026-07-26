@@ -327,11 +327,11 @@ class TallyActivity : AppCompatActivity() {
             value.missingItems.forEach { item ->
                 lines += "#${item.tagNumber} · ${item.itemName} · ${item.metal} ${item.purity} · ${item.category} · ${item.shelf ?: item.location}${item.huid?.let { " · HUID $it" }.orEmpty()}"
             }
-        } else lines += "\nNo missing products."
+        } else lines += "\nNo products missing from the frozen snapshot."
         if (value.unexpectedReads.isNotEmpty()) {
             lines += "\nUNEXPECTED"
             value.unexpectedReads.forEach { read ->
-                lines += "${read.decodedTagNumber ?: read.epc} · ${read.reason.replace('_', ' ')}"
+                lines += "${read.decodedTagNumber ?: read.epc} · ${tallyUnexpectedReasonMessage(read.reason)}"
             }
         }
         return lines.joinToString("\n")

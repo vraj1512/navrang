@@ -230,7 +230,7 @@ def build_tally_detail(document: dict) -> dict:
         invalid_reads.extend(batch.get("invalid", []))
         accepted_epcs = set(batch.get("accepted_reads", batch.get("reads", [])))
         for unexpected in batch.get("unexpected", []):
-            unexpected_by_epc.setdefault(unexpected["epc"], unexpected)
+            unexpected_by_epc[unexpected["epc"]] = unexpected
         for epc in batch.get("reads", []):
             if epc in seen_epcs:
                 duplicate_count += 1
@@ -509,7 +509,7 @@ async def append_stock_tally_scan(
     unexpected_epcs = sorted(unique_reads - expected_epcs)
     decoded_tags = [
         tag_number
-        for epc in unexpected_epcs
+        for epc in unique_reads
         if (tag_number := _decoded_tag_number_for_api(epc)) is not None
     ]
     stock_by_tag = {}
@@ -523,6 +523,11 @@ async def append_stock_tally_scan(
                 "location": 1,
                 "deleted_at": 1,
                 "invoice_id": 1,
+                "rfid_epc": 1,
+                "rfid_tid": 1,
+                "tag_workflow_required": 1,
+                "tag_workflow_state": 1,
+                "tag_verified_at": 1,
             },
         )
         stock_by_tag = {item["tag_number"]: item async for item in cursor}
@@ -549,6 +554,14 @@ async def append_stock_tally_scan(
             and item.get("location") != document_before["location_scope"]
         ):
             reason = "wrong_location"
+        elif (
+            item.get("tag_workflow_required") is True
+            and (
+                item.get("tag_workflow_state") != "attached_tallied"
+                or not item.get("tag_verified_at")
+            )
+        ):
+            reason = "rfid_not_attached"
         unexpected.append({
             "epc": epc,
             "decoded_tag_number": tag_number,
@@ -557,24 +570,74 @@ async def append_stock_tally_scan(
 
     accepted_epcs = set()
     for epc in sorted(unique_reads & expected_epcs):
+        tag_number = _decoded_tag_number_for_api(epc)
         expected_tid = _normalize_tid(expected_by_epc[epc].get("expected_tid"))
         scanned_tid = normalized_tids.get(epc, "")
+        current_item = stock_by_tag.get(tag_number)
+        current_epc = ""
+        if current_item and current_item.get("rfid_epc"):
+            try:
+                current_epc = _normalize_epc(current_item["rfid_epc"])
+            except ValueError:
+                current_epc = ""
+        try:
+            current_tid = _normalize_tid(
+                current_item.get("rfid_tid") if current_item else None
+            )
+        except ValueError:
+            current_tid = ""
+        current_workflow_incomplete = bool(current_item) and (
+            current_item.get("tag_workflow_required") is True
+            and (
+                current_item.get("tag_workflow_state") != "attached_tallied"
+                or not current_item.get("tag_verified_at")
+            )
+        )
+        current_attachment_valid = bool(
+            current_item
+            and current_epc
+            and current_tid
+            and not current_workflow_incomplete
+        )
+        current_identity_changed = current_attachment_valid and (
+            current_epc != epc or current_tid != expected_tid
+        )
+        scan_matches_current = (
+            current_attachment_valid
+            and current_epc == epc
+            and current_tid == scanned_tid
+        )
+
         if not expected_tid:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": _decoded_tag_number_for_api(epc),
+                "decoded_tag_number": tag_number,
                 "reason": "rfid_not_bound",
             })
         elif not scanned_tid:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": _decoded_tag_number_for_api(epc),
+                "decoded_tag_number": tag_number,
                 "reason": "tid_missing",
             })
-        elif expected_tid and scanned_tid != expected_tid:
+        elif current_workflow_incomplete:
             unexpected.append({
                 "epc": epc,
-                "decoded_tag_number": _decoded_tag_number_for_api(epc),
+                "decoded_tag_number": tag_number,
+                "reason": "rfid_not_attached",
+            })
+        elif current_identity_changed and (
+            scanned_tid == expected_tid or scan_matches_current
+        ):
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": tag_number,
+                "reason": "rfid_changed_after_snapshot",
+            })
+        elif scanned_tid != expected_tid:
+            unexpected.append({
+                "epc": epc,
+                "decoded_tag_number": tag_number,
                 "reason": "tid_mismatch",
             })
         else:
