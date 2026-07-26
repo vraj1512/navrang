@@ -7,6 +7,7 @@ Routes under /api/stock/ prefix.
 from fastapi import APIRouter, HTTPException, Query, Depends, Request
 from typing import Dict, Literal, Optional, List
 import logging
+import os
 import re
 import secrets
 import uuid
@@ -47,6 +48,11 @@ from app.dependencies import (
 )
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 router = APIRouter(prefix="/stock", tags=["Stock"])
 MAX_MONGO_TAG_NUMBER = 2**63 - 1
@@ -184,11 +190,69 @@ def sanitize_tspl_text(value: object, max_len: int) -> str:
 RFID_PRINTER_NAME = "TSC_TH340R"
 RFID_PRINTER_ALIASES = frozenset({RFID_PRINTER_NAME, "TSC_TH240R"})
 
+RFID_LOGO_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "templates", "invoices", "assets", "nj-logo-small.png"
+)
+RFID_LOGO_W_MM = 7.0
+RFID_LOGO_X_MM = 18.0
+RFID_LOGO_Y_MM = 4.0
+RFID_LOGO_MAX_H_MM = 14.0
+RFID_LOGO_THRESHOLD = 180
+_rfid_logo_bitmap_cache: Optional[tuple] = None
+
+
+def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, threshold=RFID_LOGO_THRESHOLD):
+    """Matches print_bridge/test_label_stock.py's png_to_tspl_bitmap exactly."""
+    img = Image.open(path).convert("RGBA")
+
+    crop_px = 2
+    img = img.crop((crop_px, crop_px, img.width - crop_px, img.height - crop_px))
+
+    background = Image.new("RGBA", img.size, (255, 255, 255, 255))
+    flattened = Image.alpha_composite(background, img).convert("L")
+
+    target_w_px = _rfid_d(target_w_mm)
+    scale = target_w_px / flattened.width
+    target_h_px = max(1, round(flattened.height * scale))
+
+    max_h_px = _rfid_d(target_h_max_mm)
+    if target_h_px > max_h_px:
+        target_h_px = max_h_px
+        target_w_px = max(1, round(flattened.width * (max_h_px / flattened.height)))
+
+    resample_filter = getattr(Image, 'Resampling', Image).LANCZOS
+    resized = flattened.resize((target_w_px, target_h_px), resample_filter)
+
+    width_bytes = (resized.width + 7) // 8
+    packed = bytearray(width_bytes * resized.height)
+    pixels = resized.load()
+
+    for y in range(resized.height):
+        row_offset = y * width_bytes
+
+        for x in range(resized.width):
+            if pixels[x, y] > threshold:
+                packed[row_offset + (x // 8)] |= 0x80 >> (x % 8)
+
+        for x in range(resized.width, width_bytes * 8):
+            packed[row_offset + (x // 8)] |= 0x80 >> (x % 8)
+
+    header = f"BITMAP {{x}},{{y}},{width_bytes},{resized.height},0,"
+    return header, bytes(packed), resized.width, resized.height
+
+
+def _get_rfid_logo_bitmap():
+    """Build the NJ logo bitmap once and cache it (same image every label)."""
+    global _rfid_logo_bitmap_cache
+    if _rfid_logo_bitmap_cache is None:
+        _rfid_logo_bitmap_cache = _png_to_tspl_bitmap(RFID_LOGO_PATH, RFID_LOGO_W_MM)
+    return _rfid_logo_bitmap_cache
+
 
 # ---- TH340 label geometry (300 dpi) — mm-based, matches print_bridge/test_label.py ----
 # Confirmed on the shop TH340: 103x36mm liner, 26mm square RFID pad on the LEFT,
 # tail runs right and stays blank. Both flaps print UPRIGHT (the fold is NOT flipped).
-#   TOP flap    = item name, GW, NW, "NJ {purity}{touch} {tag}"
+#   TOP flap    = item name, GW, NW, "{purity}{touch} {tag}", plus the NJ logo bitmap
 #   BOTTOM flap = HUID, barcode, "S:{size}", then a 2x2 block of extra-charge boxes
 RFID_DPI = 300
 RFID_MM = RFID_DPI / 25.4          # ~11.81 dots per millimetre
@@ -226,7 +290,7 @@ def _rfid_info_lines(item: dict) -> list[tuple]:
         ("3", item_name),
         ("3", f"GW:{gross_weight:.3f}g"),
         ("3", f"NW:{net_weight:.3f}g"),
-        ("3", f"NJ {purity}{touch} {tag_number}"),
+        ("3", f"{purity}{touch} {tag_number}"),
     ]
 
 
@@ -241,7 +305,7 @@ def build_rfid_tspl(
     Layout mirrors the shop-confirmed print_bridge/test_label.py:
       - 103x36mm liner, 26mm square RFID pad on the LEFT (tail runs right, blank).
       - Both flaps print UPRIGHT (rotation 0); the fold is not flipped.
-      - TOP flap    = item name, GW, NW, "NJ {purity}{touch} {tag}".
+      - TOP flap    = item name, GW, NW, "{purity}{touch} {tag}", plus the NJ logo.
       - BOTTOM flap = HUID, barcode, "S:{size}", then a 2x2 block of extra-charge
         boxes (diamond / rhodium / hallmark / other) — only the non-zero ones print,
         each keeping its fixed slot so position identifies the charge.
@@ -265,6 +329,14 @@ def build_rfid_tspl(
     for font, text in _rfid_info_lines(item):
         lines.append(f'TEXT {inx},{y},"{font}",0,1,1,"{text}"')
         y += _rfid_d(3.1)
+
+    if Image is not None:
+        # Raw bitmap bytes carried as a latin-1 string so they survive MongoDB
+        # and the HTTP/JSON hop unchanged; the print bridge encodes the whole
+        # TSPL job as latin-1 (1 char = 1 byte) instead of utf-8 before sending.
+        header_fmt, packed, _logo_w_px, _logo_h_px = _get_rfid_logo_bitmap()
+        bx, by = _rfid_d(RFID_LOGO_X_MM), _rfid_d(RFID_LOGO_Y_MM)
+        lines.append(header_fmt.format(x=bx, y=by) + packed.decode("latin-1"))
 
     # BACK (bottom half) — upright HUID, barcode, size, charge grid
     lines.append(f'TEXT {inx},{_rfid_d(17.0)},"3",0,1,1,"{huid}"')

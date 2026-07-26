@@ -249,7 +249,11 @@ class PrintBridge:
     def send_to_printer(self, tspl):
         if not isinstance(tspl, str) or not tspl.strip():
             raise ValueError("Print job contains empty or invalid TSPL")
-        data = tspl.encode("utf-8")
+        # latin-1 maps every code point 0-255 to exactly one byte, so raw
+        # bitmap bytes (e.g. the NJ logo) smuggled into the TSPL string
+        # round-trip unchanged. utf-8 would re-encode any byte >= 0x80 into
+        # multiple bytes and corrupt the bitmap and everything printed after it.
+        data = tspl.encode("latin-1")
         if self.config.printer_transport == "usb":
             try:
                 result = subprocess.run(
