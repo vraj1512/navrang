@@ -34,6 +34,9 @@ class FakeCollection:
     async def drop_index(self, name):
         self.calls.append((self.name, "drop", {"name": name}))
 
+    async def update_many(self, query, update):
+        self.calls.append((self.name, "update_many", {"query": query, "update": update}))
+
 
 class FakeDatabase:
     def __init__(self, fail_index=None):
@@ -130,7 +133,7 @@ def test_startup_does_not_recreate_builtin_counters_id_index(monkeypatch):
     assert calls == []
 
 
-def test_stock_gallery_share_tokens_are_unique_and_expire(monkeypatch):
+def test_stock_gallery_share_tokens_are_unique_and_expire_after_history_window(monkeypatch):
     fake_db = FakeDatabase()
     monkeypatch.setattr(database, "db", fake_db)
 
@@ -145,11 +148,19 @@ def test_stock_gallery_share_tokens_are_unique_and_expire(monkeypatch):
         "unique": True,
         "name": "idx_stock_gallery_shares_token_hash",
     }) in share_calls
-    assert ("expires_at", {
+    assert ("purge_at", {
         "unique": False,
         "expireAfterSeconds": 0,
-        "name": "idx_stock_gallery_shares_expires_ttl",
+        "name": "idx_stock_gallery_shares_purge_ttl",
     }) in share_calls
+    assert ("expires_at", {
+        "unique": False,
+        "name": "idx_stock_gallery_shares_expires",
+    }) in share_calls
+    assert ("gallery_pricing_profiles", "id", {
+        "unique": True,
+        "name": "idx_gallery_pricing_profiles_id",
+    }) in fake_db.calls
 
 
 def test_startup_fails_when_invoice_number_uniqueness_is_missing(monkeypatch):

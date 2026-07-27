@@ -118,6 +118,13 @@ class PricingProfileRequest(BaseModel):
     rules: list[PricingRuleInput] = Field(default_factory=list, max_length=100)
     is_default: bool = False
 
+    @model_validator(mode="after")
+    def validate_override_selectors(self):
+        for rule in self.rules:
+            if not rule.category and not rule.purity and not rule.tag_numbers:
+                raise ValueError("Each override needs a category, purity, or stock tag")
+        return self
+
 
 class CreateGalleryShareRequest(BaseModel):
     tag_numbers: list[int] = Field(default_factory=list, max_length=MAX_SHARE_ITEMS)
@@ -189,6 +196,7 @@ class DuplicateGalleryShareRequest(BaseModel):
 
 class UnlockGalleryRequest(BaseModel):
     pin: str = Field(..., min_length=4, max_length=6)
+    refresh: bool = False
 
 
 def _live_photo_query() -> dict:
@@ -307,13 +315,21 @@ def _customer_item(item: dict, rate_doc: Optional[dict] = None, share: Optional[
     }
     share = share or {}
     if share.get("price_mode") in {"live", "locked"}:
-        result["estimate"] = calculate_stock_estimate(
+        estimate = calculate_stock_estimate(
             item,
             rate_doc,
             share.get("pricing_snapshot"),
             round_to=int(share.get("round_to") or 100),
             include_breakdown=bool(share.get("show_breakdown")),
         )
+        if estimate:
+            result["estimate"] = {
+                "estimated_total": estimate["estimated_total"],
+                "includes_gst": estimate["includes_gst"],
+                "rounded_to": estimate["rounded_to"],
+            }
+            if estimate.get("breakdown"):
+                result["estimate"]["breakdown"] = estimate["breakdown"]
     return result
 
 
@@ -393,7 +409,6 @@ async def _build_public_payload(share: dict) -> dict:
         "source": rate_doc.get("source") if rate_doc else None,
         "show_rate": bool(share.get("show_rate", True)),
         "show_breakdown": bool(share.get("show_breakdown")),
-        "profile_name": (share.get("pricing_snapshot") or {}).get("name"),
         "rates": {},
         "disclaimer": "Indicative estimate based on the displayed gold rate. Final price is confirmed at billing.",
     }
@@ -920,7 +935,12 @@ async def _load_public_share(token: str) -> dict:
 
 @router.get("/public/{token}")
 @limiter.limit("60/minute")
-async def get_public_gallery(request: Request, response: Response, token: str):
+async def get_public_gallery(
+    request: Request,
+    response: Response,
+    token: str,
+    refresh: bool = Query(False),
+):
     _privacy_headers(response)
     share = await _load_public_share(token)
     if share.get("pin_hash"):
@@ -930,7 +950,8 @@ async def get_public_gallery(request: Request, response: Response, token: str):
             "customer_label": share.get("customer_label"),
             "expires_at": share["expires_at"].isoformat(),
         }
-    await _record_share_view(share)
+    if not refresh:
+        await _record_share_view(share)
     return await _build_public_payload(share)
 
 
@@ -945,9 +966,11 @@ async def unlock_public_gallery(
     _privacy_headers(response)
     share = await _load_public_share(token)
     if not share.get("pin_hash"):
-        await _record_share_view(share)
+        if not payload.refresh:
+            await _record_share_view(share)
         return await _build_public_payload(share)
     if not PIN_PATTERN.fullmatch(payload.pin) or not _verify_pin(payload.pin, share.get("pin_salt", ""), share.get("pin_hash", "")):
         raise HTTPException(status_code=403, detail="Incorrect gallery PIN")
-    await _record_share_view(share)
+    if not payload.refresh:
+        await _record_share_view(share)
     return await _build_public_payload(share)
