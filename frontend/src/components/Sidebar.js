@@ -47,11 +47,10 @@ const navConfig = [
     label: 'Billing',
     icon: Receipt,
     children: [
-      // /invoices, /advance-money have no backend module guard (open to any authenticated user) — no module here
       { label: 'POS', icon: ShoppingCart, path: '/pos', module: 'pos' },
-      { label: 'Invoices', icon: FileText, path: '/invoices' },
+      { label: 'Invoices', icon: FileText, path: '/invoices', module: 'billing.view' },
       { label: 'Pending Bills', icon: Clock, path: '/gst-queue', module: 'billing' },
-      { label: 'Advance Money', icon: Wallet, path: '/advance-money' },
+      { label: 'Advance Money', icon: Wallet, path: '/advance-money', module: 'customer_finance' },
     ],
   },
   {
@@ -105,7 +104,7 @@ const navConfig = [
       { label: 'Staff Invoices', icon: Users, path: '/staff-report', adminOnly: true },
     ],
   },
-  { label: 'Notifications', icon: Bell, path: '/notifications' },
+  { label: 'Notifications', icon: Bell, path: '/notifications', module: 'approvals_manage' },
   { label: 'Admin', icon: ShieldCheck, path: '/admin', adminOnly: true },
   { label: 'API Credits', icon: CreditCard, path: '/api-credits', adminOnly: true },
   { label: 'Settings', icon: Settings, path: '/settings' },
@@ -141,7 +140,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   //  - module: user must have that module in allowed_modules (admin always passes)
   //  - sections (with children): hide entire section if all children are filtered out
   const isAdmin = user?.role === 'admin';
-  const allowedModules = user?.allowed_modules || [];
+  const allowedModules = user?.effective_permissions || user?.allowed_modules || [];
   const visibleNav = useMemo(() => {
     const canSee = (item) => {
       if (item.adminOnly) return isAdmin;

@@ -196,8 +196,8 @@ export const AuthProvider = ({ children }) => {
   const hasModuleAccess = (moduleId) => {
     if (!user) return false;
     if (user.role === 'admin') return true;
-    const allowedModules = user.allowed_modules || [];
-    return allowedModules.includes(moduleId);
+    const effectivePermissions = user.effective_permissions || user.allowed_modules || [];
+    return effectivePermissions.includes(moduleId);
   };
 
   /**

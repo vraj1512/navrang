@@ -22,7 +22,11 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   // Local patch — updates this card in place without a list re-fetch
   const patchLocal = (patch) => onUpdateInvoice?.(invoice.id, patch);
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasModuleAccess } = useAuth();
+  const canEditFinalized = hasModuleAccess('billing.edit_finalized');
+  const canDeleteFinalized = hasModuleAccess('billing.delete_finalized');
+  const canManageEstimates = hasModuleAccess('billing.manage_estimates');
+  const canFinalize = hasModuleAccess('billing.finalize');
   const { ie1Aware } = useSecondFirm();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -272,7 +276,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`,'_blank');}}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
-              <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>
+              {canEditFinalized && <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>}
               {invoice.customer_gstin && user?.role === 'admin' && (
                 <Btn icon={ReceiptIcon}
                   label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
@@ -287,7 +291,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     });
                   }} />
               )}
-              {user?.role === 'admin' && (
+              {canEditFinalized && (
                 <Btn icon={Wallet} label="Edit Advance" color="amber" onClick={() => {
                   setEditAdvance(true);
                   setAdvDraft({
@@ -297,14 +301,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   });
                 }}/>
               )}
-              {user?.role === 'admin' && (invoice.balance_due || 0) > 0.5 && (
+              {canEditFinalized && (invoice.balance_due || 0) > 0.5 && (
                 <Btn icon={Percent} label="Discount" color="red" onClick={() => {
                   setEditDiscount(true);
                   setDiscountDraft({ extra: '' });
                 }}/>
               )}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
+              {canEditFinalized && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
+              {canEditFinalized && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   const newIso = newDate + 'T00:00:00+05:30';
@@ -375,13 +379,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   }
                 }} />
               )}
-              {user?.role === 'admin' && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
+              {canDeleteFinalized && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
             {invoice.status==='Draft' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
-              <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>
+              {canFinalize && <Btn icon={Lock} label="Finalize" onClick={finalize} color="emerald" loading={busy}/>}
               {/* IE1→NJ: always visible (you're already viewing IE1). NJ→IE1: hidden
                   behind the triple-click reveal so only owner/admin who know the gesture see it. */}
               {user?.role === 'admin' && invoice.firm_id === 'IE1' && (
@@ -390,7 +394,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               {user?.role === 'admin' && invoice.firm_id !== 'IE1' && ie1Aware && (
                 <Btn icon={ArrowLeftRight} label="Move to IE1" color="amber" loading={busy} onClick={convertFirm}/>
               )}
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
+              {canManageEstimates && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   const newIso = newDate + 'T00:00:00+05:30';
@@ -399,12 +403,12 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     .catch(() => toast.error('Failed to update'));
                 }
               }} />}
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
+              {canManageEstimates && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
             {invoice.status==='Finalizing' && <>
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red" loading={busy}/>
+              {canManageEstimates && <Btn icon={Trash2} label="Delete" onClick={remove} color="red" loading={busy}/>}
               {user?.role === 'admin' && (
                 <Btn icon={PlayCircle} label="Reset to Draft" color="blue" loading={busy} onClick={async () => {
                   if (!window.confirm('Reset this stuck invoice back to Draft so it can be finalized again?')) return;
@@ -418,7 +422,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             {invoice.status==='Estimate' && <>
               <Btn icon={PlayCircle} label="Continue" color="blue" onClick={()=>navigate(`/pos?resume=${invoice.id}`)}/>
               <Btn icon={FileText} label="→ Invoice" onClick={convert} color="emerald" loading={busy}/>
-              {user?.role === 'admin' && <Btn icon={Pencil} label="Date" onClick={() => {
+              {canManageEstimates && <Btn icon={Pencil} label="Date" onClick={() => {
                 const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
                 if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                   const newIso = newDate + 'T00:00:00+05:30';
@@ -427,7 +431,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     .catch(() => toast.error('Failed to update'));
                 }
               }} />}
-              <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>
+              {canManageEstimates && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
@@ -875,4 +879,3 @@ function Btn({icon:I,label,onClick,color='slate',loading}){
   const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700',amber:'bg-amber-50 text-amber-700 border border-amber-200'};
   return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
 }
-

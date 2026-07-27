@@ -1,7 +1,6 @@
 """User Models"""
 
 import uuid
-from datetime import datetime, timezone
 from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field, validator
@@ -23,6 +22,11 @@ class User(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=100)
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)
+    effective_permissions: List[str] = Field(default_factory=list)
+    permission_profile: Optional[str] = None
+    access_version: int = 1
+    permissions_updated_at: Optional[str] = None
+    permissions_updated_by: Optional[str] = None
     requires_approval: bool = True
     is_active: bool = True  # NEW: Enable/disable login (resigned staff can be disabled but entries remain)
     allowed_login_start: Optional[str] = None  # Login time restriction start (HH:MM format in IST)
@@ -34,8 +38,8 @@ class User(BaseModel):
 
     @validator('allowed_modules')
     def validate_allowed_modules_size(cls, v):
-        if len(v) > 50:
-            raise ValueError('allowed_modules cannot exceed 50 items')
+        if len(v) > 100:
+            raise ValueError('allowed_modules cannot exceed 100 items')
         return v
 
     class Config:
@@ -49,6 +53,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=100)
     role: UserRole
     allowed_modules: List[str] = Field(default_factory=list)
+    permission_profile: Optional[str] = Field(None, max_length=50)
     requires_approval: bool = True
     is_active: bool = True  # NEW: Default to active when creating user
     allowed_login_start: Optional[str] = None  # Login time restriction start (HH:MM format in IST)
@@ -62,8 +67,8 @@ class UserCreate(BaseModel):
 
     @validator('allowed_modules')
     def validate_allowed_modules_size(cls, v):
-        if len(v) > 50:
-            raise ValueError('allowed_modules cannot exceed 50 items')
+        if len(v) > 100:
+            raise ValueError('allowed_modules cannot exceed 100 items')
         return v
 
     @validator('allowed_login_start', 'allowed_login_end')
@@ -93,13 +98,15 @@ class UserPermissionsUpdate(BaseModel):
     allowed_modules: List[str]
     requires_approval: bool
     role: Optional[str] = None  # admin / staff / karigar — optional so old clients still work
+    permission_profile: Optional[str] = Field(None, max_length=50)
+    change_reason: Optional[str] = Field(None, max_length=300)
     allowed_login_start: Optional[str] = None
     allowed_login_end: Optional[str] = None
 
     @validator('allowed_modules')
     def validate_allowed_modules_size(cls, v):
-        if len(v) > 50:
-            raise ValueError('allowed_modules cannot exceed 50 items')
+        if len(v) > 100:
+            raise ValueError('allowed_modules cannot exceed 100 items')
         return v
 
     @validator('allowed_login_start', 'allowed_login_end')

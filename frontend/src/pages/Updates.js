@@ -6,6 +6,14 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 27, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-27',
+    updates: [
+      { type: 'feat', title: 'Staff access controls rebuilt', desc: 'User Management now has practical one-tap profiles for Cashier, Inventory Staff, Accounts Staff, Senior Manager and Karigar, plus detailed controls for billing, stock, customers, suppliers, reports and security actions. Older staff permissions are translated automatically, managers work correctly across the server, risky actions stay separate, and every access change is recorded with an optional note.', commit: 'pending' },
+      { type: 'feat', title: 'User activity and device tracking', desc: 'Admin can open Activity on any user to see recent ERP actions, failed or denied access attempts, last login, active devices and session history. Revoking a device session now actually blocks that device on its next request, and expired sessions are no longer counted as active.', commit: 'pending' },
+    ],
+  },
   // ── Jul 26, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-26',

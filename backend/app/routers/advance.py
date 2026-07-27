@@ -15,8 +15,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app import database
-from app.dependencies import get_current_user, require_role, verify_firm_access
-from app.models.user import UserRole
+from app.dependencies import require_customer_finance_access, verify_firm_access
 from app.models.advance import AdvanceEntry, AdvanceCreate, AdvanceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
@@ -108,7 +107,7 @@ def _idempotent_advance_replay(advance: dict, expected_fingerprint: str) -> dict
 async def create_advance(
     data: AdvanceCreate,
     request: Request,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_finance_access)
 ):
     """Create a new advance payment entry.
 
@@ -191,7 +190,7 @@ async def list_advances(
     firm_id: Optional[str] = Query("NJ"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_customer_finance_access),
 ):
     """List all advances, optionally filtered by customer_id, status, or firm_id"""
     conditions: list = [
@@ -227,7 +226,7 @@ async def list_advances(
 async def get_customer_advances(
     customer_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_customer_finance_access),
 ):
     """Get all advance entries for a specific customer, scoped to a firm.
 
@@ -258,7 +257,7 @@ async def get_customer_advances(
 async def get_advance(
     advance_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_customer_finance_access),
 ):
     """Get a single advance by ID.
 
@@ -288,7 +287,7 @@ async def use_advance(
     advance_id: str,
     body: UseAdvanceRequest,
     request: Request,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_customer_finance_access),
 ):
     """Atomically apply customer advance money to a finalized invoice."""
     invoice_id = body.invoice_id
@@ -504,7 +503,7 @@ async def use_advance(
 async def advance_receipt_pdf(
     advance_id: str,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_customer_finance_access),
 ):
     """Generate a simple A5 receipt PDF for an advance payment"""
     firm_id = request.query_params.get("firm_id", "NJ")

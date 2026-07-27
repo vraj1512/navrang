@@ -69,8 +69,9 @@ export default function StockEntry() {
 
 function SingleStockEntry({ tagNumber }) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasModuleAccess } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const canMeltStock = isAdmin || hasModuleAccess('stock.melt');
   const isEdit = true;
   const imagesRequired = !isAdmin;
 
@@ -464,7 +465,7 @@ function SingleStockEntry({ tagNumber }) {
             </label>
             <Field label="Status">
               <select className={inputCls} value={f.status} onChange={set('status')}>
-                {STATUS_OPTIONS.filter((s) => isAdmin || s !== 'melted').map((s) => <option key={s} value={s}>{s}</option>)}
+                {STATUS_OPTIONS.filter((s) => canMeltStock || s !== 'melted').map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
             <Field label="Location">

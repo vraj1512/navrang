@@ -19,6 +19,7 @@ from app.utils.security import (
 from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user
 from app.config import Config
+from app.permissions import assigned_permissions_for_user, effective_permissions_for_user, is_time_within_login_window
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -111,7 +112,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         current_time_str = get_ist_now().strftime('%H:%M')
         start_time = user.get("allowed_login_start")
         end_time = user.get("allowed_login_end")
-        if not (start_time <= current_time_str <= end_time):
+        if not is_time_within_login_window(current_time_str, start_time, end_time):
             await create_audit_log(
                 action="login_failed",
                 resource_type="authentication",
@@ -186,12 +187,18 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         logging.warning(f"new-IP audit check failed for {user.get('username')}: {e}")
 
     # Return user data (excluding password hash)
+    assigned_permissions = assigned_permissions_for_user(user)
     user_response = User(
         id=user["id"],
         username=user["username"],
         full_name=user["full_name"],
         role=user["role"],
-        allowed_modules=user.get("allowed_modules", []),
+        allowed_modules=assigned_permissions,
+        effective_permissions=effective_permissions_for_user({**user, "allowed_modules": assigned_permissions}),
+        permission_profile=user.get("permission_profile"),
+        access_version=user.get("access_version", 1),
+        permissions_updated_at=user.get("permissions_updated_at"),
+        permissions_updated_by=user.get("permissions_updated_by"),
         requires_approval=user.get("requires_approval", True),
         is_active=user.get("is_active", True),
         allowed_login_start=user.get("allowed_login_start"),
@@ -284,12 +291,18 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 @limiter.limit("100/minute")  # 🚨 HIGH FIX #1: Add rate limiting to prevent abuse
 async def get_me(request: Request, current_user: dict = Depends(get_current_user)):
     """Get current user information"""
+    assigned_permissions = assigned_permissions_for_user(current_user)
     return User(
         id=current_user["id"],
         username=current_user["username"],
         full_name=current_user["full_name"],
         role=current_user["role"],
-        allowed_modules=current_user.get("allowed_modules", []),
+        allowed_modules=assigned_permissions,
+        effective_permissions=effective_permissions_for_user({**current_user, "allowed_modules": assigned_permissions}),
+        permission_profile=current_user.get("permission_profile"),
+        access_version=current_user.get("access_version", 1),
+        permissions_updated_at=current_user.get("permissions_updated_at"),
+        permissions_updated_by=current_user.get("permissions_updated_by"),
         requires_approval=current_user.get("requires_approval", True),
         is_active=current_user.get("is_active", True),
         allowed_login_start=current_user.get("allowed_login_start"),

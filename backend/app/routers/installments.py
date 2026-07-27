@@ -18,7 +18,7 @@ from app.models.installment import (
 )
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
-from app.dependencies import get_current_user, require_role
+from app.dependencies import require_installment_access
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -31,7 +31,7 @@ router = APIRouter()
 @router.post("/installment-plans", response_model=InstallmentPlan)
 async def create_installment_plan(
     plan: InstallmentPlanCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Create installment plan for customer with auto-generated schedule"""
     # Get customer name — soft-delete aware (cannot create plan for deleted customer)
@@ -114,7 +114,7 @@ async def create_installment_plan(
 @router.get("/installment-plans/{plan_id}", response_model=InstallmentPlan)
 async def get_installment_plan(
     plan_id: str,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_installment_access)
 ):
     """Get a single installment plan by ID.
 
@@ -134,7 +134,7 @@ async def get_installment_plan(
 async def update_installment_plan(
     plan_id: str,
     plan_update: InstallmentPlanUpdate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Update installment plan"""
     # Get existing plan
@@ -195,7 +195,7 @@ async def update_installment_plan(
 @router.get("/installment-plans/{plan_id}/schedule")
 async def get_installment_schedule(
     plan_id: str,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_installment_access)
 ):
     """Get installment schedule with payment status.
 
@@ -250,7 +250,7 @@ async def get_installment_schedule(
 async def get_customer_installment_plans(
     customer_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_installment_access)
 ):
     """Get installment plans for a customer. Installments belong to customers, not firms,
     so all plans are returned regardless of the firm_id query parameter."""
@@ -289,7 +289,7 @@ async def get_customer_installment_plans(
 @router.delete("/installment-plans/{plan_id}")
 async def delete_installment_plan(
     plan_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Delete installment plan and related data"""
     # Get plan info first
@@ -355,7 +355,7 @@ async def delete_installment_plan(
 async def record_installment_payment(
     request: Request,
     payment: InstallmentPaymentCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Record payment against installment plan"""
 
@@ -518,7 +518,7 @@ async def record_installment_payment(
 @router.get("/installment-plans/{plan_id}/payments")
 async def get_installment_payments(
     plan_id: str,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_installment_access)
 ):
     """Get all payments for installment plan"""
     logging.info(f"🔍 Fetching payments for plan_id: {plan_id}")
@@ -550,7 +550,7 @@ async def get_installment_payments(
 async def update_installment_payment(
     payment_id: str,
     payment_update: InstallmentPaymentCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Update installment payment (Admin/Staff only, with approval for non-admin)"""
 
@@ -643,7 +643,7 @@ async def update_installment_payment(
 @router.delete("/installment-payments/{payment_id}")
 async def delete_installment_payment(
     payment_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Delete installment payment (Admin/Staff only, with approval for non-admin)"""
 
@@ -738,7 +738,7 @@ async def delete_installment_payment(
 @router.delete("/installment-schedules/{schedule_id}")
 async def delete_installment_schedule(
     schedule_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_installment_access)
 ):
     """Delete installment schedule item"""
     schedule = await database.db.installment_schedules.find_one({"id": schedule_id})

@@ -15,7 +15,7 @@ from app.models.debit import CustomerDebit, CustomerDebitCreate, CustomerDebitUp
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import require_customer_finance_access, require_role
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -30,7 +30,7 @@ router = APIRouter()
 async def create_customer_debit(
     request: Request,
     debit: CustomerDebitCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_finance_access)
 ):
     """Create customer debit entry (when customer owes money)"""
 
@@ -106,7 +106,7 @@ async def get_customer_debits(
     status: Optional[str] = None,
     firm_id: Optional[str] = "NJ",
     include_deleted_customers: bool = False,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_finance_access)
 ):
     """Get customer debits with pagination and optional filters.
 
@@ -185,7 +185,7 @@ async def record_debit_payment(
     request: Request,
     debit_id: str,
     payment: CustomerDebitPaymentCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_finance_access)
 ):
     """Record payment against customer debit"""
 
@@ -293,7 +293,7 @@ async def record_debit_payment(
 @router.get("/customer-debits/{debit_id}/payments")
 async def get_debit_payments(
     debit_id: str,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_customer_finance_access)
 ):
     """Get all payments for a customer debit"""
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments per debit)
@@ -304,7 +304,7 @@ async def get_debit_payments(
 async def update_customer_debit(
     debit_id: str,
     debit_update: CustomerDebitUpdate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_finance_access)
 ):
     """Update customer debit entry (supports partial updates)"""
 
@@ -395,7 +395,7 @@ async def update_customer_debit(
 @router.delete("/customer-debits/{debit_id}")
 async def delete_customer_debit(
     debit_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_finance_access)
 ):
     """Delete customer debit entry (Admin/Staff only, with approval for non-admin)"""
 

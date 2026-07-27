@@ -63,8 +63,13 @@ const TAG_WORKFLOW = {
 
 export default function StockList() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasModuleAccess } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const canEditStock = isAdmin || hasModuleAccess('stock.edit');
+  const canChangeStatus = isAdmin || hasModuleAccess('stock.status');
+  const canPrintStock = isAdmin || hasModuleAccess('stock.print');
+  const canDeleteStock = isAdmin || hasModuleAccess('stock.delete');
+  const canMeltStock = isAdmin || hasModuleAccess('stock.melt');
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -324,24 +329,28 @@ export default function StockList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => printLabel(it.tag_number)}
-                      disabled={printingTags.has(it.tag_number) || !canPrintRfid(it)}
-                      className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 disabled:opacity-40"
-                      title={it.rfid_epc ? 'Use Edit to reprint this RFID tag' : 'Print RFID tag'}
-                      aria-label={it.rfid_epc ? `RFID tag ${it.tag_number} is already encoded` : `Print RFID tag ${it.tag_number}`}
-                    >
-                      <Printer size={15} />
-                    </button>
-                    {tagState === 'tag_printed' && (
+                    {canPrintStock && (
+                      <button
+                        onClick={() => printLabel(it.tag_number)}
+                        disabled={printingTags.has(it.tag_number) || !canPrintRfid(it)}
+                        className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 disabled:opacity-40"
+                        title={it.rfid_epc ? 'Use Edit to reprint this RFID tag' : 'Print RFID tag'}
+                        aria-label={it.rfid_epc ? `RFID tag ${it.tag_number} is already encoded` : `Print RFID tag ${it.tag_number}`}
+                      >
+                        <Printer size={15} />
+                      </button>
+                    )}
+                    {canEditStock && tagState === 'tag_printed' && (
                       <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-amber-50 text-amber-700" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
                         <ScanLine size={16} />
                       </button>
                     )}
-                    <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
-                      <Pencil size={15} />
-                    </button>
-                    {isAdmin && (
+                    {canEditStock && (
+                      <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
+                        <Pencil size={15} />
+                      </button>
+                    )}
+                    {canDeleteStock && (
                       <button onClick={() => removeItem(it.tag_number)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 text-red-600" title="Delete" aria-label={`Delete tag ${it.tag_number}`}>
                         <Trash2 size={15} />
                       </button>
@@ -349,14 +358,14 @@ export default function StockList() {
                   </div>
                 </div>
                 {/* quick status change */}
-                {(isAdmin || it.status !== 'melted') && <div className="mt-2 flex items-center gap-2">
+                {canChangeStatus && (canMeltStock || it.status !== 'melted') && <div className="mt-2 flex items-center gap-2">
                   <span className="text-[11px] text-gray-400">Set status:</span>
                   <select
                     value={it.status}
                     onChange={(e) => changeStatus(it.tag_number, e.target.value)}
                     className="text-xs border rounded px-1 py-0.5 bg-gray-50"
                   >
-                    {STATUS_OPTIONS.filter((s) => isAdmin || s !== 'melted').map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                    {STATUS_OPTIONS.filter((s) => canMeltStock || s !== 'melted').map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                   </select>
                 </div>}
               </div>

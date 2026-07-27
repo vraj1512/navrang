@@ -13,8 +13,18 @@ import math
 from pydantic import BaseModel, Field
 
 from app import database
-from app.dependencies import get_current_user, require_role, require_admin_or_staff, verify_firm_access
+from app.dependencies import (
+    get_current_user,
+    require_billing_create,
+    require_billing_finalize,
+    require_billing_manage_estimates,
+    require_billing_view,
+    require_role,
+    require_admin_or_staff,
+    verify_firm_access,
+)
 from app.models.user import UserRole
+from app.permissions import user_has_permission
 from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -440,7 +450,7 @@ async def search_customers_for_billing(
 @router.post("/invoices/draft")
 async def create_draft_invoice(
     invoice_data: InvoiceCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_create)
 ):
     """Create a new draft invoice"""
     # Build the full invoice from the create payload
@@ -512,7 +522,7 @@ async def create_draft_invoice(
 async def search_invoices(
     q: Optional[str] = Query(None, description="Search by invoice number or customer name"),
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """Search invoices for bill connection"""
     if not q or not q.strip():
@@ -561,7 +571,7 @@ async def search_invoices(
 @router.get("/invoices/queue")
 async def get_quotation_queue(
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_view)
 ):
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
     firm_id = firm_id or "NJ"
@@ -600,7 +610,7 @@ async def list_invoices(
     sort_by: Optional[str] = Query("invoice_number", description="Field to sort by: invoice_number|created_at|customer_name|grand_total|balance_due"),
     sort_order: Optional[str] = Query("desc", description="asc or desc"),
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """List all invoices with optional status, search, and date filters"""
     # Exclude soft-deleted invoices. Use $and so search-$or doesn't overwrite this.
@@ -712,7 +722,7 @@ async def get_invoice(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """Get a specific invoice by UUID"""
     invoice = await database.db.invoices.find_one({"id": invoice_id})
@@ -991,7 +1001,7 @@ async def delete_invoice(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_view)
 ):
     """Delete invoice with full cleanup.
 
@@ -1018,17 +1028,16 @@ async def delete_invoice(
     existing_status = existing.get("status")
     if existing_status == "Finalizing":
         raise HTTPException(status_code=409, detail="Invoice is being finalized and cannot be edited")
-    if existing_status == InvoiceStatus.FINALIZED.value and current_user.get("role") != UserRole.ADMIN.value:
-        raise HTTPException(status_code=403, detail="Only an admin can edit a finalized invoice")
-
-    # Restrict finalized invoice deletion to admins only
-    if existing.get("status") == InvoiceStatus.FINALIZED.value:
-        user_role = current_user.get("role")
-        if user_role != UserRole.ADMIN.value:
-            raise HTTPException(
-                status_code=403,
-                detail="Only admins can delete finalized invoices. Contact your admin."
-            )
+    if (
+        existing_status == InvoiceStatus.FINALIZED.value
+        and not user_has_permission(current_user, "billing.delete_finalized")
+    ):
+        raise HTTPException(status_code=403, detail="Finalized invoice cancellation permission is required")
+    if (
+        existing_status != InvoiceStatus.FINALIZED.value
+        and not user_has_permission(current_user, "billing.manage_estimates")
+    ):
+        raise HTTPException(status_code=403, detail="Draft and estimate management permission is required")
 
     is_finalized = existing_status == InvoiceStatus.FINALIZED.value
     if is_finalized:
@@ -1113,7 +1122,7 @@ async def update_draft_invoice(
     updates: dict,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_view)
 ):
     """Update any invoice — admin can edit finalized invoices too (including date)"""
     existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
@@ -1133,8 +1142,16 @@ async def update_draft_invoice(
     existing_status = existing.get("status")
     if existing_status == "Finalizing":
         raise HTTPException(status_code=409, detail="Invoice is being finalized and cannot be edited")
-    if existing_status == InvoiceStatus.FINALIZED.value and current_user.get("role") != UserRole.ADMIN.value:
-        raise HTTPException(status_code=403, detail="Only an admin can edit a finalized invoice")
+    if (
+        existing_status == InvoiceStatus.FINALIZED.value
+        and not user_has_permission(current_user, "billing.edit_finalized")
+    ):
+        raise HTTPException(status_code=403, detail="Finalized invoice correction permission is required")
+    if (
+        existing_status != InvoiceStatus.FINALIZED.value
+        and not user_has_permission(current_user, "billing.manage_estimates")
+    ):
+        raise HTTPException(status_code=403, detail="Draft and estimate management permission is required")
 
     # Allow updating specific fields + created_at for date editing
     allowed = {
@@ -1150,8 +1167,7 @@ async def update_draft_invoice(
 
     # Staff cannot modify financial fields on finalized invoices
     if existing.get("status") == InvoiceStatus.FINALIZED.value:
-        user_role = current_user.get("role")
-        if user_role != UserRole.ADMIN.value:
+        if not user_has_permission(current_user, "billing.edit_finalized"):
             # Remove financial fields from allowed set for staff on finalized invoices
             financial_fields = {"grand_total", "subtotal", "discount_percent", "discount_amount",
                                 "tax_details", "round_off", "payments", "balance_due",
@@ -2294,7 +2310,7 @@ async def finalize_invoice(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_finalize)
 ):
     """Finalize an invoice, its stock and advance as one durable operation."""
     idempotency_key = (request.headers.get("Idempotency-Key") or "").strip() or None
@@ -2417,7 +2433,7 @@ async def finalize_invoice(
 async def convert_to_estimate(
     invoice_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_manage_estimates)
 ):
     """Convert a draft invoice to an Estimate (quotation queue)"""
     existing = await database.db.invoices.find_one({"id": invoice_id})
@@ -2824,7 +2840,7 @@ async def convert_finalized_to_estimate(
 @router.put("/invoices/queue/reorder")
 async def reorder_queue(
     order: List[str],
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_manage_estimates)
 ):
     """Reorder the quotation queue. Body is a list of invoice IDs in new order."""
     if len(order) > 200:
@@ -2849,7 +2865,7 @@ async def connect_bills(
     invoice_id: str,
     target_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_manage_estimates)
 ):
     """Link two invoices together (family split billing)"""
     if invoice_id == target_id:
@@ -2887,7 +2903,7 @@ async def disconnect_bills(
     invoice_id: str,
     target_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_billing_manage_estimates)
 ):
     """Unlink two connected invoices"""
     # Firm isolation: verify invoice belongs to the requested firm before modifying
@@ -2916,7 +2932,7 @@ async def disconnect_bills(
 async def get_connected_bills(
     invoice_id: str,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """Get all bills connected to this invoice"""
     invoice = await database.db.invoices.find_one({"id": invoice_id})
@@ -2959,7 +2975,7 @@ async def download_invoice_pdf(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """Generate and download invoice PDF"""
     from app.services.pdf_generator import generate_invoice_pdf
@@ -3112,7 +3128,7 @@ async def get_invoice_html(
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
     format: Optional[str] = Query(None, description="Use 'quotation' to render as GST Quotation"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """Render invoice as HTML using the Editorial Luxury theme. Open in browser and print."""
     from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -3511,7 +3527,7 @@ async def generate_certificate(
     invoice_id: str,
     item_index: int,
     firm_id: Optional[str] = Query("NJ"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_billing_view)
 ):
     """Generate a Certificate of Authenticity PDF for a specific item"""
     import io as _io

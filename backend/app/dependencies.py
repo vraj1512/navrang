@@ -16,9 +16,42 @@ from jose import JWTError
 # Leave unset in dev to bypass the check (allow-all mode).
 _IE1_FIRM_HASH = os.getenv("IE1_FIRM_HASH", "")
 
-from .utils.security import decode_token, is_token_blacklisted
+from .utils.security import decode_token, hash_string, is_token_blacklisted
 from .database import get_database
 from .models.user import UserRole
+from .permissions import role_is_allowed, user_has_permission
+
+
+def _role_is_allowed(user_role: str, allowed_roles: List[UserRole]) -> bool:
+    """Managers inherit staff route eligibility, then capabilities narrow access."""
+    return role_is_allowed(user_role, (role.value for role in allowed_roles))
+
+
+async def _audit_access_denied(
+    request: Optional[Request],
+    current_user: dict,
+    permission_id: Optional[str] = None,
+    allowed_roles: Optional[List[UserRole]] = None,
+) -> None:
+    """Best-effort security event for denied server requests."""
+    try:
+        from .utils.audit import create_audit_log
+
+        await create_audit_log(
+            action="access_denied",
+            resource_type="authorization",
+            user=current_user,
+            details={
+                "permission_id": permission_id,
+                "allowed_roles": [role.value for role in allowed_roles or []],
+                "request_method": request.method if request else "internal",
+                "request_path": request.url.path if request else None,
+            },
+            ip_address=request.client.host if request and request.client else "unknown",
+        )
+    except Exception:
+        # Authorization must never fail open or turn into a 500 because tracking failed.
+        pass
 
 
 async def get_user_from_db(username: str, include_deleted: bool = False) -> Optional[dict]:
@@ -110,6 +143,30 @@ async def get_current_user(
                 detail="Your account has been disabled. Please contact admin."
             )
 
+        # Session records make per-device revocation enforceable. Legacy tokens
+        # without a matching session record remain valid until their JWT expires.
+        session_token_hash = hash_string(access_token)[:16]
+        session_record = await get_database().sessions.find_one(
+            {"user_id": user.get("id"), "session_token": session_token_hash},
+            {"_id": 0, "is_active": 1, "revoked": 1, "expires_at": 1},
+        )
+        if session_record:
+            if session_record.get("is_active") is False or session_record.get("revoked") is True:
+                raise HTTPException(status_code=401, detail="Session has been revoked. Please log in again.")
+            expires_at = session_record.get("expires_at")
+            if expires_at:
+                from datetime import datetime, timezone
+
+                parsed_expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+                if parsed_expiry.tzinfo is None:
+                    parsed_expiry = parsed_expiry.replace(tzinfo=timezone.utc)
+                if parsed_expiry <= datetime.now(timezone.utc):
+                    await get_database().sessions.update_one(
+                        {"user_id": user.get("id"), "session_token": session_token_hash},
+                        {"$set": {"is_active": False, "revoked": True, "revoke_reason": "expired"}},
+                    )
+                    raise HTTPException(status_code=401, detail="Session has expired. Please log in again.")
+
         # SECURITY FIX #13: Check if token was issued before user was disabled/modified
         if token_iat and user.get("credentials_invalidated_at"):
             from datetime import datetime
@@ -145,9 +202,17 @@ def require_role(allowed_roles: List[UserRole]):
         async def admin_endpoint():
             return {"message": "Admin only"}
     """
-    async def role_dependency(current_user: dict = Depends(get_current_user)):
+    async def role_dependency(
+        current_user: dict = Depends(get_current_user),
+        request: Request = None,
+    ):
         user_role = current_user.get("role")
-        if user_role not in [role.value for role in allowed_roles]:
+        if not _role_is_allowed(user_role, allowed_roles):
+            await _audit_access_denied(
+                request=request,
+                current_user=current_user,
+                allowed_roles=allowed_roles,
+            )
             raise HTTPException(
                 status_code=403,
                 detail="Access denied."
@@ -177,25 +242,43 @@ def require_module_access(module_id: str, fallback_roles: Optional[List[UserRole
         async def ledger_endpoint():
             return {"message": "Accessible by admin or users with module4 access"}
     """
-    async def module_dependency(current_user: dict = Depends(get_current_user)):
+    async def module_dependency(
+        current_user: dict = Depends(get_current_user),
+        request: Request = None,
+    ):
         user_role = current_user.get("role")
-        allowed_modules = current_user.get("allowed_modules", [])
 
         # Check 1: If user has required module access
-        if module_id in allowed_modules:
+        if user_has_permission(current_user, module_id):
             return current_user
 
         # Check 2: If user has fallback role (e.g., admin always has access)
-        if fallback_roles and user_role in [role.value for role in fallback_roles]:
+        if fallback_roles and _role_is_allowed(user_role, fallback_roles):
             return current_user
 
         # Access denied
+        await _audit_access_denied(
+            request=request,
+            current_user=current_user,
+            permission_id=module_id,
+            allowed_roles=fallback_roles,
+        )
         raise HTTPException(
             status_code=403,
             detail="Access denied."
         )
 
     return module_dependency
+
+
+def require_permission(permission_id: str, fallback_roles: Optional[List[UserRole]] = None):
+    """Require a server-enforced action capability.
+
+    Unlike a frontend visibility check, this dependency protects the API action
+    itself. Admin remains an optional fallback; managers and staff must receive
+    the capability directly or through a compatible coarse module.
+    """
+    return require_module_access(permission_id, fallback_roles)
 
 
 # Convenient role dependencies
@@ -318,6 +401,22 @@ MODULE_EXPORT_CENTER       = "export_center"
 MODULE_VOUCHER_GENERATOR   = "voucher_generator"
 MODULE_APPROVALS_MANAGE    = "approvals_manage"  # view + approve pending entries (non-admin trusted user)
 
+# Access System v2 action capabilities used by critical server mutations.
+PERMISSION_BILLING_VIEW = "billing.view"
+PERMISSION_BILLING_CREATE = "billing.create"
+PERMISSION_BILLING_FINALIZE = "billing.finalize"
+PERMISSION_BILLING_MANAGE_ESTIMATES = "billing.manage_estimates"
+PERMISSION_BILLING_EDIT_FINALIZED = "billing.edit_finalized"
+PERMISSION_BILLING_DELETE_FINALIZED = "billing.delete_finalized"
+PERMISSION_STOCK_VIEW = "stock.view"
+PERMISSION_STOCK_CREATE = "stock.create"
+PERMISSION_STOCK_EDIT = "stock.edit"
+PERMISSION_STOCK_STATUS = "stock.status"
+PERMISSION_STOCK_RFID = "stock.rfid"
+PERMISSION_STOCK_PRINT = "stock.print"
+PERMISSION_STOCK_DELETE = "stock.delete"
+PERMISSION_STOCK_MELT = "stock.melt"
+
 # Comprehensive list — keep in sync with frontend UserManagement.js MODULE_GROUPS.
 ALL_MODULE_IDS = frozenset([
     MODULE_SUPPLIERS, MODULE_JEWELLERY, MODULE_SETTLEMENTS, MODULE_LEDGER,
@@ -365,6 +464,21 @@ require_inventory_write = require_module_access(MODULE_INVENTORY_WRITE, [UserRol
 require_stock_import = require_module_access(MODULE_STOCK_IMPORT, [UserRole.ADMIN])
 require_customer_finance_access = require_module_access(MODULE_CUSTOMER_FINANCE, [UserRole.ADMIN])
 require_approvals_access = require_module_access(MODULE_APPROVALS_MANAGE, [UserRole.ADMIN])
+
+# Critical action dependencies. These are intentionally separate from page/module
+# visibility so an admin can delegate one operation without granting every power
+# in the workspace.
+require_billing_view = require_permission(PERMISSION_BILLING_VIEW, [UserRole.ADMIN])
+require_billing_create = require_permission(PERMISSION_BILLING_CREATE, [UserRole.ADMIN])
+require_billing_finalize = require_permission(PERMISSION_BILLING_FINALIZE, [UserRole.ADMIN])
+require_billing_manage_estimates = require_permission(PERMISSION_BILLING_MANAGE_ESTIMATES, [UserRole.ADMIN])
+require_stock_view = require_permission(PERMISSION_STOCK_VIEW, [UserRole.ADMIN])
+require_stock_create = require_permission(PERMISSION_STOCK_CREATE, [UserRole.ADMIN])
+require_stock_edit = require_permission(PERMISSION_STOCK_EDIT, [UserRole.ADMIN])
+require_stock_status = require_permission(PERMISSION_STOCK_STATUS, [UserRole.ADMIN])
+require_stock_rfid = require_permission(PERMISSION_STOCK_RFID, [UserRole.ADMIN])
+require_stock_print = require_permission(PERMISSION_STOCK_PRINT, [UserRole.ADMIN])
+require_stock_delete = require_permission(PERMISSION_STOCK_DELETE, [UserRole.ADMIN])
 
 
 # ============================================================================
