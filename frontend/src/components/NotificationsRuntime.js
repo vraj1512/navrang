@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../utils/api';
 import { initSoundUnlock, playNotificationSound } from '../utils/sound';
@@ -21,6 +22,8 @@ const PROMPT_DISMISS_KEY = 'nj_push_prompt_dismissed';
 
 const NotificationsRuntime = () => {
   const { user } = useAuth();
+  const location = useLocation();
+  const isPublicGallery = location.pathname.startsWith('/stock-gallery/s/');
   const seenRef = useRef(new Set());
   const initializedRef = useRef(false);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -31,7 +34,7 @@ const NotificationsRuntime = () => {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isPublicGallery) return;
     let cancelled = false;
 
     // Silent re-subscribe if the user already granted permission before.
@@ -100,7 +103,7 @@ const NotificationsRuntime = () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [user]);
+  }, [isPublicGallery, user]);
 
   const enableAlerts = async () => {
     setShowPrompt(false);
@@ -120,7 +123,7 @@ const NotificationsRuntime = () => {
     }
   };
 
-  if (!showPrompt) return null;
+  if (!showPrompt || isPublicGallery) return null;
 
   return (
     <div

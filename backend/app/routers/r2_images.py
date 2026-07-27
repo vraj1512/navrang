@@ -112,6 +112,15 @@ def _normalize_key(raw: str) -> Optional[str]:
         return None
 
 
+def _stock_image_references(stock_item: dict) -> list[str]:
+    """Return every R2-backed image reference stored on a stock item."""
+    references = list(stock_item.get("image_urls") or [])
+    for field in ("thumbnail_url", "supplier_tag_image_url"):
+        if stock_item.get(field):
+            references.append(stock_item[field])
+    return references
+
+
 # ── Collect all DB-referenced R2 keys (used by orphaned scan) ─────────────────
 
 async def _collect_all_referenced_keys() -> set:
@@ -229,6 +238,17 @@ async def _collect_all_referenced_keys() -> set:
             _add(item.get("jewellery_image", ""))
             for url in item.get("jewellery_images") or []:
                 _add(url)
+
+    # ── Stock items ──────────────────────────────────────────────────────────
+    # Product photos and supplier-tag photos are uploaded before the stock
+    # record is saved. They must be included here or the admin orphan scanner
+    # can falsely classify live inventory photos as safe to delete.
+    async for stock_item in database.db.stock_items.find(
+        _NOT_DELETED,
+        {"image_urls": 1, "thumbnail_url": 1, "supplier_tag_image_url": 1, "_id": 0},
+    ):
+        for url in _stock_image_references(stock_item):
+            _add(url)
 
     return keys
 

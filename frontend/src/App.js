@@ -60,6 +60,8 @@ const JewelleryCard = lazy(() => import("./pages/JewelleryCard"));
 const NotificationCenter = lazy(() => import("./pages/NotificationCenter"));
 const DataManagement = lazy(() => import("./pages/DataManagement"));
 const R2ImageManager = lazy(() => import("./pages/R2ImageManager"));
+const StockGallery = lazy(() => import("./pages/StockGallery"));
+const PublicStockGallery = lazy(() => import("./pages/PublicStockGallery"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 
 // 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
@@ -150,6 +152,7 @@ function App() {
                       {/* Public Routes */}
                       <Route path="/login" element={<Login />} />
                       <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
+                      <Route path="/stock-gallery/s/:token" element={<PublicStockGallery />} />
                       <Route path="/v" element={<PanicLock />} />
 
                       {/* Main Dashboard - "/" sends admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard */}
@@ -577,6 +580,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['inventory_read']}>
                             <StockList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/gallery"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_read']}>
+                            <StockGallery />
                           </ProtectedRoute>
                         }
                       />
