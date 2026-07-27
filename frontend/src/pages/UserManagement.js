@@ -8,10 +8,10 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { get, post, put, del } from '../utils/api';
-import { API } from '../App';
 import Pagination from '../components/Pagination';
 import ConfirmDialog from '../components/ConfirmDialog';
 import SessionManager from '../components/SessionManager';
+import UserActivityPanel from '../components/UserActivityPanel';
 
 const UserManagement = () => {
   const navigate = useNavigate();
@@ -19,10 +19,11 @@ const UserManagement = () => {
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [editingUser, setEditingUser] = useState(null);
   const [editingPermissions, setEditingPermissions] = useState(null);
   const [resettingPassword, setResettingPassword] = useState(null);
   const [newPassword, setNewPassword] = useState('');
+  const [activityUser, setActivityUser] = useState(null);
+  const [accessCatalog, setAccessCatalog] = useState({ groups: [], profiles: [] });
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -46,15 +47,19 @@ const UserManagement = () => {
     full_name: '',
     role: 'staff',
     allowed_modules: [],
+    permission_profile: null,
     requires_approval: true
   });
   const [userPermissions, setUserPermissions] = useState({
     allowed_modules: [],
+    effective_permissions: [],
+    permission_profile: null,
+    change_reason: '',
     requires_approval: true
   });
 
   // Available modules for assignment - Readable IDs
-  const MODULE_GROUPS = [
+  const FALLBACK_MODULE_GROUPS = [
     {
       group: 'Billing & POS',
       modules: [
@@ -151,20 +156,23 @@ const UserManagement = () => {
       ],
     },
   ];
-  // Flat list kept for compatibility with toggleModuleForUser
-  const availableModules = MODULE_GROUPS.flatMap(g => g.modules);
+  const MODULE_GROUPS = accessCatalog.groups.length > 0
+    ? accessCatalog.groups
+    : FALLBACK_MODULE_GROUPS;
+  const ACCESS_PROFILES = accessCatalog.profiles || [];
 
   const validatePasswordStrength = (password) => {
     const errors = [];
     if (password.length < 8) errors.push('At least 8 characters');
+    if (!/[A-Z]/.test(password)) errors.push('At least one uppercase letter');
+    if (!/[a-z]/.test(password)) errors.push('At least one lowercase letter');
     if (!/\d/.test(password)) errors.push('At least one number');
     if (!/[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\;'/`~]/.test(password)) errors.push('At least one symbol');
     return { isValid: errors.length === 0, errors };
   };
 
   const passwordValidation = validatePasswordStrength(formData.password);
-  const isPasswordStrong = formData.password === '' || passwordValidation.isValid;
-
+  const resetPasswordValidation = validatePasswordStrength(newPassword);
   // Redirect if not admin
   useEffect(() => {
     if (!isAdmin()) {
@@ -176,6 +184,19 @@ const UserManagement = () => {
   useEffect(() => {
     fetchUsers();
   }, [currentPage]);
+
+  useEffect(() => {
+    const fetchAccessCatalog = async () => {
+      try {
+        const response = await get('/users/access/catalog');
+        setAccessCatalog(response.data || { groups: [], profiles: [] });
+      } catch (error) {
+        console.error('Error fetching access catalog:', error);
+        toast.error('Using the fallback permission list because the access catalog could not load.');
+      }
+    };
+    fetchAccessCatalog();
+  }, []);
 
   const fetchUsers = async () => {
     try {
@@ -255,10 +276,27 @@ const UserManagement = () => {
   const toggleModuleForUser = (moduleId) => {
     setUserPermissions(prev => ({
       ...prev,
+      permission_profile: null,
       allowed_modules: prev.allowed_modules.includes(moduleId)
         ? prev.allowed_modules.filter(id => id !== moduleId)
         : [...prev.allowed_modules, moduleId]
     }));
+  };
+
+  const applyAccessProfile = (profile, target = 'permissions') => {
+    const next = {
+      role: target === 'permissions' && editingPermissions?.id === user?.id
+        ? editingPermissions.role
+        : profile.recommended_role,
+      permission_profile: profile.id,
+      allowed_modules: profile.permission_ids,
+      requires_approval: profile.requires_approval,
+    };
+    if (target === 'create') {
+      setFormData(prev => ({ ...prev, ...next }));
+    } else {
+      setUserPermissions(prev => ({ ...prev, ...next }));
+    }
   };
 
   const handleInputChange = (e) => {
@@ -288,6 +326,7 @@ const UserManagement = () => {
         full_name: '', 
         role: 'staff',
         allowed_modules: [],
+        permission_profile: null,
         requires_approval: true
       });
       setShowAddForm(false);
@@ -349,8 +388,9 @@ const UserManagement = () => {
   };
 
   const handleResetPassword = async () => {
-    if (!newPassword || newPassword.length < 8) {
-      toast.error('Password must be at least 8 characters long');
+    const validation = validatePasswordStrength(newPassword);
+    if (!newPassword || !validation.isValid) {
+      toast.error(`Password missing: ${validation.errors.join(', ')}`);
       return;
     }
 
@@ -525,6 +565,28 @@ const UserManagement = () => {
                   </select>
                 </div>
               </div>
+              {ACCESS_PROFILES.length > 0 && (
+                <div>
+                  <Label className="text-gray-700 dark:text-gray-300">Access Profile</Label>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {ACCESS_PROFILES.map((profile) => (
+                      <button
+                        key={profile.id}
+                        type="button"
+                        onClick={() => applyAccessProfile(profile, 'create')}
+                        className={`border px-3 py-2 text-left transition-colors ${
+                          formData.permission_profile === profile.id
+                            ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/30'
+                            : 'border-gray-200 hover:border-amber-300 dark:border-gray-600 dark:hover:border-amber-700'
+                        }`}
+                      >
+                        <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{profile.name}</span>
+                        <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{profile.description}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="flex gap-3">
                 <Button
                   type="submit"
@@ -547,6 +609,7 @@ const UserManagement = () => {
                       full_name: '', 
                       role: 'staff',
                       allowed_modules: [],
+                      permission_profile: null,
                       requires_approval: true
                     });
                   }}
@@ -593,12 +656,17 @@ const UserManagement = () => {
                 <div className="space-y-2">
                   {/* Permission status */}
                   <div className="text-xs text-gray-600 dark:text-gray-400">
-                    Modules: {userData.allowed_modules?.length || 0} assigned | 
+                    Assigned: {userData.allowed_modules?.length || 0} | Effective: {userData.effective_permissions?.length || userData.allowed_modules?.length || 0} |
                     Approval: {userData.requires_approval !== false ? 
                       <span className="text-orange-600 dark:text-orange-400">Required</span> : 
                       <span className="text-green-600 dark:text-green-400">Trusted</span>
                     }
                   </div>
+                  {userData.permission_profile && (
+                    <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      Profile: {ACCESS_PROFILES.find((profile) => profile.id === userData.permission_profile)?.name || userData.permission_profile}
+                    </div>
+                  )}
                   
                   <div className="flex gap-2 flex-wrap">
                     <Button
@@ -615,6 +683,12 @@ const UserManagement = () => {
                       className="flex-1 bg-green-100 hover:bg-green-200 dark:bg-green-900/30 dark:hover:bg-green-900/50 text-green-700 dark:text-green-300 py-1 px-3 rounded text-sm font-medium transition-colors"
                     >
                       Reset Password
+                    </Button>
+                    <Button
+                      onClick={() => setActivityUser(userData)}
+                      className="flex-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 py-1 px-3 rounded text-sm font-medium transition-colors"
+                    >
+                      Activity
                     </Button>
                     {userData.id !== user?.id && (
                       <>
@@ -654,6 +728,10 @@ const UserManagement = () => {
           </div>
         )}
 
+        {activityUser && (
+          <UserActivityPanel user={activityUser} onClose={() => setActivityUser(null)} />
+        )}
+
         {/* User Permissions Editor */}
         {editingPermissions && (
           <Card className="mt-8 p-6 border border-blue-200 dark:border-blue-800 shadow-lg bg-blue-50 dark:bg-blue-900/20">
@@ -670,6 +748,35 @@ const UserManagement = () => {
             </div>
 
             <div className="space-y-6">
+              {ACCESS_PROFILES.length > 0 && (userPermissions.role || editingPermissions?.role) !== 'admin' && (
+                <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
+                  <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">Quick Access Profiles</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                    Start from a practical staff bundle, then adjust individual capabilities below.
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                    {ACCESS_PROFILES.map((profile) => (
+                      <button
+                        key={profile.id}
+                        type="button"
+                        onClick={() => applyAccessProfile(profile)}
+                        className={`border px-3 py-3 text-left transition-colors ${
+                          userPermissions.permission_profile === profile.id
+                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30'
+                            : 'border-gray-200 hover:border-blue-300 dark:border-gray-600 dark:hover:border-blue-700'
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">{profile.name}</span>
+                        <span className="mt-1 block text-xs leading-5 text-gray-500 dark:text-gray-400">{profile.description}</span>
+                        <span className="mt-2 block text-xs font-medium text-blue-700 dark:text-blue-300">
+                          {profile.permission_ids.length} assigned permissions
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Role Selector */}
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
                 <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">User Role</h4>
@@ -748,9 +855,9 @@ const UserManagement = () => {
 
               {/* Module Assignment */}
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
-                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">Module Access</h4>
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">Modules & Action Permissions</h4>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                  Select which modules this user can access. Admin users always have full access to everything.
+                  Choose workspaces and individual server-enforced actions. Critical actions are intentionally separate.
                 </p>
                 {(userPermissions.role || editingPermissions?.role) === 'admin' ? (
                   <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">
@@ -760,23 +867,27 @@ const UserManagement = () => {
                   <div className="space-y-5">
                     {MODULE_GROUPS.map((group) => {
                       const groupIds = group.modules.map(m => m.id);
-                      const allOn = groupIds.every(id => userPermissions.allowed_modules?.includes(id));
-                      const someOn = groupIds.some(id => userPermissions.allowed_modules?.includes(id));
+                      const bulkIds = group.modules.filter(m => m.risk !== 'critical').map(m => m.id);
+                      const allOn = bulkIds.length > 0 && bulkIds.every(id => userPermissions.allowed_modules?.includes(id));
+                      const someOn = bulkIds.some(id => userPermissions.allowed_modules?.includes(id));
                       return (
                         <div key={group.group}>
                           {/* Section header with Select All toggle */}
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                              {group.group}
-                            </span>
+                          <div className="flex items-start justify-between gap-4 mb-2">
+                            <div>
+                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                {group.group}
+                              </span>
+                              {group.description && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{group.description}</p>}
+                            </div>
                             <button
                               type="button"
                               onClick={() => {
                                 const enabled = userPermissions.allowed_modules || [];
                                 const next = allOn
                                   ? enabled.filter(id => !groupIds.includes(id))
-                                  : [...new Set([...enabled, ...groupIds])];
-                                setUserPermissions(prev => ({ ...prev, allowed_modules: next }));
+                                  : [...new Set([...enabled, ...bulkIds])];
+                                setUserPermissions(prev => ({ ...prev, permission_profile: null, allowed_modules: next }));
                               }}
                               className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
                                 allOn
@@ -786,7 +897,7 @@ const UserManagement = () => {
                                     : 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200'
                               }`}
                             >
-                              {allOn ? 'Disable all' : 'Enable all'}
+                              {allOn ? 'Disable all' : 'Enable safe'}
                             </button>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -807,9 +918,21 @@ const UserManagement = () => {
                                     onChange={() => toggleModuleForUser(module.id)}
                                     className="mr-2.5 mt-0.5 accent-emerald-600"
                                   />
-                                  <div>
-                                    <div className={`text-sm font-medium ${isOn ? 'text-emerald-800 dark:text-emerald-200' : 'text-gray-900 dark:text-gray-100'}`}>
-                                      {module.name}
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <div className={`text-sm font-medium ${isOn ? 'text-emerald-800 dark:text-emerald-200' : 'text-gray-900 dark:text-gray-100'}`}>
+                                        {module.name}
+                                      </div>
+                                      {module.type === 'action' && (
+                                        <span className="bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-300">Action</span>
+                                      )}
+                                      {module.risk && (
+                                        <span className={`px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                          module.risk === 'critical'
+                                            ? 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                                        }`}>{module.risk}</span>
+                                      )}
                                     </div>
                                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                                       {module.description}
@@ -867,6 +990,21 @@ const UserManagement = () => {
                 )}
               </div>
 
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
+                <Label htmlFor="accessChangeReason" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
+                  Change Note
+                </Label>
+                <Input
+                  id="accessChangeReason"
+                  value={userPermissions.change_reason || ''}
+                  onChange={(event) => setUserPermissions(prev => ({ ...prev, change_reason: event.target.value }))}
+                  placeholder="Example: Vivek now handles RFID stock entry and label printing"
+                  maxLength={300}
+                  className="w-full dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Saved in the audit trail with the old and new access lists.</p>
+              </div>
+
               {/* Save Button */}
               <div className="flex gap-3">
                 <Button
@@ -919,7 +1057,7 @@ const UserManagement = () => {
                   autoComplete="new-password"
                 />
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                  Password must be at least 8 characters long.
+                  Password requires 8 characters, uppercase, lowercase, a number, and a symbol.
                 </p>
               </div>
 
@@ -927,7 +1065,7 @@ const UserManagement = () => {
                 <Button
                   onClick={handleResetPassword}
                   className="bg-green-600 hover:bg-green-700 text-white px-6 py-2"
-                  disabled={!newPassword || newPassword.length < 8}
+                  disabled={!newPassword || !resetPasswordValidation.isValid}
                 >
                   Reset Password
                 </Button>
@@ -971,17 +1109,24 @@ const UserManagement = () => {
               </div>
             </div>
             <div className="flex items-center space-x-3">
+              <div className="w-4 h-4 bg-purple-500 rounded-full"></div>
+              <div>
+                <span className="font-medium text-purple-800">Manager:</span>
+                <span className="text-gray-600 ml-2">Staff route access plus the exact modules and actions you assign</span>
+              </div>
+            </div>
+            <div className="flex items-center space-x-3">
               <div className="w-4 h-4 bg-blue-500 rounded-full"></div>
               <div>
                 <span className="font-medium text-blue-800">Staff:</span>
-                <span className="text-gray-600 ml-2">Access to Modules 1-4 (no Staff Management)</span>
+                <span className="text-gray-600 ml-2">Only assigned modules and actions; financial and stock mutations are enforced by the server</span>
               </div>
             </div>
             <div className="flex items-center space-x-3">
               <div className="w-4 h-4 bg-green-500 rounded-full"></div>
               <div>
                 <span className="font-medium text-green-800">Karigar:</span>
-                <span className="text-gray-600 ml-2">Access to Module 1 only (Supplier & Jewellery Entry)</span>
+                <span className="text-gray-600 ml-2">Workshop access only, normally through the Karigar profile</span>
               </div>
             </div>
           </div>

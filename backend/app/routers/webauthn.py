@@ -40,6 +40,7 @@ from app.models.webauthn import (
 )
 from app.utils.security import create_access_token
 from app.utils.audit import create_audit_log
+from app.permissions import assigned_permissions_for_user, effective_permissions_for_user, is_time_within_login_window
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.dependencies import get_current_user
 from app.config import Config
@@ -729,7 +730,7 @@ async def login_complete(
             start_time = user.get("allowed_login_start")
             end_time = user.get("allowed_login_end")
 
-            if not (start_time <= current_time_str <= end_time):
+            if not is_time_within_login_window(current_time_str, start_time, end_time):
                 raise HTTPException(
                     status_code=403,
                     detail="Login not available at this time."
@@ -766,12 +767,18 @@ async def login_complete(
         )
 
         # Return user data
+        assigned_permissions = assigned_permissions_for_user(user)
         user_response = User(
             id=user["id"],
             username=user["username"],
             full_name=user["full_name"],
             role=user["role"],
-            allowed_modules=user.get("allowed_modules", []),
+            allowed_modules=assigned_permissions,
+            effective_permissions=effective_permissions_for_user({**user, "allowed_modules": assigned_permissions}),
+            permission_profile=user.get("permission_profile"),
+            access_version=user.get("access_version", 1),
+            permissions_updated_at=user.get("permissions_updated_at"),
+            permissions_updated_by=user.get("permissions_updated_by"),
             requires_approval=user.get("requires_approval", True),
             is_active=user.get("is_active", True),
             allowed_login_start=user.get("allowed_login_start"),

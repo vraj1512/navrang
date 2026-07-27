@@ -528,7 +528,7 @@ Backend CRUD complete (`app/routers/stock.py`, `app/models/stock.py`). Frontend 
 1. **Barcode Scan → POS** — Zebra ZD220 label printing, scan-to-add-item in billing
 2. **Old Gold Exchange** — Hallmark testing, exchange value calculation
 3. **Online Munim Migration** — CSV import script for existing 10kg stock
-4. **Staff Permission Templates** — One-click Cashier/Senior/Karigar presets in UserManagement.js
+4. **Permission coverage audit** — Continue replacing remaining coarse role-only APIs with action capabilities when those workflows need delegation
 
 ---
 
@@ -583,8 +583,12 @@ Backend CRUD complete (`app/routers/stock.py`, `app/models/stock.py`). Frontend 
 | id | str | yes | uuid4() | idx_users_id |
 | username | str | yes | — | idx_users_username (unique) |
 | full_name | str | yes | — | — |
-| role | Literal["admin","staff","karigar"] | yes | — | idx_users_role |
+| role | Literal["admin","manager","staff","karigar"] | yes | — | idx_users_role |
 | allowed_modules | List[str] | no | [] | — |
+| permission_profile | Optional[str] | no | None | — |
+| access_version | int | no | 1 | — |
+| permissions_updated_at | Optional[str] | no | None | — |
+| permissions_updated_by | Optional[str] | no | None | — |
 | requires_approval | bool | no | True | — |
 | is_active | bool | no | True | — |
 | allowed_login_start | Optional[str] | no | None | — |

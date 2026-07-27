@@ -616,6 +616,16 @@ async def create_database_indexes():
 
         # Sessions collection
         await safe_create_index(db.sessions, "user_id", name="idx_sessions_user_id")
+        await safe_create_index(
+            db.sessions,
+            [("user_id", 1), ("session_token", 1)],
+            name="idx_sessions_user_token",
+        )
+        await safe_create_index(
+            db.sessions,
+            [("is_active", 1), ("expires_at", 1)],
+            name="idx_sessions_active_expiry",
+        )
         await safe_create_index(db.sessions, "created_at", name="idx_sessions_created_at")
         await safe_create_index(db.sessions, "status", name="idx_sessions_status")
 

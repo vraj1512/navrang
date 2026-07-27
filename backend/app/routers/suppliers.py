@@ -13,7 +13,7 @@ from app import database
 from app.models.supplier import Supplier, SupplierCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import require_role, require_supplier_access
 from app.utils.security import sanitize_mongodb_input
 
 # Import rate limiter from main server
@@ -29,7 +29,7 @@ router = APIRouter()
 async def create_supplier(
     request: Request,
     supplier: SupplierCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_supplier_access)
 ):
     supplier_obj = Supplier(**supplier.dict())
 
@@ -54,7 +54,7 @@ async def get_suppliers(
     page_size: int = 50,
     search: str = None,
     include_deleted: bool = False,
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_supplier_access)
 ):
     """Get all suppliers with pagination and optional search"""
     # Soft delete: Filter out deleted suppliers
@@ -91,7 +91,7 @@ async def update_supplier(
     request: Request,
     supplier_id: str,
     supplier: SupplierCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_supplier_access)
 ):
     try:
         # CRITICAL FIX #59: Relaxed optimistic locking

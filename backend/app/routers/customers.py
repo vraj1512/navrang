@@ -14,7 +14,7 @@ from app.models.customer import Customer, CustomerCreate, SalesEntry, SalesEntry
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role, require_customer_access
+from app.dependencies import require_role, require_customer_access
 from app.utils.security import sanitize_mongodb_input
 
 # Import rate limiter from main server
@@ -108,7 +108,7 @@ async def get_customers(
     include_deleted: bool = False,
     has_pending: bool = False,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_customer_access)
 ):
     """Get all customers with pagination and optional search"""
     
@@ -243,7 +243,7 @@ async def get_customers(
 async def get_customer(
     request: Request,
     customer_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_customer_access)
 ):
     """Get customer by ID"""
     # Soft delete: Only return non-deleted customers
@@ -267,7 +267,7 @@ async def get_customer(
 async def update_customer(
     customer_id: str,
     customer: CustomerCreate,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_customer_access)
 ):
     """Update customer (Admin/Staff only)"""
     # Primary lookup by UUID id field (all API-created customers have this).
@@ -549,7 +549,7 @@ async def restore_customer(
 @router.post("/sales-entries", response_model=SalesEntry)
 async def create_sales_entry(
     entry: SalesEntryCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_access)
 ):
     """Create a new sales entry (Admin/Staff only)"""
     # Get customer name
@@ -570,7 +570,7 @@ async def create_sales_entry(
     return entry_obj
 
 @router.get("/sales-entries/{customer_id}")
-async def get_customer_sales_entries(customer_id: str, _: dict = Depends(get_current_user)):
+async def get_customer_sales_entries(customer_id: str, _: dict = Depends(require_customer_access)):
     """Get all sales entries for a customer"""
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 entries)
     entries = await database.db.sales_entries.find({"customer_id": customer_id}).sort("created_at", -1).to_list(length=1000)
@@ -580,7 +580,7 @@ async def get_customer_sales_entries(customer_id: str, _: dict = Depends(get_cur
 async def update_sales_entry(
     entry_id: str,
     entry: SalesEntryCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_access)
 ):
     """Update sales entry (Admin/Staff only)"""
     # Check if entry exists
@@ -632,7 +632,7 @@ async def update_sales_entry(
 @router.delete("/sales-entries/{entry_id}")
 async def delete_sales_entry(
     entry_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_customer_access)
 ):
     """Delete sales entry (Admin/Staff only)"""
     result = await database.db.sales_entries.delete_one({"id": entry_id})
@@ -644,7 +644,7 @@ async def delete_sales_entry(
 async def get_customer_360(
     customer_id: str,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_customer_access)
 ):
     """Customer 360° view — all data in one call"""
     customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
@@ -766,7 +766,7 @@ async def get_customer_360(
 async def get_customer_balance(
     customer_id: str,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
-    _: dict = Depends(get_current_user)
+    _: dict = Depends(require_customer_access)
 ):
     """Get customer balance from pending bills and installments only"""
 

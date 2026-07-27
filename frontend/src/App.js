@@ -363,7 +363,7 @@ function App() {
                       <Route
                         path="/notifications"
                         element={
-                          <ProtectedRoute requiredRoles={['admin']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['approvals_manage']}>
                             <NotificationCenter />
                           </ProtectedRoute>
                         }
@@ -679,7 +679,7 @@ function App() {
                       <Route
                         path="/pos"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['billing.create']}>
                             <POSNew />
                           </ProtectedRoute>
                         }
@@ -689,7 +689,7 @@ function App() {
                       <Route
                         path="/pos-old"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['billing.create']}>
                             <POS />
                           </ProtectedRoute>
                         }
@@ -699,7 +699,7 @@ function App() {
                       <Route
                         path="/invoices"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['billing.view']}>
                             <InvoiceList />
                           </ProtectedRoute>
                         }
@@ -709,7 +709,7 @@ function App() {
                       <Route
                         path="/gst-queue"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['billing.manage_estimates']}>
                             <GSTQueue />
                           </ProtectedRoute>
                         }
@@ -729,7 +729,7 @@ function App() {
                       <Route
                         path="/advance-money"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['customer_finance']}>
                             <AdvanceMoney />
                           </ProtectedRoute>
                         }

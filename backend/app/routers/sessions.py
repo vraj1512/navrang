@@ -16,6 +16,13 @@ from app.utils.security import hash_string, parse_user_agent, get_location_from_
 router = APIRouter()
 
 
+def _is_session_active(session: dict) -> bool:
+    if session.get("is_active") is not True or session.get("revoked") is True:
+        return False
+    expires_at = session.get("expires_at")
+    return not expires_at or str(expires_at) > datetime.utcnow().isoformat()
+
+
 def _current_session_token_hash(request: Request, cookie_token: Optional[str]) -> Optional[str]:
     """
     🔒 SECURITY FIX: App stores tokens ONLY in httpOnly cookies — Authorization header
@@ -114,6 +121,7 @@ async def get_all_sessions(
 
     if active_only:
         query["is_active"] = True
+        query["expires_at"] = {"$gt": datetime.utcnow().isoformat()}
 
     # Get sessions
     cursor = database.db.sessions.find(query, {"_id": 0}).sort("login_time", -1)
@@ -138,7 +146,7 @@ async def get_all_sessions(
             location=s.get("location", ""),
             login_time=s["login_time"],
             last_activity=s["last_activity"],
-            is_active=s.get("is_active", True),
+            is_active=_is_session_active(s),
             is_current_session=(s.get("session_token") == current_token_hash)
         )
         result.append(session_info)
@@ -166,6 +174,7 @@ async def get_user_sessions(
     query = {"user_id": user_id}
     if active_only:
         query["is_active"] = True
+        query["expires_at"] = {"$gt": datetime.utcnow().isoformat()}
 
     cursor = database.db.sessions.find(query, {"_id": 0}).sort("login_time", -1)
     sessions = await cursor.to_list(length=50)
@@ -187,7 +196,7 @@ async def get_user_sessions(
             location=s.get("location", ""),
             login_time=s["login_time"],
             last_activity=s["last_activity"],
-            is_active=s.get("is_active", True),
+            is_active=_is_session_active(s),
             is_current_session=(s.get("session_token") == current_token_hash)
         )
         result.append(session_info)

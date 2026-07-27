@@ -42,12 +42,18 @@ from app.models.stock import (
     derive_huid_string,
 )
 from app.dependencies import (
-    require_inventory_read,
-    require_inventory_write,
-    require_admin,
+    require_stock_create,
+    require_stock_delete,
+    require_stock_edit,
+    require_stock_print,
+    require_stock_rfid,
+    require_stock_status,
+    require_stock_view,
 )
+from app.permissions import user_has_permission
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+from app.utils.doc_utils import sanitize_doc
 
 try:
     from PIL import Image
@@ -538,7 +544,7 @@ async def _sync_print_job_to_stock(job: dict, actor: str) -> None:
 @router.get("/tag/next", response_model=TagNumberGenerateResponse)
 async def get_next_tag_number(
     request: Request,
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_view)
 ):
     """
     Preview the next available tag number without creating an item.
@@ -556,7 +562,7 @@ async def get_next_tag_number(
 
 @router.get("/batch/next")
 async def get_next_batch_id(
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_create),
 ):
     """Allocate the next short batch id (NJ-YYMMDD-NN) for a new stock batch."""
     del current_user
@@ -572,7 +578,7 @@ async def get_next_batch_id(
 async def create_stock_item(
     request: Request,
     item: StockItemCreate,
-    current_user: dict = Depends(require_inventory_write)
+    current_user: dict = Depends(require_stock_create)
 ):
     """
     Create a new stock item with auto-generated barcode.
@@ -665,7 +671,7 @@ async def create_stock_item(
 @router.get("/idempotency/{idempotency_key}", response_model=StockItem)
 async def get_stock_by_idempotency_key(
     idempotency_key: str,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_create),
 ):
     """Recover the result of an Android stock-create request after response loss."""
     if not re.fullmatch(r"[A-Za-z0-9._:-]{8,120}", idempotency_key):
@@ -694,7 +700,7 @@ async def list_stock_items(
         None, description="Filter by physical tag workflow"
     ),
     search: Optional[str] = Query(None, description="Search in item_name, huid, or tag_number"),
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_view)
 ):
     """
     List stock items with pagination and filters.
@@ -770,7 +776,7 @@ async def get_stock_summary(
     request: Request,
     status: Optional[StockStatus] = Query(None),
     limit: int = Query(100, le=500),
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_view)
 ):
     """Get lightweight stock summary for quick lookups"""
     query = {}
@@ -785,7 +791,7 @@ async def get_stock_summary(
 @router.get("/batches/recent")
 async def get_recent_stock_batches(
     limit: int = Query(20, ge=1, le=100),
-    current_user: dict = Depends(require_inventory_read),
+    current_user: dict = Depends(require_stock_view),
 ):
     """Return recent mixed-entry batches with useful completion counts."""
     del current_user
@@ -834,7 +840,7 @@ async def get_stock_batch(
     batch_id: str,
     page: int = Query(1, ge=1),
     page_size: int = Query(100, ge=1, le=500),
-    current_user: dict = Depends(require_inventory_read),
+    current_user: dict = Depends(require_stock_view),
 ):
     """Return one batch in its original tag-number order."""
     del current_user
@@ -866,7 +872,7 @@ async def get_stock_batch(
 async def scan_rfid_tags(
     scan: RfidScanRequest,
     request: Request,
-    current_user: dict = Depends(require_inventory_read),
+    current_user: dict = Depends(require_stock_rfid),
 ):
     """Classify scanned EPCs without mutating any stock item."""
     del request
@@ -1004,7 +1010,7 @@ async def scan_rfid_tags(
 async def bulk_verify_and_save_rfid(
     payload: BulkRfidVerifyRequest,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_rfid),
 ):
     """Verify a mixed batch item-by-item, preserving successful partial work."""
     verified = []
@@ -1043,7 +1049,7 @@ async def bulk_verify_and_save_rfid(
 async def assign_stock_storage_location_bulk(
     payload: BulkLocationAssignRequest,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_rfid),
 ):
     """Name a tray/box only when each scanned EPC and TID matches stored RFID."""
     location_name = _clean_required_text(payload.location_name)
@@ -1194,7 +1200,7 @@ async def assign_stock_storage_location_bulk(
 async def queue_rfid_print_job(
     payload: PrintQueueRequest,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_print),
 ):
     """Freeze one RFID label payload into the TH340R print queue."""
     item = await database.db.stock_items.find_one({"tag_number": payload.tag_number})
@@ -1337,7 +1343,7 @@ async def queue_rfid_print_job(
 async def queue_rfid_print_jobs_bulk(
     payload: BulkPrintQueueRequest,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_print),
 ):
     """Queue labels in the exact order selected, without losing partial success."""
     queued = []
@@ -1375,7 +1381,7 @@ async def claim_next_rfid_print_job(
     request: Request,
     printer: str = Query(RFID_PRINTER_NAME),
     bridge_id: str = Query(..., min_length=1, max_length=80),
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_print),
 ):
     """Atomically claim the oldest queued job for one printer bridge."""
     if printer not in RFID_PRINTER_ALIASES:
@@ -1441,7 +1447,7 @@ async def update_rfid_print_job_status(
     job_id: str,
     payload: PrintJobStatusUpdate,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_print),
 ):
     """Finish a claimed print job and synchronize the stock tag workflow."""
     now = get_ist_now_isoformat()
@@ -1502,7 +1508,7 @@ async def update_rfid_print_job_status(
 async def get_label_tspl(
     tag_number: int,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_print),
 ):
     """Generate a TH340R label payload containing the deterministic RFID EPC."""
     del request, current_user
@@ -1531,7 +1537,7 @@ async def verify_and_save_rfid(
     tag_number: int,
     payload: RfidVerifyRequest,
     request: Request,
-    current_user: dict = Depends(require_inventory_write),
+    current_user: dict = Depends(require_stock_rfid),
 ):
     """Save RFID identity only after an exact scan-back verification."""
     item = await database.db.stock_items.find_one({
@@ -1700,7 +1706,7 @@ async def verify_and_save_rfid(
 @router.get("/pos/{tag_number}", response_model=StockItem)
 async def get_pos_ready_stock_item(
     tag_number: int,
-    current_user: dict = Depends(require_inventory_read),
+    current_user: dict = Depends(require_stock_view),
 ):
     """Return a tag only when it is currently eligible to be sold in POS."""
     del current_user
@@ -1717,7 +1723,7 @@ async def get_pos_ready_stock_item(
 async def get_stock_item(
     tag_number: int,
     request: Request,
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_view)
 ):
     """Get a stock item by tag number (the integer on the physical label)."""
     item = await database.db.stock_items.find_one({"tag_number": tag_number})
@@ -1731,7 +1737,7 @@ async def update_stock_item(
     tag_number: int,
     update_data: StockItemUpdate,
     request: Request,
-    current_user: dict = Depends(require_inventory_write)
+    current_user: dict = Depends(require_stock_edit)
 ):
     """Update a stock item's details by tag number."""
     item = await database.db.stock_items.find_one({"tag_number": tag_number})
@@ -1752,7 +1758,7 @@ async def update_stock_item(
             detail="Tray or box location can only be changed through an exact RFID scan",
         )
 
-    if current_user.get("role") != "admin" and "status" in update_fields:
+    if not user_has_permission(current_user, "stock.melt") and "status" in update_fields:
         next_status = update_fields["status"]
         next_status_value = next_status.value if isinstance(next_status, StockStatus) else str(next_status)
         if item.get("status") == StockStatus.MELTED.value or next_status_value == StockStatus.MELTED.value:
@@ -1901,7 +1907,7 @@ async def update_stock_item(
 async def delete_stock_item(
     tag_number: int,
     request: Request,
-    current_user: dict = Depends(require_admin)
+    current_user: dict = Depends(require_stock_delete)
 ):
     """
     Soft-delete a stock item by tag number.
@@ -1956,7 +1962,7 @@ async def update_stock_status(
     tag_number: int,
     new_status: StockStatus,
     request: Request,
-    current_user: dict = Depends(require_inventory_write)
+    current_user: dict = Depends(require_stock_status)
 ):
     """Update stock item status by tag number."""
     item = await database.db.stock_items.find_one({
@@ -1968,7 +1974,7 @@ async def update_stock_status(
 
     old_status = item["status"]
     if (
-        current_user.get("role") != "admin"
+        not user_has_permission(current_user, "stock.melt")
         and (
             old_status == StockStatus.MELTED.value
             or new_status == StockStatus.MELTED
@@ -2010,7 +2016,7 @@ async def update_stock_status(
 @router.get("/stats/summary")
 async def get_stock_stats(
     request: Request,
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_view)
 ):
     """Get stock statistics summary"""
     pipeline = [
@@ -2075,7 +2081,7 @@ async def get_stock_stats(
 @router.get("/stats/by-location")
 async def get_stock_by_location(
     request: Request,
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_view)
 ):
     """Get stock breakdown by location"""
     pipeline = [
@@ -2101,7 +2107,7 @@ async def get_needs_hallmarking(
     state: Optional[str] = Query(None, description="Filter by hallmark_state: not_hallmarked | stamped_no_huid | all (default: both)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(100, ge=1, le=500),
-    current_user: dict = Depends(require_inventory_read),
+    current_user: dict = Depends(require_stock_view),
 ):
     """
     Items that need hallmarking or HUID capture.
@@ -2150,7 +2156,7 @@ async def get_needs_hallmarking(
 async def get_label_zpl(
     tag_number: int,
     request: Request,
-    current_user: dict = Depends(require_inventory_read)
+    current_user: dict = Depends(require_stock_print)
 ):
     """
     Generate ZPL code for printing label on Zebra ZD220.

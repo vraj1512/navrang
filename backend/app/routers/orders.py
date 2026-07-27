@@ -691,7 +691,7 @@ async def update_order(
     update_dict = {k: v for k, v in order_data.dict().items() if v is not None}
 
     # 🚨 CRITICAL FIX #3: Prevent staff from modifying pricing fields
-    is_staff = current_user.get("role") == UserRole.STAFF
+    is_staff = current_user.get("role") in {UserRole.STAFF.value, UserRole.MANAGER.value}
     pricing_fields = ["discount_percent", "discount_amount"]
 
     if is_staff:

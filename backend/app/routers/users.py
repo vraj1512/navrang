@@ -2,12 +2,13 @@
 User Management API Routes
 User CRUD operations, permissions, password management
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.utils.datetime_utils import get_ist_now_isoformat
 import logging
 import re
+from datetime import datetime
 
 # Import dependencies from app/
 from app import database
@@ -16,6 +17,14 @@ from app.utils.security import get_password_hash, verify_password
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role
+from app.permissions import (
+    ACCESS_PROFILES,
+    assigned_permissions_for_user,
+    effective_permissions_for_user,
+    get_access_catalog,
+    invalid_permission_ids,
+    normalize_permission_ids,
+)
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -23,6 +32,48 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+
+def _profile_exists(profile_id: str | None) -> bool:
+    return not profile_id or any(profile["id"] == profile_id for profile in ACCESS_PROFILES)
+
+
+def _user_model(user: dict) -> User:
+    assigned = assigned_permissions_for_user(user)
+    return User(
+        id=user["id"],
+        username=user["username"],
+        full_name=user["full_name"],
+        role=user.get("role", "staff"),
+        allowed_modules=assigned,
+        effective_permissions=effective_permissions_for_user({**user, "allowed_modules": assigned}),
+        permission_profile=user.get("permission_profile"),
+        access_version=user.get("access_version", 1),
+        permissions_updated_at=user.get("permissions_updated_at"),
+        permissions_updated_by=user.get("permissions_updated_by"),
+        requires_approval=user.get("requires_approval", True),
+        is_active=user.get("is_active", True),
+        allowed_login_start=user.get("allowed_login_start"),
+        allowed_login_end=user.get("allowed_login_end"),
+        biometric_enabled=user.get("biometric_enabled", False),
+        webauthn_credentials=user.get("webauthn_credentials", []),
+        created_at=user["created_at"],
+        deleted_at=user.get("deleted_at"),
+    )
+
+
+def _redact_audit_value(value):
+    """Remove secret-like fields before audit details reach the browser."""
+    secret_fragments = ("password", "token", "secret", "credential", "cookie")
+    if isinstance(value, dict):
+        return {
+            key: "[redacted]" if any(fragment in key.lower() for fragment in secret_fragments)
+            else _redact_audit_value(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_audit_value(item) for item in value[:50]]
+    return value
 
 
 def validate_password_complexity(password: str) -> None:
@@ -91,6 +142,16 @@ async def create_user(
     # 🚨 P1 FIX: Validate password complexity early to fail fast
     validate_password_complexity(user_data.password)
 
+    unknown_permissions = invalid_permission_ids(user_data.allowed_modules)
+    if unknown_permissions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown permission IDs: {', '.join(unknown_permissions)}",
+        )
+    if not _profile_exists(user_data.permission_profile):
+        raise HTTPException(status_code=400, detail="Unknown access profile")
+    assigned_permissions = normalize_permission_ids(user_data.allowed_modules)
+
     # Hash password
     password_hash = get_password_hash(user_data.password)
 
@@ -101,9 +162,15 @@ async def create_user(
         "username": user_data.username,
         "full_name": user_data.full_name,
         "role": user_data.role.value if hasattr(user_data.role, 'value') else user_data.role,
-        "allowed_modules": user_data.allowed_modules or [],
+        "allowed_modules": assigned_permissions,
+        "permission_profile": user_data.permission_profile,
+        "access_version": 2,
+        "permissions_updated_at": get_ist_now_isoformat(),
+        "permissions_updated_by": current_user.get("username"),
         "requires_approval": user_data.requires_approval if user_data.requires_approval is not None else True,
         "is_active": user_data.is_active if user_data.is_active is not None else True,
+        "allowed_login_start": user_data.allowed_login_start or None,
+        "allowed_login_end": user_data.allowed_login_end or None,
         "password_hash": password_hash,
         "created_at": get_ist_now_isoformat(),
         # SECURITY: Never copy these from request (use defaults):
@@ -154,19 +221,15 @@ async def create_user(
     )
 
     # Return User model (not user_obj which doesn't exist anymore)
-    return User(
-        id=user_dict["id"],
-        username=user_dict["username"],
-        full_name=user_dict["full_name"],
-        role=user_dict["role"],
-        allowed_modules=user_dict["allowed_modules"],
-        requires_approval=user_dict["requires_approval"],
-        is_active=user_dict["is_active"],
-        biometric_enabled=user_dict["biometric_enabled"],
-        webauthn_credentials=user_dict["webauthn_credentials"],
-        created_at=user_dict["created_at"],
-        deleted_at=user_dict["deleted_at"]
-    )
+    return _user_model(user_dict)
+
+
+@router.get("/users/access/catalog")
+async def get_user_access_catalog(
+    _: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Return the server-owned permission catalog and reusable staff profiles."""
+    return get_access_catalog()
 
 @router.get("/users")
 async def get_users(
@@ -189,21 +252,7 @@ async def get_users(
     )
 
     # Transform users to User model
-    result["items"] = [
-        User(
-            id=user["id"],
-            username=user["username"],
-            full_name=user["full_name"],
-            role=user["role"],
-            allowed_modules=user.get("allowed_modules", []),
-            requires_approval=user.get("requires_approval", True),
-            is_active=user.get("is_active", True),
-            allowed_login_start=user.get("allowed_login_start"),
-            allowed_login_end=user.get("allowed_login_end"),
-            created_at=user["created_at"],
-            deleted_at=user.get("deleted_at")
-        ).dict() for user in result["items"]
-    ]
+    result["items"] = [_user_model(user).model_dump() for user in result["items"]]
 
     return result
 
@@ -325,6 +374,17 @@ async def update_user_permissions(
     old_modules = existing_user.get("allowed_modules", [])
     old_approval = existing_user.get("requires_approval", True)
     old_role = existing_user.get("role", "staff")
+    old_profile = existing_user.get("permission_profile")
+
+    unknown_permissions = invalid_permission_ids(permissions.allowed_modules)
+    if unknown_permissions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown permission IDs: {', '.join(unknown_permissions)}",
+        )
+    if not _profile_exists(permissions.permission_profile):
+        raise HTTPException(status_code=400, detail="Unknown access profile")
+    assigned_permissions = normalize_permission_ids(permissions.allowed_modules)
 
     # Prevent admin from demoting themselves (could lock out the system)
     if permissions.role and permissions.role != old_role and user_id == current_user.get("id"):
@@ -336,8 +396,12 @@ async def update_user_permissions(
         raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {', '.join(sorted(valid_roles))}")
 
     update_data = {
-        "allowed_modules": permissions.allowed_modules,
-        "requires_approval": permissions.requires_approval
+        "allowed_modules": assigned_permissions,
+        "requires_approval": permissions.requires_approval,
+        "permission_profile": permissions.permission_profile,
+        "access_version": 2,
+        "permissions_updated_at": get_ist_now_isoformat(),
+        "permissions_updated_by": current_user.get("username"),
     }
     if permissions.role and permissions.role != old_role:
         update_data["role"] = permissions.role
@@ -376,11 +440,20 @@ async def update_user_permissions(
         details={
             "target_username": existing_user.get("username"),
             "old_modules": old_modules,
-            "new_modules": permissions.allowed_modules,
+            "old_effective_permissions": effective_permissions_for_user(existing_user),
+            "new_modules": assigned_permissions,
+            "new_effective_permissions": effective_permissions_for_user({
+                "role": update_data.get("role", old_role),
+                "access_version": 2,
+                "allowed_modules": assigned_permissions,
+            }),
             "old_requires_approval": old_approval,
             "new_requires_approval": permissions.requires_approval,
             "old_role": old_role,
             "new_role": update_data.get("role", old_role),
+            "old_profile": old_profile,
+            "new_profile": permissions.permission_profile,
+            "change_reason": permissions.change_reason,
             "updated_by": current_user.get("username")
         }
     )
@@ -402,10 +475,105 @@ async def get_user_permissions(
         "username": user["username"],
         "full_name": user["full_name"],
         "role": user.get("role", "staff"),
-        "allowed_modules": user.get("allowed_modules", []),
+        "allowed_modules": assigned_permissions_for_user(user),
+        "effective_permissions": effective_permissions_for_user(user),
+        "permission_profile": user.get("permission_profile"),
+        "access_version": user.get("access_version", 1),
+        "permissions_updated_at": user.get("permissions_updated_at"),
+        "permissions_updated_by": user.get("permissions_updated_by"),
         "requires_approval": user.get("requires_approval", True),
         "allowed_login_start": user.get("allowed_login_start"),
         "allowed_login_end": user.get("allowed_login_end")
+    }
+
+
+@router.get("/users/{user_id}/activity")
+async def get_user_activity(
+    user_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    action: str | None = Query(None, max_length=80),
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Return a redacted per-user security and ERP activity timeline."""
+    user = await database.db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    identity_filter = {
+        "$or": [
+            {"user_id": user_id},
+            {"username": user.get("username")},
+        ]
+    }
+    query = {**identity_filter}
+    if action:
+        query = {"$and": [identity_filter, {"action": action}]}
+
+    total = await database.db.audit_logs.count_documents(query)
+    cursor = (
+        database.db.audit_logs.find(query, {"_id": 0})
+        .sort("timestamp", -1)
+        .skip((page - 1) * page_size)
+        .limit(page_size)
+    )
+    raw_items = await cursor.to_list(length=page_size)
+    items = [
+        {
+            "id": item.get("id"),
+            "timestamp": item.get("timestamp"),
+            "action": item.get("action"),
+            "resource_type": item.get("resource_type"),
+            "resource_id": item.get("resource_id"),
+            "firm_id": item.get("firm_id", "NJ"),
+            "ip_address": item.get("ip_address"),
+            "details": _redact_audit_value(item.get("details", {})),
+        }
+        for item in raw_items
+    ]
+
+    action_counts = await database.db.audit_logs.aggregate([
+        {"$match": identity_filter},
+        {"$group": {"_id": "$action", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+        {"$limit": 12},
+    ]).to_list(length=12)
+    last_login = await database.db.audit_logs.find_one(
+        {"$and": [identity_filter, {"action": {"$in": ["login_success", "webauthn_login_success"]}}]},
+        {"_id": 0, "timestamp": 1, "ip_address": 1},
+        sort=[("timestamp", -1)],
+    )
+    active_sessions = await database.db.sessions.count_documents({
+        "user_id": user_id,
+        "is_active": True,
+        "expires_at": {"$gt": datetime.utcnow().isoformat()},
+    })
+    denied_count = await database.db.audit_logs.count_documents({
+        "$and": [identity_filter, {"action": "access_denied"}],
+    })
+
+    return {
+        "user": {
+            "id": user_id,
+            "username": user.get("username"),
+            "full_name": user.get("full_name"),
+            "role": user.get("role"),
+        },
+        "summary": {
+            "total_events": await database.db.audit_logs.count_documents(identity_filter),
+            "active_sessions": active_sessions,
+            "access_denied_count": denied_count,
+            "last_login": last_login,
+            "top_actions": [
+                {"action": item.get("_id") or "unknown", "count": item.get("count", 0)}
+                for item in action_counts
+            ],
+        },
+        "items": items,
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "total_pages": max(1, (total + page_size - 1) // page_size),
     }
 
 @router.post("/users/change-password")
