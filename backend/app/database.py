@@ -544,6 +544,26 @@ async def create_database_indexes():
         ):
             critical_index_failures.append("idx_stock_items_tally_eligibility")
 
+        # Expiring customer-facing stock galleries. Only the SHA-256 token hash
+        # is stored; MongoDB automatically removes expired share documents.
+        await safe_create_index(
+            db.stock_gallery_shares,
+            "token_hash",
+            unique=True,
+            name="idx_stock_gallery_shares_token_hash",
+        )
+        await safe_create_index(
+            db.stock_gallery_shares,
+            "expires_at",
+            expireAfterSeconds=0,
+            name="idx_stock_gallery_shares_expires_ttl",
+        )
+        await safe_create_index(
+            db.stock_gallery_shares,
+            [("created_by_id", 1), ("created_at", -1)],
+            name="idx_stock_gallery_shares_creator_date",
+        )
+
         # Online Munim stock import staging (additive; never financial).
         await safe_create_index(db.munim_import_staging, "munim_ref", unique=True, name="idx_munim_import_ref")
         await safe_create_index(db.munim_import_staging, [("import_status", 1), ("munim_ref", 1)], name="idx_munim_import_status")

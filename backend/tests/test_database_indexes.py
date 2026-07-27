@@ -130,6 +130,27 @@ def test_startup_does_not_recreate_builtin_counters_id_index(monkeypatch):
     assert calls == []
 
 
+def test_stock_gallery_share_tokens_are_unique_and_expire(monkeypatch):
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(database, "db", fake_db)
+
+    asyncio.run(database.create_database_indexes())
+
+    share_calls = [
+        (fields, kwargs)
+        for collection, fields, kwargs in fake_db.calls
+        if collection == "stock_gallery_shares"
+    ]
+    assert ("token_hash", {
+        "unique": True,
+        "name": "idx_stock_gallery_shares_token_hash",
+    }) in share_calls
+    assert ("expires_at", {
+        "expireAfterSeconds": 0,
+        "name": "idx_stock_gallery_shares_expires_ttl",
+    }) in share_calls
+
+
 def test_startup_fails_when_invoice_number_uniqueness_is_missing(monkeypatch):
     fake_db = FakeDatabase(fail_index="idx_invoices_finalized_number_v2")
     monkeypatch.setattr(database, "db", fake_db)
