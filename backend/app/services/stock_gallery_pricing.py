@@ -14,13 +14,34 @@ def rate_for_purity(rate_doc: Optional[dict], purity: str) -> Optional[Decimal]:
     if not rate_doc:
         return None
     normalized = str(purity or "22K").upper().replace(" ", "").replace("KT", "K")
-    field = {
+    field_map = {
         "24": "rate_24k", "24K": "rate_24k", "999": "rate_24k",
         "22": "rate_22k", "22K": "rate_22k", "916": "rate_22k",
         "20": "rate_20k", "20K": "rate_20k", "833": "rate_20k",
         "18": "rate_18k", "18K": "rate_18k", "750": "rate_18k",
         "14": "rate_14k", "14K": "rate_14k", "585": "rate_14k",
-    }.get(normalized, "rate_22k")
+        "24KBAR": "rate_24k", "24KCOIN": "rate_24k",
+    }
+    field = field_map.get(normalized)
+    if not field:
+        try:
+            purity_percent = Decimal(normalized.rstrip("%"))
+        except Exception:
+            return None
+        if purity_percent > 100:
+            purity_percent /= Decimal("10")
+        if purity_percent >= Decimal("99"):
+            field = "rate_24k"
+        elif purity_percent >= Decimal("90"):
+            field = "rate_22k"
+        elif purity_percent >= Decimal("82"):
+            field = "rate_20k"
+        elif purity_percent >= Decimal("70"):
+            field = "rate_18k"
+        elif purity_percent >= Decimal("55"):
+            field = "rate_14k"
+        else:
+            return None
     value = rate_doc.get(field)
     if value is None and field == "rate_20k" and rate_doc.get("rate_24k") is not None:
         value = to_decimal(rate_doc["rate_24k"]) * Decimal("0.89")

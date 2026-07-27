@@ -17,6 +17,11 @@ if str(BACKEND_DIR) not in sys.path:
 from app.routers import stock_gallery
 from app.routers.r2_images import _stock_image_references
 from app.middleware.auth_middleware import _is_public_path
+from app.services.stock_gallery_pricing import (
+    calculate_stock_estimate,
+    choose_making_rule,
+    rate_for_purity,
+)
 
 
 def test_gallery_query_is_live_photo_stock_only_and_escapes_search():
@@ -80,7 +85,7 @@ def test_customer_item_exposes_only_customer_safe_fields(monkeypatch):
         "net_weight_grams": 3.21,
         "gross_weight_grams": 3.3,
         "size": "14",
-        "image_urls": ["https://signed.example/ring.jpg?ttl=3600"],
+        "image_urls": ["https://signed.example/ring.jpg?ttl=900"],
     }
     assert "supplier_name" not in result
     assert "making_charges" not in result
@@ -108,7 +113,7 @@ def test_public_gallery_api_is_auth_middleware_allowlisted():
     assert not _is_public_path("/api/stock-gallery/shares")
 
 
-def test_create_share_stores_only_token_hash(monkeypatch):
+def test_create_share_stores_hash_and_encrypted_reusable_token(monkeypatch):
     inserted = {}
 
     class FakeCursor:
@@ -142,4 +147,112 @@ def test_create_share_stores_only_token_hash(monkeypatch):
     token = result["share_path"].rsplit("/", 1)[-1]
     assert inserted["token_hash"] == hashlib.sha256(token.encode("utf-8")).hexdigest()
     assert "token" not in inserted
+    assert inserted["token_ciphertext"] != token
+    assert stock_gallery._decrypt_token(inserted["token_ciphertext"]) == token
     assert inserted["tag_numbers"] == [14176, 14175]
+
+
+def test_rate_mapping_handles_numeric_purity_and_rejects_non_gold():
+    rates = {
+        "rate_24k": 8000, "rate_22k": 7360, "rate_20k": 7120,
+        "rate_18k": 6000, "rate_14k": 4680,
+    }
+
+    assert rate_for_purity(rates, "92.0") == 7360
+    assert rate_for_purity(rates, "75.50") == 6000
+    assert rate_for_purity(rates, "585") == 4680
+    assert rate_for_purity(rates, "24K Coin") == 8000
+    assert rate_for_purity(rates, "Silver") is None
+
+
+def test_gallery_estimate_matches_pos_making_and_gst_rules():
+    item = {
+        "tag_number": 14176,
+        "purity": "22K",
+        "net_weight_grams": 5.25,
+        "making_charge_type": "/g",
+        "making_charge_rate": 1000,
+        "addons": [{"amount": 500}],
+    }
+    estimate = calculate_stock_estimate(
+        item,
+        {"rate_22k": 7000},
+        None,
+        round_to=100,
+        include_breakdown=True,
+    )
+
+    assert estimate["exact_total"] == 44032.5
+    assert estimate["estimated_total"] == 44000
+    assert estimate["breakdown"] == {
+        "gold_value": 36750.0,
+        "making": 5500.0,
+        "addons": 500.0,
+        "gst": 1282.5,
+    }
+
+
+def test_selected_tag_rule_beats_category_and_purity_rules():
+    snapshot = {
+        "default_rule": {"charge_type": "/g", "rate": 500},
+        "rules": [
+            {"category": "RING", "charge_type": "/g", "rate": 700},
+            {"category": "RING", "purity": "22K", "charge_type": "/g", "rate": 900},
+            {"tag_numbers": [14176], "charge_type": "Fixed", "rate": 0},
+        ],
+    }
+
+    assert choose_making_rule({"tag_number": 14176, "category": "Ring", "purity": "22k"}, snapshot)["rate"] == 0
+    assert choose_making_rule({"tag_number": 14175, "category": "Ring", "purity": "22k"}, snapshot)["rate"] == 900
+
+
+def test_share_models_keep_recipient_details_internal_and_allow_zero_making_offer():
+    request = stock_gallery.CreateGalleryShareRequest(
+        tag_numbers=[14176],
+        recipient_name="Customer A",
+        recipient_phone="9876543210",
+        recipient_notes="Wedding shortlist",
+        price_mode="live",
+    )
+    rule = stock_gallery.PricingRuleInput(tag_numbers=[14176], charge_type="Fixed", rate=0)
+
+    assert request.recipient_name == "Customer A"
+    assert rule.rate == 0
+
+
+def test_public_estimate_omits_exact_total_and_internal_making_source(monkeypatch):
+    monkeypatch.setattr(
+        stock_gallery,
+        "generate_presigned_url",
+        lambda key, _expires: f"https://signed.example/{key}",
+    )
+    result = stock_gallery._customer_item(
+        {
+            "tag_number": 14176,
+            "item_name": "Ring",
+            "category": "RING",
+            "purity": "22K",
+            "net_weight_grams": 5.25,
+            "image_urls": ["/api/images/ring.jpg"],
+            "making_charge_type": "/g",
+            "making_charge_rate": 1000,
+        },
+        {"rate_22k": 7000},
+        {"price_mode": "live", "round_to": 100, "show_breakdown": False},
+    )
+
+    assert result["estimate"] == {
+        "estimated_total": 43500.0,
+        "includes_gst": True,
+        "rounded_to": 100,
+    }
+    assert "exact_total" not in result["estimate"]
+    assert "making_source" not in result["estimate"]
+
+
+def test_pricing_profile_overrides_require_a_selector():
+    with pytest.raises(ValidationError):
+        stock_gallery.PricingProfileRequest(
+            name="Invalid",
+            rules=[stock_gallery.PricingRuleInput(charge_type="Fixed", rate=0)],
+        )

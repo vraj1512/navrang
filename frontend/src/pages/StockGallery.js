@@ -85,7 +85,7 @@ function ShareDialog({ share, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 flex items-end justify-center bg-black/55 p-3 sm:items-center" style={{ zIndex: 100 }} onClick={onClose}>
       <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -135,8 +135,8 @@ function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
     [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
   }));
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 sm:items-center" onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 flex items-end justify-center bg-black/55 p-3 sm:items-center" style={{ zIndex: 100 }} onClick={onClose}>
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div><h2 className="text-lg font-semibold text-[#1F1612]">Share customer gallery</h2><p className="mt-1 text-sm text-[#6E5A4E]">{count} items will be included.</p></div>
           <button type="button" onClick={onClose} className="rounded-md p-2 text-[#7A685C] hover:bg-[#F7F4EF]" aria-label="Close"><X size={18} /></button>
