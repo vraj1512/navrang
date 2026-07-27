@@ -654,8 +654,7 @@ async def create_database_indexes():
             }
         )
 
-        # Counters collection (invoice number generation)
-        await safe_create_index(db.counters, "_id", unique=True, name="idx_counters_id")
+        # Counters use MongoDB's built-in unique _id index for atomic sequence keys.
 
         # Customer debit payments collection
         await safe_create_index(db.customer_debit_payments, "id", unique=True, name="idx_debit_payments_id")
