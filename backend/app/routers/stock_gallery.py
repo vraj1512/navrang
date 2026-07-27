@@ -369,12 +369,22 @@ def _share_url(share: dict) -> Optional[str]:
     return f"{Config.DELIVERY_BASE_URL.rstrip('/')}/stock-gallery/s/{token}"
 
 
+def _as_utc_datetime(value: Optional[datetime]) -> Optional[datetime]:
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _share_state(share: dict, now: datetime) -> str:
     if share.get("revoked_at"):
         return "revoked"
-    if share.get("expires_at") and share["expires_at"] <= now:
+    expires_at = _as_utc_datetime(share.get("expires_at"))
+    current_time = _as_utc_datetime(now) or datetime.now(timezone.utc)
+    if expires_at and expires_at <= current_time:
         return "expired"
-    if share.get("expires_at") and share["expires_at"] <= now + timedelta(days=1):
+    if expires_at and expires_at <= current_time + timedelta(days=1):
         return "expiring"
     return "active"
 
