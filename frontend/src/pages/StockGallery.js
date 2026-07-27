@@ -91,7 +91,7 @@ function ShareDialog({ share, onClose }) {
           <div>
             <p className="text-lg font-semibold text-[#1F1612]">Customer gallery ready</p>
             <p className="mt-1 text-sm text-[#6E5A4E]">
-              {share.item_count} available items. Link expires {new Date(share.expires_at).toLocaleDateString('en-IN')}.
+              {share.item_count} available items{share.recipient_name ? ` for ${share.recipient_name}` : ''}. Link expires {new Date(share.expires_at).toLocaleDateString('en-IN')}.
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-md p-2 text-[#7A685C] hover:bg-[#F7F4EF]" aria-label="Close share dialog">
@@ -125,7 +125,8 @@ function ShareDialog({ share, onClose }) {
 
 function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
   const [form, setForm] = useState({
-    title: 'Navrang Jewellers Collection', customerLabel: '', pin: '', expires: '3',
+    title: 'Navrang Jewellers Collection', recipientName: '', recipientPhone: '', recipientNotes: '',
+    personalize: false, pin: '', expires: '3',
     priceMode: 'live', profileId: profiles.find((p) => p.is_default)?.id || '',
     watermark: false, showRate: true, showBreakdown: false, roundTo: '100',
   });
@@ -142,7 +143,9 @@ function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Gallery title</span><input value={form.title} onChange={set('title')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Customer name (optional)</span><input value={form.customerLabel} onChange={set('customerLabel')} placeholder="For internal label / watermark" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
+          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Recipient name (optional)</span><input value={form.recipientName} onChange={set('recipientName')} placeholder="Who this link was sent to" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
+          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Mobile / WhatsApp</span><input value={form.recipientPhone} onChange={set('recipientPhone')} inputMode="tel" placeholder="Internal tracking only" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
+          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Reference / notes</span><input value={form.recipientNotes} onChange={set('recipientNotes')} placeholder="Example: wedding rings, visited Sunday" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
           <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Expiry</span><select value={form.expires} onChange={set('expires')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
           <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Optional PIN</span><input value={form.pin} onChange={(event) => setForm((current) => ({ ...current, pin: event.target.value.replace(/\D/g, '').slice(0, 6) }))} inputMode="numeric" placeholder="4–6 digits" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 font-mono text-sm outline-none focus:border-[#B58A3A]" /></label>
           <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Price mode</span><select value={form.priceMode} onChange={set('priceMode')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="live">Live estimate</option><option value="locked">Lock today’s estimate</option><option value="hidden">Hide prices</option></select></label>
@@ -152,7 +155,8 @@ function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
           </>}
         </div>
         <div className="mt-4 space-y-2 rounded-lg border border-[#E7D9BE] bg-[#FBF9F5] p-3 text-sm text-[#5C4A3F]">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.watermark} onChange={set('watermark')} disabled={!form.customerLabel.trim()} /> Watermark photos with customer name</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.personalize} onChange={set('personalize')} disabled={!form.recipientName.trim()} /> Show “Prepared for {form.recipientName.trim() || 'customer'}”</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.watermark} onChange={set('watermark')} disabled={!form.recipientName.trim()} /> Watermark photos with recipient name</label>
           {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showRate} onChange={set('showRate')} /> Show current gold rate</label>}
           {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showBreakdown} onChange={set('showBreakdown')} /> Show price breakdown</label>}
         </div>
@@ -267,7 +271,10 @@ export default function StockGallery() {
       const tagNumbers = Array.from(selected);
       const base = {
         title: settings.title || null,
-        customer_label: settings.customerLabel || null,
+        recipient_name: settings.recipientName || null,
+        recipient_phone: settings.recipientPhone || null,
+        recipient_notes: settings.recipientNotes || null,
+        customer_label: settings.personalize || settings.watermark ? settings.recipientName || null : null,
         pin: settings.pin || null,
         watermark_customer: !!settings.watermark,
         price_mode: settings.priceMode,
@@ -291,7 +298,7 @@ export default function StockGallery() {
             },
           };
       const response = await post('/stock-gallery/shares', payload);
-      setShare(response.data || response);
+      setShare({ ...(response.data || response), recipient_name: settings.recipientName || null });
       setShareSetup(false);
     } catch (error) {
       toast.error(error?.response?.data?.detail || 'Could not create customer gallery');
@@ -344,6 +351,9 @@ export default function StockGallery() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button type="button" onClick={() => navigate('/stock/gallery/shares')} className="hidden h-10 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm font-semibold text-[#5C4A3F] hover:bg-[#FBF9F5] sm:flex">
+              <SlidersHorizontal size={17} /> Manage
+            </button>
             <button type="button" onClick={load} className="rounded-lg border border-[#D9CEBE] bg-white p-2.5 text-[#5C4A3F] hover:bg-[#FBF9F5]" title="Refresh gallery">
               <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
             </button>
