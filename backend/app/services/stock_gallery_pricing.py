@@ -36,17 +36,22 @@ def rate_for_purity(rate_doc: Optional[dict], purity: str) -> Optional[Decimal]:
 
 def choose_making_rule(item: dict, pricing_snapshot: Optional[dict]) -> dict:
     snapshot = pricing_snapshot or {}
+    tag_number = item.get("tag_number")
     category = str(item.get("category") or "").strip().upper()
     purity = str(item.get("purity") or "").strip().upper()
     matches = []
     for rule in snapshot.get("rules") or []:
+        rule_tags = set(rule.get("tag_numbers") or [])
         rule_category = str(rule.get("category") or "").strip().upper()
         rule_purity = str(rule.get("purity") or "").strip().upper()
+        if rule_tags and tag_number not in rule_tags:
+            continue
         if rule_category and rule_category != category:
             continue
         if rule_purity and rule_purity != purity:
             continue
-        matches.append((int(bool(rule_category)) + int(bool(rule_purity)), rule))
+        specificity = (4 if rule_tags else 0) + int(bool(rule_category)) + int(bool(rule_purity))
+        matches.append((specificity, rule))
     if matches:
         return max(matches, key=lambda pair: pair[0])[1]
     return snapshot.get("default_rule") or {"charge_type": "item", "rate": 0}
