@@ -1,23 +1,28 @@
 """Stock photo gallery and customer-safe sharing endpoints."""
 
 from datetime import datetime, timedelta, timezone
+import base64
 import hashlib
+import hmac
 import logging
 import math
 import re
 import secrets
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, model_validator
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app import database
 from app.config import Config
-from app.dependencies import require_stock_view
+from app.dependencies import require_stock_edit, require_stock_view
 from app.services.r2_service import extract_r2_key_from_url, generate_presigned_url
+from app.services.stock_gallery_pricing import calculate_stock_estimate, snapshot_profile
 from app.utils.audit import create_audit_log
+from app.utils.datetime_utils import get_ist_now
 from app.utils.security import sanitize_mongodb_input
 
 
@@ -25,8 +30,53 @@ router = APIRouter(prefix="/stock-gallery", tags=["Stock Gallery"])
 limiter = Limiter(key_func=get_remote_address)
 
 MAX_SHARE_ITEMS = 200
-PUBLIC_IMAGE_TTL_SECONDS = 3600
+PUBLIC_IMAGE_TTL_SECONDS = 900
+SHARE_HISTORY_DAYS = 90
 SHARE_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{24,80}$")
+PIN_PATTERN = re.compile(r"^\d{4,6}$")
+PRICE_MODES = {"hidden", "live", "locked"}
+RULE_TYPES = {"item", "Fixed", "/g", "%"}
+
+
+def _fernet() -> Fernet:
+    key = base64.urlsafe_b64encode(hashlib.sha256(Config.JWT_SECRET_KEY.encode("utf-8")).digest())
+    return Fernet(key)
+
+
+def _encrypt_token(token: str) -> str:
+    return _fernet().encrypt(token.encode("utf-8")).decode("ascii")
+
+
+def _decrypt_token(ciphertext: Optional[str]) -> Optional[str]:
+    if not ciphertext:
+        return None
+    try:
+        return _fernet().decrypt(ciphertext.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, TypeError):
+        return None
+
+
+def _hash_pin(pin: str, salt: Optional[bytes] = None) -> tuple[str, str]:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, 120_000)
+    return base64.b64encode(salt).decode("ascii"), base64.b64encode(digest).decode("ascii")
+
+
+def _verify_pin(pin: str, salt_b64: str, digest_b64: str) -> bool:
+    try:
+        salt = base64.b64decode(salt_b64)
+        expected = base64.b64decode(digest_b64)
+    except Exception:
+        return False
+    actual = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, 120_000)
+    return hmac.compare_digest(actual, expected)
+
+
+def _privacy_headers(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store, private, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    response.headers["Referrer-Policy"] = "no-referrer"
 
 
 class GalleryShareFilters(BaseModel):
@@ -45,10 +95,41 @@ class GalleryShareFilters(BaseModel):
         return self
 
 
+class PricingRuleInput(BaseModel):
+    category: Optional[str] = Field(None, max_length=100)
+    purity: Optional[str] = Field(None, max_length=30)
+    charge_type: Literal["item", "Fixed", "/g", "%"] = "item"
+    rate: float = Field(0, ge=0, le=10_000_000)
+
+    @model_validator(mode="after")
+    def validate_rule(self):
+        if self.charge_type != "item" and self.rate <= 0:
+            raise ValueError("Making rate must be greater than zero")
+        if self.charge_type == "%" and self.rate > 100:
+            raise ValueError("Percentage making rate cannot exceed 100")
+        return self
+
+
+class PricingProfileRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    effective_date: Optional[str] = None
+    default_rule: PricingRuleInput = Field(default_factory=PricingRuleInput)
+    rules: list[PricingRuleInput] = Field(default_factory=list, max_length=100)
+    is_default: bool = False
+
+
 class CreateGalleryShareRequest(BaseModel):
     tag_numbers: list[int] = Field(default_factory=list, max_length=MAX_SHARE_ITEMS)
     filters: Optional[GalleryShareFilters] = None
     title: Optional[str] = Field(None, max_length=80)
+    customer_label: Optional[str] = Field(None, max_length=80)
+    pin: Optional[str] = Field(None, min_length=4, max_length=6)
+    watermark_customer: bool = False
+    price_mode: Literal["hidden", "live", "locked"] = "hidden"
+    pricing_profile_id: Optional[str] = Field(None, max_length=80)
+    show_rate: bool = True
+    show_breakdown: bool = False
+    round_to: Literal[1, 10, 100, 500, 1000] = 100
     expires_in_days: int = Field(7, ge=1, le=30)
 
     @model_validator(mode="after")
@@ -56,7 +137,29 @@ class CreateGalleryShareRequest(BaseModel):
         if not self.tag_numbers and self.filters is None:
             raise ValueError("Select stock items or provide gallery filters")
         self.tag_numbers = list(dict.fromkeys(self.tag_numbers))
+        if self.pin and not PIN_PATTERN.fullmatch(self.pin):
+            raise ValueError("PIN must contain 4 to 6 digits")
+        if self.watermark_customer and not (self.customer_label or "").strip():
+            raise ValueError("Customer name is required for watermarking")
         return self
+
+
+class UpdateGalleryShareRequest(BaseModel):
+    title: Optional[str] = Field(None, max_length=80)
+    customer_label: Optional[str] = Field(None, max_length=80)
+    tag_numbers: Optional[list[int]] = Field(None, max_length=MAX_SHARE_ITEMS)
+    expires_in_days: Optional[int] = Field(None, ge=1, le=30)
+    revoke: Optional[bool] = None
+    reactivate: bool = False
+    price_mode: Optional[Literal["hidden", "live", "locked"]] = None
+    pricing_profile_id: Optional[str] = Field(None, max_length=80)
+    show_rate: Optional[bool] = None
+    show_breakdown: Optional[bool] = None
+    round_to: Optional[Literal[1, 10, 100, 500, 1000]] = None
+
+
+class UnlockGalleryRequest(BaseModel):
+    pin: str = Field(..., min_length=4, max_length=6)
 
 
 def _live_photo_query() -> dict:
@@ -153,7 +256,7 @@ def _internal_item(item: dict) -> dict:
     }
 
 
-def _customer_item(item: dict) -> dict:
+def _customer_item(item: dict, rate_doc: Optional[dict] = None, share: Optional[dict] = None) -> dict:
     signed_images = []
     for raw_url in item.get("image_urls") or []:
         key = _image_key(raw_url)
@@ -163,7 +266,7 @@ def _customer_item(item: dict) -> dict:
             except Exception as exc:
                 logging.warning("Skipping unavailable stock gallery image %s: %s", key, exc)
 
-    return {
+    result = {
         "tag_number": item.get("tag_number"),
         "item_name": (item.get("item_name") or "Jewellery").strip(),
         "category": (item.get("category") or "Other").strip(),
@@ -172,6 +275,120 @@ def _customer_item(item: dict) -> dict:
         "gross_weight_grams": item.get("gross_weight_grams"),
         "size": item.get("size"),
         "image_urls": signed_images,
+    }
+    share = share or {}
+    if share.get("price_mode") in {"live", "locked"}:
+        result["estimate"] = calculate_stock_estimate(
+            item,
+            rate_doc,
+            share.get("pricing_snapshot"),
+            round_to=int(share.get("round_to") or 100),
+            include_breakdown=bool(share.get("show_breakdown")),
+        )
+    return result
+
+
+async def _get_today_rate() -> Optional[dict]:
+    today = get_ist_now().date().isoformat()
+    return await database.db.gold_rates.find_one({"rate_date": today, "deleted_at": None}, {"_id": 0})
+
+
+async def _load_pricing_profile(profile_id: Optional[str]) -> Optional[dict]:
+    if profile_id:
+        profile = await database.db.gallery_pricing_profiles.find_one({
+            "id": profile_id,
+            "deleted_at": None,
+        }, {"_id": 0})
+        if not profile:
+            raise HTTPException(status_code=422, detail="Selected making rate card was not found")
+        return profile
+    return await database.db.gallery_pricing_profiles.find_one({
+        "is_default": True,
+        "deleted_at": None,
+    }, {"_id": 0})
+
+
+async def _validate_share_tags(tag_numbers: list[int]) -> list[int]:
+    unique_tags = list(dict.fromkeys(tag_numbers))[:MAX_SHARE_ITEMS]
+    if not unique_tags:
+        return []
+    rows = await database.db.stock_items.find(
+        {**_live_photo_query(), "tag_number": {"$in": unique_tags}},
+        {"tag_number": 1, "_id": 0},
+    ).to_list(MAX_SHARE_ITEMS)
+    available = {row["tag_number"] for row in rows}
+    return [tag for tag in unique_tags if tag in available]
+
+
+def _share_url(share: dict) -> Optional[str]:
+    token = _decrypt_token(share.get("token_ciphertext"))
+    if not token:
+        return None
+    return f"{Config.DELIVERY_BASE_URL.rstrip('/')}/stock-gallery/s/{token}"
+
+
+def _share_state(share: dict, now: datetime) -> str:
+    if share.get("revoked_at"):
+        return "revoked"
+    if share.get("expires_at") and share["expires_at"] <= now:
+        return "expired"
+    if share.get("expires_at") and share["expires_at"] <= now + timedelta(days=1):
+        return "expiring"
+    return "active"
+
+
+async def _record_share_view(share: dict) -> None:
+    await database.db.stock_gallery_shares.update_one(
+        {"id": share["id"]},
+        {"$inc": {"view_count": 1}, "$set": {"last_viewed_at": datetime.now(timezone.utc)}},
+    )
+
+
+async def _build_public_payload(share: dict) -> dict:
+    tag_numbers = share.get("tag_numbers") or []
+    rows = await database.db.stock_items.find(
+        {**_live_photo_query(), "tag_number": {"$in": tag_numbers}},
+        {"_id": 0},
+    ).to_list(MAX_SHARE_ITEMS)
+    by_tag = {row["tag_number"]: row for row in rows}
+
+    rate_doc = None
+    if share.get("price_mode") == "locked":
+        rate_doc = share.get("gold_rate_snapshot")
+    elif share.get("price_mode") == "live":
+        rate_doc = await _get_today_rate()
+    items = [_customer_item(by_tag[tag], rate_doc, share) for tag in tag_numbers if tag in by_tag]
+    priced_items = sum(1 for item in items if item.get("estimate"))
+    pricing = {
+        "mode": share.get("price_mode") or "hidden",
+        "available": bool(rate_doc and priced_items),
+        "rate_date": rate_doc.get("rate_date") if rate_doc else None,
+        "last_updated": (rate_doc.get("updated_at") or rate_doc.get("source_updated_at") or rate_doc.get("created_at")) if rate_doc else None,
+        "source": rate_doc.get("source") if rate_doc else None,
+        "show_rate": bool(share.get("show_rate", True)),
+        "show_breakdown": bool(share.get("show_breakdown")),
+        "profile_name": (share.get("pricing_snapshot") or {}).get("name"),
+        "rates": {},
+        "disclaimer": "Indicative estimate based on the displayed gold rate. Final price is confirmed at billing.",
+    }
+    if rate_doc and share.get("show_rate", True):
+        used_purities = sorted({str(item.get("purity") or "") for item in rows})
+        from app.services.stock_gallery_pricing import rate_for_purity
+        for purity in used_purities:
+            value = rate_for_purity(rate_doc, purity)
+            if value is not None:
+                pricing["rates"][purity] = float(value)
+
+    return {
+        "title": share.get("title") or "Navrang Jewellers Collection",
+        "customer_label": share.get("customer_label"),
+        "watermark_customer": bool(share.get("watermark_customer")),
+        "items": items,
+        "item_count": len(items),
+        "original_item_count": len(tag_numbers),
+        "expires_at": share["expires_at"].isoformat(),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "pricing": pricing,
     }
 
 
@@ -245,39 +462,33 @@ async def list_stock_gallery(
     }
 
 
-@router.post("/shares")
-async def create_gallery_share(
-    payload: CreateGalleryShareRequest,
-    request: Request,
-    current_user: dict = Depends(require_stock_view),
-):
+async def _resolve_payload_tags(payload: CreateGalleryShareRequest) -> list[int]:
     if payload.tag_numbers:
-        query = {**_live_photo_query(), "tag_number": {"$in": payload.tag_numbers}}
-        available = await database.db.stock_items.find(query, {"tag_number": 1, "_id": 0}).to_list(MAX_SHARE_ITEMS)
-        available_tags = {row["tag_number"] for row in available}
-        tag_numbers = [tag for tag in payload.tag_numbers if tag in available_tags]
-    else:
-        filters = payload.filters or GalleryShareFilters()
-        query = _build_gallery_query(
-            category=filters.category,
-            purity=filters.purity,
-            min_weight=filters.min_weight,
-            max_weight=filters.max_weight,
-            search=filters.search,
+        return await _validate_share_tags(payload.tag_numbers)
+    filters = payload.filters or GalleryShareFilters()
+    query = _build_gallery_query(
+        category=filters.category,
+        purity=filters.purity,
+        min_weight=filters.min_weight,
+        max_weight=filters.max_weight,
+        search=filters.search,
+    )
+    total = await database.db.stock_items.count_documents(query)
+    if total > MAX_SHARE_ITEMS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This view has {total} items. Narrow the filters or select up to {MAX_SHARE_ITEMS} items.",
         )
-        total = await database.db.stock_items.count_documents(query)
-        if total > MAX_SHARE_ITEMS:
-            raise HTTPException(
-                status_code=422,
-                detail=f"This view has {total} items. Narrow the filters or select up to {MAX_SHARE_ITEMS} items.",
-            )
-        rows = await (
-            database.db.stock_items.find(query, {"tag_number": 1, "_id": 0})
-            .sort(_sort_spec(filters.sort))
-            .to_list(MAX_SHARE_ITEMS)
-        )
-        tag_numbers = [row["tag_number"] for row in rows]
+    rows = await (
+        database.db.stock_items.find(query, {"tag_number": 1, "_id": 0})
+        .sort(_sort_spec(filters.sort))
+        .to_list(MAX_SHARE_ITEMS)
+    )
+    return [row["tag_number"] for row in rows]
 
+
+async def _create_share_document(payload: CreateGalleryShareRequest, current_user: dict) -> tuple[dict, str]:
+    tag_numbers = await _resolve_payload_tags(payload)
     if not tag_numbers:
         raise HTTPException(status_code=422, detail="No available stock with photos matched this share")
 
@@ -285,26 +496,63 @@ async def create_gallery_share(
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(days=payload.expires_in_days)
-    title = (payload.title or "Navrang Jewellers Collection").strip()
+    profile = await _load_pricing_profile(payload.pricing_profile_id) if payload.price_mode != "hidden" else None
+    rate_snapshot = await _get_today_rate() if payload.price_mode == "locked" else None
+    if payload.price_mode == "locked" and not rate_snapshot:
+        raise HTTPException(status_code=422, detail="Today's gold rate is required to lock gallery prices")
+    pin_salt = pin_hash = None
+    if payload.pin:
+        pin_salt, pin_hash = _hash_pin(payload.pin)
 
-    await database.db.stock_gallery_shares.insert_one({
+    document = {
         "id": secrets.token_hex(16),
         "token_hash": token_hash,
-        "title": title,
+        "token_ciphertext": _encrypt_token(token),
+        "title": (payload.title or "Navrang Jewellers Collection").strip(),
+        "customer_label": (payload.customer_label or "").strip() or None,
+        "pin_salt": pin_salt,
+        "pin_hash": pin_hash,
+        "watermark_customer": payload.watermark_customer,
         "tag_numbers": tag_numbers,
+        "price_mode": payload.price_mode,
+        "pricing_profile_id": profile.get("id") if profile else None,
+        "pricing_snapshot": snapshot_profile(profile),
+        "gold_rate_snapshot": rate_snapshot,
+        "show_rate": payload.show_rate,
+        "show_breakdown": payload.show_breakdown,
+        "round_to": payload.round_to,
         "created_by_id": str(current_user.get("id") or ""),
         "created_by": current_user.get("username"),
         "created_at": now,
         "expires_at": expires_at,
+        "purge_at": expires_at + timedelta(days=SHARE_HISTORY_DAYS),
         "revoked_at": None,
-    })
+        "view_count": 0,
+        "last_viewed_at": None,
+    }
+    await database.db.stock_gallery_shares.insert_one(document)
+    return document, token
+
+
+@router.post("/shares")
+async def create_gallery_share(
+    payload: CreateGalleryShareRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_view),
+):
+    document, token = await _create_share_document(payload, current_user)
 
     await create_audit_log(
         action="create",
         resource_type="stock_gallery_share",
-        resource_id=token_hash[:16],
+        resource_id=document["id"],
         user=current_user,
-        details={"item_count": len(tag_numbers), "expires_at": expires_at.isoformat()},
+        details={
+            "item_count": len(document["tag_numbers"]),
+            "expires_at": document["expires_at"].isoformat(),
+            "price_mode": document["price_mode"],
+            "pin_protected": bool(document.get("pin_hash")),
+        },
         ip_address=request.client.host if request.client else None,
     )
 
@@ -313,17 +561,212 @@ async def create_gallery_share(
     return {
         "share_url": f"{base_url}{share_path}",
         "share_path": share_path,
-        "item_count": len(tag_numbers),
-        "expires_at": expires_at.isoformat(),
+        "share_id": document["id"],
+        "item_count": len(document["tag_numbers"]),
+        "expires_at": document["expires_at"].isoformat(),
     }
 
 
-@router.get("/public/{token}")
-@limiter.limit("60/minute")
-async def get_public_gallery(request: Request, token: str):
+@router.get("/shares")
+async def list_gallery_shares(
+    state: Optional[Literal["active", "expiring", "expired", "revoked"]] = Query(None),
+    _: dict = Depends(require_stock_view),
+):
+    shares = await database.db.stock_gallery_shares.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200)
+    all_tags = {tag for share in shares for tag in share.get("tag_numbers") or []}
+    live_rows = await database.db.stock_items.find(
+        {**_live_photo_query(), "tag_number": {"$in": list(all_tags)}},
+        {"tag_number": 1, "_id": 0},
+    ).to_list(MAX_SHARE_ITEMS * 5)
+    live_tags = {row["tag_number"] for row in live_rows}
+    now = datetime.now(timezone.utc)
+    result = []
+    for share in shares:
+        current_state = _share_state(share, now)
+        if state and state != current_state:
+            continue
+        tags = share.get("tag_numbers") or []
+        result.append({
+            "id": share.get("id"),
+            "title": share.get("title"),
+            "customer_label": share.get("customer_label"),
+            "state": current_state,
+            "share_url": _share_url(share),
+            "item_count": len(tags),
+            "available_count": sum(1 for tag in tags if tag in live_tags),
+            "created_by": share.get("created_by"),
+            "created_at": share.get("created_at").isoformat() if share.get("created_at") else None,
+            "expires_at": share.get("expires_at").isoformat() if share.get("expires_at") else None,
+            "revoked_at": share.get("revoked_at").isoformat() if share.get("revoked_at") else None,
+            "view_count": share.get("view_count", 0),
+            "last_viewed_at": share.get("last_viewed_at").isoformat() if share.get("last_viewed_at") else None,
+            "pin_protected": bool(share.get("pin_hash")),
+            "price_mode": share.get("price_mode", "hidden"),
+            "pricing_profile_name": (share.get("pricing_snapshot") or {}).get("name"),
+        })
+    return {"shares": result, "total": len(result)}
+
+
+@router.patch("/shares/{share_id}")
+async def update_gallery_share(
+    share_id: str,
+    payload: UpdateGalleryShareRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_view),
+):
+    share = await database.db.stock_gallery_shares.find_one({"id": share_id})
+    if not share:
+        raise HTTPException(status_code=404, detail="Shared gallery not found")
+    now = datetime.now(timezone.utc)
+    updates = {}
+    if payload.title is not None:
+        updates["title"] = payload.title.strip() or "Navrang Jewellers Collection"
+    if payload.customer_label is not None:
+        updates["customer_label"] = payload.customer_label.strip() or None
+    if payload.tag_numbers is not None:
+        tags = await _validate_share_tags(payload.tag_numbers)
+        if not tags:
+            raise HTTPException(status_code=422, detail="No available stock matched the new selection")
+        updates["tag_numbers"] = tags
+    if payload.expires_in_days is not None:
+        expires_at = now + timedelta(days=payload.expires_in_days)
+        updates.update({"expires_at": expires_at, "purge_at": expires_at + timedelta(days=SHARE_HISTORY_DAYS)})
+    if payload.revoke is True:
+        updates["revoked_at"] = now
+    elif payload.reactivate:
+        if not share.get("token_ciphertext"):
+            raise HTTPException(status_code=409, detail="This legacy link cannot be reactivated; duplicate it instead")
+        updates["revoked_at"] = None
+        if payload.expires_in_days is None:
+            expires_at = now + timedelta(days=7)
+            updates.update({"expires_at": expires_at, "purge_at": expires_at + timedelta(days=SHARE_HISTORY_DAYS)})
+    if payload.price_mode is not None or payload.pricing_profile_id is not None:
+        mode = payload.price_mode or share.get("price_mode") or "hidden"
+        profile = await _load_pricing_profile(payload.pricing_profile_id) if mode != "hidden" else None
+        updates.update({
+            "price_mode": mode,
+            "pricing_profile_id": profile.get("id") if profile else None,
+            "pricing_snapshot": snapshot_profile(profile),
+            "gold_rate_snapshot": await _get_today_rate() if mode == "locked" else None,
+        })
+        if mode == "locked" and not updates["gold_rate_snapshot"]:
+            raise HTTPException(status_code=422, detail="Today's gold rate is required to lock gallery prices")
+    for field in ("show_rate", "show_breakdown", "round_to"):
+        value = getattr(payload, field)
+        if value is not None:
+            updates[field] = value
+    updates["updated_at"] = now
+    await database.db.stock_gallery_shares.update_one({"id": share_id}, {"$set": updates})
+    await create_audit_log(
+        action="update", resource_type="stock_gallery_share", resource_id=share_id,
+        user=current_user, details={"fields": sorted(updates)},
+        ip_address=request.client.host if request.client else None,
+    )
+    return {"updated": True, "id": share_id}
+
+
+@router.post("/shares/{share_id}/duplicate")
+async def duplicate_gallery_share(
+    share_id: str,
+    current_user: dict = Depends(require_stock_view),
+):
+    share = await database.db.stock_gallery_shares.find_one({"id": share_id})
+    if not share:
+        raise HTTPException(status_code=404, detail="Shared gallery not found")
+    profile_id = share.get("pricing_profile_id")
+    payload = CreateGalleryShareRequest(
+        tag_numbers=share.get("tag_numbers") or [],
+        title=share.get("title"),
+        customer_label=share.get("customer_label"),
+        watermark_customer=bool(share.get("watermark_customer")),
+        price_mode=share.get("price_mode") or "hidden",
+        pricing_profile_id=profile_id,
+        show_rate=bool(share.get("show_rate", True)),
+        show_breakdown=bool(share.get("show_breakdown")),
+        round_to=int(share.get("round_to") or 100),
+        expires_in_days=7,
+    )
+    document, token = await _create_share_document(payload, current_user)
+    return {
+        "share_id": document["id"],
+        "share_url": f"{Config.DELIVERY_BASE_URL.rstrip('/')}/stock-gallery/s/{token}",
+        "item_count": len(document["tag_numbers"]),
+        "expires_at": document["expires_at"].isoformat(),
+    }
+
+
+@router.get("/pricing-profiles")
+async def list_pricing_profiles(_: dict = Depends(require_stock_view)):
+    rows = await database.db.gallery_pricing_profiles.find({"deleted_at": None}, {"_id": 0}).sort(
+        [("is_default", -1), ("effective_date", -1), ("created_at", -1)]
+    ).to_list(100)
+    return {"profiles": rows}
+
+
+@router.post("/pricing-profiles")
+async def create_pricing_profile(
+    payload: PricingProfileRequest,
+    current_user: dict = Depends(require_stock_edit),
+):
+    now = datetime.now(timezone.utc)
+    profile_id = secrets.token_hex(12)
+    effective_date = payload.effective_date or get_ist_now().date().isoformat()
+    document = {
+        "id": profile_id,
+        "name": payload.name.strip(),
+        "effective_date": effective_date,
+        "default_rule": payload.default_rule.model_dump(),
+        "rules": [rule.model_dump() for rule in payload.rules],
+        "is_default": payload.is_default,
+        "created_by_id": str(current_user.get("id") or ""),
+        "created_by": current_user.get("username"),
+        "created_at": now,
+        "updated_at": now,
+        "deleted_at": None,
+    }
+    if payload.is_default:
+        await database.db.gallery_pricing_profiles.update_many({"deleted_at": None}, {"$set": {"is_default": False}})
+    await database.db.gallery_pricing_profiles.insert_one(document)
+    document.pop("_id", None)
+    return document
+
+
+@router.put("/pricing-profiles/{profile_id}")
+async def update_pricing_profile(
+    profile_id: str,
+    payload: PricingProfileRequest,
+    current_user: dict = Depends(require_stock_edit),
+):
+    if payload.is_default:
+        await database.db.gallery_pricing_profiles.update_many({"deleted_at": None}, {"$set": {"is_default": False}})
+    update = {
+        "name": payload.name.strip(),
+        "effective_date": payload.effective_date or get_ist_now().date().isoformat(),
+        "default_rule": payload.default_rule.model_dump(),
+        "rules": [rule.model_dump() for rule in payload.rules],
+        "is_default": payload.is_default,
+        "updated_at": datetime.now(timezone.utc),
+    }
+    result = await database.db.gallery_pricing_profiles.update_one({"id": profile_id, "deleted_at": None}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Making rate card not found")
+    return {"updated": True, "id": profile_id}
+
+
+@router.delete("/pricing-profiles/{profile_id}")
+async def delete_pricing_profile(profile_id: str, current_user: dict = Depends(require_stock_edit)):
+    result = await database.db.gallery_pricing_profiles.update_one(
+        {"id": profile_id, "deleted_at": None},
+        {"$set": {"deleted_at": datetime.now(timezone.utc), "is_default": False}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Making rate card not found")
+    return {"deleted": True}
+
+
+async def _load_public_share(token: str) -> dict:
     if not SHARE_TOKEN_PATTERN.fullmatch(token):
         raise HTTPException(status_code=404, detail="Gallery link not found")
-
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc)
     share = await database.db.stock_gallery_shares.find_one({
@@ -333,20 +776,39 @@ async def get_public_gallery(request: Request, token: str):
     })
     if not share:
         raise HTTPException(status_code=404, detail="This gallery link is invalid or has expired")
+    return share
 
-    tag_numbers = share.get("tag_numbers") or []
-    rows = await database.db.stock_items.find(
-        {**_live_photo_query(), "tag_number": {"$in": tag_numbers}},
-        {"_id": 0},
-    ).to_list(MAX_SHARE_ITEMS)
-    by_tag = {row["tag_number"]: row for row in rows}
-    items = [_customer_item(by_tag[tag]) for tag in tag_numbers if tag in by_tag]
 
-    return {
-        "title": share.get("title") or "Navrang Jewellers Collection",
-        "items": items,
-        "item_count": len(items),
-        "original_item_count": len(tag_numbers),
-        "expires_at": share["expires_at"].isoformat(),
-        "generated_at": now.isoformat(),
-    }
+@router.get("/public/{token}")
+@limiter.limit("60/minute")
+async def get_public_gallery(request: Request, response: Response, token: str):
+    _privacy_headers(response)
+    share = await _load_public_share(token)
+    if share.get("pin_hash"):
+        return {
+            "pin_required": True,
+            "title": share.get("title") or "Navrang Jewellers Collection",
+            "customer_label": share.get("customer_label"),
+            "expires_at": share["expires_at"].isoformat(),
+        }
+    await _record_share_view(share)
+    return await _build_public_payload(share)
+
+
+@router.post("/public/{token}/unlock")
+@limiter.limit("10/minute")
+async def unlock_public_gallery(
+    request: Request,
+    response: Response,
+    token: str,
+    payload: UnlockGalleryRequest,
+):
+    _privacy_headers(response)
+    share = await _load_public_share(token)
+    if not share.get("pin_hash"):
+        await _record_share_view(share)
+        return await _build_public_payload(share)
+    if not PIN_PATTERN.fullmatch(payload.pin) or not _verify_pin(payload.pin, share.get("pin_salt", ""), share.get("pin_hash", "")):
+        raise HTTPException(status_code=403, detail="Incorrect gallery PIN")
+    await _record_share_view(share)
+    return await _build_public_payload(share)

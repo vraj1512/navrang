@@ -62,6 +62,7 @@ const DataManagement = lazy(() => import("./pages/DataManagement"));
 const R2ImageManager = lazy(() => import("./pages/R2ImageManager"));
 const StockGallery = lazy(() => import("./pages/StockGallery"));
 const PublicStockGallery = lazy(() => import("./pages/PublicStockGallery"));
+const StockGalleryManager = lazy(() => import("./pages/StockGalleryManager"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 
 // 📦 Order Manager - WORLD-CLASS MULTI-MODAL ORDER SYSTEM
@@ -588,6 +589,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['inventory_read']}>
                             <StockGallery />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/gallery/shares"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_read']}>
+                            <StockGalleryManager />
                           </ProtectedRoute>
                         }
                       />
