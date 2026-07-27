@@ -8,7 +8,7 @@ Endpoints:
   POST /api/rag/index-doc    — index a single document (internal, admin)
 
 Rate limits:
-  /rag/ask      → 20/min (Claude API calls are expensive)
+  /rag/ask      → 20/min (model API calls are expensive)
   /rag/reindex  → 2/min  (full index is slow)
 
 Auth: admin-only for all endpoints (RAG reads raw financial data).
@@ -38,7 +38,7 @@ router = APIRouter(prefix="/rag", tags=["RAG Search"])
 class AskRequest(BaseModel):
     query: str = Field(..., min_length=3, max_length=500, description="Natural language question")
     firm_id: Optional[str] = Field("NJ", description="Firm scope: NJ or IE1")
-    fast: bool = Field(True, description="True = Haiku (fast, cheap); False = Sonnet (smarter)")
+    fast: bool = Field(True, description="True = Luna (fast); False = Terra (stronger)")
 
 
 class AskResponse(BaseModel):
@@ -80,7 +80,7 @@ async def ask_question(
         result = await rag_service.ask(
             query=body.query.strip(),
             firm_id=body.firm_id or "NJ",
-            use_haiku=body.fast,
+            use_fast_model=body.fast,
         )
         return result
     except Exception as e:

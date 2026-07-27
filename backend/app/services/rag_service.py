@@ -5,7 +5,7 @@ Architecture:
   Index  → BM25 tokenization (pure Python, zero new packages)
   Store  → MongoDB rag_embeddings (tokens list, no float vectors)
   Search → BM25 scoring in-memory (~900 docs, <5ms per query)
-  Answer → Anthropic Claude via tuftech.org proxy
+  Answer → OpenAI Responses API
 
 Why BM25 instead of neural embeddings:
   - Every ML embedding library (fastembed, sentence-transformers) conflicts with
@@ -18,8 +18,8 @@ SAFETY RULES — never relax:
   1. Read-only: this service NEVER mutates financial records.
   2. PII stripped: Aadhar/PAN masked to '****' before indexing.
   3. Firm-scoped: documents tagged by firm_id; NJ ≠ IE1 results.
-  4. Temperature 0.0: factual precision, zero hallucination.
-  5. Source grounding: Claude instructed to cite record IDs only.
+  4. Low/disabled reasoning for formatting-only calls; no unsupported inference.
+  5. Source grounding: the model is instructed to cite record IDs only.
 """
 
 import asyncio
@@ -63,7 +63,7 @@ _STOP_WORDS = {
 def _tokenize(text: str) -> list:
     """
     Unicode-aware tokenizer. Handles:
-      English/numbers:  \w+
+      English/numbers:  \\w+
       Hindi Devanagari: ऀ-ॿ
       Gujarati script:  ઀-૿
 
@@ -266,7 +266,7 @@ def _deterministic_gujarati_normalize(query: str) -> str:
 
 
 async def _model_normalize_query(query: str) -> str:
-    if not Config.ANTHROPIC_API_KEY or not _GUJARATI_RE.search(query):
+    if not Config.OPENAI_API_KEY or not _GUJARATI_RE.search(query):
         return query
     key = hashlib.sha256(query.encode('utf-8')).hexdigest()
     cached = _QUERY_NORMALIZE_CACHE.get(key)
@@ -274,24 +274,20 @@ async def _model_normalize_query(query: str) -> str:
     if cached and now - cached[0] < _QUERY_NORMALIZE_TTL:
         return cached[1]
     try:
-        resp = await asyncio.wait_for(
-            _get_ant().messages.create(
-                model="claude-haiku-4-5",
-                max_tokens=120,
-                temperature=0,
-                system=(
+        text = await asyncio.wait_for(
+            _openai_text(
+                model=Config.OPENAI_RAG_FAST_MODEL,
+                max_output_tokens=120,
+                reasoning_effort="none",
+                instructions=(
                     "Convert Gujarati-script jewellery ERP search queries into concise Hinglish/English "
                     "search keywords for retrieval. Preserve names, villages, dates, amounts, invoice/status words. "
                     "Output only one line of keywords, no explanation."
                 ),
-                messages=[{"role": "user", "content": query}],
+                prompt=query,
             ),
             timeout=8,
         )
-        text = " ".join(
-            getattr(block, "text", "") or ""
-            for block in (resp.content or [])
-        ).strip()
         if text:
             normalized = f"{_deterministic_gujarati_normalize(query)} {text}"
             _QUERY_NORMALIZE_CACHE[key] = (now, normalized)
@@ -356,6 +352,31 @@ def _build_idf(docs: list) -> dict:
 # Text builders — one per collection
 # ---------------------------------------------------------------------------
 
+_BANK_PAYMENT_METHODS = {"upi", "card", "bank transfer", "cheque"}
+
+
+def _invoice_payment_split(doc: dict) -> tuple[float, float, str]:
+    cash_received = 0.0
+    bank_received = 0.0
+    for payment in doc.get("payments") or []:
+        method = str(payment.get("method") or payment.get("mode") or "").strip().lower()
+        amount = float(payment.get("amount", 0) or 0)
+        if method in {"cash", "old gold exchange"}:
+            cash_received += amount
+        elif method in _BANK_PAYMENT_METHODS:
+            bank_received += amount
+
+    if cash_received and bank_received:
+        payment_class = "mixed_cash_bank"
+    elif cash_received:
+        payment_class = "cash_only"
+    elif bank_received:
+        payment_class = "bank_only"
+    else:
+        payment_class = "no_recorded_payment"
+    return round(cash_received, 2), round(bank_received, 2), payment_class
+
+
 def _build_invoice_text(doc: dict) -> str:
     items_text = ""
     for item in (doc.get("items") or doc.get("line_items") or []):
@@ -390,6 +411,7 @@ def _build_invoice_text(doc: dict) -> str:
         f"{p.get('method','')}: Rs{p.get('amount', 0)}"
         for p in (doc.get("payments") or [])
     )
+    cash_received, bank_received, payment_class = _invoice_payment_split(doc)
 
     _ctx = (
         f"[{doc.get('status') or 'Draft'} invoice "
@@ -418,6 +440,8 @@ def _build_invoice_text(doc: dict) -> str:
         f"grand_total:Rs{doc.get('grand_total') or 0} "
         f"advance_used:Rs{doc.get('advance_amount') or 0} "
         f"balance_due:Rs{doc.get('balance_due') or 0} "
+        f"cash_received:Rs{cash_received} bank_received:Rs{bank_received} "
+        f"payment_class:{payment_class} "
         f"payments: {payments_text}"
     )
 
@@ -519,19 +543,39 @@ _COLLECTION_CONFIG: dict = {
 }
 
 # ---------------------------------------------------------------------------
-# Anthropic client (lazy-init, custom base_url for tuftech.org proxy)
+# OpenAI client (lazy-init, optional OpenAI-compatible base URL)
 # ---------------------------------------------------------------------------
-_ant_client = None
+_openai_client = None
 
-def _get_ant():
-    global _ant_client
-    if _ant_client is None:
-        import anthropic
-        kwargs = {"api_key": Config.ANTHROPIC_API_KEY}
-        if Config.ANTHROPIC_BASE_URL:
-            kwargs["base_url"] = Config.ANTHROPIC_BASE_URL
-        _ant_client = anthropic.AsyncAnthropic(**kwargs)
-    return _ant_client
+def _get_openai():
+    global _openai_client
+    if _openai_client is None:
+        from openai import AsyncOpenAI
+        kwargs = {"api_key": Config.OPENAI_API_KEY}
+        if Config.OPENAI_BASE_URL:
+            kwargs["base_url"] = Config.OPENAI_BASE_URL
+        _openai_client = AsyncOpenAI(**kwargs)
+    return _openai_client
+
+
+async def _openai_text(
+    *,
+    model: str,
+    instructions: str,
+    prompt: str,
+    max_output_tokens: int,
+    reasoning_effort: str = "none",
+) -> str:
+    """Generate one text response through OpenAI's Responses API."""
+    response = await _get_openai().responses.create(
+        model=model,
+        instructions=instructions,
+        input=prompt,
+        max_output_tokens=max_output_tokens,
+        reasoning={"effort": reasoning_effort},
+        store=False,
+    )
+    return (response.output_text or "").strip()
 
 # ---------------------------------------------------------------------------
 # Index a single document — stores tokenized text in MongoDB
@@ -799,34 +843,26 @@ def _field_rerank(results: list, query: str) -> list:
 
 async def _hyde_bm25(query: str, firm_id: str, top_k: int) -> list:
     """
-    BM25-HyDE: ask Haiku to generate a hypothetical matching invoice record,
+    BM25-HyDE: ask the fast OpenAI model for a hypothetical matching invoice record,
     then run BM25 on that hypothetical text. Dramatically improves recall for
     unusual customer names (e.g. SHRINATHJIKIJAY) where raw query tokenization
     misses partial matches in the index.
     Only called when structured+BM25 returned <3 results and query has a name.
-    One extra Haiku call per query (~₹0.0003). Never raises.
+    One extra small-model call per query. Never raises.
     """
     try:
-        hypo_resp = await _get_ant().messages.create(
-            model="claude-haiku-4-5",
-            max_tokens=150,
-            temperature=0,
-            messages=[{
-                "role": "user",
-                "content": (
-                    f"Generate ONE line of invoice metadata for search. "
-                    f"Query: \"{query}\". "
-                    f"Format exactly: "
-                    f"Invoice [number] status:[status] dated [date] "
-                    f"customer_name:[name] customer_village:[village] "
-                    f"grand_total:Rs[amount]. "
-                    f"Output only that one line."
-                ),
-            }],
+        hypo_text = await _openai_text(
+            model=Config.OPENAI_RAG_FAST_MODEL,
+            max_output_tokens=150,
+            reasoning_effort="none",
+            instructions="Generate one hypothetical invoice metadata line for retrieval. Output only that line.",
+            prompt=(
+                f"Query: \"{query}\". Format exactly: "
+                f"Invoice [number] status:[status] dated [date] "
+                f"customer_name:[name] customer_village:[village] "
+                f"grand_total:Rs[amount]."
+            ),
         )
-        hypo_text = "".join(
-            getattr(b, "text", "") for b in (hypo_resp.content or [])
-        ).strip()
         if not hypo_text:
             return []
 
@@ -881,6 +917,15 @@ def _today_ist() -> str:
 def _shift(days: int) -> str:
     return (datetime.now(_IST) + timedelta(days=days)).strftime("%Y-%m-%d")
 
+
+def _invoice_sequence(invoice_number: str) -> Optional[int]:
+    """Extract the trailing numeric sequence from NJ/1/INV/0078-style values."""
+    if not invoice_number:
+        return None
+    match = re.search(r'(\d+)$', str(invoice_number).strip())
+    return int(match.group(1)) if match else None
+
+
 def _analyze_query(query: str) -> dict:
     """
     Parse a natural-language query into structured intent.
@@ -933,6 +978,19 @@ def _analyze_query(query: str) -> dict:
         intent["structured"] = True
     elif re.search(r'(last month|pichl[ae] mahin|gaya mahin|last 30|pichle mahin)', q):
         intent["date_from"], intent["date_to"] = _shift(-30), _shift(1)
+        intent["structured"] = True
+
+    # ── Invoice number range ────────────────────────────────────────────────
+    range_match = re.search(
+        r'\b(?:from\s+)?(?:inv(?:oice)?|bill)?\s*#?\s*(\d{1,7})\s*'
+        r'(?:to|through|till|se|-)\s*'
+        r'(?:inv(?:oice)?|bill)?\s*#?\s*(\d{1,7})\b',
+        q,
+    )
+    if range_match:
+        start, end = int(range_match.group(1)), int(range_match.group(2))
+        intent["invoice_from"], intent["invoice_to"] = sorted((start, end))
+        intent["multiple_invoices"] = True
         intent["structured"] = True
 
     # ── Invoice status ──────────────────────────────────────────────────────
@@ -1100,11 +1158,29 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
             {"city": {"$regex": village, "$options": "i"}},
             {"customer_city": {"$regex": village, "$options": "i"}},
         ]})
-    sort_field, sort_dir = intent.get("sort", ("created_at", -1))
+    has_invoice_range = (
+        intent.get("invoice_from") is not None
+        or intent.get("invoice_to") is not None
+    )
+    if has_invoice_range:
+        sort_field, sort_dir = "invoice_number", 1
+    else:
+        sort_field, sort_dir = intent.get("sort", ("created_at", -1))
     try:
         inv_docs = []
-        async for doc in db.invoices.find({"$and": conds}).sort(sort_field, sort_dir).limit(top_k):
+        cursor_limit = 10000 if has_invoice_range else top_k
+        async for doc in db.invoices.find({"$and": conds}).sort(sort_field, sort_dir).limit(cursor_limit):
+            if has_invoice_range:
+                sequence = _invoice_sequence(doc.get("invoice_number"))
+                if sequence is None:
+                    continue
+                if intent.get("invoice_from") is not None and sequence < intent["invoice_from"]:
+                    continue
+                if intent.get("invoice_to") is not None and sequence > intent["invoice_to"]:
+                    continue
             inv_docs.append(doc)
+            if len(inv_docs) >= top_k:
+                break
 
         # Cross-document context: batch-fetch customer profiles + active advances
         # so Henry can answer "does this customer have pending advances?" in one shot.
@@ -1359,11 +1435,20 @@ async def _aggregation_search(intent: dict, firm_id: str) -> list:
 async def _run_search_pass(query: str, firm_id: str, top_k: int) -> tuple[list, dict]:
     intent = _analyze_query(query)
     date_bounded = bool(intent.get("date_from") or intent.get("date_to"))
+    range_bounded = bool(
+        intent.get("invoice_from") is not None
+        or intent.get("invoice_to") is not None
+    )
     is_aggregation = bool(intent.get("aggregation"))
 
     structured = []
     if intent.get("structured"):
-        s_k = 25 if date_bounded else top_k
+        if range_bounded:
+            start = intent.get("invoice_from") or 0
+            end = intent.get("invoice_to") or start
+            s_k = min(max(end - start + 1, top_k), 100)
+        else:
+            s_k = 25 if date_bounded else top_k
         structured = await _structured_search(intent, firm_id, s_k)
 
     if (not structured and intent.get("customer_name")
@@ -1386,6 +1471,13 @@ async def _run_search_pass(query: str, firm_id: str, top_k: int) -> tuple[list, 
             f"intent={ {k: v for k, v in intent.items() if k != 'structured'} }"
         )
         return result, intent
+
+    if range_bounded:
+        logger.info(
+            f"RAG hybrid pass: invoice-range structured={len(structured)} "
+            f"range={intent.get('invoice_from')}..{intent.get('invoice_to')}"
+        )
+        return structured, intent
 
     bm25_raw = await _bm25_search(query, firm_id=firm_id, top_k=top_k * 3)
     bm25 = _field_rerank(bm25_raw, query)[:top_k]
@@ -1420,27 +1512,23 @@ def _retrieval_is_weak(chunks: list, intent: dict) -> bool:
 
 
 async def _model_rewrite_for_retrieval(query: str) -> str:
-    if not Config.ANTHROPIC_API_KEY:
+    if not Config.OPENAI_API_KEY:
         return query
     try:
-        resp = await asyncio.wait_for(
-            _get_ant().messages.create(
-                model="claude-haiku-4-5",
-                max_tokens=180,
-                temperature=0,
-                system=(
+        rewritten = await asyncio.wait_for(
+            _openai_text(
+                model=Config.OPENAI_RAG_FAST_MODEL,
+                max_output_tokens=180,
+                reasoning_effort="none",
+                instructions=(
                     "Rewrite this jewellery ERP search question into one concise Hinglish/English retrieval query. "
                     "Preserve customer/supplier names, villages, dates, amounts, invoice numbers, status words, "
                     "and whether the user wants totals/list/detail. Output only the rewritten query."
                 ),
-                messages=[{"role": "user", "content": query}],
+                prompt=query,
             ),
             timeout=10,
         )
-        rewritten = " ".join(
-            getattr(block, "text", "") or ""
-            for block in (resp.content or [])
-        ).strip()
         if rewritten:
             return rewritten
     except Exception as e:
@@ -1483,7 +1571,7 @@ async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
     return chunks, intent
 
 # ---------------------------------------------------------------------------
-# Claude prompt builder
+# OpenAI prompt builder
 # ---------------------------------------------------------------------------
 
 _SYSTEM_PROMPT = """You are Henry, the senior business intelligence analyst for Navrang Jewellers, a gold jewellery shop in Junagadh, Gujarat. You have deep knowledge of every invoice, customer, payment, and gold transaction in the system. You speak with confidence and authority — you never hedge, you never say "I think", you give the exact answer from the data.
@@ -1509,7 +1597,8 @@ FORMATTING RULES FOR LIST/DETAIL QUERIES:
     - Grand Total
     - Balance due (if any)
 11. At the END of a list, always add a summary line: "Total: X invoices | Total Grand Total: ₹Y | Total GST: ₹Z"
-12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0."""
+12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0.
+13. For cash/bank payment questions, show cash_received, bank_received, and payment_class for every invoice, then total the cash and bank columns separately."""
 
 def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None) -> str:
     context_text = ""
@@ -1544,15 +1633,15 @@ def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = No
 # Main: ask(query) → answer string
 # ---------------------------------------------------------------------------
 
-async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
+async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> dict:
     """
-    Full RAG pipeline: retrieve → Claude answer.
+    Full RAG pipeline: retrieve → OpenAI answer.
     Returns {answer, sources, chunk_count, model}.
-    Model routing: Sonnet for aggregation/detail queries, Haiku for simple lookups.
+    Model routing: Terra for aggregation/detail queries, Luna for simple lookups.
     """
-    if not Config.ANTHROPIC_API_KEY:
+    if not Config.OPENAI_API_KEY:
         return {
-            "answer": "AI search not configured. Set ANTHROPIC_API_KEY in .env.",
+            "answer": "AI search not configured. Set OPENAI_API_KEY in .env.",
             "sources": [], "chunk_count": 0, "model": "none",
         }
 
@@ -1566,47 +1655,31 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
 
     prompt = _build_prompt(query, chunks, intent.get("normalized_query"))
 
-    # Smart model routing: complex detail/aggregation queries use Sonnet,
-    # simple lookups use Haiku (faster + cheaper).
-    is_complex = bool(intent.get("aggregation")) or len(chunks) > 8
-    if use_haiku and not is_complex:
-        model = "claude-haiku-4-5"
+    # Smart model routing: complex detail/range queries use Terra, while simple
+    # lookups can use Luna for lower latency and cost.
+    is_complex = bool(
+        intent.get("aggregation")
+        or intent.get("multiple_invoices")
+        or len(chunks) > 8
+    )
+    if use_fast_model and not is_complex:
+        model = Config.OPENAI_RAG_FAST_MODEL
     else:
-        model = "claude-sonnet-5"
+        model = Config.OPENAI_RAG_MODEL
 
-    # Aggregation/detail queries need more tokens — 10 invoices with full GST
-    # detail easily exceeds 2048 tokens.
-    max_tok = 4096 if is_complex else 2048
+    max_tok = 8192 if is_complex else 2048
 
     try:
-        # Sonnet 5 (and Opus 4.x) removed temperature/top_p/top_k — passing them
-        # returns a 400. Haiku 4.5 still supports sampling params so temperature=0
-        # stays there. For Sonnet 5 we also explicitly disable adaptive thinking:
-        # by default Sonnet 5 would run extended thinking on every call, which adds
-        # latency and tokens for a RAG task that just needs to format retrieved facts.
-        create_kwargs: dict = {
-            "model": model,
-            "max_tokens": max_tok,
-            "system": _SYSTEM_PROMPT,
-            "messages": [{"role": "user", "content": prompt}],
-        }
-        if "haiku" in model:
-            create_kwargs["temperature"] = 0  # Haiku 4.5 supports sampling params
-        else:
-            create_kwargs["thinking"] = {"type": "disabled"}  # Sonnet 5: no temp, no adaptive thinking
-
-        response = await _get_ant().messages.create(**create_kwargs)
-
-        # Gather text from ALL content blocks (a response can have several),
-        # not just content[0] which may be empty or a non-text block.
-        raw_text = "".join(
-            getattr(block, "text", "") or ""
-            for block in (response.content or [])
-        ).strip()
+        raw_text = await _openai_text(
+            model=model,
+            instructions=_SYSTEM_PROMPT,
+            prompt=prompt,
+            max_output_tokens=max_tok,
+            reasoning_effort="low" if is_complex else "none",
+        )
 
         logger.info(
-            f"RAG answer: stop={getattr(response, 'stop_reason', '?')} "
-            f"blocks={len(response.content or [])} raw_len={len(raw_text)}"
+            f"RAG OpenAI answer: model={model} raw_len={len(raw_text)}"
         )
 
         # Strip <internal_thinking> blocks the model may emit as raw text —
@@ -1621,9 +1694,9 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
         # everything, fall back to the raw text rather than showing nothing.
         answer_text = cleaned or raw_text or "Mujhe yeh information context mein nahi mili. Please manually check karo."
     except Exception as e:
-        logger.error(f"RAG Claude call error: {e}")
+        logger.error(f"RAG OpenAI call error: {e}")
         return {
-            "answer": "AI service error. Please try again.",
+            "answer": "OpenAI service error. Please try again.",
             "sources": [], "chunk_count": len(chunks), "model": model,
         }
 
@@ -1643,12 +1716,11 @@ async def ask(query: str, firm_id: str = "NJ", use_haiku: bool = True) -> dict:
         "sources": sources,
         "chunk_count": len(chunks),
         "model": model,
-        "used_sonnet": model == "claude-sonnet-5",
     }
 
 async def generate_suggestions(firm_id: str = "NJ") -> list:
     """
-    Generate context-aware question suggestions using Claude Haiku.
+    Generate context-aware question suggestions using the fast OpenAI model.
     Uses today's invoice count, active advances, and balance-due count as context.
     Cached 10 minutes so the modal opens fast on repeat opens.
     Never raises — falls back to static relevant questions on any error.
@@ -1689,13 +1761,13 @@ async def generate_suggestions(firm_id: str = "NJ") -> list:
             f"Output ONLY a JSON array of 6 strings, no other text."
         )
 
-        resp = await _get_ant().messages.create(
-            model="claude-haiku-4-5",
-            max_tokens=300,
-            temperature=0.8,
-            messages=[{"role": "user", "content": prompt}],
+        raw = await _openai_text(
+            model=Config.OPENAI_RAG_FAST_MODEL,
+            max_output_tokens=300,
+            reasoning_effort="none",
+            instructions="Return only the requested JSON array, with no markdown or explanation.",
+            prompt=prompt,
         )
-        raw = "".join(getattr(b, "text", "") for b in (resp.content or [])).strip()
         suggestions = _json.loads(raw)
         if isinstance(suggestions, list) and len(suggestions) >= 4:
             result = [str(s) for s in suggestions[:6]]
