@@ -132,16 +132,13 @@ class Config:
     RADHIKA_RATE_TIMEOUT_SECONDS: float = float(os.getenv('RADHIKA_RATE_TIMEOUT_SECONDS', '15'))
 
     # ============ AI / RAG ============
-    # OpenAI API key — used for embeddings (text-embedding-3-small) and voice/vision AI.
+    # OpenAI API key — used for RAG search answers and voice/vision AI.
     OPENAI_API_KEY: Optional[str] = os.getenv('OPENAI_API_KEY')
-    # Optional: custom base URL for OpenAI-compatible embeddings endpoint.
+    # Optional: custom base URL for an OpenAI-compatible endpoint.
     # Set to e.g. https://api.tuftech.org/v1 to use a proxy that supports OpenAI models.
     OPENAI_BASE_URL: Optional[str] = os.getenv('OPENAI_BASE_URL')
-    # Anthropic API key — used for RAG answer generation (Claude Haiku / Sonnet).
-    ANTHROPIC_API_KEY: Optional[str] = os.getenv('ANTHROPIC_API_KEY')
-    # Optional: custom base URL for Anthropic-compatible endpoint (e.g. a proxy).
-    # Set to e.g. https://api.tuftech.org to route Claude calls through a reseller.
-    ANTHROPIC_BASE_URL: Optional[str] = os.getenv('ANTHROPIC_BASE_URL')
+    OPENAI_RAG_FAST_MODEL: str = os.getenv('OPENAI_RAG_FAST_MODEL', 'gpt-5.6-luna')
+    OPENAI_RAG_MODEL: str = os.getenv('OPENAI_RAG_MODEL', 'gpt-5.6-terra')
     # Set to false to disable RAG indexing/search even if keys are present.
     RAG_ENABLED: bool = os.getenv('RAG_ENABLED', 'true').lower() in ('true', '1', 'yes')
 

@@ -203,7 +203,7 @@ export default function AISearch({ firmId = 'NJ' }) {
       const res = await post('/rag/ask', {
         query: trimmed,
         firm_id: activeFirmId,
-        fast: false,
+        fast: true,
       }, { timeout: 600000 });
       setResult(res.data);
     } catch (err) {

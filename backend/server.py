@@ -99,7 +99,7 @@ try:
 except ImportError:
     _rag_router = None
     _RAG_AVAILABLE = False
-    logging.warning("⚠️  RAG router not loaded (anthropic or numpy not installed)")
+    logging.warning("⚠️  RAG router not loaded (OpenAI dependency missing)")
 
 # Validate configuration on startup
 Config.validate()
@@ -516,13 +516,13 @@ async def startup_event():
     # Scheduler intentionally disabled in API process. Run standalone worker.
 
     # 🔍 RAG: Trigger initial embedding index in background (no-op if already indexed)
-    if _RAG_AVAILABLE and Config.RAG_ENABLED and Config.OPENAI_API_KEY and Config.ANTHROPIC_API_KEY:
+    if _RAG_AVAILABLE and Config.RAG_ENABLED and Config.OPENAI_API_KEY:
         import asyncio as _asyncio
         from app.services.rag_service import run_initial_index
         _asyncio.create_task(run_initial_index())
         logging.info("✅ RAG initial index task queued")
     else:
-        logging.info("ℹ️  RAG: skipped (RAG_ENABLED=false or API keys not set)")
+        logging.info("ℹ️  RAG: skipped (RAG_ENABLED=false or OPENAI_API_KEY not set)")
 
     logging.info("=" * 80)
     logging.info("✅ Server startup complete - Ready to accept requests")
