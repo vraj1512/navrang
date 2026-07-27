@@ -116,6 +116,20 @@ def test_order_payment_idempotency_only_indexes_string_keys(monkeypatch):
     }]
 
 
+def test_startup_does_not_recreate_builtin_counters_id_index(monkeypatch):
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(database, "db", fake_db)
+
+    asyncio.run(database.create_database_indexes())
+
+    calls = [
+        (fields, kwargs)
+        for collection, fields, kwargs in fake_db.calls
+        if collection == "counters" and fields == "_id"
+    ]
+    assert calls == []
+
+
 def test_startup_fails_when_invoice_number_uniqueness_is_missing(monkeypatch):
     fake_db = FakeDatabase(fail_index="idx_invoices_finalized_number_v2")
     monkeypatch.setattr(database, "db", fake_db)

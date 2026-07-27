@@ -218,19 +218,6 @@ async def create_indexes():
         )
         print("   ✅ Index 'idx_debit_status' created")
         
-        # ============== COUNTERS COLLECTION ==============
-        print("\n6️⃣ Counters Collection (for atomic ID generation):")
-        
-        # Index 17: _id (already exists by default, but ensure it's there)
-        print("   Ensuring index on '_id'...")
-        await db.counters.create_index(
-            [("_id", ASCENDING)],
-            unique=True,
-            background=True,
-            name="idx_counter_id"
-        )
-        print("   ✅ Index 'idx_counter_id' ensured")
-        
         # ============== VERIFY INDEXES ==============
         print("\n" + "=" * 80)
         print("✅ VERIFICATION: Listing all indexes")
