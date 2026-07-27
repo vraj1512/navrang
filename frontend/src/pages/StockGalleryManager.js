@@ -170,17 +170,34 @@ export default function StockGalleryManager() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [shareRes, profileRes, galleryRes] = await Promise.all([
-        get('/stock-gallery/shares'), get('/stock-gallery/pricing-profiles'), get('/stock-gallery?page=1&page_size=1'),
-      ]);
-      setShares((shareRes.data || shareRes).shares || []);
-      setProfiles((profileRes.data || profileRes).profiles || []);
-      const facets = (galleryRes.data || galleryRes).facets || {};
+    const [shareResult, profileResult, galleryResult] = await Promise.allSettled([
+      get('/stock-gallery/shares'), get('/stock-gallery/pricing-profiles'), get('/stock-gallery?page=1&page_size=1'),
+    ]);
+
+    if (shareResult.status === 'fulfilled') {
+      const shareData = shareResult.value.data || shareResult.value;
+      setShares(shareData.shares || []);
+    } else {
+      toast.error(shareResult.reason?.response?.data?.detail || 'Could not load shared gallery links');
+    }
+
+    if (profileResult.status === 'fulfilled') {
+      const profileData = profileResult.value.data || profileResult.value;
+      setProfiles(profileData.profiles || []);
+    } else {
+      toast.error(profileResult.reason?.response?.data?.detail || 'Could not load making rate cards');
+    }
+
+    if (galleryResult.status === 'fulfilled') {
+      const galleryData = galleryResult.value.data || galleryResult.value;
+      const facets = galleryData.facets || {};
       setCategories((facets.categories || []).map((row) => row.value));
       setPurities((facets.purities || []).map((row) => row.value));
-    } catch (error) { toast.error(error?.response?.data?.detail || 'Could not load gallery management'); }
-    finally { setLoading(false); }
+    } else {
+      toast.error(galleryResult.reason?.response?.data?.detail || 'Could not load stock categories and purities');
+    }
+
+    setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);

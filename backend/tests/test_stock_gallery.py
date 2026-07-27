@@ -4,6 +4,7 @@ from pathlib import Path
 import asyncio
 import hashlib
 import sys
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -256,3 +257,20 @@ def test_pricing_profile_overrides_require_a_selector():
             name="Invalid",
             rules=[stock_gallery.PricingRuleInput(charge_type="Fixed", rate=0)],
         )
+
+
+def test_share_state_accepts_naive_mongo_expiry_dates():
+    now = datetime.now(timezone.utc)
+
+    assert stock_gallery._share_state(
+        {"expires_at": (now + timedelta(days=2)).replace(tzinfo=None)},
+        now,
+    ) == "active"
+    assert stock_gallery._share_state(
+        {"expires_at": (now + timedelta(hours=12)).replace(tzinfo=None)},
+        now,
+    ) == "expiring"
+    assert stock_gallery._share_state(
+        {"expires_at": (now - timedelta(minutes=1)).replace(tzinfo=None)},
+        now,
+    ) == "expired"
