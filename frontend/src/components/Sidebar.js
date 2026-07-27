@@ -35,6 +35,7 @@ import {
   Truck,
   Tag,
   Images,
+  Share2,
 } from 'lucide-react';
 
 // Sidebar nav — restored to owner-curated layout (commit 834a5b6).
@@ -84,6 +85,7 @@ const navConfig = [
       { label: 'Gold Inventory', icon: Package, path: '/inventory', module: 'inventory' },
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
       { label: 'Stock Gallery', icon: Images, path: '/stock/gallery', module: 'inventory_read' },
+      { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
       { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
       { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
       { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },

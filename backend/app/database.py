@@ -552,16 +552,38 @@ async def create_database_indexes():
             unique=True,
             name="idx_stock_gallery_shares_token_hash",
         )
+        # Expired links remain manageable for 90 days; only purge_at is TTL.
+        try:
+            await db.stock_gallery_shares.drop_index("idx_stock_gallery_shares_expires_ttl")
+        except Exception:
+            pass
+        try:
+            await db.stock_gallery_shares.update_many(
+                {"purge_at": {"$exists": False}, "expires_at": {"$type": "date"}},
+                [{"$set": {"purge_at": {"$dateAdd": {"startDate": "$expires_at", "unit": "day", "amount": 90}}}}],
+            )
+        except Exception as exc:
+            logging.warning("  ⚠️  Could not backfill gallery share purge dates: %s", str(exc)[:100])
         await safe_create_index(
             db.stock_gallery_shares,
-            "expires_at",
+            "purge_at",
             expireAfterSeconds=0,
-            name="idx_stock_gallery_shares_expires_ttl",
+            name="idx_stock_gallery_shares_purge_ttl",
         )
         await safe_create_index(
             db.stock_gallery_shares,
             [("created_by_id", 1), ("created_at", -1)],
             name="idx_stock_gallery_shares_creator_date",
+        )
+        await safe_create_index(db.stock_gallery_shares, "expires_at", name="idx_stock_gallery_shares_expires")
+        await safe_create_index(db.stock_gallery_shares, "revoked_at", name="idx_stock_gallery_shares_revoked")
+
+        # Gallery-only sales making rate cards. These never mutate stock pricing.
+        await safe_create_index(db.gallery_pricing_profiles, "id", unique=True, name="idx_gallery_pricing_profiles_id")
+        await safe_create_index(
+            db.gallery_pricing_profiles,
+            [("is_default", -1), ("effective_date", -1), ("deleted_at", 1)],
+            name="idx_gallery_pricing_profiles_default_date",
         )
 
         # Online Munim stock import staging (additive; never financial).

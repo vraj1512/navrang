@@ -123,6 +123,50 @@ function ShareDialog({ share, onClose }) {
   );
 }
 
+function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
+  const [form, setForm] = useState({
+    title: 'Navrang Jewellers Collection', customerLabel: '', pin: '', expires: '3',
+    priceMode: 'live', profileId: profiles.find((p) => p.is_default)?.id || '',
+    watermark: false, showRate: true, showBreakdown: false, roundTo: '100',
+  });
+  const set = (key) => (event) => setForm((current) => ({
+    ...current,
+    [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
+  }));
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-3 sm:items-center" onClick={onClose}>
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4">
+          <div><h2 className="text-lg font-semibold text-[#1F1612]">Share customer gallery</h2><p className="mt-1 text-sm text-[#6E5A4E]">{count} items will be included.</p></div>
+          <button type="button" onClick={onClose} className="rounded-md p-2 text-[#7A685C] hover:bg-[#F7F4EF]" aria-label="Close"><X size={18} /></button>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Gallery title</span><input value={form.title} onChange={set('title')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
+          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Customer name (optional)</span><input value={form.customerLabel} onChange={set('customerLabel')} placeholder="For internal label / watermark" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
+          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Expiry</span><select value={form.expires} onChange={set('expires')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Optional PIN</span><input value={form.pin} onChange={(event) => setForm((current) => ({ ...current, pin: event.target.value.replace(/\D/g, '').slice(0, 6) }))} inputMode="numeric" placeholder="4–6 digits" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 font-mono text-sm outline-none focus:border-[#B58A3A]" /></label>
+          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Price mode</span><select value={form.priceMode} onChange={set('priceMode')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="live">Live estimate</option><option value="locked">Lock today’s estimate</option><option value="hidden">Hide prices</option></select></label>
+          {form.priceMode !== 'hidden' && <>
+            <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Making rate card</span><select value={form.profileId} onChange={set('profileId')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="">Use item making charges</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? ' (default)' : ''}</option>)}</select></label>
+            <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Public rounding</span><select value={form.roundTo} onChange={set('roundTo')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="1">Exact rupee</option><option value="10">Nearest ₹10</option><option value="100">Nearest ₹100</option><option value="500">Nearest ₹500</option><option value="1000">Nearest ₹1,000</option></select></label>
+          </>}
+        </div>
+        <div className="mt-4 space-y-2 rounded-lg border border-[#E7D9BE] bg-[#FBF9F5] p-3 text-sm text-[#5C4A3F]">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.watermark} onChange={set('watermark')} disabled={!form.customerLabel.trim()} /> Watermark photos with customer name</label>
+          {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showRate} onChange={set('showRate')} /> Show current gold rate</label>}
+          {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showBreakdown} onChange={set('showBreakdown')} /> Show price breakdown</label>}
+        </div>
+        <button
+          type="button"
+          disabled={sharing || (form.pin && form.pin.length < 4)}
+          onClick={() => onCreate(form)}
+          className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] px-4 text-sm font-semibold text-white hover:bg-[#481018] disabled:opacity-50"
+        >{sharing ? <Loader2 size={17} className="animate-spin" /> : <Share2 size={17} />} Create secure link</button>
+      </div>
+    </div>
+  );
+}
+
 export default function StockGallery() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
@@ -136,6 +180,8 @@ export default function StockGallery() {
   const [loading, setLoading] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [share, setShare] = useState(null);
+  const [shareSetup, setShareSetup] = useState(false);
+  const [pricingProfiles, setPricingProfiles] = useState([]);
   const [selected, setSelected] = useState(() => new Set());
   const [preview, setPreview] = useState(null);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -171,6 +217,10 @@ export default function StockGallery() {
   }, [filters, page, search]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    get('/stock-gallery/pricing-profiles').then((response) => setPricingProfiles((response.data || response).profiles || [])).catch(() => {});
+  }, []);
 
   const activeFilterCount = useMemo(() => [
     filters.category,
@@ -211,13 +261,26 @@ export default function StockGallery() {
     });
   }
 
-  async function createShare() {
+  async function createShare(settings) {
     setSharing(true);
     try {
       const tagNumbers = Array.from(selected);
+      const base = {
+        title: settings.title || null,
+        customer_label: settings.customerLabel || null,
+        pin: settings.pin || null,
+        watermark_customer: !!settings.watermark,
+        price_mode: settings.priceMode,
+        pricing_profile_id: settings.profileId || null,
+        show_rate: !!settings.showRate,
+        show_breakdown: !!settings.showBreakdown,
+        round_to: Number(settings.roundTo),
+        expires_in_days: Number(settings.expires),
+      };
       const payload = tagNumbers.length
-        ? { tag_numbers: tagNumbers, expires_in_days: 7 }
+        ? { ...base, tag_numbers: tagNumbers }
         : {
+            ...base,
             filters: {
               category: filters.category || null,
               purity: filters.purity || null,
@@ -226,10 +289,10 @@ export default function StockGallery() {
               search: search || null,
               sort: filters.sort,
             },
-            expires_in_days: 7,
           };
       const response = await post('/stock-gallery/shares', payload);
       setShare(response.data || response);
+      setShareSetup(false);
     } catch (error) {
       toast.error(error?.response?.data?.detail || 'Could not create customer gallery');
     } finally {
@@ -284,8 +347,8 @@ export default function StockGallery() {
             <button type="button" onClick={load} className="rounded-lg border border-[#D9CEBE] bg-white p-2.5 text-[#5C4A3F] hover:bg-[#FBF9F5]" title="Refresh gallery">
               <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
             </button>
-            <button type="button" onClick={createShare} disabled={sharing || total === 0} className="flex h-10 items-center gap-2 rounded-lg bg-[#5C0E1B] px-4 text-sm font-semibold text-white hover:bg-[#481018] disabled:opacity-50">
-              {sharing ? <Loader2 size={17} className="animate-spin" /> : <Share2 size={17} />}
+            <button type="button" onClick={() => setShareSetup(true)} disabled={sharing || total === 0} className="flex h-10 items-center gap-2 rounded-lg bg-[#5C0E1B] px-4 text-sm font-semibold text-white hover:bg-[#481018] disabled:opacity-50">
+              <Share2 size={17} />
               {selected.size ? `Share ${selected.size}` : 'Share view'}
             </button>
           </div>
@@ -372,6 +435,7 @@ export default function StockGallery() {
       </div>
 
       {preview && <ImageModal imageUrl={preview.url} title={preview.title} onClose={() => setPreview(null)} />}
+      {shareSetup && <ShareSetupDialog count={selected.size || total} profiles={pricingProfiles} sharing={sharing} onClose={() => setShareSetup(false)} onCreate={createShare} />}
       <ShareDialog share={share} onClose={() => setShare(null)} />
     </AppLayout>
   );

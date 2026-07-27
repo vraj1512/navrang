@@ -200,8 +200,8 @@ RFID_LOGO_PATH = os.path.join(
     os.path.dirname(__file__), "..", "templates", "invoices", "assets", "nj-logo-small.png"
 )
 RFID_LOGO_W_MM = 7.0
-RFID_LOGO_X_MM = 18.0
-RFID_LOGO_Y_MM = 4.0
+RFID_LOGO_X_MM = 19.0
+RFID_LOGO_Y_MM = 5.0
 RFID_LOGO_MAX_H_MM = 14.0
 RFID_LOGO_THRESHOLD = 180
 _rfid_logo_bitmap_cache: Optional[tuple] = None
