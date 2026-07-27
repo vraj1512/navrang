@@ -146,6 +146,7 @@ def test_stock_gallery_share_tokens_are_unique_and_expire(monkeypatch):
         "name": "idx_stock_gallery_shares_token_hash",
     }) in share_calls
     assert ("expires_at", {
+        "unique": False,
         "expireAfterSeconds": 0,
         "name": "idx_stock_gallery_shares_expires_ttl",
     }) in share_calls

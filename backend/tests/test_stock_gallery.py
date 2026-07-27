@@ -1,7 +1,10 @@
 """Regression coverage for stock gallery filtering and public data safety."""
 
 from pathlib import Path
+import asyncio
+import hashlib
 import sys
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -103,3 +106,40 @@ def test_r2_orphan_scan_includes_all_stock_image_fields():
 def test_public_gallery_api_is_auth_middleware_allowlisted():
     assert _is_public_path("/api/stock-gallery/public/valid-token")
     assert not _is_public_path("/api/stock-gallery/shares")
+
+
+def test_create_share_stores_only_token_hash(monkeypatch):
+    inserted = {}
+
+    class FakeCursor:
+        async def to_list(self, _length):
+            return [{"tag_number": 14176}, {"tag_number": 14175}]
+
+    class FakeStockItems:
+        def find(self, _query, _projection):
+            return FakeCursor()
+
+    class FakeShares:
+        async def insert_one(self, document):
+            inserted.update(document)
+
+    async def ignore_audit(**_kwargs):
+        return None
+
+    monkeypatch.setattr(
+        stock_gallery.database,
+        "db",
+        SimpleNamespace(stock_items=FakeStockItems(), stock_gallery_shares=FakeShares()),
+    )
+    monkeypatch.setattr(stock_gallery, "create_audit_log", ignore_audit)
+
+    result = asyncio.run(stock_gallery.create_gallery_share(
+        stock_gallery.CreateGalleryShareRequest(tag_numbers=[14176, 14175]),
+        SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
+        {"id": "owner-1", "username": "admin", "role": "admin"},
+    ))
+
+    token = result["share_path"].rsplit("/", 1)[-1]
+    assert inserted["token_hash"] == hashlib.sha256(token.encode("utf-8")).hexdigest()
+    assert "token" not in inserted
+    assert inserted["tag_numbers"] == [14176, 14175]
