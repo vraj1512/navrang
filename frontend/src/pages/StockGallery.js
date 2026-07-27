@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 
 import AppLayout from '../components/AppLayout';
 import ImageModal from '../components/ImageModal';
+import ResponsiveFormSheet, { SheetField, SheetSection } from '../components/ResponsiveFormSheet';
 import { get, post } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 
@@ -85,41 +86,36 @@ function ShareDialog({ share, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 flex items-end justify-center bg-black/55 p-3 sm:items-center" style={{ zIndex: 100 }} onClick={onClose}>
-      <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-lg font-semibold text-[#1F1612]">Customer gallery ready</p>
-            <p className="mt-1 text-sm text-[#6E5A4E]">
-              {share.item_count} available items{share.recipient_name ? ` for ${share.recipient_name}` : ''}. Link expires {new Date(share.expires_at).toLocaleDateString('en-IN')}.
-            </p>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-md p-2 text-[#7A685C] hover:bg-[#F7F4EF]" aria-label="Close share dialog">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#D9CEBE] bg-[#FBF9F5] p-2">
-          <input readOnly value={share.share_url} className="min-w-0 flex-1 bg-transparent px-2 text-xs text-[#5C4A3F] outline-none" />
-          <button type="button" onClick={copyLink} className="rounded-md border border-[#D9CEBE] bg-white p-2 text-[#5C0E1B] hover:bg-[#F7F4EF]" title="Copy link">
-            <Copy size={16} />
-          </button>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button type="button" onClick={nativeShare} className="flex items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] px-4 py-3 text-sm font-semibold text-white hover:bg-[#481018]">
+    <ResponsiveFormSheet
+      title="Customer gallery ready"
+      subtitle={`${share.item_count} available item${share.item_count === 1 ? '' : 's'}${share.recipient_name ? ` for ${share.recipient_name}` : ''}. Expires ${new Date(share.expires_at).toLocaleDateString('en-IN')}.`}
+      onClose={onClose}
+      maxWidth="sm:max-w-lg"
+      footer={(
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={nativeShare} className="flex h-12 items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] px-3 text-sm font-semibold text-white active:scale-[0.98]">
             <Share2 size={17} /> Share
           </button>
           <button
             type="button"
             onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')}
-            className="flex items-center justify-center gap-2 rounded-lg border border-[#218C57] px-4 py-3 text-sm font-semibold text-[#176C42] hover:bg-[#EDF8F1]"
+            className="flex h-12 items-center justify-center gap-2 rounded-lg border border-[#218C57] px-3 text-sm font-semibold text-[#176C42] active:bg-[#EDF8F1]"
           >
             <MessageCircle size={17} /> WhatsApp
           </button>
         </div>
+      )}
+    >
+      <div className="flex min-h-full flex-col justify-center py-4 sm:min-h-0 sm:py-0">
+        <p className="mb-2 text-xs font-semibold text-[#5C4A3F]">Secure gallery link</p>
+        <div className="flex items-center gap-2 rounded-lg border border-[#D9CEBE] bg-[#FBF9F5] p-2">
+          <input readOnly value={share.share_url} className="min-w-0 flex-1 bg-transparent px-2 text-xs text-[#5C4A3F] outline-none" />
+          <button type="button" onClick={copyLink} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#D9CEBE] bg-white text-[#5C0E1B] active:bg-[#F7F4EF]" title="Copy link">
+            <Copy size={16} />
+          </button>
+        </div>
       </div>
-    </div>
+    </ResponsiveFormSheet>
   );
 }
 
@@ -134,40 +130,60 @@ function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
     ...current,
     [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
   }));
+  const fieldClass = 'h-11 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm';
+  const pinIsIncomplete = form.pin && form.pin.length < 4;
   return (
-    <div className="fixed inset-0 flex items-end justify-center bg-black/55 p-3 sm:items-center" style={{ zIndex: 100 }} onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <div><h2 className="text-lg font-semibold text-[#1F1612]">Share customer gallery</h2><p className="mt-1 text-sm text-[#6E5A4E]">{count} items will be included.</p></div>
-          <button type="button" onClick={onClose} className="rounded-md p-2 text-[#7A685C] hover:bg-[#F7F4EF]" aria-label="Close"><X size={18} /></button>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Gallery title</span><input value={form.title} onChange={set('title')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Recipient name (optional)</span><input value={form.recipientName} onChange={set('recipientName')} placeholder="Who this link was sent to" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Mobile / WhatsApp</span><input value={form.recipientPhone} onChange={set('recipientPhone')} inputMode="tel" placeholder="Internal tracking only" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
-          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Reference / notes</span><input value={form.recipientNotes} onChange={set('recipientNotes')} placeholder="Example: wedding rings, visited Sunday" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm outline-none focus:border-[#B58A3A]" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Expiry</span><select value={form.expires} onChange={set('expires')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Optional PIN</span><input value={form.pin} onChange={(event) => setForm((current) => ({ ...current, pin: event.target.value.replace(/\D/g, '').slice(0, 6) }))} inputMode="numeric" placeholder="4–6 digits" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 font-mono text-sm outline-none focus:border-[#B58A3A]" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Price mode</span><select value={form.priceMode} onChange={set('priceMode')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="live">Live estimate</option><option value="locked">Lock today’s estimate</option><option value="hidden">Hide prices</option></select></label>
-          {form.priceMode !== 'hidden' && <>
-            <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Making rate card</span><select value={form.profileId} onChange={set('profileId')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="">Use item making charges</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? ' (default)' : ''}</option>)}</select></label>
-            <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Public rounding</span><select value={form.roundTo} onChange={set('roundTo')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="1">Exact rupee</option><option value="10">Nearest ₹10</option><option value="100">Nearest ₹100</option><option value="500">Nearest ₹500</option><option value="1000">Nearest ₹1,000</option></select></label>
-          </>}
-        </div>
-        <div className="mt-4 space-y-2 rounded-lg border border-[#E7D9BE] bg-[#FBF9F5] p-3 text-sm text-[#5C4A3F]">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.personalize} onChange={set('personalize')} disabled={!form.recipientName.trim()} /> Show “Prepared for {form.recipientName.trim() || 'customer'}”</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.watermark} onChange={set('watermark')} disabled={!form.recipientName.trim()} /> Watermark photos with recipient name</label>
-          {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showRate} onChange={set('showRate')} /> Show current gold rate</label>}
-          {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showBreakdown} onChange={set('showBreakdown')} /> Show price breakdown</label>}
-        </div>
+    <ResponsiveFormSheet
+      title="Share customer gallery"
+      subtitle={`${count} item${count === 1 ? '' : 's'} will be included. Recipient details stay private unless personalization is enabled.`}
+      onClose={onClose}
+      footer={(
         <button
           type="button"
-          disabled={sharing || (form.pin && form.pin.length < 4)}
+          disabled={sharing || pinIsIncomplete}
           onClick={() => onCreate(form)}
-          className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] px-4 text-sm font-semibold text-white hover:bg-[#481018] disabled:opacity-50"
-        >{sharing ? <Loader2 size={17} className="animate-spin" /> : <Share2 size={17} />} Create secure link</button>
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] px-4 text-sm font-semibold text-white active:scale-[0.99] disabled:opacity-50"
+        >
+          {sharing ? <Loader2 size={17} className="animate-spin" /> : <Share2 size={17} />}
+          Create secure link
+        </button>
+      )}
+    >
+      <div className="space-y-5">
+        <SheetSection title="Recipient" description="Used by staff to identify who received this link.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SheetField label="Gallery title" className="sm:col-span-2"><input value={form.title} onChange={set('title')} className={fieldClass} /></SheetField>
+            <SheetField label="Recipient name"><input value={form.recipientName} onChange={set('recipientName')} placeholder="Customer name" className={fieldClass} /></SheetField>
+            <SheetField label="Mobile / WhatsApp"><input value={form.recipientPhone} onChange={set('recipientPhone')} inputMode="tel" placeholder="Internal tracking only" className={fieldClass} /></SheetField>
+            <SheetField label="Reference / notes" className="sm:col-span-2"><textarea value={form.recipientNotes} onChange={set('recipientNotes')} rows="2" placeholder="Wedding rings, visited Sunday…" className="min-h-20 w-full resize-none rounded-lg border border-[#D9CEBE] bg-white px-3 py-2.5 text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm" /></SheetField>
+          </div>
+        </SheetSection>
+
+        <SheetSection title="Link access" description="Choose how long the link works and optionally protect it with a PIN.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SheetField label="Expiry"><select value={form.expires} onChange={set('expires')} className={fieldClass}><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></SheetField>
+            <SheetField label="Optional PIN" hint={pinIsIncomplete ? 'Enter at least 4 digits or leave it empty.' : 'Use 4 to 6 digits.'}><input value={form.pin} onChange={(event) => setForm((current) => ({ ...current, pin: event.target.value.replace(/\D/g, '').slice(0, 6) }))} inputMode="numeric" placeholder="4–6 digits" className={`${fieldClass} font-mono`} /></SheetField>
+          </div>
+        </SheetSection>
+
+        <SheetSection title="Pricing" description="These settings affect this gallery only. Stock and POS pricing are unchanged.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SheetField label="Price mode"><select value={form.priceMode} onChange={set('priceMode')} className={fieldClass}><option value="live">Live estimate</option><option value="locked">Lock today’s estimate</option><option value="hidden">Hide prices</option></select></SheetField>
+            {form.priceMode !== 'hidden' && <SheetField label="Making rate card"><select value={form.profileId} onChange={set('profileId')} className={fieldClass}><option value="">Use item making charges</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{profile.is_default ? ' (default)' : ''}</option>)}</select></SheetField>}
+            {form.priceMode !== 'hidden' && <SheetField label="Public rounding"><select value={form.roundTo} onChange={set('roundTo')} className={fieldClass}><option value="1">Exact rupee</option><option value="10">Nearest ₹10</option><option value="100">Nearest ₹100</option><option value="500">Nearest ₹500</option><option value="1000">Nearest ₹1,000</option></select></SheetField>}
+          </div>
+        </SheetSection>
+
+        <SheetSection title="Customer view" description="Control what the recipient sees after opening the link.">
+          <div className="divide-y divide-[#EEE5D8] rounded-lg border border-[#E7D9BE] bg-[#FBF9F5] px-3">
+            <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.personalize} onChange={set('personalize')} disabled={!form.recipientName.trim()} /><span>Show “Prepared for {form.recipientName.trim() || 'customer'}”</span></label>
+            <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.watermark} onChange={set('watermark')} disabled={!form.recipientName.trim()} /><span>Watermark photos with recipient name</span></label>
+            {form.priceMode !== 'hidden' && <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.showRate} onChange={set('showRate')} /><span>Show current gold rate</span></label>}
+            {form.priceMode !== 'hidden' && <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.showBreakdown} onChange={set('showBreakdown')} /><span>Show price breakdown</span></label>}
+          </div>
+        </SheetSection>
       </div>
-    </div>
+    </ResponsiveFormSheet>
   );
 }
 

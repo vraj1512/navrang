@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CalendarClock, Check, ChevronLeft, Copy, ExternalLink, KeyRound, Loader2,
-  Pencil, Plus, RefreshCw, RotateCcw, Save, Search, Trash2, X, XCircle,
+  Pencil, Plus, RefreshCw, RotateCcw, Save, Search, Trash2, XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import AppLayout from '../components/AppLayout';
+import ResponsiveFormSheet, { SheetField, SheetSection } from '../components/ResponsiveFormSheet';
 import { del, get, patch, post, put } from '../utils/api';
 
 
@@ -91,36 +92,65 @@ function EditShareDialog({ share, profiles, saving, onClose, onSave }) {
     onSave(body);
   }
 
+  const fieldClass = 'h-11 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm';
+
   return (
-    <div className="fixed inset-0 flex items-end justify-center bg-black/55 p-3 sm:items-center" style={{ zIndex: 100 }} onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div><h2 className="text-lg font-semibold text-[#241813]">Edit shared gallery</h2><p className="mt-1 text-xs text-[#7A685C]">Recipient details are visible only to staff.</p></div>
-          <button onClick={onClose} className="rounded-md p-2 text-[#7A685C]" aria-label="Close"><X size={18} /></button>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Gallery title</span><input value={form.title} onChange={set('title')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Recipient name</span><input value={form.recipientName} onChange={set('recipientName')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Mobile / WhatsApp</span><input value={form.recipientPhone} onChange={set('recipientPhone')} inputMode="tel" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm" /></label>
-          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Reference / notes</span><input value={form.recipientNotes} onChange={set('recipientNotes')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm" /></label>
-          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Stock tags</span><textarea value={form.tags} onChange={set('tags')} rows="2" placeholder="14176, 14177, 14178" className="w-full rounded-lg border border-[#D9CEBE] px-3 py-2 font-mono text-sm" /><span className="mt-1 block text-[11px] text-[#8E7E72]">Add or remove tag numbers. Unavailable pieces are rejected automatically.</span></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Custom expiry</span><input type="datetime-local" value={form.expiresAt} onChange={set('expiresAt')} className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 text-sm" /></label>
-          <div><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Quick expiry</span><div className="grid grid-cols-4 gap-1">{[1, 3, 7, 30].map((days) => <button key={days} onClick={() => extend(days)} className="h-10 rounded-md border border-[#D9CEBE] text-xs font-semibold text-[#5C4A3F]">{days}d</button>)}</div></div>
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Price mode</span><select value={form.priceMode} onChange={set('priceMode')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="live">Live estimate</option><option value="locked">Locked estimate</option><option value="hidden">Hide prices</option></select></label>
-          {form.priceMode !== 'hidden' && <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Making rate card</span><select value={form.profileId} onChange={set('profileId')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="">Use item making charges</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label>}
-          {form.priceMode !== 'hidden' && <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">Public rounding</span><select value={form.roundTo} onChange={set('roundTo')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm">{[1, 10, 100, 500, 1000].map((value) => <option key={value} value={value}>Nearest ₹{value.toLocaleString('en-IN')}</option>)}</select></label>}
-          <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">PIN protection</span><select value={form.pinAction} onChange={set('pinAction')} className="h-10 w-full rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm"><option value="keep">Keep current setting</option><option value="replace">Set a new PIN</option><option value="remove">Remove PIN</option></select></label>
-          {form.pinAction === 'replace' && <label><span className="mb-1 block text-xs font-semibold text-[#5C4A3F]">New PIN</span><input value={form.pin} onChange={(event) => setForm((current) => ({ ...current, pin: event.target.value.replace(/\D/g, '').slice(0, 6) }))} inputMode="numeric" className="h-10 w-full rounded-lg border border-[#D9CEBE] px-3 font-mono text-sm" /></label>}
-        </div>
-        <div className="mt-4 grid gap-2 rounded-lg border border-[#E7D9BE] bg-[#FBF9F5] p-3 text-sm text-[#5C4A3F] sm:grid-cols-2">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.personalize} onChange={set('personalize')} disabled={!form.recipientName.trim()} /> Show recipient name publicly</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.watermark} onChange={set('watermark')} disabled={!form.recipientName.trim()} /> Watermark product photos</label>
-          {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showRate} onChange={set('showRate')} /> Show gold rate</label>}
-          {form.priceMode !== 'hidden' && <label className="flex items-center gap-2"><input type="checkbox" checked={form.showBreakdown} onChange={set('showBreakdown')} /> Show estimate breakdown</label>}
-        </div>
-        <button onClick={submit} disabled={saving} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save gallery</button>
+    <ResponsiveFormSheet
+      title="Edit shared gallery"
+      subtitle="Update the recipient, products, access and public display settings."
+      onClose={onClose}
+      footer={(
+        <button onClick={submit} disabled={saving} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white active:scale-[0.99] disabled:opacity-50">
+          {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save gallery
+        </button>
+      )}
+    >
+      <div className="space-y-5">
+        <SheetSection title="Recipient" description="These details are visible only to staff unless personalization is enabled.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SheetField label="Gallery title" className="sm:col-span-2"><input value={form.title} onChange={set('title')} className={fieldClass} /></SheetField>
+            <SheetField label="Recipient name"><input value={form.recipientName} onChange={set('recipientName')} className={fieldClass} /></SheetField>
+            <SheetField label="Mobile / WhatsApp"><input value={form.recipientPhone} onChange={set('recipientPhone')} inputMode="tel" className={fieldClass} /></SheetField>
+            <SheetField label="Reference / notes" className="sm:col-span-2"><textarea value={form.recipientNotes} onChange={set('recipientNotes')} rows="2" className="min-h-20 w-full resize-none rounded-lg border border-[#D9CEBE] bg-white px-3 py-2.5 text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm" /></SheetField>
+          </div>
+        </SheetSection>
+
+        <SheetSection title="Products" description="Add or remove stock tags included in this customer collection.">
+          <SheetField label="Stock tags" hint="Separate tag numbers with commas or spaces. Unavailable pieces are rejected automatically.">
+            <textarea value={form.tags} onChange={set('tags')} rows="3" placeholder="14176, 14177, 14178" className="min-h-24 w-full resize-none rounded-lg border border-[#D9CEBE] bg-white px-3 py-2.5 font-mono text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm" />
+          </SheetField>
+        </SheetSection>
+
+        <SheetSection title="Link access" description="Change expiry and PIN protection without creating a new URL.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SheetField label="Custom expiry"><input type="datetime-local" value={form.expiresAt} onChange={set('expiresAt')} className={fieldClass} /></SheetField>
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-[#5C4A3F]">Quick expiry</span>
+              <div className="grid grid-cols-4 gap-1.5">{[1, 3, 7, 30].map((days) => <button key={days} type="button" onClick={() => extend(days)} className="h-11 rounded-lg border border-[#D9CEBE] text-xs font-semibold text-[#5C4A3F] active:bg-[#F7F4EF]">{days}d</button>)}</div>
+            </div>
+            <SheetField label="PIN protection"><select value={form.pinAction} onChange={set('pinAction')} className={fieldClass}><option value="keep">Keep current setting</option><option value="replace">Set a new PIN</option><option value="remove">Remove PIN</option></select></SheetField>
+            {form.pinAction === 'replace' && <SheetField label="New PIN" hint="Enter 4 to 6 digits."><input value={form.pin} onChange={(event) => setForm((current) => ({ ...current, pin: event.target.value.replace(/\D/g, '').slice(0, 6) }))} inputMode="numeric" className={`${fieldClass} font-mono`} /></SheetField>}
+          </div>
+        </SheetSection>
+
+        <SheetSection title="Pricing" description="Gallery-only estimates; stock and POS pricing remain unchanged.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SheetField label="Price mode"><select value={form.priceMode} onChange={set('priceMode')} className={fieldClass}><option value="live">Live estimate</option><option value="locked">Locked estimate</option><option value="hidden">Hide prices</option></select></SheetField>
+            {form.priceMode !== 'hidden' && <SheetField label="Making rate card"><select value={form.profileId} onChange={set('profileId')} className={fieldClass}><option value="">Use item making charges</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></SheetField>}
+            {form.priceMode !== 'hidden' && <SheetField label="Public rounding"><select value={form.roundTo} onChange={set('roundTo')} className={fieldClass}>{[1, 10, 100, 500, 1000].map((value) => <option key={value} value={value}>Nearest ₹{value.toLocaleString('en-IN')}</option>)}</select></SheetField>}
+          </div>
+        </SheetSection>
+
+        <SheetSection title="Customer view" description="Choose which details appear after the recipient unlocks the gallery.">
+          <div className="divide-y divide-[#EEE5D8] rounded-lg border border-[#E7D9BE] bg-[#FBF9F5] px-3">
+            <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.personalize} onChange={set('personalize')} disabled={!form.recipientName.trim()} /><span>Show recipient name publicly</span></label>
+            <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.watermark} onChange={set('watermark')} disabled={!form.recipientName.trim()} /><span>Watermark product photos</span></label>
+            {form.priceMode !== 'hidden' && <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.showRate} onChange={set('showRate')} /><span>Show current gold rate</span></label>}
+            {form.priceMode !== 'hidden' && <label className="flex min-h-12 items-center gap-3 py-2 text-sm text-[#5C4A3F]"><input type="checkbox" className="h-5 w-5" checked={form.showBreakdown} onChange={set('showBreakdown')} /><span>Show estimate breakdown</span></label>}
+          </div>
+        </SheetSection>
       </div>
-    </div>
+    </ResponsiveFormSheet>
   );
 }
 
