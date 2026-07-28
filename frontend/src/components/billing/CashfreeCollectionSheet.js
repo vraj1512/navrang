@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, Copy, ExternalLink, Loader2, LockKeyhole,
-  QrCode, RefreshCw, RotateCcw, Share2, ShieldCheck, XCircle,
+  AlertTriangle, BarChart3, CheckCircle2, Copy, CreditCard, ExternalLink,
+  IndianRupee, Loader2, LockKeyhole, QrCode, RefreshCw, RotateCcw, Share2,
+  ShieldCheck, Smartphone, XCircle,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
@@ -25,6 +26,82 @@ const statusLabel = (status) => ({
   REVIEW_REQUIRED: 'Owner review required',
 }[status] || status || 'Unknown');
 
+const percent = (value) => `${Number(value || 0).toFixed(1)}%`;
+
+
+function CampaignTracker({ tracker }) {
+  if (!tracker) return null;
+  const hasActivity = Number(tracker.transaction_count || 0) > 0;
+  const risk = tracker.monthly_cap_exceeded
+    || tracker.rm_credit_card_review_required
+    || (hasActivity && !tracker.official_upi_minimum_met);
+
+  let status = `₹5 lakh account review is ${money(tracker.remaining_to_account_review)} away.`;
+  if (!tracker.campaign_active) {
+    status = 'The published campaign period is not active. Confirm current pricing with Cashfree.';
+  } else if (!hasActivity) {
+    status = 'No verified Cashfree payments are recorded for this month yet.';
+  } else if (tracker.monthly_cap_exceeded) {
+    status = 'Monthly GTV is above the published ₹20 lakh free-MDR cap.';
+  } else if (tracker.rm_credit_card_review_required) {
+    status = 'RM review warning: the ₹5 lakh checkpoint is reached and card share is 60% or more. Get written Cashfree confirmation before relying on free MDR.';
+  } else if (!tracker.official_upi_minimum_met) {
+    status = 'Published-term warning: UPI is below the 40% monthly GTV minimum.';
+  } else if (tracker.checkpoint_reached) {
+    status = '₹5 lakh account checkpoint reached; the recorded mix currently meets the published 40% UPI minimum.';
+  }
+
+  return (
+    <section className={`border p-4 ${risk ? 'border-red-300 bg-red-50' : 'border-[#D9CEBE] bg-[#FFFDF8]'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 gap-2.5">
+          <BarChart3 size={19} className={`mt-0.5 shrink-0 ${risk ? 'text-red-700' : 'text-[#7A5B22]'}`} />
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[#241813]">Cashfree campaign tracker</p>
+            <p className="mt-0.5 text-[11px] leading-4 text-[#7A685C]">{tracker.month} · {tracker.transaction_count} verified transaction{tracker.transaction_count === 1 ? '' : 's'}</p>
+          </div>
+        </div>
+        <a href={tracker.terms_url} target="_blank" rel="noopener noreferrer" className="flex h-9 shrink-0 items-center gap-1.5 border border-[#D9CEBE] bg-white px-2.5 text-[11px] font-semibold text-[#5C0E1B]" aria-label="Open official Cashfree campaign terms">
+          Terms <ExternalLink size={12} />
+        </a>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 divide-x divide-[#E7D9BE] border-y border-[#E7D9BE] bg-white py-3">
+        <div className="min-w-0 px-2 first:pl-0">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><IndianRupee size={11} />Monthly GTV</div>
+          <p className="mt-1 truncate text-sm font-bold text-[#241813]">{money(tracker.total_gtv)}</p>
+        </div>
+        <div className="min-w-0 px-2">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><Smartphone size={11} />UPI</div>
+          <p className={`mt-1 text-sm font-bold ${hasActivity && !tracker.official_upi_minimum_met ? 'text-red-700' : 'text-emerald-700'}`}>{percent(tracker.upi_share)}</p>
+        </div>
+        <div className="min-w-0 px-2 pr-0">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><CreditCard size={11} />Credit card</div>
+          <p className={`mt-1 text-sm font-bold ${tracker.rm_credit_card_review_required ? 'text-red-700' : 'text-[#241813]'}`}>{percent(tracker.credit_card_share)}</p>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px] font-semibold text-[#5C4A3F]"><span>New-account review checkpoint</span><span>{money(tracker.total_gtv)} / {money(tracker.account_review_gtv)}</span></div>
+          <div className="h-2 overflow-hidden bg-[#EDE5D9]"><div className="h-full bg-[#B58A3A]" style={{ width: `${Math.min(Number(tracker.account_review_progress || 0), 100)}%` }} /></div>
+        </div>
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px] font-semibold text-[#5C4A3F]"><span>Monthly free-MDR GTV cap</span><span>{money(tracker.total_gtv)} / {money(tracker.monthly_gtv_cap)}</span></div>
+          <div className="h-2 overflow-hidden bg-[#EDE5D9]"><div className={`h-full ${tracker.monthly_cap_exceeded ? 'bg-red-600' : 'bg-[#5C0E1B]'}`} style={{ width: `${Math.min(Number(tracker.monthly_cap_progress || 0), 100)}%` }} /></div>
+        </div>
+      </div>
+
+      <div className={`mt-4 flex gap-2 border-l-4 px-3 py-2.5 text-xs font-semibold leading-5 ${risk ? 'border-red-600 bg-white text-red-900' : 'border-[#B58A3A] bg-white text-[#5C4A3F]'}`}>
+        {risk ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <ShieldCheck size={16} className="mt-0.5 shrink-0" />}
+        <span>{status}</span>
+      </div>
+      <p className="mt-3 text-[11px] leading-4 text-[#7A685C]">Official published rule: UPI must be at least 40% of monthly GTV. Account-specific RM instruction: Cashfree reviews this new account at ₹5 lakh and 60% card share is a cancellation risk. Other non-UPI share: {percent(tracker.non_upi_share)}.</p>
+      <p className="mt-2 text-[10px] leading-4 text-[#9A8778]">{tracker.source_note}</p>
+    </section>
+  );
+}
+
 export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, admin = false }) {
   const [requests, setRequests] = useState([]);
   const [amount, setAmount] = useState(String(Number(invoice.balance_due || 0).toFixed(2)));
@@ -34,6 +111,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
   const [postingEnabled, setPostingEnabled] = useState(false);
   const [refundsEnabled, setRefundsEnabled] = useState(false);
   const [releasePolicy, setReleasePolicy] = useState('settled');
+  const [campaignTracker, setCampaignTracker] = useState(null);
   const latest = requests[0] || null;
   const active = useMemo(() => requests.find((row) => row.status === 'ACTIVE') || null, [requests]);
   const pendingPost = useMemo(
@@ -51,6 +129,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
       setPostingEnabled(Boolean(data.payment_posting_enabled));
       setRefundsEnabled(Boolean(data.refunds_enabled));
       setReleasePolicy(data.release_policy || 'settled');
+      setCampaignTracker(data.campaign_tracker || null);
     } catch (error) {
       toast.error(error?.sanitizedMessage || 'Could not load online payment requests');
     } finally {
@@ -206,6 +285,8 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
           </section>
 
           {!cashfreeEnabled && <section className="flex items-center gap-2 border border-[#D9CEBE] bg-[#FFFDF8] p-3 text-xs font-semibold text-[#5C4A3F]"><LockKeyhole size={15} />Cashfree collection is disabled until the approved payment website and sandbox checks are complete.</section>}
+
+          {admin && <CampaignTracker tracker={campaignTracker} />}
 
           {cashfreeEnabled && !active && !pendingPost && Number(invoice.balance_due || 0) > 0.5 && (
             <section>

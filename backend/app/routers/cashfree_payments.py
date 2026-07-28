@@ -6,8 +6,8 @@ import hashlib
 import logging
 import re
 import uuid
-from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -41,6 +41,13 @@ _PHONE_RE = re.compile(r"\D+")
 _TERMINAL_ATTEMPT_STATES = {"POSTED", "FAILED", "TERMINATED", "EXPIRED", "USER_DROPPED"}
 _VERIFIED_REQUEST_STATUS = "VERIFIED_PENDING_POST"
 _VERIFIED_ATTEMPT_STATUS = "VERIFIED"
+_CAMPAIGN_START = date(2026, 6, 12)
+_CAMPAIGN_END = date(2026, 8, 31)
+_CAMPAIGN_MONTHLY_GTV_CAP = Decimal("2000000.00")
+_CAMPAIGN_ACCOUNT_REVIEW_GTV = Decimal("500000.00")
+_CAMPAIGN_MIN_UPI_SHARE = Decimal("40.00")
+_CAMPAIGN_RM_CREDIT_CARD_REVIEW_SHARE = Decimal("60.00")
+_CAMPAIGN_TERMS_URL = "https://www.cashfree.com/payment-gateway-charges/#cf-10yr-anniversary-tnc"
 
 
 class CreatePaymentRequestBody(BaseModel):
@@ -185,6 +192,15 @@ def _payment_group_key(payment: dict) -> str:
     return str(payment.get("payment_group") or "").strip().lower().replace(" ", "_")
 
 
+def _upi_instrument(payment: dict) -> str:
+    stored = str(payment.get("upi_instrument") or "").strip().upper()
+    if stored:
+        return stored
+    method_details = payment.get("payment_method") or {}
+    upi_details = method_details.get("upi") if isinstance(method_details, dict) else {}
+    return str((upi_details or {}).get("upi_instrument") or "").strip().upper()
+
+
 def _assert_postable_payment_method(payment: dict) -> None:
     payment_group = _payment_group_key(payment)
     if payment_group not in Config.CASHFREE_POSTABLE_PAYMENT_GROUPS:
@@ -196,9 +212,7 @@ def _assert_postable_payment_method(payment: dict) -> None:
             ),
         )
     if payment_group == "upi":
-        method_details = payment.get("payment_method") or {}
-        upi_details = method_details.get("upi") if isinstance(method_details, dict) else {}
-        instrument = str((upi_details or {}).get("upi_instrument") or "").upper()
+        instrument = _upi_instrument(payment)
         if any(marker in instrument for marker in ("CREDIT", "PPI", "PREPAID")):
             raise HTTPException(
                 status_code=409,
@@ -207,6 +221,124 @@ def _assert_postable_payment_method(payment: dict) -> None:
                     "for gold release. Do not release goods; owner review is required."
                 ),
             )
+
+
+def _campaign_channel(payment: dict) -> str:
+    group = _payment_group_key(payment)
+    instrument = _upi_instrument(payment)
+    if "credit_card" in group:
+        return "credit_card"
+    if group == "upi" or group.startswith("upi_"):
+        if "CREDIT" in instrument and "CARD" in instrument:
+            return "credit_card"
+        if any(marker in instrument for marker in ("CREDIT", "PPI", "PREPAID")):
+            return "other"
+        return "upi"
+    return "other"
+
+
+def _campaign_amount(value: Any) -> Optional[Decimal]:
+    try:
+        amount = Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return amount if amount.is_finite() and amount > 0 else None
+
+
+def _cashfree_campaign_tracker(payments: list[dict], *, now: Optional[datetime] = None) -> dict:
+    """Summarize this month's locally verified GTV for the Cashfree campaign."""
+    current = now or get_ist_now()
+    totals = {
+        "upi": Decimal("0.00"),
+        "credit_card": Decimal("0.00"),
+        "other": Decimal("0.00"),
+    }
+    seen_payment_ids = set()
+    transaction_count = 0
+
+    for payment in payments:
+        payment_id = str(payment.get("cf_payment_id") or "").strip()
+        if not payment_id or payment_id in seen_payment_ids:
+            continue
+        paid_at = _parse_iso(payment.get("payment_time")) or _parse_iso(payment.get("gateway_verified_at"))
+        if not paid_at:
+            continue
+        if paid_at.tzinfo and current.tzinfo:
+            paid_at = paid_at.astimezone(current.tzinfo)
+        if paid_at.year != current.year or paid_at.month != current.month:
+            continue
+        amount = _campaign_amount(
+            payment.get("gateway_verified_amount", payment.get("payment_amount"))
+        )
+        if amount is None:
+            continue
+        seen_payment_ids.add(payment_id)
+        totals[_campaign_channel(payment)] += amount
+        transaction_count += 1
+
+    total_gtv = sum(totals.values(), Decimal("0.00"))
+
+    def exact_share(amount: Decimal) -> Decimal:
+        if total_gtv <= 0:
+            return Decimal("0.00")
+        return (amount / total_gtv) * Decimal("100")
+
+    def displayed_share(amount: Decimal) -> float:
+        return float(exact_share(amount).quantize(Decimal("0.01"), rounding=ROUND_DOWN))
+
+    upi_share = exact_share(totals["upi"])
+    credit_card_share = exact_share(totals["credit_card"])
+    non_upi_gtv = totals["credit_card"] + totals["other"]
+    checkpoint_reached = total_gtv >= _CAMPAIGN_ACCOUNT_REVIEW_GTV
+    official_upi_minimum_met = total_gtv == 0 or upi_share >= _CAMPAIGN_MIN_UPI_SHARE
+    rm_credit_card_review_required = (
+        checkpoint_reached
+        and credit_card_share >= _CAMPAIGN_RM_CREDIT_CARD_REVIEW_SHARE
+    )
+
+    return {
+        "month": current.strftime("%B %Y"),
+        "campaign_active": _CAMPAIGN_START <= current.date() <= _CAMPAIGN_END,
+        "campaign_start": _CAMPAIGN_START.isoformat(),
+        "campaign_end": _CAMPAIGN_END.isoformat(),
+        "terms_url": _CAMPAIGN_TERMS_URL,
+        "terms_checked_on": "2026-07-28",
+        "monthly_gtv_cap": float(_CAMPAIGN_MONTHLY_GTV_CAP),
+        "account_review_gtv": float(_CAMPAIGN_ACCOUNT_REVIEW_GTV),
+        "minimum_upi_share": float(_CAMPAIGN_MIN_UPI_SHARE),
+        "rm_credit_card_review_share": float(_CAMPAIGN_RM_CREDIT_CARD_REVIEW_SHARE),
+        "transaction_count": transaction_count,
+        "total_gtv": float(total_gtv),
+        "upi_gtv": float(totals["upi"]),
+        "credit_card_gtv": float(totals["credit_card"]),
+        "other_gtv": float(totals["other"]),
+        "non_upi_gtv": float(non_upi_gtv),
+        "upi_share": displayed_share(totals["upi"]),
+        "credit_card_share": displayed_share(totals["credit_card"]),
+        "non_upi_share": displayed_share(non_upi_gtv),
+        "remaining_to_account_review": float(max(
+            _CAMPAIGN_ACCOUNT_REVIEW_GTV - total_gtv, Decimal("0.00")
+        )),
+        "remaining_free_gtv": float(max(
+            _CAMPAIGN_MONTHLY_GTV_CAP - total_gtv, Decimal("0.00")
+        )),
+        "account_review_progress": min(
+            round(float((total_gtv / _CAMPAIGN_ACCOUNT_REVIEW_GTV) * Decimal("100")), 2),
+            100.0,
+        ),
+        "monthly_cap_progress": min(
+            round(float((total_gtv / _CAMPAIGN_MONTHLY_GTV_CAP) * Decimal("100")), 2),
+            100.0,
+        ),
+        "checkpoint_reached": checkpoint_reached,
+        "official_upi_minimum_met": official_upi_minimum_met,
+        "rm_credit_card_review_required": rm_credit_card_review_required,
+        "monthly_cap_exceeded": total_gtv > _CAMPAIGN_MONTHLY_GTV_CAP,
+        "source_note": (
+            "ERP total uses Cashfree payments verified by this system. Cashfree Dashboard "
+            "and written Cashfree confirmation control final campaign eligibility."
+        ),
+    }
 
 
 def _settlement_proof(
@@ -355,6 +487,7 @@ async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> 
                 "cf_order_id": order.get("cf_order_id"),
                 "cf_payment_id": verified["cf_payment_id"],
                 "payment_group": payment.get("payment_group"),
+                "upi_instrument": _upi_instrument(payment) or None,
                 "bank_reference": payment.get("bank_reference"),
                 "payment_time": payment.get("payment_time"),
                 "payment_amount": verified["payment_amount"],
@@ -376,6 +509,7 @@ async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> 
             "cf_payment_id": verified["cf_payment_id"],
             "payment_method": _payment_method(payment.get("payment_group")),
             "payment_group": payment.get("payment_group"),
+            "upi_instrument": _upi_instrument(payment) or None,
             "bank_reference": payment.get("bank_reference"),
             "payment_time": payment.get("payment_time"),
             "gateway_verified_amount": verified["payment_amount"],
@@ -595,6 +729,7 @@ async def _apply_verified_payment(
                 "cf_order_id": order.get("cf_order_id"),
                 "cf_payment_id": cf_payment_id,
                 "payment_group": payment.get("payment_group"),
+                "upi_instrument": _upi_instrument(payment) or None,
                 "payment_method": payment.get("payment_method"),
                 "bank_reference": payment.get("bank_reference"),
                 "payment_time": payment.get("payment_time"),
@@ -616,6 +751,7 @@ async def _apply_verified_payment(
                 "cf_payment_id": cf_payment_id,
                 "payment_method": _payment_method(payment.get("payment_group")),
                 "payment_group": payment.get("payment_group"),
+                "upi_instrument": _upi_instrument(payment) or None,
                 "bank_reference": payment.get("bank_reference"),
                 "paid_at": payment.get("payment_time") or now,
                 "applied_amount": payment_amount,
@@ -1045,12 +1181,30 @@ async def list_invoice_payment_requests(
             **sanitize_doc(row),
             "public_url": _public_url(token) if token else None,
         })
+    campaign_tracker = None
+    if current_user.get("role") == UserRole.ADMIN.value:
+        now = get_ist_now()
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if now.month == 12:
+            next_month = month_start.replace(year=now.year + 1, month=1)
+        else:
+            next_month = month_start.replace(month=now.month + 1)
+        campaign_payments = await database.db.cashfree_payment_requests.find({
+            "firm_id": "NJ",
+            "cf_payment_id": {"$type": "string", "$gt": ""},
+            "gateway_verified_at": {
+                "$gte": month_start.isoformat(),
+                "$lt": next_month.isoformat(),
+            },
+        }).sort("gateway_verified_at", -1).to_list(5000)
+        campaign_tracker = _cashfree_campaign_tracker(campaign_payments, now=now)
     return {
         "requests": result,
         "cashfree_enabled": Config.CASHFREE_ENABLED,
         "payment_posting_enabled": Config.CASHFREE_PAYMENT_POSTING_ENABLED,
         "refunds_enabled": Config.CASHFREE_REFUNDS_ENABLED,
         "release_policy": Config.CASHFREE_RELEASE_POLICY,
+        "campaign_tracker": campaign_tracker,
     }
 
 

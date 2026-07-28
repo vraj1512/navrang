@@ -42,6 +42,25 @@ Cards, prepaid cards and wallets may be activated on the Cashfree merchant accou
 
 Cashfree can classify RuPay credit-card-on-UPI, UPI credit line and prepaid UPI instruments under the broader UPI family. The ERP rejects credit, PPI and prepaid UPI instruments even when `payment_group` is `upi`. Disable those instruments in Cashfree for the production gold flow so customers do not complete a payment that staff cannot release against.
 
+## Anniversary Campaign Tracker
+
+Cashfree's published anniversary terms, checked on July 28, 2026, state that the campaign runs from June 12, 2026 through August 31, 2026, provides zero transaction fee on up to ₹20 lakh of GTV per month, and requires UPI to remain at least 40% of monthly GTV.
+
+Cashfree's RM separately stated that this new account will be reviewed when campaign GTV reaches ₹5 lakh and that a 60% credit-card share can nullify the free-MDR benefit. The ₹5 lakh checkpoint is account-specific and is not written on the public terms page, so retain written confirmation from Cashfree before relying on the benefit.
+
+The owner-only ERP tracker shows:
+
+- Verified monthly Cashfree GTV and transaction count.
+- Progress to the account-specific ₹5 lakh review checkpoint.
+- Progress to the published ₹20 lakh monthly free-MDR GTV cap.
+- UPI, card and total non-UPI shares.
+- A published-rule warning when UPI is below 40%.
+- A separate RM warning when the ₹5 lakh checkpoint is reached and card share is at least 60%.
+
+The tracker is an operational estimate from Cashfree payments verified by this ERP. Cashfree Dashboard totals and written Cashfree confirmation control final campaign eligibility.
+
+Official terms: https://www.cashfree.com/payment-gateway-charges/#cf-10yr-anniversary-tnc
+
 ## Approved Domain Dependency
 
 Cashfree approved `navrangjewellers.co.in`, not `nj.zexus.co`.

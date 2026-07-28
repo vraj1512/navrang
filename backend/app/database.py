@@ -465,6 +465,11 @@ async def create_database_indexes():
             [("firm_id", 1), ("status", 1), ("expires_at", 1)],
             name="idx_cashfree_requests_firm_status_expiry",
         )
+        await safe_create_index(
+            db.cashfree_payment_requests,
+            [("firm_id", 1), ("gateway_verified_at", -1)],
+            name="idx_cashfree_requests_campaign_month",
+        )
         await create_cashfree_index(
             db.cashfree_payment_requests,
             "active_invoice_slot",

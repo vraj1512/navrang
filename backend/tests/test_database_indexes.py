@@ -134,6 +134,9 @@ def test_cashfree_indexes_enforce_order_payment_and_active_attempt_uniqueness(mo
     assert calls["idx_cashfree_requests_active_invoice"][2]["partialFilterExpression"] == {
         "active_invoice_slot": {"$type": "string"},
     }
+    assert calls["idx_cashfree_requests_campaign_month"][1] == [
+        ("firm_id", 1), ("gateway_verified_at", -1),
+    ]
     assert calls["idx_cashfree_attempts_order"][2]["unique"] is True
     assert calls["idx_cashfree_attempts_active_slot"][2]["partialFilterExpression"] == {
         "active_slot": {"$type": "string"},
