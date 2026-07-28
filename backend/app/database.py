@@ -439,6 +439,76 @@ async def create_database_indexes():
         await safe_create_index(db.installment_plans, [("firm_id", 1), ("customer_id", 1)], name="idx_installments_firm_customer")
         await safe_create_index(db.cash_flow_entries, [("firm_id", 1), ("created_at", -1)], name="idx_cashflow_firm_created")
 
+        # Cashfree Payments — all records are NJ-only, but firm_id remains indexed
+        # so every operational query makes that boundary explicit.
+        async def create_cashfree_index(collection, fields, *, name, unique=False, **kwargs):
+            created = await safe_create_index(
+                collection,
+                fields,
+                unique=unique,
+                name=name,
+                **kwargs,
+            )
+            if Config.CASHFREE_ENABLED and unique and not created:
+                critical_index_failures.append(name)
+            return created
+
+        await create_cashfree_index(db.cashfree_payment_requests, "id", unique=True, name="idx_cashfree_requests_id")
+        await create_cashfree_index(db.cashfree_payment_requests, "token_hash", unique=True, name="idx_cashfree_requests_token")
+        await safe_create_index(
+            db.cashfree_payment_requests,
+            [("invoice_id", 1), ("created_at", -1)],
+            name="idx_cashfree_requests_invoice_date",
+        )
+        await safe_create_index(
+            db.cashfree_payment_requests,
+            [("firm_id", 1), ("status", 1), ("expires_at", 1)],
+            name="idx_cashfree_requests_firm_status_expiry",
+        )
+        await create_cashfree_index(
+            db.cashfree_payment_requests,
+            "active_invoice_slot",
+            unique=True,
+            name="idx_cashfree_requests_active_invoice",
+            partialFilterExpression={"active_invoice_slot": {"$type": "string"}},
+        )
+        await create_cashfree_index(db.cashfree_payment_attempts, "id", unique=True, name="idx_cashfree_attempts_id")
+        await create_cashfree_index(db.cashfree_payment_attempts, "order_id", unique=True, name="idx_cashfree_attempts_order")
+        await create_cashfree_index(
+            db.cashfree_payment_attempts,
+            "active_slot",
+            unique=True,
+            name="idx_cashfree_attempts_active_slot",
+            partialFilterExpression={"active_slot": {"$type": "string"}},
+        )
+        await create_cashfree_index(
+            db.cashfree_payment_attempts,
+            "cf_payment_id",
+            unique=True,
+            name="idx_cashfree_attempts_cf_payment",
+            partialFilterExpression={"cf_payment_id": {"$type": "string", "$gt": ""}},
+        )
+        await safe_create_index(
+            db.cashfree_payment_attempts,
+            [("request_id", 1), ("created_at", -1)],
+            name="idx_cashfree_attempts_request_date",
+        )
+        await create_cashfree_index(db.cashfree_webhook_events, "id", unique=True, name="idx_cashfree_webhooks_id")
+        await safe_create_index(db.cashfree_webhook_events, "received_at", name="idx_cashfree_webhooks_received")
+        await create_cashfree_index(db.cashfree_refunds, "id", unique=True, name="idx_cashfree_refunds_id")
+        await create_cashfree_index(db.cashfree_refunds, "refund_id", unique=True, name="idx_cashfree_refunds_refund")
+        await create_cashfree_index(
+            db.cashfree_refunds,
+            "cf_refund_id",
+            unique=True,
+            name="idx_cashfree_refunds_cf_refund",
+            partialFilterExpression={"cf_refund_id": {"$type": "string", "$gt": ""}},
+        )
+        await safe_create_index(
+            db.cashfree_refunds,
+            [("invoice_id", 1), ("created_at", -1)],
+            name="idx_cashfree_refunds_invoice_date",
+        )
         # Advances collection
         await safe_create_index(db.advances, "id", unique=True, name="idx_advances_id")
         await safe_create_index(db.advances, "customer_id", name="idx_advances_customer_id")

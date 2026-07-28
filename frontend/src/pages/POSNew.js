@@ -15,6 +15,7 @@ import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
+import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionSheet';
 import { stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
 
@@ -84,6 +85,7 @@ const SELLER_STATE_CODE = '24';
 const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Puducherry', 'Chandigarh'];
 const PAY_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
 const ADV_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
+const CASHFREE_UI_ENABLED = process.env.REACT_APP_CASHFREE_ENABLED === 'true';
 
 // ─── Helpers (verbatim from POS.js) ───────────────────────────────────────────
 function calcItem(item, taxMode = 'cgst_sgst') {
@@ -467,6 +469,7 @@ export default function POSNew() {
   const [paymentDueDate, setPaymentDueDate] = useState('');
   const [notes, setNotes] = useState('');
   const [finalInvoice, setFinalInvoice] = useState(null);
+  const [showCashfree, setShowCashfree] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [connectQ, setConnectQ] = useState('');
   const [connectResults, setConnectResults] = useState([]);
@@ -967,7 +970,7 @@ export default function POSNew() {
     if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
   };
-  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
+  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -1097,6 +1100,7 @@ export default function POSNew() {
                 <div className="doneacts">
                   <button className="btn btn-gold" onClick={openPDF}><Printer />Print</button>
                   <button className="btn btn-outline" onClick={shareWhatsApp}><Share2 />Share</button>
+                  {CASHFREE_UI_ENABLED && !isSecondFirmMode && Number(bal) > 0.5 && <button className="btn btn-gold" onClick={() => setShowCashfree(true)}><Wallet />Collect online</button>}
                   <button className="btn btn-wine full3" onClick={reset}><Plus />New bill</button>
                 </div>
               </div>
@@ -1158,6 +1162,19 @@ export default function POSNew() {
             </div>
           </div>
         </div>
+        {showCashfree && finalInvoice && (
+          <CashfreeCollectionSheet
+            invoice={finalInvoice}
+            onClose={() => setShowCashfree(false)}
+            onUpdated={async () => {
+              try {
+                const response = await get(`/invoices/${finalInvoice.id}`);
+                setFinalInvoice(response.data || response);
+              } catch { /* invoice list remains the recovery path */ }
+            }}
+            admin={user?.role === 'admin'}
+          />
+        )}
       </div>
     );
   }

@@ -147,6 +147,11 @@ class Counters:
         return {"sequence_value": self.state.counters[key]}
 
 
+class EmptyCashfreeRequests:
+    async def find_one(self, _query, session=None):
+        return None
+
+
 class State:
     def __init__(self, fail_invoice_update=False):
         self.invoice = {
@@ -205,6 +210,7 @@ class Db:
         self.stock_items = state.stock_items
         self.advances = state.advances
         self.counters = state.counters_api
+        self.cashfree_payment_requests = EmptyCashfreeRequests()
 
 
 class Session:
@@ -365,4 +371,22 @@ def test_reversal_rejects_unknown_firm_namespace(monkeypatch, operation):
 
     assert exc_info.value.status_code == 400
     assert "Unsupported firm" in exc_info.value.detail
+    assert state.snapshot() == before
+
+
+@pytest.mark.parametrize("operation", ["delete", "estimate"])
+def test_reversal_rejects_verified_cashfree_invoice(monkeypatch, operation):
+    state = install(monkeypatch)
+    state.invoice["payments"] = [{
+        "method": "UPI",
+        "amount": 200,
+        "source": "cashfree",
+        "verified": True,
+        "cf_payment_id": "cf-1",
+    }]
+    before = state.snapshot()
+
+    with pytest.raises(billing.HTTPException, match="verified Cashfree"):
+        asyncio.run(run_helper(operation, state))
+
     assert state.snapshot() == before

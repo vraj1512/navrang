@@ -101,7 +101,7 @@ class Config:
     SENTRY_RELEASE: Optional[str] = os.getenv('SENTRY_RELEASE')
 
     # ============ CORS & SECURITY ============
-    CORS_ORIGINS: list = [item.strip() for item in os.getenv('CORS_ORIGINS', 'http://localhost:3000,https://nj.zexus.co,https://api.nj.zexus.co').split(',') if item.strip()]
+    CORS_ORIGINS: list = [item.strip() for item in os.getenv('CORS_ORIGINS', 'http://localhost:3000,https://nj.zexus.co,https://api.nj.zexus.co,https://navrangjewellers.co.in,https://www.navrangjewellers.co.in').split(',') if item.strip()]
     COOKIE_DOMAIN: Optional[str] = os.getenv('COOKIE_DOMAIN')
     SCHEDULER_MODE: str = os.getenv('SCHEDULER_MODE', 'external')
     # CSP connect-src domains — space-separated list of API origins allowed in browser
@@ -120,6 +120,59 @@ class Config:
     # SHA-256 hash of the IE1 passcode. Backend compares X-Firm-Token header against this.
     # Set to empty string to disable IE1 access entirely.
     IE1_FIRM_HASH: str = os.getenv('IE1_FIRM_HASH', '')
+
+    # ============ CASHFREE PAYMENTS (NJ FIRM ONLY) ============
+    # Disabled by default so missing credentials never affect normal billing.
+    CASHFREE_ENABLED: bool = os.getenv('CASHFREE_ENABLED', 'false').lower() in ('true', '1', 'yes')
+    CASHFREE_ENV: str = os.getenv('CASHFREE_ENV', 'sandbox').lower()
+    CASHFREE_CLIENT_ID: str = os.getenv('CASHFREE_CLIENT_ID', '')
+    CASHFREE_CLIENT_SECRET: str = os.getenv('CASHFREE_CLIENT_SECRET', '')
+    CASHFREE_API_VERSION: str = os.getenv('CASHFREE_API_VERSION', '2026-01-01')
+    CASHFREE_PUBLIC_BASE_URL: str = os.getenv(
+        'CASHFREE_PUBLIC_BASE_URL',
+        'https://navrangjewellers.co.in',
+    ).rstrip('/')
+    CASHFREE_NOTIFY_URL: str = os.getenv(
+        'CASHFREE_NOTIFY_URL',
+        'https://api.nj.zexus.co/api/cashfree/webhooks',
+    )
+    CASHFREE_ALLOWED_PUBLIC_ORIGINS: list = [
+        item.strip().rstrip('/')
+        for item in os.getenv(
+            'CASHFREE_ALLOWED_PUBLIC_ORIGINS',
+            'https://navrangjewellers.co.in,https://www.navrangjewellers.co.in,http://localhost:3000',
+        ).split(',')
+        if item.strip()
+    ]
+    CASHFREE_WEBHOOK_TOLERANCE_SECONDS: int = int(
+        os.getenv('CASHFREE_WEBHOOK_TOLERANCE_SECONDS', '300')
+    )
+    CASHFREE_ORDER_EXPIRY_MINUTES: int = int(
+        os.getenv('CASHFREE_ORDER_EXPIRY_MINUTES', '30')
+    )
+    CASHFREE_PAYMENT_REQUEST_HOURS: int = int(
+        os.getenv('CASHFREE_PAYMENT_REQUEST_HOURS', '168')
+    )
+    CASHFREE_PAYMENT_POSTING_ENABLED: bool = os.getenv(
+        'CASHFREE_PAYMENT_POSTING_ENABLED', 'false'
+    ).lower() in ('true', '1', 'yes')
+    CASHFREE_REFUNDS_ENABLED: bool = os.getenv(
+        'CASHFREE_REFUNDS_ENABLED', 'false'
+    ).lower() in ('true', '1', 'yes')
+    CASHFREE_RELEASE_POLICY: str = os.getenv(
+        'CASHFREE_RELEASE_POLICY', 'settled'
+    ).strip().lower()
+    CASHFREE_PAYMENT_METHODS: str = os.getenv(
+        'CASHFREE_PAYMENT_METHODS', 'upi,nb,banktransfer'
+    ).strip()
+    CASHFREE_POSTABLE_PAYMENT_GROUPS: set = {
+        item.strip().lower()
+        for item in os.getenv(
+            'CASHFREE_POSTABLE_PAYMENT_GROUPS',
+            'upi,net_banking,bank_transfer',
+        ).split(',')
+        if item.strip()
+    }
 
     # ============ TUFTECH API PROXY (admin credit dashboard) ============
     TUFTECH_API_KEY: str = os.getenv('TUFTECH_API_KEY', '')
@@ -203,6 +256,37 @@ class Config:
             logging.info("✅ OneSignal push notifications enabled")
         else:
             logging.warning("⚠️ OneSignal not configured - push notifications disabled")
+
+        if cls.CASHFREE_ENV not in {"sandbox", "production"}:
+            raise ValueError("CASHFREE_ENV must be either 'sandbox' or 'production'.")
+        if cls.CASHFREE_RELEASE_POLICY not in {"settled", "verified"}:
+            raise ValueError("CASHFREE_RELEASE_POLICY must be either 'settled' or 'verified'.")
+        if cls.ENVIRONMENT.lower() == "production" and cls.CASHFREE_PAYMENT_POSTING_ENABLED:
+            if cls.CASHFREE_RELEASE_POLICY != "settled":
+                raise ValueError(
+                    "Production Cashfree posting requires CASHFREE_RELEASE_POLICY=settled."
+                )
+        if cls.ENVIRONMENT.lower() == "production" and cls.CASHFREE_REFUNDS_ENABLED:
+            raise ValueError(
+                "CASHFREE_REFUNDS_ENABLED must remain false in production until the refund workflow is separately approved."
+            )
+        if cls.CASHFREE_ENABLED:
+            if not cls.CASHFREE_CLIENT_ID or not cls.CASHFREE_CLIENT_SECRET:
+                raise ValueError(
+                    "CASHFREE_ENABLED=true requires CASHFREE_CLIENT_ID and CASHFREE_CLIENT_SECRET."
+                )
+            if cls.ENVIRONMENT.lower() == "production" and not cls.CASHFREE_PUBLIC_BASE_URL.startswith("https://"):
+                raise ValueError("CASHFREE_PUBLIC_BASE_URL must use HTTPS in production.")
+            if cls.CASHFREE_ENV != "production" and cls.CASHFREE_PAYMENT_POSTING_ENABLED:
+                if cls.ENVIRONMENT.lower() == "production":
+                    raise ValueError(
+                        "CASHFREE_PAYMENT_POSTING_ENABLED cannot be true in production "
+                        "while CASHFREE_ENV is sandbox."
+                    )
+                logging.warning("Cashfree invoice posting is enabled while using sandbox credentials")
+            logging.info("✅ Cashfree Payments enabled for NJ firm (%s)", cls.CASHFREE_ENV)
+        else:
+            logging.info("Cashfree Payments disabled")
 
         # Validate CORS configuration
         if not cls.CORS_ORIGINS:
