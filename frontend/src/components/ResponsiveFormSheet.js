@@ -1,5 +1,17 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+
+
+function readVisualViewport() {
+  const viewport = window.visualViewport;
+  return {
+    width: Math.round(viewport?.width || window.innerWidth),
+    height: Math.round(viewport?.height || window.innerHeight),
+    top: Math.round(viewport?.offsetTop || 0),
+    left: Math.round(viewport?.offsetLeft || 0),
+  };
+}
 
 
 export default function ResponsiveFormSheet({
@@ -10,23 +22,64 @@ export default function ResponsiveFormSheet({
   footer,
   maxWidth = 'sm:max-w-2xl',
 }) {
+  const [viewport, setViewport] = useState(readVisualViewport);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previousOverflow; };
   }, []);
 
-  return (
+  useEffect(() => {
+    const visualViewport = window.visualViewport;
+    const updateViewport = () => {
+      const next = readVisualViewport();
+      setViewport((current) => (
+        current.width === next.width
+        && current.height === next.height
+        && current.top === next.top
+        && current.left === next.left
+          ? current
+          : next
+      ));
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+
+    updateViewport();
+    visualViewport?.addEventListener('resize', updateViewport);
+    visualViewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      visualViewport?.removeEventListener('resize', updateViewport);
+      visualViewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose]);
+
+  return createPortal((
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 flex items-stretch justify-center bg-white sm:items-center sm:bg-black/55 sm:p-4"
-      style={{ zIndex: 100 }}
-      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      className="fixed left-0 top-0 flex items-stretch justify-center overflow-hidden bg-[#F7F4EF] sm:items-center sm:bg-black/55 sm:p-4"
+      style={{
+        zIndex: 100,
+        width: `${viewport.width}px`,
+        height: `${viewport.height}px`,
+        top: `${viewport.top}px`,
+        left: `${viewport.left}px`,
+      }}
+      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className={`flex h-[100dvh] w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] ${maxWidth} sm:rounded-lg sm:shadow-2xl`}>
-        <header className="flex flex-none items-start justify-between gap-4 border-b border-[#E7D9BE] bg-white px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-5 sm:py-4">
+      <div className={`flex h-full w-full flex-col overflow-hidden bg-[#FFFDF8] sm:h-auto sm:max-h-full ${maxWidth} sm:rounded-lg sm:shadow-2xl`}>
+        <header className="flex flex-none items-start justify-between gap-4 border-b border-[#E7D9BE] bg-[#FFFDF8] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4">
           <div className="min-w-0 pt-1">
             <h2 className="text-lg font-semibold leading-6 text-[#241813]">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs leading-5 text-[#7A685C]">{subtitle}</p>}
@@ -41,18 +94,18 @@ export default function ResponsiveFormSheet({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
           {children}
         </div>
 
         {footer && (
-          <footer className="flex-none border-t border-[#E7D9BE] bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:pb-4">
+          <footer className="flex-none border-t border-[#E7D9BE] bg-[#FFFDF8] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(60,40,20,0.06)] sm:px-5 sm:pb-4">
             {footer}
           </footer>
         )}
       </div>
     </div>
-  );
+  ), document.body);
 }
 
 

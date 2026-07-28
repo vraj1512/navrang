@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 28, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-28',
+    updates: [
+      { type: 'fix', title: 'Gallery Share Button Stays Above the Keyboard', desc: 'In the installed phone app, opening the keyboard while creating or editing a customer gallery no longer pushes Create Link, Save Gallery, Share or WhatsApp below the visible screen. The popup now follows the phone’s actual visible area, keeps its action bar on-screen, scrolls the form separately, and stays above the normal app navigation.', commit: 'pending' },
+    ],
+  },
   // ── Jul 27, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-27',
