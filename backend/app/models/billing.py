@@ -75,6 +75,7 @@ class InvoiceLineItem(BaseModel):
     huid_exempt: bool = False  # BIS-exempt (e.g. silver, copper alloy, jadtar) — excluded from missing-HUID compliance check
     is_unstock: bool = False  # off-book item, don't track in inventory
     item_image: Optional[str] = None  # URL to item image in R2
+    item_images: List[str] = Field(default_factory=list, max_length=5)  # Primary stock photo + optional POS photos
 
 
 class TaxDetails(BaseModel):
