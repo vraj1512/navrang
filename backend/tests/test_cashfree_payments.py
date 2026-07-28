@@ -242,6 +242,8 @@ def test_gateway_verification_is_staged_without_touching_invoice(monkeypatch):
     requests.update_one.assert_awaited_once()
     request_update = requests.update_one.await_args.args[1]
     assert request_update["$set"]["status"] == "VERIFIED_PENDING_POST"
+    assert request_update["$set"]["active_invoice_slot"] == "invoice-1"
+    assert "$unset" not in request_update
     assert not hasattr(fake_db, "invoices")
 
 
@@ -274,6 +276,42 @@ def test_late_success_after_cancellation_is_forced_to_owner_review(monkeypatch):
 
     assert result["status"] == "REVIEW_REQUIRED"
     assert requests.update_one.await_args.args[1]["$set"]["status"] == "REVIEW_REQUIRED"
+
+
+def test_late_success_cancels_competing_replacement_request(monkeypatch):
+    class Cursor:
+        async def to_list(self, _):
+            return [{"id": "request-2", "invoice_id": "invoice-1", "status": "ACTIVE"}]
+
+    requests = SimpleNamespace(
+        find_one=AsyncMock(return_value={
+            "id": "request-1", "invoice_id": "invoice-1", "firm_id": "NJ", "status": "CANCELLED",
+        }),
+        find=lambda *_args, **_kwargs: Cursor(),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)),
+        update_many=AsyncMock(),
+    )
+    terminate = AsyncMock()
+    monkeypatch.setattr(cashfree_payments, "_terminate_request_attempts", terminate)
+    monkeypatch.setattr(cashfree_payments.database, "db", SimpleNamespace(
+        cashfree_payment_attempts=SimpleNamespace(update_one=AsyncMock()),
+        cashfree_payment_requests=requests,
+    ))
+
+    result = asyncio.run(cashfree_payments._stage_verified_payment(
+        {"id": "attempt-1", "request_id": "request-1", "order_id": "NJ-order-1", "amount": 100000},
+        {"order_id": "NJ-order-1", "order_amount": 100000, "order_currency": "INR"},
+        {
+            "cf_payment_id": "cf-late-1", "payment_status": "SUCCESS",
+            "payment_amount": 100000, "payment_currency": "INR", "payment_group": "upi",
+        },
+    ))
+
+    assert result["status"] == "REVIEW_REQUIRED"
+    requests.update_many.assert_awaited_once()
+    assert requests.update_many.await_args.args[1]["$set"]["status"] == "CANCELLED"
+    terminate.assert_awaited_once_with("request-2")
+    assert requests.update_one.await_args.args[1]["$set"]["active_invoice_slot"] == "invoice-1"
 
 
 def test_multiple_successful_cashfree_payments_require_owner_review(monkeypatch):
@@ -547,3 +585,6 @@ def test_admin_posting_appends_once_and_reduces_balance_in_transaction(monkeypat
     assert len(invoice_set["payments"]) == 1
     assert invoice_set["payments"][0]["cf_payment_id"] == "cf-upi-1"
     assert invoice_set["payments"][0]["settlement_utr"] == "SETTLEMENT-UTR-1"
+    request_update = fake_db.cashfree_payment_requests.update_one.await_args_list[0].args[1]
+    assert request_update["$set"]["status"] == "PAID"
+    assert request_update["$unset"] == {"active_invoice_slot": ""}

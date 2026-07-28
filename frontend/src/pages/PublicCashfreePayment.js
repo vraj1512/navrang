@@ -238,16 +238,27 @@ export default function PublicCashfreePayment() {
   }
 
   async function openAllMethods() {
-    const prepared = session || await prepareSession();
-    if (!prepared) return;
+    if (payingRef.current) return;
+    payingRef.current = true;
+    setPaying(true);
+    let checkoutStarted = false;
     try {
-      await cashfreeRef.current.checkout({
+      const prepared = session || await prepareSession();
+      if (!prepared) return;
+      const result = await cashfreeRef.current.checkout({
         paymentSessionId: prepared.payment_session_id,
         redirectTarget: '_self',
         returnUrl: prepared.return_url,
       });
+      if (result?.error) throw new Error(result.error.message || 'Checkout could not be opened');
+      checkoutStarted = true;
     } catch (checkoutError) {
       setError(checkoutError.message || 'Checkout could not be opened');
+    } finally {
+      if (!checkoutStarted) {
+        payingRef.current = false;
+        setPaying(false);
+      }
     }
   }
 
@@ -319,8 +330,8 @@ export default function PublicCashfreePayment() {
           ))}
 
           {customMethodAvailable && <div className="my-4 flex items-center gap-3 text-[11px] text-[#9A8674]"><span className="h-px flex-1 bg-[#E7D9BE]" />OR<span className="h-px flex-1 bg-[#E7D9BE]" /></div>}
-          <button onClick={openAllMethods} disabled={preparing} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#B58A3A] bg-[#FFFDF8] text-sm font-semibold text-[#6E5428] disabled:opacity-50">
-            <WalletCards size={17} /> All payment options <ExternalLink size={14} />
+          <button onClick={openAllMethods} disabled={preparing || paying} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#B58A3A] bg-[#FFFDF8] text-sm font-semibold text-[#6E5428] disabled:opacity-50">
+            {preparing || paying ? <Loader2 size={17} className="animate-spin" /> : <WalletCards size={17} />} {paying ? 'Opening checkout...' : 'All payment options'} {!paying && <ExternalLink size={14} />}
           </button>
           <p className="mt-2 text-center text-[11px] leading-4 text-[#8A7565]">Cashfree will show only the payment methods approved for this invoice.</p>
 

@@ -297,6 +297,38 @@ def _verified_payment_row(
     }
 
 
+async def _cancel_competing_active_requests(request_doc: dict, now: str) -> None:
+    other_active = await database.db.cashfree_payment_requests.find({
+        "invoice_id": request_doc["invoice_id"],
+        "firm_id": "NJ",
+        "id": {"$ne": request_doc["id"]},
+        "status": "ACTIVE",
+    }).to_list(None)
+    if not other_active:
+        return
+    other_ids = [row["id"] for row in other_active]
+    await database.db.cashfree_payment_requests.update_many(
+        {"id": {"$in": other_ids}, "firm_id": "NJ", "status": "ACTIVE"},
+        {"$set": {
+            "status": "CANCELLED",
+            "cancel_reason": "Another Cashfree payment was verified",
+            "updated_at": now,
+        }, "$unset": {"active_invoice_slot": ""}},
+    )
+    for other in other_active:
+        await _terminate_request_attempts(other["id"])
+
+
+def _verified_request_update(request_doc: dict, target_status: str, values: dict) -> dict:
+    set_values = {**values, "status": target_status}
+    update = {"$set": set_values}
+    if target_status in {_VERIFIED_REQUEST_STATUS, "REVIEW_REQUIRED"}:
+        set_values["active_invoice_slot"] = request_doc["invoice_id"]
+    else:
+        update["$unset"] = {"active_invoice_slot": ""}
+    return update
+
+
 async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> dict:
     """Store Cashfree proof without changing invoice payments or balance."""
     verified = _validated_gateway_payment(attempt, order, payment)
@@ -314,6 +346,7 @@ async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> 
         else "PAID" if current_status == "PAID"
         else "REVIEW_REQUIRED"
     )
+    await _cancel_competing_active_requests(request_doc, now)
     try:
         await database.db.cashfree_payment_attempts.update_one(
             {"id": attempt["id"], "status": {"$ne": "POSTED"}},
@@ -339,14 +372,7 @@ async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> 
                 detail="This Cashfree payment is already attached to another request",
             ) from exc
 
-    request_update = await database.db.cashfree_payment_requests.update_one(
-        {
-            "id": attempt["request_id"],
-            "firm_id": "NJ",
-            "status": current_status,
-        },
-        {"$set": {
-            "status": target_status,
+    request_values = {
             "cf_payment_id": verified["cf_payment_id"],
             "payment_method": _payment_method(payment.get("payment_group")),
             "payment_group": payment.get("payment_group"),
@@ -360,8 +386,23 @@ async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> 
                 else None
             ),
             "updated_at": now,
-        }, "$unset": {"active_invoice_slot": ""}},
-    )
+    }
+    request_filter = {
+        "id": attempt["request_id"],
+        "firm_id": "NJ",
+        "status": current_status,
+    }
+    try:
+        request_update = await database.db.cashfree_payment_requests.update_one(
+            request_filter,
+            _verified_request_update(request_doc, target_status, request_values),
+        )
+    except DuplicateKeyError:
+        await _cancel_competing_active_requests(request_doc, now)
+        request_update = await database.db.cashfree_payment_requests.update_one(
+            request_filter,
+            _verified_request_update(request_doc, target_status, request_values),
+        )
     if getattr(request_update, "matched_count", 1) == 0:
         latest_request = await database.db.cashfree_payment_requests.find_one({
             "id": attempt["request_id"],
@@ -373,40 +414,21 @@ async def _stage_verified_payment(attempt: dict, order: dict, payment: dict) -> 
             target_status = "PAID"
         else:
             target_status = "REVIEW_REQUIRED"
+            await _cancel_competing_active_requests(latest_request, now)
             await database.db.cashfree_payment_requests.update_one(
                 {
                     "id": attempt["request_id"],
                     "firm_id": "NJ",
                     "status": latest_request.get("status"),
                 },
-                {"$set": {
-                    "status": target_status,
+                _verified_request_update(latest_request, target_status, {
                     "cf_payment_id": verified["cf_payment_id"],
                     "gateway_verified_amount": verified["payment_amount"],
                     "gateway_verified_at": now,
                     "review_reason": "Payment succeeded while the request status was changing",
                     "updated_at": now,
-                }, "$unset": {"active_invoice_slot": ""}},
+                }),
             )
-
-    other_active = await database.db.cashfree_payment_requests.find({
-        "invoice_id": request_doc["invoice_id"],
-        "firm_id": "NJ",
-        "id": {"$ne": request_doc["id"]},
-        "status": "ACTIVE",
-    }).to_list(None)
-    if other_active:
-        other_ids = [row["id"] for row in other_active]
-        await database.db.cashfree_payment_requests.update_many(
-            {"id": {"$in": other_ids}, "status": "ACTIVE"},
-            {"$set": {
-                "status": "CANCELLED",
-                "cancel_reason": "Another Cashfree payment was verified",
-                "updated_at": now,
-            }, "$unset": {"active_invoice_slot": ""}},
-        )
-        for other in other_active:
-            await _terminate_request_attempts(other["id"])
     return {
         "cf_payment_id": verified["cf_payment_id"],
         "payment_amount": verified["payment_amount"],
@@ -522,6 +544,11 @@ async def _apply_verified_payment(
 
         existing_payments = list(invoice.get("payments") or [])
         if any(str(row.get("cf_payment_id") or "") == cf_payment_id for row in existing_payments):
+            await database.db.cashfree_payment_requests.update_one(
+                {"id": request_doc["id"], "firm_id": "NJ"},
+                {"$unset": {"active_invoice_slot": ""}},
+                session=session,
+            )
             return {"invoice": invoice, "request": request_doc, "replayed": True, "excess": 0.0}
 
         current_due = _money(invoice.get("balance_due"))
@@ -598,7 +625,7 @@ async def _apply_verified_payment(
                 "settlement_status": (settlement or {}).get("status"),
                 "settlement_utr": (settlement or {}).get("utr"),
                 "updated_at": now,
-            }},
+            }, "$unset": {"active_invoice_slot": ""}},
             session=session,
         )
         await database.db.cashfree_payment_requests.update_many(
