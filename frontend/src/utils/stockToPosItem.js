@@ -11,6 +11,34 @@ const num = value => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+export const MAX_POS_ITEM_IMAGES = 5;
+
+export function normalizePosItemImages(item = {}) {
+  const candidates = [
+    ...(Array.isArray(item.item_images) ? item.item_images : []),
+    ...(Array.isArray(item.image_urls) ? item.image_urls : []),
+    item.item_image,
+    item.thumbnail_url,
+  ];
+  const seen = new Set();
+  return candidates
+    .map(value => String(value || '').trim())
+    .filter(value => value && !seen.has(value) && seen.add(value))
+    .slice(0, MAX_POS_ITEM_IMAGES);
+}
+
+export function appendPosItemImage(item, imageUrl) {
+  const images = normalizePosItemImages({
+    item_images: [...normalizePosItemImages(item), imageUrl],
+  });
+  return { ...item, item_images: images, item_image: images[0] || null };
+}
+
+export function removePosItemImage(item, index) {
+  const images = normalizePosItemImages(item).filter((_, current) => current !== index);
+  return { ...item, item_images: images, item_image: images[0] || null };
+}
+
 function aggregateAddons(stock) {
   if (Array.isArray(stock.addons) && stock.addons.length) {
     return stock.addons.map(addon => ({
@@ -44,6 +72,7 @@ export function stockToPosFields(stock, scannedTag, goldRates) {
   const liveRate = rateField && goldRates ? goldRates[rateField] : null;
   const newMakingRate = num(stock.making_charge_rate);
   const makingRate = newMakingRate > 0 ? newMakingRate : num(stock.making_charges);
+  const itemImages = normalizePosItemImages(stock);
 
   return {
     description: stock.item_name || stock.product_name || '',
@@ -58,5 +87,7 @@ export function stockToPosFields(stock, scannedTag, goldRates) {
     making_charge_type: stock.making_charge_type || 'Fixed',
     making_charge_rate: makingRate > 0 ? String(makingRate) : '',
     addons: aggregateAddons(stock),
+    item_images: itemImages,
+    item_image: itemImages[0] || null,
   };
 }
