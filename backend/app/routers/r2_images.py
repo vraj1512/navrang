@@ -121,6 +121,14 @@ def _stock_image_references(stock_item: dict) -> list[str]:
     return references
 
 
+def _invoice_item_image_references(item: dict) -> list[str]:
+    """Return legacy and multi-photo invoice image references without duplicates."""
+    references = list(item.get("item_images") or [])
+    if item.get("item_image"):
+        references.insert(0, item["item_image"])
+    return list(dict.fromkeys(url for url in references if url))
+
+
 # ── Collect all DB-referenced R2 keys (used by orphaned scan) ─────────────────
 
 async def _collect_all_referenced_keys() -> set:
@@ -138,10 +146,11 @@ async def _collect_all_referenced_keys() -> set:
             keys.add(k)
 
     # ── Invoices ──────────────────────────────────────────────────────────────
-    # item_image: one photo per line item (attached during billing/edit)
+    # item_image is the legacy primary photo; item_images stores up to five.
     async for inv in database.db.invoices.find(_NOT_DELETED, {"items": 1, "_id": 0}):
         for item in inv.get("items", []):
-            _add(item.get("item_image", ""))
+            for url in _invoice_item_image_references(item):
+                _add(url)
 
     # ── Jewellery entries ─────────────────────────────────────────────────────
     # Entry-level: voucher_image / voucher_images  (uploaded when creating entry)
@@ -276,12 +285,10 @@ async def list_invoice_images(
             {
                 "items": {
                     "$elemMatch": {
-                        "item_image": {
-                            "$exists": True,
-                            "$ne": None,
-                            "$ne": "",
-                            "$type": "string",
-                        }
+                        "$or": [
+                            {"item_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
+                            {"item_images.0": {"$exists": True}},
+                        ]
                     }
                 }
             },
@@ -305,16 +312,16 @@ async def list_invoice_images(
     for inv in raw_invoices:
         images = []
         for item in inv.get("items", []):
-            raw_url = item.get("item_image")
-            api_url = _to_api_url(raw_url)
-            if api_url is None:
-                continue
-            images.append({
-                "item_description": item.get("description", ""),
-                "purity": item.get("purity", ""),
-                "image_url": api_url,
-                "r2_key": extract_r2_key_from_url(raw_url),
-            })
+            for raw_url in _invoice_item_image_references(item):
+                api_url = _to_api_url(raw_url)
+                if api_url is None:
+                    continue
+                images.append({
+                    "item_description": item.get("description", ""),
+                    "purity": item.get("purity", ""),
+                    "image_url": api_url,
+                    "r2_key": extract_r2_key_from_url(raw_url),
+                })
         if not images:
             continue
         raw_date = inv.get("created_at", "")
@@ -539,7 +546,10 @@ async def get_r2_stats(
             _NOT_DELETED,
             {"status": {"$ne": "Cancelled"}},
             {"items": {"$elemMatch": {
-                "item_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}
+                "$or": [
+                    {"item_image": {"$exists": True, "$ne": None, "$ne": "", "$type": "string"}},
+                    {"item_images.0": {"$exists": True}},
+                ]
             }}},
         ]
     }
@@ -701,7 +711,10 @@ async def _picker_invoice_images(firm_id: str) -> list:
             firm_filter,
             _NOT_DELETED,
             {"status": {"$ne": "Cancelled"}},
-            {"items.item_image": {"$exists": True, "$ne": None}},
+            {"$or": [
+                {"items.item_image": {"$exists": True, "$ne": None}},
+                {"items.item_images.0": {"$exists": True}},
+            ]},
         ]
     }
     results = []
@@ -711,6 +724,7 @@ async def _picker_invoice_images(firm_id: str) -> list:
             "_id": 0,
             "customer_name": 1,
             "items.item_image": 1,
+            "items.item_images": 1,
             "items.description": 1,
             "items.purity": 1,
         },
@@ -718,24 +732,22 @@ async def _picker_invoice_images(firm_id: str) -> list:
     async for inv in cursor:
         customer = inv.get("customer_name", "")
         for item in inv.get("items", []):
-            raw_url = item.get("item_image")
-            if not raw_url:
-                continue
-            api_url = _to_api_url(raw_url)
-            if not api_url:
-                continue
-            desc_parts = [
-                item.get("description") or "",
-                str(item.get("purity") or ""),
-            ]
-            description = " · ".join(p for p in desc_parts if p)
-            if customer:
-                description = f"{description} — {customer}" if description else customer
-            results.append({
-                "image_url": api_url,
-                "description": description or "Invoice item",
-                "source": "invoices",
-            })
+            for raw_url in _invoice_item_image_references(item):
+                api_url = _to_api_url(raw_url)
+                if not api_url:
+                    continue
+                desc_parts = [
+                    item.get("description") or "",
+                    str(item.get("purity") or ""),
+                ]
+                description = " · ".join(p for p in desc_parts if p)
+                if customer:
+                    description = f"{description} — {customer}" if description else customer
+                results.append({
+                    "image_url": api_url,
+                    "description": description or "Invoice item",
+                    "source": "invoices",
+                })
     return results
 
 

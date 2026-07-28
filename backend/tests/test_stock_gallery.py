@@ -16,7 +16,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.routers import stock_gallery
-from app.routers.r2_images import _stock_image_references
+from app.routers.r2_images import _invoice_item_image_references, _stock_image_references
 from app.middleware.auth_middleware import _is_public_path
 from app.services.stock_gallery_pricing import (
     calculate_stock_estimate,
@@ -107,6 +107,15 @@ def test_r2_orphan_scan_includes_all_stock_image_fields():
         "/api/images/front.jpg",
         "/api/images/tag.jpg",
     ]
+
+
+def test_r2_orphan_scan_includes_legacy_and_multi_invoice_photos_once():
+    references = _invoice_item_image_references({
+        "item_image": "/api/images/front.jpg",
+        "item_images": ["/api/images/front.jpg", "/api/images/side.jpg"],
+    })
+
+    assert references == ["/api/images/front.jpg", "/api/images/side.jpg"]
 
 
 def test_public_gallery_api_is_auth_middleware_allowlisted():
