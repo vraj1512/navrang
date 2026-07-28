@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState, memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, Gem, Loader2, Minus, Plus, Printer, RotateCcw, ShieldCheck, Tag, X } from 'lucide-react';
+import { AlertTriangle, ArchiveRestore, ArrowLeft, Check, ChevronRight, Gem, Loader2, Plus, Printer, RotateCcw, ShieldCheck, Tag, X } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
 import { useAuth } from '../../contexts/AuthContext';
@@ -10,8 +10,8 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
-  inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, saveCatalogEntry, supplierWastageFor, syncHuidSlots, validateStockRow,
+  getStockRowIssues, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  makeHuidSlot, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -51,6 +51,9 @@ function rowFromMunim(p) {
     wastage_percent: p.wastage_percent ?? '',
     gross_weight_grams: p.gross_weight_grams ?? '',
     less_weight_grams: p.less_weight_grams ?? '',
+    packaging_weight_grams: p.packaging_weight_grams ?? '',
+    melting_ghat_grams: p.melting_ghat_grams ?? '',
+    making_code: p.making_code || '',
     making_charges: p.making_charges ?? '',
     size: p.size || '',
     addons: (p.addons || []).map((a) => ({
@@ -72,17 +75,18 @@ function rowFromMunim(p) {
   });
 }
 
-function Lbl({ children, required }) {
+function Lbl({ children, required, optional }) {
   return (
     <span className="text-[.72rem] font-semibold uppercase tracking-[.06em] text-[#9A8674]">
       {children}{required && <span className="ml-0.5 text-[#9B2C3D]">*</span>}
+      {optional && <span className="ml-1 font-normal normal-case tracking-normal text-[#B09B89]">optional</span>}
     </span>
   );
 }
-function Field({ label, required, hint, children, className }) {
+function Field({ label, required, optional, hint, children, className }) {
   return (
     <label className={'flex flex-col gap-1.5 ' + (className || '')}>
-      <Lbl required={required}>{label}</Lbl>
+      <Lbl required={required} optional={optional}>{label}</Lbl>
       {children}
       {hint && <span className="text-[.72rem] text-[#9A8674] leading-snug">{hint}</span>}
     </label>
@@ -209,16 +213,14 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, huidCategories, huidCategoriesLoading, huidCategoriesError }) {
+function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError }) {
   const net = computeNetWeight(row);
-  const missing = [];
-  if (!row.item_name?.trim()) missing.push('item name');
-  if (!row.category?.trim()) missing.push('category');
-  if (!(Number(row.gross_weight_grams) > 0)) missing.push('gross weight');
-  if (!row.making_code?.trim()) missing.push('making code');
-  const nameInvalid = reviewAttempted && !row.item_name?.trim();
-  const catInvalid = reviewAttempted && !row.category?.trim();
-  const grossInvalid = reviewAttempted && !(Number(row.gross_weight_grams) > 0);
+  const issueFields = new Set((issues || []).map((issue) => issue.field));
+  const missing = (issues || []).map((issue) => issue.label);
+  const nameInvalid = reviewAttempted && issueFields.has('item_name');
+  const catInvalid = reviewAttempted && issueFields.has('category');
+  const grossInvalid = reviewAttempted && issueFields.has('gross_weight_grams');
+  const photoInvalid = reviewAttempted && issueFields.has('image_urls');
 
   return (
     <article className="overflow-hidden rounded-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)]">
@@ -239,8 +241,8 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
         {/* 1 · What is this item */}
         <section>
           <SectionHead n="1" title="What is this item?" />
-          <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
-            <Field label="Item name" required className="col-span-2 sm:col-span-1">
+          <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Item name" required>
               <input list="batch-item-names" className={Fh} aria-invalid={nameInvalid || undefined} placeholder="Ladies Ring" value={row.item_name} onChange={(e) => onUpdateRow('item_name', e.target.value)} />
             </Field>
             <Field label="Category" required>
@@ -249,12 +251,12 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
             <Field label="Subcategory">
               <input className={Fh} value={row.subcategory} onChange={(e) => onUpdateRow('subcategory', e.target.value)} placeholder="Ladies Ring" />
             </Field>
-            <Field label="Supplier purity" required hint="92 → 916 · 84 → 833 · 75 → 750">
+            <Field label="Supplier purity" optional hint="92 → 916 · 84 → 833 · 75 → 750">
               <select className={selectF} value={row.supplier_purity} onChange={(e) => onPurityChange(e.target.value)}>
                 {PURITY_PRESETS.map((p) => <option key={p.supplierPurity} value={p.supplierPurity}>{p.label}</option>)}
               </select>
             </Field>
-            <Field label="Wastage %" required hint={supplier ? 'From this supplier' : 'Choose supplier first'}>
+            <Field label="Wastage %" optional hint={supplier ? 'From this supplier' : 'Auto-fills after choosing a supplier'}>
               <div className="relative">
                 <input type="number" min="0" step="0.1" className={Fh + ' pr-7'} value={row.wastage_percent} onChange={(e) => onUpdateRow('wastage_percent', e.target.value)} placeholder="4" />
                 <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
@@ -306,7 +308,7 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
             </div>
           </div>
           <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-md">
-            <Field label="Making code" required>
+            <Field label="Making code" optional>
               <input className={Fh + ' font-mono'} placeholder="AJ9.5" value={row.making_code} onChange={(e) => onUpdateRow('making_code', e.target.value)} />
             </Field>
             <Field label="Making charge">
@@ -323,10 +325,10 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
 
         {/* 5 · Photos */}
         <section>
-          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Required for staff.' : 'Optional for admin.'} />
+          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photo is optional.' : 'Both photos are optional.'} />
           <div className="mt-3 grid gap-5 md:grid-cols-2">
-            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={row.image_urls} onChange={(v) => onUpdateRow('image_urls', v)} />
-            <StockImageField label="Supplier tag photo" required={imagesRequired} value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
+            <StockImageField label="Jewellery photo" required={imagesRequired} invalid={photoInvalid} multiple value={row.image_urls} onChange={(v) => onUpdateRow('image_urls', v)} />
+            <StockImageField label="Supplier tag photo" showOptional value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
           </div>
         </section>
 
@@ -334,7 +336,7 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
         <div className="flex flex-col gap-3 border-t border-[#EFE5D2] pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className={'flex items-center gap-1.5 text-[.8rem] ' + (missing.length ? 'text-[#9B2C3D]' : 'text-emerald-700')} aria-live="polite">
             {missing.length
-              ? <><AlertTriangle size={14} strokeWidth={2.2} />Add {missing.join(' & ')} to continue</>
+              ? <><AlertTriangle size={14} strokeWidth={2.2} />Complete: {missing.join(', ')}</>
               : <><Check size={14} strokeWidth={2.2} />This item is ready to review</>}
           </p>
           <button type="button" onClick={onAttemptReview}
@@ -357,6 +359,7 @@ export default function StockBatchEntry() {
 
   const munimPrefill = location.state?.munimPrefill || null;
   const [munimRef] = useState(() => location.state?.munimRef || null);
+  const isMunimImport = Boolean(munimRef);
 
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
@@ -375,7 +378,10 @@ export default function StockBatchEntry() {
   const activeRow = rows[activeIndex] || rows[0];
   const totalGross = useMemo(() => rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0), [rows]);
   const totalNet = useMemo(() => rows.reduce((sum, r) => sum + computeNetWeight(r), 0), [rows]);
-  const invalidRows = useMemo(() => rows.map((r, i) => ({ i, err: validateStockRow(r, { imagesRequired }) })).filter((x) => x.err), [rows, imagesRequired]);
+  const rowIssues = useMemo(() => rows.map((row) => getStockRowIssues(row, { imagesRequired })), [rows, imagesRequired]);
+  const invalidRows = useMemo(() => rowIssues
+    .map((issues, i) => ({ i, issues, err: issues[0]?.message || '' }))
+    .filter((entry) => entry.err), [rowIssues]);
   const allValid = invalidRows.length === 0;
 
   useEffect(() => {
@@ -477,8 +483,16 @@ export default function StockBatchEntry() {
 
   const attemptReview = useCallback(() => {
     setReviewAttempted(true);
-    if (allValid) setReviewOpen(true);
-  }, [allValid]);
+    if (allValid) {
+      setReviewOpen(true);
+      return;
+    }
+    const firstInvalid = invalidRows[0];
+    if (firstInvalid) {
+      setActiveIndex(firstInvalid.i);
+      toast.error(firstInvalid.err);
+    }
+  }, [allValid, invalidRows]);
 
   const save = useCallback(async () => {
     if (!allValid) { toast.error('Fix required fields before saving'); return; }
@@ -547,24 +561,34 @@ export default function StockBatchEntry() {
         <header className="sticky top-0 z-30 border-b border-[#E7D9BE] bg-[#5C0E1B] text-white">
           <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3.5 md:px-6">
             <div className="flex items-center gap-3">
-              <button type="button" onClick={() => navigate('/stock')} className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-white/10" aria-label="Back">
+              <button type="button" onClick={() => navigate(isMunimImport ? '/stock/import' : '/stock')} className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10" aria-label={isMunimImport ? 'Back to old stock import' : 'Back to stock'}>
                 <ArrowLeft size={20} />
               </button>
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Add stock</p>
-                <h1 className="text-xl font-semibold leading-none">Add one item or a full batch</h1>
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">{isMunimImport ? 'Old stock import' : 'Add stock'}</p>
+                <h1 className="text-lg font-semibold leading-tight sm:text-xl">{isMunimImport ? 'Review selected product' : 'Add one item or a full batch'}</h1>
               </div>
             </div>
             <div className="hidden rounded-xl border border-white/15 px-3 py-2 text-right md:block">
-              <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">Batch</div>
-              <div className="font-mono text-xs">{batchFields.batch_id}</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#D8BB7B]">{isMunimImport ? 'Old code' : 'Batch'}</div>
+              <div className="font-mono text-xs">{isMunimImport ? (munimPrefill?.munim_barcode || munimRef) : batchFields.batch_id}</div>
             </div>
           </div>
         </header>
 
         <div className="mx-auto max-w-[1600px] px-4 py-5 pb-28 md:px-6 md:py-6 md:pb-6">
+          {isMunimImport && (
+            <section className="mb-4 flex items-start gap-3 rounded-2xl border border-[#D9C394] bg-[#F7EEDB] p-4 text-[#5C4A3F]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5C0E1B] text-white"><ArchiveRestore size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-[#1F1612]">{munimPrefill?.item_name || 'Selected old stock product'}</p>
+                <p className="mt-0.5 text-sm leading-snug">Review the prefilled details. Only fields marked with * must be completed before importing.</p>
+              </div>
+            </section>
+          )}
+
           {/* Batch fields */}
-          <section className="mb-5 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid md:grid-cols-3 md:gap-4">
+          <section className="mb-5 grid gap-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3 md:gap-4">
             <Field label="Supplier">
               <select
                 className={selectF}
@@ -595,8 +619,8 @@ export default function StockBatchEntry() {
             <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
-                <p><span className="font-semibold text-[#9B2C3D]">Batch needs attention. </span>
-                  {`${invalidRows.length} item${invalidRows.length !== 1 ? 's are' : ' is'} incomplete.`}
+                <p><span className="font-semibold text-[#9B2C3D]">{isMunimImport ? 'Product needs attention. ' : 'Batch needs attention. '}</span>
+                  {invalidRows[0]?.err}{invalidRows.length > 1 ? ` · ${invalidRows.length - 1} more item${invalidRows.length > 2 ? 's' : ''}` : ''}
                 </p>
               </div>
               {invalidRows.length > 0 && invalidRows[0].i !== activeIndex && (
@@ -610,7 +634,7 @@ export default function StockBatchEntry() {
             {/* Item list sidebar */}
             <aside className="lg:sticky lg:top-[72px] lg:self-start">
               <div className="mb-3 flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9A8674]">Items in batch</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9A8674]">{isMunimImport ? 'Selected product' : 'Items in batch'}</span>
                 <span className="font-mono text-[.72rem] text-[#9A8674]">{rows.length}</span>
               </div>
               <div className="flex flex-col gap-2 lg:max-h-[62vh] lg:overflow-y-auto lg:flex-col overflow-x-hidden">
@@ -641,6 +665,7 @@ export default function StockBatchEntry() {
                 reviewAttempted={reviewAttempted}
                 canReview={allValid}
                 imagesRequired={imagesRequired}
+                issues={rowIssues[activeIndex] || []}
                 huidCategories={huidCategories}
                 huidCategoriesLoading={huidCategoriesLoading}
                 huidCategoriesError={huidCategoriesError}
@@ -663,7 +688,7 @@ export default function StockBatchEntry() {
           <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">Before saving</p>
-              <h2 className="text-xl font-semibold">{rows.length} item{rows.length !== 1 ? 's' : ''}{supplier?.name ? ` from ${supplier.name}` : ''}</h2>
+              <h2 className="text-xl font-semibold">{isMunimImport ? 'Confirm imported product' : `${rows.length} item${rows.length !== 1 ? 's' : ''}${supplier?.name ? ` from ${supplier.name}` : ''}`}</h2>
             </div>
             <button type="button" disabled={saving} onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X size={18} /></button>
           </div>
@@ -695,7 +720,7 @@ export default function StockBatchEntry() {
               </button>
               <button type="button" onClick={save} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
-                {saving ? `Saving ${saveProgress.completed}/${saveProgress.total}...` : `Save all ${rows.length} items`}
+                {saving ? `Saving ${saveProgress.completed}/${saveProgress.total}...` : (isMunimImport ? 'Import and print tag' : `Save all ${rows.length} items`)}
               </button>
             </div>
           </div>
@@ -716,8 +741,8 @@ export default function StockBatchEntry() {
             : 'bg-[#5C0E1B]/20 text-[#5C0E1B]')}
       >
         {allValid
-          ? <><Tag size={16} />Review {rows.length} item{rows.length !== 1 ? 's' : ''} &amp; save</>
-          : <><AlertTriangle size={15} />{invalidRows.length} item{invalidRows.length !== 1 ? 's' : ''} need attention</>}
+          ? <><Tag size={16} />{isMunimImport ? 'Review product & import' : `Review ${rows.length} item${rows.length !== 1 ? 's' : ''} & save`}</>
+          : <><AlertTriangle size={15} />{invalidRows[0]?.err || 'Required details are missing'}</>}
       </button>
     </div>
     </>

@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-07-28',
     updates: [
+      { type: 'fix', title: 'Old stock import shows only real requirements', desc: 'Choosing an old stock product no longer shows making code, wastage, supplier purity or the supplier-tag photo as missing when they are optional. Staff still add the jewellery photo, while the tag photo can be skipped. The phone app and desktop import screens now show the selected product clearly, explain the exact field that needs attention, return to the import list correctly, and keep imported or skipped products from showing the wrong Add action.', commit: 'pending' },
       { type: 'fix', title: 'Gallery Share Button Stays Above the Keyboard', desc: 'In the installed phone app, opening the keyboard while creating or editing a customer gallery no longer pushes Create Link, Save Gallery, Share or WhatsApp below the visible screen. The popup now follows the phone’s actual visible area, keeps its action bar on-screen, scrolls the form separately, and stays above the normal app navigation.', commit: 'pending' },
     ],
   },

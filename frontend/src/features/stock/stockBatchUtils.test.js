@@ -1,7 +1,7 @@
 import {
   applyPurityPreset, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
-  grossWeightPerPiece, inferPieceCount, normalizeHuidCode, resizeHuids, syncHuidSlots,
-  supplierWastageFor, validateStockRow,
+  getStockRowIssues, grossWeightPerPiece, inferPieceCount, normalizeHuidCode,
+  resizeHuids, syncHuidSlots, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
 const completeRow = {
@@ -56,10 +56,22 @@ test('calculates net weight exactly once from physical weights', () => {
   expect(computeNetWeight(completeRow)).toBe(9.65);
 });
 
-test('requires both photos for staff but keeps them optional for admin', () => {
+test('requires the jewellery photo for staff but keeps the supplier tag photo optional', () => {
   const withoutPhotos = { ...completeRow, image_urls: [], supplier_tag_image_url: '' };
   expect(validateStockRow(withoutPhotos, { imagesRequired: true })).toBe('Add a jewellery photo');
+  expect(validateStockRow({ ...completeRow, supplier_tag_image_url: '' }, { imagesRequired: true })).toBe('');
   expect(validateStockRow(withoutPhotos, { imagesRequired: false })).toBe('');
+});
+
+test('reports only real requirements for an imported row', () => {
+  const importedRow = {
+    ...completeRow,
+    making_code: '',
+    wastage_percent: '',
+    supplier_tag_image_url: '',
+  };
+
+  expect(getStockRowIssues(importedRow, { imagesRequired: true })).toEqual([]);
 });
 
 test('builds a backend stock payload with batch, supplier and numeric values', () => {

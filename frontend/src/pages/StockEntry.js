@@ -186,8 +186,6 @@ function SingleStockEntry({ tagNumber }) {
     if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
     const stockError = validateStockRow(f, { imagesRequired });
     if (stockError) return stockError;
-    if (imagesRequired && !f.image_urls?.length) return 'Jewellery photo is required';
-    if (imagesRequired && !f.supplier_tag_image_url) return 'Supplier tag photo is required';
     return null;
   }
 
@@ -417,7 +415,7 @@ function SingleStockEntry({ tagNumber }) {
 
           <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER & PHOTOS</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label={`Supplier${imagesRequired ? ' *' : ''}`}>
+            <Field label="Supplier">
               <select className={inputCls} value={f.supplier_id || ''} onChange={chooseSupplier}>
                 <option value="">Choose supplier</option>
                 {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
@@ -435,7 +433,7 @@ function SingleStockEntry({ tagNumber }) {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={f.image_urls || []} onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))} />
-            <StockImageField label="Supplier tag photo" required={imagesRequired} value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
+            <StockImageField label="Supplier tag photo" showOptional value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
           </div>
 
           <PiecesHuidSection

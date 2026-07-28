@@ -5,7 +5,7 @@ import { postFormData } from '../../utils/api';
 import { convertToApiUrl } from '../../utils/imageUtils';
 import { toast } from 'sonner';
 
-export default function StockImageField({ label, value, onChange, multiple = false, required = false }) {
+export default function StockImageField({ label, value, onChange, multiple = false, required = false, showOptional = false, invalid = false }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const urls = multiple ? (value || []) : (value ? [value] : []);
@@ -65,6 +65,7 @@ export default function StockImageField({ label, value, onChange, multiple = fal
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[#5C4A3F]">
           {label} {required && <span className="text-[#9B2C3D]">*</span>}
+          {!required && showOptional && <span className="ml-1 font-normal text-[#9A8674]">Optional</span>}
         </span>
         {multiple && <span className="text-[10px] text-[#9A8674]">up to 5</span>}
       </div>
@@ -82,7 +83,8 @@ export default function StockImageField({ label, value, onChange, multiple = fal
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading || (multiple && urls.length >= 5)}
-            className="flex h-20 min-w-20 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#B58A3A] bg-[#FFFDF8] px-3 text-[#7A5A24] transition hover:bg-[#F7EEDB] active:scale-[.98] disabled:opacity-50"
+            className={`flex h-20 min-w-20 flex-col items-center justify-center gap-1 rounded-xl border border-dashed bg-[#FFFDF8] px-3 transition hover:bg-[#F7EEDB] active:scale-[.98] disabled:opacity-50 ${invalid ? 'border-[#9B2C3D] text-[#9B2C3D] ring-2 ring-[#9B2C3D]/10' : 'border-[#B58A3A] text-[#7A5A24]'}`}
+            aria-invalid={invalid || undefined}
           >
             {uploading ? <Loader2 size={19} className="animate-spin" /> : (urls.length ? <ImagePlus size={19} /> : <Camera size={19} />)}
             <span className="text-[10px] font-semibold">{uploading ? 'Uploading' : 'Add photo'}</span>
