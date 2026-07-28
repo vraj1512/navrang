@@ -266,7 +266,7 @@ def test_stock_create_recovers_winner_after_idempotency_index_race(monkeypatch):
     audit.assert_not_awaited()
 
 
-def test_staff_stock_create_requires_supplier_purity_and_both_photos(monkeypatch):
+def test_staff_stock_create_requires_only_jewellery_photo(monkeypatch):
     monkeypatch.setattr(stock.database, "db", SimpleNamespace())
 
     with pytest.raises(stock.HTTPException) as exc_info:
@@ -276,10 +276,19 @@ def test_staff_stock_create_requires_supplier_purity_and_both_photos(monkeypatch
         ))
 
     assert exc_info.value.status_code == 422
-    assert exc_info.value.detail == (
-        "Staff stock entry requires: supplier, supplier purity, "
-        "jewellery image, supplier-tag image"
-    )
+    assert exc_info.value.detail == "Staff stock entry requires: jewellery image"
+
+
+def test_staff_stock_create_allows_missing_supplier_tag_photo(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(image_urls=[" https://img.example/ring.jpg "]),
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+    ))
+
+    assert prepared["image_urls"] == ["https://img.example/ring.jpg"]
+    assert prepared["supplier_tag_image_url"] is None
 
 
 def test_staff_stock_create_reuses_database_supplier_name(monkeypatch):
@@ -312,7 +321,7 @@ def test_staff_stock_create_reuses_database_supplier_name(monkeypatch):
     suppliers.find_one.assert_awaited_once_with({"id": "sup-1", "deleted_at": None})
 
 
-def test_staff_stock_create_requires_explicit_wastage_and_matching_touch(monkeypatch):
+def test_staff_stock_create_validates_matching_touch_when_supplier_purity_is_set(monkeypatch):
     suppliers = SimpleNamespace(find_one=AsyncMock(return_value={
         "id": "sup-1",
         "name": "Rajkot Gold Works",
@@ -323,16 +332,14 @@ def test_staff_stock_create_requires_explicit_wastage_and_matching_touch(monkeyp
         "supplier_id": "sup-1",
         "supplier_purity": 92,
         "image_urls": ["https://img.example/ring.jpg"],
-        "supplier_tag_image_url": "https://img.example/tag.jpg",
     }
 
-    with pytest.raises(stock.HTTPException) as missing_wastage:
-        asyncio.run(stock._prepare_stock_create_data(
-            stock_create(**base),
-            current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
-        ))
-    assert missing_wastage.value.status_code == 422
-    assert "wastage" in missing_wastage.value.detail
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(**base),
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+    ))
+    assert prepared["wastage_percent"] == 0
+    assert prepared["supplier_tag_image_url"] is None
 
     with pytest.raises(stock.HTTPException) as wrong_touch:
         asyncio.run(stock._prepare_stock_create_data(
@@ -546,7 +553,7 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     assert '"3",0,1,1,"Ring\' PRINT 99,99"' in tspl
     # back flap prints upright too (calendar fold, not flipped)
     assert '"3",0,1,1,"ABC\' CLS"' in tspl
-    assert '"3",0,1,1,"S:12\' "' in tspl
+    assert '"3",0,1,1,"S:12\'"' in tspl
     # single upright barcode carrying the tag number
     assert '"128",34,0,0,2,2,"14001"' in tspl
     assert ",180," not in tspl
@@ -586,14 +593,15 @@ def test_tspl_charge_boxes_are_dynamic_and_skip_zero_slots():
     plain_tspl, _ = stock.build_rfid_tspl(plain)
     assert "Rs:" not in plain_tspl
 
-    # each charge keeps a fixed 2x2 slot: diamond top-left, rhodium top-right,
-    # hallmark bottom-left, other bottom-right — only the non-zero ones print
+    # The four largest saved addon amounts print; zero values are skipped.
     charged = stock_item(
         14001,
-        diamond_charges=200,
-        rhodium_charges=0,
-        hallmark_charges=4000,
-        other_charges=5598.5,
+        addons=[
+            {"addon_type": "Diamond", "label": "Diamond", "amount": 200},
+            {"addon_type": "Hallmark", "label": "Hallmark", "amount": 4000},
+            {"addon_type": "Kundan", "label": "Kundan Work", "amount": 5598.5},
+            {"addon_type": "Other", "label": "Ignored", "amount": 0},
+        ],
     )
     charged_tspl, _ = stock.build_rfid_tspl(charged)
     assert '"2",0,1,1,"Rs:200"' in charged_tspl

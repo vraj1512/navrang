@@ -259,7 +259,7 @@ def _get_rfid_logo_bitmap():
 # Confirmed on the shop TH340: 103x36mm liner, 26mm square RFID pad on the LEFT,
 # tail runs right and stays blank. Both flaps print UPRIGHT (the fold is NOT flipped).
 #   TOP flap    = item name, GW, NW, "{purity}{touch} {tag}", plus the NJ logo bitmap
-#   BOTTOM flap = HUID, barcode, "S:{size}", then a 2x2 block of extra-charge boxes
+#   BOTTOM flap = HUID, barcode, "S:{size}", then up to four addon amounts
 RFID_DPI = 300
 RFID_MM = RFID_DPI / 25.4          # ~11.81 dots per millimetre
 RFID_LABEL_W_MM = 103.0            # backing paper across the print head
@@ -312,9 +312,8 @@ def build_rfid_tspl(
       - 103x36mm liner, 26mm square RFID pad on the LEFT (tail runs right, blank).
       - Both flaps print UPRIGHT (rotation 0); the fold is not flipped.
       - TOP flap    = item name, GW, NW, "{purity}{touch} {tag}", plus the NJ logo.
-      - BOTTOM flap = HUID, barcode, "S:{size}", then a 2x2 block of extra-charge
-        boxes (diamond / rhodium / hallmark / other) — only the non-zero ones print,
-        each keeping its fixed slot so position identifies the charge.
+      - BOTTOM flap = HUID, barcode, "S:{size}", then up to four non-zero addon
+        amounts ordered from largest to smallest.
     """
     direction = RFID_DIRECTION if direction is None else direction
 
@@ -363,7 +362,7 @@ def build_rfid_tspl(
     )[:4]
 
     charge_positions = [(cx1, cy1), (cx2, cy1), (cx1, cy2), (cx2, cy2)]
-    for i, (label, amount) in enumerate(top_charges):
+    for i, (_label, amount) in enumerate(top_charges):
         if i >= 4:
             break
         cx, cy = charge_positions[i]
@@ -468,8 +467,6 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
         missing = []
         if not any(_clean_required_text(url) for url in item.image_urls):
             missing.append("jewellery image")
-        if not _clean_required_text(item.supplier_tag_image_url):
-            missing.append("supplier-tag image")
         if missing:
             raise HTTPException(
                 status_code=422,
@@ -1805,9 +1802,7 @@ async def update_stock_item(
             update_fields["supplier_id"] = None
             update_fields["supplier_name"] = None
 
-    required_staff_fields = {
-        "supplier_id", "supplier_purity", "image_urls", "supplier_tag_image_url"
-    }
+    required_staff_fields = {"supplier_id", "supplier_purity", "image_urls"}
     if (
         current_user.get("role") != "admin"
         and required_staff_fields & update_fields.keys()
@@ -1819,8 +1814,6 @@ async def update_stock_item(
             for url in (merged_for_validation.get("image_urls") or [])
         ):
             missing.append("jewellery image")
-        if not _clean_required_text(merged_for_validation.get("supplier_tag_image_url")):
-            missing.append("supplier-tag image")
         if missing:
             raise HTTPException(
                 status_code=422,

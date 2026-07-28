@@ -204,16 +204,32 @@ export function applyPurityPreset(row, supplierPurity, supplier) {
   };
 }
 
-export function validateStockRow(row, { imagesRequired }) {
-  if (!row.item_name.trim()) return 'Enter the item name';
-  if (!row.category.trim()) return 'Enter the category';
-  if (!(Number(row.gross_weight_grams) > 0)) return 'Gross weight must be more than 0';
-  if (imagesRequired && !row.image_urls?.length) return 'Add a jewellery photo';
-  if (imagesRequired && !row.supplier_tag_image_url) return 'Add the supplier tag photo';
+export function getStockRowIssues(row, { imagesRequired = false } = {}) {
+  const issues = [];
+  if (!String(row.item_name || '').trim()) {
+    issues.push({ field: 'item_name', label: 'item name', message: 'Enter the item name' });
+  }
+  if (!String(row.category || '').trim()) {
+    issues.push({ field: 'category', label: 'category', message: 'Enter the category' });
+  }
+  if (!(Number(row.gross_weight_grams) > 0)) {
+    issues.push({ field: 'gross_weight_grams', label: 'gross weight', message: 'Gross weight must be more than 0' });
+  }
+  if (imagesRequired && !row.image_urls?.length) {
+    issues.push({ field: 'image_urls', label: 'jewellery photo', message: 'Add a jewellery photo' });
+  }
   const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
-  if (codes.some((code) => code.length !== 6)) return 'Each HUID must be exactly 6 letters or digits';
-  if (new Set(codes).size !== codes.length) return 'Two pieces have the same HUID';
-  return '';
+  if (codes.some((code) => code.length !== 6)) {
+    issues.push({ field: 'huids', label: 'valid HUIDs', message: 'Each HUID must be exactly 6 letters or digits' });
+  }
+  if (new Set(codes).size !== codes.length) {
+    issues.push({ field: 'huids', label: 'unique HUIDs', message: 'Two pieces have the same HUID' });
+  }
+  return issues;
+}
+
+export function validateStockRow(row, options) {
+  return getStockRowIssues(row, options)[0]?.message || '';
 }
 
 export function buildStockPayload(row, batch, supplier) {
