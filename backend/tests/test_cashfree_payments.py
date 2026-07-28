@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import time
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -129,6 +130,98 @@ def test_cashfree_public_and_webhook_paths_are_auth_allowlisted():
 )
 def test_cashfree_payment_group_maps_to_invoice_method(group, method):
     assert cashfree_payments._payment_method(group) == method
+
+
+def test_campaign_tracker_separates_published_upi_rule_from_rm_card_review():
+    now = datetime.fromisoformat("2026-07-28T12:00:00+05:30")
+    tracker = cashfree_payments._cashfree_campaign_tracker([
+        {
+            "cf_payment_id": "cf-upi-1",
+            "gateway_verified_amount": 200000,
+            "payment_group": "upi",
+            "payment_time": "2026-07-20T10:00:00+05:30",
+        },
+        {
+            "cf_payment_id": "cf-card-1",
+            "gateway_verified_amount": 300000,
+            "payment_group": "credit_card",
+            "payment_time": "2026-07-21T10:00:00+05:30",
+        },
+        {
+            "cf_payment_id": "cf-card-1",
+            "gateway_verified_amount": 999999,
+            "payment_group": "credit_card",
+            "payment_time": "2026-07-21T10:00:00+05:30",
+        },
+        {
+            "cf_payment_id": "cf-old-month",
+            "gateway_verified_amount": 100000,
+            "payment_group": "upi",
+            "payment_time": "2026-06-30T10:00:00+05:30",
+        },
+    ], now=now)
+
+    assert tracker["total_gtv"] == 500000
+    assert tracker["transaction_count"] == 2
+    assert tracker["upi_share"] == 40
+    assert tracker["credit_card_share"] == 60
+    assert tracker["official_upi_minimum_met"] is True
+    assert tracker["checkpoint_reached"] is True
+    assert tracker["rm_credit_card_review_required"] is True
+    assert tracker["remaining_free_gtv"] == 1500000
+
+
+def test_campaign_tracker_flags_below_40_percent_upi_and_classifies_upi_card():
+    now = datetime.fromisoformat("2026-07-28T12:00:00+05:30")
+    tracker = cashfree_payments._cashfree_campaign_tracker([
+        {
+            "cf_payment_id": "cf-upi-1",
+            "gateway_verified_amount": 100000,
+            "payment_group": "upi",
+            "payment_time": "2026-07-20T10:00:00+05:30",
+        },
+        {
+            "cf_payment_id": "cf-upi-card-1",
+            "gateway_verified_amount": 300000,
+            "payment_group": "upi",
+            "upi_instrument": "UPI_CREDIT_CARD",
+            "payment_time": "2026-07-21T10:00:00+05:30",
+        },
+        {
+            "cf_payment_id": "cf-nb-1",
+            "gateway_verified_amount": 100000,
+            "payment_group": "net_banking",
+            "payment_time": "2026-07-22T10:00:00+05:30",
+        },
+    ], now=now)
+
+    assert tracker["upi_share"] == 20
+    assert tracker["credit_card_share"] == 60
+    assert tracker["non_upi_share"] == 80
+    assert tracker["official_upi_minimum_met"] is False
+    assert tracker["rm_credit_card_review_required"] is True
+    assert cashfree_payments._campaign_channel({"payment_group": "debit_card"}) == "other"
+
+
+def test_campaign_tracker_does_not_round_up_to_published_upi_threshold():
+    now = datetime.fromisoformat("2026-07-28T12:00:00+05:30")
+    tracker = cashfree_payments._cashfree_campaign_tracker([
+        {
+            "cf_payment_id": "cf-upi-near-threshold",
+            "gateway_verified_amount": 199999.99,
+            "payment_group": "upi",
+            "payment_time": "2026-07-20T10:00:00+05:30",
+        },
+        {
+            "cf_payment_id": "cf-card-near-threshold",
+            "gateway_verified_amount": 300000.01,
+            "payment_group": "credit_card",
+            "payment_time": "2026-07-21T10:00:00+05:30",
+        },
+    ], now=now)
+
+    assert tracker["upi_share"] == 39.99
+    assert tracker["official_upi_minimum_met"] is False
 
 
 def test_verified_cashfree_rows_cannot_be_removed_or_changed():
