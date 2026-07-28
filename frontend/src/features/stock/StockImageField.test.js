@@ -1,13 +1,14 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import imageCompression from 'browser-image-compression';
-import { postFormData } from '../../utils/api';
+import { del, postFormData } from '../../utils/api';
 import StockImageField from './StockImageField';
 
 jest.mock('browser-image-compression', () => jest.fn());
-jest.mock('../../utils/api', () => ({ postFormData: jest.fn() }));
+jest.mock('../../utils/api', () => ({ del: jest.fn(), postFormData: jest.fn() }));
 jest.mock('../../utils/imageUtils', () => ({
   convertToApiUrl: (url) => (url ? `preview:${url}` : null),
+  getImageKey: (url) => url?.split('/').pop() || null,
 }));
 jest.mock('sonner', () => ({
   toast: {
@@ -34,6 +35,7 @@ describe('StockImageField', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     imageCompression.mockReset();
+    del.mockReset();
     postFormData.mockReset();
   });
 
@@ -86,5 +88,30 @@ describe('StockImageField', () => {
     const preview = container.querySelector('img');
     expect(preview.getAttribute('src')).toBe('preview:/api/images/tag.jpg');
     expect(preview.getAttribute('alt')).toBe('Supplier tag photo 1');
+  });
+
+  test('deletes a removed draft upload from cloud storage', async () => {
+    const onChange = jest.fn();
+    del.mockResolvedValue({ success: true });
+
+    await act(async () => {
+      root.render(
+        <StockImageField
+          label="Jewellery photo"
+          value={['/api/images/ring.jpg']}
+          onChange={onChange}
+          multiple
+          deleteOnRemove
+        />,
+      );
+    });
+
+    await act(async () => {
+      container.querySelector('button[aria-label="Remove Jewellery photo"]').click();
+      await Promise.resolve();
+    });
+
+    expect(onChange).toHaveBeenCalledWith([]);
+    expect(del).toHaveBeenCalledWith('/upload/ring.jpg');
   });
 });

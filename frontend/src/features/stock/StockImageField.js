@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
 import imageCompression from 'browser-image-compression';
 import { Camera, ImagePlus, Loader2, X } from 'lucide-react';
-import { postFormData } from '../../utils/api';
-import { convertToApiUrl } from '../../utils/imageUtils';
+import { del, postFormData } from '../../utils/api';
+import { convertToApiUrl, getImageKey } from '../../utils/imageUtils';
 import { toast } from 'sonner';
 
-export default function StockImageField({ label, value, onChange, multiple = false, required = false, showOptional = false, invalid = false }) {
+export default function StockImageField({ label, value, onChange, multiple = false, required = false, showOptional = false, invalid = false, deleteOnRemove = false }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const urls = multiple ? (value || []) : (value ? [value] : []);
@@ -55,9 +55,18 @@ export default function StockImageField({ label, value, onChange, multiple = fal
     }
   }
 
-  function remove(index) {
+  async function remove(index) {
+    const removedUrl = urls[index];
     if (multiple) onChange(urls.filter((_, current) => current !== index));
     else onChange('');
+    if (!deleteOnRemove || !removedUrl) return;
+    const imageKey = getImageKey(removedUrl);
+    if (!imageKey) return;
+    try {
+      await del(`/upload/${encodeURIComponent(imageKey)}`);
+    } catch {
+      toast.error('Photo removed, but cloud cleanup failed');
+    }
   }
 
   return (

@@ -163,7 +163,8 @@ export default function StockImport() {
   }, [search, appliedSearch, loadQueue, category, status]);
 
   const addPiece = useCallback((piece) => {
-    navigate('/stock/new?mode=batch', { state: { munimPrefill: piece, munimRef: piece.munim_ref } });
+    const params = new URLSearchParams({ mode: 'batch', munim_ref: piece.munim_ref });
+    navigate(`/stock/new?${params.toString()}`, { state: { munimPrefill: piece, munimRef: piece.munim_ref } });
   }, [navigate]);
 
   const skipPiece = useCallback(async (piece) => {
