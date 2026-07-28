@@ -16,6 +16,8 @@ class PaymentMethod(str, Enum):
     CHEQUE = "Cheque"
     BANK_TRANSFER = "Bank Transfer"
     OLD_GOLD_EXCHANGE = "Old Gold Exchange"
+    NET_BANKING = "Net Banking"
+    WALLET = "Wallet"
 
 
 class InvoiceStatus(str, Enum):
@@ -90,6 +92,17 @@ class PaymentDetail(BaseModel):
     amount: float = Field(..., gt=0)  # BUG 5 FIX: payment amount must be positive
     reference_number: Optional[str] = None
     notes: Optional[str] = None
+    source: Optional[str] = None
+    provider: Optional[str] = None
+    verified: bool = False
+    cf_payment_id: Optional[str] = None
+    cashfree_order_id: Optional[str] = None
+    payment_group: Optional[str] = None
+    bank_reference: Optional[str] = None
+    payment_time: Optional[str] = None
+    settlement_utr: Optional[str] = None
+    settlement_confirmed_at: Optional[str] = None
+    refunded_amount: float = Field(default=0.0, ge=0)
 
 
 class OldGoldExchange(BaseModel):

@@ -71,6 +71,7 @@ from app.routers import (
     cash_flow_router,
     # 🛒 BILLING & POS
     billing_router,
+    cashfree_payments_router,
     # 🤖 AI AGENT (OpenClaw)
     ai_agent_router,
     # 💵 ADVANCE PAYMENTS
@@ -379,6 +380,7 @@ app.include_router(cash_flow_router, prefix="/api")
 
 # 🛒 BILLING & POS
 app.include_router(billing_router, prefix="/api")
+app.include_router(cashfree_payments_router, prefix="/api")
 
 # 🤖 AI AGENT (OpenClaw)
 app.include_router(ai_agent_router, prefix="/api/ai-agent")

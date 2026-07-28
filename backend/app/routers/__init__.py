@@ -54,6 +54,7 @@ from .cash_flow import router as cash_flow_router
 
 # 🛒 BILLING & POS
 from .billing import router as billing_router
+from .cashfree_payments import router as cashfree_payments_router
 
 # 🤖 AI AGENT (OpenClaw)
 from .ai_agent import router as ai_agent_router
@@ -129,6 +130,7 @@ __all__ = [
     "cash_flow_router",
     # BILLING
     "billing_router",
+    "cashfree_payments_router",
     # AI AGENT
     "ai_agent_router",
     # ADVANCE PAYMENTS

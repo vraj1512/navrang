@@ -63,6 +63,128 @@ class LocationCreate(BaseModel):
 router = APIRouter(tags=["Billing & POS"])
 
 
+def _cashfree_payment_number(value) -> Optional[float]:
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return round(number, 2) if math.isfinite(number) else None
+
+
+def _cashfree_payment_fingerprint(payment: dict) -> tuple:
+    return (
+        str(payment.get("cf_payment_id") or ""),
+        str(payment.get("method") or ""),
+        _cashfree_payment_number(payment.get("amount")),
+        str(payment.get("reference_number") or ""),
+        str(payment.get("notes") or ""),
+        str(payment.get("source") or ""),
+        str(payment.get("provider") or ""),
+        bool(payment.get("verified")),
+        _cashfree_payment_number(payment.get("refunded_amount")),
+        str(payment.get("cashfree_order_id") or ""),
+        str(payment.get("payment_group") or ""),
+        str(payment.get("bank_reference") or ""),
+        str(payment.get("payment_time") or ""),
+        str(payment.get("settlement_utr") or ""),
+        str(payment.get("settlement_confirmed_at") or ""),
+    )
+
+
+def _assert_verified_cashfree_payments_preserved(existing: list, proposed: list) -> None:
+    """Cashfree-confirmed rows are immutable outside the refund workflow."""
+    protected = {
+        str(row.get("cf_payment_id")): _cashfree_payment_fingerprint(row)
+        for row in (existing or [])
+        if row.get("source") == "cashfree" and row.get("verified") and row.get("cf_payment_id")
+    }
+    if not protected:
+        return
+    incoming = {
+        str(row.get("cf_payment_id")): _cashfree_payment_fingerprint(row)
+        for row in (proposed or [])
+        if row.get("cf_payment_id")
+    }
+    changed = [payment_id for payment_id, fingerprint in protected.items() if incoming.get(payment_id) != fingerprint]
+    if changed:
+        raise HTTPException(
+            status_code=409,
+            detail="Verified Cashfree payments cannot be edited or removed. Use the owner-approved refund workflow.",
+        )
+
+
+def _assert_no_forged_cashfree_payments(existing: list, proposed: list) -> None:
+    """Only the Cashfree posting transaction may create gateway-backed rows."""
+    protected = {
+        str(row.get("cf_payment_id")): _cashfree_payment_fingerprint(row)
+        for row in (existing or [])
+        if row.get("source") == "cashfree" and row.get("verified") and row.get("cf_payment_id")
+    }
+    gateway_fields = {
+        "cf_payment_id",
+        "cashfree_order_id",
+        "payment_group",
+        "bank_reference",
+        "payment_time",
+        "settlement_utr",
+        "settlement_confirmed_at",
+    }
+
+    for row in proposed or []:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=400, detail="Each payment must be an object")
+
+        payment_id = str(row.get("cf_payment_id") or "")
+        if payment_id and protected.get(payment_id) == _cashfree_payment_fingerprint(row):
+            continue
+
+        method = str(row.get("method") or row.get("mode") or "").strip().lower()
+        source = str(row.get("source") or "").strip().lower()
+        provider = str(row.get("provider") or "").strip().lower()
+        has_gateway_field = any(row.get(field) not in (None, "") for field in gateway_fields)
+        refund_marker = row.get("refunded_amount")
+        has_refund_marker = refund_marker not in (None, "", 0, 0.0, "0", "0.0", "0.00")
+        if (
+            method == "cashfree"
+            or source == "cashfree"
+            or provider == "cashfree"
+            or bool(row.get("verified"))
+            or has_gateway_field
+            or has_refund_marker
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Cashfree payments can only be added by the verified owner posting workflow.",
+            )
+
+
+def _has_verified_cashfree_payment(invoice: dict) -> bool:
+    return any(
+        row.get("source") == "cashfree" and row.get("verified")
+        for row in (invoice.get("payments") or [])
+    )
+
+
+def _net_invoice_payment_total(payments: list) -> float:
+    total = 0.0
+    for payment in payments or []:
+        amount = float(payment.get("amount", 0) or 0)
+        refunded = float(payment.get("refunded_amount", 0) or 0)
+        total += max(0.0, amount - refunded)
+    return total
+
+
+async def _find_blocking_cashfree_request(invoice_id: str) -> Optional[dict]:
+    collection = getattr(database.db, "cashfree_payment_requests", None)
+    if collection is None:
+        return None
+    return await collection.find_one({
+        "invoice_id": invoice_id,
+        "firm_id": "NJ",
+        "status": {"$in": ["ACTIVE", "VERIFIED_PENDING_POST", "REVIEW_REQUIRED"]},
+    })
+
+
 def _validate_invoice_stock_lines(items: list[dict]) -> None:
     """Reject tracked stock lines that cannot be safely claimed and valued."""
     for index, item in enumerate(items or [], start=1):
@@ -466,6 +588,7 @@ async def create_draft_invoice(
     )
     invoice_dict = invoice.model_dump()
     _validate_invoice_stock_lines(invoice_dict.get("items", []))
+    _assert_no_forged_cashfree_payments([], invoice_dict.get("payments", []))
     # Ensure firm_id is always stored; default to "NJ" if not provided
     invoice_dict["firm_id"] = (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None) or invoice_dict.get("firm_id") or "NJ"
     # Remove invoice_number when null so the sparse unique index skips this document.
@@ -710,6 +833,8 @@ async def list_invoices(
             "payment_due_date": doc.get("payment_due_date"),
             "tax_details": doc.get("tax_details", {}),
             "payments": doc.get("payments", []),
+            "cashfree_review_required": doc.get("cashfree_review_required", False),
+            "cashfree_review_reason": doc.get("cashfree_review_reason"),
         })
     total = await database.db.invoices.count_documents(query)
     return {"invoices": results, "total": total}
@@ -970,6 +1095,25 @@ async def _delete_finalized_invoice_in_transaction(
     invoice_firm = invoice.get("firm_id") or "NJ"
     if (firm_id == "IE1" and invoice_firm != "IE1") or (firm_id != "IE1" and invoice_firm == "IE1"):
         raise HTTPException(status_code=404, detail="Invoice not found")
+    if _has_verified_cashfree_payment(invoice):
+        raise HTTPException(
+            status_code=409,
+            detail="An invoice with a verified Cashfree payment cannot be deleted or cancelled.",
+        )
+    if invoice_firm == "NJ":
+        blocking_cashfree = await database.db.cashfree_payment_requests.find_one(
+            {
+                "invoice_id": invoice_id,
+                "firm_id": "NJ",
+                "status": {"$in": ["ACTIVE", "VERIFIED_PENDING_POST", "REVIEW_REQUIRED"]},
+            },
+            session=session,
+        )
+        if blocking_cashfree:
+            raise HTTPException(
+                status_code=409,
+                detail="Resolve the Cashfree payment request before cancelling this invoice.",
+            )
 
     await _restore_invoice_stock_in_session(invoice, session=session)
     await _restore_invoice_advances_in_session(invoice, session=session)
@@ -1038,6 +1182,18 @@ async def delete_invoice(
         and not user_has_permission(current_user, "billing.manage_estimates")
     ):
         raise HTTPException(status_code=403, detail="Draft and estimate management permission is required")
+
+    if _has_verified_cashfree_payment(existing):
+        raise HTTPException(
+            status_code=409,
+            detail="An invoice with a verified Cashfree payment cannot be deleted or cancelled.",
+        )
+    active_cashfree = await _find_blocking_cashfree_request(invoice_id)
+    if active_cashfree:
+        raise HTTPException(
+            status_code=409,
+            detail="Resolve the Cashfree payment request before deleting or cancelling this invoice.",
+        )
 
     is_finalized = existing_status == InvoiceStatus.FINALIZED.value
     if is_finalized:
@@ -1153,6 +1309,21 @@ async def update_draft_invoice(
     ):
         raise HTTPException(status_code=403, detail="Draft and estimate management permission is required")
 
+    financial_request_fields = {
+        "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
+        "grand_total", "round_off", "payments", "balance_due", "advance_amount",
+        "invoice_number",
+    }
+    if existing_status == InvoiceStatus.FINALIZED.value and any(
+        field in updates for field in financial_request_fields
+    ):
+        active_cashfree = await _find_blocking_cashfree_request(invoice_id)
+        if active_cashfree:
+            raise HTTPException(
+                status_code=409,
+                detail="Resolve the Cashfree payment request before changing this invoice's financial details.",
+            )
+
     # Allow updating specific fields + created_at for date editing
     allowed = {
         "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
@@ -1176,6 +1347,17 @@ async def update_draft_invoice(
                 allowed.discard(f)
 
     clean = {k: v for k, v in updates.items() if k in allowed}
+    if "payments" in clean:
+        if not isinstance(clean["payments"], list):
+            raise HTTPException(status_code=400, detail="Payments must be a list")
+        _assert_verified_cashfree_payments_preserved(
+            existing.get("payments") or [],
+            clean.get("payments") or [],
+        )
+        _assert_no_forged_cashfree_payments(
+            existing.get("payments") or [],
+            clean.get("payments") or [],
+        )
     if "items" in clean:
         _validate_invoice_stock_lines(clean.get("items") or [])
 
@@ -1301,7 +1483,7 @@ async def update_draft_invoice(
     if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
         merged = {**existing, **clean}
         grand_total = float(merged.get("grand_total", 0) or 0)
-        paid_total = sum(float(p.get("amount", 0) or 0) for p in (merged.get("payments") or []))
+        paid_total = _net_invoice_payment_total(merged.get("payments") or [])
         advance = float(merged.get("advance_amount", 0) or 0)
         clean["balance_due"] = round(max(0, grand_total - paid_total - advance), 2)
 
@@ -1554,7 +1736,7 @@ async def recalculate_all_balances(
         if not invoice_id:
             continue
         grand_total = float(inv.get("grand_total", 0) or 0)
-        paid_total = sum(float(p.get("amount", 0) or 0) for p in (inv.get("payments") or []))
+        paid_total = _net_invoice_payment_total(inv.get("payments") or [])
         advance = float(inv.get("advance_amount", 0) or 0)
         new_balance = round(max(0, grand_total - paid_total - advance), 2)
         old_balance = round(float(inv.get("balance_due", 0) or 0), 2)
@@ -2699,6 +2881,24 @@ async def _convert_finalized_to_estimate_in_transaction(
     invoice_firm = existing.get("firm_id") or "NJ"
     if (firm_id == "IE1" and invoice_firm != "IE1") or (firm_id != "IE1" and invoice_firm == "IE1"):
         raise HTTPException(status_code=404, detail="Invoice not found")
+    if _has_verified_cashfree_payment(existing):
+        raise HTTPException(
+            status_code=409,
+            detail="An invoice with a verified Cashfree payment cannot be reverted to Estimate.",
+        )
+    blocking_cashfree = await database.db.cashfree_payment_requests.find_one(
+        {
+            "invoice_id": invoice_id,
+            "firm_id": "NJ",
+            "status": {"$in": ["ACTIVE", "VERIFIED_PENDING_POST", "REVIEW_REQUIRED"]},
+        },
+        session=session,
+    )
+    if blocking_cashfree:
+        raise HTTPException(
+            status_code=409,
+            detail="Resolve the Cashfree payment request before reverting this invoice to Estimate.",
+        )
 
     await _restore_invoice_stock_in_session(existing, session=session)
     await _restore_invoice_advances_in_session(existing, session=session)

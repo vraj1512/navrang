@@ -106,6 +106,7 @@ services:
       args:
         - REACT_APP_BACKEND_URL=https://api.nj.zexus.co
         - REACT_APP_SECOND_FIRM_HASH=${IE1_FIRM_HASH}
+        - REACT_APP_CASHFREE_ENABLED=${CASHFREE_ENABLED:-false}
         # Stamps /VERSION for the in-app update prompt. Optional: export GIT_SHA
         # before building for a readable hash; if unset, the Dockerfile falls
         # back to a unique build timestamp so every deploy is still detected.

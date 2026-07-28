@@ -4,10 +4,11 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images, ArrowLeftRight } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images, ArrowLeftRight, QrCode } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
+import CashfreeCollectionSheet from './CashfreeCollectionSheet';
 import { makingBillableWeight } from '../../utils/makingWeight';
 
 const STATUS = {
@@ -17,6 +18,7 @@ const STATUS = {
   Cancelled: { bg: 'bg-red-50', text: 'text-red-600', icon: XCircle },
 };
 const fmt = n => (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+const CASHFREE_UI_ENABLED = process.env.REACT_APP_CASHFREE_ENABLED === 'true';
 
 export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   // Local patch — updates this card in place without a list re-fetch
@@ -45,7 +47,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const fileInputRefs = useRef({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerItemIdx, setPickerItemIdx] = useState(null);
-  const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
+  const [showCashfree, setShowCashfree] = useState(false);
+  const PAY_MODES = ['Cash', 'UPI', 'Card', 'Net Banking', 'Wallet', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
   const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
 
   const calcItemTotal = (item) => {
@@ -165,6 +168,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   };
   const openEditPay = () => {
     const pays = (detail?.payments || []).map(p => ({
+      ...p,
       method: p.method || p.mode || 'Cash',
       reference_number: p.reference_number || p.reference || '',
       amount: p.amount || 0,
@@ -277,6 +281,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
               {canEditFinalized && <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>}
+              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Cashfree'} onClick={() => setShowCashfree(true)} color="amber"/>}
               {invoice.customer_gstin && user?.role === 'admin' && (
                 <Btn icon={ReceiptIcon}
                   label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
@@ -561,18 +566,19 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               {draftPays.map((p, i) => (
                 <div key={i} className="mb-2 p-2 bg-slate-50 rounded-lg border border-slate-200">
                   <div className="flex gap-1.5 items-center mb-1">
-                    <select value={p.method} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, method: e.target.value } : x))}
-                      className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] bg-white focus:outline-none min-w-[90px]">
+                    <select value={p.method} disabled={p.source === 'cashfree' && p.verified} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, method: e.target.value } : x))}
+                      className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] bg-white focus:outline-none min-w-[90px] disabled:bg-[#F7F4EF]">
                       {PAY_MODES.map(m => <option key={m}>{m}</option>)}
                     </select>
-                    <input value={p.reference_number} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, reference_number: e.target.value } : x))}
-                      placeholder="Ref / UTR / TxnID" className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] focus:outline-none" />
+                    <input value={p.reference_number} disabled={p.source === 'cashfree' && p.verified} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, reference_number: e.target.value } : x))}
+                      placeholder="Ref / UTR / TxnID" className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] focus:outline-none disabled:bg-[#F7F4EF]" />
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[9px] text-slate-400">Amount ₹</span>
-                    <input type="number" value={p.amount} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, amount: parseFloat(e.target.value) || 0 } : x))}
-                      className="w-28 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-semibold focus:outline-none focus:border-blue-400" />
-                    {draftPays.length > 1 && (
+                    <input type="number" value={p.amount} disabled={p.source === 'cashfree' && p.verified} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, amount: parseFloat(e.target.value) || 0 } : x))}
+                      className="w-28 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-semibold focus:outline-none focus:border-blue-400 disabled:bg-[#F7F4EF]" />
+                    {p.source === 'cashfree' && p.verified && <span className="ml-auto rounded bg-[#E9D9B4] px-1.5 py-1 text-[8px] font-bold text-[#5C0E1B]">CASHFREE VERIFIED</span>}
+                    {draftPays.length > 1 && !(p.source === 'cashfree' && p.verified) && (
                       <button onClick={() => setDraftPays(prev => prev.filter((_, j) => j !== i))}
                         className="ml-auto text-[9px] text-red-500 hover:text-red-700"><X size={10}/></button>
                     )}
@@ -871,6 +877,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         }}
         firmId={invoice?.firm_id ?? 'NJ'}
       />
+      {showCashfree && (
+        <CashfreeCollectionSheet
+          invoice={detail || invoice}
+          onClose={() => setShowCashfree(false)}
+          onUpdated={() => { setDetail(null); onRefresh?.(); }}
+          admin={user?.role === 'admin'}
+        />
+      )}
     </div>
   );
 }

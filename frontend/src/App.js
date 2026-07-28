@@ -62,6 +62,7 @@ const DataManagement = lazy(() => import("./pages/DataManagement"));
 const R2ImageManager = lazy(() => import("./pages/R2ImageManager"));
 const StockGallery = lazy(() => import("./pages/StockGallery"));
 const PublicStockGallery = lazy(() => import("./pages/PublicStockGallery"));
+const PublicCashfreePayment = lazy(() => import("./pages/PublicCashfreePayment"));
 const StockGalleryManager = lazy(() => import("./pages/StockGalleryManager"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 
@@ -154,6 +155,7 @@ function App() {
                       <Route path="/login" element={<Login />} />
                       <Route path="/track-order" element={<TrackOrder />} />  {/* Phase 18: Customer Portal */}
                       <Route path="/stock-gallery/s/:token" element={<PublicStockGallery />} />
+                      <Route path="/pay/:token" element={<PublicCashfreePayment />} />
                       <Route path="/v" element={<PanicLock />} />
 
                       {/* Main Dashboard - "/" sends admin → Command Center, staff → StaffDashboard, karigar → KarigarDashboard */}

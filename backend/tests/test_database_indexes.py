@@ -119,6 +119,39 @@ def test_order_payment_idempotency_only_indexes_string_keys(monkeypatch):
     }]
 
 
+def test_cashfree_indexes_enforce_order_payment_and_active_attempt_uniqueness(monkeypatch):
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(database, "db", fake_db)
+
+    asyncio.run(database.create_database_indexes())
+
+    calls = {
+        kwargs["name"]: (collection, fields, kwargs)
+        for collection, fields, kwargs in fake_db.calls
+        if kwargs.get("name", "").startswith("idx_cashfree_")
+    }
+    assert calls["idx_cashfree_requests_token"][2]["unique"] is True
+    assert calls["idx_cashfree_requests_active_invoice"][2]["partialFilterExpression"] == {
+        "active_invoice_slot": {"$type": "string"},
+    }
+    assert calls["idx_cashfree_attempts_order"][2]["unique"] is True
+    assert calls["idx_cashfree_attempts_active_slot"][2]["partialFilterExpression"] == {
+        "active_slot": {"$type": "string"},
+    }
+    assert calls["idx_cashfree_attempts_cf_payment"][2]["partialFilterExpression"] == {
+        "cf_payment_id": {"$type": "string", "$gt": ""},
+    }
+
+
+def test_enabled_cashfree_fails_startup_when_unique_index_is_missing(monkeypatch):
+    fake_db = FakeDatabase(fail_index="idx_cashfree_attempts_cf_payment")
+    monkeypatch.setattr(database, "db", fake_db)
+    monkeypatch.setattr(database.Config, "CASHFREE_ENABLED", True)
+
+    with pytest.raises(RuntimeError, match="idx_cashfree_attempts_cf_payment"):
+        asyncio.run(database.create_database_indexes())
+
+
 def test_startup_does_not_recreate_builtin_counters_id_index(monkeypatch):
     fake_db = FakeDatabase()
     monkeypatch.setattr(database, "db", fake_db)

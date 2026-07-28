@@ -19,12 +19,14 @@ PUBLIC_PATHS: Iterable[str] = {
     "/api/auth/webauthn/login/complete",  # 🔐 WebAuthn login completion - user is logging in
     "/api/auth/webauthn/users",  # 🔐 WebAuthn user list - login page needs this before user is authenticated
     "/api/delivery",  # 📦 DELIVERY: Landing page for manual voucher entry
+    "/api/cashfree/webhooks",  # Signed Cashfree server-to-server notifications
 }
 
 # Public path prefixes (any path starting with these is public)
 PUBLIC_PATH_PREFIXES: Iterable[str] = {
     "/api/customer-portal/",  # 🔒 FIX: Customer order tracking (no auth required)
     "/api/stock-gallery/public/",  # Expiring customer-safe stock galleries
+    "/api/cashfree/public/",  # Opaque-token customer payment page APIs
     "/delivery",  # 📦 DELIVERY: QR code delivery confirmation (suppliers have no login)
     "/api/delivery/",  # 📦 DELIVERY: API endpoints for confirmation and lookup
 }

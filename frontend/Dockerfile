@@ -11,6 +11,7 @@ RUN npm ci --legacy-peer-deps
 # Accept build-time env vars (injected from docker-compose build args)
 ARG REACT_APP_BACKEND_URL
 ARG REACT_APP_SECOND_FIRM_HASH
+ARG REACT_APP_CASHFREE_ENABLED=false
 # Build stamp for the in-app "New version" prompt. The repo's .git is NOT in this
 # build context (context is ./frontend), so `git rev-parse` inside the container
 # cannot work — it always wrote "unknown", so /VERSION never changed and the
@@ -20,6 +21,7 @@ ARG REACT_APP_SECOND_FIRM_HASH
 ARG GIT_SHA=
 ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
 ENV REACT_APP_SECOND_FIRM_HASH=$REACT_APP_SECOND_FIRM_HASH
+ENV REACT_APP_CASHFREE_ENABLED=$REACT_APP_CASHFREE_ENABLED
 
 # Copy all files (no .env needed — vars injected above)
 COPY . .
