@@ -4,6 +4,7 @@ import { AlertTriangle, ArchiveRestore, ArrowLeft, Check, ChevronRight, Gem, Loa
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
 import { useAuth } from '../../contexts/AuthContext';
+import useAutoDraft from '../../hooks/useAutoDraft';
 import { get, post } from '../../utils/api';
 import StockImageField from './StockImageField';
 import PiecesHuidSection from './PiecesHuidSection';
@@ -327,8 +328,8 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
         <section>
           <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photo is optional.' : 'Both photos are optional.'} />
           <div className="mt-3 grid gap-5 md:grid-cols-2">
-            <StockImageField label="Jewellery photo" required={imagesRequired} invalid={photoInvalid} multiple value={row.image_urls} onChange={(v) => onUpdateRow('image_urls', v)} />
-            <StockImageField label="Supplier tag photo" showOptional value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
+            <StockImageField label="Jewellery photo" required={imagesRequired} invalid={photoInvalid} multiple deleteOnRemove={row.create_status !== 'created'} value={row.image_urls} onChange={(v) => onUpdateRow('image_urls', v)} />
+            <StockImageField label="Supplier tag photo" showOptional deleteOnRemove={row.create_status !== 'created'} value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
           </div>
         </section>
 
@@ -357,14 +358,16 @@ export default function StockBatchEntry() {
   const isAdmin = user?.role === 'admin';
   const imagesRequired = !isAdmin;
 
-  const munimPrefill = location.state?.munimPrefill || null;
-  const [munimRef] = useState(() => location.state?.munimRef || null);
+  const routeMunimRef = useMemo(() => new URLSearchParams(location.search).get('munim_ref'), [location.search]);
+  const initialMunimPrefill = location.state?.munimPrefill || null;
+  const [munimRef] = useState(() => location.state?.munimRef || routeMunimRef || null);
   const isMunimImport = Boolean(munimRef);
 
+  const [munimPrefill, setMunimPrefill] = useState(initialMunimPrefill);
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
   const [batchFields, setBatchFields] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
-  const [rows, setRows] = useState(() => [munimPrefill ? rowFromMunim(munimPrefill) : makeBlankStockRow()]);
+  const [rows, setRows] = useState(() => [initialMunimPrefill ? rowFromMunim(initialMunimPrefill) : makeBlankStockRow()]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [reviewAttempted, setReviewAttempted] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -383,6 +386,51 @@ export default function StockBatchEntry() {
     .map((issues, i) => ({ i, issues, err: issues[0]?.message || '' }))
     .filter((entry) => entry.err), [rowIssues]);
   const allValid = invalidRows.length === 0;
+  const draftPageKey = useMemo(
+    () => `stock_batch_${munimRef ? `import_${encodeURIComponent(munimRef)}` : 'new'}`,
+    [munimRef],
+  );
+
+  const restoreDraft = useCallback((draft) => {
+    if (draft.munimPrefill) setMunimPrefill(draft.munimPrefill);
+    if (draft.supplierId !== undefined) setSupplierId(draft.supplierId);
+    if (draft.batchFields) setBatchFields(draft.batchFields);
+    if (draft.rows?.length) {
+      setRows(draft.rows);
+      setActiveIndex(Math.max(0, Math.min(Number(draft.activeIndex) || 0, draft.rows.length - 1)));
+    }
+  }, []);
+
+  const { clearDraft, restoreStatus } = useAutoDraft(
+    draftPageKey,
+    user?.id,
+    { munimPrefill, supplierId, batchFields, rows, activeIndex },
+    restoreDraft,
+    {
+      enabled: Boolean(user?.id),
+      ttlHours: 24 * 7,
+      intervalMs: 5000,
+      restoreMode: 'auto',
+      saveOnChange: true,
+      changeDelayMs: 350,
+    },
+  );
+
+  useEffect(() => {
+    if (!munimRef || munimPrefill || !['empty', 'expired', 'error'].includes(restoreStatus)) return undefined;
+    let active = true;
+    get(`/stock-import/${encodeURIComponent(munimRef)}`)
+      .then((res) => {
+        if (!active) return;
+        const data = res.data || res;
+        if (!data?.prefill) return;
+        setMunimPrefill(data.prefill);
+        setRows([rowFromMunim(data.prefill)]);
+        setActiveIndex(0);
+      })
+      .catch(() => toast.error('Could not reload this old stock product'));
+    return () => { active = false; };
+  }, [munimRef, munimPrefill, restoreStatus]);
 
   useEffect(() => {
     get('/suppliers?page=1&page_size=100')
@@ -393,13 +441,14 @@ export default function StockBatchEntry() {
         const wanted = (munimPrefill?.munim_supplier || '').trim().toLowerCase();
         if (wanted) {
           const match = list.find((s) => String(s.name || '').trim().toLowerCase() === wanted);
-          if (match) setSupplierId(String(match.id));
+          if (match) setSupplierId((current) => current || String(match.id));
         }
       })
       .catch(() => {});
   }, [munimPrefill]);
 
   useEffect(() => {
+    if (restoreStatus === 'pending' || restoreStatus === 'restored') return undefined;
     let active = true;
     get('/stock/batch/next')
       .then((res) => {
@@ -408,7 +457,7 @@ export default function StockBatchEntry() {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [restoreStatus]);
 
   useEffect(() => {
     if (!reviewOpen) return undefined;
@@ -537,6 +586,7 @@ export default function StockBatchEntry() {
       toast.error(`${failed} item${failed !== 1 ? 's' : ''} failed — red rows show the error`);
       return;
     }
+    clearDraft({ suspend: true });
     if (munimRef && lastTag) {
       try {
         await post(`/stock-import/${encodeURIComponent(munimRef)}/imported`, { tag_number: Number(lastTag) });
@@ -551,7 +601,7 @@ export default function StockBatchEntry() {
     toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved`);
     setReviewOpen(false);
     setTimeout(() => navigate(lastTag ? `/stock/${lastTag}/edit` : '/stock'), 1200);
-  }, [allValid, rows, batchFields, supplier, navigate, munimRef]);
+  }, [allValid, rows, batchFields, supplier, navigate, munimRef, clearDraft]);
 
   return (
     <>
