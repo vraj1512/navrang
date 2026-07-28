@@ -1233,8 +1233,10 @@ async def delete_invoice(
         try:
             from app.services.r2_service import delete_file_from_r2
             for item in existing.get("items", []):
-                img = item.get("item_image")
-                if img:
+                images = list(item.get("item_images") or [])
+                if item.get("item_image"):
+                    images.append(item["item_image"])
+                for img in dict.fromkeys(images):
                     # Extract filename from "/api/images/filename.jpg" or plain key
                     key = img.split("/")[-1]
                     if key and "/" not in key and ".." not in key:

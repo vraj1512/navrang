@@ -15,8 +15,10 @@ import useAutoDraft from '../hooks/useAutoDraft';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
+import ImageModal from '../components/ImageModal';
 import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionSheet';
-import { stockToPosFields } from '../utils/stockToPosItem';
+import { convertToApiUrl } from '../utils/imageUtils';
+import { appendPosItemImage, normalizePosItemImages, removePosItemImage, stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
 
 /*
@@ -59,7 +61,7 @@ const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
-  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
+  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null, item_images: [],
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
   ghat_type: null, ghat_value: '', ghat_amount: 0,
 };
@@ -287,6 +289,12 @@ const STYLES = `
 .posx .photoslot .pi{ width:46px; height:46px; border-radius:11px; flex:none; background:var(--sunk); display:flex; align-items:center; justify-content:center; color:var(--gold-deep); overflow:hidden; }
 .posx .photoslot .pi svg{ width:22px; height:22px; } .posx .photoslot .pi img{ width:100%; height:100%; object-fit:cover; }
 .posx .photoslot .pt{ font-size:12.5px; font-weight:600; color:var(--ink-soft); } .posx .photoslot .ps{ font-size:11px; color:var(--ink-mute); margin-top:2px; }
+.posx .photostrip{ display:flex; gap:9px; overflow-x:auto; padding:9px 1px 2px; }
+.posx .photothumb{ position:relative; width:64px; height:64px; flex:none; }
+.posx .photopreview{ width:64px; height:64px; padding:0; border:1px solid var(--rule); border-radius:11px; overflow:hidden; background:var(--sunk); cursor:zoom-in; }
+.posx .photopreview img{ width:100%; height:100%; object-fit:cover; display:block; }
+.posx .photoremove{ position:absolute; top:-5px; right:-5px; width:21px; height:21px; border:0; border-radius:50%; background:var(--wine); color:white; display:grid; place-items:center; cursor:pointer; box-shadow:0 2px 7px rgba(31,22,18,.22); }
+.posx .photoremove svg{ width:11px; height:11px; }
 .posx .checkrow{ display:flex; align-items:center; gap:10px; padding:11px 0 2px; cursor:pointer; }
 .posx .checkbox{ width:20px; height:20px; border-radius:7px; border:1.5px solid var(--rule); background:var(--card-2); flex:none; display:flex; align-items:center; justify-content:center; color:transparent; transition:.16s var(--ease); }
 .posx .checkrow.on .checkbox{ background:var(--wine); border-color:var(--wine); color:#F3E6CC; }
@@ -301,7 +309,8 @@ const STYLES = `
 
 /* item list */
 .posx .itemcard{ display:flex; align-items:flex-start; gap:13px; padding:14px; border-radius:16px; background:var(--card); box-shadow:var(--sh); margin-bottom:11px; border:1px solid var(--rule-soft); }
-.posx .itemcard .ith{ width:48px; height:48px; border-radius:13px; flex:none; background:linear-gradient(150deg,#F2E7CD,#E7D6AE); display:flex; align-items:center; justify-content:center; color:var(--wine); overflow:hidden; }
+.posx .itemcard .ith{ width:48px; height:48px; padding:0; border:0; border-radius:13px; flex:none; background:linear-gradient(150deg,#F2E7CD,#E7D6AE); display:flex; align-items:center; justify-content:center; color:var(--wine); overflow:hidden; cursor:zoom-in; }
+.posx .itemcard .ith:disabled{ cursor:default; }
 .posx .itemcard .ith svg{ width:22px; height:22px; } .posx .itemcard .ith img{ width:100%; height:100%; object-fit:cover; }
 .posx .itemcard .iti{ flex:1; min-width:0; }
 .posx .itemcard .itn{ font-weight:700; font-size:14px; letter-spacing:-.01em; }
@@ -478,6 +487,7 @@ export default function POSNew() {
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [customerDefaultGhat, setCustomerDefaultGhat] = useState({});
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [scanMsg, setScanMsg] = useState(null);
   const [todayStat, setTodayStat] = useState(null);
@@ -546,13 +556,18 @@ export default function POSNew() {
       });
       if (inv.customer_gstin) setCustomerType('firm');
       if (inv.items?.length) {
-        setItems(inv.items.map(i => calcItem({
-          ...EMPTY_ITEM, ...i,
-          gross_weight: String(i.gross_weight || ''), less_weight: String(i.less_weight || ''),
-          net_weight: String(i.net_weight || ''), metal_rate: String(i.metal_rate || ''),
-          making_charge_rate: String(i.making_charge_rate || ''),
-          ghat_value: i.ghat_value != null ? String(i.ghat_value) : '',
-        }, taxMode)));
+        setItems(inv.items.map(i => {
+          const itemImages = normalizePosItemImages(i);
+          return calcItem({
+            ...EMPTY_ITEM, ...i,
+            item_images: itemImages,
+            item_image: itemImages[0] || null,
+            gross_weight: String(i.gross_weight || ''), less_weight: String(i.less_weight || ''),
+            net_weight: String(i.net_weight || ''), metal_rate: String(i.metal_rate || ''),
+            making_charge_rate: String(i.making_charge_rate || ''),
+            ghat_value: i.ghat_value != null ? String(i.ghat_value) : '',
+          }, taxMode);
+        }));
       }
       if (inv.discount_amount) setDiscountAmt(String(inv.discount_amount));
       if (inv.discount_percent) { setDiscountMode('percent'); setDiscountPct(String(inv.discount_percent)); }
@@ -802,7 +817,9 @@ export default function POSNew() {
   // Item image upload (verbatim)
   const uploadItemImage = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (normalizePosItemImages(editing).length >= 5) { toast.error('Maximum 5 item photos'); return; }
     if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
     const toastId = toast.loading('Compressing image...');
     let compressed = file;
@@ -814,7 +831,7 @@ export default function POSNew() {
       formData.append('file', new File([compressed], file.name, { type: file.type }));
       const res = await postFormData('/upload', formData);
       const data = res.data || res;
-      setEditing(p => ({ ...p, item_image: data.url || data.filename }));
+      setEditing(p => appendPosItemImage(p, data.url || data.filename));
       toast.success('Invoice photo uploaded', { id: toastId });
     } catch (err) { toast.error(err?.sanitizedMessage || err?.response?.data?.detail || 'Failed to upload photo', { id: toastId }); }
   };
@@ -866,7 +883,10 @@ export default function POSNew() {
     ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
     cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
     total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
-    is_unstock: i.is_unstock || false, item_image: i.item_image || null, barcode: i.barcode || null,
+    is_unstock: i.is_unstock || false,
+    item_image: normalizePosItemImages(i)[0] || null,
+    item_images: normalizePosItemImages(i),
+    barcode: i.barcode || null,
   }));
 
   const buildPayload = (withStatus) => ({
@@ -977,6 +997,7 @@ export default function POSNew() {
 
   // ─── derived render helpers ───
   const editingCalc = calcItem(editing, taxMode);
+  const editingImages = normalizePosItemImages(editing);
   const goldChange = goldRates?.change_from_yesterday || 0;
   const goldUp = (goldRates?.trend || (goldChange >= 0 ? 'up' : 'down')) !== 'down';
   const docLabel = isSecondFirmMode ? 'Estimate' : 'Tax invoice';
@@ -992,9 +1013,13 @@ export default function POSNew() {
         <div className="et">No items yet</div>
         <div className="es">Scan a tag or add an item manually above to start the bill.</div>
       </div></div>
-    ) : items.map((it, i) => (
+    ) : items.map((it, i) => {
+      const itemImage = normalizePosItemImages(it)[0];
+      return (
       <div className="itemcard" key={i}>
-        <div className="ith">{it.item_image ? <img src={it.item_image} alt="" /> : <Diamond />}</div>
+        <button type="button" className="ith" onClick={() => itemImage && setPreviewImage(convertToApiUrl(itemImage))} aria-label={itemImage ? `Preview ${it.description || 'item'} photo` : 'No item photo'} disabled={!itemImage}>
+          {itemImage ? <img src={convertToApiUrl(itemImage)} alt="" /> : <Diamond />}
+        </button>
         <div className="iti">
           <div className="itn">{it.description}{it.qty > 1 && <span className="wtag"> ×{it.qty}</span>}</div>
           {it.sub_description && <div className="itsub">{it.sub_description}</div>}
@@ -1013,7 +1038,8 @@ export default function POSNew() {
           </div>
         </div>
       </div>
-    ))
+      );
+    })
   ), [items, isSecondFirmMode, editItem, rmItem]);
 
   // Memoized total rail — no dependency on `editing`, so item-editor typing never re-renders it
@@ -1511,11 +1537,25 @@ export default function POSNew() {
                 )}
 
                 <div className="photoslot" onClick={() => document.getElementById('posx-photo')?.click()}>
-                  <div className="pi">{editing.item_image ? <img src={editing.item_image} alt="" /> : <Camera />}</div>
-                  <div style={{ flex: 1 }}><div className="pt">{editing.item_image ? 'Photo attached' : 'Add item photo'}</div><div className="ps">Camera or pick from gallery</div></div>
-                  <button className="uploadbtn" onClick={(e) => { e.stopPropagation(); setPickerOpen(true); }}><Images style={{ width: 14, height: 14 }} />Gallery</button>
+                  <button type="button" className="pi" onClick={(e) => { e.stopPropagation(); if (editingImages[0]) setPreviewImage(convertToApiUrl(editingImages[0])); }} aria-label={editingImages[0] ? 'Preview first item photo' : 'Add item photo'}>
+                    {editingImages[0] ? <img src={convertToApiUrl(editingImages[0])} alt="" /> : <Camera />}
+                  </button>
+                  <div style={{ flex: 1 }}><div className="pt">{editingImages.length ? `${editingImages.length} photo${editingImages.length === 1 ? '' : 's'} attached` : 'Add item photo'}</div><div className="ps">Camera or pick from gallery</div></div>
+                  <button type="button" className="uploadbtn" onClick={(e) => { e.stopPropagation(); setPickerOpen(true); }}><Images style={{ width: 14, height: 14 }} />Gallery</button>
                 </div>
                 <input id="posx-photo" type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={uploadItemImage} />
+                {editingImages.length > 0 && (
+                  <div className="photostrip" aria-label="Item photos">
+                    {editingImages.map((url, index) => (
+                      <div className="photothumb" key={url}>
+                        <button type="button" className="photopreview" onClick={() => setPreviewImage(convertToApiUrl(url))} aria-label={`Preview item photo ${index + 1}`}>
+                          <img src={convertToApiUrl(url)} alt={`Item ${index + 1}`} />
+                        </button>
+                        <button type="button" className="photoremove" onClick={() => setEditing(current => removePosItemImage(current, index))} aria-label={`Remove item photo ${index + 1}`}><X /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className={`checkrow${editing.is_unstock ? ' on' : ''}`} onClick={() => setEditing(p => ({ ...p, is_unstock: !p.is_unstock }))}>
                   <span className="checkbox"><Check /></span>
@@ -1630,9 +1670,17 @@ export default function POSNew() {
         <ImagePickerModal
           isOpen={pickerOpen}
           onClose={() => setPickerOpen(false)}
-          onSelect={(url) => { setEditing(p => ({ ...p, item_image: url })); setPickerOpen(false); }}
+          onSelect={(url) => {
+            if (editingImages.length >= 5) {
+              toast.error('Maximum 5 item photos');
+            } else {
+              setEditing(p => appendPosItemImage(p, url));
+            }
+            setPickerOpen(false);
+          }}
         />
       )}
+      {previewImage && <ImageModal imageUrl={previewImage} onClose={() => setPreviewImage(null)} title="Item photo" />}
     </div>
   );
 }
