@@ -29,6 +29,7 @@ Until step 6 succeeds, the invoice balance stays unchanged and the UI must show 
 
 ```text
 CASHFREE_ENABLED=false
+CASHFREE_UI_ENABLED=false
 CASHFREE_ENV=sandbox
 CASHFREE_PAYMENT_POSTING_ENABLED=false
 CASHFREE_REFUNDS_ENABLED=false
@@ -65,10 +66,10 @@ As verified on July 28, 2026, `https://navrangjewellers.co.in/pay/test-token` re
 ## Enabling Sequence
 
 1. Deploy and verify the approved-domain payment route.
-2. Configure sandbox credentials and webhook URL. Keep `REACT_APP_CASHFREE_ENABLED=false` in the ERP build until the approved route is live.
+2. Configure sandbox credentials and webhook URL. Keep `CASHFREE_UI_ENABLED=false` until the approved route is live; backend sandbox testing can use `CASHFREE_ENABLED=true` independently.
 3. Keep invoice posting and refunds disabled.
 4. Complete every sandbox acceptance case and retain screenshots/API references.
 5. Switch to production credentials while keeping posting disabled.
 6. Run a low-value real transaction and confirm settlement UTR.
-7. Enable `CASHFREE_PAYMENT_POSTING_ENABLED` and `REACT_APP_CASHFREE_ENABLED` only after owner sign-off.
+7. Enable `CASHFREE_PAYMENT_POSTING_ENABLED` and `CASHFREE_UI_ENABLED` only after owner sign-off.
 8. Keep ERP refunds disabled until return, accounting and approval workflows are separately tested.
