@@ -108,6 +108,7 @@ async def get_ledger(
 
         # OPTIMIZED: Use aggregation to calculate settlement totals per supplier
         settlement_aggregation = [
+            {"$match": {"deleted_at": None}},
             {"$group": {
                 "_id": "$supplier_id",
                 "settlements": {"$push": "$$ROOT"}
@@ -304,7 +305,10 @@ async def get_supplier_ledger(
                 })
 
         # Get settlements (removed 1000 limit - fetch all)
-        settlements_cursor = database.db.settlements.find({"supplier_id": supplier_id}).sort("created_at", -1)
+        settlements_cursor = database.db.settlements.find({
+            "supplier_id": supplier_id,
+            "deleted_at": None,
+        }).sort("created_at", -1)
         settlements = await settlements_cursor.to_list(50000)
         settlement_details = []
 
