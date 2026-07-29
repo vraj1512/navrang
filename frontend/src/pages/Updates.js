@@ -6,6 +6,14 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Jul 29, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-07-29',
+    updates: [
+      { type: 'fix', title: 'Cashfree Payment Page Isolated from the Public Website', desc: 'The approved Navrang Jewellers payment link can now use the secure ERP checkout without allowing the ERP service worker to control or cache the main public website. Normal website pages and the installed staff app remain separate.', commit: 'pending' },
+      { type: 'fix', title: 'Financial Safety Checks Restored Before Cashfree Testing', desc: 'Deleted supplier settlements stay out of ledger balances, small order overpayments are tracked without showing a negative balance, cumulative overpayment cannot cross ₹1, and invalid supplier-return gold weights or purity are rejected before saving.', commit: 'pending' },
+    ],
+  },
   // ── Jul 28, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-28',
