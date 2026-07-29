@@ -2,6 +2,7 @@ import asyncio
 import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from starlette.requests import Request
 
 
 os.environ.setdefault(
@@ -72,7 +73,18 @@ def test_global_ledger_excludes_soft_deleted_settlements(monkeypatch):
 
     result = asyncio.run(
         ledger.get_ledger(
-            request=SimpleNamespace(client=None),
+            request=Request({
+                "type": "http",
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "http",
+                "path": "/ledger",
+                "raw_path": b"/ledger",
+                "query_string": b"",
+                "headers": [],
+                "client": ("test", 1234),
+                "server": ("testserver", 80),
+            }),
             current_user={"id": "admin-1"},
         )
     )
@@ -105,3 +117,33 @@ def test_supplier_ledger_excludes_soft_deleted_settlements(monkeypatch):
         "supplier_id": "supplier-1",
         "deleted_at": None,
     }
+
+
+def test_supplier_rate_cut_subtracts_fine_once(monkeypatch):
+    settlements = FindCollection(documents=[{
+        "id": "settlement-1",
+        "supplier_id": "supplier-1",
+        "settlement_type": "rate_cut",
+        "settlement_date": "2026-07-22",
+        "amount": 1.0,
+        "rate_per_gram": 7000,
+    }])
+    monkeypatch.setattr(
+        ledger.database,
+        "db",
+        SimpleNamespace(
+            suppliers=FindCollection(one={"id": "supplier-1", "name": "Supplier One"}),
+            jewellery_entries=FindCollection(),
+            settlements=settlements,
+            supplier_returns=FindCollection(),
+        ),
+    )
+    monkeypatch.setattr(ledger, "get_cached", AsyncMock(return_value=None))
+    monkeypatch.setattr(ledger, "set_cached", AsyncMock())
+
+    result = asyncio.run(
+        ledger.get_supplier_ledger("supplier-1", _={"id": "admin-1"})
+    )
+
+    assert result["total_fine_pending"] == -1.0
+    assert result["calculation_breakdown"]["fine_calculation"]["total_settled"] == 1.0

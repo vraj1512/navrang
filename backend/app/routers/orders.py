@@ -1304,23 +1304,31 @@ def _idempotent_payment_replay(payment: dict, expected_fingerprint: str) -> Orde
     return OrderPayment(**payment)
 
 
-def _validate_payment_balance(order: dict, payment_amount: float) -> bool:
+def _payment_balance_projection(order: dict, payment_amount: float) -> tuple[bool, float, float]:
     current_total_paid = float(order.get("total_paid", 0) or 0)
-    current_balance = float(
+    stored_balance = float(
         order.get("balance_remaining", order["grand_total"] - current_total_paid)
     )
-    is_overpayment = payment_amount > current_balance + PAYMENT_TOLERANCE
-    if is_overpayment:
-        excess = payment_amount - current_balance
-        if excess > 1.0:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Payment amount ₹{payment_amount} exceeds balance ₹{current_balance:.2f} "
-                    f"by ₹{excess:.2f}. Maximum overpayment allowed is ₹1.00"
-                ),
-            )
-    return is_overpayment
+    current_balance = max(round(stored_balance, 2), 0.0)
+    grand_total = float(order.get("grand_total", 0) or 0)
+    existing_overpayment = max(
+        round(float(order.get("overpayment_amount", 0) or 0), 2),
+        round(current_total_paid - grand_total, 2),
+        round(-stored_balance, 2),
+        0.0,
+    )
+    new_excess = max(round(payment_amount - current_balance, 2), 0.0)
+    overpayment_after = round(existing_overpayment + new_excess, 2)
+    if overpayment_after > 1.0 + PAYMENT_TOLERANCE:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Payment amount ₹{payment_amount} would make total overpayment "
+                f"₹{overpayment_after:.2f}. Maximum overpayment allowed is ₹1.00"
+            ),
+        )
+    balance_after = max(round(current_balance - payment_amount, 2), 0.0)
+    return new_excess > PAYMENT_TOLERANCE, balance_after, overpayment_after
 
 
 async def _record_payment_atomic(
@@ -1368,13 +1376,11 @@ async def _record_payment_atomic(
                 if order.get("status") == "cancelled":
                     raise HTTPException(status_code=400, detail="Cannot pay for cancelled orders")
 
-                is_overpayment = _validate_payment_balance(order, payment_amount)
-                current_total_paid = float(order.get("total_paid", 0) or 0)
-                current_balance = float(
-                    order.get("balance_remaining", order["grand_total"] - current_total_paid)
+                is_overpayment, balance_after, overpayment_after = (
+                    _payment_balance_projection(order, payment_amount)
                 )
+                current_total_paid = float(order.get("total_paid", 0) or 0)
                 total_paid_after = round(current_total_paid + payment_amount, 2)
-                balance_after = round(current_balance - payment_amount, 2)
                 payment_count = int(order.get("payment_count", 0) or 0) + 1
                 payment_percentage = min(
                     round((total_paid_after / float(order["grand_total"])) * 100, 2),
@@ -1433,7 +1439,7 @@ async def _record_payment_atomic(
                         "balance_remaining": balance_after,
                         "payment_count": payment_count,
                         "payment_percentage": payment_percentage,
-                        "overpayment_amount": abs(balance_after) if balance_after < 0 else 0,
+                        "overpayment_amount": overpayment_after,
                         "updated_at": get_ist_now_isoformat(),
                         "updated_by": current_user["id"],
                     }},

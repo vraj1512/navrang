@@ -101,10 +101,10 @@ class SupplierReturnCreate(BaseModel):
 
     # Item details
     item_description: Optional[str] = Field(None, max_length=2000)
-    purity: float
-    gross_weight: float
-    net_weight: float
-    fine_metal_returned: float
+    purity: float = Field(..., gt=0, le=100, allow_inf_nan=False)
+    gross_weight: float = Field(..., gt=0, allow_inf_nan=False)
+    net_weight: float = Field(..., gt=0, allow_inf_nan=False)
+    fine_metal_returned: float = Field(..., ge=0, allow_inf_nan=False)
 
     # Return details
     return_reason: ReturnReason
