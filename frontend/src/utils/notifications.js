@@ -1,4 +1,5 @@
 import { get } from './api';
+import { shouldRegisterErpServiceWorker } from './serviceWorkerPolicy';
 
 // PWA Push Notifications Manager
 class NotificationManager {
@@ -17,7 +18,10 @@ class NotificationManager {
     try {
       // Fetch current user to determine role
       await this.fetchCurrentUser();
-      if ('serviceWorker' in navigator) {
+      if (
+        'serviceWorker' in navigator
+        && shouldRegisterErpServiceWorker(window.location.hostname)
+      ) {
         this.registration = await navigator.serviceWorker.register('/service-worker.js');
         // Service worker registered successfully
       }
