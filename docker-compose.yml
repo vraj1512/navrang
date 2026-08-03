@@ -65,8 +65,8 @@ services:
       - IE1_FIRM_HASH=${IE1_FIRM_HASH}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
-      - OPENAI_RAG_FAST_MODEL=${OPENAI_RAG_FAST_MODEL:-gpt-5.6-luna}
-      - OPENAI_RAG_MODEL=${OPENAI_RAG_MODEL:-gpt-5.6-terra}
+      - OPENAI_RAG_FAST_MODEL=${OPENAI_RAG_FAST_MODEL:-gpt-5.5}
+      - OPENAI_RAG_MODEL=${OPENAI_RAG_MODEL:-gpt-5.5}
       - RAG_ENABLED=${RAG_ENABLED:-true}
     depends_on:
       mongodb:

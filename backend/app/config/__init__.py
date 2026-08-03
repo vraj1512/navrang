@@ -190,8 +190,8 @@ class Config:
     OPENAI_COMPATIBLE_BASE_URL_ENABLED: bool = os.getenv(
         'OPENAI_COMPATIBLE_BASE_URL_ENABLED', 'false'
     ).lower() in ('true', '1', 'yes')
-    OPENAI_RAG_FAST_MODEL: str = os.getenv('OPENAI_RAG_FAST_MODEL', 'gpt-5.6-luna')
-    OPENAI_RAG_MODEL: str = os.getenv('OPENAI_RAG_MODEL', 'gpt-5.6-terra')
+    OPENAI_RAG_FAST_MODEL: str = os.getenv('OPENAI_RAG_FAST_MODEL', 'gpt-5.5')
+    OPENAI_RAG_MODEL: str = os.getenv('OPENAI_RAG_MODEL', 'gpt-5.5')
     # Set to false to disable RAG indexing/search even if keys are present.
     RAG_ENABLED: bool = os.getenv('RAG_ENABLED', 'true').lower() in ('true', '1', 'yes')
     # Cost controls: the deterministic retrieval path is the production default.
@@ -215,6 +215,12 @@ class Config:
     API_CREDITS_USAGE_PATH: str = os.getenv('API_CREDITS_USAGE_PATH', '/dashboard/billing/usage')
     API_CREDITS_MODELS_PATH: str = os.getenv('API_CREDITS_MODELS_PATH', '/v1/models')
     API_CREDITS_TIMEOUT_SECONDS: float = float(os.getenv('API_CREDITS_TIMEOUT_SECONDS', '15'))
+    # OpenAI.fans reports cents as provider units. These defaults reflect the
+    # current $2,250 API-credit bundle bought for $127 cash. Override via env
+    # if the provider changes this package or its accounting unit.
+    API_CREDITS_PROVIDER_UNIT_USD: float = float(os.getenv('API_CREDITS_PROVIDER_UNIT_USD', '0.01'))
+    API_CREDITS_PACKAGE_CREDIT_USD: float = float(os.getenv('API_CREDITS_PACKAGE_CREDIT_USD', '2250'))
+    API_CREDITS_PACKAGE_CASH_USD: float = float(os.getenv('API_CREDITS_PACKAGE_CASH_USD', '127'))
 
     @classmethod
     def validate(cls):

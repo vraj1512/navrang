@@ -97,6 +97,98 @@ def test_extract_usage_metrics_and_model_usage_support_openai_fans_shape():
         "total_quota": 100,
     }
     assert api_credits._extract_model_usage(data) == [
-        {"model_name": "big", "usage": 9, "count": 8, "tokens": 7},
-        {"model_name": "small", "usage": 1, "count": 2, "tokens": 3},
+        {
+            "model_name": "big",
+            "usage": 9,
+            "count": 8,
+            "tokens": 7,
+            "api_credit_usd": 0.09,
+            "cash_equivalent_usd": 0.00508,
+            "cost_per_request_usd": 0.01125,
+            "effective_cost_per_million_tokens_usd": 12857.142857,
+        },
+        {
+            "model_name": "small",
+            "usage": 1,
+            "count": 2,
+            "tokens": 3,
+            "api_credit_usd": 0.01,
+            "cash_equivalent_usd": 0.000564,
+            "cost_per_request_usd": 0.005,
+            "effective_cost_per_million_tokens_usd": 3333.333333,
+        },
     ]
+
+
+def test_money_summary_converts_provider_cents_and_cash_bundle():
+    result = api_credits._money_summary(
+        {"total_usage": 100, "remaining": 224483.7956, "total_quota": 225000}
+    )
+
+    assert result["unit_usd"] == 0.01
+    assert result["api_credit_usd"] == {
+        "total_usage": 1.0,
+        "remaining": 2244.837956,
+        "total_quota": 2250.0,
+    }
+    assert result["cash_equivalent_usd"] == {
+        "total_usage": 0.056444,
+        "remaining": 126.708631,
+        "total_quota": 127.0,
+    }
+
+
+def test_fetch_provider_returns_safe_error_when_key_or_base_is_missing(monkeypatch):
+    monkeypatch.setattr(api_credits.Config, "API_CREDITS_API_KEY", None)
+    monkeypatch.setattr(api_credits.Config, "OPENAI_API_KEY", None)
+
+    result = asyncio.run(api_credits._fetch_provider("/dashboard/billing/usage"))
+
+    assert result == {"ok": False, "status_code": 503, "error": "Provider key is not configured"}
+
+
+def test_project_tracker_records_only_post_baseline_model_deltas(monkeypatch):
+    class FakeCollection:
+        def __init__(self):
+            self.document = None
+
+        async def find_one(self, _query):
+            return self.document
+
+        async def replace_one(self, _query, document, upsert=False):
+            assert upsert is True
+            self.document = document
+
+    collection = FakeCollection()
+
+    class FakeDb:
+        def __getitem__(self, _name):
+            return collection
+
+    monkeypatch.setattr(api_credits, "get_database", lambda: FakeDb())
+
+    first = asyncio.run(api_credits._track_project_delta({
+        "total_usage": 100,
+        "model_usage": [{"model_name": "gpt-5.5", "usage": 100}],
+    }))
+    assert first["baseline_set"] is True
+    assert first["projects"] == []
+
+    asyncio.run(api_credits.set_active_project(api_credits.ProjectBody(name="navrang"), {"role": "admin"}))
+    second = asyncio.run(api_credits._track_project_delta({
+        "total_usage": 125,
+        "model_usage": [{"model_name": "gpt-5.5", "usage": 115}, {"model_name": "claude-sonnet-5", "usage": 10}],
+    }))
+
+    assert second["last_refresh_delta"] == 25.0
+    assert second["projects"] == [{
+        "name": "navrang",
+        "usage": 25.0,
+        "api_credit_usd": 0.25,
+        "cash_equivalent_usd": 0.014111,
+        "models": [
+            {"model_name": "gpt-5.5", "usage": 15.0, "api_credit_usd": 0.15, "cash_equivalent_usd": 0.008467},
+            {"model_name": "claude-sonnet-5", "usage": 10.0, "api_credit_usd": 0.1, "cash_equivalent_usd": 0.005644},
+        ],
+        "updated_at": second["projects"][0]["updated_at"],
+    }]
