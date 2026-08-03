@@ -266,8 +266,11 @@ def _deterministic_gujarati_normalize(query: str) -> str:
 
 
 async def _model_normalize_query(query: str) -> str:
-    if not Config.OPENAI_API_KEY or not _GUJARATI_RE.search(query):
+    if not _GUJARATI_RE.search(query):
         return query
+    deterministic = _deterministic_gujarati_normalize(query)
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED or not Config.OPENAI_API_KEY:
+        return deterministic
     key = hashlib.sha256(query.encode('utf-8')).hexdigest()
     cached = _QUERY_NORMALIZE_CACHE.get(key)
     now = time.time()
@@ -289,14 +292,13 @@ async def _model_normalize_query(query: str) -> str:
             timeout=8,
         )
         if text:
-            normalized = f"{_deterministic_gujarati_normalize(query)} {text}"
+            normalized = f"{deterministic} {text}"
             _QUERY_NORMALIZE_CACHE[key] = (now, normalized)
             return normalized
     except Exception as e:
         logger.warning(f"RAG Gujarati query normalization fallback: {e}")
-    normalized = _deterministic_gujarati_normalize(query)
-    _QUERY_NORMALIZE_CACHE[key] = (now, normalized)
-    return normalized
+    _QUERY_NORMALIZE_CACHE[key] = (now, deterministic)
+    return deterministic
 
 # ---------------------------------------------------------------------------
 # BM25 scoring (Robertson, k1=1.5, b=0.75)
@@ -552,8 +554,12 @@ def _get_openai():
     if _openai_client is None:
         from openai import AsyncOpenAI
         kwargs = {"api_key": Config.OPENAI_API_KEY}
-        if Config.OPENAI_BASE_URL:
+        if Config.OPENAI_COMPATIBLE_BASE_URL_ENABLED and Config.OPENAI_BASE_URL:
             kwargs["base_url"] = Config.OPENAI_BASE_URL
+        elif Config.OPENAI_BASE_URL:
+            logger.warning(
+                "Ignoring OPENAI_BASE_URL because OPENAI_COMPATIBLE_BASE_URL_ENABLED is false"
+            )
         _openai_client = AsyncOpenAI(**kwargs)
     return _openai_client
 
@@ -850,6 +856,8 @@ async def _hyde_bm25(query: str, firm_id: str, top_k: int) -> list:
     Only called when structured+BM25 returned <3 results and query has a name.
     One extra small-model call per query. Never raises.
     """
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED:
+        return []
     try:
         hypo_text = await _openai_text(
             model=Config.OPENAI_RAG_FAST_MODEL,
@@ -1512,7 +1520,7 @@ def _retrieval_is_weak(chunks: list, intent: dict) -> bool:
 
 
 async def _model_rewrite_for_retrieval(query: str) -> str:
-    if not Config.OPENAI_API_KEY:
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED or not Config.OPENAI_API_KEY:
         return query
     try:
         rewritten = await asyncio.wait_for(
@@ -1539,10 +1547,10 @@ async def _model_rewrite_for_retrieval(query: str) -> str:
 async def search(query: str, firm_id: str = "NJ", top_k: int = 8) -> tuple:
     """
     Hybrid retrieval:
-      1. Normalize Gujarati/Hinglish query when needed.
+      1. Deterministically normalize Gujarati/Hinglish query when needed.
       2. Parse intent. If date/status/balance/sort → precise DB query.
-      3. If first retrieval is weak → model-rewrite and rerun retrieval.
-      4. Merge structured + BM25 + HyDE results, firm-scoped.
+      3. Optional model rewrite/HYDE only when explicitly enabled.
+      4. Merge structured + BM25 + optional HYDE results, firm-scoped.
 
     Returns (chunks, intent) so ask() can inspect intent for model routing.
     """
@@ -1722,9 +1730,13 @@ async def generate_suggestions(firm_id: str = "NJ") -> list:
     """
     Generate context-aware question suggestions using the fast OpenAI model.
     Uses today's invoice count, active advances, and balance-due count as context.
-    Cached 10 minutes so the modal opens fast on repeat opens.
+    Disabled by default so opening AI Search never consumes credits.
+    When enabled, cached 10 minutes so the modal opens fast on repeat opens.
     Never raises — falls back to static relevant questions on any error.
     """
+    if not Config.RAG_DYNAMIC_SUGGESTIONS_ENABLED:
+        return _fallback_suggestions()
+
     import json as _json
 
     cache_key = f"rag:suggestions:{firm_id}"

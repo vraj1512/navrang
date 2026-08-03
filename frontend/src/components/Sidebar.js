@@ -110,7 +110,6 @@ const navConfig = [
   },
   { label: 'Notifications', icon: Bell, path: '/notifications', module: 'approvals_manage' },
   { label: 'Admin', icon: ShieldCheck, path: '/admin', adminOnly: true },
-  { label: 'API Credits', icon: CreditCard, path: '/api-credits', adminOnly: true },
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 

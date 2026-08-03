@@ -88,8 +88,6 @@ from app.routers import (
     r2_images_router,
     # 🏅 HUID MANAGER
     huid_router,
-    # 💳 TUFTECH API CREDIT DASHBOARD
-    tuftech_credits_router,
 )
 from app.routers.stock_tally import router as stock_tally_router
 from app.routers.stock_import import router as stock_import_router
@@ -402,9 +400,6 @@ app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
 # 🏅 HUID MANAGER
 app.include_router(huid_router, prefix="/api/huid-entries", tags=["HUID"])
 
-# 💳 TUFTECH API CREDIT DASHBOARD (admin-only, key never leaves server)
-app.include_router(tuftech_credits_router, prefix="/api")
-
 # 🔍 RAG — AI natural-language search (admin-only, read-only)
 if _RAG_AVAILABLE and _rag_router is not None:
     app.include_router(_rag_router, prefix="/api")
@@ -531,10 +526,6 @@ async def startup_event():
     logging.info("=" * 80)
     logging.info("✅ Server startup complete - Ready to accept requests")
     logging.info("=" * 80)
-
-    # 💳 Start Tuftech credit poller (background task, no-op if key not set)
-    from app.routers.tuftech_credits import start_poller as _start_tuftech_poller
-    _start_tuftech_poller()
 
 @app.on_event("shutdown")
 async def shutdown_event():
