@@ -234,7 +234,7 @@ async def extract_text_from_image(
             from openai import OpenAI
             import base64
 
-            client = OpenAI(api_key=ai_config.OPENAI_API_KEY)
+            client = OpenAI(**ai_config.openai_client_kwargs())
             image_base64 = base64.b64encode(contents).decode('utf-8')
 
             response = client.chat.completions.create(
