@@ -101,6 +101,7 @@ const CustomersPage = lazy(() => import("./pages/CustomersPage"));
 const GoldRatesPage = lazy(() => import('./pages/GoldRatesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
+const ApiCredits = lazy(() => import("./pages/ApiCredits"));
 
 // 💰 Cash Flow Module
 const CashFlow = lazy(() => import("./pages/CashFlow"));
@@ -258,6 +259,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <AdminControlPanel />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/api-credits"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <ApiCredits />
                           </ProtectedRoute>
                         }
                       />

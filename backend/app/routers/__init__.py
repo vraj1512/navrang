@@ -83,6 +83,9 @@ from .huid import router as huid_router
 # 🔍 RAG — AI natural-language search (read-only, admin-only)
 from .rag import router as rag_router
 
+# 💳 API credits — read-only provider balance/usage viewer
+from .api_credits import router as api_credits_router
+
 __all__ = [
     "core_router",
     "auth_router",
@@ -144,4 +147,5 @@ __all__ = [
     "huid_router",
     # RAG AI SEARCH
     "rag_router",
+    "api_credits_router",
 ]

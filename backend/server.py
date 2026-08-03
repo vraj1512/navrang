@@ -88,6 +88,8 @@ from app.routers import (
     r2_images_router,
     # 🏅 HUID MANAGER
     huid_router,
+    # 💳 API CREDITS
+    api_credits_router,
 )
 from app.routers.stock_tally import router as stock_tally_router
 from app.routers.stock_import import router as stock_import_router
@@ -399,6 +401,9 @@ app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
 
 # 🏅 HUID MANAGER
 app.include_router(huid_router, prefix="/api/huid-entries", tags=["HUID"])
+
+# 💳 API credits — admin-only, read-only, no background polling
+app.include_router(api_credits_router, prefix="/api")
 
 # 🔍 RAG — AI natural-language search (admin-only, read-only)
 if _RAG_AVAILABLE and _rag_router is not None:
