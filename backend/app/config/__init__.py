@@ -174,9 +174,6 @@ class Config:
         if item.strip()
     }
 
-    # ============ TUFTECH API PROXY (admin credit dashboard) ============
-    TUFTECH_API_KEY: str = os.getenv('TUFTECH_API_KEY', '')
-
     # ============ RADHIKA LIVE GOLD RATES ============
     RADHIKA_RATE_URL: str = os.getenv(
         'RADHIKA_RATE_URL',
@@ -187,13 +184,24 @@ class Config:
     # ============ AI / RAG ============
     # OpenAI API key — used for RAG search answers and voice/vision AI.
     OPENAI_API_KEY: Optional[str] = os.getenv('OPENAI_API_KEY')
-    # Optional: custom base URL for an OpenAI-compatible endpoint.
-    # Set to e.g. https://api.tuftech.org/v1 to use a proxy that supports OpenAI models.
+    # Custom OpenAI-compatible endpoints are disabled by default. This prevents a
+    # stale proxy URL from silently receiving the production OpenAI API key.
     OPENAI_BASE_URL: Optional[str] = os.getenv('OPENAI_BASE_URL')
+    OPENAI_COMPATIBLE_BASE_URL_ENABLED: bool = os.getenv(
+        'OPENAI_COMPATIBLE_BASE_URL_ENABLED', 'false'
+    ).lower() in ('true', '1', 'yes')
     OPENAI_RAG_FAST_MODEL: str = os.getenv('OPENAI_RAG_FAST_MODEL', 'gpt-5.6-luna')
     OPENAI_RAG_MODEL: str = os.getenv('OPENAI_RAG_MODEL', 'gpt-5.6-terra')
     # Set to false to disable RAG indexing/search even if keys are present.
     RAG_ENABLED: bool = os.getenv('RAG_ENABLED', 'true').lower() in ('true', '1', 'yes')
+    # Cost controls: the deterministic retrieval path is the production default.
+    # Helper model calls are opt-in because a single question can otherwise fan out.
+    RAG_AUXILIARY_MODEL_CALLS_ENABLED: bool = os.getenv(
+        'RAG_AUXILIARY_MODEL_CALLS_ENABLED', 'false'
+    ).lower() in ('true', '1', 'yes')
+    RAG_DYNAMIC_SUGGESTIONS_ENABLED: bool = os.getenv(
+        'RAG_DYNAMIC_SUGGESTIONS_ENABLED', 'false'
+    ).lower() in ('true', '1', 'yes')
 
     @classmethod
     def validate(cls):

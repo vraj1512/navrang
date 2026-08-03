@@ -1,0 +1,12 @@
+# Secrets must only arrive through Docker Compose env_file, never in an image.
+.env
+.env.*
+!.env.example
+
+# Local-only artifacts do not belong in the production build context.
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+uploads/
+.DS_Store

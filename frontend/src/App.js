@@ -110,8 +110,6 @@ const StaffInvoiceReport = lazy(() => import("./pages/StaffInvoiceReport"));
 // 🚚 Parcel Delivery Module
 const ParcelDelivery = lazy(() => import("./pages/ParcelDelivery"));
 
-const ApiCredits = lazy(() => import("./pages/ApiCredits"));
-
 // AIAssistantWidget hidden — will be integrated in future
 // import AIAssistantWidget from "./components/AIAssistantWidget";
 
@@ -799,16 +797,6 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <Trash />
-                          </ProtectedRoute>
-                        }
-                      />
-
-                      {/* API Credits - Admin Only */}
-                      <Route
-                        path="/api-credits"
-                        element={
-                          <ProtectedRoute requiredRoles={['admin']}>
-                            <ApiCredits />
                           </ProtectedRoute>
                         }
                       />

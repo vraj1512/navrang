@@ -1,5 +1,6 @@
 import asyncio
 import os
+import sys
 from types import SimpleNamespace
 
 
@@ -89,6 +90,55 @@ def test_openai_text_uses_responses_api(monkeypatch):
         "reasoning": {"effort": "none"},
         "store": False,
     }]
+
+
+def test_openai_client_ignores_stale_base_url_without_explicit_opt_in(monkeypatch):
+    calls = []
+
+    class FakeAsyncOpenAI:
+        def __init__(self, **kwargs):
+            calls.append(kwargs)
+
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(AsyncOpenAI=FakeAsyncOpenAI))
+    monkeypatch.setattr(rag_service, "_openai_client", None)
+    monkeypatch.setattr(rag_service.Config, "OPENAI_API_KEY", "new-direct-key")
+    monkeypatch.setattr(rag_service.Config, "OPENAI_BASE_URL", "https://api.tuftech.org/v1")
+    monkeypatch.setattr(rag_service.Config, "OPENAI_COMPATIBLE_BASE_URL_ENABLED", False)
+
+    rag_service._get_openai()
+
+    assert calls == [{"api_key": "new-direct-key"}]
+
+
+def test_auxiliary_rag_calls_are_disabled_by_default(monkeypatch):
+    async def unexpected_model_call(**_kwargs):
+        raise AssertionError("auxiliary model call should be disabled")
+
+    monkeypatch.setattr(rag_service.Config, "RAG_AUXILIARY_MODEL_CALLS_ENABLED", False)
+    monkeypatch.setattr(rag_service.Config, "OPENAI_API_KEY", "test-openai-key")
+    monkeypatch.setattr(rag_service, "_openai_text", unexpected_model_call)
+    rag_service._QUERY_NORMALIZE_CACHE.clear()
+
+    normalized = asyncio.run(rag_service._model_normalize_query("આજના બિલ બતાવો"))
+    rewritten = asyncio.run(rag_service._model_rewrite_for_retrieval("unknown customer"))
+    hyde = asyncio.run(rag_service._hyde_bm25("unknown customer", "NJ", 8))
+
+    assert "today" in normalized
+    assert rewritten == "unknown customer"
+    assert hyde == []
+
+
+def test_dynamic_suggestions_do_not_call_a_model_by_default(monkeypatch):
+    monkeypatch.setattr(rag_service.Config, "RAG_DYNAMIC_SUGGESTIONS_ENABLED", False)
+
+    async def unexpected_database_access():
+        raise AssertionError("suggestions should return before database access")
+
+    monkeypatch.setattr(rag_service, "get_database", unexpected_database_access)
+
+    suggestions = asyncio.run(rag_service.generate_suggestions("NJ"))
+
+    assert len(suggestions) == 6
 
 
 def test_structured_invoice_range_filters_numeric_suffix_and_includes_payment_split(monkeypatch):
