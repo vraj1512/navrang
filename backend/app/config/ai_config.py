@@ -27,6 +27,10 @@ class AIConfig:
 
     # === OPENAI CONFIGURATION ===
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+    OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
+    OPENAI_COMPATIBLE_BASE_URL_ENABLED = os.getenv(
+        "OPENAI_COMPATIBLE_BASE_URL_ENABLED", "false"
+    ).lower() in ("true", "1", "yes")
     OPENAI_WHISPER_MODEL = os.getenv("OPENAI_WHISPER_MODEL", "whisper-1")
     OPENAI_VISION_MODEL = os.getenv("OPENAI_VISION_MODEL", "gpt-4o")  # gpt-4o has vision
     OPENAI_COMPLETION_MODEL = os.getenv("OPENAI_COMPLETION_MODEL", "gpt-4o-mini")
@@ -61,6 +65,14 @@ class AIConfig:
     def is_openai_configured(cls) -> bool:
         """Check if OpenAI is properly configured"""
         return bool(cls.OPENAI_API_KEY)
+
+    @classmethod
+    def openai_client_kwargs(cls) -> dict:
+        """Build client options without silently routing a key through a proxy."""
+        kwargs = {"api_key": cls.OPENAI_API_KEY}
+        if cls.OPENAI_COMPATIBLE_BASE_URL_ENABLED and cls.OPENAI_BASE_URL:
+            kwargs["base_url"] = cls.OPENAI_BASE_URL
+        return kwargs
 
     @classmethod
     def is_google_configured(cls) -> bool:

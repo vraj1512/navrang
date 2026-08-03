@@ -217,10 +217,10 @@ async def _scan_via_openai_vision(image_base64: str, system_prompt: str) -> Dict
         timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
     )
 
-    client = OpenAI(
-        api_key=ai_config.OPENAI_API_KEY,
-        http_client=http_client
-    )
+    client = OpenAI(**{
+        **ai_config.openai_client_kwargs(),
+        "http_client": http_client,
+    })
 
     try:
         response = client.chat.completions.create(
@@ -271,10 +271,10 @@ async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Di
         timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
     )
 
-    client = OpenAI(
-        api_key=ai_config.OPENAI_API_KEY,
-        http_client=http_client
-    )
+    client = OpenAI(**{
+        **ai_config.openai_client_kwargs(),
+        "http_client": http_client,
+    })
 
     try:
         response = client.chat.completions.create(

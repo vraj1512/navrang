@@ -88,7 +88,7 @@ async def _transcribe_openai_whisper(audio_path: str, language: str) -> Dict:
     """Transcribe using OpenAI Whisper API"""
     from openai import OpenAI
 
-    client = OpenAI(api_key=ai_config.OPENAI_API_KEY)
+    client = OpenAI(**ai_config.openai_client_kwargs())
 
     # Map language to OpenAI language code
     lang_code = ai_config.SUPPORTED_LANGUAGES.get(language, "en")[:2]  # "gu", "hi", "en"
@@ -229,7 +229,7 @@ async def _extract_via_openai(system_prompt: str, user_prompt: str) -> Dict:
     from openai import OpenAI
     import json
 
-    client = OpenAI(api_key=ai_config.OPENAI_API_KEY)
+    client = OpenAI(**ai_config.openai_client_kwargs())
 
     response = client.chat.completions.create(
         model=ai_config.OPENAI_COMPLETION_MODEL,
