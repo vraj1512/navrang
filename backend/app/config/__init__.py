@@ -203,6 +203,19 @@ class Config:
         'RAG_DYNAMIC_SUGGESTIONS_ENABLED', 'false'
     ).lower() in ('true', '1', 'yes')
 
+    # ============ API CREDIT VIEWER ============
+    # Read-only admin dashboard. This must never run a background poller and must
+    # never call model/completion endpoints; it only proxies provider billing/list
+    # endpoints on explicit admin refresh.
+    API_CREDITS_ENABLED: bool = os.getenv(
+        'API_CREDITS_ENABLED', 'true'
+    ).lower() in ('true', '1', 'yes')
+    API_CREDITS_API_KEY: Optional[str] = os.getenv('API_CREDITS_API_KEY') or OPENAI_API_KEY
+    API_CREDITS_BASE_URL: Optional[str] = os.getenv('API_CREDITS_BASE_URL')
+    API_CREDITS_USAGE_PATH: str = os.getenv('API_CREDITS_USAGE_PATH', '/dashboard/billing/usage')
+    API_CREDITS_MODELS_PATH: str = os.getenv('API_CREDITS_MODELS_PATH', '/v1/models')
+    API_CREDITS_TIMEOUT_SECONDS: float = float(os.getenv('API_CREDITS_TIMEOUT_SECONDS', '15'))
+
     @classmethod
     def validate(cls):
         """Validate configuration and initialize external services"""

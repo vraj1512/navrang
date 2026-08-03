@@ -36,6 +36,7 @@ import {
   Tag,
   Images,
   Share2,
+  Zap,
 } from 'lucide-react';
 
 // Sidebar nav — restored to owner-curated layout (commit 834a5b6).
@@ -110,6 +111,7 @@ const navConfig = [
   },
   { label: 'Notifications', icon: Bell, path: '/notifications', module: 'approvals_manage' },
   { label: 'Admin', icon: ShieldCheck, path: '/admin', adminOnly: true },
+  { label: 'API Credits', icon: Zap, path: '/api-credits', adminOnly: true },
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
