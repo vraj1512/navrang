@@ -66,6 +66,7 @@ export default function ApiCredits() {
   const modelNames = data?.models?.summary?.names || [];
   const tracking = data?.tracking || {};
   const projectRows = tracking.projects || [];
+  const dailyRows = tracking.daily || [];
   const totalQuota = Number(apiCredit.total_quota || 0);
   const totalUsage = Number(apiCredit.total_usage || 0);
   const usagePercent = totalQuota > 0 ? Math.min(100, Math.max(0, (totalUsage / totalQuota) * 100)) : null;
@@ -321,6 +322,41 @@ export default function ApiCredits() {
           </div>
         </section>
 
+        <section className="border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-bold uppercase text-slate-600">Daily Project And Model Spend</h2>
+          <div className="mt-3 overflow-auto border border-slate-200">
+            <table className="min-w-[820px] divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">IST Day</th>
+                  <th className="px-3 py-2 text-right">API Credit</th>
+                  <th className="px-3 py-2 text-right">Your Cash</th>
+                  <th className="px-3 py-2">Project And Model Breakdown</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {dailyRows.length ? dailyRows.map(day => (
+                  <tr key={day.date}>
+                    <td className="px-3 py-2 font-medium tabular-nums text-slate-900">{day.date}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-800">{money(day.api_credit_usd, 6)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">{money(day.cash_equivalent_usd, 4)}</td>
+                    <td className="max-w-xl px-3 py-2 text-xs text-slate-700">
+                      {day.projects?.map(project => (
+                        <div key={project.name} className="mb-1 last:mb-0">
+                          <span className="font-semibold text-slate-900">{project.name}</span>: {money(project.api_credit_usd, 4)}
+                          {project.models?.length ? ` (${project.models.map(model => `${model.model_name}: ${money(model.api_credit_usd, 4)}`).join(', ')})` : ''}
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan="4" className="px-3 py-3 text-sm text-slate-500">No daily project spend recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <div className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-700">
           <div className="font-semibold text-slate-950">Safety</div>
           <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -329,7 +365,7 @@ export default function ApiCredits() {
             <div>Stores history: {data?.security?.stores_usage_history ? 'yes' : 'no'}</div>
             <div>Stores project totals: {data?.security?.stores_project_totals ? 'yes' : 'no'}</div>
             <div>Model calls: {data?.security?.calls_model_endpoints ? 'yes' : 'no'}</div>
-            <div>Models used / available: {usedModelCount} / {modelNames.length || '—'}</div>
+            <div>Historical models used / currently available: {usedModelCount} / {modelNames.length || '—'}</div>
           </div>
         </div>
         </div>

@@ -1,8 +1,8 @@
-"""Read-only AI provider credit viewer.
+"""AI provider credit viewer with manual project attribution.
 
-This module is intentionally pull-only: no background polling, no database spend
-attribution, and no model/completion calls. The provider API key stays on the
-backend and is only used for explicit admin refreshes.
+The module has no background polling and no model/completion calls. The provider
+key stays on the backend; explicit admin refreshes may save provider deltas by
+IST day, project, and model for future attribution.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import logging
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -34,6 +35,10 @@ TRACKER_ID = "singleton"
 
 def _utc_now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def _ist_day() -> str:
+    return dt.datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
 
 
 def _project_name(value: Any) -> str:
@@ -248,39 +253,82 @@ def _new_tracker_state() -> dict[str, Any]:
         "baseline_total_usage": None,
         "baseline_models": [],
         "projects": [],
+        "daily": [],
         "updated_at": _utc_now(),
     }
 
 
-def _tracker_payload(state: dict[str, Any], *, last_delta: Decimal | None = None, baseline_set: bool = False) -> dict[str, Any]:
-    projects = []
-    for project in state.get("projects") or []:
-        if not isinstance(project, dict) or not project.get("name"):
-            continue
-        models = sorted(
-            [model for model in project.get("models") or [] if isinstance(model, dict) and model.get("model_name")],
-            key=lambda model: float(model.get("usage") or 0),
-            reverse=True,
-        )
-        projects.append(
+def _usage_record_payload(record: dict[str, Any], *, include_date: bool = False) -> dict[str, Any]:
+    if include_date:
+        projects = [
+            _usage_record_payload(project)
+            for project in sorted(
+                [project for project in record.get("projects") or [] if isinstance(project, dict) and project.get("name")],
+                key=lambda project: float(project.get("usage") or 0),
+                reverse=True,
+            )
+        ]
+        total_usage = sum(Decimal(str(project["usage"])) for project in projects)
+        return {
+            "date": record["date"],
+            "usage": float(total_usage),
+            "api_credit_usd": _usd(total_usage),
+            "cash_equivalent_usd": _cash_equivalent(_usd(total_usage)),
+            "projects": projects,
+            "updated_at": record.get("updated_at"),
+        }
+
+    models = sorted(
+        [model for model in record.get("models") or [] if isinstance(model, dict) and model.get("model_name")],
+        key=lambda model: float(model.get("usage") or 0),
+        reverse=True,
+    )
+    payload = {
+        "name": record["name"],
+        "usage": float(record.get("usage") or 0),
+        "api_credit_usd": _usd(record.get("usage")),
+        "cash_equivalent_usd": _cash_equivalent(_usd(record.get("usage"))),
+        "models": [
             {
-                "name": project["name"],
-                "usage": float(project.get("usage") or 0),
-                "api_credit_usd": _usd(project.get("usage")),
-                "cash_equivalent_usd": _cash_equivalent(_usd(project.get("usage"))),
-                "models": [
-                    {
-                        "model_name": model["model_name"],
-                        "usage": float(model.get("usage") or 0),
-                        "api_credit_usd": _usd(model.get("usage")),
-                        "cash_equivalent_usd": _cash_equivalent(_usd(model.get("usage"))),
-                    }
-                    for model in models
-                ],
-                "updated_at": project.get("updated_at"),
+                "model_name": model["model_name"],
+                "usage": float(model.get("usage") or 0),
+                "api_credit_usd": _usd(model.get("usage")),
+                "cash_equivalent_usd": _cash_equivalent(_usd(model.get("usage"))),
             }
-        )
-    projects.sort(key=lambda project: project["usage"], reverse=True)
+            for model in models
+        ],
+        "updated_at": record.get("updated_at"),
+    }
+    return payload
+
+
+def _add_usage_delta(record: dict[str, Any], delta: Decimal, model_deltas: dict[str, Decimal], now: str) -> None:
+    record["usage"] = float((_decimal(record.get("usage")) or Decimal("0")) + delta)
+    model_records = {
+        item.get("model_name"): item
+        for item in record.get("models") or []
+        if isinstance(item, dict) and item.get("model_name")
+    }
+    for name, model_delta in model_deltas.items():
+        model = model_records.get(name)
+        if model is None:
+            model = {"model_name": name, "usage": 0.0}
+            record.setdefault("models", []).append(model)
+        model["usage"] = float((_decimal(model.get("usage")) or Decimal("0")) + model_delta)
+    record["updated_at"] = now
+
+
+def _tracker_payload(state: dict[str, Any], *, last_delta: Decimal | None = None, baseline_set: bool = False) -> dict[str, Any]:
+    projects = sorted(
+        [_usage_record_payload(project) for project in state.get("projects") or [] if isinstance(project, dict) and project.get("name")],
+        key=lambda project: project["usage"],
+        reverse=True,
+    )
+    daily = sorted(
+        [_usage_record_payload(day, include_date=True) for day in state.get("daily") or [] if isinstance(day, dict) and day.get("date")],
+        key=lambda day: day["date"],
+        reverse=True,
+    )
     return {
         "enabled": True,
         "active_project": _project_name(state.get("active_project")),
@@ -289,6 +337,7 @@ def _tracker_payload(state: dict[str, Any], *, last_delta: Decimal | None = None
         "last_refresh_api_credit_usd": _usd(last_delta or 0),
         "baseline_set": baseline_set,
         "projects": projects,
+        "daily": daily,
     }
 
 
@@ -341,15 +390,21 @@ async def _track_project_delta(data: Any) -> dict[str, Any]:
         if project is None:
             project = {"name": active_project, "usage": 0.0, "models": [], "updated_at": now}
             projects.append(project)
-        project["usage"] = float((_decimal(project.get("usage")) or Decimal("0")) + delta)
-        project_models = {item.get("model_name"): item for item in project.get("models") or [] if item.get("model_name")}
-        for name, model_delta in model_deltas.items():
-            record = project_models.get(name)
-            if record is None:
-                record = {"model_name": name, "usage": 0.0}
-                project.setdefault("models", []).append(record)
-            record["usage"] = float((_decimal(record.get("usage")) or Decimal("0")) + model_delta)
-        project["updated_at"] = now
+        _add_usage_delta(project, delta, model_deltas, now)
+
+        day_name = _ist_day()
+        daily = state.setdefault("daily", [])
+        day = next((item for item in daily if item.get("date") == day_name), None)
+        if day is None:
+            day = {"date": day_name, "projects": [], "updated_at": now}
+            daily.append(day)
+        day_projects = day.setdefault("projects", [])
+        day_project = next((item for item in day_projects if item.get("name") == active_project), None)
+        if day_project is None:
+            day_project = {"name": active_project, "usage": 0.0, "models": [], "updated_at": now}
+            day_projects.append(day_project)
+        _add_usage_delta(day_project, delta, model_deltas, now)
+        day["updated_at"] = now
 
     state["baseline_total_usage"] = float(total_usage)
     state["baseline_models"] = [
@@ -452,7 +507,7 @@ async def api_credit_summary(_: dict = Depends(require_role([UserRole.ADMIN]))):
         "security": {
             "server_side_key_only": True,
             "background_poller": False,
-            "stores_usage_history": False,
+            "stores_usage_history": True,
             "stores_project_totals": True,
             "calls_model_endpoints": False,
         },
