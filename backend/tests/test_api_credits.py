@@ -192,3 +192,11 @@ def test_project_tracker_records_only_post_baseline_model_deltas(monkeypatch):
         ],
         "updated_at": second["projects"][0]["updated_at"],
     }]
+    assert second["daily"] == [{
+        "date": api_credits._ist_day(),
+        "usage": 25.0,
+        "api_credit_usd": 0.25,
+        "cash_equivalent_usd": 0.014111,
+        "projects": second["projects"],
+        "updated_at": second["daily"][0]["updated_at"],
+    }]
