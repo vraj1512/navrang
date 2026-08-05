@@ -240,6 +240,20 @@ async def create_database_indexes():
             name="idx_customer_ai_proposals_review",
         )
 
+        # Assisted-workflow safety ledger. Raw proposal text is intentionally
+        # absent; this only tracks deterministic policy decisions and hashes.
+        await safe_create_index(db.ai_safety_events, "id", unique=True, name="idx_ai_safety_events_id")
+        await safe_create_index(
+            db.ai_safety_events,
+            [("firm_id", 1), ("timestamp", -1)],
+            name="idx_ai_safety_events_firm_timeline",
+        )
+        await safe_create_index(
+            db.ai_safety_events,
+            [("firm_id", 1), ("decision", 1), ("timestamp", -1)],
+            name="idx_ai_safety_events_decision_timeline",
+        )
+
         # ====================================================================
         # Audit logs collection (append-only — never updated/deleted by app code)
         # ====================================================================
