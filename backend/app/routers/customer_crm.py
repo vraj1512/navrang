@@ -21,6 +21,12 @@ from app.models.customer_crm import (
     CustomerInteractionComplete,
     CustomerInteractionCreate,
 )
+from app.services.ai_safety_service import (
+    ACTION_PROPOSAL_CREATE,
+    ACTION_PROPOSAL_REVIEW,
+    evaluate_assisted_action,
+    record_assisted_action,
+)
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
@@ -65,6 +71,43 @@ async def _get_customer(customer_id: str) -> dict:
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
     return customer
+
+
+async def _enforce_assisted_workflow_policy(
+    *,
+    action: str,
+    original_intent: str,
+    content: Optional[str],
+    request: Request,
+    current_user: dict,
+    firm_id: str,
+    customer_id: Optional[str] = None,
+    proposal_id: Optional[str] = None,
+):
+    """Evaluate and record a deterministic assisted-workflow policy decision."""
+    decision = evaluate_assisted_action(
+        action=action,
+        original_intent=original_intent,
+        content=content,
+        requested_firm_id=firm_id,
+        target_firm_id=firm_id,
+    )
+    if not decision.allowed:
+        await record_assisted_action(
+            action=action,
+            decision=decision,
+            user=current_user,
+            firm_id=firm_id,
+            customer_id=customer_id,
+            proposal_id=proposal_id,
+            content=content,
+            request_id=getattr(getattr(request, "state", None), "request_id", None),
+        )
+        raise HTTPException(
+            status_code=403,
+            detail="This request is not permitted by the assisted-workflow safety policy.",
+        )
+    return decision
 
 
 def _interaction_public(doc: dict) -> dict:
@@ -381,6 +424,15 @@ async def create_customer_ai_proposal(
 ):
     """Store a proposal only. This endpoint cannot send messages or mutate ERP records."""
     customer = await _get_customer(customer_id)
+    decision = await _enforce_assisted_workflow_policy(
+        action=ACTION_PROPOSAL_CREATE,
+        original_intent=f"Create a review-only {payload.kind.value} for one customer.",
+        content=payload.proposed_text,
+        request=request,
+        current_user=current_user,
+        firm_id=firm_id,
+        customer_id=customer_id,
+    )
     proposal = CustomerAIProposal(
         **payload.dict(),
         customer_id=customer_id,
@@ -390,6 +442,16 @@ async def create_customer_ai_proposal(
         created_by_name=current_user.get("full_name") or current_user.get("username"),
     )
     await database.db.customer_ai_proposals.insert_one(proposal.dict())
+    await record_assisted_action(
+        action=ACTION_PROPOSAL_CREATE,
+        decision=decision,
+        user=current_user,
+        firm_id=firm_id,
+        customer_id=customer_id,
+        proposal_id=proposal.id,
+        content=payload.proposed_text,
+        request_id=getattr(getattr(request, "state", None), "request_id", None),
+    )
     await create_audit_log(
         action="customer_ai_proposal_created",
         resource_type="customer_ai_proposal",
@@ -418,6 +480,19 @@ async def review_customer_ai_proposal(
         raise HTTPException(status_code=404, detail="AI proposal not found")
     if proposal.get("status") != "pending_review":
         raise HTTPException(status_code=409, detail="AI proposal has already been reviewed")
+    decision = await _enforce_assisted_workflow_policy(
+        action=ACTION_PROPOSAL_REVIEW,
+        original_intent="Review a saved draft for staff use only; do not deliver it or alter ERP records.",
+        # Review is safe because it can only approve/dismiss metadata. Do not
+        # re-interpret legacy raw text here; that lets admins dismiss a record
+        # safely even if it predates the input guard.
+        content=None,
+        request=request,
+        current_user=current_user,
+        firm_id=firm_id,
+        customer_id=proposal.get("customer_id"),
+        proposal_id=proposal_id,
+    )
     update = {
         "status": payload.decision,
         "reviewed_at": get_ist_now_isoformat(),
@@ -426,6 +501,16 @@ async def review_customer_ai_proposal(
         "review_note": payload.review_note.strip() if payload.review_note else None,
     }
     await database.db.customer_ai_proposals.update_one({"id": proposal_id}, {"$set": update})
+    await record_assisted_action(
+        action=ACTION_PROPOSAL_REVIEW,
+        decision=decision,
+        user=current_user,
+        firm_id=firm_id,
+        customer_id=proposal.get("customer_id"),
+        proposal_id=proposal_id,
+        content=None,
+        request_id=getattr(getattr(request, "state", None), "request_id", None),
+    )
     await create_audit_log(
         action="customer_ai_proposal_reviewed",
         resource_type="customer_ai_proposal",

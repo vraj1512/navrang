@@ -9,6 +9,7 @@ from .approvals import router as approvals_router
 from .modules import router as modules_router
 from .customers import router as customers_router
 from .customer_crm import router as customer_crm_router
+from .ai_safety import router as ai_safety_router
 from .installments import router as installments_router
 from .debits import router as debits_router
 from .reminders import router as reminders_router
@@ -95,6 +96,7 @@ __all__ = [
     "modules_router",
     "customers_router",
     "customer_crm_router",
+    "ai_safety_router",
     "installments_router",
     "debits_router",
     "reminders_router",
