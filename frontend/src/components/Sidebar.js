@@ -72,6 +72,7 @@ const navConfig = [
     icon: Users,
     children: [
       { label: 'Directory', icon: Users, path: '/customers', exact: true, module: 'customers' },
+      { label: 'Segments', icon: BarChart2, path: '/customer-segments', module: 'customers' },
       // Debits is part of the customers module — same gate
       { label: 'Debits', icon: CreditCard, path: '/customer-debits', module: 'customers' },
       { label: 'Installments', icon: Calendar, path: '/customer-installments', module: 'installments' },
