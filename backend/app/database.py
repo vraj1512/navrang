@@ -215,6 +215,31 @@ async def create_database_indexes():
         await safe_create_index(db.sales_entries, "id", unique=True, name="idx_sales_entries_id")
         await safe_create_index(db.sales_entries, "customer_id", name="idx_sales_entries_customer_id")
 
+        # Customer CRM: interaction timeline, due follow-ups, and AI proposals.
+        # These supplement ERP records and intentionally do not store financial state.
+        await safe_create_index(db.customer_interactions, "id", unique=True, name="idx_customer_interactions_id")
+        await safe_create_index(
+            db.customer_interactions,
+            [("customer_id", 1), ("firm_id", 1), ("created_at", -1)],
+            name="idx_customer_interactions_timeline",
+        )
+        await safe_create_index(
+            db.customer_interactions,
+            [("firm_id", 1), ("status", 1), ("follow_up_at", 1)],
+            name="idx_customer_interactions_follow_up",
+        )
+        await safe_create_index(db.customer_ai_proposals, "id", unique=True, name="idx_customer_ai_proposals_id")
+        await safe_create_index(
+            db.customer_ai_proposals,
+            [("customer_id", 1), ("firm_id", 1), ("created_at", -1)],
+            name="idx_customer_ai_proposals_timeline",
+        )
+        await safe_create_index(
+            db.customer_ai_proposals,
+            [("firm_id", 1), ("status", 1), ("created_at", -1)],
+            name="idx_customer_ai_proposals_review",
+        )
+
         # ====================================================================
         # Audit logs collection (append-only — never updated/deleted by app code)
         # ====================================================================

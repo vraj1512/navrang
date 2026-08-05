@@ -11,6 +11,11 @@ from .user import (
 )
 from .approval import ApprovalStatus, PendingApproval, ApprovalResponse, ModuleSettings
 from .customer import Customer, CustomerCreate, SalesEntry, SalesEntryCreate
+from .customer_crm import (
+    CustomerInteractionType, CustomerInteractionOutcome, CustomerInteractionCreate,
+    CustomerInteraction, CustomerInteractionComplete, CustomerAIProposalKind,
+    CustomerAIProposalCreate, CustomerAIProposal, CustomerAIProposalReview,
+)
 from .debit import CustomerDebit, CustomerDebitCreate, CustomerDebitUpdate, CustomerDebitPayment, CustomerDebitPaymentCreate
 from .installment import (
     InstallmentPlan, InstallmentPlanCreate, InstallmentPlanUpdate,
@@ -32,6 +37,9 @@ __all__ = [
     'ApprovalStatus', 'PendingApproval', 'ApprovalResponse', 'ModuleSettings',
     # Customer
     'Customer', 'CustomerCreate', 'SalesEntry', 'SalesEntryCreate',
+    'CustomerInteractionType', 'CustomerInteractionOutcome', 'CustomerInteractionCreate',
+    'CustomerInteraction', 'CustomerInteractionComplete', 'CustomerAIProposalKind',
+    'CustomerAIProposalCreate', 'CustomerAIProposal', 'CustomerAIProposalReview',
     # Debit
     'CustomerDebit', 'CustomerDebitCreate', 'CustomerDebitUpdate',
     'CustomerDebitPayment', 'CustomerDebitPaymentCreate',

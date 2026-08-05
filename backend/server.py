@@ -34,6 +34,7 @@ from app.routers import (
     approvals_router,
     modules_router,
     customers_router,
+    customer_crm_router,
     installments_router,
     debits_router,
     reminders_router,
@@ -332,6 +333,7 @@ app.include_router(users_router, prefix="/api")
 app.include_router(approvals_router, prefix="/api")
 app.include_router(modules_router, prefix="/api")
 app.include_router(customers_router, prefix="/api")
+app.include_router(customer_crm_router, prefix="/api")
 app.include_router(installments_router, prefix="/api")
 app.include_router(debits_router, prefix="/api")
 app.include_router(reminders_router, prefix="/api")

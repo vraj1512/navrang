@@ -1,0 +1,438 @@
+"""Native customer relationship management APIs.
+
+Customer, invoice, order, payment, and stock records remain the ERP source of
+truth. This router only records staff interactions and reviewable AI proposals.
+"""
+
+from datetime import timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+from app import database
+from app.dependencies import require_customer_access
+from app.models.customer_crm import (
+    CustomerAIProposal,
+    CustomerAIProposalCreate,
+    CustomerAIProposalReview,
+    CustomerInteraction,
+    CustomerInteractionComplete,
+    CustomerInteractionCreate,
+)
+from app.utils.audit import create_audit_log
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+
+
+router = APIRouter(prefix="/customer-crm", tags=["Customer CRM"])
+limiter = Limiter(key_func=get_remote_address)
+
+
+SEGMENT_DEFINITIONS = {
+    "vip": {
+        "label": "High Value",
+        "description": "Customers with finalized purchases of Rs 2,00,000 or more.",
+    },
+    "pending_payment": {
+        "label": "Payment Due",
+        "description": "Customers with an unpaid finalized invoice or active debit.",
+    },
+    "dormant": {
+        "label": "Dormant",
+        "description": "Customers whose last finalized purchase was more than 180 days ago.",
+    },
+    "follow_up_due": {
+        "label": "Follow-up Due",
+        "description": "Customers with an open staff follow-up due today or earlier.",
+    },
+    "custom_order": {
+        "label": "Custom Order",
+        "description": "Customers with an active custom order requiring service or delivery.",
+    },
+}
+
+
+def _firm_filter(firm_id: str) -> dict:
+    """Keep legacy records with no firm_id visible under NJ."""
+    if firm_id == "NJ":
+        return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    return {"firm_id": firm_id}
+
+
+async def _get_customer(customer_id: str) -> dict:
+    customer = await database.db.customers.find_one({"id": customer_id, "deleted_at": None})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return customer
+
+
+def _interaction_public(doc: dict) -> dict:
+    return {
+        "id": doc.get("id"),
+        "customer_id": doc.get("customer_id"),
+        "interaction_type": doc.get("interaction_type"),
+        "summary": doc.get("summary"),
+        "outcome": doc.get("outcome"),
+        "follow_up_at": doc.get("follow_up_at"),
+        "follow_up_note": doc.get("follow_up_note"),
+        "order_id": doc.get("order_id"),
+        "invoice_id": doc.get("invoice_id"),
+        "status": doc.get("status", "open"),
+        "completed_at": doc.get("completed_at"),
+        "completion_note": doc.get("completion_note"),
+        "created_at": doc.get("created_at"),
+        "created_by_name": doc.get("created_by_name"),
+        "updated_at": doc.get("updated_at"),
+        "updated_by_name": doc.get("updated_by_name"),
+    }
+
+
+def _proposal_public(doc: dict) -> dict:
+    return {
+        "id": doc.get("id"),
+        "customer_id": doc.get("customer_id"),
+        "kind": doc.get("kind"),
+        "proposed_text": doc.get("proposed_text"),
+        "source_interaction_id": doc.get("source_interaction_id"),
+        "status": doc.get("status"),
+        "created_at": doc.get("created_at"),
+        "created_by_name": doc.get("created_by_name"),
+        "reviewed_at": doc.get("reviewed_at"),
+        "reviewed_by_name": doc.get("reviewed_by_name"),
+        "review_note": doc.get("review_note"),
+    }
+
+
+async def get_customer_segment_keys(customer_id: str, firm_id: str) -> list[str]:
+    """Calculate segments from live ERP facts; never persist stale membership."""
+    firm_filter = _firm_filter(firm_id)
+    invoice_match = {"$and": [{"customer_id": customer_id}, firm_filter, {"status": "Finalized"}]}
+    invoices = await database.db.invoices.find(
+        invoice_match,
+        {"grand_total": 1, "balance_due": 1, "created_at": 1},
+    ).sort("created_at", -1).limit(500).to_list(length=500)
+    active_debit = await database.db.customer_debits.find_one({
+        "$and": [
+            {"customer_id": customer_id},
+            firm_filter,
+            {"status": {"$in": ["active", "Active"]}},
+            {"remaining_amount": {"$gt": 0}},
+        ]
+    })
+    due_follow_up = await database.db.customer_interactions.find_one({
+        "$and": [
+            {"customer_id": customer_id}, firm_filter,
+            {"status": "open"},
+            {"follow_up_at": {"$lte": get_ist_now().date().isoformat()}},
+        ]
+    })
+    active_order = await database.db.orders.find_one({
+        "$and": [
+            {"customer_id": customer_id}, firm_filter,
+            {"deleted_at": None},
+            {"status": {"$nin": ["delivered", "cancelled", "cancelled_by_customer"]}},
+        ]
+    })
+
+    total_purchases = sum(float(invoice.get("grand_total") or 0) for invoice in invoices)
+    outstanding = sum(max(0, float(invoice.get("balance_due") or 0)) for invoice in invoices)
+    last_purchase = invoices[0].get("created_at") if invoices else None
+    dormant_before = (get_ist_now() - timedelta(days=180)).isoformat()
+
+    keys = []
+    if total_purchases >= 200000:
+        keys.append("vip")
+    if outstanding > 0 or active_debit:
+        keys.append("pending_payment")
+    if last_purchase and last_purchase < dormant_before:
+        keys.append("dormant")
+    if due_follow_up:
+        keys.append("follow_up_due")
+    if active_order:
+        keys.append("custom_order")
+    return keys
+
+
+@router.get("/segments")
+async def list_customer_segments(
+    segment: Optional[str] = Query(None),
+    firm_id: str = Query("NJ"),
+    current_user: dict = Depends(require_customer_access),
+):
+    """Return live, calculated customer segments with at most 500 customers."""
+    if segment and segment not in SEGMENT_DEFINITIONS:
+        raise HTTPException(status_code=400, detail="Unknown customer segment")
+
+    customers = await database.db.customers.find(
+        {"deleted_at": None},
+        {"id": 1, "name": 1, "contact": 1, "city": 1},
+    ).sort("name", 1).limit(500).to_list(length=500)
+
+    customer_ids = [customer.get("id") for customer in customers if customer.get("id")]
+    if not customer_ids:
+        return {
+            "definitions": [{"key": key, **value, "count": 0} for key, value in SEGMENT_DEFINITIONS.items()],
+            "customers": [],
+            "total_customers": 0,
+            "truncated": False,
+            "firm_id": firm_id,
+        }
+
+    firm_filter = _firm_filter(firm_id)
+    invoice_rows = await database.db.invoices.aggregate([
+        {"$match": {"$and": [
+            {"customer_id": {"$in": customer_ids}}, firm_filter, {"status": "Finalized"},
+        ]}},
+        {"$group": {
+            "_id": "$customer_id",
+            "total_purchases": {"$sum": "$grand_total"},
+            "outstanding": {"$sum": "$balance_due"},
+            "last_purchase": {"$max": "$created_at"},
+        }},
+    ]).to_list(length=500)
+    invoice_metrics = {row["_id"]: row for row in invoice_rows if row.get("_id")}
+    debit_ids = set(await database.db.customer_debits.distinct("customer_id", {
+        "$and": [
+            {"customer_id": {"$in": customer_ids}}, firm_filter,
+            {"status": {"$in": ["active", "Active"]}},
+            {"remaining_amount": {"$gt": 0}},
+        ]
+    }))
+    due_ids = set(await database.db.customer_interactions.distinct("customer_id", {
+        "$and": [
+            {"customer_id": {"$in": customer_ids}}, firm_filter,
+            {"status": "open"},
+            {"follow_up_at": {"$lte": get_ist_now().date().isoformat()}},
+        ]
+    }))
+    active_order_ids = set(await database.db.orders.distinct("customer_id", {
+        "$and": [
+            {"customer_id": {"$in": customer_ids}}, firm_filter,
+            {"deleted_at": None},
+            {"status": {"$nin": ["delivered", "Delivered", "cancelled", "Cancelled", "cancelled_by_customer"]}},
+        ]
+    }))
+    dormant_before = (get_ist_now() - timedelta(days=180)).isoformat()
+
+    result = []
+    counts = {key: 0 for key in SEGMENT_DEFINITIONS}
+    for customer in customers:
+        customer_id = customer.get("id")
+        if not customer_id:
+            continue
+        metrics = invoice_metrics.get(customer_id, {})
+        keys = []
+        if float(metrics.get("total_purchases") or 0) >= 200000:
+            keys.append("vip")
+        if max(0, float(metrics.get("outstanding") or 0)) > 0 or customer_id in debit_ids:
+            keys.append("pending_payment")
+        if metrics.get("last_purchase") and metrics["last_purchase"] < dormant_before:
+            keys.append("dormant")
+        if customer_id in due_ids:
+            keys.append("follow_up_due")
+        if customer_id in active_order_ids:
+            keys.append("custom_order")
+        for key in keys:
+            counts[key] += 1
+        if not segment or segment in keys:
+            result.append({
+                "id": customer_id,
+                "name": customer.get("name", ""),
+                "contact": customer.get("contact", ""),
+                "city": customer.get("city", ""),
+                "segments": keys,
+            })
+
+    return {
+        "definitions": [{"key": key, **value, "count": counts[key]} for key, value in SEGMENT_DEFINITIONS.items()],
+        "customers": result,
+        "total_customers": len(customer_ids),
+        "truncated": len(customers) == 500,
+        "firm_id": firm_id,
+    }
+
+
+@router.get("/customers/{customer_id}/interactions")
+async def list_customer_interactions(
+    customer_id: str,
+    firm_id: str = Query("NJ"),
+    _: dict = Depends(require_customer_access),
+):
+    await _get_customer(customer_id)
+    docs = await database.db.customer_interactions.find({
+        "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
+    }).sort("created_at", -1).limit(100).to_list(length=100)
+    return {"interactions": [_interaction_public(doc) for doc in docs]}
+
+
+@router.get("/customers/{customer_id}/profile")
+async def get_customer_crm_profile(
+    customer_id: str,
+    firm_id: str = Query("NJ"),
+    _: dict = Depends(require_customer_access),
+):
+    """Customer CRM data without financial records or direct-message actions."""
+    await _get_customer(customer_id)
+    interactions = await database.db.customer_interactions.find({
+        "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
+    }).sort("created_at", -1).limit(100).to_list(length=100)
+    proposals = await database.db.customer_ai_proposals.find({
+        "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
+    }).sort("created_at", -1).limit(50).to_list(length=50)
+    segment_keys = await get_customer_segment_keys(customer_id, firm_id)
+    return {
+        "segments": [{"key": key, **SEGMENT_DEFINITIONS[key]} for key in segment_keys],
+        "interactions": [_interaction_public(doc) for doc in interactions],
+        "proposals": [_proposal_public(doc) for doc in proposals],
+    }
+
+
+@router.post("/customers/{customer_id}/interactions", response_model=CustomerInteraction)
+@limiter.limit("30/minute")
+async def create_customer_interaction(
+    request: Request,
+    customer_id: str,
+    payload: CustomerInteractionCreate,
+    firm_id: str = Query("NJ"),
+    current_user: dict = Depends(require_customer_access),
+):
+    customer = await _get_customer(customer_id)
+    interaction = CustomerInteraction(
+        **payload.dict(),
+        customer_id=customer_id,
+        customer_name=customer.get("name", ""),
+        firm_id=firm_id,
+        status="completed" if payload.outcome.value == "completed" else "open",
+        completed_at=get_ist_now_isoformat() if payload.outcome.value == "completed" else None,
+        created_by_id=current_user.get("id"),
+        created_by_name=current_user.get("full_name") or current_user.get("username"),
+    )
+    await database.db.customer_interactions.insert_one(interaction.dict())
+    await create_audit_log(
+        action="customer_interaction_created",
+        resource_type="customer_interaction",
+        resource_id=interaction.id,
+        user=current_user,
+        details={"customer_id": customer_id, "type": interaction.interaction_type.value, "outcome": interaction.outcome.value},
+        ip_address=request.client.host if request.client else None,
+        firm_id=firm_id,
+    )
+    return interaction
+
+
+@router.post("/interactions/{interaction_id}/complete")
+async def complete_customer_interaction(
+    interaction_id: str,
+    payload: CustomerInteractionComplete,
+    request: Request,
+    firm_id: str = Query("NJ"),
+    current_user: dict = Depends(require_customer_access),
+):
+    interaction = await database.db.customer_interactions.find_one({
+        "$and": [{"id": interaction_id}, _firm_filter(firm_id)]
+    })
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Interaction not found")
+    if interaction.get("status") == "completed":
+        raise HTTPException(status_code=409, detail="Interaction is already completed")
+    update = {
+        "status": "completed",
+        "completed_at": get_ist_now_isoformat(),
+        "completion_note": payload.completion_note.strip() if payload.completion_note else None,
+        "updated_at": get_ist_now_isoformat(),
+        "updated_by_id": current_user.get("id"),
+        "updated_by_name": current_user.get("full_name") or current_user.get("username"),
+    }
+    await database.db.customer_interactions.update_one({"id": interaction_id}, {"$set": update})
+    await create_audit_log(
+        action="customer_interaction_completed",
+        resource_type="customer_interaction",
+        resource_id=interaction_id,
+        user=current_user,
+        details={"customer_id": interaction.get("customer_id")},
+        ip_address=request.client.host if request.client else None,
+        firm_id=firm_id,
+    )
+    return {"interaction": _interaction_public({**interaction, **update})}
+
+
+@router.get("/customers/{customer_id}/ai-proposals")
+async def list_customer_ai_proposals(
+    customer_id: str,
+    firm_id: str = Query("NJ"),
+    _: dict = Depends(require_customer_access),
+):
+    await _get_customer(customer_id)
+    docs = await database.db.customer_ai_proposals.find({
+        "$and": [{"customer_id": customer_id}, _firm_filter(firm_id)]
+    }).sort("created_at", -1).limit(50).to_list(length=50)
+    return {"proposals": [_proposal_public(doc) for doc in docs]}
+
+
+@router.post("/customers/{customer_id}/ai-proposals", response_model=CustomerAIProposal)
+@limiter.limit("20/minute")
+async def create_customer_ai_proposal(
+    request: Request,
+    customer_id: str,
+    payload: CustomerAIProposalCreate,
+    firm_id: str = Query("NJ"),
+    current_user: dict = Depends(require_customer_access),
+):
+    """Store a proposal only. This endpoint cannot send messages or mutate ERP records."""
+    customer = await _get_customer(customer_id)
+    proposal = CustomerAIProposal(
+        **payload.dict(),
+        customer_id=customer_id,
+        customer_name=customer.get("name", ""),
+        firm_id=firm_id,
+        created_by_id=current_user.get("id"),
+        created_by_name=current_user.get("full_name") or current_user.get("username"),
+    )
+    await database.db.customer_ai_proposals.insert_one(proposal.dict())
+    await create_audit_log(
+        action="customer_ai_proposal_created",
+        resource_type="customer_ai_proposal",
+        resource_id=proposal.id,
+        user=current_user,
+        details={"customer_id": customer_id, "kind": proposal.kind.value, "status": "pending_review"},
+        ip_address=request.client.host if request.client else None,
+        firm_id=firm_id,
+    )
+    return proposal
+
+
+@router.post("/ai-proposals/{proposal_id}/review")
+async def review_customer_ai_proposal(
+    proposal_id: str,
+    payload: CustomerAIProposalReview,
+    request: Request,
+    firm_id: str = Query("NJ"),
+    current_user: dict = Depends(require_customer_access),
+):
+    """Review only. Approval means staff may use the draft manually; it never sends it."""
+    proposal = await database.db.customer_ai_proposals.find_one({
+        "$and": [{"id": proposal_id}, _firm_filter(firm_id)]
+    })
+    if not proposal:
+        raise HTTPException(status_code=404, detail="AI proposal not found")
+    if proposal.get("status") != "pending_review":
+        raise HTTPException(status_code=409, detail="AI proposal has already been reviewed")
+    update = {
+        "status": payload.decision,
+        "reviewed_at": get_ist_now_isoformat(),
+        "reviewed_by_id": current_user.get("id"),
+        "reviewed_by_name": current_user.get("full_name") or current_user.get("username"),
+        "review_note": payload.review_note.strip() if payload.review_note else None,
+    }
+    await database.db.customer_ai_proposals.update_one({"id": proposal_id}, {"$set": update})
+    await create_audit_log(
+        action="customer_ai_proposal_reviewed",
+        resource_type="customer_ai_proposal",
+        resource_id=proposal_id,
+        user=current_user,
+        details={"customer_id": proposal.get("customer_id"), "decision": payload.decision, "no_automatic_action": True},
+        ip_address=request.client.host if request.client else None,
+        firm_id=firm_id,
+    )
+    return {"proposal": _proposal_public({**proposal, **update})}

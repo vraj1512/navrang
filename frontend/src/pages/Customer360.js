@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Send } from 'lucide-react';
-import { get } from '../utils/api';
+import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Send, CheckCircle2, Clock3, MessageSquareText, Sparkles } from 'lucide-react';
+import { get, post } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import InvoiceCard from '../components/billing/InvoiceCard';
 
-const TABS = ['Invoices', 'Advances', 'Ledger'];
+const TABS = ['Invoices', 'Advances', 'Ledger', 'CRM'];
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 function initials(name) { return (name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(); }
 
@@ -17,14 +17,22 @@ export default function Customer360() {
   const { customerId } = useParams();
   const { currentFirmId } = useSecondFirm();
   const [data, setData] = useState(null);
+  const [crmData, setCrmData] = useState({ segments: [], interactions: [], proposals: [] });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
+  const [crmSaving, setCrmSaving] = useState(false);
+  const [interactionForm, setInteractionForm] = useState({ interaction_type: 'showroom_visit', summary: '', outcome: 'open', follow_up_at: '', follow_up_note: '' });
+  const [proposalForm, setProposalForm] = useState({ kind: 'whatsapp_draft', proposed_text: '' });
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await get(`/customers/${customerId}/360`, { params: { firm_id: currentFirmId } });
-      setData(res.data || res);
+      const [customerResponse, crmResponse] = await Promise.all([
+        get(`/customers/${customerId}/360`, { params: { firm_id: currentFirmId } }),
+        get(`/customer-crm/customers/${customerId}/profile`, { params: { firm_id: currentFirmId } }),
+      ]);
+      setData(customerResponse.data || customerResponse);
+      setCrmData(crmResponse.data || crmResponse);
     } catch (err) {
       toast.error('Failed to load customer data');
     } finally {
@@ -58,6 +66,78 @@ export default function Customer360() {
   const invoices = data.invoices || [];
   const advances = data.advances || [];
   const sales = data.sales || [];
+
+  const refreshCrm = async () => {
+    const response = await get(`/customer-crm/customers/${customerId}/profile`, { params: { firm_id: currentFirmId } });
+    setCrmData(response.data || response);
+  };
+
+  const saveInteraction = async (event) => {
+    event.preventDefault();
+    if (!interactionForm.summary.trim()) { toast.error('Add a short interaction note'); return; }
+    if (interactionForm.outcome === 'follow_up' && !interactionForm.follow_up_at) { toast.error('Choose a follow-up date'); return; }
+    setCrmSaving(true);
+    try {
+      await post(`/customer-crm/customers/${customerId}/interactions`, {
+        ...interactionForm,
+        summary: interactionForm.summary.trim(),
+        follow_up_at: interactionForm.follow_up_at || null,
+        follow_up_note: interactionForm.follow_up_note.trim() || null,
+      }, { params: { firm_id: currentFirmId } });
+      setInteractionForm({ interaction_type: 'showroom_visit', summary: '', outcome: 'open', follow_up_at: '', follow_up_note: '' });
+      await refreshCrm();
+      toast.success('Interaction recorded');
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Unable to save interaction');
+    } finally {
+      setCrmSaving(false);
+    }
+  };
+
+  const completeInteraction = async (interactionId) => {
+    setCrmSaving(true);
+    try {
+      await post(`/customer-crm/interactions/${interactionId}/complete`, {}, { params: { firm_id: currentFirmId } });
+      await refreshCrm();
+      toast.success('Follow-up completed');
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Unable to complete follow-up');
+    } finally {
+      setCrmSaving(false);
+    }
+  };
+
+  const saveProposal = async (event) => {
+    event.preventDefault();
+    if (!proposalForm.proposed_text.trim()) { toast.error('Write a draft before saving'); return; }
+    setCrmSaving(true);
+    try {
+      await post(`/customer-crm/customers/${customerId}/ai-proposals`, {
+        ...proposalForm,
+        proposed_text: proposalForm.proposed_text.trim(),
+      }, { params: { firm_id: currentFirmId } });
+      setProposalForm({ kind: 'whatsapp_draft', proposed_text: '' });
+      await refreshCrm();
+      toast.success('Draft saved for review');
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Unable to save draft');
+    } finally {
+      setCrmSaving(false);
+    }
+  };
+
+  const reviewProposal = async (proposalId, decision) => {
+    setCrmSaving(true);
+    try {
+      await post(`/customer-crm/ai-proposals/${proposalId}/review`, { decision }, { params: { firm_id: currentFirmId } });
+      await refreshCrm();
+      toast.success(decision === 'approved' ? 'Draft approved for staff use' : 'Draft dismissed');
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Unable to review draft');
+    } finally {
+      setCrmSaving(false);
+    }
+  };
 
   return (
     <AppLayout>
@@ -153,6 +233,7 @@ export default function Customer360() {
               {tab}
               {i === 0 && invoices.length > 0 && <span className="ml-1 text-[10px] opacity-60">{invoices.length}</span>}
               {i === 1 && advances.length > 0 && <span className="ml-1 text-[10px] opacity-60">{advances.length}</span>}
+              {i === 3 && crmData.interactions.length > 0 && <span className="ml-1 text-[10px] opacity-60">{crmData.interactions.length}</span>}
             </button>
           ))}
         </div>
@@ -252,6 +333,90 @@ export default function Customer360() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {activeTab === 3 && (
+          <div className="space-y-4">
+            {crmData.segments.length > 0 && (
+              <div className="bg-white border border-gray-100 rounded-xl p-4">
+                <div className="text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Live segments</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {crmData.segments.map(segment => (
+                    <span key={segment.key} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{segment.label}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={saveInteraction} className="bg-white border border-gray-100 rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-2"><MessageSquareText size={16} className="text-emerald-700" /><h2 className="text-sm font-bold text-gray-900">Log interaction</h2></div>
+              <div className="grid grid-cols-2 gap-2">
+                <select value={interactionForm.interaction_type} onChange={e => setInteractionForm(form => ({ ...form, interaction_type: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                  <option value="showroom_visit">Showroom visit</option>
+                  <option value="phone_call">Phone call</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="order_discussion">Order discussion</option>
+                  <option value="payment_follow_up">Payment follow-up</option>
+                  <option value="service">Service</option>
+                  <option value="note">Note</option>
+                </select>
+                <select value={interactionForm.outcome} onChange={e => setInteractionForm(form => ({ ...form, outcome: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                  <option value="open">Open</option>
+                  <option value="follow_up">Follow-up needed</option>
+                  <option value="completed">Completed</option>
+                  <option value="not_interested">Not interested</option>
+                </select>
+              </div>
+              <textarea value={interactionForm.summary} onChange={e => setInteractionForm(form => ({ ...form, summary: e.target.value }))} maxLength={1000} rows={3} placeholder="What did the customer ask for or decide?" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-y" />
+              {interactionForm.outcome === 'follow_up' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input type="date" value={interactionForm.follow_up_at} onChange={e => setInteractionForm(form => ({ ...form, follow_up_at: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                  <input value={interactionForm.follow_up_note} onChange={e => setInteractionForm(form => ({ ...form, follow_up_note: e.target.value }))} maxLength={300} placeholder="Follow-up note" className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                </div>
+              )}
+              <button disabled={crmSaving} className="bg-emerald-700 text-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save interaction</button>
+            </form>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-2"><Clock3 size={16} className="text-blue-700" /><h2 className="text-sm font-bold text-gray-900">Timeline</h2></div>
+              {crmData.interactions.length === 0 && <div className="border border-dashed border-gray-200 rounded-xl p-6 text-center text-sm text-gray-400">No customer interactions yet</div>}
+              {crmData.interactions.map(interaction => (
+                <div key={interaction.id} className="bg-white border border-gray-100 rounded-xl p-3">
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-bold text-gray-800">{interaction.interaction_type.replaceAll('_', ' ')}</span><span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${interaction.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>{interaction.status}</span></div>
+                      <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">{interaction.summary}</p>
+                      <div className="text-[11px] text-gray-400 mt-1">{interaction.created_by_name || 'Staff'} · {new Date(interaction.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                      {interaction.follow_up_at && <div className="text-xs text-blue-700 mt-1">Follow up: {interaction.follow_up_at.slice(0, 10)}{interaction.follow_up_note ? ` · ${interaction.follow_up_note}` : ''}</div>}
+                    </div>
+                    {interaction.status !== 'completed' && interaction.follow_up_at && <button disabled={crmSaving} onClick={() => completeInteraction(interaction.id)} className="p-2 text-emerald-700 hover:bg-emerald-50 rounded-lg" aria-label="Complete follow-up"><CheckCircle2 size={17} /></button>}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={saveProposal} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-2"><Sparkles size={16} className="text-violet-700" /><h2 className="text-sm font-bold text-gray-900">Draft review</h2></div>
+              <select value={proposalForm.kind} onChange={e => setProposalForm(form => ({ ...form, kind: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="whatsapp_draft">WhatsApp draft</option>
+                <option value="follow_up">Follow-up draft</option>
+                <option value="customer_summary">Customer summary</option>
+              </select>
+              <textarea value={proposalForm.proposed_text} onChange={e => setProposalForm(form => ({ ...form, proposed_text: e.target.value }))} maxLength={2000} rows={3} placeholder="Write or paste a proposed draft for review" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-y bg-white" />
+              <button disabled={crmSaving} className="border border-violet-300 text-violet-800 bg-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save for review</button>
+              <p className="text-[11px] leading-4 text-slate-500">Approved drafts remain drafts. Staff must copy, verify, and send any customer message through the authorized workflow.</p>
+            </form>
+
+            {crmData.proposals.length > 0 && <div className="space-y-2">
+              {crmData.proposals.map(proposal => (
+                <div key={proposal.id} className="bg-white border border-gray-100 rounded-xl p-3">
+                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-gray-700">{proposal.kind.replaceAll('_', ' ')}</span><span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">{proposal.status.replaceAll('_', ' ')}</span></div>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap mt-2">{proposal.proposed_text}</p>
+                  {proposal.status === 'pending_review' && <div className="flex gap-2 mt-3"><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'approved')} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'dismissed')} className="text-xs font-semibold text-red-700">Dismiss</button></div>}
+                </div>
+              ))}
+            </div>}
           </div>
         )}
       </div>
