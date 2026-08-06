@@ -70,3 +70,5 @@ chainlit.md
 .cache/
 *.bak
 *.bak[0-9]*
+# Added by code-review-graph
+.code-review-graph/
