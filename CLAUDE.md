@@ -159,14 +159,14 @@ app/
 
 ### All registered routers (backend)
 ```
-auth, users, approvals, modules, customers, installments, debits, reminders
-notifications, push, suppliers, files, jewellery, settlements, supplier_returns
-ledger, analytics, health, exports, reports, purge, gold_rates, orders
-order_templates, inventory, customer_portal, ai, webauthn, delivery
-sessions, stock, stock_gallery, stock_tally, stock_import, cash_flow
-billing, cashfree_payments, ai_agent, advance, gold_purchase
-einvoice, challan, settings, r2_images, huid_entries, api_credits
-rag (optional, only if rag deps installed)
+auth, users, approvals, modules, customers, customer_crm, ai_safety
+installments, debits, reminders, notifications, push, suppliers, files
+jewellery, settlements, supplier_returns, ledger, analytics, health
+exports, reports, purge, gold_rates, orders, order_templates, inventory
+customer_portal, ai, webauthn, delivery, sessions, stock, stock_gallery
+stock_tally, stock_import, cash_flow, billing, cashfree_payments, ai_agent
+advance, gold_purchase, einvoice, challan, settings, r2_images
+huid_entries, api_credits, rag (optional, only if rag deps installed)
 ```
 
 ### Frontend (`frontend/src/`)
@@ -198,6 +198,8 @@ pages/
   StockGalleryManager.js          # Admin: create/manage expiring stock gallery share links
   StockImport.js                  # Legacy Online Munim data import + batch seeding
   HUIDManager.js                  # BIS hallmark HUID registry with category management
+  AISafetyPage.js                 # Read-only AI safety policy status + decision event log (admin)
+  CustomerSegmentsPage.js         # Customer CRM segments + AI-proposed interaction actions
   ApiCredits.js                   # AI provider credit usage dashboard (admin only)
   GoldInventory.js                # Gold inventory balance + transaction ledger
   GoldPurchase.js                 # Reconciliation periods + cash deposits + supplier purchases
@@ -551,6 +553,8 @@ After every commit, add entries to `frontend/src/pages/Updates.js` → `UPDATES`
 - **Stock Gallery** — expiring share links, pricing profiles, PIN-protected, Fernet-encrypted tokens
 - **Stock Import** — Online Munim legacy data import + batch seeding workflow
 - **HUID Manager** — BIS hallmark HUID registry with category management
+- **Customer CRM Segments** — staff interaction log, AI-proposed actions with safety review, customer segmentation
+- **AI Safety Service** — deterministic policy ledger that evaluates + records every assisted ERP action; read-only status/events via `/api/ai-safety`
 - **API Credits** — AI provider credit usage tracker (admin only)
 - **Challans** — CGST Rule 55 delivery challans with delivery token + QR
 - **Gold Inventory** — balance tracking, transaction ledger
@@ -607,3 +611,5 @@ After every commit, add entries to `frontend/src/pages/Updates.js` → `UPDATES`
 15. **Cashfree webhook path is CSRF-exempt** — `/api/cashfree/webhook` must stay in the CSRF middleware exemptions list or Cashfree callbacks will 403.
 16. **HUID unique index uses partialFilterExpression on `deleted_at: None`** — a deleted HUID can be re-registered for a new piece; don't change this to a plain unique index.
 17. **`safe_create_index` has a critical-failure path** — `critical_index_failures` list is checked after all indexes; startup raises `RuntimeError` if any critical index failed. Non-critical failures are warnings only.
+18. **AI Safety service gates all assisted ERP proposals** — `evaluate_assisted_action()` must be called before any AI-generated mutation. It returns `blocked` for sensitive operations (financial writes, bulk deletes, firm switching). The service has no autonomous agent; it is a deterministic policy ledger only.
+19. **Customer CRM does NOT duplicate ERP data** — `customer_crm` router only records staff interactions and reviewable AI proposals. Customer, invoice, order, payment, and stock records stay in their own collections as the source of truth. Never write financial data into CRM collections.
