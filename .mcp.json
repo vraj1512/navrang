@@ -1,11 +1,8 @@
 {
   "mcpServers": {
     "code-review-graph": {
-      "command": "uvx",
-      "args": [
-        "code-review-graph",
-        "serve"
-      ],
+      "command": "/Users/vrajanandpara/.local/bin/code-review-graph",
+      "args": ["serve"],
       "cwd": "/Users/vrajanandpara/Documents/GitHub/navrang",
       "type": "stdio"
     }

@@ -72,3 +72,4 @@ chainlit.md
 *.bak[0-9]*
 # Added by code-review-graph
 .code-review-graph/
+.codex/config.toml
