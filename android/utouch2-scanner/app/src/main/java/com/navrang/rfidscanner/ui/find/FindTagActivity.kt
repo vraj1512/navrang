@@ -90,7 +90,7 @@ class FindTagActivity : AppCompatActivity() {
     private fun loadTaggedStock() {
         binding.resultStatus.text = "Loading tagged stock…"
         lifecycleScope.launch {
-            runCatching { container.stockRepository.findTagged().items }
+            runCatching { container.stockRepository.loadAllTagged() }
                 .onSuccess { items ->
                     allItems = items.filter { !it.rfidEpc.isNullOrBlank() }
                     renderCategories(allItems)
@@ -105,7 +105,7 @@ class FindTagActivity : AppCompatActivity() {
         binding.searchButton.busy(true)
         binding.resultStatus.text = "Searching ERP…"
         lifecycleScope.launch {
-            runCatching { container.stockRepository.findTagged(search = query).items }
+            runCatching { container.stockRepository.loadAllTagged(search = query) }
                 .onSuccess(::renderProducts)
                 .onFailure { binding.resultStatus.text = "Search failed."; showError(it) }
             binding.searchButton.busy(false)

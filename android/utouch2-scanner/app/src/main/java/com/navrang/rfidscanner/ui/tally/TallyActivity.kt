@@ -27,8 +27,6 @@ import com.navrang.rfidscanner.ui.playRfidReadConfirmation
 import com.navrang.rfidscanner.scanner.SeuicTriggerDiagnostics
 import com.navrang.rfidscanner.ui.verify.VerifyActivity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -47,6 +45,8 @@ class TallyActivity : AppCompatActivity() {
     private var pendingCreateName: String? = null
     private var pendingCreateKey: String? = null
     private var scannerOwnerToken = 0L
+    private var isCreatingTally = false
+    private var createConfirmation: AlertDialog? = null
     private val recoveryPrefs by lazy {
         getSharedPreferences("tally_recovery", MODE_PRIVATE)
     }
@@ -90,11 +90,16 @@ class TallyActivity : AppCompatActivity() {
     }
 
     private fun loadTallies() {
+        if (pendingCreateKey != null) {
+            retryCreateTally()
+            return
+        }
         pendingTallyId?.let {
             resume(it)
             return
         }
         binding.resumeButton.busy(true)
+        binding.newButton.busy(true)
         lifecycleScope.launch {
             runCatching { container.tallyRepository.list() }
                 .onSuccess { items ->
@@ -105,6 +110,7 @@ class TallyActivity : AppCompatActivity() {
                 }
                 .onFailure { showError(it) }
             binding.resumeButton.busy(false)
+            if (!isCreatingTally) binding.newButton.busy(false)
         }
     }
 
@@ -115,15 +121,24 @@ class TallyActivity : AppCompatActivity() {
     }
 
     private fun confirmNewDailyTally() {
-        AlertDialog.Builder(this)
+        if (isCreatingTally || createConfirmation?.isShowing == true) return
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Start a new whole-shop tally?")
             .setMessage("This creates a fresh snapshot of every eligible gold and silver item in the shop.")
             .setPositiveButton("Start") { _, _ -> beginCreateTally() }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        createConfirmation = dialog
+        dialog.setOnDismissListener {
+            if (createConfirmation === dialog) createConfirmation = null
+        }
+        dialog.show()
     }
 
     private fun beginCreateTally() {
+        if (isCreatingTally) return
+        createConfirmation?.dismiss()
+        createConfirmation = null
         val date = LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
         pendingCreateName = "Daily shop tally · $date"
         pendingCreateKey = UUID.randomUUID().toString()
@@ -132,8 +147,12 @@ class TallyActivity : AppCompatActivity() {
     }
 
     private fun retryCreateTally() {
+        if (isCreatingTally) return
         val name = pendingCreateName ?: return
         val key = pendingCreateKey ?: return
+        isCreatingTally = true
+        binding.newButton.busy(true)
+        binding.newButton.text = "Creating tally…"
         lifecycleScope.launch {
             runCatching { container.tallyRepository.create(name, key) }
                 .onSuccess {
@@ -145,6 +164,8 @@ class TallyActivity : AppCompatActivity() {
                     binding.newButton.text = "Retry tally creation"
                     showError(it)
                 }
+            isCreatingTally = false
+            binding.newButton.busy(false)
         }
     }
 
@@ -214,15 +235,15 @@ class TallyActivity : AppCompatActivity() {
         val current = tally ?: return
         val batchId = pendingBatchId ?: return
         val allReads = pendingReads
-        val validReads = allReads.filter { it.tid.isNotBlank() }
         isScanning = false
         applyScanningUi(false)
         if (pendingTallyId != current.id) {
             binding.status.text = "Saved batch belongs to tally ${pendingTallyId ?: "unknown"}. Resume that tally first."
             return
         }
-        if (validReads.isEmpty()) {
-            binding.status.text = "No tags with readable TID — scan again closer to the items."
+        val missingTidCount = allReads.count { it.tid.isBlank() }
+        if (missingTidCount > 0) {
+            binding.status.text = "$missingTidCount of ${allReads.size} tags had no TID. Scan a smaller area closer to the items."
             clearPendingBatch()
             return
         }
@@ -231,7 +252,7 @@ class TallyActivity : AppCompatActivity() {
             return
         }
         binding.scanButton.busy(true)
-        binding.scanButton.text = "Saving ${validReads.size} tag(s)…"
+        binding.scanButton.text = "Saving ${allReads.size} tag(s)…"
         lifecycleScope.launch {
             runCatching { container.tallyRepository.saveBatch(current.id, allReads, batchId) }
                 .onSuccess {
@@ -374,26 +395,14 @@ class TallyActivity : AppCompatActivity() {
         sheetBinding.missingItemsRecycler.adapter = adapter
         sheetBinding.missingItemsRecycler.layoutManager = LinearLayoutManager(this)
         sheetBinding.closeSheetButton.setOnClickListener { dialog.dismiss() }
-        sheetBinding.missingSheetSubtitle.text = "Fetching product details…"
-        lifecycleScope.launch {
-            val items = withContext(Dispatchers.IO) {
-                currentTally.missingItems.map { item ->
-                    async {
-                        runCatching { container.stockRepository.getByTagNumber(item.tagNumber) }
-                            .map { stock ->
-                                MissingItemWithImages(
-                                    tagNumber = item.tagNumber,
-                                    itemName = item.itemName,
-                                    location = item.shelf ?: item.location,
-                                    imageUrl = stock.thumbnailUrl ?: stock.imageUrls.firstOrNull()
-                                )
-                            }.getOrNull()
-                    }
-                }.awaitAll().filterNotNull()
-            }
-            sheetBinding.missingSheetSubtitle.text = "Find these items and scan again"
-            adapter.submitList(items)
-        }
+        adapter.submitList(currentTally.missingItems.map { item ->
+            MissingItemWithImages(
+                tagNumber = item.tagNumber,
+                itemName = item.itemName,
+                location = item.shelf ?: item.location,
+                imageUrl = item.thumbnailUrl ?: item.imageUrls.firstOrNull(),
+            )
+        })
         dialog.show()
     }
 

@@ -42,36 +42,39 @@ class TallyRepositoryTest {
         }
 
         assertNotNull(error)
-        assertEquals("No RFID tags returned a readable TID.", error?.message)
+        assertEquals(
+            "1 of 1 RFID tags did not return a readable TID. Scan a smaller area closer to the items.",
+            error?.message,
+        )
         assertEquals(0, server.requestCount)
     }
 
     @Test
-    fun mixedTidBatchSubmitsOnlyTagsWithValidTid() = runTest {
-        server.enqueue(
-            MockResponse()
-                .setHeader("Content-Type", "application/json")
-                .setBody("""{"session":{"id":"tally-1","status":"active"}}"""),
-        )
+    fun mixedTidBatchFailsLocallyInsteadOfSilentlyDroppingTags() = runTest {
         val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
         val goodEpc = "4E4A00014001"
         val goodTid = "E2801160600002051C248198"
         val badEpc = "4E4A00014002"
 
-        val tally = repository.saveBatch(
-            id = "tally-1",
-            reads = listOf(
-                RfidTagRead(goodEpc, goodTid),
-                RfidTagRead(badEpc, ""),
-            ),
-            batchId = "batch-2",
-        )
+        val error = try {
+            repository.saveBatch(
+                id = "tally-1",
+                reads = listOf(
+                    RfidTagRead(goodEpc, goodTid),
+                    RfidTagRead(badEpc, ""),
+                ),
+                batchId = "batch-2",
+            )
+            null
+        } catch (failure: IllegalArgumentException) {
+            failure
+        }
 
-        val request = server.takeRequest()
-        val body = request.body.readUtf8()
-        assertTrue(body.contains("\"$goodEpc\""))
-        assertTrue(!body.contains("\"$badEpc\""))
-        assertEquals("tally-1", tally.id)
+        assertEquals(
+            "1 of 2 RFID tags did not return a readable TID. Scan a smaller area closer to the items.",
+            error?.message,
+        )
+        assertEquals(0, server.requestCount)
     }
 
     @Test
@@ -97,6 +100,30 @@ class TallyRepositoryTest {
         assertTrue(body.contains("\"batch_id\":\"batch-1\""))
         assertTrue(body.contains("\"epcs\":[\"$epc\"]"))
         assertTrue(body.contains("\"$epc\":\"$tid\""))
+        assertTrue(body.contains("\"tids_by_epc\":{\"$epc\":[\"$tid\"]}"))
         assertEquals("tally-1", tally.id)
+    }
+
+    @Test
+    fun duplicateEpcPreservesEveryObservedTidForBackendCloneDetection() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"session":{"id":"tally-1","status":"active"}}"""),
+        )
+        val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
+        val epc = "4E4A00014001"
+        val cloneTid = "E2801160600002051C248100"
+        val expectedTid = "E2801160600002051C248198"
+
+        repository.saveBatch(
+            id = "tally-1",
+            reads = listOf(RfidTagRead(epc, cloneTid), RfidTagRead(epc, expectedTid)),
+            batchId = "batch-clone",
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"epcs\":[\"$epc\",\"$epc\"]"))
+        assertTrue(body.contains("\"tids_by_epc\":{\"$epc\":[\"$cloneTid\",\"$expectedTid\"]}"))
     }
 }
