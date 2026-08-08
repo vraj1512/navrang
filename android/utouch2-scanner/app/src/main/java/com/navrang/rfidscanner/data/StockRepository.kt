@@ -46,6 +46,20 @@ class StockRepository(private val api: NavrangApi) {
         search = search?.trim()?.takeIf(String::isNotBlank),
     )
 
+    suspend fun loadAllTagged(
+        search: String? = null,
+        category: String? = null,
+    ): List<StockItemDto> {
+        val firstPage = findTagged(search = search, category = category, page = 1)
+        val totalPages = firstPage.totalPages.coerceAtLeast(1)
+        require(totalPages <= MAX_STOCK_PAGES) { "Tagged stock list is too large to load safely." }
+        val items = firstPage.items.toMutableList()
+        for (page in 2..totalPages) {
+            items += findTagged(search = search, category = category, page = page).items
+        }
+        return items.distinctBy { it.tagNumber }
+    }
+
     suspend fun createAndQueue(
         request: StockCreateRequest,
         idempotencyKey: String,
@@ -88,5 +102,6 @@ class StockRepository(private val api: NavrangApi) {
         const val MAX_UPLOAD_BYTES = 10 * 1024 * 1024
         const val SUPPLIER_PAGE_SIZE = 100
         const val MAX_SUPPLIER_PAGES = 1000
+        const val MAX_STOCK_PAGES = 100
     }
 }

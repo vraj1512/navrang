@@ -159,6 +159,7 @@ data class TallyScanRequest(
     @Json(name = "batch_id") val batchId: String,
     val epcs: List<String>,
     @Json(name = "tid_by_epc") val tidByEpc: Map<String, String>,
+    @Json(name = "tids_by_epc") val tidsByEpc: Map<String, List<String>> = emptyMap(),
 )
 data class TallyCounts(
     val expected: Int = 0, val scanned: Int = 0, val missing: Int = 0,
@@ -182,6 +183,8 @@ data class TallyItemDto(
     val shelf: String? = null,
     val huid: String? = null,
     val metal: String = "Unknown",
+    @Json(name = "image_urls") val imageUrls: List<String> = emptyList(),
+    @Json(name = "thumbnail_url") val thumbnailUrl: String? = null,
     @Json(name = "rfid_encoded") val rfidEncoded: Boolean = false,
 )
 data class TallyUnexpectedDto(

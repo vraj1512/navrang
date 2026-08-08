@@ -19,7 +19,11 @@ os.environ.setdefault("R2_BUCKET_NAME", "dummy_bucket")
 os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
 os.environ.setdefault("DB_NAME", "test_db")
 
-from app.models.stock_tally import StockTallyCreateRequest, StockTallyScanBatchRequest
+from app.models.stock_tally import (
+    StockTallyCreateRequest,
+    StockTallyDetail,
+    StockTallyScanBatchRequest,
+)
 
 
 ROUTER_PATH = Path(__file__).resolve().parents[1] / "app" / "routers" / "stock_tally.py"
@@ -116,6 +120,49 @@ def test_tally_uses_nj_epcs_for_new_stock_and_preserves_saved_legacy_epcs():
     })
     assert snapshot["expected_epc"] == legacy_epc
     assert tally._decoded_tag_number_for_api(legacy_epc) == 14001
+
+
+def test_snapshot_carries_bounded_image_references_for_missing_item_ui():
+    snapshot = tally._snapshot_item({
+        "tag_number": 14001,
+        "rfid_epc": tally._tag_number_to_epc(14001),
+        "rfid_tid": "E280A1",
+        "image_urls": [f"/api/images/item-{index}.jpg" for index in range(12)],
+        "thumbnail_url": "/api/images/thumb.jpg",
+    })
+
+    assert snapshot["thumbnail_url"] == "/api/images/thumb.jpg"
+    assert snapshot["image_urls"] == [
+        f"/api/images/item-{index}.jpg" for index in range(10)
+    ]
+
+
+def test_snapshot_ignores_blank_or_malformed_image_references():
+    malformed = tally._snapshot_item({
+        "tag_number": 14001,
+        "rfid_epc": tally._tag_number_to_epc(14001),
+        "rfid_tid": "E280A1",
+        "image_urls": "/api/images/not-a-list.jpg",
+        "thumbnail_url": "   ",
+    })
+    blanks = tally._snapshot_item({
+        "tag_number": 14002,
+        "rfid_epc": tally._tag_number_to_epc(14002),
+        "rfid_tid": "E280A2",
+        "image_urls": ["", "  ", " /api/images/item.jpg "],
+    })
+
+    assert malformed["image_urls"] == []
+    assert malformed["thumbnail_url"] is None
+    assert blanks["image_urls"] == ["/api/images/item.jpg"]
+
+
+def test_detail_response_accepts_legacy_snapshots_without_image_fields():
+    detail = StockTallyDetail.model_validate(tally.build_tally_detail(tally_document()))
+
+    assert detail.expected_snapshot[0].image_urls == []
+    assert detail.expected_snapshot[0].thumbnail_url is None
+    assert detail.missing_items[0].image_urls == []
 
 
 def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monkeypatch):
@@ -607,18 +654,22 @@ def test_scan_rejects_old_chip_after_rfid_changed_from_snapshot(monkeypatch):
     }]
 
 
-def test_scan_batch_retry_is_idempotent(monkeypatch):
+def test_scan_batch_retry_is_idempotent_across_single_tid_payload_upgrade(monkeypatch):
+    epc = tally._tag_number_to_epc(14001)
+    tid = "E280A1"
     existing = tally_document(scan_batch_ids=["batch-0001"], scan_batches=[{
         "batch_id": "batch-0001",
-        "reads": [tally._tag_number_to_epc(14001)],
+        "reads": [epc],
+        "accepted_reads": [epc],
         "invalid": [],
         "unexpected": [],
+        "tid_by_epc": {epc: tid},
         "payload_hash": tally._payload_hash({
-            "reads": [tally._tag_number_to_epc(14001)],
+            "reads": [epc],
             "invalid": [],
-            "tid_by_epc": {},
+            "tid_by_epc": {epc: tid},
         }),
-    }])
+    }], expected_snapshot=[expected_item(14001, expected_tid=tid)])
     stock_tallies = SimpleNamespace(
         find_one=AsyncMock(side_effect=[existing, existing]),
         find_one_and_update=AsyncMock(return_value=None),
@@ -628,7 +679,16 @@ def test_scan_batch_retry_is_idempotent(monkeypatch):
         tally.database,
         "db",
         SimpleNamespace(
-            stock_items=SimpleNamespace(find=Mock(return_value=AsyncCursor([]))),
+            stock_items=SimpleNamespace(find=Mock(return_value=AsyncCursor([{
+                "tag_number": 14001,
+                "status": "in_stock",
+                "location": "showroom",
+                "rfid_epc": epc,
+                "rfid_tid": tid,
+                "tag_workflow_required": True,
+                "tag_workflow_state": "attached_tallied",
+                "tag_verified_at": "2026-07-18T08:00:00+05:30",
+            }]))),
             stock_tallies=stock_tallies,
         ),
     )
@@ -637,7 +697,9 @@ def test_scan_batch_retry_is_idempotent(monkeypatch):
         "tally-1",
         StockTallyScanBatchRequest(
             batch_id="batch-0001",
-            epcs=[tally._tag_number_to_epc(14001)],
+            epcs=[epc],
+            tid_by_epc={epc: tid},
+            tids_by_epc={epc: [tid]},
         ),
         request=SimpleNamespace(client=None),
         current_user={"id": "user-1", "username": "tester"},
@@ -868,7 +930,7 @@ def test_complete_rejects_when_scan_arrives_during_completion(monkeypatch):
 def test_scan_requires_matching_tid_when_snapshot_has_factory_tid(monkeypatch):
     epc = tally._tag_number_to_epc(14001)
 
-    async def run_scan(batch_id, tid_by_epc):
+    async def run_scan(batch_id, tid_by_epc, tids_by_epc=None):
         before = tally_document(
             expected_snapshot=[expected_item(14001, expected_tid="E280A1")],
         )
@@ -911,6 +973,7 @@ def test_scan_requires_matching_tid_when_snapshot_has_factory_tid(monkeypatch):
                 batch_id=batch_id,
                 epcs=[epc],
                 tid_by_epc=tid_by_epc,
+                tids_by_epc=tids_by_epc or {},
             ),
             request=SimpleNamespace(client=None),
             current_user={"id": "user-1", "username": "tester"},
@@ -927,3 +990,11 @@ def test_scan_requires_matching_tid_when_snapshot_has_factory_tid(monkeypatch):
     mismatched = asyncio.run(run_scan("batch-mismatch", {epc: "E280FF"}))
     assert mismatched["session"]["counts"]["scanned"] == 0
     assert mismatched["session"]["unexpected_reads"][0]["reason"] == "tid_mismatch"
+
+    cloned = asyncio.run(run_scan(
+        "batch-cloned-epc",
+        {epc: "E280A1"},
+        {epc: ["E280FF", "E280A1"]},
+    ))
+    assert cloned["session"]["counts"]["scanned"] == 0
+    assert cloned["session"]["unexpected_reads"][0]["reason"] == "tid_mismatch"

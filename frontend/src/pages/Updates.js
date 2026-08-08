@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 8, 2026 ──────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-08',
+    updates: [
+      { type: 'fix', title: 'RFID Find and Daily Tally Stabilized', desc: 'The handheld Find My Tag screen now loads every attached RFID product instead of stopping after the first 100. Daily tally blocks repeated create taps, refuses to silently drop tags whose chip ID was unreadable, and shows missing-item photos from the tally snapshot without flooding the ERP with hundreds of requests.', commit: 'pending' },
+    ],
+  },
   // ── Jul 29, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-07-29',

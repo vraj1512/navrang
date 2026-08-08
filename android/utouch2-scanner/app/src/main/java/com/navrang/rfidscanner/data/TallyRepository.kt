@@ -22,12 +22,18 @@ class TallyRepository(private val api: NavrangApi) {
         batchId: String,
     ): StockTallyDto {
         require(reads.isNotEmpty()) { "No RFID tags were read." }
-        val validReads = reads.filter { it.tid.isNotBlank() }
-        require(validReads.isNotEmpty()) { "No RFID tags returned a readable TID." }
+        val missingTidCount = reads.count { it.tid.isBlank() }
+        require(missingTidCount == 0) {
+            "$missingTidCount of ${reads.size} RFID tags did not return a readable TID. Scan a smaller area closer to the items."
+        }
+        val tidsByEpc = reads.groupBy { it.epc }.mapValues { (_, epcReads) ->
+            epcReads.map { it.tid }.distinct()
+        }
         val request = TallyScanRequest(
             batchId = batchId,
-            epcs = validReads.map { it.epc },
-            tidByEpc = validReads.associate { it.epc to it.tid },
+            epcs = reads.map { it.epc },
+            tidByEpc = tidsByEpc.mapValues { (_, tids) -> tids.first() },
+            tidsByEpc = tidsByEpc,
         )
         return api.scanTally(id, request).session
     }

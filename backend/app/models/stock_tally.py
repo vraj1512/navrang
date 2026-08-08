@@ -21,6 +21,7 @@ class StockTallyScanBatchRequest(BaseModel):
     batch_id: str = Field(..., min_length=8, max_length=120)
     epcs: List[str] = Field(..., min_length=1, max_length=500)
     tid_by_epc: dict[str, str] = Field(default_factory=dict)
+    tids_by_epc: dict[str, List[str]] = Field(default_factory=dict)
 
 
 class TallyExpectedItem(BaseModel):
@@ -34,6 +35,8 @@ class TallyExpectedItem(BaseModel):
     status: str
     shelf: Optional[str] = None
     huid: Optional[str] = None
+    image_urls: List[str] = Field(default_factory=list)
+    thumbnail_url: Optional[str] = None
     rfid_encoded: bool = False
 
 

@@ -145,6 +145,8 @@ async def _load_snapshot_stock_items(location_scope: str) -> list[dict]:
         "status": 1,
         "shelf": 1,
         "huid": 1,
+        "image_urls": 1,
+        "thumbnail_url": 1,
         "rfid_epc": 1,
         "rfid_tid": 1,
         "tag_workflow_required": 1,
@@ -176,6 +178,9 @@ async def _load_snapshot_stock_items(location_scope: str) -> list[dict]:
 
 def _snapshot_item(item: dict) -> dict:
     tag_number = int(item["tag_number"])
+    raw_image_urls = item.get("image_urls")
+    image_urls = raw_image_urls if isinstance(raw_image_urls, (list, tuple)) else []
+    thumbnail_url = str(item.get("thumbnail_url") or "").strip()
     return {
         "tag_number": tag_number,
         "expected_epc": _normalize_epc(item["rfid_epc"]),
@@ -187,6 +192,12 @@ def _snapshot_item(item: dict) -> dict:
         "status": str(item.get("status") or ""),
         "shelf": str(item["shelf"])[:100] if item.get("shelf") is not None else None,
         "huid": str(item["huid"])[:100] if item.get("huid") is not None else None,
+        "image_urls": [
+            normalized_url[:1000]
+            for url in image_urls[:10]
+            if (normalized_url := str(url).strip())
+        ],
+        "thumbnail_url": thumbnail_url[:1000] or None,
         "rfid_encoded": bool(item.get("rfid_epc")),
         # Kept in the frozen server-side snapshot for anti-clone tally checks.
         # The response model deliberately does not expose it to clients.
@@ -513,17 +524,33 @@ async def append_stock_tally_scan(
     expected_by_epc = {
         item["expected_epc"]: item for item in document_before.get("expected_snapshot", [])
     }
-    normalized_tids = {}
-    for raw_epc, raw_tid in payload.tid_by_epc.items():
+    normalized_tids_by_epc: dict[str, list[str]] = {}
+
+    def record_tid(raw_epc: str, raw_tid: object) -> None:
         try:
             epc = _normalize_epc(raw_epc)
         except ValueError:
-            continue
-        if epc in unique_reads:
-            try:
-                normalized_tids[epc] = _normalize_tid(raw_tid)[:256]
-            except ValueError:
-                normalized_tids[epc] = ""
+            return
+        if epc not in unique_reads:
+            return
+        try:
+            tid = _normalize_tid(raw_tid)[:256]
+        except ValueError:
+            tid = ""
+        tids = normalized_tids_by_epc.setdefault(epc, [])
+        if tid not in tids:
+            tids.append(tid)
+
+    for raw_epc, raw_tid in payload.tid_by_epc.items():
+        record_tid(raw_epc, raw_tid)
+    for raw_epc, raw_tids in payload.tids_by_epc.items():
+        for raw_tid in raw_tids:
+            record_tid(raw_epc, raw_tid)
+
+    normalized_tids = {
+        epc: next((tid for tid in tids if tid), "")
+        for epc, tids in normalized_tids_by_epc.items()
+    }
 
     unexpected_epcs = sorted(unique_reads - expected_epcs)
     decoded_tags = [
@@ -591,7 +618,7 @@ async def append_stock_tally_scan(
     for epc in sorted(unique_reads & expected_epcs):
         tag_number = _decoded_tag_number_for_api(epc)
         expected_tid = _normalize_tid(expected_by_epc[epc].get("expected_tid"))
-        scanned_tid = normalized_tids.get(epc, "")
+        scanned_tids = set(normalized_tids_by_epc.get(epc, []))
         current_item = stock_by_tag.get(tag_number)
         current_epc = ""
         if current_item and current_item.get("rfid_epc"):
@@ -624,7 +651,7 @@ async def append_stock_tally_scan(
         scan_matches_current = (
             current_attachment_valid
             and current_epc == epc
-            and current_tid == scanned_tid
+            and current_tid in scanned_tids
         )
 
         if not expected_tid:
@@ -633,7 +660,7 @@ async def append_stock_tally_scan(
                 "decoded_tag_number": tag_number,
                 "reason": "rfid_not_bound",
             })
-        elif not scanned_tid:
+        elif not scanned_tids or "" in scanned_tids:
             unexpected.append({
                 "epc": epc,
                 "decoded_tag_number": tag_number,
@@ -646,14 +673,14 @@ async def append_stock_tally_scan(
                 "reason": "rfid_not_attached",
             })
         elif current_identity_changed and (
-            scanned_tid == expected_tid or scan_matches_current
+            expected_tid in scanned_tids or scan_matches_current
         ):
             unexpected.append({
                 "epc": epc,
                 "decoded_tag_number": tag_number,
                 "reason": "rfid_changed_after_snapshot",
             })
-        elif scanned_tid != expected_tid:
+        elif scanned_tids != {expected_tid}:
             unexpected.append({
                 "epc": epc,
                 "decoded_tag_number": tag_number,
@@ -663,11 +690,14 @@ async def append_stock_tally_scan(
             accepted_epcs.add(epc)
 
     now = get_ist_now_isoformat()
-    batch_hash = _payload_hash({
+    batch_hash_payload = {
         "reads": reads,
         "invalid": invalid,
         "tid_by_epc": normalized_tids,
-    })
+    }
+    if any(len(tids) > 1 for tids in normalized_tids_by_epc.values()):
+        batch_hash_payload["tids_by_epc"] = normalized_tids_by_epc
+    batch_hash = _payload_hash(batch_hash_payload)
     batch = {
         "batch_id": payload.batch_id,
         "payload_hash": batch_hash,
@@ -676,6 +706,7 @@ async def append_stock_tally_scan(
         "invalid": invalid,
         "unexpected": unexpected,
         "tid_by_epc": normalized_tids,
+        "tids_by_epc": normalized_tids_by_epc,
         "scanned_at": now,
         "scanned_by_id": current_user["id"],
         "scanned_by": current_user["username"],
