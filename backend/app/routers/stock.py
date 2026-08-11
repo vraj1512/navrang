@@ -371,7 +371,7 @@ def build_rfid_tspl(
     body = "\n".join(lines)
     printer_epc = epc
     rfid_cmd = (
-        f'RFID WRITE,0,H,0,{len(printer_epc)},EPC,"{printer_epc}"\n'
+        f'RFID WRITE,0,H,0,{len(printer_epc) // 2},EPC,"{printer_epc}"\n'
         if encode_rfid
         else ""
     )
