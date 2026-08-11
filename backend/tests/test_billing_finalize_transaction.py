@@ -26,6 +26,11 @@ class FakeInvoices:
         self.db = db
 
     async def find_one(self, query, session=None):
+        invoice_number = query.get("invoice_number")
+        if invoice_number is not None:
+            if invoice_number in self.db.issued_invoice_numbers:
+                return {"invoice_number": invoice_number, "status": "Finalized"}
+            return None
         invoice = self.db.invoice
         if query.get("id") != invoice.get("id"):
             return None
@@ -162,6 +167,7 @@ class FakeDatabase:
         fail_advance_insert=False,
         fail_advance_deduction=False,
         fail_final_update=False,
+        issued_invoice_numbers=None,
     ):
         self.invoice = {
             "id": "invoice-1",
@@ -205,6 +211,7 @@ class FakeDatabase:
                 "created_at": "2026-01-01T00:00:00+05:30",
             })
         self.counter = 0
+        self.issued_invoice_numbers = set(issued_invoice_numbers or [])
         self.fail_stock_barcode = fail_stock_barcode
         self.fail_advance_insert = fail_advance_insert
         self.fail_advance_deduction = fail_advance_deduction
@@ -354,6 +361,18 @@ def test_same_key_replay_returns_same_invoice_without_second_money_change(monkey
     assert state.counter == 1
     assert state.advances[0]["remaining_amount"] == 60
     assert state.advances[0]["used_in_invoices"] == ["invoice-1"]
+
+
+def test_finalize_skips_issued_number_when_counter_is_stale(monkeypatch):
+    state = install_database(
+        monkeypatch,
+        issued_invoice_numbers={"NJ/1/INV/0001"},
+    )
+
+    result = finalize(state)
+
+    assert result["invoice_number"] == "NJ/1/INV/0002"
+    assert state.counter == 2
 
 
 def test_different_key_cannot_finalize_completed_invoice(monkeypatch):

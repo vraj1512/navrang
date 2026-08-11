@@ -120,11 +120,37 @@ Each moved item carries its stock link, metal value, making charge, ghat, add-on
 
 **Real example:** If a fully paid `₹201` invoice splits into a `₹101` original invoice and a `₹100` new invoice, the payment automatically becomes `₹101` and `₹100`. It no longer tries `₹100.50` on both sides and incorrectly says one invoice is overpaid. The **Auto balance** button restores a safe allocation after manual changes.
 
+#### Stale invoice counters no longer crash finalization or splitting
+
+**ELI5:** Before writing a new invoice number, the server now checks whether that number is already on another bill. If it is, the server moves to the next number instead of trying to reuse it.
+
+**Real example:** Production had NJ counter `100`, but finalized invoice `NJ/1/INV/0101` already existed. The old split of invoice `82` tried to create another `0101`, MongoDB rejected the duplicate, and the whole transaction safely rolled back. The corrected allocator skips occupied `0101` and reserves `NJ/1/INV/0102`; invoice `82` keeps its original number and items until the split commits. The same check is used when finalizing a normal draft invoice.
+
+The occupied-number check and counter increments run inside the existing MongoDB transaction. If a later stock, payment, advance, revision, or invoice write fails, every skipped/reserved counter change rolls back with the rest of the operation.
+
 #### Production weather requests match the browser security policy
 
 **ELI5:** The weather widget is now allowed to call the weather service it was already designed to use.
 
 **Real example:** Dashboard, Command Center, and The Counter can call `api.open-meteo.com`, and browser geolocation is allowed for the Navrang page while camera and microphone remain disabled by policy.
+
+#### Production fonts match the browser security policy
+
+**ELI5:** The app and its security gate now agree about where the chosen fonts come from.
+
+**Real example:** Invoice History previously requested three Google Fonts stylesheets while Nginx allowed only same-origin styles, so Chrome blocked Poppins, Playfair Display, Inter, Space Grotesk, Cormorant Garamond, Inter Tight, and JetBrains Mono. The duplicate CSS imports are removed, one consolidated stylesheet remains, and CSP permits only `fonts.googleapis.com` for that stylesheet and `fonts.gstatic.com` for the font files.
+
+#### Invoice History no longer encourages a dangerous backward counter reset
+
+**ELI5:** The admin screen keeps the safe “find the right next number” tool and removes the “force the number backward” button.
+
+**Real example:** Calling `reset-counter?new_start=99` while NJ already has finalized invoices correctly returned `400`. The active Invoice History page no longer follows that response with a **Force reset anyway** prompt. Administrators use **Fix missing invoice #**, while normal finalization and splitting also skip occupied numbers automatically.
+
+#### RFID printer padding no longer changes the ERP EPC identity
+
+**ELI5:** The printer receives the longer code it requires, while the app keeps using the same short identity everywhere else.
+
+**Real example:** Tag `14001` remains canonical EPC `4E4A00014001` in MongoDB, scan matching, verification proofs, and stock tally. Only the TH340 TSPL command writes `4E4A00014001000000000000`, which is the required 12-byte payload. This preserves the printer-length fix without breaking RFID scans or comparisons.
 
 ### Technical Before and After
 
@@ -156,7 +182,11 @@ This section records the implementation-level behavior behind each release note.
 | Generic finalized update route | A broad update could be mistaken for a safe way to change finalized financial data. | The generic route permits only photo/HUID metadata updates; item, charge, discount, or payment corrections must use **Edit Invoice**. |
 | Correction loading | The loading screen returned before later `useMemo` hooks, so loading a finalized invoice changed the hook order and crashed with React error `#310`. | All POS hooks execute in a stable order; the loading screen is returned only after the memo hooks are registered. |
 | Split auto-allocation | Payment and advance were divided by raw item-value ratio, which ignored per-invoice rupee rounding and the preserved-total adjustment. | Allocation uses the rounded payable capacity of both invoices, preserves the original combined total, and offers **Auto balance** after manual edits. |
+| Invoice-number allocation | Finalization and splitting trusted the counter value immediately, so a stale counter could select an invoice number that already existed and trigger MongoDB duplicate-key error `11000`. | Both transactional paths advance the firm counter until they find an unissued invoice number. The unique index remains the final database guard, and failed transactions roll back the counter reservation. |
 | Weather browser policy | Frontend pages called Open-Meteo and requested geolocation while Nginx blocked both. | Nginx permits `api.open-meteo.com` in `connect-src` and allows same-origin geolocation; microphone and camera remain blocked. |
+| Google Fonts browser policy | The frontend requested three Google Fonts stylesheets while CSP allowed only same-origin styles and fonts. | Font requests are consolidated; CSP permits the Google stylesheet and font origins without broadening script or API access. |
+| Counter maintenance UI | Invoice History offered a force-reset prompt after the backend safely rejected resetting a counter with finalized invoices. | The active page exposes only the audited **Fix missing invoice #** repair action; automatic allocation also skips occupied numbers. |
+| RFID EPC padding | Padding the shared EPC generator to 24 characters satisfied the printer command but changed the identity used by scans, proofs, verification, and stock tally. | The ERP keeps its canonical 12-character EPC; only the TH340 TSPL wire payload is right-padded to 24 hex characters. |
 
 ### Production Release Gate
 
@@ -168,6 +198,7 @@ This section records the implementation-level behavior behind each release note.
 - Before splitting a real legacy invoice, open **Edit Invoice**, verify every restored value, and save only after the POS totals match the printed invoice. Legacy invoices whose totals cannot be reconstructed are rejected from automatic splitting.
 - For NJ invoice `82`, inspect the live displayed item order before selecting anything. Select displayed items `2` and `3` only after confirming they are the intended items; the backend receives zero-based indexes `[1, 2]`.
 - After the split, verify that invoice `82` still contains displayed item `1`, the new invoice contains displayed items `2` and `3`, stock tags point to the correct invoice, allocated payments/advance match the chosen values, and both printed totals match MongoDB.
+- The observed Oracle counter mismatch (`sequence_value: 100` while `NJ/1/INV/0101` already existed) no longer requires a manual MongoDB counter edit for this split. After deploying the backend fix, the allocator should skip `0101` and create `0102`. Keep the unique invoice-number index enabled and verify the returned number before printing.
 - Do not split IRN-issued, old-gold, refunded-payment, or Cashfree-locked invoices through a manual database workaround. The application blocks these cases because they require explicit accounting review.
 
 ### Compatibility Notes

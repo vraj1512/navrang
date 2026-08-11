@@ -138,16 +138,12 @@ def generate_tag_data(tag_number: int) -> dict:
 
 
 def tag_number_to_epc(tag_number: int) -> str:
-    """Encode a tag number for RFID, using the NJ format for new stock.
-
-    Returns 24-character hex (12 bytes) padded with zeros to match TSPL RFID WRITE length.
-    """
+    """Encode a tag number to the canonical 12-character ERP EPC."""
     if tag_number < 0 or tag_number > MAX_RFID_TAG_NUMBER:
         raise ValueError("Tag number must be between 0 and 99,999,999 for RFID")
     if tag_number >= NEW_STOCK_TAG_NUMBER_START:
-        # 4E4A (NJ prefix) + 8-digit decimal tag → pad to 24 hex chars
-        return f"{RFID_EPC_PREFIX}{tag_number:08d}{'0' * 12}"
-    return format(tag_number, "012X").ljust(24, "0")
+        return f"{RFID_EPC_PREFIX}{tag_number:08d}"
+    return format(tag_number, "012X")
 
 
 def normalize_epc(epc: str) -> str:
@@ -373,7 +369,8 @@ def build_rfid_tspl(
         lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
-    rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n' if encode_rfid else ""
+    printer_epc = epc.ljust(24, "0")
+    rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{printer_epc}"\n' if encode_rfid else ""
     tspl = f'''SIZE {RFID_LABEL_W_MM} mm,{RFID_LABEL_H_MM} mm
 GAP 0.18 inch,0 inch
 DIRECTION {direction}

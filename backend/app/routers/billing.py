@@ -2678,14 +2678,10 @@ async def _split_finalized_invoice_in_transaction(
     if new_paid + new_advance > new_money["grand_total"] + 0.005:
         raise HTTPException(status_code=422, detail="New invoice payment allocation would overpay it")
 
-    counter = await database.db.counters.find_one_and_update(
-        {"_id": f"invoice_number_{firm_id}"},
-        {"$inc": {"sequence_value": 1}},
-        upsert=True,
-        return_document=True,
+    new_invoice_number = await _allocate_next_invoice_number_in_session(
+        firm_id,
         session=session,
     )
-    new_invoice_number = _format_invoice_number_for_firm(firm_id, counter["sequence_value"])
     new_invoice_id = str(uuid.uuid4())
 
     if original_advance > 0:
@@ -3099,6 +3095,47 @@ def _invoice_number_prefix(firm_id: str) -> str:
 
 def _format_invoice_number_for_firm(firm_id: str, sequence: int) -> str:
     return f"{_invoice_number_prefix(firm_id)}{sequence:04d}"
+
+
+async def _allocate_next_invoice_number_in_session(firm_id: str, *, session) -> str:
+    """Reserve the next unissued firm invoice number in the active transaction."""
+    counter_key = f"invoice_number_{firm_id}"
+    for _ in range(10_000):
+        counter = await database.db.counters.find_one_and_update(
+            {"_id": counter_key},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+            session=session,
+        )
+        invoice_number = _format_invoice_number_for_firm(
+            firm_id,
+            int(counter["sequence_value"]),
+        )
+        occupied = await database.db.invoices.find_one(
+            {"invoice_number": invoice_number},
+            session=session,
+        )
+        if occupied:
+            continue
+
+        audit_logs = getattr(database.db, "audit_logs", None)
+        if audit_logs is not None:
+            consumed = await audit_logs.find_one(
+                {
+                    "action": "finalized_to_estimate",
+                    "details.old_invoice_number": invoice_number,
+                },
+                session=session,
+            )
+            if consumed:
+                continue
+        return invoice_number
+
+    raise HTTPException(
+        status_code=409,
+        detail="Invoice counter is too far behind issued numbers. Run Repair Counter and try again.",
+    )
 
 
 def _parse_invoice_sequence(firm_id: str, invoice_number) -> Optional[int]:
@@ -3671,18 +3708,9 @@ async def _finalize_invoice_in_transaction(
     await _claim_invoice_stock_items_in_session(invoice_id, barcodes, session=session)
 
     invoice_firm = locked.get("firm_id") or "NJ"
-    counter = await database.db.counters.find_one_and_update(
-        {"_id": f"invoice_number_{invoice_firm}"},
-        {"$inc": {"sequence_value": 1}},
-        upsert=True,
-        return_document=True,
+    invoice_number = await _allocate_next_invoice_number_in_session(
+        invoice_firm,
         session=session,
-    )
-    sequence = counter["sequence_value"]
-    invoice_number = (
-        f"IE1/{sequence:04d}"
-        if invoice_firm == "IE1"
-        else f"NJ/1/INV/{sequence:04d}"
     )
 
     requested_advance = float(existing.get("advance_amount", 0) or 0)

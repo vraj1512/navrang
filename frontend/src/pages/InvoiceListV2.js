@@ -391,34 +391,6 @@ export default function InvoiceListV2() {
         }
     };
 
-    const handleResetCounter = async () => {
-        const startNum = prompt('Reset invoice counter. Next invoice will be #:', '1');
-        if (!startNum || isNaN(parseInt(startNum))) return;
-        const n = parseInt(startNum);
-        try {
-            const { post: apiPost } = await import('../utils/api');
-            await apiPost(`/invoices/reset-counter?new_start=${n}&firm_id=${currentFirmId}`);
-            toast.success(`Counter reset. Next invoice: ${currentFirmId === 'IE1' ? 'IE1/' : 'NJ/1/INV/'}${String(n).padStart(4, '0')}`);
-            fetchInvoices();
-        } catch (e) {
-            const msg = e?.response?.data?.detail || 'Reset failed';
-            if (msg.includes('Cannot reset')) {
-                if (window.confirm(`${msg}\n\nForce reset anyway? (DANGEROUS)`)) {
-                    try {
-                        const { post: apiPost } = await import('../utils/api');
-                        await apiPost(`/invoices/reset-counter?new_start=${n}&firm_id=${currentFirmId}&force=true`);
-                        toast.success('Counter force-reset');
-                        fetchInvoices();
-                    } catch (e2) {
-                        toast.error(e2?.response?.data?.detail || 'Force reset failed');
-                    }
-                }
-            } else {
-                toast.error(msg);
-            }
-        }
-    };
-
     const totalPages = pageSize === 0 ? 1 : Math.ceil(total / pageSize);
 
     const SortArrow = ({ field }) => {
@@ -559,11 +531,6 @@ export default function InvoiceListV2() {
                         className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         <Hash size={14} /> {repairing ? 'Checking…' : 'Fix missing invoice #'} <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Safe</span>
-                    </button>
-                    <button onClick={handleResetCounter}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
-                        style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
-                        <Hash size={14} /> Reset invoice counter <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#F5D5D5', color: '#8A1414' }}>Danger</span>
                     </button>
                 </div>
             )}
