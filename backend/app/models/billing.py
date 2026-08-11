@@ -108,11 +108,11 @@ class PaymentDetail(BaseModel):
 
 
 class OldGoldExchange(BaseModel):
-    gross_weight: float
-    net_weight: float
+    gross_weight: float = Field(..., ge=0)
+    net_weight: float = Field(..., ge=0)
     purity_tested: str
-    exchange_rate: float
-    exchange_value: float
+    exchange_rate: float = Field(..., ge=0)
+    exchange_value: float = Field(..., ge=0)
     hallmark_verified: bool = False
     notes: Optional[str] = None
 
@@ -171,7 +171,8 @@ class InvoiceCreate(BaseModel):
 class FinalizedInvoiceCorrection(BaseModel):
     """Complete, server-recalculated correction for one finalized invoice."""
 
-    expected_updated_at: Optional[str] = None
+    expected_updated_at: str = Field(..., min_length=1)
+    customer_id: Optional[str] = None
     customer_name: Optional[str] = None
     customer_prefix: Optional[str] = None
     customer_whatsapp: Optional[str] = None
@@ -186,6 +187,7 @@ class FinalizedInvoiceCorrection(BaseModel):
     customer_father_name: Optional[str] = None
     customer_gstin: Optional[str] = None
     customer_business_name: Optional[str] = None
+    customer_community: Optional[str] = None
     is_b2b: Optional[bool] = None
     place_of_supply: Optional[str] = None
     place_of_supply_code: Optional[str] = None
@@ -206,6 +208,16 @@ class FinalizedInvoiceCorrection(BaseModel):
         extra = "forbid"
 
 
+class FinalizedInvoicePaymentAppend(BaseModel):
+    """Append one manual payment without recalculating legacy invoice items."""
+
+    expected_updated_at: str = Field(..., min_length=1)
+    payment: PaymentDetail
+
+    class Config:
+        extra = "forbid"
+
+
 class InvoiceSplitPaymentAllocation(BaseModel):
     payment_index: int = Field(..., ge=0)
     amount: float = Field(..., ge=0)
@@ -214,11 +226,11 @@ class InvoiceSplitPaymentAllocation(BaseModel):
 class FinalizedInvoiceSplit(BaseModel):
     """Move selected source lines into one new finalized invoice."""
 
-    expected_updated_at: Optional[str] = None
+    expected_updated_at: str = Field(..., min_length=1)
     item_indexes: List[int] = Field(..., min_length=1)
     new_invoice_discount_amount: float = Field(default=0.0, ge=0)
     new_invoice_advance_amount: float = Field(default=0.0, ge=0)
-    payment_allocations: List[InvoiceSplitPaymentAllocation] = []
+    payment_allocations: List[InvoiceSplitPaymentAllocation] = Field(default_factory=list)
     new_invoice_notes: Optional[str] = None
 
     class Config:

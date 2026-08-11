@@ -10,8 +10,12 @@ import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
+import { canAdminEditFinalizedInvoice } from '../utils/invoiceCorrectionCalculations';
 
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+const newIdempotencyKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 // ── Outstanding tab helpers ───────────────────────────────────────────────────
 function groupByCustomer(invoices, debits) {
@@ -38,6 +42,7 @@ function CollectModal({ invoice, onClose, onDone }) {
   const [mode, setMode] = useState('Cash');
   const [ref, setRef] = useState('');
   const [saving, setSaving] = useState(false);
+  const paymentKey = useRef(newIdempotencyKey());
   const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
 
   const save = async () => {
@@ -47,11 +52,10 @@ function CollectModal({ invoice, onClose, onDone }) {
     setSaving(true);
     try {
       const detail = await get(`/invoices/${invoice.id}`).then(r => r.data || r);
-      const existingPays = detail.payments || [];
-      await put(`/invoices/${invoice.id}`, {
-        payments: [...existingPays, { method: mode, reference_number: ref || null, amount: amt }],
-        balance_due: Math.max(0, (invoice.balance_due || 0) - amt),
-      });
+      await post(`/invoices/${invoice.id}/payments/manual`, {
+        expected_updated_at: detail.updated_at || null,
+        payment: { method: mode, reference_number: ref || null, amount: amt },
+      }, { headers: { 'Idempotency-Key': paymentKey.current } });
       toast.success(`Collected ${fmt(amt)} from ${invoice.customer_name}`);
       onDone();
     } catch (e) {
@@ -109,7 +113,8 @@ function CollectModal({ invoice, onClose, onDone }) {
 export default function GSTQueue() {
   const navigate = useNavigate();
   const { currentFirmId, ie1Aware } = useSecondFirm();
-  const { user } = useAuth();
+  const { user, hasModuleAccess } = useAuth();
+  const canEditFinalized = canAdminEditFinalizedInvoice(user, hasModuleAccess('billing.edit_finalized'));
   const [tab, setTab] = useState('estimates'); // 'estimates' | 'outstanding'
   const [queue, setQueue] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
@@ -120,6 +125,7 @@ export default function GSTQueue() {
   const [collectInv, setCollectInv] = useState(null); // invoice being collected
   const [removingId, setRemovingId] = useState(null);
   const reqIdRef = useRef(0);
+  const finalizeKeysRef = useRef({});
 
   const fetchQueue = useCallback(async () => {
     const myReqId = ++reqIdRef.current;
@@ -185,8 +191,12 @@ export default function GSTQueue() {
     if (!window.confirm(`Finalize "${item.customer_name}"? This assigns a permanent invoice number.`)) return;
     setBusy(item.id);
     try {
-      const res = await put(`/invoices/${item.id}/finalize`);
+      if (!finalizeKeysRef.current[item.id]) finalizeKeysRef.current[item.id] = newIdempotencyKey();
+      const res = await put(`/invoices/${item.id}/finalize`, {}, {
+        headers: { 'Idempotency-Key': finalizeKeysRef.current[item.id] },
+      });
       const data = res.data || res;
+      delete finalizeKeysRef.current[item.id];
       toast.success(`Finalized! ${data.invoice_number || ''}`);
       fetchQueue();
     } catch (e) {
@@ -556,10 +566,12 @@ export default function GSTQueue() {
                           <div className="text-sm font-bold text-amber-600">{fmt(inv.balance_due)} due</div>
                           <div className="text-[10px] text-gray-400">invoice balance</div>
                         </div>
-                        <button onClick={() => setCollectInv(inv)}
-                          className="flex items-center gap-1 bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap">
-                          <CheckCircle size={11} /> Collect
-                        </button>
+                        {canEditFinalized && (
+                          <button onClick={() => setCollectInv(inv)}
+                            className="flex items-center gap-1 bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap">
+                            <CheckCircle size={11} /> Collect
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

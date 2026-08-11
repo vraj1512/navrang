@@ -487,13 +487,14 @@ async def create_database_indexes():
             [("invoice_id", 1), ("created_at", -1)],
             name="idx_invoice_revisions_invoice_date",
         )
-        await safe_create_index(
+        if not await safe_create_index(
             db.invoice_revisions,
             "idempotency_key",
             unique=True,
             name="idx_invoice_revisions_idempotency",
             partialFilterExpression={"idempotency_key": {"$type": "string"}},
-        )
+        ):
+            critical_index_failures.append("idx_invoice_revisions_idempotency")
         await safe_create_index(db.orders, [("firm_id", 1), ("created_at", -1)], name="idx_orders_firm_created")
         await safe_create_index(db.advances, [("firm_id", 1), ("customer_id", 1)], name="idx_advances_firm_customer")
         await safe_create_index(db.customer_debits, [("firm_id", 1), ("customer_id", 1)], name="idx_debits_firm_customer")
