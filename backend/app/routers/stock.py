@@ -369,9 +369,9 @@ def build_rfid_tspl(
         lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
-    printer_epc = epc
+    printer_epc = epc.ljust(24, "0")
     rfid_cmd = (
-        f'RFID WRITE,0,H,0,{len(printer_epc) // 2},EPC,"{printer_epc}"\n'
+        f'RFID WRITE,0,H,0,12,EPC,"{printer_epc}"\n'
         if encode_rfid
         else ""
     )
