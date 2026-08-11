@@ -546,7 +546,7 @@ def test_tspl_sanitizes_database_text_and_writes_expected_epc():
     assert tspl.startswith("SIZE 103.0 mm,36.0 mm\n")
     assert "GAP 0.18 inch,0 inch\n" in tspl
     assert "DIRECTION 1\n" in tspl
-    assert f'RFID WRITE,0,H,0,12,EPC,"{epc}"' in tspl
+    assert f'RFID WRITE,0,H,0,12,EPC,"{epc}{"0" * 12}"' in tspl
     assert tspl.count("PRINT 1,1") == 1
     assert "PRINT 99,99\n" not in tspl
     # front flap: item name upright (rotation 0), on its own line

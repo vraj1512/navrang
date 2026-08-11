@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
+from pymongo.errors import DuplicateKeyError
 
 
 os.environ.setdefault(
@@ -32,7 +33,12 @@ def _matches(document, query):
             if not any(_matches(document, option) for option in expected):
                 return False
             continue
-        actual = document.get(key)
+        actual = document
+        for part in key.split("."):
+            if not isinstance(actual, dict) or part not in actual:
+                actual = None
+                break
+            actual = actual[part]
         if isinstance(expected, dict):
             if "$in" in expected and actual not in expected["$in"]:
                 return False
@@ -104,6 +110,15 @@ class Collection:
         self.state.sessions.append(session)
         if self.name == "invoices" and self.state.fail_new_invoice_insert:
             raise RuntimeError("injected new invoice insert failure")
+        if self.name == "invoices" and document.get("status") == "Finalized":
+            duplicate = next((
+                invoice
+                for invoice in self.documents
+                if invoice.get("status") == "Finalized"
+                and invoice.get("invoice_number") == document.get("invoice_number")
+            ), None)
+            if duplicate:
+                raise DuplicateKeyError("duplicate finalized invoice number")
         self.documents.append(copy.deepcopy(document))
         return SimpleNamespace(inserted_id=document.get("id"))
 
@@ -159,6 +174,7 @@ class State:
             "created_at": "2026-01-01T00:00:00+05:30",
         }]
         self.invoice_revisions = []
+        self.audit_logs = []
         self.customers = []
         self.cashfree_payment_requests = []
         self.counters = {"invoice_number_NJ": 82}
@@ -172,6 +188,7 @@ class State:
             self.stock_items,
             self.advances,
             self.invoice_revisions,
+            self.audit_logs,
             self.customers,
             self.cashfree_payment_requests,
             self.counters,
@@ -183,6 +200,7 @@ class State:
             self.stock_items,
             self.advances,
             self.invoice_revisions,
+            self.audit_logs,
             self.customers,
             self.cashfree_payment_requests,
             self.counters,
@@ -195,6 +213,7 @@ class Database:
         self.stock_items = Collection(state, "stock_items")
         self.advances = Collection(state, "advances")
         self.invoice_revisions = Collection(state, "invoice_revisions")
+        self.audit_logs = Collection(state, "audit_logs")
         self.customers = Collection(state, "customers")
         self.cashfree_payment_requests = Collection(state, "cashfree_payment_requests")
         self.counters = Counters(state)
@@ -490,6 +509,40 @@ def test_three_item_split_keeps_first_item_and_moves_last_two_to_next_number(mon
     assert state.invoice_revisions[0]["related_invoice_id"] == created["id"]
     assert "quotation_number" not in created
     assert "queue_order" not in created
+
+
+def test_split_skips_finalized_number_when_counter_is_stale(monkeypatch):
+    state = _install(monkeypatch)
+    state.counters["invoice_number_NJ"] = 100
+    occupied = copy.deepcopy(state.invoices[0])
+    occupied.update({
+        "id": "invoice-101",
+        "invoice_number": "NJ/1/INV/0101",
+        "customer_name": "Existing Customer",
+    })
+    state.invoices.append(occupied)
+
+    source, created, replayed = _run_split(state)
+
+    assert replayed is False
+    assert source["invoice_number"] == "NJ/1/INV/0082"
+    assert created["invoice_number"] == "NJ/1/INV/0102"
+    assert state.counters["invoice_number_NJ"] == 102
+
+
+def test_split_skips_number_consumed_by_finalized_to_estimate(monkeypatch):
+    state = _install(monkeypatch)
+    state.counters["invoice_number_NJ"] = 100
+    state.audit_logs.append({
+        "action": "finalized_to_estimate",
+        "details": {"old_invoice_number": "NJ/1/INV/0101"},
+    })
+
+    _source, created, replayed = _run_split(state)
+
+    assert replayed is False
+    assert created["invoice_number"] == "NJ/1/INV/0102"
+    assert state.counters["invoice_number_NJ"] == 102
 
 
 def test_split_retry_is_idempotent_and_does_not_consume_another_number(monkeypatch):
