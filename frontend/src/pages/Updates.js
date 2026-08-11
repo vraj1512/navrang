@@ -6,6 +6,14 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 11, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-11',
+    updates: [
+      { type: 'feat', title: 'Admins Can Safely Correct Finalized Invoices in POS', desc: 'Edit Invoice now opens the existing bill in the normal three-step POS. On the final step, the same invoice number is updated together with its customer, items, making and other charges, tax, discount, payments, advance, old-gold exchange, stock links and balance. The server saves a before-copy and applies everything in one database transaction, so a failed correction changes nothing.', commit: 'pending' },
+      { type: 'feat', title: 'Finalized Invoices Can Be Split Without Losing Their History', desc: 'Admins can select which items move into a second invoice, then divide the original discount, advance and payment rows. The original bill keeps its invoice number, the moved items receive the next number, stock links and money are moved together, and retrying after a slow connection cannot create the split twice.', commit: 'pending' },
+    ],
+  },
   // ── Aug 8, 2026 ──────────────────────────────────────────────────────────────
   {
     date: '2026-08-08',

@@ -4,12 +4,17 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, CreditCard, Camera, Check, X, PlayCircle, Wallet, Receipt as ReceiptIcon, Download, Percent, RotateCcw, Images, ArrowLeftRight, QrCode } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
 import CashfreeCollectionSheet from './CashfreeCollectionSheet';
-import { makingBillableWeight } from '../../utils/makingWeight';
+import InvoiceSplitModal from './InvoiceSplitModal';
+import {
+  canAdminEditFinalizedInvoice,
+  finalizedInvoiceEditPath,
+  getInvoiceSplitBlockReason,
+} from '../../utils/invoiceCorrectionCalculations';
 
 const STATUS = {
   Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
@@ -25,7 +30,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const patchLocal = (patch) => onUpdateInvoice?.(invoice.id, patch);
   const navigate = useNavigate();
   const { user, hasModuleAccess } = useAuth();
-  const canEditFinalized = hasModuleAccess('billing.edit_finalized');
+  const canEditFinalized = canAdminEditFinalizedInvoice(user, hasModuleAccess('billing.edit_finalized'));
   const canDeleteFinalized = hasModuleAccess('billing.delete_finalized');
   const canManageEstimates = hasModuleAccess('billing.manage_estimates');
   const canFinalize = hasModuleAccess('billing.finalize');
@@ -33,84 +38,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
-  const [editPay, setEditPay] = useState(false);
-  const [draftPays, setDraftPays] = useState([]);
-  const [editItems, setEditItems] = useState(false);
-  const [draftItems, setDraftItems] = useState([]);
-  const [editAdvance, setEditAdvance] = useState(false);
-  const [advDraft, setAdvDraft] = useState({ amount: '', method: 'Cash', reference: '' });
   const [showEinvoice, setShowEinvoice] = useState(false);
   const [irnDraft, setIrnDraft] = useState({ irn: '', ack_no: '', ack_date: '', signed_qr: '' });
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
-  const [editDiscount, setEditDiscount] = useState(false);
-  const [discountDraft, setDiscountDraft] = useState({ extra: '' });
   const fileInputRefs = useRef({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerItemIdx, setPickerItemIdx] = useState(null);
   const [showCashfree, setShowCashfree] = useState(false);
-  const PAY_MODES = ['Cash', 'UPI', 'Card', 'Net Banking', 'Wallet', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
-  const PURITIES = ['24K', '23K', '22K', '20K', '18K', '16K', '14K', '9K', 'Silver 92.5%', 'Silver 99.9%', 'Platinum'];
-
-  const calcItemTotal = (item) => {
-    const gross = parseFloat(item.gross_weight) || 0;
-    const less = parseFloat(item.less_weight) || 0;
-    const net = Math.max(0, gross - less);
-    const rate = parseFloat(item.metal_rate) || 0;
-    const goldValue = net * rate;
-    const mcVal = parseFloat(item.making_charge_rate) || 0;
-    let making = 0;
-    if (item.making_charge_type === '/g') making = makingBillableWeight(net) * mcVal;
-    else if (item.making_charge_type === '%') making = goldValue * mcVal / 100;
-    else making = mcVal;
-    const addons = parseFloat(item.addons_total) || 0;
-    return { ...item, net_weight: parseFloat(net.toFixed(3)), gold_value: goldValue, making_charge_amount: making, total_price: goldValue + making + addons };
-  };
-
-  const openEditItems = () => {
-    const items = (detail?.items || []).map(it => ({
-      ...it,
-      gross_weight: it.gross_weight || '',
-      less_weight: it.less_weight || it.stone_weight || '',
-      metal_rate: it.metal_rate || '',
-      making_charge_type: it.making_charge_type || 'Fixed',
-      making_charge_rate: it.making_charge_rate ?? '',
-      addons_total: it.addons_total || 0,
-    }));
-    setDraftItems(items);
-    setEditItems(true);
-  };
-
-  const saveItems = async () => {
-    if (busy) return;
-    const computed = draftItems.map(calcItemTotal);
-    const newSubtotal = computed.reduce((sum, it) => sum + (it.total_price || 0), 0);
-    const disc = detail?.discount_amount || invoice.discount_amount || 0;
-    const adv = detail?.advance_amount || invoice.advance_amount || 0;
-    const taxDetails = detail?.tax_details || {};
-    const cgst = parseFloat(taxDetails.cgst_amount) || 0;
-    const sgst = parseFloat(taxDetails.sgst_amount) || 0;
-    const igst = parseFloat(taxDetails.igst_amount) || 0;
-    const newGrandTotal = Math.max(0, newSubtotal - disc + cgst + sgst + igst);
-    const newBalanceDue = Math.max(0, newGrandTotal - adv);
-    setBusy(true);
-    try {
-      await put(`/invoices/${invoice.id}`, {
-        items: computed,
-        subtotal: newSubtotal,
-        grand_total: newGrandTotal,
-        balance_due: newBalanceDue,
-      });
-      toast.success('Invoice updated');
-      setEditItems(false);
-      setDetail(null);
-      onRefresh?.();
-    } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to save'); }
-    finally { setBusy(false); }
-  };
-
-  const updateDraftItem = (idx, field, value) => {
-    setDraftItems(prev => prev.map((it, i) => i === idx ? { ...it, [field]: value } : it));
-  };
+  const [showSplit, setShowSplit] = useState(false);
 
   useEffect(() => {
     if (open && !detail) {
@@ -119,6 +54,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   }, [open, invoice.id, detail]);
   const s = STATUS[invoice.status] || STATUS.Draft;
   const SI = s.icon;
+  const splitBlockReason = getInvoiceSplitBlockReason(invoice);
 
   const finalize = async () => {
     if (!window.confirm('Finalize? Assigns permanent invoice number.')) return;
@@ -166,28 +102,6 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
     finally { setBusy(false); }
   };
-  const openEditPay = () => {
-    const pays = (detail?.payments || []).map(p => ({
-      ...p,
-      method: p.method || p.mode || 'Cash',
-      reference_number: p.reference_number || p.reference || '',
-      amount: p.amount || 0,
-    }));
-    setDraftPays(pays.length ? pays : [{ method: 'Cash', reference_number: '', amount: invoice.grand_total || 0 }]);
-    setEditPay(true);
-  };
-  const savePays = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await put(`/invoices/${invoice.id}`, { payments: draftPays });
-      toast.success('Payments updated');
-      setEditPay(false);
-      setDetail(null);
-      onRefresh?.();
-    } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to update payments'); }
-    finally { setBusy(false); }
-  };
   const uploadItemImage = async (idx, file) => {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
@@ -231,6 +145,25 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       : 'Draft';
     const t = `Invoice: ${customerInvoiceRef}\nCustomer: ${invoice.customer_name}\nAmount: ₹${fmt(invoice.grand_total)}\n\nNavrang Jewellers\nOpp. COCO Bank, Choksi Bazar, Junagadh\n+91-9429420243`;
     navigator.share ? navigator.share({ title: `Invoice ${invoice.invoice_number}`, text: t }) : window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank');
+  };
+
+  const openSplit = async () => {
+    try {
+      let full = detail;
+      if (!full) {
+        const response = await get(`/invoices/${invoice.id}`);
+        full = response.data || response;
+        setDetail(full);
+      }
+      const blockReason = getInvoiceSplitBlockReason(full);
+      if (blockReason) {
+        toast.error(blockReason);
+        return;
+      }
+      setShowSplit(true);
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Could not load the full invoice');
+    }
   };
 
   return (
@@ -280,7 +213,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`,'_blank');}}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
-              {canEditFinalized && <Btn icon={CreditCard} label="Edit Pay" onClick={openEditPay} color="blue"/>}
+              {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
+              {canEditFinalized && !splitBlockReason && (invoice.items_count || detail?.items?.length || 0) > 1 && <Btn icon={Scissors} label="Split" onClick={openSplit} color="amber"/>}
               {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Cashfree'} onClick={() => setShowCashfree(true)} color="amber"/>}
               {invoice.customer_gstin && user?.role === 'admin' && (
                 <Btn icon={ReceiptIcon}
@@ -296,32 +230,6 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     });
                   }} />
               )}
-              {canEditFinalized && (
-                <Btn icon={Wallet} label="Edit Advance" color="amber" onClick={() => {
-                  setEditAdvance(true);
-                  setAdvDraft({
-                    amount: String(detail?.advance_amount || invoice.advance_amount || 0),
-                    method: detail?.advance_payment_method || invoice.advance_payment_method || 'Cash',
-                    reference: detail?.advance_reference || invoice.advance_reference || '',
-                  });
-                }}/>
-              )}
-              {canEditFinalized && (invoice.balance_due || 0) > 0.5 && (
-                <Btn icon={Percent} label="Discount" color="red" onClick={() => {
-                  setEditDiscount(true);
-                  setDiscountDraft({ extra: '' });
-                }}/>
-              )}
-              {canEditFinalized && <Btn icon={Pencil} label="Edit Items" onClick={openEditItems} color="blue"/>}
-              {canEditFinalized && <Btn icon={Pencil} label="Date" onClick={() => {
-                const newDate = prompt('Enter new date (YYYY-MM-DD):', (invoice.created_at || '').slice(0, 10));
-                if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
-                  const newIso = newDate + 'T00:00:00+05:30';
-                  put(`/invoices/${invoice.id}`, { created_at: newIso })
-                    .then(() => { toast.success('Date updated'); patchLocal({ created_at: newIso }); })
-                    .catch(() => toast.error('Failed to update'));
-                }
-              }} />}
               {user?.role === 'admin' && (
                 <Btn icon={Pencil} label="Edit #" onClick={() => {
                   const n = prompt('New invoice number:', invoice.invoice_number || '');
@@ -445,235 +353,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             {invoice.discount_amount>0 && <span className="text-red-500">Disc: -₹{fmt(invoice.discount_amount)}</span>}
             {invoice.advance_amount>0 && <span className="text-amber-600">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
-          {editDiscount && (() => {
-            const balanceDue = parseFloat(invoice.balance_due) || 0;
-            const currentDiscount = parseFloat(invoice.discount_amount) || 0;
-            const grandTotal = parseFloat(invoice.grand_total) || 0;
-            const extra = parseFloat(discountDraft.extra) || 0;
-            const newDiscount = currentDiscount + extra;
-            const newGrandTotal = Math.max(0, grandTotal - extra);
-            const newBalance = Math.max(0, balanceDue - extra);
-            const saveDiscount = async (extraAmt) => {
-              const e = parseFloat(extraAmt) || 0;
-              if (e <= 0) { toast.error('Enter discount amount > 0'); return; }
-              if (e > balanceDue + 0.5) {
-                if (!window.confirm(`Discount ₹${e} is more than balance due ₹${balanceDue.toFixed(2)}. The customer will overpay. Continue?`)) return;
-              }
-              try {
-                await put(`/invoices/${invoice.id}`, {
-                  discount_amount: currentDiscount + e,
-                  grand_total: Math.max(0, grandTotal - e),
-                });
-                toast.success(`Added ₹${e} discount — invoice ${(balanceDue - e <= 0.5) ? 'fully paid ✓' : 'updated'}`);
-                setEditDiscount(false);
-                setDetail(null);
-                onRefresh?.();
-              } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save'); }
-            };
-            return (
-              <div className="mt-2 pt-2 border-t border-red-200 bg-red-50/40 -mx-3.5 px-3.5 py-2.5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider">Add Discount — write off remaining balance</span>
-                  <button onClick={() => setEditDiscount(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-[10px] mb-2">
-                  <div className="bg-white rounded p-1.5 border border-slate-200"><div className="text-slate-400 uppercase text-[9px]">Current Discount</div><div className="font-bold text-slate-700">₹{fmt(currentDiscount)}</div></div>
-                  <div className="bg-white rounded p-1.5 border border-slate-200"><div className="text-slate-400 uppercase text-[9px]">Grand Total</div><div className="font-bold text-slate-700">₹{fmt(grandTotal)}</div></div>
-                  <div className="bg-amber-50 rounded p-1.5 border border-amber-200"><div className="text-amber-600 uppercase text-[9px]">Balance Due</div><div className="font-bold text-amber-700">₹{fmt(balanceDue)}</div></div>
-                </div>
-                <button
-                  onClick={() => saveDiscount(balanceDue)}
-                  className="w-full mb-2 flex items-center justify-center gap-1.5 bg-emerald-600 text-white text-[11px] font-bold px-3 py-2 rounded-lg hover:bg-emerald-700"
-                >
-                  <Check size={12}/> Write off entire balance (₹{fmt(balanceDue)}) — mark as fully paid
-                </button>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-slate-500">Or custom:</span>
-                  <input type="number" value={discountDraft.extra} onChange={e => setDiscountDraft({ extra: e.target.value })}
-                    placeholder="₹ amount" autoFocus
-                    className="flex-1 border border-red-300 rounded-lg px-2 py-1.5 text-[11px] font-semibold focus:outline-none focus:border-red-500 bg-white" />
-                  <button onClick={() => saveDiscount(discountDraft.extra)} disabled={!discountDraft.extra || parseFloat(discountDraft.extra) <= 0}
-                    className="flex items-center gap-1 bg-red-600 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"><Check size={11}/> Apply</button>
-                </div>
-                {extra > 0 && (
-                  <div className="mt-2 text-[9px] text-slate-600 bg-white border border-slate-200 rounded-lg p-2">
-                    After save: Discount ₹{fmt(currentDiscount)} → <strong className="text-red-600">₹{fmt(newDiscount)}</strong> ·
-                    Grand total ₹{fmt(grandTotal)} → <strong>₹{fmt(newGrandTotal)}</strong> ·
-                    Due <strong className={newBalance < 0.5 ? 'text-emerald-600' : 'text-amber-600'}>₹{fmt(newBalance)}</strong>
-                    {newBalance < 0.5 && ' ✓ Fully paid'}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-          {editAdvance && (
-            <div className="mt-2 pt-2 border-t border-amber-200 bg-amber-50/40 -mx-3.5 px-3.5 py-2.5">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Edit Advance — fixes broken historical advance</span>
-                <div className="flex gap-1">
-                  <button onClick={async () => {
-                    const amount = parseFloat(advDraft.amount) || 0;
-                    if (amount < 0) { toast.error('Amount cannot be negative'); return; }
-                    try {
-                      await put(`/invoices/${invoice.id}`, {
-                        advance_amount: amount,
-                        advance_payment_method: amount > 0 ? advDraft.method : null,
-                        advance_reference: amount > 0 && advDraft.reference.trim() ? advDraft.reference.trim() : null,
-                      });
-                      toast.success('Advance updated · balance recalculated');
-                      setEditAdvance(false);
-                      setDetail(null); // force refetch
-                      onRefresh?.();
-                    } catch (e) { toast.error(e?.sanitizedMessage || 'Failed to save'); }
-                  }} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-amber-600 text-white rounded-lg"><Check size={10}/> Save</button>
-                  <button onClick={() => setEditAdvance(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <div>
-                  <label className="text-[9px] text-slate-500 uppercase">Advance Amount ₹</label>
-                  <input type="number" value={advDraft.amount} onChange={e => setAdvDraft(p => ({ ...p, amount: e.target.value }))}
-                    className="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-[11px] font-semibold focus:outline-none focus:border-amber-500 bg-white" />
-                </div>
-                <div>
-                  <label className="text-[9px] text-slate-500 uppercase">Mode</label>
-                  <select value={advDraft.method} onChange={e => setAdvDraft(p => ({ ...p, method: e.target.value }))}
-                    className="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-[11px] bg-white focus:outline-none focus:border-amber-500">
-                    {['Cash','UPI','Card','Bank Transfer','Cheque'].map(m => <option key={m}>{m}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[9px] text-slate-500 uppercase">Ref / UTR</label>
-                  <input value={advDraft.reference} onChange={e => setAdvDraft(p => ({ ...p, reference: e.target.value }))}
-                    placeholder={advDraft.method === 'Cash' ? 'Receipt' : 'UTR'}
-                    className="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-amber-500 bg-white" />
-                </div>
-              </div>
-              <p className="text-[9px] text-amber-700 mt-1.5">
-                Saving will recalculate balance_due. Current: Total ₹{fmt(invoice.grand_total)} − Paid ₹{fmt((detail?.payments || invoice.payments || []).reduce((s, p) => s + (p.amount || 0), 0))} − Advance ₹{fmt(parseFloat(advDraft.amount) || 0)} = Due ₹{fmt(Math.max(0, (invoice.grand_total || 0) - (detail?.payments || invoice.payments || []).reduce((s, p) => s + (p.amount || 0), 0) - (parseFloat(advDraft.amount) || 0)))}
-              </p>
-            </div>
-          )}
-          {editPay && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Edit Payments</span>
-                <div className="flex gap-1">
-                  <button onClick={savePays} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-emerald-600 text-white rounded-lg"><Check size={10}/> Save</button>
-                  <button onClick={() => setEditPay(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
-                </div>
-              </div>
-              {draftPays.map((p, i) => (
-                <div key={i} className="mb-2 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                  <div className="flex gap-1.5 items-center mb-1">
-                    <select value={p.method} disabled={p.source === 'cashfree' && p.verified} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, method: e.target.value } : x))}
-                      className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] bg-white focus:outline-none min-w-[90px] disabled:bg-[#F7F4EF]">
-                      {PAY_MODES.map(m => <option key={m}>{m}</option>)}
-                    </select>
-                    <input value={p.reference_number} disabled={p.source === 'cashfree' && p.verified} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, reference_number: e.target.value } : x))}
-                      placeholder="Ref / UTR / TxnID" className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] focus:outline-none disabled:bg-[#F7F4EF]" />
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[9px] text-slate-400">Amount ₹</span>
-                    <input type="number" value={p.amount} disabled={p.source === 'cashfree' && p.verified} onChange={e => setDraftPays(prev => prev.map((x, j) => j === i ? { ...x, amount: parseFloat(e.target.value) || 0 } : x))}
-                      className="w-28 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-semibold focus:outline-none focus:border-blue-400 disabled:bg-[#F7F4EF]" />
-                    {p.source === 'cashfree' && p.verified && <span className="ml-auto rounded bg-[#E9D9B4] px-1.5 py-1 text-[8px] font-bold text-[#5C0E1B]">CASHFREE VERIFIED</span>}
-                    {draftPays.length > 1 && !(p.source === 'cashfree' && p.verified) && (
-                      <button onClick={() => setDraftPays(prev => prev.filter((_, j) => j !== i))}
-                        className="ml-auto text-[9px] text-red-500 hover:text-red-700"><X size={10}/></button>
-                    )}
-                  </div>
-                </div>
-              ))}
-              <button onClick={() => setDraftPays(prev => [...prev, { method: 'Cash', reference_number: '', amount: 0 }])}
-                className="text-[10px] text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 mt-1">
-                <Plus size={10}/> Add payment row
-              </button>
-              {(() => {
-                const paidTotal = draftPays.reduce((s, p) => s + (p.amount || 0), 0);
-                const invoiceTotal = detail?.grand_total || invoice.grand_total || 0;
-                const advanceUsed = detail?.advance_amount || invoice.advance_amount || 0;
-                const diff = invoiceTotal - paidTotal - advanceUsed;
-                return (
-                  <div className={`mt-1.5 text-[9px] font-semibold ${Math.abs(diff) < 1 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    Paid: ₹{fmt(paidTotal)}{advanceUsed > 0 && ` + Advance: ₹${fmt(advanceUsed)}`} / Total: ₹{fmt(invoiceTotal)}
-                    {Math.abs(diff) >= 1 && <span className="ml-1">({diff > 0 ? `₹${fmt(diff)} still due` : `₹${fmt(-diff)} overpaid`})</span>}
-                    {Math.abs(diff) < 1 && <span className="ml-1">✓ Fully paid</span>}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-          {editItems && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Edit Items</span>
-                <div className="flex gap-1">
-                  <button onClick={saveItems} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-emerald-600 text-white rounded-lg"><Check size={10}/> Save</button>
-                  <button onClick={() => setEditItems(false)} className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 bg-slate-100 text-slate-600 rounded-lg"><X size={10}/> Cancel</button>
-                </div>
-              </div>
-              {draftItems.map((item, idx) => {
-                const net = Math.max(0, (parseFloat(item.gross_weight) || 0) - (parseFloat(item.less_weight) || 0));
-                const goldVal = net * (parseFloat(item.metal_rate) || 0);
-                return (
-                  <div key={idx} className="mb-3 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                    <div className="text-[10px] font-semibold text-slate-600 mb-1.5 truncate">{idx + 1}. {item.description}</div>
-                    <input value={item.description} onChange={e => updateDraftItem(idx, 'description', e.target.value)}
-                      placeholder="Item name" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] mb-1.5 focus:outline-none focus:border-blue-400" />
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">Purity</div>
-                        <select value={item.purity} onChange={e => updateDraftItem(idx, 'purity', e.target.value)}
-                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] bg-white focus:outline-none focus:border-blue-400">
-                          {PURITIES.map(p => <option key={p}>{p}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">Rate/gram (₹)</div>
-                        <input type="number" value={item.metal_rate} onChange={e => updateDraftItem(idx, 'metal_rate', e.target.value)}
-                          placeholder="e.g. 5900" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
-                      </div>
-                      <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">Gross Wt (g)</div>
-                        <input type="number" step="0.001" value={item.gross_weight} onChange={e => updateDraftItem(idx, 'gross_weight', e.target.value)}
-                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
-                      </div>
-                      <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">Stone Wt (g)</div>
-                        <input type="number" step="0.001" value={item.less_weight} onChange={e => updateDraftItem(idx, 'less_weight', e.target.value)}
-                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
-                      </div>
-                      <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">Making Type</div>
-                        <select value={item.making_charge_type || 'Fixed'} onChange={e => updateDraftItem(idx, 'making_charge_type', e.target.value)}
-                          className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] bg-white focus:outline-none focus:border-blue-400">
-                          <option value="Fixed">Fixed (₹)</option>
-                          <option value="/g">Per Gram (₹/g)</option>
-                          <option value="%">% of Gold Value</option>
-                        </select>
-                      </div>
-                      <div>
-                        <div className="text-[9px] text-slate-400 mb-0.5">
-                          Making Value
-                          {item.making_charge_type === '/g' && ' (₹/g)'}
-                          {item.making_charge_type === '%' && ' (%)'}
-                          {(!item.making_charge_type || item.making_charge_type === 'Fixed') && ' (₹)'}
-                        </div>
-                        <input type="number" value={item.making_charge_rate} onChange={e => updateDraftItem(idx, 'making_charge_rate', e.target.value)}
-                          placeholder="0" className="w-full border border-slate-200 rounded px-2 py-1 text-[10px] focus:outline-none focus:border-blue-400" />
-                      </div>
-                      <div className="flex items-end pb-1">
-                        <span className="text-[10px] text-slate-500">Net: <strong>{net.toFixed(3)}g</strong> · Gold: <strong>₹{fmt(goldVal)}</strong></span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-              <p className="text-[9px] text-amber-600 mt-1">⚠ Invoice total will be recalculated. Discount & advance deducted automatically.</p>
-            </div>
-          )}
-          {!editItems && detail?.items?.length > 0 && (
+          {detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
               {detail.items.map((item, idx) => {
                 const canEditHuid = user?.role === 'admin' && invoice.status === 'Finalized';
@@ -883,6 +563,17 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           onClose={() => setShowCashfree(false)}
           onUpdated={() => { setDetail(null); onRefresh?.(); }}
           admin={user?.role === 'admin'}
+        />
+      )}
+      {showSplit && detail && (
+        <InvoiceSplitModal
+          invoice={detail}
+          onClose={() => setShowSplit(false)}
+          onSplit={() => {
+            setShowSplit(false);
+            setDetail(null);
+            onRefresh?.();
+          }}
         />
       )}
     </div>

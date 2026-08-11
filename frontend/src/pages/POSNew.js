@@ -20,6 +20,13 @@ import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionShe
 import { convertToApiUrl } from '../utils/imageUtils';
 import { appendPosItemImage, normalizePosItemImages, removePosItemImage, stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
+import {
+  finalizedInvoiceCorrectionPath,
+  inferCorrectionDiscount,
+  inferInvoiceTaxMode,
+  netInvoicePayment,
+  resolveCorrectionCreatedAt,
+} from '../utils/invoiceCorrectionCalculations';
 
 /*
  * POSNew — modern-luxe POS (Navrang Jewellers). Visual redesign only.
@@ -62,6 +69,7 @@ const EMPTY_ITEM = {
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null, item_images: [],
+  other_charges: 0,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
   ghat_type: null, ghat_value: '', ghat_amount: 0,
 };
@@ -85,7 +93,7 @@ const GSTIN_STATE_MAP = {
 };
 const SELLER_STATE_CODE = '24';
 const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Puducherry', 'Chandigarh'];
-const PAY_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
+const PAY_METHODS = ['Cash', 'UPI', 'Card', 'Net Banking', 'Wallet', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
 const ADV_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
 const CASHFREE_UI_ENABLED = process.env.REACT_APP_CASHFREE_ENABLED === 'true';
 
@@ -101,7 +109,8 @@ function calcItem(item, taxMode = 'cgst_sgst') {
   else if (item.making_charge_type === '/g') makingAmt = mr * makingBillableWeight(nw);
   else if (item.making_charge_type === '%') makingAmt = (mr / 100) * metalValue;
   const addonsTotal = (item.addons || []).reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
-  const sub = metalValue + ghatAmt + makingAmt + addonsTotal;
+  const otherCharges = Math.max(0, parseFloat(item.other_charges) || 0);
+  const sub = metalValue + ghatAmt + makingAmt + addonsTotal + otherCharges;
   let cgst = 0, sgst = 0, igst = 0;
   if (taxMode === 'igst') {
     igst = sub * 0.03;
@@ -109,7 +118,7 @@ function calcItem(item, taxMode = 'cgst_sgst') {
     cgst = sub * 0.015;
     sgst = sub * 0.015;
   }
-  return { ...item, metal_value: metalValue, ghat_amount: ghatAmt, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value: sub + cgst + sgst + igst };
+  return { ...item, metal_value: metalValue, ghat_amount: ghatAmt, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, other_charges: otherCharges, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value_before_tax: sub, total_value: sub + cgst + sgst + igst };
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 const initial = (s) => (s || '?').trim().charAt(0).toUpperCase();
@@ -455,7 +464,13 @@ const STYLES = `
 export default function POSNew() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const correctionRequested = searchParams.get('mode') === 'correction';
+  const [invoiceLoadState, setInvoiceLoadState] = useState(correctionRequested ? 'loading' : 'ready');
   const [resumeId, setResumeId] = useState(null);
+  const [correctionInvoice, setCorrectionInvoice] = useState(null);
+  const [correctionTaxMode, setCorrectionTaxMode] = useState('cgst_sgst');
+  const [invoiceDate, setInvoiceDate] = useState('');
+  const [oldGoldExchange, setOldGoldExchange] = useState(null);
   const [step, setStep] = useState('customer');
   const [customer, setCustomer] = useState({ ...EMPTY_CUSTOMER });
   const [customerType, setCustomerType] = useState('individual');
@@ -504,7 +519,7 @@ export default function POSNew() {
   const searchWrapRef = useRef(null);
   const searchTimer = useRef(null);
 
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const { currentFirmId, isSecondFirmMode } = useSecondFirm();
 
   // Fetch today's gold rate on mount
@@ -538,13 +553,44 @@ export default function POSNew() {
     return () => document.removeEventListener('mousedown', h);
   }, []);
 
-  // Resume an existing Draft/Estimate — load it into the form (verbatim)
+  // Resume a draft/estimate, or load a finalized invoice in explicit correction mode.
   useEffect(() => {
     const rid = searchParams.get('resume');
-    if (!rid) return;
+    if (!rid) { setInvoiceLoadState('ready'); return; }
+    if (authLoading) return;
+    if (correctionRequested && user?.role !== 'admin') {
+      setInvoiceLoadState('failed');
+      toast.error('Only an admin can edit a finalized invoice');
+      navigate('/invoices', { replace: true });
+      return;
+    }
     get(`/invoices/${rid}`).then(r => {
       const inv = r.data || r;
+      const isFinalizedCorrection = correctionRequested && inv.status === 'Finalized';
+      if (inv.status === 'Finalized' && !isFinalizedCorrection) {
+        toast.error('Use Edit Invoice from Invoice History to correct a finalized invoice');
+        navigate('/invoices');
+        return;
+      }
+      if (correctionRequested && !isFinalizedCorrection) {
+        toast.error('Only finalized invoices can be opened in correction mode');
+        navigate('/invoices');
+        return;
+      }
+      const loadedTaxMode = inferInvoiceTaxMode(inv);
       setResumeId(inv.id);
+      setCorrectionInvoice(isFinalizedCorrection ? {
+        id: inv.id,
+        invoice_number: inv.invoice_number,
+        updated_at: inv.updated_at,
+        created_at: inv.created_at,
+      } : null);
+      setCorrectionTaxMode(loadedTaxMode);
+      setInvoiceDate((inv.created_at || '').slice(0, 10));
+      setOldGoldExchange(inv.old_gold_exchange ? { ...inv.old_gold_exchange } : null);
+      setSelectedCustomerId(inv.customer_id || null);
+      const loadedCommunity = inv.customer_community || '';
+      setOtherComm(!!loadedCommunity && !COMMUNITIES.includes(loadedCommunity));
       setCustomer({
         prefix: inv.customer_prefix || '', name: inv.customer_name || '',
         father_name: inv.customer_father_name || '', whatsapp: inv.customer_whatsapp || '',
@@ -553,30 +599,72 @@ export default function POSNew() {
         village: inv.customer_village || '', pincode: inv.customer_pincode || '',
         aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
         gstin: inv.customer_gstin || '', business_name: inv.customer_business_name || '',
+        community: loadedCommunity,
       });
       if (inv.customer_gstin) setCustomerType('firm');
       if (inv.items?.length) {
         setItems(inv.items.map(i => {
           const itemImages = normalizePosItemImages(i);
+          const legacyAddonAmount = Number(i.addons_total || i.stone_charge) || 0;
+          const loadedAddons = (i.addons || []).length
+            ? i.addons
+            : (legacyAddonAmount > 0 ? [{
+                addon_type: 'Other', label: 'Additional charge', quantity: 1,
+                weight: 0, rate: 0, amount: legacyAddonAmount,
+              }] : []);
+          const legacyMakingRate = i.making_charge_type === 'Fixed'
+            && (!Number(i.making_charge_rate) && Number(i.making_charge_amount) > 0)
+            ? i.making_charge_amount
+            : i.making_charge_rate;
           return calcItem({
             ...EMPTY_ITEM, ...i,
+            addons: loadedAddons,
             item_images: itemImages,
             item_image: itemImages[0] || null,
             gross_weight: String(i.gross_weight || ''), less_weight: String(i.less_weight || ''),
             net_weight: String(i.net_weight || ''), metal_rate: String(i.metal_rate || ''),
-            making_charge_rate: String(i.making_charge_rate || ''),
-            ghat_value: i.ghat_value != null ? String(i.ghat_value) : '',
-          }, taxMode);
+            making_charge_type: i.making_charge_type || 'Fixed',
+            making_charge_rate: String(legacyMakingRate ?? i.making_charge_amount ?? ''),
+            ghat_type: i.ghat_type || ((Number(i.ghat_amount) || 0) > 0 ? 'amount' : null),
+            ghat_value: i.ghat_value != null && Number(i.ghat_value) > 0
+              ? String(i.ghat_value)
+              : ((Number(i.ghat_amount) || 0) > 0 ? String(i.ghat_amount) : ''),
+            other_charges: String(i.other_charges || ''),
+          }, loadedTaxMode);
         }));
       }
-      if (inv.discount_amount) setDiscountAmt(String(inv.discount_amount));
-      if (inv.discount_percent) { setDiscountMode('percent'); setDiscountPct(String(inv.discount_percent)); }
-      if (inv.advance_amount) setAdvanceAmount(String(inv.advance_amount));
-      if (inv.notes) setNotes(inv.notes);
+      const loadedDiscount = inferCorrectionDiscount(inv);
+      if (loadedDiscount.mode === 'percent') {
+        setDiscountMode('percent');
+        setDiscountPct(String(loadedDiscount.value));
+        setDiscountAmt('');
+      } else {
+        setDiscountMode('amount');
+        setDiscountAmt(loadedDiscount.value ? String(loadedDiscount.value) : '');
+        setDiscountPct('');
+      }
+      setPayments((inv.payments || []).length ? inv.payments.map(payment => ({
+        ...payment,
+        mode: payment.method || payment.mode || 'Cash',
+        reference: payment.reference_number || payment.reference || '',
+        amount: String(payment.amount || ''),
+      })) : [{ mode: 'Cash', reference: '', amount: '' }]);
+      setAdvanceAmount(inv.advance_amount ? String(inv.advance_amount) : '');
+      setAdvanceMode(inv.advance_payment_method || 'Cash');
+      setAdvanceRef(inv.advance_reference || '');
+      setPaymentDueDate(inv.payment_due_date || '');
+      setNotes(inv.notes || '');
       setStep('items');
-      toast.success(`Resuming ${inv.status} — add more items then save`);
-    }).catch(() => toast.error('Could not load invoice to resume'));
-  }, []); // eslint-disable-line
+      setInvoiceLoadState('ready');
+      toast.success(isFinalizedCorrection
+        ? `Editing finalized invoice ${inv.invoice_number}`
+        : `Resuming ${inv.status} — add more items then save`);
+    }).catch(() => {
+      setInvoiceLoadState('failed');
+      toast.error(correctionRequested ? 'Could not open the finalized invoice for editing' : 'Could not load invoice to resume');
+      if (correctionRequested) navigate('/invoices', { replace: true });
+    });
+  }, [authLoading]); // eslint-disable-line
 
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
@@ -617,7 +705,7 @@ export default function POSNew() {
       if (saved.showForm) setShowForm(true);
     },
     {
-      enabled: step !== 'done',
+      enabled: step !== 'done' && !correctionRequested,
       serialize: (state) => ({
         items: state.items,
         discountMode: state.discountMode,
@@ -638,23 +726,27 @@ export default function POSNew() {
   }, [editing.gross_weight, editing.less_weight]); // eslint-disable-line
 
   // Totals (verbatim)
-  const subtotal = items.reduce((s, i) => s + (i.total_value - i.cgst_amount - i.sgst_amount), 0);
+  const subtotal = items.reduce((s, i) => s + (
+    i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)
+  ), 0);
   const buyerStateCode = (customer.gstin && customer.gstin.length >= 2)
     ? customer.gstin.substring(0, 2)
     : (Object.entries(GSTIN_STATE_MAP).find(([, name]) => name === customer.state)?.[0] || SELLER_STATE_CODE);
-  const taxMode = isSecondFirmMode ? 'none' : (buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst');
+  const derivedTaxMode = isSecondFirmMode ? 'none' : (buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst');
+  const taxMode = correctionInvoice ? correctionTaxMode : derivedTaxMode;
   const cgstT = items.reduce((s, i) => s + (i.cgst_amount || 0), 0);
   const sgstT = items.reduce((s, i) => s + (i.sgst_amount || 0), 0);
   const igstT = items.reduce((s, i) => s + (i.igst_amount || 0), 0);
   const isB2B = !!customer.gstin && GSTIN_REGEX.test(customer.gstin);
   const gross = items.reduce((s, i) => s + i.total_value, 0);
   const discount = discountMode === 'percent' ? ((parseFloat(discountPct) || 0) / 100) * gross : (parseFloat(discountAmt) || 0);
-  const afterDiscount = Math.max(0, gross - discount);
+  const oldGoldExchangeValue = Math.max(0, parseFloat(oldGoldExchange?.exchange_value) || 0);
+  const afterDiscount = Math.max(0, gross - discount - oldGoldExchangeValue);
   const roundOff = Math.round(afterDiscount) - afterDiscount;
   const grandTotal = Math.round(afterDiscount);
   const advance = clampAdvanceAmount(advanceAmount, grandTotal);
   const netPayable = Math.max(0, grandTotal - advance);
-  const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const totalPaid = payments.reduce((sum, payment) => sum + netInvoicePayment(payment), 0);
   const balanceDue = Math.max(0, netPayable - totalPaid);
 
   // Duplicate WhatsApp check (verbatim)
@@ -875,14 +967,21 @@ export default function POSNew() {
   const addPay = () => setPayments(p => [...p, { mode: 'Cash', reference: '', amount: '' }]);
   const rmPay = i => setPayments(p => p.filter((_, j) => j !== i));
   const setPay = (i, f, v) => setPayments(p => p.map((x, j) => j === i ? { ...x, [f]: v } : x));
-  const fillPay = i => { const other = payments.reduce((s, p, j) => j === i ? s : s + (parseFloat(p.amount) || 0), 0); setPay(i, 'amount', Math.max(0, netPayable - other).toString()); };
+  const fillPay = i => {
+    const other = payments.reduce((sum, payment, index) => index === i ? sum : sum + netInvoicePayment(payment), 0);
+    const refunded = Math.max(0, parseFloat(payments[i]?.refunded_amount) || 0);
+    setPay(i, 'amount', (Math.max(0, netPayable - other) + refunded).toString());
+  };
 
   const nn = v => Math.max(0, parseFloat(v) || 0);
   const buildItems = () => items.map(i => ({
-    description: i.description, sub_description: i.sub_description, huid: isSecondFirmMode ? null : i.huid,
+    item_id: i.item_id || null, barcode: i.barcode || null,
+    description: i.description, sub_description: i.sub_description, category: i.category || null,
+    huid: isSecondFirmMode ? null : i.huid, huid_exempt: !!i.huid_exempt,
     qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
     gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
     metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
+    making_charge_code: i.making_charge_code || null,
     making_charge_type: i.making_charge_type, making_charge_rate: nn(i.making_charge_rate),
     making_charge_amount: nn(i.making_charge_amount),
     addons: (i.addons || []).map(a => ({
@@ -890,14 +989,13 @@ export default function POSNew() {
       quantity: Math.max(0, parseInt(a.quantity) || 0),
       weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
     })),
-    addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: 0,
+    addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: nn(i.other_charges),
     ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
     cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
     total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
     is_unstock: i.is_unstock || false,
     item_image: normalizePosItemImages(i)[0] || null,
     item_images: normalizePosItemImages(i),
-    barcode: i.barcode || null,
   }));
 
   const buildPayload = (withStatus) => ({
@@ -913,7 +1011,7 @@ export default function POSNew() {
     customer_community: customer.community || null,
     items: buildItems(),
     subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
-    tax_details: isSecondFirmMode
+    tax_details: isSecondFirmMode || taxMode === 'none'
       ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 0, igst_amount: 0, total_tax: 0 }
       : taxMode === 'igst'
         ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
@@ -933,6 +1031,59 @@ export default function POSNew() {
     ...(withStatus ? { status: 'Draft' } : {}),
   });
 
+  const buildCorrectionPayload = () => ({
+    expected_updated_at: correctionInvoice?.updated_at || null,
+    customer_id: selectedCustomerId || null,
+    customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
+    customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+    customer_father_name: customerType === 'firm'
+      ? (customer.name && customer.name !== customer.business_name ? customer.name : null)
+      : (customer.father_name || null),
+    customer_whatsapp: customer.whatsapp || null,
+    customer_phone: customer.phone || null,
+    customer_address: customer.address || null,
+    customer_city: customer.city || null,
+    customer_state: customer.state || null,
+    customer_village: customer.village || null,
+    customer_pincode: customer.pincode || null,
+    customer_aadhar: customer.aadhar || null,
+    customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+    customer_community: customer.community || null,
+    customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
+    customer_business_name: customer.business_name || null,
+    is_b2b: isB2B,
+    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || customer.state || null,
+    place_of_supply_code: buyerStateCode,
+    items: buildItems(),
+    discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null,
+    discount_amount: discountMode === 'amount' ? discount : 0,
+    tax_mode: taxMode,
+    old_gold_exchange: oldGoldExchange ? {
+      gross_weight: nn(oldGoldExchange.gross_weight),
+      net_weight: nn(oldGoldExchange.net_weight),
+      purity_tested: oldGoldExchange.purity_tested || '',
+      exchange_rate: nn(oldGoldExchange.exchange_rate),
+      exchange_value: nn(oldGoldExchange.exchange_value),
+      hallmark_verified: !!oldGoldExchange.hallmark_verified,
+      notes: oldGoldExchange.notes || null,
+    } : null,
+    payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => {
+      const { mode, reference, ...storedPayment } = p;
+      return {
+        ...storedPayment,
+        method: mode,
+        reference_number: reference || null,
+        amount: parseFloat(p.amount),
+      };
+    }),
+    advance_amount: advance,
+    advance_payment_method: advance > 0 ? advanceMode : null,
+    advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
+    payment_due_date: paymentDueDate || null,
+    notes: notes || null,
+    created_at: resolveCorrectionCreatedAt(correctionInvoice?.created_at, invoiceDate),
+  });
+
   // Checkout (verbatim)
   const checkout = async () => {
     if (submitting) return;
@@ -940,8 +1091,28 @@ export default function POSNew() {
     const stockIssue = findTrackedStockIssue(items);
     if (stockIssue) { toast.error(stockIssue); return; }
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
+    if (oldGoldExchangeValue > 0 && oldGoldExchangeValue > gross - discount + 0.005) {
+      toast.error('Old-gold exchange cannot exceed the invoice value after discount');
+      return;
+    }
+    if (totalPaid + advance > grandTotal + 0.005) {
+      toast.error('Payments plus advance exceed the invoice total');
+      return;
+    }
+    if (correctionInvoice && !window.confirm(
+      `Update finalized invoice ${correctionInvoice.invoice_number}?\n\nThis saves a revision and updates stock, payments, discount, advance, and totals together.`
+    )) return;
     setSubmitting(true);
     try {
+      if (correctionInvoice) {
+        const response = await put(finalizedInvoiceCorrectionPath(correctionInvoice.id), buildCorrectionPayload());
+        const corrected = response.data || response;
+        setCorrectionInvoice(current => ({ ...current, updated_at: corrected.updated_at }));
+        setFinalInvoice(corrected);
+        setStep('done');
+        toast.success(`Invoice ${corrected.invoice_number} updated safely`);
+        return;
+      }
       const payload = buildPayload(true);
       let invoiceId = resumeId;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); }
@@ -964,6 +1135,10 @@ export default function POSNew() {
   // Save as Estimate (verbatim)
   const saveEstimate = async () => {
     if (submitting) return;
+    if (correctionInvoice) {
+      toast.error('A finalized invoice cannot be converted to an estimate from correction mode');
+      return;
+    }
     if (!items.length) { toast.error('No items'); return; }
     const stockIssue = findTrackedStockIssue(items);
     if (stockIssue) { toast.error(stockIssue); return; }
@@ -1001,7 +1176,7 @@ export default function POSNew() {
     if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
   };
-  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
+  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -1011,10 +1186,20 @@ export default function POSNew() {
   const editingImages = normalizePosItemImages(editing);
   const goldChange = goldRates?.change_from_yesterday || 0;
   const goldUp = (goldRates?.trend || (goldChange >= 0 ? 'up' : 'down')) !== 'down';
-  const docLabel = isSecondFirmMode ? 'Estimate' : 'Tax invoice';
+  const docLabel = correctionInvoice
+    ? `Editing ${correctionInvoice.invoice_number}`
+    : (isSecondFirmMode ? 'Estimate' : 'Tax invoice');
   const totalNet = items.reduce((s, i) => s + (parseFloat(i.net_weight) || 0), 0);
   const railBalance = netPayable - totalPaid;
   const railBalRounded = Math.round(railBalance);
+
+  if (correctionRequested && invoiceLoadState !== 'ready') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">
+        {invoiceLoadState === 'loading' ? 'Opening finalized invoice...' : 'Returning to invoices...'}
+      </div>
+    );
+  }
 
   // Memoized item list — skips re-render while typing in the item editor
   const itemsListEl = useMemo(() => (
@@ -1072,7 +1257,7 @@ export default function POSNew() {
           ))}
           <div className="divr" />
           <div className="line"><span className="lk">Subtotal <small>pre-tax</small></span><span className="lv">₹{fmtINR(subtotal)}</span></div>
-          {!isSecondFirmMode && (taxMode === 'igst' ? (
+          {!isSecondFirmMode && taxMode !== 'none' && (taxMode === 'igst' ? (
             <div className="line"><span className="lk">IGST 3% <small>inter-state</small></span><span className="lv">₹{fmtINR(igstT)}</span></div>
           ) : (
             <>
@@ -1081,6 +1266,7 @@ export default function POSNew() {
             </>
           ))}
           {discount > 0 && <div className="line"><span className="lk">Discount</span><span className="lv minus">−₹{fmtINR(discount)}</span></div>}
+          {oldGoldExchangeValue > 0 && <div className="line"><span className="lk">Old-gold exchange</span><span className="lv minus">−₹{fmtINR(oldGoldExchangeValue)}</span></div>}
           {Math.abs(roundOff) >= 0.005 && <div className="line"><span className="lk">Round-off</span><span className="lv">{roundOff >= 0 ? '+' : '−'}₹{Math.abs(roundOff).toFixed(2)}</span></div>}
           <div className="divr" />
           <div className="grand"><span className="gk">Grand total</span><span className="gv"><span className="cur">₹</span>{fmtINR(grandTotal)}</span></div>
@@ -1100,7 +1286,7 @@ export default function POSNew() {
         </>
       )}
     </div>
-  ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
+  ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, oldGoldExchangeValue, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
 
   // ═══ DONE SCREEN ═══
   if (step === 'done') {
@@ -1111,12 +1297,12 @@ export default function POSNew() {
       <div className="posx">
         <style>{STYLES}</style>
         <header className="apphead">
-          <button className="iconbtn press" onClick={reset} aria-label="New bill"><ArrowLeft /></button>
+          <button className="iconbtn press" onClick={correctionInvoice ? () => navigate('/invoices', { replace: true }) : reset} aria-label={correctionInvoice ? 'Back to invoices' : 'New bill'}><ArrowLeft /></button>
           <div className="htitle">
-            <div className="h">Bill complete</div>
+            <div className="h">{correctionInvoice ? 'Invoice updated' : 'Bill complete'}</div>
             <div className="m">
               <span className={`modechip${isSecondFirmMode ? ' ie1' : ''}`}>{currentFirmId || 'NJ'}</span>
-              <span className="doc">{isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated'}</span>
+              <span className="doc">{correctionInvoice ? 'Finalized invoice corrected' : (isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated')}</span>
             </div>
           </div>
         </header>
@@ -1125,7 +1311,7 @@ export default function POSNew() {
             <div className="done">
               <div className="donehero">
                 <div className="donecheck"><CheckCircle /></div>
-                <div className="donek">{isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated'}</div>
+                <div className="donek">{correctionInvoice ? 'Finalized invoice updated' : (isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated')}</div>
                 <div className="donetitle mono">{f.invoice_number || (isSecondFirmMode ? 'Estimate' : 'Invoice')}</div>
                 <div className="doneno">{f.customer_name || customer.name} · {items.length} item{items.length === 1 ? '' : 's'} · {totalNet.toFixed(3)} g net</div>
                 <div className="donetot"><span className="cur">₹</span>{fmtINR(f.grand_total != null ? f.grand_total : grandTotal)}</div>
@@ -1138,7 +1324,9 @@ export default function POSNew() {
                   <button className="btn btn-gold" onClick={openPDF}><Printer />Print</button>
                   <button className="btn btn-outline" onClick={shareWhatsApp}><Share2 />Share</button>
                   {CASHFREE_UI_ENABLED && !isSecondFirmMode && Number(bal) > 0.5 && <button className="btn btn-gold" onClick={() => setShowCashfree(true)}><Wallet />Collect online</button>}
-                  <button className="btn btn-wine full3" onClick={reset}><Plus />New bill</button>
+                  <button className="btn btn-wine full3" onClick={correctionInvoice ? () => navigate('/invoices', { replace: true }) : reset}>
+                    {correctionInvoice ? <><FileText />Back to invoices</> : <><Plus />New bill</>}
+                  </button>
                 </div>
               </div>
               <div className="donesec">
@@ -1231,7 +1419,7 @@ export default function POSNew() {
       <header className="apphead">
         <button className="iconbtn press" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft /></button>
         <div className="htitle">
-          <div className="h">New bill</div>
+          <div className="h">{correctionInvoice ? `Edit ${correctionInvoice.invoice_number}` : 'New bill'}</div>
           <div className="m">
             <span className={`modechip${isSecondFirmMode ? ' ie1' : ''}`}>{currentFirmId || 'NJ'}</span>
             <span className="doc">{docLabel}</span>
@@ -1519,6 +1707,13 @@ export default function POSNew() {
                   </div>
                 </div>
 
+                <div className="field">
+                  <label>Other charges (₹)</label>
+                  <input className="mono" type="number" min="0" value={editing.other_charges || ''}
+                    onChange={e => setEditing(p => ({ ...p, other_charges: e.target.value }))}
+                    placeholder="Packing, repair, delivery, etc." />
+                </div>
+
                 <div className="addonzone">
                   <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-soft)' }}>Additional charges / add-ons</label>
                   <div className="chiprow" style={{ marginTop: 8 }}>
@@ -1605,6 +1800,51 @@ export default function POSNew() {
                 </div>
               </div>
 
+              {correctionInvoice && (
+                <div className="card">
+                  <div className="sec-h"><h3>Invoice details</h3><span className="hint">Existing number stays {correctionInvoice.invoice_number}</span></div>
+                  <div className="grid2">
+                    <div className="field mb0"><label>Invoice date</label><input className="mono" type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} /></div>
+                    <div className="field mb0"><label>Tax treatment</label>
+                      <select value={correctionTaxMode} disabled={isSecondFirmMode} onChange={e => setCorrectionTaxMode(e.target.value)}>
+                        <option value="cgst_sgst">CGST + SGST (3%)</option>
+                        <option value="igst">IGST (3%)</option>
+                        <option value="none">No GST</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {correctionInvoice && (
+                <div className="card">
+                  <div className="sec-h"><h3>Old-gold exchange</h3>
+                    <div className={`checkrow${oldGoldExchange ? ' on' : ''}`} onClick={() => setOldGoldExchange(current => current ? null : {
+                      gross_weight: '', net_weight: '', purity_tested: '22K', exchange_rate: '', exchange_value: '', hallmark_verified: false, notes: '',
+                    })}>
+                      <span className="checkbox"><Check /></span><span className="cl">{oldGoldExchange ? 'Included' : 'None'}</span>
+                    </div>
+                  </div>
+                  {oldGoldExchange && (
+                    <>
+                      <div className="grid3">
+                        <div className="field"><label>Gross wt (g)</label><input className="mono" type="number" step="0.001" value={oldGoldExchange.gross_weight ?? ''} onChange={e => setOldGoldExchange(p => ({ ...p, gross_weight: e.target.value }))} /></div>
+                        <div className="field"><label>Net wt (g)</label><input className="mono" type="number" step="0.001" value={oldGoldExchange.net_weight ?? ''} onChange={e => setOldGoldExchange(p => ({ ...p, net_weight: e.target.value }))} /></div>
+                        <div className="field"><label>Purity tested</label><input value={oldGoldExchange.purity_tested ?? ''} onChange={e => setOldGoldExchange(p => ({ ...p, purity_tested: e.target.value }))} /></div>
+                      </div>
+                      <div className="grid2">
+                        <div className="field"><label>Exchange rate / g</label><input className="mono" type="number" value={oldGoldExchange.exchange_rate ?? ''} onChange={e => setOldGoldExchange(p => ({ ...p, exchange_rate: e.target.value }))} /></div>
+                        <div className="field"><label>Exchange value (₹)</label><input className="mono" type="number" value={oldGoldExchange.exchange_value ?? ''} onChange={e => setOldGoldExchange(p => ({ ...p, exchange_value: e.target.value }))} /></div>
+                      </div>
+                      <div className={`checkrow${oldGoldExchange.hallmark_verified ? ' on' : ''}`} onClick={() => setOldGoldExchange(p => ({ ...p, hallmark_verified: !p.hallmark_verified }))}>
+                        <span className="checkbox"><Check /></span><span className="cl">Hallmark verified</span>
+                      </div>
+                      <div className="field mb0"><label>Exchange notes</label><input value={oldGoldExchange.notes ?? ''} onChange={e => setOldGoldExchange(p => ({ ...p, notes: e.target.value }))} /></div>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="card">
                 <div className="sec-h"><h3>Advance paid earlier</h3></div>
                 {advanceAvailable > 0 && (
@@ -1667,9 +1907,11 @@ export default function POSNew() {
             {step === 'items' && <button className="btn btn-wine wide" onClick={() => goStep('payment')} disabled={!items.length}>Continue to payment</button>}
             {step === 'payment' && (
               <>
-                <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>
+                {!correctionInvoice && <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>}
                 <button className="btn btn-gold" onClick={checkout} disabled={submitting}>
-                  {submitting ? <><span className="spinner" />Working…</> : <><CheckCircle />Generate {isSecondFirmMode ? 'bill' : 'invoice'}</>}
+                  {submitting
+                    ? <><span className="spinner" />Working…</>
+                    : <><CheckCircle />{correctionInvoice ? 'Update finalized invoice' : `Generate ${isSecondFirmMode ? 'bill' : 'invoice'}`}</>}
                 </button>
               </>
             )}
