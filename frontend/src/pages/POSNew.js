@@ -1193,14 +1193,6 @@ export default function POSNew() {
   const railBalance = netPayable - totalPaid;
   const railBalRounded = Math.round(railBalance);
 
-  if (correctionRequested && invoiceLoadState !== 'ready') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">
-        {invoiceLoadState === 'loading' ? 'Opening finalized invoice...' : 'Returning to invoices...'}
-      </div>
-    );
-  }
-
   // Memoized item list — skips re-render while typing in the item editor
   const itemsListEl = useMemo(() => (
     items.length === 0 ? (
@@ -1287,6 +1279,14 @@ export default function POSNew() {
       )}
     </div>
   ), [items, subtotal, isSecondFirmMode, taxMode, igstT, cgstT, sgstT, discount, oldGoldExchangeValue, roundOff, grandTotal, advance, netPayable, totalPaid, railBalRounded, railBalance, step, docLabel]);
+
+  if (correctionRequested && invoiceLoadState !== 'ready') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">
+        {invoiceLoadState === 'loading' ? 'Opening finalized invoice...' : 'Returning to invoices...'}
+      </div>
+    );
+  }
 
   // ═══ DONE SCREEN ═══
   if (step === 'done') {

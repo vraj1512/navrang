@@ -1,16 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Scissors, X } from 'lucide-react';
+import { Check, RefreshCw, Scissors, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { post } from '../../utils/api';
-import { calculateCorrectionInvoice, inferInvoiceTaxMode } from '../../utils/invoiceCorrectionCalculations';
+import {
+  buildSafeSplitAllocationSuggestion,
+  calculateSplitInvoicePreviews,
+} from '../../utils/invoiceCorrectionCalculations';
 
 const number = value => Number.isFinite(Number.parseFloat(value)) ? Number.parseFloat(value) : 0;
 const fmt = value => number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const inputClass = 'h-10 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-amber-500';
-
-function itemGross(item, taxMode, firmId) {
-  return calculateCorrectionInvoice({ items: [item], taxMode, firmId }).gross;
-}
 
 export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
   const [selected, setSelected] = useState(() => new Set());
@@ -21,42 +20,40 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
   const [saving, setSaving] = useState(false);
   const splitKey = useRef(null);
   const firmId = invoice.firm_id || 'NJ';
-  const taxMode = inferInvoiceTaxMode(invoice);
   const items = invoice.items || [];
 
   const selectedIndexes = useMemo(() => [...selected].sort((a, b) => a - b), [selected]);
-  const selectedItems = selectedIndexes.map(index => items[index]);
-  const sourceItems = items.filter((_, index) => !selected.has(index));
-  const selectedWeight = useMemo(() => selectedItems.reduce((sum, item) => sum + itemGross(item, taxMode, firmId), 0), [selectedItems, taxMode, firmId]);
-  const totalWeight = useMemo(() => items.reduce((sum, item) => sum + itemGross(item, taxMode, firmId), 0), [items, taxMode, firmId]);
-  const ratio = totalWeight > 0 ? selectedWeight / totalWeight : 0;
+  const suggestion = useMemo(
+    () => buildSafeSplitAllocationSuggestion({ invoice, selectedIndexes }),
+    [invoice, selectedIndexes],
+  );
 
   useEffect(() => {
-    const discount = number(invoice.discount_amount) * ratio;
-    const advance = number(invoice.advance_amount) * ratio;
-    setNewDiscount(discount.toFixed(2));
-    setNewAdvance(advance.toFixed(2));
-    setPaymentMoves((invoice.payments || []).map(payment => (number(payment.amount) * ratio).toFixed(2)));
-  }, [ratio, invoice.discount_amount, invoice.advance_amount, invoice.payments]);
+    setNewDiscount(suggestion.newDiscount.toFixed(2));
+    setNewAdvance(suggestion.newAdvance.toFixed(2));
+    setPaymentMoves(suggestion.paymentMoves.map(amount => amount.toFixed(2)));
+  }, [suggestion]);
 
-  const sourcePreview = useMemo(() => calculateCorrectionInvoice({
-    items: sourceItems,
-    firmId,
-    taxMode,
-    discountMode: 'fixed',
-    discountValue: Math.max(0, number(invoice.discount_amount) - number(newDiscount)),
-    payments: (invoice.payments || []).map((payment, index) => ({ ...payment, amount: Math.max(0, number(payment.amount) - number(paymentMoves[index])) })),
-    advanceAmount: Math.max(0, number(invoice.advance_amount) - number(newAdvance)),
-  }), [sourceItems, firmId, taxMode, invoice.discount_amount, invoice.payments, invoice.advance_amount, newDiscount, newAdvance, paymentMoves]);
-  const newPreview = useMemo(() => calculateCorrectionInvoice({
-    items: selectedItems,
-    firmId,
-    taxMode,
-    discountMode: 'fixed',
-    discountValue: number(newDiscount),
-    payments: (invoice.payments || []).map((payment, index) => ({ ...payment, amount: number(paymentMoves[index]) })),
-    advanceAmount: number(newAdvance),
-  }), [selectedItems, firmId, taxMode, invoice.payments, newDiscount, newAdvance, paymentMoves]);
+  const splitPreviews = useMemo(() => calculateSplitInvoicePreviews({
+    invoice,
+    selectedIndexes,
+    newDiscount,
+    newAdvance,
+    paymentMoves,
+  }), [invoice, selectedIndexes, newDiscount, newAdvance, paymentMoves]);
+  const {
+    sourceItems,
+    newItems: selectedItems,
+    sourcePreview,
+    newPreview,
+    totalsReconcile,
+  } = splitPreviews;
+
+  const autoBalance = () => {
+    setNewDiscount(suggestion.newDiscount.toFixed(2));
+    setNewAdvance(suggestion.newAdvance.toFixed(2));
+    setPaymentMoves(suggestion.paymentMoves.map(amount => amount.toFixed(2)));
+  };
 
   const toggle = index => setSelected(current => {
     const next = new Set(current);
@@ -72,7 +69,9 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
     if (number(newAdvance) > number(invoice.advance_amount) + 0.01) { toast.error('Moved advance exceeds original advance'); return; }
     const invalidPayment = (invoice.payments || []).findIndex((payment, index) => number(paymentMoves[index]) > number(payment.amount) + 0.01);
     if (invalidPayment >= 0) { toast.error(`Payment ${invalidPayment + 1} allocation is too high`); return; }
-    if (sourcePreview.overpayment > 0.005 || newPreview.overpayment > 0.005) { toast.error('One split invoice would be overpaid. Adjust payment or advance allocation.'); return; }
+    if (!totalsReconcile) { toast.error('This legacy invoice must be opened in Edit Invoice and saved once before splitting'); return; }
+    if (sourcePreview.overpayment > 0.005) { toast.error(`Original invoice would be overpaid by ₹${fmt(sourcePreview.overpayment)}. Use Auto balance or move more money to the new invoice.`); return; }
+    if (newPreview.overpayment > 0.005) { toast.error(`New invoice would be overpaid by ₹${fmt(newPreview.overpayment)}. Use Auto balance or move less money to it.`); return; }
     if (!window.confirm(`Split ${invoice.invoice_number}?\n\nOriginal keeps ${sourceItems.length} item(s).\nNew invoice receives ${selectedItems.length} item(s) and the next ${firmId} invoice number.`)) return;
     if (!splitKey.current) splitKey.current = (typeof crypto !== 'undefined' && crypto.randomUUID)
       ? crypto.randomUUID()
@@ -120,11 +119,14 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
 
           <div className="mt-5 grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
             <section>
-              <p className="mb-2 text-[10px] font-bold uppercase text-slate-500">Move money to new invoice</p>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Move money to new invoice</p>
+                <button type="button" onClick={autoBalance} disabled={!selectedIndexes.length} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[10px] font-bold text-amber-800 disabled:opacity-40"><RefreshCw size={12} /> Auto balance</button>
+              </div>
               <div className="space-y-3">
-                <label><span className="mb-1 block text-[10px] text-slate-500">Discount from original ₹{fmt(invoice.discount_amount)}</span><input type="number" className={inputClass} value={newDiscount} onChange={event => setNewDiscount(event.target.value)} /></label>
-                <label><span className="mb-1 block text-[10px] text-slate-500">Advance from original ₹{fmt(invoice.advance_amount)}</span><input type="number" className={inputClass} value={newAdvance} onChange={event => setNewAdvance(event.target.value)} /></label>
-                {(invoice.payments || []).map((payment, index) => <label key={index}><span className="mb-1 block text-[10px] text-slate-500">{payment.method || payment.mode} payment from ₹{fmt(payment.amount)}{payment.reference_number ? ` · ${payment.reference_number}` : ''}</span><input type="number" className={inputClass} value={paymentMoves[index] || '0'} onChange={event => setPaymentMoves(current => current.map((value, currentIndex) => currentIndex === index ? event.target.value : value))} /></label>)}
+                <label><span className="mb-1 block text-[10px] text-slate-500">Discount from original ₹{fmt(invoice.discount_amount)}</span><input type="number" min="0" step="0.01" className={inputClass} value={newDiscount} onChange={event => setNewDiscount(event.target.value)} /></label>
+                <label><span className="mb-1 block text-[10px] text-slate-500">Advance from original ₹{fmt(invoice.advance_amount)}</span><input type="number" min="0" step="0.01" className={inputClass} value={newAdvance} onChange={event => setNewAdvance(event.target.value)} /></label>
+                {(invoice.payments || []).map((payment, index) => <label key={index}><span className="mb-1 block text-[10px] text-slate-500">{payment.method || payment.mode} payment from ₹{fmt(payment.amount)}{payment.reference_number ? ` · ${payment.reference_number}` : ''}</span><input type="number" min="0" step="0.01" className={inputClass} value={paymentMoves[index] || '0'} onChange={event => setPaymentMoves(current => current.map((value, currentIndex) => currentIndex === index ? event.target.value : value))} /></label>)}
                 <label><span className="mb-1 block text-[10px] text-slate-500">New invoice notes</span><textarea rows={2} className="w-full rounded-md border border-slate-200 p-2.5 text-xs outline-none focus:border-amber-500" value={notes} onChange={event => setNotes(event.target.value)} /></label>
               </div>
             </section>
@@ -132,8 +134,8 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
             <section>
               <p className="mb-2 text-[10px] font-bold uppercase text-slate-500">Preview</p>
               <div className="overflow-hidden rounded-lg border border-slate-200">
-                <div className="border-b border-slate-200 bg-slate-50 px-3 py-2"><div className="text-[10px] font-bold uppercase text-slate-500">Original invoice keeps</div><div className="mt-1 flex justify-between text-xs"><span>{sourceItems.length} item(s)</span><strong>₹{fmt(sourcePreview.grandTotal)}</strong></div><div className="mt-1 flex justify-between text-[10px] text-slate-500"><span>Paid + advance</span><span>₹{fmt(sourcePreview.paid + sourcePreview.advance)}</span></div><div className="flex justify-between text-[10px] text-slate-500"><span>Due</span><span>₹{fmt(sourcePreview.balanceDue)}</span></div></div>
-                <div className="px-3 py-2"><div className="text-[10px] font-bold uppercase text-amber-700">New invoice receives</div><div className="mt-1 flex justify-between text-xs"><span>{selectedItems.length} item(s)</span><strong>₹{fmt(newPreview.grandTotal)}</strong></div><div className="mt-1 flex justify-between text-[10px] text-slate-500"><span>Paid + advance</span><span>₹{fmt(newPreview.paid + newPreview.advance)}</span></div><div className="flex justify-between text-[10px] text-slate-500"><span>Due</span><span>₹{fmt(newPreview.balanceDue)}</span></div></div>
+                <div className="border-b border-slate-200 bg-slate-50 px-3 py-2"><div className="text-[10px] font-bold uppercase text-slate-500">Original invoice keeps</div><div className="mt-1 flex justify-between text-xs"><span>{sourceItems.length} item(s)</span><strong>₹{fmt(sourcePreview.grandTotal)}</strong></div><div className="mt-1 flex justify-between text-[10px] text-slate-500"><span>Paid + advance</span><span>₹{fmt(sourcePreview.paid + sourcePreview.advance)}</span></div><div className={`flex justify-between text-[10px] ${sourcePreview.overpayment > 0.005 ? 'font-bold text-red-600' : 'text-slate-500'}`}><span>{sourcePreview.overpayment > 0.005 ? 'Overpaid' : 'Due'}</span><span>₹{fmt(sourcePreview.overpayment > 0.005 ? sourcePreview.overpayment : sourcePreview.balanceDue)}</span></div></div>
+                <div className="px-3 py-2"><div className="text-[10px] font-bold uppercase text-amber-700">New invoice receives</div><div className="mt-1 flex justify-between text-xs"><span>{selectedItems.length} item(s)</span><strong>₹{fmt(newPreview.grandTotal)}</strong></div><div className="mt-1 flex justify-between text-[10px] text-slate-500"><span>Paid + advance</span><span>₹{fmt(newPreview.paid + newPreview.advance)}</span></div><div className={`flex justify-between text-[10px] ${newPreview.overpayment > 0.005 ? 'font-bold text-red-600' : 'text-slate-500'}`}><span>{newPreview.overpayment > 0.005 ? 'Overpaid' : 'Due'}</span><span>₹{fmt(newPreview.overpayment > 0.005 ? newPreview.overpayment : newPreview.balanceDue)}</span></div></div>
               </div>
               <p className="mt-2 text-[10px] leading-4 text-slate-500">The backend preserves the original combined total, moves tracked stock links, reassigns advance ledger usage, connects both invoices, and writes a revision snapshot in one MongoDB transaction.</p>
             </section>

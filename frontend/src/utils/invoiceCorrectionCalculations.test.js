@@ -1,5 +1,6 @@
 import {
   canAdminEditFinalizedInvoice,
+  buildSafeSplitAllocationSuggestion,
   calculateCorrectionInvoice,
   calculateCorrectionItem,
   finalizedInvoiceCorrectionPath,
@@ -118,5 +119,54 @@ describe('invoice correction calculations', () => {
     expect(canAdminEditFinalizedInvoice({ role: 'admin' }, false)).toBe(false);
     expect(finalizedInvoiceEditPath('invoice 82')).toBe('/pos?resume=invoice%2082&mode=correction');
     expect(finalizedInvoiceCorrectionPath('invoice 82')).toBe('/invoices/invoice%2082/correction');
+  });
+
+  test('split allocation follows rounded invoice capacity instead of overpaying by ratio', () => {
+    const invoice = {
+      firm_id: 'IE1',
+      grand_total: 201,
+      discount_amount: 0,
+      advance_amount: 0,
+      payments: [{ method: 'Cash', amount: 201 }],
+      items: [
+        { description: 'Item 1', gross_weight: 1, less_weight: 0, metal_rate: 100.4, making_charge_type: 'Fixed', making_charge_rate: 0 },
+        { description: 'Item 2', gross_weight: 1, less_weight: 0, metal_rate: 100.4, making_charge_type: 'Fixed', making_charge_rate: 0 },
+      ],
+    };
+
+    const suggestion = buildSafeSplitAllocationSuggestion({ invoice, selectedIndexes: [1] });
+
+    expect(suggestion.preservationAdjustment).toBe(1);
+    expect(suggestion.paymentMoves).toEqual([100]);
+    expect(suggestion.sourcePreview.grandTotal).toBe(101);
+    expect(suggestion.sourcePreview.paid).toBe(101);
+    expect(suggestion.sourcePreview.overpayment).toBe(0);
+    expect(suggestion.newPreview.grandTotal).toBe(100);
+    expect(suggestion.newPreview.paid).toBe(100);
+    expect(suggestion.newPreview.overpayment).toBe(0);
+  });
+
+  test('split allocation safely shares both advance and payment money', () => {
+    const invoice = {
+      firm_id: 'IE1',
+      grand_total: 1000,
+      discount_amount: 0,
+      advance_amount: 200,
+      payments: [{ method: 'UPI', amount: 800 }],
+      items: [
+        { description: 'Item 1', gross_weight: 1, less_weight: 0, metal_rate: 400, making_charge_type: 'Fixed', making_charge_rate: 0 },
+        { description: 'Item 2', gross_weight: 1, less_weight: 0, metal_rate: 600, making_charge_type: 'Fixed', making_charge_rate: 0 },
+      ],
+    };
+
+    const suggestion = buildSafeSplitAllocationSuggestion({ invoice, selectedIndexes: [1] });
+
+    expect(suggestion.allocationPossible).toBe(true);
+    expect(suggestion.newAdvance).toBe(120);
+    expect(suggestion.paymentMoves).toEqual([480]);
+    expect(suggestion.sourcePreview.paid + suggestion.sourcePreview.advance).toBe(400);
+    expect(suggestion.newPreview.paid + suggestion.newPreview.advance).toBe(600);
+    expect(suggestion.sourcePreview.overpayment).toBe(0);
+    expect(suggestion.newPreview.overpayment).toBe(0);
   });
 });
