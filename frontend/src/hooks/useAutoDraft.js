@@ -9,7 +9,7 @@ import { getApiFirmId } from '../utils/api';
  * @param {string|null} userId - Current user ID for per-user keying
  * @param {object} stateObj - Object containing all form state to save
  * @param {function} restoreCallback - Called with saved state if user confirms restore
- * @param {object} options - Draft timing and restore behaviour.
+ * @param {object} options - Draft timing, restore behaviour, and optional state projection.
  * @returns {{ clearDraft: function, saveDraft: function, restoreStatus: string }}
  */
 export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback, options = {}) {
@@ -20,11 +20,13 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
     restoreMode = 'prompt',
     saveOnChange = false,
     changeDelayMs = 500,
+    serialize = (state) => state,
   } = options;
   // Include firm_id so NJ and IE1 drafts are stored in separate keys and never cross-contaminate.
   const storageKey = `draft_${userId || 'anon'}_${getApiFirmId()}_${pageKey}`;
   const stateRef = useRef(stateObj);
   const restoreCallbackRef = useRef(restoreCallback);
+  const serializeRef = useRef(serialize);
   const restoredRef = useRef(false);
   const mountedRef = useRef(true);
   const suspendedRef = useRef(false);
@@ -33,12 +35,13 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
   // Sync ref on every render (synchronous — guarantees unmount save sees latest state)
   stateRef.current = stateObj;
   restoreCallbackRef.current = restoreCallback;
+  serializeRef.current = serialize;
 
   // Save draft to localStorage
   const saveDraft = useCallback(() => {
     if (!enabled || !mountedRef.current || suspendedRef.current) return;
     try {
-      const data = { state: stateRef.current, savedAt: new Date().toISOString() };
+      const data = { state: serializeRef.current(stateRef.current), savedAt: new Date().toISOString() };
       localStorage.setItem(storageKey, JSON.stringify(data));
     } catch { /* quota exceeded or private browsing */ }
   }, [storageKey, enabled]);
@@ -145,7 +148,7 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
       mountedRef.current = false;
       if (enabled && !suspendedRef.current) {
         try {
-          const data = { state: stateRef.current, savedAt: new Date().toISOString() };
+          const data = { state: serializeRef.current(stateRef.current), savedAt: new Date().toISOString() };
           localStorage.setItem(`draft_${userId || 'anon'}_${getApiFirmId()}_${pageKey}`, JSON.stringify(data));
         } catch {}
       }

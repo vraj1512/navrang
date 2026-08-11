@@ -7,7 +7,7 @@ jest.mock('sonner', () => ({
   toast: Object.assign(jest.fn(), { success: jest.fn() }),
 }));
 
-function Harness({ value, onRestore, controlsRef }) {
+function Harness({ value, onRestore, controlsRef, serialize }) {
   const controls = useAutoDraft(
     'stock_batch_import_RING714',
     'staff-1',
@@ -18,10 +18,11 @@ function Harness({ value, onRestore, controlsRef }) {
       saveOnChange: true,
       changeDelayMs: 350,
       intervalMs: 5000,
+      serialize,
     },
   );
   controlsRef.current = controls;
-  return <span data-status={controls.restoreStatus}>{value}</span>;
+  return <span data-status={controls.restoreStatus}>{typeof value === 'string' ? value : value?.item}</span>;
 }
 
 describe('useAutoDraft', () => {
@@ -105,5 +106,23 @@ describe('useAutoDraft', () => {
     root = createRoot(container);
 
     expect(localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  test('persists only the state projected by the caller', async () => {
+    await act(async () => {
+      root.render(
+        <Harness
+          value={{ item: 'Ring', customer: { aadhar: '123456789012' }, payment: { reference: 'secret' } }}
+          onRestore={jest.fn()}
+          controlsRef={controlsRef}
+          serialize={(state) => ({ item: state.value.item })}
+        />,
+      );
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(350);
+    });
+
+    expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ item: 'Ring' });
   });
 });

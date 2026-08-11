@@ -354,7 +354,7 @@ async def list_transactions(
 @router.post("/inventory/transactions", status_code=201)
 async def create_transaction(
     request: CreateInventoryTransactionRequest,
-    current_user: dict = Depends(require_inventory_access)
+    current_user: dict = Depends(require_inventory_write)
 ):
     """
     Create inventory transaction

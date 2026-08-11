@@ -119,6 +119,34 @@ def test_order_payment_idempotency_only_indexes_string_keys(monkeypatch):
     }]
 
 
+def test_debit_and_installment_payment_idempotency_only_index_string_keys(monkeypatch):
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(database, "db", fake_db)
+
+    asyncio.run(database.create_database_indexes())
+
+    calls = {
+        (collection, kwargs.get("name")): kwargs
+        for collection, _fields, kwargs in fake_db.calls
+        if kwargs.get("name") in {
+            "idx_debit_payments_idempotency",
+            "idx_installment_payments_idempotency",
+        }
+    }
+    assert calls == {
+        ("customer_debit_payments", "idx_debit_payments_idempotency"): {
+            "unique": True,
+            "name": "idx_debit_payments_idempotency",
+            "partialFilterExpression": {"idempotency_key": {"$type": "string"}},
+        },
+        ("installment_payments", "idx_installment_payments_idempotency"): {
+            "unique": True,
+            "name": "idx_installment_payments_idempotency",
+            "partialFilterExpression": {"idempotency_key": {"$type": "string"}},
+        },
+    }
+
+
 def test_cashfree_indexes_enforce_order_payment_and_active_attempt_uniqueness(monkeypatch):
     fake_db = FakeDatabase()
     monkeypatch.setattr(database, "db", fake_db)

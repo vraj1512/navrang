@@ -64,6 +64,7 @@ class InvoiceLineItem(BaseModel):
     stone_charge: float = Field(default=0.0, ge=0)
     other_charges: float = Field(default=0.0, ge=0)
     total_value_before_tax: float = Field(default=0.0, ge=0)
+    total_value: float = Field(default=0.0, ge=0)
     # Ghat — extra charge added to taxable subtotal (GST applies)
     # ghat_type: "weight" → ghat_value grams × metal_rate = ghat_amount
     #            "amount" → ghat_value rupees directly = ghat_amount
@@ -165,6 +166,63 @@ class InvoiceCreate(BaseModel):
 
     class Config:
         extra = "ignore"
+
+
+class FinalizedInvoiceCorrection(BaseModel):
+    """Complete, server-recalculated correction for one finalized invoice."""
+
+    expected_updated_at: Optional[str] = None
+    customer_name: Optional[str] = None
+    customer_prefix: Optional[str] = None
+    customer_whatsapp: Optional[str] = None
+    customer_phone: Optional[str] = None
+    customer_address: Optional[str] = None
+    customer_city: Optional[str] = None
+    customer_state: Optional[str] = None
+    customer_village: Optional[str] = None
+    customer_pincode: Optional[str] = None
+    customer_aadhar: Optional[str] = None
+    customer_pan: Optional[str] = None
+    customer_father_name: Optional[str] = None
+    customer_gstin: Optional[str] = None
+    customer_business_name: Optional[str] = None
+    is_b2b: Optional[bool] = None
+    place_of_supply: Optional[str] = None
+    place_of_supply_code: Optional[str] = None
+    items: Optional[List[InvoiceLineItem]] = None
+    discount_percent: Optional[float] = Field(default=None, ge=0, le=100)
+    discount_amount: Optional[float] = Field(default=None, ge=0)
+    tax_mode: Optional[str] = None
+    old_gold_exchange: Optional[OldGoldExchange] = None
+    payments: Optional[List[PaymentDetail]] = None
+    advance_amount: Optional[float] = Field(default=None, ge=0)
+    advance_payment_method: Optional[str] = None
+    advance_reference: Optional[str] = None
+    payment_due_date: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: Optional[str] = None
+
+    class Config:
+        extra = "forbid"
+
+
+class InvoiceSplitPaymentAllocation(BaseModel):
+    payment_index: int = Field(..., ge=0)
+    amount: float = Field(..., ge=0)
+
+
+class FinalizedInvoiceSplit(BaseModel):
+    """Move selected source lines into one new finalized invoice."""
+
+    expected_updated_at: Optional[str] = None
+    item_indexes: List[int] = Field(..., min_length=1)
+    new_invoice_discount_amount: float = Field(default=0.0, ge=0)
+    new_invoice_advance_amount: float = Field(default=0.0, ge=0)
+    payment_allocations: List[InvoiceSplitPaymentAllocation] = []
+    new_invoice_notes: Optional[str] = None
+
+    class Config:
+        extra = "forbid"
 
 
 class Invoice(BaseModel):

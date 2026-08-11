@@ -1,9 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { setApiFirmId, setApiFirmToken } from '../utils/api';
-
-// Only the SHA-256 hash of the passcode is stored — the actual digits never appear here.
-// The hash is baked into the Docker build via REACT_APP_SECOND_FIRM_HASH build arg.
-const FIRM_HASH = process.env.REACT_APP_SECOND_FIRM_HASH || '';
+import { post, setApiFirmId, setApiFirmToken } from '../utils/api';
 
 // IE1 flags live in sessionStorage (not localStorage) so closing the browser tab /
 // app always wipes them — the next open always lands in NJ. Page-refresh (F5) inside
@@ -15,16 +11,6 @@ const _AWARE_KEY     = '_ie1_seen';  // sessionStorage: operator unlocked IE1 at
                                      // — gates the firm-convert button so non-IE1 admins never see IE1 exists.
                                      // Survives switching back to NJ (so NJ→IE1 convert stays available); cleared on login.
 const _store         = (typeof window !== 'undefined' && window.sessionStorage) || null;
-
-const _encode = () => btoa('_nj_ie1_' + Date.now().toString(36));
-const _decode = (v) => { try { return atob(v || '').includes('_nj_ie1_'); } catch { return false; } };
-
-// Hash whatever the user types using the browser's built-in Web Crypto API (SHA-256).
-// The actual passcode never leaves the device.
-const _hashInput = async (input) => {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-};
 
 const _clearDraftsForFirm = (firmId) => {
   try {
@@ -46,11 +32,10 @@ export const SecondFirmProvider = ({ children }) => {
   // Initialise from sessionStorage — IE1 state lasts only as long as the tab is open.
   // Also seed api.js synchronously so the first API call carries the right firm_id.
   const [active, setActive] = useState(() => {
-    const stored = _store ? _decode(_store.getItem(_SK)) : false;
-    // The firm token IS the hash value (backend middleware compares X-Firm-Token === IE1_FIRM_HASH).
-    const token = stored && _store ? (_store.getItem(FIRM_TOKEN_KEY) || FIRM_HASH) : '';
+    const token = _store ? _store.getItem(FIRM_TOKEN_KEY) || '' : '';
+    const stored = Boolean(token && _store?.getItem(_SK) === '1');
     setApiFirmId(stored ? 'IE1' : 'NJ');
-    setApiFirmToken(token);
+    setApiFirmToken(stored ? token : '');
     return stored;
   });
 
@@ -58,7 +43,7 @@ export const SecondFirmProvider = ({ children }) => {
   // Used ONLY to decide whether to show the firm-convert button — never grants data access.
   const [ie1Aware, setIe1Aware] = useState(() => {
     if (!_store) return false;
-    return _store.getItem(_AWARE_KEY) === '1' || _decode(_store.getItem(_SK));
+    return _store.getItem(_AWARE_KEY) === '1' || _store.getItem(_SK) === '1';
   });
 
   // Reveal the NJ→IE1 convert button WITHOUT switching firm — passcode-gated.
@@ -67,13 +52,18 @@ export const SecondFirmProvider = ({ children }) => {
   // firm switch), so the owner can move an NJ estimate to IE1 while staying in NJ view
   // — no activate→deactivate dance. IE1→NJ button shows on its own (already in IE1).
   const revealConvert = async (code) => {
-    if (!FIRM_HASH) return false;
-    const inputHash = await _hashInput(code);
-    if (inputHash === FIRM_HASH) {
-      try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
-      setIe1Aware(true);
-      return true;
-    }
+    try {
+      const response = await post('/auth/verify-firm', { passcode: code });
+      if (response.data?.firm_token) {
+        // Keep a token for subsequent conversion, but do not switch the firm.
+        if (_store) _store.setItem(FIRM_TOKEN_KEY, response.data.firm_token);
+        setApiFirmToken(response.data.firm_token);
+        setApiFirmId('NJ');
+        try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
+        setIe1Aware(true);
+        return true;
+      }
+    } catch { /* invalid passcode is represented as false for the modal */ }
     return false;
   };
 
@@ -112,42 +102,33 @@ export const SecondFirmProvider = ({ children }) => {
     };
   }, []); // eslint-disable-line
 
-  // ── Activation: hash the entered code client-side, compare against env hash ──
-  // Returns true on correct passcode, false otherwise.
+  // Server verification keeps the passcode hash out of the browser build. The
+  // returned token is short-lived and bound to the authenticated account.
   const activateSecondFirm = async (code) => {
-    if (!FIRM_HASH) return false;
-    const inputHash = await _hashInput(code);
-    if (inputHash === FIRM_HASH) {
-      if (_store) {
-        _store.setItem(_SK, _encode());
-        _store.setItem(FIRM_TOKEN_KEY, FIRM_HASH);  // token = the hash itself
+    try {
+      const response = await post('/auth/verify-firm', { passcode: code });
+      const token = response.data?.firm_token;
+      if (token) {
+        if (_store) {
+          _store.setItem(_SK, '1');
+          _store.setItem(FIRM_TOKEN_KEY, token);
+        }
+        setActive(true);
+        setApiFirmId('IE1');
+        setApiFirmToken(token);
+        try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
+        setIe1Aware(true);
+        _clearDraftsForFirm('NJ');
+        return true;
       }
-      setActive(true);
-      setApiFirmId('IE1');
-      setApiFirmToken(FIRM_HASH);
-      try { if (_store) _store.setItem(_AWARE_KEY, '1'); } catch { /* ignore */ }
-      setIe1Aware(true);
-      _clearDraftsForFirm('NJ');
-      return true;
-    }
+    } catch { /* invalid passcode is represented as false for the modal */ }
     return false;
   };
 
-  const deactivateSecondFirm = async (code) => {
-    if (!FIRM_HASH) return false;
-    const inputHash = await _hashInput(code);
-    if (inputHash === FIRM_HASH) {
-      if (_store) {
-        _store.removeItem(_SK);
-        _store.removeItem(FIRM_TOKEN_KEY);
-      }
-      setActive(false);
-      setApiFirmId('NJ');
-      setApiFirmToken('');
-      _clearDraftsForFirm('IE1');
-      return true;
-    }
-    return false;
+  const deactivateSecondFirm = async () => {
+    clearSecondFirmMode();
+    _clearDraftsForFirm('IE1');
+    return true;
   };
 
   return (

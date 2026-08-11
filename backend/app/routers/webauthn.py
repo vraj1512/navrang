@@ -807,6 +807,17 @@ async def login_complete(
 
         response.set_cookie(**cookie_params)
 
+        # WebAuthn login must create the same revocable session record as a
+        # password login. Otherwise its cookie bypasses remote session revoke.
+        from app.services.session_service import create_authenticated_session
+
+        await create_authenticated_session(
+            access_token=access_token,
+            user=user,
+            request=request,
+            expires_in=token_expires,
+        )
+
         # Cookie already set above — do NOT return token in body (XSS risk)
         return {
             "message": "Login successful",
@@ -858,70 +869,6 @@ async def list_credentials(current_user: dict = Depends(get_current_user)):
         raise HTTPException(
             status_code=500,
             detail="Failed to retrieve credentials"
-        )
-
-
-@router.get("/auth/webauthn/users")
-@limiter.limit("30/minute")
-async def list_biometric_users(request: Request):
-    """
-    List all users who have biometric authentication enabled.
-
-    This is a PUBLIC endpoint (no authentication required) used by the login page
-    to populate the user dropdown for biometric login.
-
-    SECURITY: Only returns username and full_name - no sensitive data.
-    """
-    try:
-        # Find all users with biometric enabled and not deleted
-        # Check multiple conditions to be robust:
-        # 1. biometric_enabled is True
-        # 2. OR user has webauthn_credentials array with items
-
-        users = await database.db.users.find({
-            "deleted_at": None,
-            "$or": [
-                # User has biometric_enabled = True
-                {"biometric_enabled": True, "is_active": {"$ne": False}},
-                # User has webauthn_credentials with items
-                {"webauthn_credentials.0": {"$exists": True}, "is_active": {"$ne": False}}
-            ]
-        }).to_list(length=None)
-
-        # Log for debugging
-        logging.info(f"Biometric users query found {len(users)} users")
-
-        if len(users) == 0:
-            # Debug: Check what's in the database
-            total_users = await database.db.users.count_documents({"deleted_at": None})
-            users_with_creds = await database.db.users.count_documents({
-                "deleted_at": None,
-                "webauthn_credentials.0": {"$exists": True}
-            })
-            users_bio_enabled = await database.db.users.count_documents({
-                "deleted_at": None,
-                "biometric_enabled": True
-            })
-            users_inactive = await database.db.users.count_documents({
-                "deleted_at": None,
-                "is_active": False
-            })
-            logging.info(f"DEBUG: Total={total_users}, with_creds={users_with_creds}, bio_enabled={users_bio_enabled}, inactive={users_inactive}")
-
-        # Return only safe fields
-        return [
-            {
-                "username": user["username"],
-                "full_name": user.get("full_name", user["username"])
-            }
-            for user in users
-        ]
-
-    except Exception as e:
-        logging.error(f"Failed to list biometric users: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to retrieve users"
         )
 
 

@@ -136,7 +136,20 @@ const OrderForm = () => {
       if (saved.orderData) setOrderData(saved.orderData);
       if (saved.advancePayment) setAdvancePayment(saved.advancePayment);
     },
-    { enabled: !isEditMode }
+    {
+      enabled: !isEditMode,
+      serialize: (state) => ({
+        currentStep: state.currentStep,
+        items: state.items,
+        orderData: {
+          expected_delivery_date: state.orderData.expected_delivery_date,
+          discount_percent: state.orderData.discount_percent,
+          discount_amount: state.orderData.discount_amount,
+          gst_applicable: state.orderData.gst_applicable,
+          hallmark_charges: state.orderData.hallmark_charges,
+        },
+      }),
+    }
   );
 
   // AI Services state
