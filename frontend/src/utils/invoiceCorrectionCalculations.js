@@ -177,6 +177,164 @@ export function calculateCorrectionInvoice({
   };
 }
 
+function applySplitGrandTotal(preview, grandTotal, roundOffAdjustment = 0) {
+  const adjustedGrandTotal = money(grandTotal);
+  const applied = money(preview.paid + preview.advance);
+  return {
+    ...preview,
+    grandTotal: adjustedGrandTotal,
+    roundOff: money(preview.roundOff + roundOffAdjustment),
+    balanceDue: money(Math.max(0, adjustedGrandTotal - applied)),
+    overpayment: money(Math.max(0, applied - adjustedGrandTotal)),
+  };
+}
+
+export function calculateSplitInvoicePreviews({
+  invoice = {},
+  selectedIndexes = [],
+  newDiscount = 0,
+  newAdvance = 0,
+  paymentMoves = [],
+} = {}) {
+  const firmId = invoice.firm_id || 'NJ';
+  const taxMode = inferInvoiceTaxMode(invoice);
+  const items = invoice.items || [];
+  const selected = new Set(selectedIndexes);
+  const sourceItems = items.filter((_, index) => !selected.has(index));
+  const newItems = items.filter((_, index) => selected.has(index));
+  const payments = invoice.payments || [];
+
+  const sourceBase = calculateCorrectionInvoice({
+    items: sourceItems,
+    firmId,
+    taxMode,
+    discountMode: 'fixed',
+    discountValue: Math.max(0, num(invoice.discount_amount) - num(newDiscount)),
+    payments: payments.map((payment, index) => ({
+      ...payment,
+      amount: Math.max(0, num(payment.amount) - num(paymentMoves[index])),
+    })),
+    advanceAmount: Math.max(0, num(invoice.advance_amount) - num(newAdvance)),
+  });
+  const newBase = calculateCorrectionInvoice({
+    items: newItems,
+    firmId,
+    taxMode,
+    discountMode: 'fixed',
+    discountValue: Math.max(0, num(newDiscount)),
+    payments: payments.map((payment, index) => ({
+      ...payment,
+      amount: Math.max(0, num(paymentMoves[index])),
+    })),
+    advanceAmount: Math.max(0, num(newAdvance)),
+  });
+
+  const storedGrandTotal = Number.parseFloat(invoice.grand_total);
+  const originalGrandTotal = Number.isFinite(storedGrandTotal)
+    ? money(storedGrandTotal)
+    : money(sourceBase.grandTotal + newBase.grandTotal);
+  const preservationAdjustment = money(
+    originalGrandTotal - sourceBase.grandTotal - newBase.grandTotal,
+  );
+  const totalsReconcile = Math.abs(preservationAdjustment) <= 1.01;
+  const appliedAdjustment = totalsReconcile ? preservationAdjustment : 0;
+  const sourcePreview = applySplitGrandTotal(
+    sourceBase,
+    sourceBase.grandTotal + appliedAdjustment,
+    appliedAdjustment,
+  );
+
+  return {
+    sourceItems,
+    newItems,
+    sourcePreview,
+    newPreview: applySplitGrandTotal(newBase, newBase.grandTotal),
+    originalGrandTotal,
+    preservationAdjustment,
+    totalsReconcile,
+  };
+}
+
+function allocateCentsProportionally(amounts, targetAmount) {
+  const capacities = amounts.map(amount => Math.max(0, Math.round(num(amount) * 100)));
+  const totalCapacity = capacities.reduce((sum, amount) => sum + amount, 0);
+  const target = Math.min(totalCapacity, Math.max(0, Math.round(num(targetAmount) * 100)));
+  if (!totalCapacity || !target) return capacities.map(() => 0);
+
+  const rawShares = capacities.map(amount => target * amount / totalCapacity);
+  const allocations = rawShares.map((share, index) => Math.min(capacities[index], Math.floor(share)));
+  let remaining = target - allocations.reduce((sum, amount) => sum + amount, 0);
+  const byRemainder = rawShares
+    .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
+    .sort((left, right) => right.remainder - left.remainder || left.index - right.index);
+
+  for (const { index } of byRemainder) {
+    if (!remaining) break;
+    if (allocations[index] >= capacities[index]) continue;
+    allocations[index] += 1;
+    remaining -= 1;
+  }
+  return allocations.map(amount => amount / 100);
+}
+
+export function buildSafeSplitAllocationSuggestion({ invoice = {}, selectedIndexes = [] } = {}) {
+  const items = invoice.items || [];
+  const selected = new Set(selectedIndexes);
+  const firmId = invoice.firm_id || 'NJ';
+  const taxMode = inferInvoiceTaxMode(invoice);
+  const itemTotals = items.map(item => calculateCorrectionInvoice({
+    items: [item], firmId, taxMode,
+  }).gross);
+  const allItemsTotal = itemTotals.reduce((sum, amount) => sum + amount, 0);
+  const newItemsTotal = itemTotals.reduce(
+    (sum, amount, index) => sum + (selected.has(index) ? amount : 0),
+    0,
+  );
+  const itemRatio = allItemsTotal > 0 ? newItemsTotal / allItemsTotal : 0;
+  const newDiscount = money(num(invoice.discount_amount) * itemRatio);
+  const emptyAllocation = calculateSplitInvoicePreviews({
+    invoice,
+    selectedIndexes,
+    newDiscount,
+    newAdvance: 0,
+    paymentMoves: (invoice.payments || []).map(() => 0),
+  });
+
+  const sourceCapacity = Math.max(0, Math.round(emptyAllocation.sourcePreview.grandTotal * 100));
+  const newCapacity = Math.max(0, Math.round(emptyAllocation.newPreview.grandTotal * 100));
+  const moneySources = [
+    Math.max(0, num(invoice.advance_amount)),
+    ...(invoice.payments || []).map(payment => netInvoicePayment(payment)),
+  ];
+  const totalMoney = moneySources.reduce((sum, amount) => sum + amount, 0);
+  const totalMoneyCents = Math.round(totalMoney * 100);
+  const combinedCapacity = sourceCapacity + newCapacity;
+  const minimumMoved = Math.max(0, totalMoneyCents - sourceCapacity);
+  const maximumMoved = Math.min(totalMoneyCents, newCapacity);
+  const desiredMoved = combinedCapacity > 0
+    ? Math.round(totalMoneyCents * newCapacity / combinedCapacity)
+    : 0;
+  const targetMoved = Math.min(maximumMoved, Math.max(minimumMoved, desiredMoved));
+  const allocations = allocateCentsProportionally(moneySources, targetMoved / 100);
+  const newAdvance = allocations[0] || 0;
+  const paymentMoves = allocations.slice(1);
+  const previews = calculateSplitInvoicePreviews({
+    invoice,
+    selectedIndexes,
+    newDiscount,
+    newAdvance,
+    paymentMoves,
+  });
+
+  return {
+    ...previews,
+    newDiscount,
+    newAdvance,
+    paymentMoves,
+    allocationPossible: previews.totalsReconcile && minimumMoved <= maximumMoved,
+  };
+}
+
 export function createManualCorrectionItem() {
   return {
     description: '', sub_description: '', category: '', qty: 1, hsn: '7113', purity: '22K',
