@@ -138,12 +138,16 @@ def generate_tag_data(tag_number: int) -> dict:
 
 
 def tag_number_to_epc(tag_number: int) -> str:
-    """Encode a tag number for RFID, using the NJ format for new stock."""
+    """Encode a tag number for RFID, using the NJ format for new stock.
+
+    Returns 24-character hex (12 bytes) padded with zeros to match TSPL RFID WRITE length.
+    """
     if tag_number < 0 or tag_number > MAX_RFID_TAG_NUMBER:
         raise ValueError("Tag number must be between 0 and 99,999,999 for RFID")
     if tag_number >= NEW_STOCK_TAG_NUMBER_START:
-        return f"{RFID_EPC_PREFIX}{tag_number:08d}"
-    return format(tag_number, "012X")
+        # 4E4A (NJ prefix) + 8-digit decimal tag → pad to 24 hex chars
+        return f"{RFID_EPC_PREFIX}{tag_number:08d}{'0' * 12}"
+    return format(tag_number, "012X").ljust(24, "0")
 
 
 def normalize_epc(epc: str) -> str:
