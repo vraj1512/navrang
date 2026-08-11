@@ -6,8 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from datetime import datetime, date
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Optional
+import hashlib
+import json
 import logging
 import uuid
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 # Import dependencies from app/
 from app import database
@@ -26,6 +30,224 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+
+PAYMENT_TOLERANCE = 0.005
+
+
+def _installment_payment_fingerprint(payment: InstallmentPaymentCreate) -> str:
+    """Bind an idempotency key to one normalized installment payment request."""
+    payment_date = payment.payment_date.isoformat() if hasattr(payment.payment_date, "isoformat") else str(payment.payment_date)
+    canonical = {
+        "plan_id": payment.plan_id,
+        "schedule_id": payment.schedule_id or None,
+        "amount": round(float(payment.amount), 2),
+        "payment_date": payment_date,
+        "payment_type": (payment.payment_type or "regular").strip().lower(),
+        "payment_method": (payment.payment_method or "cash").strip().lower(),
+        "notes": (payment.notes or "").strip(),
+    }
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _stored_installment_payment_fingerprint(payment: dict) -> str:
+    stored = payment.get("idempotency_fingerprint")
+    if stored:
+        return str(stored)
+    return _installment_payment_fingerprint(
+        InstallmentPaymentCreate(
+            plan_id=payment["plan_id"],
+            schedule_id=payment.get("schedule_id"),
+            amount=payment["amount"],
+            payment_date=payment["payment_date"],
+            payment_type=payment.get("payment_type", "regular"),
+            payment_method=payment.get("payment_method", "cash"),
+            notes=payment.get("notes"),
+        )
+    )
+
+
+def _idempotent_installment_payment_replay(
+    payment: dict,
+    expected_fingerprint: str,
+) -> InstallmentPayment:
+    if _stored_installment_payment_fingerprint(payment) != expected_fingerprint:
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency key was already used with different payment details.",
+        )
+    return InstallmentPayment(**payment)
+
+
+def _validate_payment_method(payment_method: Optional[str]) -> None:
+    valid_payment_methods = {"cash", "card", "bank_transfer", "upi", "cheque", "online"}
+    if payment_method and payment_method.lower() not in valid_payment_methods:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid payment method. Must be one of: {', '.join(sorted(valid_payment_methods))}",
+        )
+
+
+async def _set_installment_plan_payment_total(
+    plan: dict,
+    total_paid: float,
+    *,
+    session,
+) -> dict:
+    """Set derived plan totals with a compare-and-set guard inside a transaction."""
+    total_amount = round(float(plan["total_amount"]), 2)
+    total_paid = round(float(total_paid), 2)
+    if total_paid < -PAYMENT_TOLERANCE:
+        raise HTTPException(status_code=409, detail="Installment plan payment total is inconsistent. Please contact an administrator.")
+    if total_paid > total_amount + PAYMENT_TOLERANCE:
+        raise HTTPException(status_code=400, detail="Payment amount exceeds remaining installment balance.")
+
+    total_paid = min(max(total_paid, 0.0), total_amount)
+    previous_paid = plan.get("paid_amount", 0)
+    match = {"id": plan["id"]}
+    if "paid_amount" in plan:
+        match["paid_amount"] = previous_paid
+    else:
+        match["paid_amount"] = {"$exists": False}
+
+    remaining_amount = max(round(total_amount - total_paid, 2), 0.0)
+    updated_plan = await database.db.installment_plans.find_one_and_update(
+        match,
+        {"$set": {
+            "paid_amount": total_paid,
+            "remaining_amount": remaining_amount,
+            "is_active": remaining_amount > PAYMENT_TOLERANCE,
+            "updated_at": get_ist_now_isoformat(),
+        }},
+        return_document=ReturnDocument.AFTER,
+        session=session,
+    )
+    if not updated_plan:
+        raise HTTPException(
+            status_code=409,
+            detail="Installment plan changed while recording the payment. Please refresh and try again.",
+        )
+    return updated_plan
+
+
+async def _adjust_installment_schedule_payment(
+    schedule_id: str,
+    plan_id: str,
+    amount_delta: float,
+    payment_date: str,
+    *,
+    session,
+) -> None:
+    """Keep a schedule's displayed paid amount/status aligned with its payment ledger."""
+    schedule = await database.db.installment_schedules.find_one(
+        {"id": schedule_id, "plan_id": plan_id},
+        session=session,
+    )
+    if not schedule:
+        raise HTTPException(status_code=400, detail="Payment schedule does not belong to the installment plan.")
+
+    paid_amount = round(float(schedule.get("paid_amount", 0) or 0) + amount_delta, 2)
+    if paid_amount < -PAYMENT_TOLERANCE:
+        raise HTTPException(status_code=409, detail="Installment schedule payment total is inconsistent. Please contact an administrator.")
+    paid_amount = max(paid_amount, 0.0)
+    due_amount = round(float(schedule["due_amount"]), 2)
+    if paid_amount >= due_amount - PAYMENT_TOLERANCE:
+        status = "paid"
+    elif paid_amount > PAYMENT_TOLERANCE:
+        status = "partial"
+    elif str(schedule.get("due_date", "")) < date.today().isoformat():
+        status = "overdue"
+    else:
+        status = "pending"
+
+    await database.db.installment_schedules.update_one(
+        {"id": schedule_id, "plan_id": plan_id},
+        {"$set": {
+            "paid_amount": paid_amount,
+            "status": status,
+            "paid_date": payment_date if paid_amount > PAYMENT_TOLERANCE else None,
+        }},
+        session=session,
+    )
+
+
+async def _record_installment_payment_atomic(
+    payment: InstallmentPaymentCreate,
+    current_user: dict,
+) -> tuple[InstallmentPayment, dict, bool]:
+    """Commit a payment row, plan total, and optional schedule together."""
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Installment payment safety transaction is unavailable. No payment was recorded.",
+        )
+
+    caller_key = (payment.idempotency_key or "").strip() or None
+    request_fingerprint = _installment_payment_fingerprint(payment)
+
+    async def payment_transaction(session):
+        if caller_key:
+            existing_payment = await database.db.installment_payments.find_one(
+                {"idempotency_key": caller_key},
+                session=session,
+            )
+            if existing_payment:
+                return _idempotent_installment_payment_replay(existing_payment, request_fingerprint), None, True
+
+        plan = await database.db.installment_plans.find_one(
+            {"id": payment.plan_id, "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            session=session,
+        )
+        if not plan:
+            raise HTTPException(status_code=404, detail="Installment plan not found")
+
+        current_paid = float(plan.get("paid_amount", 0) or 0)
+        updated_plan = await _set_installment_plan_payment_total(
+            plan,
+            current_paid + float(payment.amount),
+            session=session,
+        )
+
+        payment_obj = InstallmentPayment(
+            plan_id=payment.plan_id,
+            schedule_id=payment.schedule_id,
+            customer_id=plan["customer_id"],
+            amount=payment.amount,
+            payment_date=payment.payment_date,
+            payment_type=payment.payment_type,
+            payment_method=payment.payment_method,
+            notes=payment.notes,
+            created_by=current_user["username"],
+            idempotency_key=caller_key,
+        )
+        payment_document = payment_obj.dict()
+        if caller_key:
+            payment_document["idempotency_fingerprint"] = request_fingerprint
+
+        await database.db.installment_payments.insert_one(payment_document, session=session)
+        if payment.schedule_id:
+            await _adjust_installment_schedule_payment(
+                payment.schedule_id,
+                payment.plan_id,
+                float(payment.amount),
+                str(payment.payment_date),
+                session=session,
+            )
+        return payment_obj, updated_plan, False
+
+    try:
+        async with await client.start_session() as session:
+            return await session.with_transaction(payment_transaction)
+    except DuplicateKeyError:
+        if caller_key:
+            existing_payment = await database.db.installment_payments.find_one(
+                {"idempotency_key": caller_key}
+            )
+            if existing_payment:
+                return _idempotent_installment_payment_replay(existing_payment, request_fingerprint), None, True
+        raise
 
 
 @router.post("/installment-plans", response_model=InstallmentPlan)
@@ -54,8 +276,6 @@ async def create_installment_plan(
         created_by=current_user["username"]
     )
 
-    # CRITICAL FIX #22: Insert schedules BEFORE plan to prevent partial failures
-    # If schedule insertion fails, plan won't exist (atomic-like behavior)
     try:
         schedules = generate_installment_schedule(plan_obj.dict())
     except ValueError as e:
@@ -68,46 +288,52 @@ async def create_installment_plan(
             detail="Cannot create installment plan with no schedule. Check date range, frequency, and payment amount."
         )
 
-    # Insert all schedules first
-    try:
-        schedule_dicts = [schedule.dict() for schedule in schedules]
-        await database.db.installment_schedules.insert_many(schedule_dicts)
-    except Exception as e:
-        logging.error(f"Failed to create installment schedules: {e}")
+    client = database.get_mongo_client()
+    if client is None:
         raise HTTPException(
-            status_code=500,
-            detail="Failed to create installment schedules. Please try again."
+            status_code=503,
+            detail="Installment plan safety transaction is unavailable. No plan was created.",
         )
 
-    # Now save plan (schedules already exist, so plan is complete)
+    schedule_dicts = [schedule.dict() for schedule in schedules]
     try:
-        await database.db.installment_plans.insert_one(plan_obj.dict())
+        async with await client.start_session() as session:
+            async def create_plan_transaction(active_session):
+                await database.db.installment_plans.insert_one(plan_obj.dict(), session=active_session)
+                await database.db.installment_schedules.insert_many(schedule_dicts, session=active_session)
+                return plan_obj
+
+            await session.with_transaction(create_plan_transaction)
     except Exception as e:
-        # Rollback: Delete the schedules we just created
-        await database.db.installment_schedules.delete_many({"plan_id": plan_obj.id})
-        logging.error(f"Failed to create installment plan, rolled back schedules: {e}")
+        logging.error(f"Failed to create installment plan transaction: {e}")
+        if isinstance(e, HTTPException):
+            raise
         raise HTTPException(
             status_code=500,
             detail="Failed to create installment plan. Please try again."
         )
 
-    # AUDIT LOG: Installment plan created (financial commitment)
-    await create_audit_log(
-        action="create",
-        resource_type="installment_plan",
-        resource_id=plan_obj.id,
-        user=current_user,
-        details={
-            "customer_id": plan.customer_id,
-            "customer_name": customer["name"],
-            "total_amount": plan.total_amount,
-            "installment_amount": plan.installment_amount,
-            "frequency": plan.frequency,
-            "start_date": plan.start_date,
-            "end_date": plan.end_date,
-            "schedule_count": len(schedules)
-        }
-    )
+    # The financial records have committed. An audit outage must not make the
+    # client retry and accidentally create a second plan.
+    try:
+        await create_audit_log(
+            action="create",
+            resource_type="installment_plan",
+            resource_id=plan_obj.id,
+            user=current_user,
+            details={
+                "customer_id": plan.customer_id,
+                "customer_name": customer["name"],
+                "total_amount": plan.total_amount,
+                "installment_amount": plan.installment_amount,
+                "frequency": plan.frequency,
+                "start_date": plan.start_date,
+                "end_date": plan.end_date,
+                "schedule_count": len(schedules),
+            },
+        )
+    except Exception as exc:
+        logging.warning("Installment plan creation audit failed for %s: %s", plan_obj.id, exc)
 
     return plan_obj
 
@@ -142,55 +368,64 @@ async def update_installment_plan(
     if not existing_plan:
         raise HTTPException(status_code=404, detail="Installment plan not found")
 
-    # Update plan
     update_data = {k: v for k, v in plan_update.dict().items() if v is not None}
     if update_data:
         update_data['updated_at'] = get_ist_now_isoformat()
-
-        # CRITICAL FIX #31: Optimistic locking
         old_updated_at = existing_plan.get('updated_at', existing_plan.get('created_at'))
+        schedule_fields = {"installment_amount", "frequency", "due_day", "start_date", "total_amount"}
+        schedule_changes = any(field in update_data for field in schedule_fields)
+        proposed_plan = {**existing_plan, **update_data}
+        paid_amount = float(existing_plan.get("paid_amount", 0) or 0)
+        if float(proposed_plan.get("total_amount", existing_plan["total_amount"])) < paid_amount - PAYMENT_TOLERANCE:
+            raise HTTPException(status_code=400, detail="Total amount cannot be reduced below payments already recorded.")
 
-        # CRITICAL FIX #60: Handle plans without updated_at field (created before this feature)
-        # Use $or to match either: updated_at exists and matches, OR no updated_at and created_at matches
-        update_result = await database.db.installment_plans.find_one_and_update(
-            {
-                "id": plan_id,
-                "$or": [
-                    {"updated_at": old_updated_at},  # Plan has been updated before
-                    {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
-                ]
-            },
-            {"$set": update_data},
-            return_document=True
-        )
+        schedule_dicts = []
+        if schedule_changes:
+            try:
+                schedules = generate_installment_schedule(proposed_plan)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            if not schedules:
+                raise HTTPException(status_code=400, detail="Cannot create an installment plan with no schedule.")
+            schedule_dicts = [schedule.dict() for schedule in schedules]
 
-        if not update_result:
+        client = database.get_mongo_client()
+        if client is None:
             raise HTTPException(
-                status_code=409,
-                detail="Installment plan was modified by another user. Please refresh and try again."
+                status_code=503,
+                detail="Installment plan safety transaction is unavailable. No changes were saved.",
             )
 
-        existing_plan = update_result  # Use updated plan for schedule regeneration
+        async def update_plan_transaction(session):
+            update_result = await database.db.installment_plans.find_one_and_update(
+                {
+                    "id": plan_id,
+                    "$or": [
+                        {"updated_at": old_updated_at},
+                        {"updated_at": {"$exists": False}, "created_at": old_updated_at},
+                    ],
+                },
+                {"$set": update_data},
+                return_document=ReturnDocument.AFTER,
+                session=session,
+            )
+            if not update_result:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Installment plan was modified by another user. Please refresh and try again.",
+                )
+            if schedule_changes:
+                await database.db.installment_schedules.delete_many(
+                    {"plan_id": plan_id, "status": {"$in": ["pending", "overdue"]}},
+                    session=session,
+                )
+                await database.db.installment_schedules.insert_many(schedule_dicts, session=session)
+            return update_result
 
-        # If schedule-affecting fields changed, regenerate schedule
-        schedule_fields = {"installment_amount", "frequency", "due_day", "start_date", "total_amount"}
-        if any(field in update_data for field in schedule_fields):
-            # CRITICAL FIX #2: Delete existing unpaid schedules (including overdue)
-            await database.db.installment_schedules.delete_many({
-                "plan_id": plan_id,
-                "status": {"$in": ["pending", "overdue"]}  # Delete both pending and overdue
-            })
+        async with await client.start_session() as session:
+            existing_plan = await session.with_transaction(update_plan_transaction)
 
-            # Get updated plan
-            updated_plan = await database.db.installment_plans.find_one({"id": plan_id})
-
-            # Regenerate schedule
-            schedules = generate_installment_schedule(updated_plan)
-            for schedule in schedules:
-                await database.db.installment_schedules.insert_one(schedule.dict())
-
-    updated_plan = await database.db.installment_plans.find_one({"id": plan_id})
-    return InstallmentPlan(**updated_plan)
+    return InstallmentPlan(**existing_plan)
 
 @router.get("/installment-plans/{plan_id}/schedule")
 async def get_installment_schedule(
@@ -357,163 +592,29 @@ async def record_installment_payment(
     payment: InstallmentPaymentCreate,
     current_user: dict = Depends(require_installment_access)
 ):
-    """Record payment against installment plan"""
+    """Record a payment without separating its ledger and balance state."""
+    _validate_payment_method(payment.payment_method)
+    payment_record, _plan, replayed = await _record_installment_payment_atomic(payment, current_user)
 
-    # IDEMPOTENCY CHECK: Check if payment with same idempotency_key already exists
-    # This MUST happen before any other processing to prevent duplicate payments
-    if payment.idempotency_key:
-        existing_payment = await database.db.installment_payments.find_one({
-            "idempotency_key": payment.idempotency_key
-        })
-        if existing_payment:
-            logging.warning(f"Duplicate payment attempt with idempotency_key: {payment.idempotency_key}")
-            raise HTTPException(
-                status_code=409,
-                detail=f"Payment with this idempotency key already exists. Original payment ID: {existing_payment['id']}"
-            )
-
-    # Verify plan exists
-    plan = await database.db.installment_plans.find_one({"id": payment.plan_id})
-    if not plan:
-        raise HTTPException(status_code=404, detail="Installment plan not found")
-
-    # CRITICAL FIX FOR RACE CONDITION: Use atomic conditional update to prevent overpayment
-    # Instead of check-then-insert, we atomically increment ONLY if balance is sufficient
-    current_paid = plan.get("paid_amount", 0)
-    current_remaining = plan["total_amount"] - current_paid
-
-    if payment.amount > current_remaining:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Payment amount ₹{payment.amount} exceeds remaining balance ₹{current_remaining:.2f}. Cannot overpay installment plan."
-        )
-
-    # Validate payment_method enum
-    VALID_PAYMENT_METHODS = {"cash", "card", "bank_transfer", "upi", "cheque", "online"}
-    if payment.payment_method and payment.payment_method.lower() not in VALID_PAYMENT_METHODS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid payment method. Must be one of: {', '.join(VALID_PAYMENT_METHODS)}"
-        )
-
-    # Create payment object
-    payment_obj = InstallmentPayment(
-        plan_id=payment.plan_id,
-        schedule_id=payment.schedule_id,
-        customer_id=plan["customer_id"],
-        amount=payment.amount,
-        payment_date=payment.payment_date,
-        payment_type=payment.payment_type,
-        payment_method=payment.payment_method,  # CRITICAL FIX: Include payment_method from request
-        notes=payment.notes,
-        created_by=current_user["username"],
-        idempotency_key=payment.idempotency_key  # IDEMPOTENCY: Store idempotency key
-    )
-
-    # 🚨 P1 FIX: Add transaction-like behavior with rollback on failure
-    # ATOMIC OPERATION: Update plan paid_amount ONLY if remaining balance is sufficient
-    # This prevents race conditions by ensuring the check and update happen atomically
-    updated_plan = await database.db.installment_plans.find_one_and_update(
-        {
-            "id": payment.plan_id,
-            "$expr": {
-                "$gte": [
-                    {"$subtract": ["$total_amount", {"$ifNull": ["$paid_amount", 0]}]},
-                    payment.amount
-                ]
-            }
-        },
-        {"$inc": {"paid_amount": payment.amount}},
-        return_document=True
-    )
-
-    if not updated_plan:
-        # Payment was rejected due to insufficient balance (race condition detected)
-        raise HTTPException(
-            status_code=409,
-            detail="Payment rejected: insufficient balance. Another payment may have been processed simultaneously."
-        )
-
-    # 🚨 P1 FIX: Wrap subsequent operations in try/except with rollback
-    try:
-        # Payment accepted - now save the payment record
-        await database.db.installment_payments.insert_one(payment_obj.dict())
-
-        # AUDIT LOG: Payment recorded
-        await create_audit_log(
-            action="payment",
-            resource_type="installment_payment",
-            resource_id=payment_obj.id,
-            user=current_user,
-            details={
-                "customer_id": plan["customer_id"],
-                "plan_id": payment.plan_id,
-                "amount": payment.amount,
-                "payment_type": payment.payment_type
-            }
-        )
-
-        # CRITICAL FIX: Use atomic operations for schedule updates
-        if payment.schedule_id:
-            # Atomic increment of paid_amount
-            schedule = await database.db.installment_schedules.find_one_and_update(
-                {"id": payment.schedule_id},
-                {
-                    "$inc": {"paid_amount": payment.amount},
-                    "$set": {"paid_date": payment.payment_date}
-                },
-                return_document=True
-            )
-
-            if schedule:
-                new_paid_amount = schedule.get("paid_amount", 0)
-                due_amount = schedule["due_amount"]
-
-                # Update status based on payment amount
-                if new_paid_amount >= due_amount:
-                    status = "paid"
-                elif new_paid_amount > 0:
-                    status = "partial"
-                else:
-                    status = "pending"
-
-                await database.db.installment_schedules.update_one(
-                    {"id": payment.schedule_id},
-                    {"$set": {"status": status}}
-                )
-
-        # CRITICAL FIX #45: Update remaining_amount and is_active atomically
-        # Use updated_plan data (not stale plan data) to prevent inconsistency
-        total_paid = updated_plan.get("paid_amount", 0)
-        total_amount = updated_plan["total_amount"]  # Use fresh data from updated_plan
-        remaining = max(0.0, round(total_amount - total_paid, 2))
-
-        await database.db.installment_plans.update_one(
-            {"id": payment.plan_id},
-            {"$set": {
-                "remaining_amount": remaining,
-                "is_active": remaining > 0
-            }}
-        )
-
-        return payment_obj
-
-    except Exception as e:
-        # 🚨 P1 FIX: ROLLBACK - Decrement paid_amount if any subsequent operation failed
-        logging.error(f"Payment processing failed after plan update, rolling back: {e}")
+    if not replayed:
         try:
-            await database.db.installment_plans.update_one(
-                {"id": payment.plan_id},
-                {"$inc": {"paid_amount": -payment.amount}}  # Rollback the increment
+            await create_audit_log(
+                action="payment",
+                resource_type="installment_payment",
+                resource_id=payment_record.id,
+                user=current_user,
+                details={
+                    "customer_id": payment_record.customer_id,
+                    "plan_id": payment_record.plan_id,
+                    "amount": payment_record.amount,
+                    "payment_type": payment_record.payment_type,
+                },
+                ip_address=request.client.host if request.client else None,
             )
-            logging.info(f"Successfully rolled back payment amount for plan {payment.plan_id}")
-        except Exception as rollback_error:
-            logging.critical(f"CRITICAL: Failed to rollback payment for plan {payment.plan_id}: {rollback_error}")
-            # Alert admin - this requires manual intervention
-        raise HTTPException(
-            status_code=500,
-            detail="Payment processing failed. Transaction has been rolled back. Please try again."
-        )
+        except Exception as exc:
+            logging.warning("Installment payment audit failed for %s: %s", payment_record.id, exc)
+
+    return payment_record
 
 @router.get("/installment-plans/{plan_id}/payments")
 async def get_installment_payments(
@@ -546,99 +647,159 @@ async def get_installment_payments(
 
     return valid_payments
 
+
+async def _update_installment_payment_atomic(
+    payment_id: str,
+    payment_update: InstallmentPaymentCreate,
+    current_user: dict,
+) -> InstallmentPayment:
+    """Apply a payment edit and all derived balance/schedule updates together."""
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Installment payment safety transaction is unavailable. No payment was updated.",
+        )
+
+    async def payment_transaction(session):
+        existing_payment = await database.db.installment_payments.find_one(
+            {"id": payment_id},
+            session=session,
+        )
+        if not existing_payment:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        if payment_update.plan_id != existing_payment["plan_id"]:
+            raise HTTPException(status_code=400, detail="A payment cannot be moved to a different installment plan.")
+        if payment_update.schedule_id != existing_payment.get("schedule_id"):
+            raise HTTPException(status_code=400, detail="A payment cannot be moved to a different installment schedule.")
+
+        plan = await database.db.installment_plans.find_one(
+            {"id": existing_payment["plan_id"], "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            session=session,
+        )
+        if not plan:
+            raise HTTPException(status_code=404, detail="Associated installment plan not found")
+
+        old_amount = float(existing_payment["amount"])
+        new_amount = float(payment_update.amount)
+        amount_difference = round(new_amount - old_amount, 2)
+        current_paid = float(plan.get("paid_amount", 0) or 0)
+        await _set_installment_plan_payment_total(
+            plan,
+            current_paid + amount_difference,
+            session=session,
+        )
+
+        update_data = {
+            "amount": new_amount,
+            "payment_date": payment_update.payment_date.isoformat() if hasattr(payment_update.payment_date, "isoformat") else payment_update.payment_date,
+            "notes": payment_update.notes,
+            "payment_method": payment_update.payment_method,
+            "payment_type": payment_update.payment_type,
+            "updated_by": current_user["username"],
+            "updated_at": get_ist_now_isoformat(),
+        }
+        result = await database.db.installment_payments.update_one(
+            {"id": payment_id},
+            {"$set": update_data},
+            session=session,
+        )
+        if result.matched_count != 1:
+            raise HTTPException(status_code=409, detail="Payment changed while updating. Please refresh and try again.")
+
+        if existing_payment.get("schedule_id"):
+            await _adjust_installment_schedule_payment(
+                existing_payment["schedule_id"],
+                existing_payment["plan_id"],
+                amount_difference,
+                str(update_data["payment_date"]),
+                session=session,
+            )
+        return InstallmentPayment(**{**existing_payment, **update_data})
+
+    async with await client.start_session() as session:
+        return await session.with_transaction(payment_transaction)
+
+
+async def _delete_installment_payment_atomic(payment_id: str) -> InstallmentPayment:
+    """Delete a payment and adjust its plan and optional schedule in one transaction."""
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Installment payment safety transaction is unavailable. No payment was deleted.",
+        )
+
+    async def payment_transaction(session):
+        payment = await database.db.installment_payments.find_one({"id": payment_id}, session=session)
+        if not payment:
+            raise HTTPException(status_code=404, detail="Payment not found")
+        plan = await database.db.installment_plans.find_one(
+            {"id": payment["plan_id"], "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+            session=session,
+        )
+        if not plan:
+            raise HTTPException(status_code=404, detail="Associated installment plan not found")
+
+        current_paid = float(plan.get("paid_amount", 0) or 0)
+        await _set_installment_plan_payment_total(
+            plan,
+            current_paid - float(payment["amount"]),
+            session=session,
+        )
+        result = await database.db.installment_payments.delete_one({"id": payment_id}, session=session)
+        if result.deleted_count != 1:
+            raise HTTPException(status_code=409, detail="Payment changed while deleting. Please refresh and try again.")
+        if payment.get("schedule_id"):
+            await _adjust_installment_schedule_payment(
+                payment["schedule_id"],
+                payment["plan_id"],
+                -float(payment["amount"]),
+                str(payment.get("payment_date") or ""),
+                session=session,
+            )
+        return InstallmentPayment(**payment)
+
+    async with await client.start_session() as session:
+        return await session.with_transaction(payment_transaction)
+
 @router.put("/installment-payments/{payment_id}", response_model=InstallmentPayment)
 async def update_installment_payment(
     payment_id: str,
     payment_update: InstallmentPaymentCreate,
     current_user: dict = Depends(require_installment_access)
 ):
-    """Update installment payment (Admin/Staff only, with approval for non-admin)"""
-
-    # Check if payment exists
+    """Update a payment while keeping the plan and schedule in sync."""
+    _validate_payment_method(payment_update.payment_method)
     existing_payment = await database.db.installment_payments.find_one({"id": payment_id})
     if not existing_payment:
         raise HTTPException(status_code=404, detail="Payment not found")
 
-    # Get the installment plan
-    plan = await database.db.installment_plans.find_one({"id": existing_payment["plan_id"]})
-    if not plan:
-        raise HTTPException(status_code=404, detail="Associated installment plan not found")
-
-    # Calculate difference in payment amounts
-    old_amount = existing_payment["amount"]
-    amount_difference = payment_update.amount - old_amount
-
-    # CRITICAL FIX #1: Check for overpayment BEFORE updating
-    if amount_difference > 0:
-        # Payment is being increased - verify sufficient remaining balance
-        current_remaining = plan.get("remaining_amount", plan["total_amount"] - plan.get("paid_amount", 0))
-        if amount_difference > current_remaining:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Payment increase of ₹{amount_difference} would exceed remaining balance of ₹{current_remaining:.2f}"
-            )
-
-    # Update payment
-    update_data = {
-        "amount": payment_update.amount,
-        "payment_date": payment_update.payment_date.isoformat() if hasattr(payment_update.payment_date, 'isoformat') else payment_update.payment_date,
-        "notes": payment_update.notes,
-        "payment_method": payment_update.payment_method,
-        "updated_by": current_user["username"],
-        "updated_at": get_ist_now_isoformat()
-    }
-
-    await database.db.installment_payments.update_one(
-        {"id": payment_id},
-        {"$set": update_data}
+    old_amount = float(existing_payment["amount"])
+    updated_payment = await _update_installment_payment_atomic(
+        payment_id,
+        payment_update,
+        current_user,
     )
 
-    # CRITICAL FIX #23: Use atomic aggregation instead of fetching all payments
-    # This prevents race conditions from concurrent payments/updates
-    aggregation = [
-        {"$match": {"plan_id": existing_payment["plan_id"]}},
-        {"$group": {
-            "_id": None,
-            "total_paid": {"$sum": "$amount"}
-        }}
-    ]
+    try:
+        await create_audit_log(
+            action="update",
+            resource_type="installment_payment",
+            resource_id=payment_id,
+            user=current_user,
+            details={
+                "old_amount": old_amount,
+                "new_amount": payment_update.amount,
+                "amount_difference": round(float(payment_update.amount) - old_amount, 2),
+                "plan_id": updated_payment.plan_id,
+                "payment_method": payment_update.payment_method,
+            },
+        )
+    except Exception as exc:
+        logging.warning("Installment payment update audit failed for %s: %s", payment_id, exc)
 
-    result = await database.db.installment_payments.aggregate(aggregation).to_list(length=1)
-    # CRITICAL FIX: Guard against empty aggregation results
-    if result and len(result) > 0:
-        total_paid = result[0].get("total_paid", 0)
-    else:
-        total_paid = 0
-    remaining = plan["total_amount"] - total_paid
-
-    # Update plan with calculated totals
-    await database.db.installment_plans.update_one(
-        {"id": existing_payment["plan_id"]},
-        {"$set": {
-            "paid_amount": total_paid,
-            "remaining_amount": remaining,
-            "is_active": remaining > 0
-        }}
-    )
-
-    # CRITICAL FIX #41: Audit log for payment update (compliance requirement)
-    await create_audit_log(
-        action="update",
-        resource_type="installment_payment",
-        resource_id=payment_id,
-        user=current_user,
-        details={
-            "old_amount": old_amount,
-            "new_amount": payment_update.amount,
-            "amount_difference": amount_difference,
-            "plan_id": existing_payment["plan_id"],
-            "payment_method": payment_update.payment_method
-        }
-    )
-
-    # Get updated payment
-    updated_payment = await database.db.installment_payments.find_one({"id": payment_id})
-    return InstallmentPayment(**updated_payment)
+    return updated_payment
 
 @router.delete("/installment-payments/{payment_id}")
 async def delete_installment_payment(
@@ -681,57 +842,25 @@ async def delete_installment_payment(
                 "requires_approval": True
             }
 
-    # Admin or approved user can delete directly
-    payment = await database.db.installment_payments.find_one({"id": payment_id})
-    if not payment:
-        raise HTTPException(status_code=404, detail="Payment not found")
+    # Admin or approved user can delete directly. The ledger, plan total, and
+    # optional schedule are changed in the same transaction.
+    payment = await _delete_installment_payment_atomic(payment_id)
 
-    # Delete payment
-    result = await database.db.installment_payments.delete_one({"id": payment_id})
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Payment not found")
-
-    # CRITICAL FIX #23: Use atomic aggregation to recalculate plan totals
-    plan = await database.db.installment_plans.find_one({"id": payment["plan_id"]})
-    if plan:
-        aggregation = [
-            {"$match": {"plan_id": payment["plan_id"]}},
-            {"$group": {
-                "_id": None,
-                "total_paid": {"$sum": "$amount"}
-            }}
-        ]
-
-        result = await database.db.installment_payments.aggregate(aggregation).to_list(length=1)
-        # CRITICAL FIX: Guard against empty aggregation results
-        if result and len(result) > 0:
-            total_paid = result[0].get("total_paid", 0)
-        else:
-            total_paid = 0
-        remaining = plan["total_amount"] - total_paid
-
-        await database.db.installment_plans.update_one(
-            {"id": payment["plan_id"]},
-            {"$set": {
-                "paid_amount": total_paid,
-                "remaining_amount": remaining,
-                "is_active": remaining > 0
-            }}
+    try:
+        await create_audit_log(
+            action="delete",
+            resource_type="installment_payment",
+            resource_id=payment_id,
+            user=current_user,
+            details={
+                "deleted_amount": payment.amount,
+                "plan_id": payment.plan_id,
+                "payment_date": payment.payment_date,
+                "payment_method": payment.payment_method,
+            },
         )
-
-    # CRITICAL FIX #41: Audit log for payment deletion (compliance requirement)
-    await create_audit_log(
-        action="delete",
-        resource_type="installment_payment",
-        resource_id=payment_id,
-        user=current_user,
-        details={
-            "deleted_amount": payment["amount"],
-            "plan_id": payment["plan_id"],
-            "payment_date": payment.get("payment_date"),
-            "payment_method": payment.get("payment_method")
-        }
-    )
+    except Exception as exc:
+        logging.warning("Installment payment deletion audit failed for %s: %s", payment_id, exc)
 
     return {"message": "Payment deleted successfully"}
 

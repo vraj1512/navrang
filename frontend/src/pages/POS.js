@@ -318,7 +318,18 @@ export default function POS() {
       if (saved.editing) setEditing(saved.editing);
       if (saved.showForm) setShowForm(true);
     },
-    { enabled: step !== 'done' }
+    {
+      enabled: step !== 'done',
+      serialize: (state) => ({
+        items: state.items,
+        discountMode: state.discountMode,
+        discountAmt: state.discountAmt,
+        discountPct: state.discountPct,
+        step: state.step,
+        editing: state.editing,
+        showForm: state.showForm,
+      }),
+    }
   );
 
   // Net weight auto-calc

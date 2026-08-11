@@ -6,8 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from datetime import date
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Optional
+import hashlib
+import json
 import logging
 import uuid
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 # Import dependencies from app/
 from app import database
@@ -23,6 +27,152 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+
+def _debit_payment_fingerprint(
+    debit_id: str,
+    payment: CustomerDebitPaymentCreate,
+) -> str:
+    """Bind an idempotency key to one debit payment request."""
+    payment_date = payment.payment_date.isoformat() if hasattr(payment.payment_date, "isoformat") else str(payment.payment_date)
+    canonical = {
+        "debit_id": debit_id,
+        "payment_amount": round(float(payment.payment_amount), 2),
+        "payment_date": payment_date,
+        "payment_method": (payment.payment_method or "").strip().lower(),
+        "notes": (payment.notes or "").strip(),
+    }
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _stored_debit_payment_fingerprint(payment: dict) -> str:
+    stored = payment.get("idempotency_fingerprint")
+    if stored:
+        return str(stored)
+    return _debit_payment_fingerprint(
+        payment.get("debit_id", ""),
+        CustomerDebitPaymentCreate(
+            payment_amount=payment["payment_amount"],
+            payment_date=payment.get("payment_date"),
+            payment_method=payment.get("payment_method", "cash"),
+            notes=payment.get("notes"),
+        ),
+    )
+
+
+def _idempotent_debit_payment_replay(payment: dict, expected_fingerprint: str) -> CustomerDebitPayment:
+    if _stored_debit_payment_fingerprint(payment) != expected_fingerprint:
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency key was already used with different payment details.",
+        )
+    return CustomerDebitPayment(**payment)
+
+
+async def _record_debit_payment_atomic(
+    debit_id: str,
+    payment: CustomerDebitPaymentCreate,
+    current_user: dict,
+) -> tuple[CustomerDebitPayment, dict, bool]:
+    """Commit the debit balance, payment row, and debit status as one transaction."""
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Debit payment safety transaction is unavailable. No payment was recorded.",
+        )
+
+    caller_key = (payment.idempotency_key or "").strip() or None
+    request_fingerprint = _debit_payment_fingerprint(debit_id, payment)
+
+    async def payment_transaction(session):
+        if caller_key:
+            existing_payment = await database.db.customer_debit_payments.find_one(
+                {"idempotency_key": caller_key},
+                session=session,
+            )
+            if existing_payment:
+                return _idempotent_debit_payment_replay(existing_payment, request_fingerprint), None, True
+
+        debit = await database.db.customer_debits.find_one(
+            {
+                "id": debit_id,
+                "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+            },
+            session=session,
+        )
+        if not debit:
+            raise HTTPException(status_code=404, detail="Customer debit not found")
+
+        current_remaining = float(debit.get("remaining_amount", 0) or 0)
+        if payment.payment_amount > current_remaining:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Payment amount ₹{payment.payment_amount} exceeds remaining debit amount "
+                    f"₹{current_remaining:.2f}"
+                ),
+            )
+
+        payment_data = payment.dict()
+        payment_data.update({
+            "id": str(uuid.uuid4()),
+            "debit_id": debit_id,
+            "customer_id": debit["customer_id"],
+            "created_by": current_user["username"],
+            "created_at": get_ist_now_isoformat(),
+            "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, "isoformat") else payment.payment_date,
+            "idempotency_key": caller_key,
+        })
+        if caller_key:
+            payment_data["idempotency_fingerprint"] = request_fingerprint
+
+        updated_debit = await database.db.customer_debits.find_one_and_update(
+            {
+                "id": debit_id,
+                "remaining_amount": {"$gte": payment.payment_amount},
+                "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+            },
+            {
+                "$inc": {
+                    "paid_amount": payment.payment_amount,
+                    "remaining_amount": -payment.payment_amount,
+                },
+                "$set": {"updated_at": get_ist_now_isoformat()},
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
+        if not updated_debit:
+            raise HTTPException(
+                status_code=409,
+                detail="Payment could not be recorded because the debit balance changed. Please refresh and try again.",
+            )
+
+        paid_amount = float(updated_debit.get("paid_amount", 0) or 0)
+        remaining_amount = max(0.0, round(float(updated_debit.get("remaining_amount", 0) or 0), 2))
+        status = "paid" if remaining_amount <= 0 else ("partial" if paid_amount > 0 else "pending")
+
+        await database.db.customer_debit_payments.insert_one(payment_data, session=session)
+        await database.db.customer_debits.update_one(
+            {"id": debit_id},
+            {"$set": {"remaining_amount": remaining_amount, "status": status}},
+            session=session,
+        )
+        return CustomerDebitPayment(**payment_data), updated_debit, False
+
+    try:
+        async with await client.start_session() as session:
+            return await session.with_transaction(payment_transaction)
+    except DuplicateKeyError:
+        if caller_key:
+            existing_payment = await database.db.customer_debit_payments.find_one(
+                {"idempotency_key": caller_key}
+            )
+            if existing_payment:
+                return _idempotent_debit_payment_replay(existing_payment, request_fingerprint), None, True
+        raise
 
 
 @router.post("/customer-debits", response_model=CustomerDebit)
@@ -187,108 +337,33 @@ async def record_debit_payment(
     payment: CustomerDebitPaymentCreate,
     current_user: dict = Depends(require_customer_finance_access)
 ):
-    """Record payment against customer debit"""
+    """Record a payment without separating the debit balance from its ledger row."""
+    payment_record, debit, replayed = await _record_debit_payment_atomic(
+        debit_id,
+        payment,
+        current_user,
+    )
 
-    # IDEMPOTENCY CHECK: Check if payment with same idempotency_key already exists
-    # This MUST happen before any other processing to prevent duplicate payments
-    if payment.idempotency_key:
-        existing_payment = await database.db.customer_debit_payments.find_one({
-            "idempotency_key": payment.idempotency_key
-        })
-        if existing_payment:
-            logging.warning(f"Duplicate payment attempt with idempotency_key: {payment.idempotency_key}")
-            raise HTTPException(
-                status_code=409,
-                detail=f"Payment with this idempotency key already exists. Original payment ID: {existing_payment['id']}"
+    if not replayed:
+        try:
+            await create_audit_log(
+                action="payment",
+                resource_type="customer_debit_payment",
+                resource_id=payment_record.id,
+                user=current_user,
+                details={
+                    "customer_id": payment_record.customer_id,
+                    "debit_id": debit_id,
+                    "amount": payment.payment_amount,
+                    "payment_method": payment.payment_method,
+                },
+                ip_address=request.client.host if request.client else None,
             )
+        except Exception as exc:
+            # Audit availability must not make a committed payment appear to fail.
+            logging.warning("Debit payment audit failed for %s: %s", payment_record.id, exc)
 
-    # Get debit — exclude soft-deleted records
-    debit = await database.db.customer_debits.find_one({
-        "id": debit_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    })
-    if not debit:
-        raise HTTPException(status_code=404, detail="Customer debit not found")
-
-    if payment.payment_amount <= 0:
-        raise HTTPException(status_code=400, detail="Payment amount must be greater than 0")
-
-    # CRITICAL FIX #17: Pre-check for overpayment (informative error)
-    # Note: This is still a race condition check, but the atomic operation below is the real protection
-    current_remaining = debit["remaining_amount"]
-    if payment.payment_amount > current_remaining:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Payment amount ₹{payment.payment_amount} exceeds remaining debit amount ₹{current_remaining:.2f}"
-        )
-
-    # Create payment record object (but don't insert yet)
-    payment_data = payment.dict()
-    payment_data.update({
-        "id": str(uuid.uuid4()),
-        "debit_id": debit_id,
-        "customer_id": debit["customer_id"],
-        "created_by": current_user["username"],
-        "created_at": get_ist_now_isoformat(),
-        "payment_date": payment.payment_date.isoformat() if hasattr(payment.payment_date, 'isoformat') else payment.payment_date,
-        "idempotency_key": payment.idempotency_key  # IDEMPOTENCY: Store idempotency key
-    })
-
-    # CRITICAL FIX #17: Use atomic conditional update to prevent overpayment race conditions
-    # Update paid_amount ONLY if remaining_amount is sufficient (prevents concurrent overpayment)
-    result = await database.db.customer_debits.find_one_and_update(
-        {
-            "id": debit_id,
-            "remaining_amount": {"$gte": payment.payment_amount}  # Atomic check: remaining >= payment
-        },
-        {
-            "$inc": {
-                "paid_amount": payment.payment_amount,
-                "remaining_amount": -payment.payment_amount,
-            },
-            "$set": {"updated_at": get_ist_now_isoformat()}
-        },
-        return_document=True  # Return updated document
-    )
-
-    if not result:
-        # Payment was rejected due to insufficient balance (race condition detected)
-        raise HTTPException(
-            status_code=409,
-            detail=f"Payment rejected: insufficient balance. Another payment may have been processed simultaneously. Current remaining: ₹{debit['remaining_amount']:.2f}"
-        )
-
-    # Payment accepted - now save the payment record
-    await database.db.customer_debit_payments.insert_one(payment_data)
-
-    # AUDIT LOG: Debit payment recorded
-    await create_audit_log(
-        action="payment",
-        resource_type="customer_debit_payment",
-        resource_id=payment_data["id"],
-        user=current_user,
-        details={
-            "customer_id": debit["customer_id"],
-            "debit_id": debit_id,
-            "amount": payment.payment_amount,
-            "payment_method": payment.payment_method
-        }
-    )
-
-    # Recalculate status and remaining based on atomic result
-    new_paid_amount = result.get("paid_amount", 0.0)
-    new_remaining = result["debit_amount"] - new_paid_amount
-    status = "paid" if new_remaining <= 0 else ("partial" if new_paid_amount > 0 else "pending")
-
-    # Update status (remaining_amount already decremented atomically above)
-    await database.db.customer_debits.update_one(
-        {"id": debit_id},
-        {"$set": {
-            "status": status
-        }}
-    )
-
-    return CustomerDebitPayment(**payment_data)
+    return payment_record
 
 @router.get("/customer-debits/{debit_id}/payments")
 async def get_debit_payments(

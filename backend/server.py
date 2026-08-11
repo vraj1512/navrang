@@ -13,7 +13,6 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import os
-import hmac
 import logging
 
 # Import configuration and core modules
@@ -148,10 +147,9 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
     """
     Backend gate for IE1 (second firm) data access.
 
-    Any request that carries ?firm_id=IE1 (in the query string) must also
-    include the X-Firm-Token header whose value equals the IE1_FIRM_HASH env
-    var.  This mirrors the frontend passcode check so that bypassing the UI
-    still requires knowing the shared secret.
+    Any request that carries ?firm_id=IE1 (in the query string) must include a
+    short-lived server-issued X-Firm-Token. The IE1 passcode hash is never a
+    bearer credential and never reaches the browser bundle.
 
     NJ requests (or requests with no firm_id param) are unaffected.
     Public / delivery paths are exempt because they have no firm_id concept.
@@ -168,35 +166,28 @@ class IE1FirmAccessMiddleware(BaseHTTPMiddleware):
         if firm_id == "IE1":
             path = request.url.path
             if not any(path.startswith(p) for p in self.EXEMPT_PREFIXES):
-                expected = (Config.IE1_FIRM_HASH or "").strip()
-                if not expected:
-                    return JSONResponse(
-                        status_code=403,
-                        content={"detail": "IE1 firm access is not configured on this server."},
-                    )
-                # Accept token from header (API calls) or query param (browser window.open).
-                # Frontend hashes the passcode client-side (SHA-256) and sends the hash
-                # directly as the token; backend compares it to IE1_FIRM_HASH.
+                # The header is used by API calls; query parameters preserve the
+                # print/window.open flow where custom headers are unavailable.
                 token = (request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")).strip()
                 if not token:
                     return JSONResponse(
                         status_code=403,
                         content={"detail": "IE1 access denied: missing firm token."},
                     )
-                # Constant-time compare to avoid timing side-channels.
-                if not hmac.compare_digest(token, expected):
-                    # Backwards-compat: also accept a legacy signed JWT (from the
-                    # previous server-side /auth/verify-firm flow) so sessions
-                    # issued before the client-side rollout keep working.
-                    try:
-                        payload = decode_token(token)
-                        if payload.get("type") != "firm_access" or payload.get("firm_id") != "IE1":
-                            raise ValueError("wrong token type")
-                    except Exception:
-                        return JSONResponse(
-                            status_code=403,
-                            content={"detail": "IE1 access denied: invalid or expired firm token."},
-                        )
+                try:
+                    payload = decode_token(token)
+                    access_payload = decode_token(request.cookies.get("access_token", ""))
+                    if (
+                        payload.get("type") != "firm_access"
+                        or payload.get("firm_id") != "IE1"
+                        or payload.get("firm_username") != access_payload.get("sub")
+                    ):
+                        raise ValueError("wrong firm token")
+                except Exception:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "IE1 access denied: invalid or expired firm token."},
+                    )
         return await call_next(request)
 
 

@@ -4,17 +4,9 @@ Authentication Dependencies
 FastAPI dependencies for authentication and authorization.
 """
 
-import os
 from typing import List, Optional
 from fastapi import Depends, HTTPException, Request, Cookie
 from jose import JWTError
-
-# IE1 Second Firm — server-side token hash.
-# Set IE1_FIRM_HASH in the environment to a SHA-256 hex digest of the shared
-# secret token. The frontend sends the raw token via X-Firm-Token; this module
-# compares it directly against the stored hash (the hash IS the secret).
-# Leave unset in dev to bypass the check (allow-all mode).
-_IE1_FIRM_HASH = os.getenv("IE1_FIRM_HASH", "")
 
 from .utils.security import decode_token, hash_string, is_token_blacklisted
 from .database import get_database
@@ -86,6 +78,84 @@ async def get_user_from_db(username: str, include_deleted: bool = False) -> Opti
     return user
 
 
+async def validate_authenticated_token(access_token: str) -> dict:
+    """Resolve a cookie token to an active user with an active server session.
+
+    This is deliberately shared by middleware and FastAPI dependencies. A valid
+    JWT alone is insufficient: disabled users and remotely revoked sessions must
+    be denied on every protected route, including handlers that only rely on the
+    global middleware.
+    """
+    if not access_token:
+        raise HTTPException(status_code=401, detail="Not authenticated. Please log in.")
+
+    if await is_token_blacklisted(access_token):
+        raise HTTPException(status_code=401, detail="Session has been revoked. Please log in again.")
+
+    try:
+        payload = decode_token(access_token)
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    username = payload.get("sub")
+    token_iat = payload.get("iat")
+    if not username:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    user = await get_user_from_db(username, include_deleted=True)
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    if user.get("deleted_at") is not None or user.get("is_active") is False:
+        raise HTTPException(
+            status_code=401,
+            detail="User account has been deactivated. Please contact admin.",
+        )
+
+    session_token_hash = hash_string(access_token)[:16]
+    db = get_database()
+    session_record = await db.sessions.find_one(
+        {"user_id": user.get("id"), "session_token": session_token_hash},
+        {"_id": 0, "is_active": 1, "revoked": 1, "expires_at": 1},
+    )
+    # All current login paths create a session record. Refusing legacy tokens
+    # closes the revocation bypass rather than leaving a permanent exception.
+    if not session_record:
+        raise HTTPException(status_code=401, detail="Session is no longer valid. Please log in again.")
+    if session_record.get("is_active") is False or session_record.get("revoked") is True:
+        raise HTTPException(status_code=401, detail="Session has been revoked. Please log in again.")
+
+    expires_at = session_record.get("expires_at")
+    if expires_at:
+        from datetime import datetime, timezone
+
+        try:
+            parsed_expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            if parsed_expiry.tzinfo is None:
+                parsed_expiry = parsed_expiry.replace(tzinfo=timezone.utc)
+        except ValueError:
+            parsed_expiry = datetime.now(timezone.utc)
+        if parsed_expiry <= datetime.now(timezone.utc):
+            await db.sessions.update_one(
+                {"user_id": user.get("id"), "session_token": session_token_hash},
+                {"$set": {"is_active": False, "revoked": True, "revoke_reason": "expired"}},
+            )
+            raise HTTPException(status_code=401, detail="Session has expired. Please log in again.")
+
+    if token_iat and user.get("credentials_invalidated_at"):
+        from datetime import datetime
+
+        invalidated_at = user["credentials_invalidated_at"]
+        if isinstance(invalidated_at, str):
+            invalidated_at = datetime.fromisoformat(invalidated_at.replace("Z", "+00:00"))
+        if isinstance(invalidated_at, datetime) and token_iat < invalidated_at.timestamp():
+            raise HTTPException(
+                status_code=401,
+                detail="Your session has expired due to security changes. Please log in again.",
+            )
+
+    return user
+
+
 async def get_current_user(
     request: Request,
     access_token: Optional[str] = Cookie(default=None)
@@ -106,85 +176,13 @@ async def get_current_user(
     Raises:
         HTTPException: If not authenticated or user not found
     """
-    if not access_token:
-        raise HTTPException(
-            status_code=401,
-            detail="Not authenticated. Please log in."
-        )
+    cached_user = getattr(request.state, "current_user", None)
+    if cached_user:
+        return cached_user
 
-    if await is_token_blacklisted(access_token):
-        raise HTTPException(
-            status_code=401,
-            detail="Session has been revoked. Please log in again."
-        )
-
-    try:
-        payload = decode_token(access_token)
-        username: str = payload.get("sub")
-        token_iat = payload.get("iat")  # Token issued at time
-        if username is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
-
-        user = await get_user_from_db(username, include_deleted=True)
-        if user is None:
-            raise HTTPException(status_code=401, detail="User not found")
-
-        # Check if user has been soft-deleted
-        if user.get("deleted_at") is not None:
-            raise HTTPException(
-                status_code=401,
-                detail="User account has been deactivated. Please contact admin."
-            )
-
-        # Check if user account is active (for disabled/resigned staff)
-        if user.get("is_active") == False:
-            raise HTTPException(
-                status_code=401,
-                detail="Your account has been disabled. Please contact admin."
-            )
-
-        # Session records make per-device revocation enforceable. Legacy tokens
-        # without a matching session record remain valid until their JWT expires.
-        session_token_hash = hash_string(access_token)[:16]
-        session_record = await get_database().sessions.find_one(
-            {"user_id": user.get("id"), "session_token": session_token_hash},
-            {"_id": 0, "is_active": 1, "revoked": 1, "expires_at": 1},
-        )
-        if session_record:
-            if session_record.get("is_active") is False or session_record.get("revoked") is True:
-                raise HTTPException(status_code=401, detail="Session has been revoked. Please log in again.")
-            expires_at = session_record.get("expires_at")
-            if expires_at:
-                from datetime import datetime, timezone
-
-                parsed_expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
-                if parsed_expiry.tzinfo is None:
-                    parsed_expiry = parsed_expiry.replace(tzinfo=timezone.utc)
-                if parsed_expiry <= datetime.now(timezone.utc):
-                    await get_database().sessions.update_one(
-                        {"user_id": user.get("id"), "session_token": session_token_hash},
-                        {"$set": {"is_active": False, "revoked": True, "revoke_reason": "expired"}},
-                    )
-                    raise HTTPException(status_code=401, detail="Session has expired. Please log in again.")
-
-        # SECURITY FIX #13: Check if token was issued before user was disabled/modified
-        if token_iat and user.get("credentials_invalidated_at"):
-            from datetime import datetime
-            invalidated_at = user["credentials_invalidated_at"]
-            if isinstance(invalidated_at, str):
-                invalidated_at = datetime.fromisoformat(invalidated_at.replace("Z", "+00:00"))
-            if isinstance(invalidated_at, datetime):
-                invalidated_timestamp = invalidated_at.timestamp()
-                if token_iat < invalidated_timestamp:
-                    raise HTTPException(
-                        status_code=401,
-                        detail="Your session has expired due to security changes. Please log in again."
-                    )
-
-        return user
-
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+    user = await validate_authenticated_token(access_token)
+    request.state.current_user = user
+    return user
 
 
 def require_role(allowed_roles: List[UserRole]):
@@ -296,31 +294,28 @@ def verify_firm_access(firm_id: str, request: Request) -> str:
     NJ requests (firm_id != 'IE1') pass through without any validation.
 
     The token is a short-lived JWT issued by POST /auth/verify-firm with
-    type='firm_access' and firm_id='IE1'. Falls back to raw-hash comparison
-    for legacy/dev tokens.
-
-    If IE1_FIRM_HASH is not set (dev / unset env), the check is skipped and
-    IE1 access is allowed — so local development needs no extra config.
+    type='firm_access' and firm_id='IE1'. The server never accepts the IE1
+    passcode hash itself as a bearer credential.
     """
     if firm_id != "IE1":
         return firm_id
-    if not _IE1_FIRM_HASH:
-        return firm_id  # IE1_FIRM_HASH not configured — allow (dev mode)
     # Accept token from header (API calls) or query param (browser window.open — can't set headers)
     token = request.headers.get("X-Firm-Token", "") or request.query_params.get("firm_token", "")
     if not token:
         raise HTTPException(status_code=403, detail="IE1 firm access denied")
-    # Accept signed JWT (new flow from /auth/verify-firm) or raw hash (legacy/dev)
     try:
         payload = decode_token(token)
-        if payload.get("type") != "firm_access" or payload.get("firm_id") != "IE1":
+        access_payload = decode_token(request.cookies.get("access_token", ""))
+        if (
+            payload.get("type") != "firm_access"
+            or payload.get("firm_id") != "IE1"
+            or payload.get("firm_username") != access_payload.get("sub")
+        ):
             raise HTTPException(status_code=403, detail="IE1 firm access denied")
     except HTTPException:
         raise
     except Exception:
-        # Fall back to raw hash comparison (legacy deployments)
-        if token != _IE1_FIRM_HASH:
-            raise HTTPException(status_code=403, detail="IE1 firm access denied")
+        raise HTTPException(status_code=403, detail="IE1 firm access denied")
     return firm_id
 
 # ============================================================================

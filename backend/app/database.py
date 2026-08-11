@@ -200,6 +200,14 @@ async def create_database_indexes():
         await safe_create_index(db.installment_payments, "id", unique=True, name="idx_installment_payments_id")
         await safe_create_index(db.installment_payments, "plan_id", name="idx_installment_payments_plan_id")
         await safe_create_index(db.installment_payments, "customer_id", name="idx_installment_payments_customer_id")
+        # Retry keys must be unique, while legacy/keyless payments remain allowed.
+        await safe_create_index(
+            db.installment_payments,
+            "idempotency_key",
+            unique=True,
+            name="idx_installment_payments_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
 
         # Payment reminders collection
         await safe_create_index(db.payment_reminders, "id", unique=True, name="idx_payment_reminders_id")
@@ -472,6 +480,20 @@ async def create_database_indexes():
         await safe_create_index(db.invoices, [("firm_id", 1), ("created_at", -1)], name="idx_invoices_firm_created")
         # HUID search — allows regex on items[].huid without full collection scan
         await safe_create_index(db.invoices, "items.huid", name="idx_invoices_items_huid", sparse=True)
+        # Immutable before/after snapshots for finalized invoice corrections and splits.
+        await safe_create_index(db.invoice_revisions, "id", unique=True, name="idx_invoice_revisions_id")
+        await safe_create_index(
+            db.invoice_revisions,
+            [("invoice_id", 1), ("created_at", -1)],
+            name="idx_invoice_revisions_invoice_date",
+        )
+        await safe_create_index(
+            db.invoice_revisions,
+            "idempotency_key",
+            unique=True,
+            name="idx_invoice_revisions_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
         await safe_create_index(db.orders, [("firm_id", 1), ("created_at", -1)], name="idx_orders_firm_created")
         await safe_create_index(db.advances, [("firm_id", 1), ("customer_id", 1)], name="idx_advances_firm_customer")
         await safe_create_index(db.customer_debits, [("firm_id", 1), ("customer_id", 1)], name="idx_debits_firm_customer")
@@ -816,6 +838,14 @@ async def create_database_indexes():
         await safe_create_index(db.customer_debit_payments, "id", unique=True, name="idx_debit_payments_id")
         await safe_create_index(db.customer_debit_payments, "debit_id", name="idx_debit_payments_debit_id")
         await safe_create_index(db.customer_debit_payments, "created_at", name="idx_debit_payments_created_at")
+        # Retry keys must be unique, while historic/keyless payments remain allowed.
+        await safe_create_index(
+            db.customer_debit_payments,
+            "idempotency_key",
+            unique=True,
+            name="idx_debit_payments_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
 
         # ====================================================================
         # Digital Delivery Challans (CGST Rule 55)

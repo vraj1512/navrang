@@ -9,7 +9,6 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 from html import escape as html_escape
 import logging
 import secrets
-import re
 
 # 🔒 SECURITY FIX: Import Limiter for rate limiting public delivery endpoints
 # Using separate limiter instance with in-memory storage (simple, no shared state needed)
@@ -34,8 +33,7 @@ router = APIRouter()
 @limiter.limit("30/minute")
 async def delivery_landing_page(request: Request):
     """
-    Landing page for manual delivery confirmation.
-    User can enter voucher number if QR code is not working.
+    Landing page for QR-code delivery confirmation.
     """
     html_content = """
     <!DOCTYPE html>
@@ -71,51 +69,10 @@ async def delivery_landing_page(request: Request):
         <h2 style="text-align: center; color: #8B0000;">Delivery Confirmation</h2>
 
         <div class="card">
-            <form id="lookupForm" onsubmit="return lookupVoucher(event)">
-                <div class="form-group">
-                    <label for="voucherNo">Enter Voucher Number:</label>
-                    <input type="text" id="voucherNo" name="voucher_no" placeholder="e.g., NJ/200226/001" required maxlength="20" autocomplete="off">
-                </div>
-                <button type="submit" class="btn">FIND DELIVERY</button>
-            </form>
-            <div id="errorMsg" class="error" style="display:none;"></div>
+            <p>Open the secure delivery link by scanning the QR code printed on your voucher.</p>
         </div>
 
-        <p class="note">Enter the voucher number from your delivery slip to confirm receipt of jewellery item.</p>
-
-        <script>
-            async function lookupVoucher(e) {
-                e.preventDefault();
-                const voucherNo = document.getElementById('voucherNo').value.trim().toUpperCase();
-                const errorMsg = document.getElementById('errorMsg');
-
-                if (!voucherNo) {
-                    errorMsg.textContent = 'Please enter a voucher number';
-                    errorMsg.style.display = 'block';
-                    return false;
-                }
-
-                errorMsg.style.display = 'none';
-
-                try {
-                    // Try settlement first
-                    let response = await fetch('/api/delivery/lookup/' + voucherNo);
-                    const data = await response.json();
-
-                    if (response.ok && data.redirect_url) {
-                        window.location.href = data.redirect_url;
-                    } else {
-                        errorMsg.textContent = data.detail || 'Voucher not found. Please check the number.';
-                        errorMsg.style.display = 'block';
-                    }
-                } catch (error) {
-                    errorMsg.textContent = 'Error looking up voucher. Please try again.';
-                    errorMsg.style.display = 'block';
-                }
-
-                return false;
-            }
-        </script>
+        <p class="note">For security, a voucher number cannot be used to retrieve a delivery confirmation link.</p>
     </body>
     </html>
     """
@@ -125,83 +82,16 @@ async def delivery_landing_page(request: Request):
 @router.get("/api/delivery/lookup/{voucher_input}")
 async def lookup_voucher_by_suffix(voucher_input: str):
     """
-    Look up a voucher by its number or suffix and return redirect URL.
-    Used for manual entry when QR code doesn't work.
+    Voucher-number lookup is intentionally disabled.
 
-    Supports:
-    - New format: NJ/200226/001 (voucher_number)
-    - Old format: C78A0C (last 6 chars of UUID)
+    Delivery URLs are bearer credentials. Returning one after matching a
+    predictable voucher number or UUID suffix would let anyone who guesses the
+    identifier access and confirm a delivery. QR links remain the public flow.
     """
-    voucher_input = voucher_input.strip()
-
-    if len(voucher_input) < 4:
-        raise HTTPException(status_code=400, detail="Voucher number too short")
-
-    # Escape special regex characters for safe pattern matching
-    escaped_input = re.escape(voucher_input)
-
-    # Try case-insensitive match on voucher_number first (new format like NJ/200226/001)
-    settlement = await database.db.settlements.find_one(
-        {"voucher_number": {"$regex": f"^{escaped_input}$", "$options": "i"}, "deleted_at": None}
+    raise HTTPException(
+        status_code=410,
+        detail="Voucher-number lookup is no longer available. Scan the QR code on the voucher.",
     )
-    if settlement:
-        token = settlement.get('delivery_token')
-        if token:
-            return {"redirect_url": f"/api/delivery/settlement/{token}"}
-        # Voucher exists but no delivery token yet
-        raise HTTPException(
-            status_code=400,
-            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first to generate the QR code."
-        )
-
-    # Try case-insensitive match on supplier return voucher_number
-    supplier_return = await database.db.supplier_returns.find_one(
-        {"voucher_number": {"$regex": f"^{escaped_input}$", "$options": "i"}, "deleted_at": None}
-    )
-    if supplier_return:
-        token = supplier_return.get('delivery_token')
-        if token:
-            return {"redirect_url": f"/api/delivery/supplier_return/{token}"}
-        # Voucher exists but no delivery token yet
-        raise HTTPException(
-            status_code=400,
-            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first to generate the QR code."
-        )
-
-    # Fallback: Search by UUID suffix (old format like C78A0C) - uppercase for UUID matching
-    # 🔒 SECURITY FIX: Validate UUID format (hex only) before using in regex to prevent injection
-    uuid_suffix = voucher_input.upper()
-    # UUID suffix should only contain hex characters (0-9, A-F)
-    if not re.match(r'^[0-9A-F]+$', uuid_suffix):
-        raise HTTPException(status_code=400, detail="Invalid voucher format")
-
-    settlement = await database.db.settlements.find_one(
-        {"id": {"$regex": uuid_suffix + "$", "$options": "i"}, "deleted_at": None}
-    )
-    if settlement:
-        token = settlement.get('delivery_token')
-        if token:
-            return {"redirect_url": f"/api/delivery/settlement/{token}"}
-        raise HTTPException(
-            status_code=400,
-            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first."
-        )
-
-    # Search in supplier returns by UUID suffix
-    # (uuid_suffix already validated above)
-    supplier_return = await database.db.supplier_returns.find_one(
-        {"id": {"$regex": uuid_suffix + "$", "$options": "i"}, "deleted_at": None}
-    )
-    if supplier_return:
-        token = supplier_return.get('delivery_token')
-        if token:
-            return {"redirect_url": f"/api/delivery/supplier_return/{token}"}
-        raise HTTPException(
-            status_code=400,
-            detail="Voucher found but delivery not yet generated. Please download the voucher PDF first."
-        )
-
-    raise HTTPException(status_code=404, detail="Voucher not found. Please check the voucher number and try again.")
 
 
 def generate_delivery_token() -> str:

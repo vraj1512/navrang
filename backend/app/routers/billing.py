@@ -9,6 +9,8 @@ from typing import List, Optional
 import re
 import logging
 import math
+import copy
+import uuid
 
 from pydantic import BaseModel, Field
 
@@ -25,7 +27,13 @@ from app.dependencies import (
 )
 from app.models.user import UserRole
 from app.permissions import user_has_permission
-from app.models.billing import InvoiceCreate, Invoice, InvoiceStatus
+from app.models.billing import (
+    FinalizedInvoiceCorrection,
+    FinalizedInvoiceSplit,
+    InvoiceCreate,
+    Invoice,
+    InvoiceStatus,
+)
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 # ── Module-level base64 image cache ─────────────────────────────────────────
@@ -222,6 +230,246 @@ def _validate_invoice_stock_lines(items: list[dict]) -> None:
                     status_code=422,
                     detail=f"Invoice item {index} must have a positive gold rate",
                 )
+
+
+def _money(value, field: str, *, minimum: float = 0.0) -> float:
+    try:
+        amount = float(value or 0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail=f"{field} must be a valid amount") from exc
+    if not math.isfinite(amount) or amount < minimum:
+        raise HTTPException(status_code=422, detail=f"{field} must be finite and at least {minimum}")
+    return amount
+
+
+def _round_money(value: float) -> float:
+    return round(value + 0.0, 2)
+
+
+def _round_half_up(value: float) -> float:
+    if value < 0:
+        raise HTTPException(status_code=422, detail="Invoice total cannot be negative")
+    return float(math.floor(value + 0.5))
+
+
+def _infer_invoice_tax_mode(invoice: dict) -> str:
+    if (invoice.get("firm_id") or "NJ") == "IE1":
+        return "none"
+    tax = invoice.get("tax_details") or {}
+    if _money(tax.get("igst_percent", 0), "IGST percent") > 0 or _money(
+        tax.get("igst_amount", 0), "IGST amount"
+    ) > 0:
+        return "igst"
+    return "cgst_sgst"
+
+
+def _making_billable_weight(weight: float) -> float:
+    """Match frontend makingWeight.js: up to .50 -> .5, above .50 -> next gram."""
+    whole = math.floor(weight)
+    fraction = weight - whole
+    if fraction <= 0:
+        return float(whole)
+    if fraction <= 0.5:
+        return whole + 0.5
+    return float(whole + 1)
+
+
+def _recalculate_invoice_money(
+    items: list[dict],
+    *,
+    firm_id: str,
+    tax_mode: str,
+    discount_percent: Optional[float],
+    discount_amount: float,
+    old_gold_exchange: Optional[dict] = None,
+) -> dict:
+    """Rebuild every line and invoice total from the same inputs used by POS."""
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    if firm_id == "IE1":
+        tax_mode = "none"
+    if tax_mode not in {"none", "cgst_sgst", "igst"}:
+        raise HTTPException(status_code=422, detail="Tax mode must be none, cgst_sgst, or igst")
+    if not items:
+        raise HTTPException(status_code=422, detail="A finalized invoice must contain at least one item")
+
+    rebuilt_items: list[dict] = []
+    subtotal = 0.0
+    gross = 0.0
+    cgst_total = 0.0
+    sgst_total = 0.0
+    igst_total = 0.0
+    for index, raw in enumerate(items, start=1):
+        if not isinstance(raw, dict):
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} must be an object")
+        item = copy.deepcopy(raw)
+        description = str(item.get("description") or "").strip()
+        if not description:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} needs a description")
+        gross_weight = _money(item.get("gross_weight"), f"Item {index} gross weight")
+        less_weight = _money(item.get("less_weight"), f"Item {index} less weight")
+        requested_net = _money(item.get("net_weight"), f"Item {index} net weight")
+        computed_net = max(0.0, gross_weight - less_weight)
+        net_weight = requested_net if requested_net > 0 else computed_net
+        if computed_net > 0 and abs(net_weight - computed_net) > 0.005:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invoice item {index} net weight does not equal gross weight minus less weight",
+            )
+        if net_weight <= 0:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} must have positive net weight")
+        rate = _money(item.get("metal_rate"), f"Item {index} metal rate")
+        if rate <= 0:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} must have a positive metal rate")
+        metal_value = net_weight * rate
+
+        ghat_type = item.get("ghat_type") or None
+        ghat_value = _money(item.get("ghat_value"), f"Item {index} ghat")
+        if ghat_type == "weight":
+            ghat_amount = ghat_value * rate
+        elif ghat_type == "amount":
+            ghat_amount = ghat_value
+        elif ghat_type in (None, ""):
+            ghat_type = None
+            ghat_value = 0.0
+            ghat_amount = 0.0
+        else:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} has an invalid ghat type")
+
+        making_type = item.get("making_charge_type") or "Fixed"
+        making_rate = _money(item.get("making_charge_rate"), f"Item {index} making charge")
+        if making_type == "/g":
+            making_amount = _making_billable_weight(net_weight) * making_rate
+        elif making_type == "%":
+            making_amount = metal_value * making_rate / 100.0
+        elif making_type == "Fixed":
+            making_amount = making_rate
+        else:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} has an invalid making type")
+
+        addons = item.get("addons") or []
+        if not isinstance(addons, list):
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} addons must be a list")
+        normalized_addons = []
+        for addon_index, raw_addon in enumerate(addons, start=1):
+            if not isinstance(raw_addon, dict):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invoice item {index} addon {addon_index} must be an object",
+                )
+            addon = copy.deepcopy(raw_addon)
+            addon["addon_type"] = str(addon.get("addon_type") or "Other")[:100]
+            addon["label"] = str(addon.get("label") or addon["addon_type"])[:100]
+            addon["quantity"] = max(0, int(addon.get("quantity") or 0))
+            addon["weight"] = _round_money(_money(addon.get("weight"), "Addon weight"))
+            addon["rate"] = _round_money(_money(addon.get("rate"), "Addon rate"))
+            addon["amount"] = _round_money(_money(addon.get("amount"), "Addon amount"))
+            normalized_addons.append(addon)
+        if normalized_addons:
+            addons_total = sum(addon["amount"] for addon in normalized_addons)
+        else:
+            addons_total = _money(
+                item.get("addons_total", item.get("stone_charge", 0)),
+                f"Item {index} addon total",
+            )
+        other_charges = _money(item.get("other_charges"), f"Item {index} other charges")
+        before_tax = metal_value + ghat_amount + making_amount + addons_total + other_charges
+        cgst = before_tax * 0.015 if tax_mode == "cgst_sgst" else 0.0
+        sgst = before_tax * 0.015 if tax_mode == "cgst_sgst" else 0.0
+        igst = before_tax * 0.03 if tax_mode == "igst" else 0.0
+        line_total = before_tax + cgst + sgst + igst
+
+        item.update({
+            "description": description,
+            "gross_weight": round(gross_weight, 3),
+            "less_weight": round(less_weight, 3),
+            "net_weight": round(net_weight, 3),
+            "metal_rate": _round_money(rate),
+            "metal_value": _round_money(metal_value),
+            "ghat_type": ghat_type,
+            "ghat_value": round(ghat_value, 3) if ghat_type == "weight" else _round_money(ghat_value),
+            "ghat_amount": _round_money(ghat_amount),
+            "making_charge_type": making_type,
+            "making_charge_rate": _round_money(making_rate),
+            "making_charge_amount": _round_money(making_amount),
+            "addons": normalized_addons,
+            "addons_total": _round_money(addons_total),
+            "stone_charge": _round_money(addons_total),
+            "other_charges": _round_money(other_charges),
+            "cgst_amount": _round_money(cgst),
+            "sgst_amount": _round_money(sgst),
+            "igst_amount": _round_money(igst),
+            "total_value_before_tax": _round_money(before_tax),
+            "total_value": _round_money(line_total),
+        })
+        rebuilt_items.append(item)
+        subtotal += before_tax
+        gross += line_total
+        cgst_total += cgst
+        sgst_total += sgst
+        igst_total += igst
+
+    pct = None if discount_percent in (None, "") else _money(discount_percent, "Discount percent")
+    if pct is not None and pct > 100:
+        raise HTTPException(status_code=422, detail="Discount percent cannot exceed 100")
+    fixed_discount = _money(discount_amount, "Discount amount")
+    discount = gross * pct / 100.0 if pct is not None else fixed_discount
+    if discount > gross + 0.005:
+        raise HTTPException(status_code=422, detail="Discount cannot exceed the invoice value")
+    exchange_value = 0.0
+    if isinstance(old_gold_exchange, dict):
+        exchange_value = _money(old_gold_exchange.get("exchange_value"), "Old gold exchange")
+    after_adjustments = max(0.0, gross - discount - exchange_value)
+    grand_total = _round_half_up(after_adjustments)
+    round_off = grand_total - after_adjustments
+    return {
+        "items": rebuilt_items,
+        "subtotal": _round_money(subtotal),
+        "discount_percent": pct,
+        "discount_amount": _round_money(discount),
+        "tax_details": {
+            "cgst_percent": 1.5 if tax_mode == "cgst_sgst" else 0.0,
+            "cgst_amount": _round_money(cgst_total),
+            "sgst_percent": 1.5 if tax_mode == "cgst_sgst" else 0.0,
+            "sgst_amount": _round_money(sgst_total),
+            "igst_percent": 3.0 if tax_mode == "igst" else 0.0,
+            "igst_amount": _round_money(igst_total),
+            "total_tax": _round_money(cgst_total + sgst_total + igst_total),
+        },
+        "grand_total": _round_money(grand_total),
+        "round_off": _round_money(round_off),
+        "tax_mode": tax_mode,
+    }
+
+
+def _financial_item_signature(item: dict) -> tuple:
+    addons = tuple(
+        (
+            addon.get("addon_type"), addon.get("label"), addon.get("quantity"),
+            addon.get("weight"), addon.get("rate"), addon.get("amount"),
+        )
+        for addon in (item.get("addons") or [])
+    )
+    return (
+        item.get("barcode"), item.get("item_id"), bool(item.get("is_unstock")),
+        item.get("qty"), item.get("gross_weight"), item.get("less_weight"),
+        item.get("net_weight"), item.get("purity"), item.get("metal_rate"),
+        item.get("making_charge_type"), item.get("making_charge_rate"),
+        item.get("making_charge_amount"), item.get("ghat_type"), item.get("ghat_value"),
+        item.get("ghat_amount"), addons, item.get("addons_total"),
+        item.get("stone_charge"), item.get("other_charges"),
+        item.get("cgst_amount"), item.get("sgst_amount"), item.get("igst_amount"),
+        item.get("total_value_before_tax"), item.get("total_value"),
+    )
+
+
+def _finalized_item_money_changed(existing: list[dict], proposed: list[dict]) -> bool:
+    if len(existing or []) != len(proposed or []):
+        return True
+    return any(
+        _financial_item_signature(old) != _financial_item_signature(new)
+        for old, new in zip(existing or [], proposed or [])
+    )
 
 
 async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
@@ -1077,6 +1325,232 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
     )
 
 
+def _advance_firm_filter(firm_id: str) -> dict:
+    return (
+        {"firm_id": "IE1"}
+        if firm_id == "IE1"
+        else {"$or": [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]}
+    )
+
+
+async def _allocate_invoice_advances_in_session(
+    *,
+    invoice_id: str,
+    invoice_number: str,
+    customer_id: str,
+    customer_name: str,
+    customer_phone: str,
+    firm_id: str,
+    requested_amount: float,
+    payment_method: Optional[str],
+    reference_number: Optional[str],
+    current_user: dict,
+    session,
+) -> list[dict]:
+    """Deduct a requested advance amount and return its exact ledger breakdown."""
+    requested_amount = _round_money(_money(requested_amount, "Advance amount"))
+    if requested_amount <= 0:
+        return []
+    if not customer_id:
+        raise HTTPException(status_code=422, detail="Select a customer before applying an advance")
+
+    firm_filter = _advance_firm_filter(firm_id)
+    active_advances = await database.db.advances.find(
+        {"customer_id": customer_id, "status": "Active", **firm_filter},
+        session=session,
+    ).sort("created_at", 1).to_list(None)
+    active_advances = [
+        await _normalize_active_advance_in_session(advance, session=session)
+        for advance in active_advances
+    ]
+    available = sum(float(advance.get("remaining_amount", 0) or 0) for advance in active_advances)
+    if not math.isfinite(available):
+        raise HTTPException(status_code=409, detail="Customer advance balances require review")
+
+    if available + 0.005 < requested_amount:
+        if not payment_method:
+            raise HTTPException(
+                status_code=409,
+                detail="The requested advance is not available. Enter how the additional advance was collected.",
+            )
+        shortfall = _round_money(requested_amount - available)
+        new_advance = {
+            "id": str(uuid.uuid4()),
+            "customer_id": customer_id,
+            "customer_name": customer_name,
+            "customer_phone": customer_phone,
+            "amount": shortfall,
+            "remaining_amount": shortfall,
+            "used_amount": 0,
+            "payment_method": payment_method,
+            "reference_number": reference_number,
+            "status": "Active",
+            "used_in_invoices": [],
+            "usage_records": [],
+            "notes": f"Auto-recorded during correction of {invoice_number}",
+            "created_at": get_ist_now_isoformat(),
+            "created_by": str(current_user.get("id", current_user.get("_id", ""))),
+            "source": "invoice_correction",
+            "source_invoice_id": invoice_id,
+            "firm_id": firm_id,
+        }
+        await database.db.advances.insert_one(new_advance, session=session)
+        active_advances.append(new_advance)
+
+    remaining = requested_amount
+    breakdown: list[dict] = []
+    for advance in active_advances:
+        if remaining <= 0.005:
+            break
+        available_here = _money(
+            advance.get("remaining_amount", advance.get("amount", 0)),
+            f"Advance {advance.get('id', '')} remaining amount",
+        )
+        deduct = _round_money(min(remaining, available_here))
+        if deduct <= 0:
+            continue
+        updated = await database.db.advances.find_one_and_update(
+            {
+                "id": advance["id"],
+                "status": "Active",
+                "remaining_amount": {"$gte": deduct},
+                "used_in_invoices": {"$ne": invoice_id},
+                **firm_filter,
+            },
+            {
+                "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
+                "$addToSet": {
+                    "used_in_invoices": invoice_id,
+                    "usage_records": {
+                        "invoice_id": invoice_id,
+                        "invoice_number": invoice_number,
+                        "amount": deduct,
+                    },
+                },
+                "$set": {"updated_at": get_ist_now_isoformat()},
+            },
+            return_document=True,
+            session=session,
+        )
+        if not updated:
+            continue
+        if float(updated.get("remaining_amount", 0) or 0) <= 0.005:
+            await database.db.advances.update_one(
+                {"id": advance["id"]},
+                {"$set": {"status": "Used", "updated_at": get_ist_now_isoformat()}},
+                session=session,
+            )
+        breakdown.append({"advance_id": advance["id"], "amount": deduct})
+        remaining = _round_money(remaining - deduct)
+
+    if remaining > 0.005:
+        raise HTTPException(
+            status_code=409,
+            detail="The requested customer advance changed while saving. Refresh and try again.",
+        )
+    return breakdown
+
+
+async def _replace_invoice_advance_in_session(
+    invoice: dict,
+    *,
+    requested_amount: float,
+    payment_method: Optional[str],
+    reference_number: Optional[str],
+    current_user: dict,
+    session,
+) -> list[dict]:
+    current_amount = _money(invoice.get("advance_amount", 0), "Current invoice advance")
+    if current_amount > 0:
+        await _restore_invoice_advances_in_session(invoice, session=session)
+    return await _allocate_invoice_advances_in_session(
+        invoice_id=invoice["id"],
+        invoice_number=invoice.get("invoice_number") or invoice["id"],
+        customer_id=invoice.get("customer_id") or "",
+        customer_name=invoice.get("customer_name") or "",
+        customer_phone=invoice.get("customer_whatsapp") or invoice.get("customer_phone") or "",
+        firm_id=invoice.get("firm_id") or "NJ",
+        requested_amount=requested_amount,
+        payment_method=payment_method,
+        reference_number=reference_number,
+        current_user=current_user,
+        session=session,
+    )
+
+
+async def _insert_invoice_revision_in_session(
+    *,
+    operation: str,
+    invoice_id: str,
+    invoice_number: Optional[str],
+    firm_id: str,
+    before: dict,
+    after: dict,
+    current_user: dict,
+    session,
+    idempotency_key: Optional[str] = None,
+    related_invoice_id: Optional[str] = None,
+) -> None:
+    def snapshot(document: dict) -> dict:
+        result = copy.deepcopy(document)
+        result.pop("_id", None)
+        return result
+
+    revision = {
+        "id": str(uuid.uuid4()),
+        "invoice_id": invoice_id,
+        "invoice_number": invoice_number,
+        "firm_id": firm_id,
+        "operation": operation,
+        "before": snapshot(before),
+        "after": snapshot(after),
+        "related_invoice_id": related_invoice_id,
+        "created_at": get_ist_now_isoformat(),
+        "created_by": str(current_user.get("id", current_user.get("_id", ""))),
+        "created_by_username": current_user.get("username", ""),
+    }
+    if idempotency_key:
+        revision["idempotency_key"] = idempotency_key
+    await database.db.invoice_revisions.insert_one(revision, session=session)
+
+
+async def _reconcile_corrected_stock_in_session(
+    invoice_id: str,
+    old_items: list[dict],
+    new_items: list[dict],
+    *,
+    session,
+) -> None:
+    old_barcodes = set(_invoice_stock_barcodes(old_items))
+    new_barcodes = set(_invoice_stock_barcodes(new_items))
+    removed = sorted(old_barcodes - new_barcodes)
+    added = sorted(new_barcodes - old_barcodes)
+    retained = sorted(old_barcodes & new_barcodes)
+
+    await _validate_invoice_stock_records_in_session(new_items, session=session)
+    for barcode in retained:
+        stock = await database.db.stock_items.find_one({"id": barcode, "deleted_at": None}, session=session)
+        if not stock or stock.get("status") != "sold" or stock.get("invoice_id") != invoice_id:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} is no longer linked to this invoice")
+    for barcode in removed:
+        result = await database.db.stock_items.update_one(
+            {"id": barcode, "deleted_at": None, "status": "sold", "invoice_id": invoice_id},
+            {
+                "$set": {"status": "in_stock", "last_modified": get_ist_now_isoformat()},
+                "$unset": {"sold_at": "", "invoice_id": ""},
+            },
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} could not be released safely")
+    if added:
+        await _claim_invoice_stock_items_in_session(invoice_id, added, session=session)
+
+
 async def _delete_finalized_invoice_in_transaction(
     invoice_id: str,
     firm_id: str,
@@ -1363,6 +1837,25 @@ async def update_draft_invoice(
     if "items" in clean:
         _validate_invoice_stock_lines(clean.get("items") or [])
 
+    if existing_status == InvoiceStatus.FINALIZED.value:
+        direct_financial_fields = {
+            "subtotal", "discount_percent", "discount_amount", "tax_details",
+            "grand_total", "round_off", "payments", "balance_due", "advance_amount",
+            "advance_payment_method", "advance_reference",
+        }
+        if any(field in clean for field in direct_financial_fields):
+            raise HTTPException(
+                status_code=409,
+                detail="Use Edit Invoice for finalized financial corrections so stock, advances, totals, and history stay synchronized.",
+            )
+        if "items" in clean and _finalized_item_money_changed(
+            existing.get("items") or [], clean.get("items") or []
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Use Edit Invoice for finalized item or charge changes. Photo and HUID-only updates remain allowed here.",
+            )
+
     # Only admin can change invoice_number directly (with duplicate check)
     if "invoice_number" in clean:
         user_role = current_user.get("role")
@@ -1535,6 +2028,577 @@ async def update_draft_invoice(
             },
         )
     return sanitize_doc(updated)
+
+
+async def _correct_finalized_invoice_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    correction: FinalizedInvoiceCorrection,
+    current_user: dict,
+    *,
+    session,
+) -> dict:
+    existing = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+        session=session,
+    )
+    if not existing:
+        raise HTTPException(status_code=409, detail="Invoice is no longer finalized")
+    invoice_firm = existing.get("firm_id") or "NJ"
+    if invoice_firm != firm_id:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if correction.expected_updated_at and existing.get("updated_at") != correction.expected_updated_at:
+        raise HTTPException(status_code=409, detail="Invoice changed after you opened it. Refresh and review again.")
+    if existing.get("irn") or existing.get("e_invoice_status") == "Generated":
+        raise HTTPException(
+            status_code=409,
+            detail="This invoice already has an IRN. Cancel or correct it through the statutory e-invoice workflow before editing money or items.",
+        )
+    if _has_verified_cashfree_payment(existing):
+        raise HTTPException(
+            status_code=409,
+            detail="Verified Cashfree payments lock finalized invoice corrections. Use the owner-approved refund workflow.",
+        )
+    blocking_cashfree = await database.db.cashfree_payment_requests.find_one(
+        {
+            "invoice_id": invoice_id,
+            "firm_id": "NJ",
+            "status": {"$in": ["ACTIVE", "VERIFIED_PENDING_POST", "REVIEW_REQUIRED"]},
+        },
+        session=session,
+    )
+    if blocking_cashfree:
+        raise HTTPException(status_code=409, detail="Resolve the Cashfree payment request before editing this invoice.")
+
+    data = correction.model_dump(exclude_unset=True)
+    data.pop("expected_updated_at", None)
+    proposed_items = (
+        [item.model_dump() for item in correction.items]
+        if correction.items is not None
+        else copy.deepcopy(existing.get("items") or [])
+    )
+    _validate_invoice_stock_lines(proposed_items)
+
+    proposed_payments = (
+        [payment.model_dump() for payment in correction.payments]
+        if correction.payments is not None
+        else copy.deepcopy(existing.get("payments") or [])
+    )
+    _assert_verified_cashfree_payments_preserved(existing.get("payments") or [], proposed_payments)
+    _assert_no_forged_cashfree_payments(existing.get("payments") or [], proposed_payments)
+    for index, payment in enumerate(proposed_payments, start=1):
+        amount = _money(payment.get("amount"), f"Payment {index}", minimum=0.01)
+        payment["amount"] = _round_money(amount)
+
+    discount_percent = (
+        data.get("discount_percent")
+        if "discount_percent" in data
+        else existing.get("discount_percent")
+    )
+    discount_amount = (
+        data.get("discount_amount")
+        if "discount_amount" in data
+        else existing.get("discount_amount", 0)
+    )
+    tax_mode = data.get("tax_mode") or _infer_invoice_tax_mode(existing)
+    old_gold_exchange = (
+        data.get("old_gold_exchange")
+        if "old_gold_exchange" in data
+        else existing.get("old_gold_exchange")
+    )
+    money = _recalculate_invoice_money(
+        proposed_items,
+        firm_id=firm_id,
+        tax_mode=tax_mode,
+        discount_percent=discount_percent,
+        discount_amount=discount_amount or 0,
+        old_gold_exchange=old_gold_exchange,
+    )
+
+    requested_advance = _money(
+        data.get("advance_amount", existing.get("advance_amount", 0)),
+        "Advance amount",
+    )
+    if requested_advance > money["grand_total"] + 0.005:
+        raise HTTPException(status_code=422, detail="Advance cannot exceed the corrected invoice total")
+    payments_total = _net_invoice_payment_total(proposed_payments)
+    if payments_total + requested_advance > money["grand_total"] + 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Payments plus advance exceed the corrected invoice total. Reduce the payment, advance, or discount.",
+        )
+
+    await _reconcile_corrected_stock_in_session(
+        invoice_id,
+        existing.get("items") or [],
+        proposed_items,
+        session=session,
+    )
+
+    advance_changed = abs(requested_advance - _money(existing.get("advance_amount", 0), "Current advance")) > 0.005
+    if advance_changed:
+        merged_for_advance = {**existing, **data}
+        advance_breakdown = await _replace_invoice_advance_in_session(
+            merged_for_advance,
+            requested_amount=requested_advance,
+            payment_method=data.get("advance_payment_method", existing.get("advance_payment_method")),
+            reference_number=data.get("advance_reference", existing.get("advance_reference")),
+            current_user=current_user,
+            session=session,
+        )
+    else:
+        advance_breakdown = copy.deepcopy(existing.get("advance_breakdown") or [])
+
+    customer_fields = {
+        "customer_name", "customer_prefix", "customer_whatsapp", "customer_phone",
+        "customer_address", "customer_city", "customer_state", "customer_village",
+        "customer_pincode", "customer_aadhar", "customer_pan", "customer_father_name",
+        "customer_gstin", "customer_business_name", "is_b2b", "place_of_supply",
+        "place_of_supply_code", "payment_due_date", "notes", "created_at",
+        "advance_payment_method", "advance_reference",
+    }
+    update_fields = {key: value for key, value in data.items() if key in customer_fields}
+    if "customer_name" in update_fields and not str(update_fields["customer_name"] or "").strip():
+        raise HTTPException(status_code=422, detail="Customer name cannot be empty")
+    update_fields.update(money)
+    update_fields.pop("tax_mode", None)
+    update_fields.update({
+        "old_gold_exchange": old_gold_exchange,
+        "payments": proposed_payments,
+        "advance_amount": _round_money(requested_advance),
+        "advance_breakdown": advance_breakdown,
+        "balance_due": _round_money(max(0.0, money["grand_total"] - payments_total - requested_advance)),
+        "revision": int(existing.get("revision", 0) or 0) + 1,
+        "updated_at": get_ist_now_isoformat(),
+        "last_corrected_by": str(current_user.get("id", current_user.get("_id", ""))),
+    })
+
+    updated = await database.db.invoices.find_one_and_update(
+        {
+            "id": invoice_id,
+            "deleted_at": None,
+            "status": InvoiceStatus.FINALIZED.value,
+            "updated_at": existing.get("updated_at"),
+        },
+        {"$set": update_fields},
+        return_document=True,
+        session=session,
+    )
+    if not updated:
+        raise HTTPException(status_code=409, detail="Invoice changed while saving. Refresh and review again.")
+    await _insert_invoice_revision_in_session(
+        operation="correction",
+        invoice_id=invoice_id,
+        invoice_number=existing.get("invoice_number"),
+        firm_id=firm_id,
+        before=existing,
+        after=updated,
+        current_user=current_user,
+        session=session,
+    )
+    return updated
+
+
+@router.put("/invoices/{invoice_id}/correction")
+async def correct_finalized_invoice(
+    invoice_id: str,
+    correction: FinalizedInvoiceCorrection,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_billing_view),
+):
+    """Safely correct a finalized invoice, stock links, advance ledger, and totals."""
+    if not user_has_permission(current_user, "billing.edit_finalized"):
+        raise HTTPException(status_code=403, detail="Finalized invoice correction permission is required")
+    firm_id = verify_firm_access((firm_id or "NJ").strip(), request)
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice safety transaction is unavailable")
+    try:
+        async with await client.start_session() as session:
+            updated = await session.with_transaction(
+                lambda active: _correct_finalized_invoice_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    correction,
+                    current_user,
+                    session=active,
+                )
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Finalized invoice correction failed for %s", invoice_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Invoice correction failed safely; invoice, stock, payments, and advances were not changed.",
+        ) from exc
+
+    try:
+        await create_audit_log(
+            action="correct_finalized",
+            resource_type="invoice",
+            resource_id=invoice_id,
+            user=current_user,
+            firm_id=firm_id,
+            details={
+                "invoice_number": updated.get("invoice_number"),
+                "revision": updated.get("revision"),
+                "grand_total": updated.get("grand_total"),
+                "items_count": len(updated.get("items") or []),
+            },
+        )
+    except Exception as audit_error:
+        logging.warning("Post-commit correction audit failed for %s: %s", invoice_id, audit_error)
+
+    try:
+        cust_id = await _upsert_customer_from_invoice(updated)
+        if cust_id and cust_id != updated.get("customer_id"):
+            await database.db.invoices.update_one(
+                {"id": invoice_id, "status": InvoiceStatus.FINALIZED.value},
+                {"$set": {"customer_id": cust_id}},
+            )
+            updated["customer_id"] = cust_id
+    except Exception as customer_error:
+        logging.warning("Customer sync after invoice correction failed for %s: %s", invoice_id, customer_error)
+    return sanitize_doc(updated)
+
+
+def _split_payment_rows(payments: list[dict], allocations: list) -> tuple[list[dict], list[dict]]:
+    by_index: dict[int, float] = {}
+    for allocation in allocations:
+        if allocation.payment_index in by_index:
+            raise HTTPException(status_code=422, detail="Each payment can be allocated only once")
+        by_index[allocation.payment_index] = _round_money(
+            _money(allocation.amount, "Split payment amount")
+        )
+
+    source_rows: list[dict] = []
+    new_rows: list[dict] = []
+    for index, raw in enumerate(payments or []):
+        payment = copy.deepcopy(raw)
+        if _money(payment.get("refunded_amount", 0), "Refunded payment") > 0:
+            raise HTTPException(status_code=409, detail="Invoices with refunded payments cannot be split automatically")
+        original = _round_money(_money(payment.get("amount"), f"Payment {index + 1}", minimum=0.01))
+        moved = by_index.pop(index, 0.0)
+        if moved > original + 0.005:
+            raise HTTPException(status_code=422, detail=f"Payment {index + 1} allocation exceeds its amount")
+        remaining = _round_money(original - moved)
+        if remaining > 0.005:
+            source_payment = copy.deepcopy(payment)
+            source_payment["amount"] = remaining
+            source_rows.append(source_payment)
+        if moved > 0.005:
+            new_payment = copy.deepcopy(payment)
+            new_payment["amount"] = moved
+            new_rows.append(new_payment)
+    if by_index:
+        raise HTTPException(status_code=422, detail="A payment allocation refers to a missing payment row")
+    return source_rows, new_rows
+
+
+async def _split_finalized_invoice_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    split: FinalizedInvoiceSplit,
+    idempotency_key: str,
+    current_user: dict,
+    *,
+    session,
+) -> tuple[dict, dict, bool]:
+    existing = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+        session=session,
+    )
+    if not existing:
+        raise HTTPException(status_code=409, detail="Invoice is no longer finalized")
+    invoice_firm = existing.get("firm_id") or "NJ"
+    if invoice_firm != firm_id:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if existing.get("last_split_idempotency_key") == idempotency_key:
+        replay = await database.db.invoices.find_one(
+            {"id": existing.get("last_split_invoice_id"), "deleted_at": None},
+            session=session,
+        )
+        if replay:
+            return existing, replay, True
+    if split.expected_updated_at and existing.get("updated_at") != split.expected_updated_at:
+        raise HTTPException(status_code=409, detail="Invoice changed after you opened it. Refresh and review again.")
+    if existing.get("irn") or existing.get("e_invoice_status") == "Generated":
+        raise HTTPException(status_code=409, detail="An IRN-issued invoice cannot be split automatically")
+    if existing.get("old_gold_exchange"):
+        raise HTTPException(
+            status_code=409,
+            detail="This invoice contains an old-gold exchange. Correct that allocation manually before splitting.",
+        )
+    if _has_verified_cashfree_payment(existing):
+        raise HTTPException(status_code=409, detail="An invoice with verified Cashfree payment cannot be split")
+    blocking_cashfree = await database.db.cashfree_payment_requests.find_one(
+        {
+            "invoice_id": invoice_id,
+            "firm_id": "NJ",
+            "status": {"$in": ["ACTIVE", "VERIFIED_PENDING_POST", "REVIEW_REQUIRED"]},
+        },
+        session=session,
+    )
+    if blocking_cashfree:
+        raise HTTPException(status_code=409, detail="Resolve the Cashfree payment request before splitting")
+
+    items = copy.deepcopy(existing.get("items") or [])
+    indexes = split.item_indexes
+    if len(set(indexes)) != len(indexes):
+        raise HTTPException(status_code=422, detail="The same item cannot be selected twice")
+    if any(index < 0 or index >= len(items) for index in indexes):
+        raise HTTPException(status_code=422, detail="A selected split item no longer exists")
+    if len(indexes) >= len(items):
+        raise HTTPException(status_code=422, detail="Keep at least one item on the original invoice")
+    moved_set = set(indexes)
+    source_items = [item for index, item in enumerate(items) if index not in moved_set]
+    new_items = [item for index, item in enumerate(items) if index in moved_set]
+
+    tax_mode = _infer_invoice_tax_mode(existing)
+    original_check = _recalculate_invoice_money(
+        items,
+        firm_id=firm_id,
+        tax_mode=tax_mode,
+        discount_percent=existing.get("discount_percent"),
+        discount_amount=existing.get("discount_amount", 0),
+    )
+    original_total = _money(existing.get("grand_total"), "Original invoice total")
+    if abs(original_check["grand_total"] - original_total) > 1.01:
+        raise HTTPException(
+            status_code=409,
+            detail="This invoice uses legacy totals. Open Edit Invoice and save it once before splitting.",
+        )
+
+    original_discount = _round_money(_money(existing.get("discount_amount", 0), "Original discount"))
+    new_discount = _round_money(split.new_invoice_discount_amount)
+    if new_discount > original_discount + 0.005:
+        raise HTTPException(status_code=422, detail="New invoice discount exceeds the original discount")
+    source_discount = _round_money(original_discount - new_discount)
+    source_money = _recalculate_invoice_money(
+        source_items,
+        firm_id=firm_id,
+        tax_mode=tax_mode,
+        discount_percent=None,
+        discount_amount=source_discount,
+    )
+    new_money = _recalculate_invoice_money(
+        new_items,
+        firm_id=firm_id,
+        tax_mode=tax_mode,
+        discount_percent=None,
+        discount_amount=new_discount,
+    )
+    preservation_adjustment = _round_money(
+        original_total - source_money["grand_total"] - new_money["grand_total"]
+    )
+    if abs(preservation_adjustment) > 1.01:
+        raise HTTPException(status_code=409, detail="Split totals do not reconcile with the original invoice")
+    source_money["grand_total"] = _round_money(source_money["grand_total"] + preservation_adjustment)
+    source_money["round_off"] = _round_money(source_money["round_off"] + preservation_adjustment)
+
+    source_payments, new_payments = _split_payment_rows(
+        existing.get("payments") or [], split.payment_allocations
+    )
+    original_advance = _round_money(_money(existing.get("advance_amount", 0), "Original advance"))
+    new_advance = _round_money(split.new_invoice_advance_amount)
+    if new_advance > original_advance + 0.005:
+        raise HTTPException(status_code=422, detail="New invoice advance exceeds the original advance")
+    source_advance = _round_money(original_advance - new_advance)
+    source_paid = _net_invoice_payment_total(source_payments)
+    new_paid = _net_invoice_payment_total(new_payments)
+    if source_paid + source_advance > source_money["grand_total"] + 1:
+        raise HTTPException(status_code=422, detail="Original invoice payment allocation would overpay it")
+    if new_paid + new_advance > new_money["grand_total"] + 1:
+        raise HTTPException(status_code=422, detail="New invoice payment allocation would overpay it")
+
+    counter = await database.db.counters.find_one_and_update(
+        {"_id": f"invoice_number_{firm_id}"},
+        {"$inc": {"sequence_value": 1}},
+        upsert=True,
+        return_document=True,
+        session=session,
+    )
+    new_invoice_number = _format_invoice_number_for_firm(firm_id, counter["sequence_value"])
+    new_invoice_id = str(uuid.uuid4())
+
+    if original_advance > 0:
+        await _restore_invoice_advances_in_session(existing, session=session)
+    common_advance = {
+        "customer_id": existing.get("customer_id") or "",
+        "customer_name": existing.get("customer_name") or "",
+        "customer_phone": existing.get("customer_whatsapp") or existing.get("customer_phone") or "",
+        "firm_id": firm_id,
+        "payment_method": existing.get("advance_payment_method"),
+        "reference_number": existing.get("advance_reference"),
+        "current_user": current_user,
+        "session": session,
+    }
+    source_breakdown = await _allocate_invoice_advances_in_session(
+        invoice_id=invoice_id,
+        invoice_number=existing.get("invoice_number") or invoice_id,
+        requested_amount=source_advance,
+        **common_advance,
+    )
+    new_breakdown = await _allocate_invoice_advances_in_session(
+        invoice_id=new_invoice_id,
+        invoice_number=new_invoice_number,
+        requested_amount=new_advance,
+        **common_advance,
+    )
+
+    for item in new_items:
+        barcode = str(item.get("barcode") or "").strip()
+        if not barcode or item.get("is_unstock", False):
+            continue
+        result = await database.db.stock_items.update_one(
+            {"id": barcode, "deleted_at": None, "status": "sold", "invoice_id": invoice_id},
+            {"$set": {"invoice_id": new_invoice_id, "last_modified": get_ist_now_isoformat()}},
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(status_code=409, detail=f"Stock tag {barcode} changed while splitting")
+
+    now = get_ist_now_isoformat()
+    new_document = copy.deepcopy(existing)
+    new_document.pop("_id", None)
+    for field in (
+        "finalize_idempotency_key", "last_split_idempotency_key", "last_split_invoice_id",
+        "irn", "ack_no", "ack_date", "e_invoice_signed_qr", "e_invoice_status",
+        "e_invoice_generated_at", "cashfree_review_required", "cashfree_review_reason",
+    ):
+        new_document.pop(field, None)
+    new_document.update(new_money)
+    new_document.pop("tax_mode", None)
+    new_document.update({
+        "id": new_invoice_id,
+        "invoice_number": new_invoice_number,
+        "status": InvoiceStatus.FINALIZED.value,
+        "items": new_money["items"],
+        "payments": new_payments,
+        "advance_amount": new_advance,
+        "advance_breakdown": new_breakdown,
+        "advance_payment_method": existing.get("advance_payment_method") if new_advance > 0 else None,
+        "advance_reference": existing.get("advance_reference") if new_advance > 0 else None,
+        "balance_due": _round_money(max(0.0, new_money["grand_total"] - new_paid - new_advance)),
+        "connected_bills": [invoice_id],
+        "split_from_invoice_id": invoice_id,
+        "split_from_invoice_number": existing.get("invoice_number"),
+        "notes": split.new_invoice_notes if split.new_invoice_notes is not None else existing.get("notes"),
+        "created_by": str(current_user.get("id", current_user.get("_id", ""))),
+        "updated_at": now,
+        "revision": 1,
+    })
+    await database.db.invoices.insert_one(new_document, session=session)
+
+    source_update = copy.deepcopy(source_money)
+    source_update.pop("tax_mode", None)
+    source_update.update({
+        "items": source_money["items"],
+        "payments": source_payments,
+        "advance_amount": source_advance,
+        "advance_breakdown": source_breakdown,
+        "advance_payment_method": existing.get("advance_payment_method") if source_advance > 0 else None,
+        "advance_reference": existing.get("advance_reference") if source_advance > 0 else None,
+        "balance_due": _round_money(max(0.0, source_money["grand_total"] - source_paid - source_advance)),
+        "updated_at": now,
+        "revision": int(existing.get("revision", 0) or 0) + 1,
+        "last_split_idempotency_key": idempotency_key,
+        "last_split_invoice_id": new_invoice_id,
+    })
+    source = await database.db.invoices.find_one_and_update(
+        {
+            "id": invoice_id,
+            "deleted_at": None,
+            "status": InvoiceStatus.FINALIZED.value,
+            "updated_at": existing.get("updated_at"),
+        },
+        {"$set": source_update, "$addToSet": {"connected_bills": new_invoice_id}},
+        return_document=True,
+        session=session,
+    )
+    if not source:
+        raise HTTPException(status_code=409, detail="Invoice changed while splitting")
+
+    await _insert_invoice_revision_in_session(
+        operation="split",
+        invoice_id=invoice_id,
+        invoice_number=existing.get("invoice_number"),
+        firm_id=firm_id,
+        before=existing,
+        after=source,
+        current_user=current_user,
+        session=session,
+        idempotency_key=idempotency_key,
+        related_invoice_id=new_invoice_id,
+    )
+    return source, new_document, False
+
+
+@router.post("/invoices/{invoice_id}/split")
+async def split_finalized_invoice(
+    invoice_id: str,
+    split: FinalizedInvoiceSplit,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_billing_view),
+):
+    """Atomically move selected items and allocated money to a new invoice number."""
+    if not user_has_permission(current_user, "billing.edit_finalized"):
+        raise HTTPException(status_code=403, detail="Finalized invoice correction permission is required")
+    firm_id = verify_firm_access((firm_id or "NJ").strip(), request)
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    idempotency_key = (request.headers.get("Idempotency-Key") or "").strip()
+    if not idempotency_key:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is required for invoice split")
+    if len(idempotency_key) > 200:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is too long")
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice safety transaction is unavailable")
+    try:
+        async with await client.start_session() as session:
+            source, created, replayed = await session.with_transaction(
+                lambda active: _split_finalized_invoice_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    split,
+                    idempotency_key,
+                    current_user,
+                    session=active,
+                )
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Finalized invoice split failed for %s", invoice_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Invoice split failed safely; no invoice number, item, stock, payment, or advance was changed.",
+        ) from exc
+
+    if not replayed:
+        try:
+            await create_audit_log(
+                action="split",
+                resource_type="invoice",
+                resource_id=invoice_id,
+                user=current_user,
+                firm_id=firm_id,
+                details={
+                    "source_invoice_number": source.get("invoice_number"),
+                    "new_invoice_id": created.get("id"),
+                    "new_invoice_number": created.get("invoice_number"),
+                    "moved_items_count": len(created.get("items") or []),
+                },
+            )
+        except Exception as audit_error:
+            logging.warning("Post-commit split audit failed for %s: %s", invoice_id, audit_error)
+    return {"source_invoice": sanitize_doc(source), "new_invoice": sanitize_doc(created), "replayed": replayed}
 
 
 # ── One-shot fix for historical invoices with wrong balance_due ───────────────

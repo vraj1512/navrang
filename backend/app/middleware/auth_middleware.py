@@ -2,11 +2,11 @@
 
 from typing import Iterable
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-from app.utils.security import decode_token
+from app.dependencies import validate_authenticated_token
 
 PUBLIC_PATHS: Iterable[str] = {
     "/",
@@ -17,7 +17,6 @@ PUBLIC_PATHS: Iterable[str] = {
     "/api/auth/logout",
     "/api/auth/webauthn/login/options",  # 🔐 WebAuthn login - user is logging in (not authenticated yet)
     "/api/auth/webauthn/login/complete",  # 🔐 WebAuthn login completion - user is logging in
-    "/api/auth/webauthn/users",  # 🔐 WebAuthn user list - login page needs this before user is authenticated
     "/api/delivery",  # 📦 DELIVERY: Landing page for manual voucher entry
     "/api/cashfree/webhooks",  # Signed Cashfree server-to-server notifications
 }
@@ -68,12 +67,12 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 )
 
             try:
-                payload = decode_token(access_token)
-                request.state.token_payload = payload
-            except Exception:
+                user = await validate_authenticated_token(access_token)
+                request.state.current_user = user
+            except HTTPException as exc:
                 return JSONResponse(
                     status_code=401,
-                    content={"detail": "Invalid or expired token"}
+                    content={"detail": exc.detail}
                 )
 
         response = await call_next(request)

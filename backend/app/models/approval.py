@@ -48,7 +48,7 @@ class SettlementData(BaseModel):
 class PendingApproval(BaseModel):
     """Pending approval model"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    type: str  # "jewellery_entry" or "settlement"
+    type: str  # "jewellery_entry", "settlement", or "supplier_return"
     data: dict  # The actual entry data
     submitted_by: str  # Username
     submitted_by_name: str  # Full name
@@ -72,7 +72,7 @@ class PendingApproval(BaseModel):
     @classmethod
     def validate_type(cls, v: str) -> str:
         """Only allow known approval types"""
-        allowed_types = ['jewellery_entry', 'settlement']
+        allowed_types = ['jewellery_entry', 'settlement', 'supplier_return']
         if v not in allowed_types:
             raise ValueError(f"Invalid approval type. Must be one of: {allowed_types}")
         return v

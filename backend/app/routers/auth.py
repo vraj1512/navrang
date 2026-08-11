@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, Cookie
 from datetime import datetime, timedelta
 from typing import Optional
 import hashlib
+import hmac
 import logging
 from pydantic import BaseModel
 
@@ -234,49 +235,20 @@ async def login(request: Request, response: Response, user_data: UserLogin):
 
     response.set_cookie(**cookie_params)
 
-    # 🔒 SESSION MANAGEMENT: Create session record after successful login
+    # A cookie is not valid unless its server-side session is also persisted.
+    # This is what makes disabled-user and remote-revocation checks enforceable.
     try:
-        from app.models.session import SessionCreate
-        from app.utils.security import parse_user_agent, get_location_from_ip, hash_string
+        from app.services.session_service import create_authenticated_session
 
-        # Calculate expiration time (timedelta already imported at top of file)
-        expires_at = (datetime.utcnow() + token_expires).isoformat()
-
-        session_data = SessionCreate(
-            user_id=user["id"],
-            username=user["username"],
-            full_name=user["full_name"],
-            session_token=access_token,
-            user_agent=request.headers.get("user-agent", ""),
-            ip_address=client_ip,
-            expires_at=expires_at
+        await create_authenticated_session(
+            access_token=access_token,
+            user=user,
+            request=request,
+            expires_in=token_expires,
         )
-
-        # Insert session directly (skip session creation endpoint to avoid circular auth)
-        device_info = parse_user_agent(session_data.user_agent)
-        location = get_location_from_ip(session_data.ip_address)
-
-        from app.models.session import UserSession
-
-        session = UserSession(
-            user_id=session_data.user_id,
-            username=session_data.username,
-            full_name=session_data.full_name,
-            session_token=hash_string(session_data.session_token)[:16],
-            user_agent=session_data.user_agent,
-            device_type=device_info["device_type"],
-            browser=device_info["browser"],
-            os=device_info["os"],
-            ip_address=session_data.ip_address,
-            location=location,
-            expires_at=session_data.expires_at,
-            is_active=True
-        )
-
-        await database.db.sessions.insert_one(session.dict())
     except Exception as e:
-        logging.error(f"Failed to create session record for user {user.get('username')}: {e}. "
-                     f"Session tracking disabled for this login.")
+        logging.error("Failed to create session record for user %s: %s", user.get("username"), e)
+        raise HTTPException(status_code=503, detail="Unable to establish a secure session. Please try again.")
 
     # P1 FIX: Don't return token in response body - httpOnly cookie is sufficient
     # Returning token in body could expose it via XSS, browser extensions, or logs
@@ -405,7 +377,7 @@ async def verify_firm_access(
 
     input_hash = hashlib.sha256(body.passcode.encode()).hexdigest()
 
-    if input_hash != expected_hash:
+    if not hmac.compare_digest(input_hash, expected_hash):
         await create_audit_log(
             action="firm_verify_failed",
             resource_type="authentication",
@@ -415,7 +387,13 @@ async def verify_firm_access(
         raise HTTPException(status_code=400, detail="Invalid firm code.")
 
     firm_token = create_access_token(
-        data={"sub": "firm_access", "firm_id": "IE1", "type": "firm_access"},
+        data={
+            "sub": "firm_access",
+            "firm_id": "IE1",
+            "type": "firm_access",
+            "firm_user_id": current_user["id"],
+            "firm_username": current_user["username"],
+        },
         expires_delta=timedelta(hours=8),
     )
 

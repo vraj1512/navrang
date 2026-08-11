@@ -21,6 +21,7 @@ os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
 os.environ.setdefault("DB_NAME", "test_db")
 
 from app.routers import approvals
+from app.models.approval import PendingApproval
 
 
 def request(path):
@@ -93,6 +94,17 @@ def install_database(monkeypatch, *, existing=None, insert_error=None):
 
 def admin_user():
     return {"id": "admin-1", "username": "vraj", "role": "admin"}
+
+
+def test_supplier_return_is_a_valid_pending_approval_type():
+    approval = PendingApproval(
+        type="supplier_return",
+        data={"entry_id": "entry-1", "item_index": 0},
+        submitted_by="vivek",
+        submitted_by_name="Vivek",
+    )
+
+    assert approval.type == "supplier_return"
 
 
 def test_regular_approval_creates_real_supplier_return(monkeypatch):

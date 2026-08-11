@@ -263,6 +263,17 @@ async def serve_image(
         # Use decoded key for R2 operations
         image_key = decoded_key
 
+        # A syntactically valid object key is not proof that the caller may
+        # obtain a signed URL for it. Every application upload is registered
+        # before its URL is returned; reject unknown bucket objects instead of
+        # turning this endpoint into an authenticated R2 signing oracle.
+        upload = await database.db.file_uploads.find_one(
+            {"key": image_key},
+            {"_id": 0, "key": 1},
+        )
+        if not upload:
+            raise HTTPException(status_code=404, detail="Image not found")
+
         # Generate presigned URL (signing only, no file transfer)
         from app.utils.presigned_url_utils import get_presigned_url
         
