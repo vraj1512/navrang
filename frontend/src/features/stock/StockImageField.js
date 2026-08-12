@@ -5,7 +5,7 @@ import { del, postFormData } from '../../utils/api';
 import { convertToApiUrl, getImageKey } from '../../utils/imageUtils';
 import { toast } from 'sonner';
 
-export default function StockImageField({ label, value, onChange, multiple = false, required = false, showOptional = false, invalid = false, deleteOnRemove = false }) {
+export default function StockImageField({ label, value, onChange, multiple = false, required = false, showOptional = false, invalid = false, deleteOnRemove = false, capture = false }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const urls = multiple ? (value || []) : (value ? [value] : []);
@@ -100,7 +100,7 @@ export default function StockImageField({ label, value, onChange, multiple = fal
           </button>
         )}
       </div>
-      <input ref={inputRef} type="file" accept="image/*" multiple={multiple} onChange={upload} className="sr-only" />
+      <input ref={inputRef} type="file" accept="image/*" capture={capture ? 'environment' : undefined} multiple={multiple} onChange={upload} className="sr-only" />
     </div>
   );
 }

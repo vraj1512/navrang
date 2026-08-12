@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -67,6 +67,36 @@ class LinkExistingRequest(BaseModel):
 
 class SkipRequest(BaseModel):
     reason: Optional[str] = Field(None, max_length=300)
+
+
+class CatalogApplyRequest(BaseModel):
+    item_name_map: Dict[str, str] = Field(default_factory=dict)
+    category_map: Dict[str, str] = Field(default_factory=dict)
+
+
+def _clean_catalog_value(value: str, label: str) -> str:
+    cleaned = " ".join(str(value or "").split())
+    if not cleaned:
+        raise HTTPException(status_code=422, detail=f"{label} cannot be blank")
+    if len(cleaned) > 120:
+        raise HTTPException(status_code=422, detail=f"{label} is too long")
+    return cleaned
+
+
+def _catalog_mapping(mapping: Dict[str, str], label: str) -> Dict[str, str]:
+    cleaned: Dict[str, str] = {}
+    for source, target in mapping.items():
+        normalized_source = _clean_catalog_value(source, label)
+        normalized_target = _clean_catalog_value(target, label)
+        if normalized_source != normalized_target:
+            cleaned[normalized_source] = normalized_target
+    chained_sources = sorted(set(cleaned).intersection(cleaned.values()))
+    if chained_sources:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{label} changes cannot chain through: {', '.join(chained_sources)}",
+        )
+    return cleaned
 
 
 def _prefill(doc: dict) -> dict:
@@ -216,6 +246,116 @@ async def import_categories(
     return {"categories": rows}
 
 
+@router.get("/catalog")
+async def import_catalog(current_user: dict = Depends(require_stock_import)):
+    del current_user
+    staging = database.db.munim_import_staging
+    stock = database.db.stock_items
+
+    async def grouped(field: str) -> list[dict]:
+        pipeline = [
+            {"$group": {
+                "_id": {"$ifNull": [f"${field}", ""]},
+                "total_count": {"$sum": 1},
+                "pending_count": {"$sum": {"$cond": [{"$eq": ["$import_status", STATUS_PENDING]}, 1, 0]}},
+                "imported_count": {"$sum": {"$cond": [{"$eq": ["$import_status", STATUS_IMPORTED]}, 1, 0]}},
+                "sample_refs": {"$push": "$munim_ref"},
+                "imported_tags": {"$push": {"$cond": [
+                    {"$eq": ["$import_status", STATUS_IMPORTED]}, "$new_tag_number", None
+                ]}},
+            }},
+            {"$sort": {"total_count": -1, "_id": 1}},
+        ]
+        values = []
+        async for row in staging.aggregate(pipeline):
+            value = row.get("_id") or "Uncategorised"
+            tags = [tag for tag in row.get("imported_tags", []) if isinstance(tag, int)]
+            live_count = await stock.count_documents({
+                "tag_number": {"$in": tags},
+                "deleted_at": None,
+            }) if tags else 0
+            values.append({
+                "value": value,
+                "total_count": row.get("total_count", 0),
+                "pending_count": row.get("pending_count", 0),
+                "imported_count": row.get("imported_count", 0),
+                "live_stock_count": live_count,
+                "sample_refs": [ref for ref in row.get("sample_refs", []) if ref][:5],
+            })
+        return values
+
+    return {"item_names": await grouped("item_name"), "categories": await grouped("category")}
+
+
+@router.post("/catalog/apply")
+async def apply_import_catalog(
+    body: CatalogApplyRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_import),
+):
+    item_name_map = _catalog_mapping(body.item_name_map, "Item name")
+    category_map = _catalog_mapping(body.category_map, "Category")
+    if not item_name_map and not category_map:
+        raise HTTPException(status_code=400, detail="Choose at least one changed item name or category")
+
+    staging = database.db.munim_import_staging
+    stock = database.db.stock_items
+    staging_updates = 0
+    stock_updates = 0
+    now = get_ist_now_isoformat()
+
+    for source, target in item_name_map.items():
+        imported_tags = [
+            row.get("new_tag_number")
+            async for row in staging.find(
+                {"item_name": source, "import_status": STATUS_IMPORTED},
+                {"new_tag_number": 1},
+            )
+            if isinstance(row.get("new_tag_number"), int)
+        ]
+        result = await staging.update_many({"item_name": source}, {"$set": {"item_name": target}})
+        staging_updates += result.modified_count
+        if imported_tags:
+            result = await stock.update_many(
+                {"tag_number": {"$in": imported_tags}, "deleted_at": None},
+                {"$set": {"item_name": target, "last_modified": now, "modified_by": current_user.get("username")}},
+            )
+            stock_updates += result.modified_count
+
+    for source, target in category_map.items():
+        imported_tags = [
+            row.get("new_tag_number")
+            async for row in staging.find(
+                {"category": source, "import_status": STATUS_IMPORTED},
+                {"new_tag_number": 1},
+            )
+            if isinstance(row.get("new_tag_number"), int)
+        ]
+        result = await staging.update_many({"category": source}, {"$set": {"category": target}})
+        staging_updates += result.modified_count
+        if imported_tags:
+            result = await stock.update_many(
+                {"tag_number": {"$in": imported_tags}, "deleted_at": None},
+                {"$set": {"category": target, "last_modified": now, "modified_by": current_user.get("username")}},
+            )
+            stock_updates += result.modified_count
+
+    await create_audit_log(
+        action="stock_import_catalog_apply",
+        resource_type="munim_import_catalog",
+        resource_id="legacy-import",
+        user=current_user,
+        details={
+            "item_name_map": item_name_map,
+            "category_map": category_map,
+            "staging_updates": staging_updates,
+            "stock_updates": stock_updates,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"staging_updates": staging_updates, "stock_updates": stock_updates}
+
+
 @router.get("/{munim_ref}")
 async def get_import_piece(
     munim_ref: str,
@@ -241,7 +381,18 @@ async def mark_imported(
     if not doc:
         raise HTTPException(status_code=404, detail="Piece not found in import queue")
     if doc.get("import_status") == STATUS_IMPORTED:
+        if doc.get("new_tag_number") != body.tag_number:
+            raise HTTPException(status_code=409, detail="This old-stock product is already linked to another tag")
         return {"munim_ref": munim_ref, "already": True, "new_tag_number": doc.get("new_tag_number")}
+
+    stock = await database.db.stock_items.find_one({
+        "tag_number": body.tag_number,
+        "deleted_at": None,
+        "migration_source.type": "munim_import",
+        "migration_source.munim_ref": munim_ref,
+    })
+    if not stock:
+        raise HTTPException(status_code=409, detail="The saved stock tag is not linked to this old-stock product")
 
     now = get_ist_now_isoformat()
     await database.db.munim_import_staging.update_one(
