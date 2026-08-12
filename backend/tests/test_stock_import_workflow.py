@@ -1,0 +1,126 @@
+import asyncio
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.models.stock import StockItemCreate
+
+
+STOCK_PATH = Path(__file__).resolve().parents[1] / "app" / "routers" / "stock.py"
+STOCK_SPEC = importlib.util.spec_from_file_location("stock_import_workflow_stock", STOCK_PATH)
+stock = importlib.util.module_from_spec(STOCK_SPEC)
+STOCK_SPEC.loader.exec_module(stock)
+
+IMPORT_PATH = Path(__file__).resolve().parents[1] / "app" / "routers" / "stock_import.py"
+IMPORT_SPEC = importlib.util.spec_from_file_location("stock_import_workflow_router", IMPORT_PATH)
+stock_import = importlib.util.module_from_spec(IMPORT_SPEC)
+IMPORT_SPEC.loader.exec_module(stock_import)
+
+
+def pending_import():
+    return {"munim_ref": "RING714", "import_status": "pending"}
+
+
+def create_payload(**overrides):
+    values = {
+        "item_name": "Ladies Ring",
+        "category": "RING",
+        "purity": "22K",
+        "touch": "916",
+        "gross_weight_grams": 4.25,
+        "migration_source": {"type": "munim_import", "munim_ref": "RING714"},
+    }
+    values.update(overrides)
+    return StockItemCreate(**values)
+
+
+def test_pending_munim_import_allows_staff_to_save_before_photos(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        create_payload(),
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff", "allowed_modules": ["stock_import"]},
+    ))
+
+    assert prepared["image_urls"] == []
+    assert prepared["batch_id"] is None
+    assert prepared["migration_source"] == {"type": "munim_import", "munim_ref": "RING714"}
+    staging.find_one.assert_awaited_once_with({"munim_ref": "RING714"})
+
+
+def test_munim_import_rejects_completed_reference(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value={"munim_ref": "RING714", "import_status": "imported"}))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            create_payload(),
+            current_user={"id": "staff-1", "username": "vivek", "role": "staff", "allowed_modules": ["stock_import"]},
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "no longer pending" in exc_info.value.detail
+
+
+def test_non_import_staff_entry_still_requires_a_jewellery_photo(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+    plain = StockItemCreate(
+        item_name="Ladies Ring",
+        category="RING",
+        purity="22K",
+        touch="916",
+        gross_weight_grams=4.25,
+    )
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            plain,
+            current_user={"id": "staff-1", "username": "vivek", "role": "staff", "allowed_modules": ["stock_import"]},
+        ))
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Staff stock entry requires: jewellery image"
+
+
+def test_catalog_mapping_rejects_chained_replacements():
+    with pytest.raises(stock_import.HTTPException) as exc_info:
+        stock_import._catalog_mapping({"LRING": "LADIES RING", "LADIES RING": "Ladies Ring"}, "Item name")
+
+    assert exc_info.value.status_code == 422
+    assert "cannot chain" in exc_info.value.detail
+
+
+def test_catalog_mapping_keeps_only_real_normalized_changes():
+    result = stock_import._catalog_mapping({" LRING ": "Ladies Ring", "RING": " RING "}, "Item name")
+    assert result == {"LRING": "Ladies Ring"}
+
+
+def test_mark_imported_requires_matching_migration_source(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()), update_one=AsyncMock())
+    stock_items = SimpleNamespace(find_one=AsyncMock(return_value=None))
+    monkeypatch.setattr(stock_import.database, "db", SimpleNamespace(
+        munim_import_staging=staging,
+        stock_items=stock_items,
+    ))
+    monkeypatch.setattr(stock_import, "create_audit_log", AsyncMock())
+
+    with pytest.raises(stock_import.HTTPException) as exc_info:
+        asyncio.run(stock_import.mark_imported(
+            "RING714",
+            stock_import.MarkImportedRequest(tag_number=14001),
+            request=SimpleNamespace(client=None),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    stock_items.find_one.assert_awaited_once_with({
+        "tag_number": 14001,
+        "deleted_at": None,
+        "migration_source.type": "munim_import",
+        "migration_source.munim_ref": "RING714",
+    })
+    staging.update_one.assert_not_awaited()

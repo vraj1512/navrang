@@ -37,6 +37,7 @@ import {
   Images,
   Share2,
   Zap,
+  Camera,
 } from 'lucide-react';
 
 // Sidebar nav — restored to owner-curated layout (commit 834a5b6).
@@ -90,6 +91,7 @@ const navConfig = [
       { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
       { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
       { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
+      { label: 'Add Stock Photos', icon: Camera, path: '/stock/photos', module: 'inventory_write' },
       { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },
       { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
       // /gold-rates and /gold-purchase are admin-only at the route level (App.js)

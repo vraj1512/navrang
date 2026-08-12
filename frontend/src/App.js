@@ -93,6 +93,8 @@ const GoldInventory = lazy(() => import("./pages/GoldInventory"));
 const StockList = lazy(() => import("./pages/StockList"));
 const StockEntry = lazy(() => import("./pages/StockEntry"));
 const StockImport = lazy(() => import("./pages/StockImport"));
+const StockImportCatalog = lazy(() => import("./pages/StockImportCatalog"));
+const StockPhotoCapture = lazy(() => import("./pages/StockPhotoCapture"));
 const StockBatchDetail = lazy(() => import("./features/stock/StockBatchDetail"));
 const HUIDManager = lazy(() => import("./pages/HUIDManager"));
 
@@ -624,6 +626,22 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['stock_import']}>
                             <StockImport />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/import/catalog"
+                        element={
+                          <ProtectedRoute requiredModules={['stock_import']}>
+                            <StockImportCatalog />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/photos"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_write']}>
+                            <StockPhotoCapture />
                           </ProtectedRoute>
                         }
                       />

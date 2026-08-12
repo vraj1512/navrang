@@ -462,10 +462,29 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
     """Apply role rules and freeze the selected supplier's current name."""
     item_data = item.model_dump()
     is_admin = current_user.get("role") == "admin"
+    migration_source = item.migration_source or {}
+    is_munim_import = migration_source.get("type") == "munim_import"
+    munim_ref = _clean_required_text(migration_source.get("munim_ref"))
+
+    if migration_source and not is_munim_import:
+        raise HTTPException(status_code=422, detail="Unsupported migration source")
+    if is_munim_import:
+        if not munim_ref:
+            raise HTTPException(status_code=422, detail="Legacy import reference is required")
+        if not user_has_permission(current_user, "stock_import"):
+            raise HTTPException(status_code=403, detail="Legacy import permission is required")
+        staged = await database.db.munim_import_staging.find_one({"munim_ref": munim_ref})
+        if not staged:
+            raise HTTPException(status_code=404, detail="Legacy import item was not found")
+        if staged.get("import_status") != "pending":
+            raise HTTPException(status_code=409, detail="Legacy import item is no longer pending")
+        item_data["migration_source"] = {"type": "munim_import", "munim_ref": munim_ref}
+    else:
+        item_data["migration_source"] = None
 
     if not is_admin:
         missing = []
-        if not any(_clean_required_text(url) for url in item.image_urls):
+        if not is_munim_import and not any(_clean_required_text(url) for url in item.image_urls):
             missing.append("jewellery image")
         if missing:
             raise HTTPException(
@@ -644,6 +663,14 @@ async def create_stock_item(
                     detail="Idempotency key was reused with different stock details",
                 )
             return StockItem(**existing)
+        migration_source = item_data.get("migration_source") or {}
+        if migration_source.get("type") == "munim_import":
+            imported = await database.db.stock_items.find_one({
+                "migration_source.type": "munim_import",
+                "migration_source.munim_ref": migration_source.get("munim_ref"),
+            })
+            if imported:
+                return StockItem(**imported)
         raise
 
     # Audit log

@@ -163,7 +163,7 @@ export default function StockImport() {
   }, [search, appliedSearch, loadQueue, category, status]);
 
   const addPiece = useCallback((piece) => {
-    const params = new URLSearchParams({ mode: 'batch', munim_ref: piece.munim_ref });
+    const params = new URLSearchParams({ mode: 'single', munim_ref: piece.munim_ref });
     navigate(`/stock/new?${params.toString()}`, { state: { munimPrefill: piece, munimRef: piece.munim_ref } });
   }, [navigate]);
 
@@ -265,9 +265,14 @@ export default function StockImport() {
                 <h1 className="text-lg font-semibold leading-tight sm:text-xl">Import from old software</h1>
               </div>
             </div>
-            <button type="button" onClick={() => { loadStats(); loadCategories(status); loadQueue(appliedSearch, category, status); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 active:scale-95" aria-label="Refresh import list">
-              <RefreshCw size={18} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => navigate('/stock/import/catalog')} className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 active:scale-95" aria-label="Review imported names and categories" title="Review names and categories">
+                <PackageSearch size={18} />
+              </button>
+              <button type="button" onClick={() => { loadStats(); loadCategories(status); loadQueue(appliedSearch, category, status); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 active:scale-95" aria-label="Refresh import list">
+                <RefreshCw size={18} />
+              </button>
+            </div>
           </div>
         </header>
 

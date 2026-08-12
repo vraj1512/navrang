@@ -197,6 +197,14 @@ def derive_huid_string(huids: List["StockHuid"], fallback: Optional[str]) -> Opt
 class StockItemCreate(StockItemBase):
     """Fields for creating a new stock item"""
 
+    # This is intentionally create-only. The server validates a pending Munim
+    # staging record before accepting it, which permits the legacy workflow to
+    # save and print first, then capture photos on a phone by tag number.
+    migration_source: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Traceability for a validated legacy import, for example {'type': 'munim_import', 'munim_ref': 'RING714'}.",
+    )
+
     @model_validator(mode="after")
     def calculate_and_validate_net_weight(self):
         net_weight = round(

@@ -647,6 +647,17 @@ async def create_database_indexes():
             critical_index_failures.append("idx_stock_items_creator_idempotency")
         if not await safe_create_index(
             db.stock_items,
+            "migration_source.munim_ref",
+            unique=True,
+            name="idx_stock_items_munim_import_ref",
+            partialFilterExpression={
+                "migration_source.type": "munim_import",
+                "migration_source.munim_ref": {"$type": "string", "$gt": ""},
+            },
+        ):
+            critical_index_failures.append("idx_stock_items_munim_import_ref")
+        if not await safe_create_index(
+            db.stock_items,
             "rfid_epc",
             unique=True,
             name="idx_stock_items_rfid_epc",

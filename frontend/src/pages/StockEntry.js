@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronLeft, History, MapPin, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
@@ -63,20 +63,30 @@ function workflowState(item) {
 
 export default function StockEntry() {
   const { tagNumber } = useParams();
-  if (!tagNumber) return <StockBatchEntry />;
+  const location = useLocation();
+  const mode = new URLSearchParams(location.search).get('mode');
+  if (!tagNumber && mode === 'batch') return <StockBatchEntry />;
   return <SingleStockEntry tagNumber={tagNumber} />;
 }
 
 function SingleStockEntry({ tagNumber }) {
+  const location = useLocation();
   const navigate = useNavigate();
   const { user, hasModuleAccess } = useAuth();
   const isAdmin = user?.role === 'admin';
   const canMeltStock = isAdmin || hasModuleAccess('stock.melt');
-  const isEdit = true;
-  const imagesRequired = !isAdmin;
+  const routeMunimRef = useMemo(
+    () => new URLSearchParams(location.search).get('munim_ref'),
+    [location.search],
+  );
+  const initialMunimPrefill = location.state?.munimPrefill || null;
+  const [munimRef] = useState(() => location.state?.munimRef || routeMunimRef || null);
+  const isEdit = Boolean(tagNumber);
+  const isMunimImport = Boolean(!isEdit && munimRef);
+  const imagesRequired = !isAdmin && !isMunimImport;
 
   const [f, setF] = useState(BLANK);
-  const [loading, setLoading] = useState(isEdit);
+  const [loading, setLoading] = useState(isEdit || isMunimImport);
   const [saving, setSaving] = useState(false);
   const [nextTag, setNextTag] = useState(null);
   const [printing, setPrinting] = useState(false);
@@ -102,6 +112,24 @@ function SingleStockEntry({ tagNumber }) {
     });
   };
 
+  function applyPrefill(prefill) {
+    const pieceCount = Math.max(1, Number(prefill?.piece_count) || 1);
+    setF({
+      ...BLANK,
+      ...prefill,
+      batch_id: undefined,
+      supplier_id: '',
+      supplier_name: '',
+      image_urls: [],
+      supplier_tag_image_url: '',
+      piece_count: pieceCount,
+      huids: syncHuidSlots(prefill?.huids, pieceCount, {
+        grossWeightGrams: prefill?.gross_weight_grams,
+        category: prefill?.category,
+      }),
+    });
+  }
+
   useEffect(() => {
     if (isEdit) {
       get(`/stock/${tagNumber}`)
@@ -120,10 +148,42 @@ function SingleStockEntry({ tagNumber }) {
         })
         .catch(() => toast.error('Could not load item'))
         .finally(() => setLoading(false));
-    } else {
-      get('/stock/tag/next').then((res) => setNextTag((res.data || res).tag_number)).catch(() => {});
+      return undefined;
     }
-  }, [isEdit, tagNumber]);
+
+    if (initialMunimPrefill) {
+      applyPrefill(initialMunimPrefill);
+      setLoading(false);
+      return undefined;
+    }
+
+    if (munimRef) {
+      let active = true;
+      get(`/stock-import/${encodeURIComponent(munimRef)}`)
+        .then((res) => {
+          if (!active) return;
+          const data = res.data || res;
+          if (data.import_status !== 'pending') {
+            toast.error('This old-stock product is no longer pending import');
+            navigate('/stock/import', { replace: true });
+            return;
+          }
+          applyPrefill(data.prefill || data);
+        })
+        .catch((error) => {
+          toast.error(error?.response?.data?.detail || 'Could not load old-stock product');
+          navigate('/stock/import', { replace: true });
+        })
+        .finally(() => { if (active) setLoading(false); });
+      return () => { active = false; };
+    }
+
+    get('/stock/tag/next')
+      .then((res) => setNextTag((res.data || res).tag_number))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+    return undefined;
+  }, [isEdit, tagNumber, initialMunimPrefill, munimRef, navigate]);
 
   useEffect(() => {
     get('/suppliers?page=1&page_size=100')
@@ -174,6 +234,8 @@ function SingleStockEntry({ tagNumber }) {
     p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
       ? null
       : Number(p.supplier_purity);
+    p.batch_id = null;
+    if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
     return p;
   }
@@ -231,13 +293,23 @@ function SingleStockEntry({ tagNumber }) {
           headers: { 'Idempotency-Key': createKeyRef.current },
         });
         const created = res.data || res;
+        if (isMunimImport) {
+          try {
+            await post(`/stock-import/${encodeURIComponent(munimRef)}/imported`, { tag_number: Number(created.tag_number) });
+          } catch {
+            toast.error(`Tag #${created.tag_number} was saved, but the import list was not updated.`);
+            return;
+          }
+        }
         try {
           await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
-          toast.success(`Product added. Tag #${created.tag_number} sent to the printer.`);
+          toast.success(isMunimImport
+            ? `Imported as tag #${created.tag_number}. Tag sent to printer.`
+            : `Product added. Tag #${created.tag_number} sent to the printer.`);
         } catch (printError) {
-          toast.error(`Product added as tag #${created.tag_number}, but printing was not queued.`);
+          toast.error(`Tag #${created.tag_number} was saved, but printing was not queued.`);
         }
-        navigate(`/stock/${created.tag_number}/edit`);
+        navigate(isMunimImport ? '/stock/import' : `/stock/${created.tag_number}/edit`);
       }
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Save failed');
@@ -354,11 +426,11 @@ function SingleStockEntry({ tagNumber }) {
       <div className="min-h-screen bg-[#FBF8F1] pb-28 md:pb-8">
         <div className="mx-auto max-w-2xl px-3 sm:px-5">
         <div className="sticky top-0 z-30 -mx-3 flex items-center gap-2 border-b border-[#E7D9BE] bg-[#5C0E1B] px-3 py-3 text-white sm:-mx-5 sm:px-5 md:static md:mt-5 md:rounded-2xl md:border">
-          <button onClick={() => navigate('/stock')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label="Back to stock">
+          <button onClick={() => navigate(isMunimImport ? '/stock/import' : '/stock')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label={isMunimImport ? 'Back to old-stock import' : 'Back to stock'}>
             <ChevronLeft size={20} />
           </button>
           <h1 className="text-lg font-semibold">
-            {isEdit ? `Edit Tag #${tagNumber}` : 'Add Stock Item'}
+            {isEdit ? `Edit Tag #${tagNumber}` : (isMunimImport ? 'Review old-stock product' : 'Add Stock Item')}
             {!isEdit && nextTag ? <span className="text-sm text-gray-400 font-normal"> → next tag #{nextTag}</span> : null}
           </h1>
         </div>
@@ -381,6 +453,8 @@ function SingleStockEntry({ tagNumber }) {
         )}
 
         <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
+          <section>
+          <div className="mb-3 text-xs font-semibold text-gray-400">WHAT IS THIS ITEM?</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Item name *"><input className={inputCls} value={f.item_name} onChange={set('item_name')} placeholder="22K Necklace Set" /></Field>
             <Field label="Category *"><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Necklace Set" /></Field>
@@ -389,8 +463,11 @@ function SingleStockEntry({ tagNumber }) {
             <Field label="Touch *"><input className={inputCls} value={f.touch} onChange={set('touch')} placeholder="916" /></Field>
             <Field label="Size"><input className={inputCls} value={f.size || ''} onChange={set('size')} placeholder="16 / S / M / L" /></Field>
           </div>
+          </section>
 
-          <div className="text-xs font-semibold text-gray-400 pt-1">WEIGHTS (grams)</div>
+          <section>
+          <div className="text-xs font-semibold text-gray-400 pt-1">WEIGHT, MAKING &amp; EXTRA CHARGES</div>
+          <div className="mt-3 text-[11px] font-semibold text-[#9A8674]">WEIGHTS (grams)</div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Field label="Gross *"><input type="number" step="0.001" className={inputCls} value={f.gross_weight_grams} onChange={set('gross_weight_grams')} /></Field>
             <Field label="Less (stones)"><input type="number" step="0.001" className={inputCls} value={f.less_weight_grams} onChange={set('less_weight_grams')} /></Field>
@@ -399,7 +476,7 @@ function SingleStockEntry({ tagNumber }) {
           </div>
           <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
 
-          <div className="text-xs font-semibold text-gray-400 pt-1">CHARGES (₹)</div>
+          <div className="mt-4 text-[11px] font-semibold text-[#9A8674]">MAKING &amp; CHARGES (₹)</div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Field label="Making code"><input className={inputCls} value={f.making_code || ''} onChange={set('making_code')} placeholder="AJ9.5" /></Field>
             <Field label="Making"><input type="number" step="0.01" className={inputCls} value={f.making_charges} onChange={set('making_charges')} /></Field>
@@ -412,29 +489,7 @@ function SingleStockEntry({ tagNumber }) {
               <Field label="Other charges description"><input className={inputCls} value={f.other_charges_desc || ''} onChange={set('other_charges_desc')} placeholder="e.g. Enamel, Kundan, Meenakari" /></Field>
             </div>
           </div>
-
-          <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER & PHOTOS</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="Supplier">
-              <select className={inputCls} value={f.supplier_id || ''} onChange={chooseSupplier}>
-                <option value="">Choose supplier</option>
-                {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Supplier purity">
-              <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
-                <option value="">Choose purity</option>
-                <option value="92">92 → 916 (22K)</option>
-                <option value="84">84 → 833 (20K)</option>
-                <option value="75">75 → 750 (18K)</option>
-                <option value="58.5">58.5 → 585 (14K)</option>
-              </select>
-            </Field>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={f.image_urls || []} onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))} />
-            <StockImageField label="Supplier tag photo" showOptional value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
-          </div>
+          </section>
 
           <PiecesHuidSection
             pieceCount={f.piece_count}
@@ -454,6 +509,36 @@ function SingleStockEntry({ tagNumber }) {
             huids={f.huids}
             onChange={(value) => setF((current) => ({ ...current, hallmark_state: value }))}
           />
+
+          <section>
+          <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER</div>
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Field label="Supplier">
+              <select className={inputCls} value={f.supplier_id || ''} onChange={chooseSupplier}>
+                <option value="">Choose supplier</option>
+                {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Supplier purity">
+              <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
+                <option value="">Choose purity</option>
+                <option value="92">92 → 916 (22K)</option>
+                <option value="84">84 → 833 (20K)</option>
+                <option value="75">75 → 750 (18K)</option>
+                <option value="58.5">58.5 → 585 (14K)</option>
+              </select>
+            </Field>
+          </div>
+          </section>
+
+          <section>
+          <div className="text-xs font-semibold text-gray-400 pt-1">JEWELLERY &amp; TAG IMAGES</div>
+          {isMunimImport && <p className="mt-2 text-xs text-[#7A685C]">You can save and print this imported product first, then add both photos later from the phone using its new tag number.</p>}
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={f.image_urls || []} onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))} />
+            <StockImageField label="Supplier tag photo" showOptional value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
+          </div>
+          </section>
 
           <div className="text-xs font-semibold text-gray-400 pt-1">HALLMARK & LOCATION</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -503,7 +588,7 @@ function SingleStockEntry({ tagNumber }) {
               disabled={saving}
               className="flex items-center gap-1 bg-amber-600 text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50"
             >
-              <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Create and print tag')}
+              <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Save & print tag')}
             </button>
             {isEdit && (
               <button
@@ -570,7 +655,7 @@ function SingleStockEntry({ tagNumber }) {
             disabled={saving}
             className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
-            <PackageCheck size={17} /> {saving ? 'Saving...' : 'Save changes'}
+            <PackageCheck size={17} /> {saving ? 'Saving...' : (isEdit ? 'Save changes' : 'Save & print tag')}
           </button>
           {isEdit && (
             <button
