@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-12',
     updates: [
+      { type: 'fix', title: 'Imported Stock Purity Now Matches POS', desc: 'Review & Import now turns old purity formats such as 91.6 or 916 into the exact POS choice, such as 22K / 916. Staff choose from one fixed purity list, and the server saves supplier purity, jewellery purity and touch together so a product cannot reach billing with a missing gold rate.', commit: 'pending' },
       { type: 'fix', title: 'Hallmark Choice Is Now Clear and Exclusive', desc: 'The separate Has BIS Hallmark tick has been removed from stock entry. When an item has no HUID yet, choose exactly one clear option: hallmark present without the BIS triangle, BIS hallmark present with HUID still pending, or not hallmarked. The selected meaning is saved consistently for single items, batches and later edits.', commit: 'pending' },
       { type: 'feat', title: 'Stock Charges Now Save as a Proper Jewellery Breakdown', desc: 'When adding or correcting one stock item, tap Diamond, Kundan, Hallmark or More to add each charge separately. Stone and Special Labour are available too. Every line keeps its own name, quantity, weight, rate and final amount, then carries correctly into POS and tag printing. The old Other charges note is now made automatically from these saved lines, so it cannot disagree with the amount.', commit: 'pending' },
     ],

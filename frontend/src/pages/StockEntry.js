@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { cleanHuidsForPayload, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, normalizePurityPreset, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 
@@ -190,6 +190,7 @@ function SingleStockEntry({ tagNumber }) {
   const imagesRequired = !isAdmin && !isMunimImport;
 
   const [f, setF] = useState(BLANK);
+  const [purityImportIssue, setPurityImportIssue] = useState('');
   const [loading, setLoading] = useState(isEdit || isMunimImport);
   const [saving, setSaving] = useState(false);
   const [nextTag, setNextTag] = useState(null);
@@ -218,6 +219,11 @@ function SingleStockEntry({ tagNumber }) {
 
   function applyPrefill(prefill) {
     const pieceCount = Math.max(1, Number(prefill?.piece_count) || 1);
+    const purityPreset = normalizePurityPreset(prefill);
+    setPurityImportIssue(purityPreset ? '' : (
+      prefill?.purity_import_issue
+      || 'This old purity is not available in POS. Choose the correct POS purity before saving.'
+    ));
     setF({
       ...BLANK,
       ...prefill,
@@ -227,6 +233,9 @@ function SingleStockEntry({ tagNumber }) {
       supplier_name: '',
       image_urls: [],
       supplier_tag_image_url: '',
+      supplier_purity: purityPreset?.supplierPurity || '',
+      purity: purityPreset?.purity || '',
+      touch: purityPreset?.touch || '',
       piece_count: pieceCount,
       huids: syncHuidSlots(prefill?.huids, pieceCount, {
         grossWeightGrams: prefill?.gross_weight_grams,
@@ -382,8 +391,9 @@ function SingleStockEntry({ tagNumber }) {
   function validate() {
     if (!f.item_name.trim()) return 'Item name is required';
     if (!f.category.trim()) return 'Category is required';
-    if (!f.purity.trim()) return 'Purity is required';
-    if (!f.touch.trim()) return 'Touch is required';
+    if (isMunimImport && !hasCanonicalPurityPreset(f)) return 'Choose a purity that is available in POS';
+    if (!isMunimImport && !f.purity.trim()) return 'Purity is required';
+    if (!isMunimImport && !f.touch.trim()) return 'Touch is required';
     if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
     const stockError = validateStockRow(f, { imagesRequired });
     if (stockError) return stockError;
@@ -404,16 +414,13 @@ function SingleStockEntry({ tagNumber }) {
   function chooseSupplierPurity(event) {
     const supplierPurity = event.target.value;
     const supplier = suppliers.find((entry) => String(entry.id) === String(f.supplier_id));
-    const preset = {
-      '92': { purity: '22K', touch: '916' },
-      '84': { purity: '20K', touch: '833' },
-      '75': { purity: '18K', touch: '750' },
-      '58.5': { purity: '14K', touch: '585' },
-    }[supplierPurity];
+    const preset = PURITY_PRESETS.find((option) => option.supplierPurity === supplierPurity);
+    setPurityImportIssue('');
     setF((current) => ({
       ...current,
       supplier_purity: supplierPurity,
-      ...(preset || {}),
+      purity: preset?.purity || '',
+      touch: preset?.touch || '',
       wastage_percent: supplierWastageFor(supplier, supplierPurity) || current.wastage_percent,
     }));
   }
@@ -598,8 +605,22 @@ function SingleStockEntry({ tagNumber }) {
             <Field label="Item name *"><input className={inputCls} value={f.item_name} onChange={set('item_name')} placeholder="22K Necklace Set" /></Field>
             <Field label="Category *"><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Necklace Set" /></Field>
             <Field label="Subcategory"><input className={inputCls} value={f.subcategory || ''} onChange={set('subcategory')} /></Field>
-            <Field label="Purity *"><input className={inputCls} value={f.purity} onChange={set('purity')} placeholder="22K" /></Field>
-            <Field label="Touch *"><input className={inputCls} value={f.touch} onChange={set('touch')} placeholder="916" /></Field>
+            {isMunimImport ? (
+              <Field label="Purity for POS *" className="md:col-span-2">
+                <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
+                  <option value="">Choose purity</option>
+                  {PURITY_PRESETS.map((preset) => (
+                    <option key={preset.supplierPurity} value={preset.supplierPurity}>{preset.label}</option>
+                  ))}
+                </select>
+                {purityImportIssue && <span className="mt-1.5 block text-xs font-medium text-[#9B2C3D]">{purityImportIssue}</span>}
+              </Field>
+            ) : (
+              <>
+                <Field label="Purity *"><input className={inputCls} value={f.purity} onChange={set('purity')} placeholder="22K" /></Field>
+                <Field label="Touch *"><input className={inputCls} value={f.touch} onChange={set('touch')} placeholder="916" /></Field>
+              </>
+            )}
             <Field label="Size"><input className={inputCls} value={f.size || ''} onChange={set('size')} placeholder="16 / S / M / L" /></Field>
           </div>
           </section>
@@ -653,15 +674,16 @@ function SingleStockEntry({ tagNumber }) {
                 {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
               </select>
             </Field>
-            <Field label="Supplier purity">
-              <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
-                <option value="">Choose purity</option>
-                <option value="92">92 → 916 (22K)</option>
-                <option value="84">84 → 833 (20K)</option>
-                <option value="75">75 → 750 (18K)</option>
-                <option value="58.5">58.5 → 585 (14K)</option>
-              </select>
-            </Field>
+            {!isMunimImport && (
+              <Field label="Supplier purity">
+                <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
+                  <option value="">Choose purity</option>
+                  {PURITY_PRESETS.map((preset) => (
+                    <option key={preset.supplierPurity} value={preset.supplierPurity}>{preset.label}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </div>
           </section>
 

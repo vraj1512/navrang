@@ -54,6 +54,7 @@ from app.permissions import user_has_permission
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
+from app.utils.stock_purity import canonical_pos_stock_purity, pos_stock_purity_values_agree
 
 try:
     from PIL import Image
@@ -520,6 +521,18 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
         if staged.get("import_status") != "pending":
             raise HTTPException(status_code=409, detail="Legacy import item is no longer pending")
         item_data["migration_source"] = {"type": "munim_import", "munim_ref": munim_ref}
+        submitted_purity = (
+            item_data.get("supplier_purity"),
+            item_data.get("touch"),
+            item_data.get("purity"),
+        )
+        preset = canonical_pos_stock_purity(*submitted_purity)
+        if not preset or not pos_stock_purity_values_agree(*submitted_purity):
+            raise HTTPException(
+                status_code=422,
+                detail="Choose a POS purity: 22K / 916, 20K / 833, 18K / 750 or 14K / 585",
+            )
+        item_data.update(preset)
     else:
         item_data["migration_source"] = None
 

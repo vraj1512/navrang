@@ -7,6 +7,37 @@ export const PURITY_PRESETS = [
   { supplierPurity: '58.5', purity: '14K', touch: '585', label: '58.5 → 585 (14K)' },
 ];
 
+const PURITY_ALIASES = [
+  ['92', '91.6', '916', '22', '22K'],
+  ['84', '83.3', '833', '20', '20K'],
+  ['75', '75.3', '75.5', '750', '18', '18K'],
+  ['58.5', '585', '14', '14K'],
+];
+
+function purityToken(value) {
+  const text = String(value ?? '').trim().toUpperCase().replaceAll(' ', '');
+  if (!text) return '';
+  if (text.endsWith('K')) {
+    const parsed = Number(text.slice(0, -1));
+    return Number.isFinite(parsed) ? `${parsed}K` : text;
+  }
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? String(parsed) : text;
+}
+
+export function normalizePurityPreset(item = {}) {
+  const touch = purityToken(item.touch);
+  const sourceToken = touch || purityToken(item.purity) || purityToken(item.supplier_purity);
+  if (!sourceToken) return null;
+  const index = PURITY_ALIASES.findIndex((aliases) => aliases.includes(sourceToken));
+  return index >= 0 ? PURITY_PRESETS[index] : null;
+}
+
+export function hasCanonicalPurityPreset(item = {}) {
+  const preset = PURITY_PRESETS.find((option) => option.supplierPurity === purityToken(item.supplier_purity));
+  return Boolean(preset && purityToken(item.purity) === preset.purity && purityToken(item.touch) === preset.touch);
+}
+
 export function makeBatchId() {
   const day = new Date().toISOString().slice(2, 10).replaceAll('-', '');
   return `NJ-${day}-R${crypto.randomUUID().slice(0, 4).toUpperCase()}`;

@@ -49,6 +49,9 @@ def test_pending_munim_import_allows_staff_to_save_before_photos(monkeypatch):
     assert prepared["image_urls"] == []
     assert prepared["batch_id"] is None
     assert prepared["migration_source"] == {"type": "munim_import", "munim_ref": "RING714"}
+    assert prepared["supplier_purity"] == 92
+    assert prepared["purity"] == "22K"
+    assert prepared["touch"] == "916"
     staging.find_one.assert_awaited_once_with({"munim_ref": "RING714"})
 
 
@@ -84,6 +87,72 @@ def test_non_import_staff_entry_still_requires_a_jewellery_photo(monkeypatch):
 
     assert exc_info.value.status_code == 422
     assert exc_info.value.detail == "Staff stock entry requires: jewellery image"
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ({"purity": "91.6", "touch": "", "supplier_purity": None}, (92, "22K", "916")),
+        ({"purity": "", "touch": "833", "supplier_purity": None}, (84, "20K", "833")),
+        ({"purity": "83.30", "touch": "", "supplier_purity": "92"}, (84, "20K", "833")),
+        ({"purity": "75.50", "touch": "", "supplier_purity": "92"}, (75, "18K", "750")),
+        ({"purity": "750", "touch": "", "supplier_purity": None}, (75, "18K", "750")),
+        ({"purity": "", "touch": "585", "supplier_purity": None}, (58.5, "14K", "585")),
+    ],
+)
+def test_import_prefill_normalizes_legacy_purity_for_pos(source, expected):
+    prefill = stock_import._prefill(source)
+    assert (prefill["supplier_purity"], prefill["purity"], prefill["touch"]) == expected
+
+
+def test_import_prefill_requires_review_for_unsupported_pos_purity():
+    prefill = stock_import._prefill({"purity": "87.5", "touch": "", "supplier_purity": "92"})
+    assert prefill["supplier_purity"] is None
+    assert prefill["purity"] == ""
+    assert prefill["touch"] == ""
+    assert "not available in POS" in prefill["purity_import_issue"]
+
+
+def test_munim_import_rejects_purity_not_supported_by_pos(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            create_payload(purity="21K", touch="875", supplier_purity=None),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin", "allowed_modules": ["stock_import"]},
+        ))
+
+    assert exc_info.value.status_code == 422
+    assert "Choose a POS purity" in exc_info.value.detail
+
+
+def test_munim_import_saves_reviewed_purity_as_canonical_pos_values(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        create_payload(purity="18K", touch="750", supplier_purity=75),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin", "allowed_modules": ["stock_import"]},
+    ))
+
+    assert prepared["supplier_purity"] == 75
+    assert prepared["purity"] == "18K"
+    assert prepared["touch"] == "750"
+
+
+def test_munim_import_rejects_contradictory_purity_fields(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            create_payload(purity="18K", touch="750", supplier_purity=92),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin", "allowed_modules": ["stock_import"]},
+        ))
+
+    assert exc_info.value.status_code == 422
+    assert "Choose a POS purity" in exc_info.value.detail
 
 
 def test_catalog_mapping_rejects_chained_replacements():

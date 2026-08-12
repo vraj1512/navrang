@@ -12,6 +12,7 @@ from app.dependencies import require_stock_import
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
+from app.utils.stock_purity import canonical_import_pos_stock_purity
 
 router = APIRouter(prefix="/stock-import", tags=["Stock Import"])
 
@@ -108,7 +109,16 @@ def _prefill(doc: dict) -> dict:
         "addons", "huid", "huids", "piece_count", "has_bis_hallmark",
         "hallmark_state", "size", "status", "location", "notes",
     )
-    return {k: doc.get(k) for k in keep}
+    result = {k: doc.get(k) for k in keep}
+    preset = canonical_import_pos_stock_purity(doc)
+    if preset:
+        result.update(preset)
+    else:
+        result.update({"supplier_purity": None, "purity": "", "touch": ""})
+        result["purity_import_issue"] = (
+            "This old purity is not available in POS. Choose 22K, 20K, 18K or 14K before saving."
+        )
+    return result
 
 
 def _load_seed_file(path: Path) -> List[SeedRow]:
