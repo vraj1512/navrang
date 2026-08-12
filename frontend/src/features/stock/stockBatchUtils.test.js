@@ -113,6 +113,49 @@ test('rolls batch addons into charge fields exactly like single-item entry', () 
   expect(payload.addons).toHaveLength(3);
 });
 
+test('saves no-HUID hallmark and BIS hallmark as exclusive choices', () => {
+  const batch = { batch_id: 'NJ-260812-01', supplier_batch: '', po_number: '' };
+  const supplier = { id: 'supplier-1', name: 'Rajkot Gold Works' };
+
+  const withoutTriangle = buildStockPayload({
+    ...completeRow,
+    huids: [],
+    hallmark_state: 'stamped_no_huid',
+    has_bis_hallmark: false,
+  }, batch, supplier);
+  const bisWithoutHuid = buildStockPayload({
+    ...completeRow,
+    huids: [],
+    hallmark_state: 'stamped_no_huid',
+    has_bis_hallmark: true,
+  }, batch, supplier);
+  const notHallmarked = buildStockPayload({
+    ...completeRow,
+    huids: [],
+    hallmark_state: 'not_hallmarked',
+    has_bis_hallmark: true,
+  }, batch, supplier);
+
+  expect(withoutTriangle).toMatchObject({ hallmark_state: 'stamped_no_huid', has_bis_hallmark: false });
+  expect(bisWithoutHuid).toMatchObject({ hallmark_state: 'stamped_no_huid', has_bis_hallmark: true });
+  expect(notHallmarked).toMatchObject({ hallmark_state: 'not_hallmarked', has_bis_hallmark: false });
+});
+
+test('removing the last HUID returns a BIS item to HUID pending', () => {
+  const payload = buildStockPayload({
+    ...completeRow,
+    huid: 'AB12CD',
+    huids: [],
+    hallmark_state: 'huid_done',
+    has_bis_hallmark: true,
+  }, { batch_id: 'NJ-260812-02', supplier_batch: '', po_number: '' }, { id: 'supplier-1', name: 'Rajkot Gold Works' });
+
+  expect(payload).toMatchObject({
+    hallmark_state: 'stamped_no_huid',
+    has_bis_hallmark: true,
+  });
+});
+
 test('infers piece count from category and item name', () => {
   expect(inferPieceCount('Necklace Set', 'Bridal Pendant Set')).toBe(3);
   expect(inferPieceCount('Earrings', 'Jhumka')).toBe(2);

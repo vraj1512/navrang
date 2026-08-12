@@ -118,12 +118,13 @@ class StockItemBase(BaseModel):
     # Hallmark
     huid: Optional[str] = Field(None, max_length=100, description="One or more comma-separated Hallmark Unique IDs. Derived from huids[] when pieces carry per-piece HUIDs.")
     huids: List[StockHuid] = Field(default_factory=list, description="Per-piece HUID records (one per physical piece). Sold IE1 items copy these into the HUID Manager.")
-    has_bis_hallmark: bool = Field(False, description="Whether BIS hallmarked")
+    has_bis_hallmark: bool = Field(False, description="Whether the BIS triangle hallmark is visible")
     hallmark_state: Literal["not_hallmarked", "stamped_no_huid", "huid_done"] = Field(
         "not_hallmarked",
         description=(
             "not_hallmarked — no BIS stamp, needs to go to centre. "
-            "stamped_no_huid — physical BIS stamp exists but HUID not yet recorded. "
+            "stamped_no_huid — a hallmark is visible but no HUID is recorded; "
+            "has_bis_hallmark distinguishes BIS triangle from a non-BIS hallmark. "
             "huid_done — at least one HUID code is saved for this item. "
             "Auto-set to huid_done when any huids[] entry has a code."
         ),
@@ -223,6 +224,13 @@ class StockItemCreate(StockItemBase):
             self.huid = derived
         if any(h.huid for h in self.huids):
             self.hallmark_state = "huid_done"
+            self.has_bis_hallmark = True
+        elif self.hallmark_state == "huid_done":
+            self.hallmark_state = "stamped_no_huid"
+        elif self.has_bis_hallmark:
+            self.hallmark_state = "stamped_no_huid"
+        elif self.hallmark_state == "not_hallmarked":
+            self.has_bis_hallmark = False
         return self
 
 

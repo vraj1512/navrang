@@ -286,8 +286,9 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
         {/* 2b · Hallmark status */}
         <HallmarkStatusSection
           hallmarkState={row.hallmark_state || 'stamped_no_huid'}
+          hasBisHallmark={!!row.has_bis_hallmark}
           huids={row.huids}
-          onChange={(v) => onUpdateRow('hallmark_state', v)}
+          onChange={onUpdatePieces}
         />
 
         {/* 3 · Weight & making */}

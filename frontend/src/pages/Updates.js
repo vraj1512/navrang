@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-12',
     updates: [
+      { type: 'fix', title: 'Hallmark Choice Is Now Clear and Exclusive', desc: 'The separate Has BIS Hallmark tick has been removed from stock entry. When an item has no HUID yet, choose exactly one clear option: hallmark present without the BIS triangle, BIS hallmark present with HUID still pending, or not hallmarked. The selected meaning is saved consistently for single items, batches and later edits.', commit: 'pending' },
       { type: 'feat', title: 'Stock Charges Now Save as a Proper Jewellery Breakdown', desc: 'When adding or correcting one stock item, tap Diamond, Kundan, Hallmark or More to add each charge separately. Stone and Special Labour are available too. Every line keeps its own name, quantity, weight, rate and final amount, then carries correctly into POS and tag printing. The old Other charges note is now made automatically from these saved lines, so it cannot disagree with the amount.', commit: 'pending' },
     ],
   },

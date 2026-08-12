@@ -128,6 +128,88 @@ def test_stock_update_rejects_invalid_weights_before_write(monkeypatch):
     collection.update_one.assert_not_awaited()
 
 
+def test_stock_update_keeps_no_huid_hallmark_choices_mutually_exclusive(monkeypatch):
+    item = stock_item(
+        14001,
+        status="in_stock",
+        hallmark_state="stamped_no_huid",
+        has_bis_hallmark=True,
+        huids=[],
+    )
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(hallmark_state="not_hallmarked"),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+    assert item["hallmark_state"] == "not_hallmarked"
+    assert item["has_bis_hallmark"] is False
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(has_bis_hallmark=True),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+    assert item["hallmark_state"] == "stamped_no_huid"
+    assert item["has_bis_hallmark"] is True
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(hallmark_state="stamped_no_huid", has_bis_hallmark=False),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+    assert item["hallmark_state"] == "stamped_no_huid"
+    assert item["has_bis_hallmark"] is False
+
+
+def test_stock_update_removing_the_last_huid_returns_to_bis_huid_pending(monkeypatch):
+    item = stock_item(
+        14001,
+        status="in_stock",
+        huid="AB12CD",
+        huids=[{"huid": "AB12CD", "weight_grams": 5.125}],
+        hallmark_state="huid_done",
+        has_bis_hallmark=True,
+    )
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(huids=[]),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert item["huid"] is None
+    assert item["huids"] == []
+    assert item["hallmark_state"] == "stamped_no_huid"
+    assert item["has_bis_hallmark"] is True
+
+
 def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
     monkeypatch.setattr(stock.database, "db", SimpleNamespace())
 

@@ -1906,12 +1906,13 @@ async def update_stock_item(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         update_fields["huids"] = [h.model_dump() for h in normalized_huids]
-        derived = derive_huid_string(
-            normalized_huids,
-            update_fields.get("huid", item.get("huid")),
-        )
+        # Once huids[] is submitted it is authoritative. Do not retain a stale
+        # legacy scalar HUID after the final per-piece code is removed.
+        derived = derive_huid_string(normalized_huids, None)
         if derived:
             update_fields["huid"] = derived
+        else:
+            update_fields["huid"] = None
         if any(h.huid for h in normalized_huids):
             update_fields["hallmark_state"] = "huid_done"
 
@@ -1923,6 +1924,24 @@ async def update_stock_item(
                 status_code=403,
                 detail="hallmark_state is auto-derived from huids[]. Update huids[] instead.",
             )
+
+    hallmark_fields = {"huids", "hallmark_state", "has_bis_hallmark"}
+    if hallmark_fields & update_fields.keys():
+        merged_hallmark = {**item, **update_fields}
+        has_any_huid = any(h.get("huid") for h in (merged_hallmark.get("huids") or []))
+        if has_any_huid:
+            update_fields["hallmark_state"] = "huid_done"
+            update_fields["has_bis_hallmark"] = True
+        elif update_fields.get("hallmark_state") == "not_hallmarked":
+            update_fields["has_bis_hallmark"] = False
+        elif update_fields.get("has_bis_hallmark") is True:
+            update_fields["hallmark_state"] = "stamped_no_huid"
+            update_fields["has_bis_hallmark"] = True
+        elif merged_hallmark.get("hallmark_state") == "huid_done":
+            update_fields["hallmark_state"] = "stamped_no_huid"
+            update_fields["has_bis_hallmark"] = bool(merged_hallmark.get("has_bis_hallmark"))
+        elif merged_hallmark.get("hallmark_state") == "not_hallmarked":
+            update_fields["has_bis_hallmark"] = False
 
     # Net weight is always server-owned, including when a client submits a stale
     # calculated value alongside otherwise unchanged component weights.
@@ -2179,7 +2198,8 @@ async def get_needs_hallmarking(
 
     Returns items where hallmark_state is:
       not_hallmarked  — no BIS stamp; needs to be sent to hallmarking centre.
-      stamped_no_huid — physical stamp exists; HUID not yet recorded.
+      stamped_no_huid — hallmark exists without HUID; has_bis_hallmark says
+                         whether the BIS triangle is visible.
     """
     valid_states = {"not_hallmarked", "stamped_no_huid"}
     if state and state not in valid_states:
