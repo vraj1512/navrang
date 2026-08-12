@@ -369,12 +369,7 @@ def build_rfid_tspl(
         lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
-    printer_epc = epc.ljust(24, "0")
-    rfid_cmd = (
-        f'RFID WRITE,0,H,0,12,EPC,"{printer_epc}"\n'
-        if encode_rfid
-        else ""
-    )
+    rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n' if encode_rfid else ""
     tspl = f'''SIZE {RFID_LABEL_W_MM} mm,{RFID_LABEL_H_MM} mm
 GAP 0.18 inch,0 inch
 DIRECTION {direction}
