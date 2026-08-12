@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 12, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-12',
+    updates: [
+      { type: 'feat', title: 'Stock Charges Now Save as a Proper Jewellery Breakdown', desc: 'When adding or correcting one stock item, tap Diamond, Kundan, Hallmark or More to add each charge separately. Stone and Special Labour are available too. Every line keeps its own name, quantity, weight, rate and final amount, then carries correctly into POS and tag printing. The old Other charges note is now made automatically from these saved lines, so it cannot disagree with the amount.', commit: 'pending' },
+    ],
+  },
   // ── Aug 11, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-11',
