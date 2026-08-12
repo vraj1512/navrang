@@ -3,11 +3,13 @@ export const ADDON_TYPES = [
   { type: 'Swaroski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
   { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
   { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
+  { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-sky-50 text-sky-700' },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
   { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
   { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
+  { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-amber-50 text-amber-700' },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
 

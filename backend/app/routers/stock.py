@@ -83,6 +83,45 @@ STAFF_SUPPLIER_PURITY_RULES = {
 }
 
 
+def _rollup_stock_addons(addons: list[dict]) -> dict:
+    """Keep legacy charge totals in sync with the detailed POS addon rows.
+
+    ``addons`` is the authoritative jewellery charge breakdown. The older
+    aggregate fields remain for existing reports and integrations. Their
+    description is a generated summary of the charges that do not have a
+    dedicated legacy amount column.
+    """
+    diamond = 0.0
+    rhodium = 0.0
+    hallmark = 0.0
+    other = 0.0
+    other_parts = []
+
+    for raw_addon in addons or []:
+        addon_type = _clean_required_text(raw_addon.get("addon_type")) or "Other"
+        label = _clean_required_text(raw_addon.get("label")) or addon_type
+        amount = float(raw_addon.get("amount") or 0)
+        if amount <= 0:
+            continue
+        if addon_type == "Diamond":
+            diamond += amount
+        elif addon_type == "Rhodium":
+            rhodium += amount
+        elif addon_type == "Hallmark":
+            hallmark += amount
+        else:
+            other += amount
+            other_parts.append(f"{label}:{amount:g}")
+
+    return {
+        "diamond_charges": round(diamond, 2),
+        "rhodium_charges": round(rhodium, 2),
+        "hallmark_charges": round(hallmark, 2),
+        "other_charges": round(other, 2),
+        "other_charges_desc": ", ".join(other_parts) or None,
+    }
+
+
 async def get_next_tag_number_from_counter() -> int:
     """Get the next tag number for new stock using an atomic MongoDB counter.
 
@@ -461,6 +500,8 @@ def _stock_item_pos_unavailable_reason(item: dict) -> Optional[str]:
 async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) -> dict:
     """Apply role rules and freeze the selected supplier's current name."""
     item_data = item.model_dump()
+    if "addons" in item.model_fields_set:
+        item_data.update(_rollup_stock_addons(item_data.get("addons") or []))
     is_admin = current_user.get("role") == "admin"
     migration_source = item.migration_source or {}
     is_munim_import = migration_source.get("type") == "munim_import"
@@ -1828,6 +1869,9 @@ async def update_stock_item(
         else:
             update_fields["supplier_id"] = None
             update_fields["supplier_name"] = None
+
+    if "addons" in update_fields:
+        update_fields.update(_rollup_stock_addons(update_fields.get("addons") or []))
 
     required_staff_fields = {"supplier_id", "supplier_purity", "image_urls"}
     if (
