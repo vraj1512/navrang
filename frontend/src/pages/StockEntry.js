@@ -344,6 +344,15 @@ function SingleStockEntry({ tagNumber }) {
     delete p.storage_location_name;
     p.piece_count = Math.max(1, Number(f.piece_count) || 1);
     p.huids = cleanHuidsForPayload(f.huids, f.category);
+    if (p.huids.some((slot) => slot.huid)) {
+      p.hallmark_state = 'huid_done';
+      p.has_bis_hallmark = true;
+    } else if (p.hallmark_state === 'stamped_no_huid' || p.hallmark_state === 'huid_done') {
+      p.hallmark_state = 'stamped_no_huid';
+      p.has_bis_hallmark = Boolean(f.has_bis_hallmark);
+    } else {
+      p.has_bis_hallmark = false;
+    }
     p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
       ? null
       : Number(p.supplier_purity);
@@ -630,8 +639,9 @@ function SingleStockEntry({ tagNumber }) {
 
           <HallmarkStatusSection
             hallmarkState={f.hallmark_state || 'not_hallmarked'}
+            hasBisHallmark={!!f.has_bis_hallmark}
             huids={f.huids}
-            onChange={(value) => setF((current) => ({ ...current, hallmark_state: value }))}
+            onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
           />
 
           <section>
@@ -664,12 +674,8 @@ function SingleStockEntry({ tagNumber }) {
           </div>
           </section>
 
-          <div className="text-xs font-semibold text-gray-400 pt-1">HALLMARK & LOCATION</div>
+          <div className="text-xs font-semibold text-gray-400 pt-1">STATUS &amp; LOCATION</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <label className="flex items-center gap-2 mt-5">
-              <input type="checkbox" checked={!!f.has_bis_hallmark} onChange={set('has_bis_hallmark')} />
-              <span className="text-sm">Has BIS hallmark</span>
-            </label>
             <Field label="Status">
               <select className={inputCls} value={f.status} onChange={set('status')}>
                 {STATUS_OPTIONS.filter((s) => canMeltStock || s !== 'melted').map((s) => <option key={s} value={s}>{s}</option>)}

@@ -273,10 +273,13 @@ export function buildStockPayload(row, batch, supplier) {
   const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);
   if (hasAnyHuid) {
     payload.hallmark_state = 'huid_done';
-  } else if (row.hallmark_state === 'stamped_no_huid') {
+    payload.has_bis_hallmark = true;
+  } else if (row.hallmark_state === 'stamped_no_huid' || row.hallmark_state === 'huid_done') {
     payload.hallmark_state = 'stamped_no_huid';
+    payload.has_bis_hallmark = Boolean(row.has_bis_hallmark);
   } else {
     payload.hallmark_state = row.hallmark_state || 'stamped_no_huid';
+    payload.has_bis_hallmark = false;
   }
 
   return payload;

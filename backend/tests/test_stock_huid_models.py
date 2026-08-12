@@ -66,6 +66,40 @@ def test_stock_item_create_keeps_piece_category_and_derives_hallmark_fields():
     assert [piece.bis_july2026 for piece in stock.huids] == [False, True]
     assert stock.huid == "AB12CD, EF34GH"
     assert stock.hallmark_state == "huid_done"
+    assert stock.has_bis_hallmark is True
+
+
+def test_stock_item_create_keeps_the_two_no_huid_hallmark_choices_distinct():
+    without_triangle = make_stock(
+        hallmark_state="stamped_no_huid",
+        has_bis_hallmark=False,
+    )
+    bis_without_huid = make_stock(
+        hallmark_state="not_hallmarked",
+        has_bis_hallmark=True,
+    )
+    not_hallmarked = make_stock(
+        hallmark_state="not_hallmarked",
+        has_bis_hallmark=False,
+    )
+
+    assert without_triangle.hallmark_state == "stamped_no_huid"
+    assert without_triangle.has_bis_hallmark is False
+    assert bis_without_huid.hallmark_state == "stamped_no_huid"
+    assert bis_without_huid.has_bis_hallmark is True
+    assert not_hallmarked.hallmark_state == "not_hallmarked"
+    assert not_hallmarked.has_bis_hallmark is False
+
+
+def test_stock_item_create_cannot_claim_huid_done_without_a_huid():
+    stock = make_stock(
+        hallmark_state="huid_done",
+        has_bis_hallmark=True,
+        huids=[],
+    )
+
+    assert stock.hallmark_state == "stamped_no_huid"
+    assert stock.has_bis_hallmark is True
 
 
 def test_blank_piece_category_normalizes_to_none():
