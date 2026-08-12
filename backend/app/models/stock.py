@@ -112,8 +112,8 @@ class StockItemBase(BaseModel):
     rhodium_charges: float = Field(0.0, ge=0, description="Rhodium plating charges")
     hallmark_charges: float = Field(0.0, ge=0, description="BIS hallmarking charges")
     other_charges: float = Field(0.0, ge=0, description="Any other charges")
-    other_charges_desc: Optional[str] = Field(None, description="Description of other charges")
-    addons: List[StockAddon] = Field(default_factory=list, description="Detailed fixed addons copied into POS")
+    other_charges_desc: Optional[str] = Field(None, description="Server-generated legacy summary of detailed non-diamond/rhodium/hallmark charges")
+    addons: List[StockAddon] = Field(default_factory=list, description="Authoritative detailed charge rows copied into POS")
 
     # Hallmark
     huid: Optional[str] = Field(None, max_length=100, description="One or more comma-separated Hallmark Unique IDs. Derived from huids[] when pieces carry per-piece HUIDs.")

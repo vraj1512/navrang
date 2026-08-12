@@ -128,6 +128,117 @@ def test_stock_update_rejects_invalid_weights_before_write(monkeypatch):
     collection.update_one.assert_not_awaited()
 
 
+def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(
+            diamond_charges=999,
+            other_charges=999,
+            other_charges_desc="Client supplied text",
+            addons=[
+                {"addon_type": "Diamond", "label": "Diamond", "quantity": 2, "weight": 0.2, "rate": 500, "amount": 1000},
+                {"addon_type": "Rhodium", "label": "Rhodium", "quantity": 1, "weight": 0, "rate": 0, "amount": 250},
+                {"addon_type": "Hallmark", "label": "BIS hallmark", "quantity": 1, "weight": 0, "rate": 45, "amount": 45},
+                {"addon_type": "Kundan", "label": "Kundan work", "quantity": 1, "weight": 0, "rate": 0, "amount": 300},
+                {"addon_type": "Special Labour", "label": "Jali setting", "quantity": 1, "weight": 0, "rate": 0, "amount": 125},
+            ],
+        ),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert prepared["diamond_charges"] == 1000.0
+    assert prepared["rhodium_charges"] == 250.0
+    assert prepared["hallmark_charges"] == 45.0
+    assert prepared["other_charges"] == 425.0
+    assert prepared["other_charges_desc"] == "Kundan work:300, Jali setting:125"
+    assert len(prepared["addons"]) == 5
+
+
+def test_stock_addon_update_refreshes_totals_and_legacy_patch_preserves_them(monkeypatch):
+    item = stock_item(
+        14001,
+        status="in_stock",
+        diamond_charges=100,
+        rhodium_charges=20,
+        hallmark_charges=45,
+        other_charges=80,
+        other_charges_desc="Polish:80",
+    )
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(addons=[
+            {"addon_type": "Diamond", "label": "Diamond", "quantity": 1, "weight": 0.1, "rate": 600, "amount": 600},
+            {"addon_type": "Other", "label": "Enamel", "quantity": 1, "weight": 0, "rate": 0, "amount": 200},
+        ]),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert item["diamond_charges"] == 600.0
+    assert item["rhodium_charges"] == 0.0
+    assert item["hallmark_charges"] == 0.0
+    assert item["other_charges"] == 200.0
+    assert item["other_charges_desc"] == "Enamel:200"
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(notes="Checked after import"),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert item["diamond_charges"] == 600.0
+    assert item["other_charges_desc"] == "Enamel:200"
+
+
+def test_stock_addon_update_can_clear_all_derived_charge_totals(monkeypatch):
+    item = stock_item(
+        14001,
+        status="in_stock",
+        diamond_charges=600,
+        other_charges=200,
+        other_charges_desc="Enamel:200",
+    )
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(addons=[]),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert item["addons"] == []
+    assert item["diamond_charges"] == 0.0
+    assert item["rhodium_charges"] == 0.0
+    assert item["hallmark_charges"] == 0.0
+    assert item["other_charges"] == 0.0
+    assert item["other_charges_desc"] is None
+
+
 def test_stock_delete_rejects_item_claimed_after_initial_read(monkeypatch):
     item = stock_item(14001, status="in_stock", invoice_id=None)
 

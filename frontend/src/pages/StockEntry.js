@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, History, MapPin, PackageCheck, Printer, ScanLine, Tag } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, X } from 'lucide-react';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -10,6 +10,7 @@ import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
 import { cleanHuidsForPayload, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 
 const STATUS_OPTIONS = [
@@ -37,13 +38,116 @@ const BLANK = {
   image_urls: [], supplier_tag_image_url: '', addons: [],
 };
 
-const Field = ({ label, children }) => (
-  <label className="block">
+const Field = ({ label, children, className = '' }) => (
+  <label className={`block ${className}`}>
     <span className="text-xs text-gray-500">{label}</span>
     {children}
   </label>
 );
 const inputCls = 'mt-1 h-11 w-full rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15';
+
+function normalizeAddonsForForm(item = {}) {
+  if (Array.isArray(item.addons) && item.addons.length) {
+    return item.addons.map((addon) => ({
+      addon_type: addon.addon_type || 'Other',
+      label: addon.label || addon.addon_type || 'Other',
+      quantity: Number.parseInt(addon.quantity, 10) || 1,
+      weight: Number(addon.weight) || 0,
+      rate: Number(addon.rate) || 0,
+      amount: Number(addon.amount) || 0,
+    }));
+  }
+
+  // Older records only have summary amounts. Keep them visible and safe when edited.
+  return [
+    ['Diamond', 'Diamond', item.diamond_charges],
+    ['Rhodium', 'Rhodium', item.rhodium_charges],
+    ['Hallmark', 'Hallmark', item.hallmark_charges],
+    ['Other', item.other_charges_desc || 'Other charges', item.other_charges],
+  ].filter(([, , amount]) => Number(amount) > 0).map(([addon_type, label, amount]) => ({
+    addon_type,
+    label,
+    quantity: 1,
+    weight: 0,
+    rate: Number(amount) || 0,
+    amount: Number(amount) || 0,
+  }));
+}
+
+function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const total = addonsTotal(addons);
+
+  return (
+    <section className="mt-5 border-t border-[#EFE5D2] pt-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="text-xs font-semibold text-gray-400">EXTRA CHARGES</div>
+          <p className="mt-1 text-xs text-[#7A685C]">Add every stone, hallmark, plating or special labour charge that belongs to this piece.</p>
+        </div>
+        {total > 0 && <span className="font-mono text-sm font-semibold text-[#5C0E1B]">Total: ₹{total.toLocaleString('en-IN')}</span>}
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {COMMON_ADDONS.map((type) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => onAddAddon(type)}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E7D9BE] bg-[#FFFDF8] px-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/10"
+          >
+            <Plus size={15} strokeWidth={2.4} /> {type}
+          </button>
+        ))}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((open) => !open)}
+            aria-expanded={moreOpen}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E7D9BE] bg-[#FFFDF8] px-3 text-sm font-semibold text-[#4A392F] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/10"
+          >
+            More <ChevronRight size={15} strokeWidth={2.4} className={moreOpen ? 'rotate-90 transition-transform' : 'transition-transform'} />
+          </button>
+          {moreOpen && (
+            <div className="absolute left-0 z-20 mt-1.5 w-48 overflow-hidden rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] py-1 shadow-[0_18px_45px_-25px_rgba(74,10,21,.4)]">
+              {ADDON_TYPES.filter(({ type }) => !COMMON_ADDONS.includes(type)).map(({ type }) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => { onAddAddon(type); setMoreOpen(false); }}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-[#1F1612] transition hover:bg-[#B58A3A]/10"
+                >
+                  <Plus size={14} strokeWidth={2.2} className="text-[#B58A3A]" /> {type}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {addons.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {addons.map((addon, index) => {
+            const meta = ADDON_TYPES.find(({ type }) => type === addon.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
+            return (
+              <div key={`${addon.addon_type}-${index}`} className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8]/70 p-2.5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#B58A3A]/12 text-[#B58A3A]" aria-hidden="true"><Gem size={17} /></span>
+                <Field label="Charge" className="min-w-[10rem] flex-1">
+                  <input className={inputCls} value={addon.label ?? addon.addon_type} onChange={(event) => onUpdateAddon(index, 'label', event.target.value)} />
+                </Field>
+                {meta.hasQty && <Field label="Qty" className="w-16"><input type="number" min="1" className={inputCls + ' px-2 font-mono'} value={addon.quantity} onChange={(event) => onUpdateAddon(index, 'quantity', event.target.value)} /></Field>}
+                {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" className={inputCls + ' px-2 font-mono'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
+                {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" className={inputCls + ' px-2 font-mono'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
+                <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" className={inputCls + ' px-2 font-mono font-semibold'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
+                <button type="button" onClick={() => onRemoveAddon(index)} aria-label={`Remove ${addon.label || addon.addon_type} charge`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={17} strokeWidth={2.2} /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
 
 const WORKFLOW_COPY = {
   product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
@@ -117,6 +221,7 @@ function SingleStockEntry({ tagNumber }) {
     setF({
       ...BLANK,
       ...prefill,
+      addons: normalizeAddonsForForm(prefill),
       batch_id: undefined,
       supplier_id: '',
       supplier_name: '',
@@ -139,6 +244,7 @@ function SingleStockEntry({ tagNumber }) {
           setF({
             ...BLANK,
             ...item,
+            addons: normalizeAddonsForForm(item),
             piece_count: pieceCount,
             huids: syncHuidSlots(item.huids, pieceCount, {
               grossWeightGrams: item.gross_weight_grams,
@@ -221,10 +327,17 @@ function SingleStockEntry({ tagNumber }) {
   function buildPayload() {
     const numKeys = [
       'gross_weight_grams', 'less_weight_grams', 'packaging_weight_grams', 'melting_ghat_grams',
-      'net_weight_grams', 'making_charges', 'diamond_charges', 'rhodium_charges',
-      'hallmark_charges', 'other_charges', 'making_charge_rate', 'wastage_percent',
+      'net_weight_grams', 'making_charges', 'making_charge_rate', 'wastage_percent',
     ];
-    const p = { ...f, net_weight_grams: computeNet(f) };
+    const addons = (f.addons || []).map((addon) => ({
+      addon_type: addon.addon_type || 'Other',
+      label: (addon.label || addon.addon_type || 'Other').trim(),
+      quantity: Number.parseInt(addon.quantity, 10) || 0,
+      weight: Number(addon.weight) || 0,
+      rate: Number(addon.rate) || 0,
+      amount: Number(addon.amount) || 0,
+    }));
+    const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(f) };
     delete p.rfid_epc;
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
@@ -238,6 +351,23 @@ function SingleStockEntry({ tagNumber }) {
     if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
     return p;
+  }
+
+  function addAddon(type) {
+    setF((current) => ({ ...current, addons: [...(current.addons || []), makeAddon(type)] }));
+  }
+
+  function updateAddon(index, field, value) {
+    setF((current) => ({
+      ...current,
+      addons: (current.addons || []).map((addon, addonIndex) => (
+        addonIndex === index ? recalcAddon(addon, field, value) : addon
+      )),
+    }));
+  }
+
+  function removeAddon(index) {
+    setF((current) => ({ ...current, addons: (current.addons || []).filter((_, addonIndex) => addonIndex !== index) }));
   }
 
   function validate() {
@@ -480,15 +610,9 @@ function SingleStockEntry({ tagNumber }) {
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Field label="Making code"><input className={inputCls} value={f.making_code || ''} onChange={set('making_code')} placeholder="AJ9.5" /></Field>
             <Field label="Making"><input type="number" step="0.01" className={inputCls} value={f.making_charges} onChange={set('making_charges')} /></Field>
-            <Field label="Diamond"><input type="number" step="0.01" className={inputCls} value={f.diamond_charges} onChange={set('diamond_charges')} /></Field>
-            <Field label="Rhodium"><input type="number" step="0.01" className={inputCls} value={f.rhodium_charges} onChange={set('rhodium_charges')} /></Field>
-            <Field label="Hallmark"><input type="number" step="0.01" className={inputCls} value={f.hallmark_charges} onChange={set('hallmark_charges')} /></Field>
-            <Field label="Other"><input type="number" step="0.01" className={inputCls} value={f.other_charges} onChange={set('other_charges')} /></Field>
             <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
-            <div className="col-span-2 md:col-span-3">
-              <Field label="Other charges description"><input className={inputCls} value={f.other_charges_desc || ''} onChange={set('other_charges_desc')} placeholder="e.g. Enamel, Kundan, Meenakari" /></Field>
-            </div>
           </div>
+          <ExtraCharges addons={f.addons || []} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} />
           </section>
 
           <PiecesHuidSection
