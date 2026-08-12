@@ -1,6 +1,7 @@
 import {
   applyPurityPreset, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
-  getStockRowIssues, grossWeightPerPiece, inferPieceCount, normalizeHuidCode,
+  getStockRowIssues, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
+  normalizePurityPreset,
   resizeHuids, syncHuidSlots, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
@@ -50,6 +51,24 @@ test('uses Jewellery Entry supplier wastage keys for 92 and 84 purity', () => {
   expect(applyPurityPreset(completeRow, '84', supplier)).toMatchObject({
     supplier_purity: '84', purity: '20K', touch: '833', wastage_percent: '4.5',
   });
+});
+
+test.each([
+  [{ purity: '91.6' }, { supplierPurity: '92', purity: '22K', touch: '916' }],
+  [{ touch: '833' }, { supplierPurity: '84', purity: '20K', touch: '833' }],
+  [{ supplier_purity: '92', touch: '', purity: '83.30' }, { supplierPurity: '84', purity: '20K', touch: '833' }],
+  [{ supplier_purity: '92', touch: '', purity: '75.50' }, { supplierPurity: '75', purity: '18K', touch: '750' }],
+  [{ purity: '750' }, { supplierPurity: '75', purity: '18K', touch: '750' }],
+  [{ supplier_purity: 58.5 }, { supplierPurity: '58.5', purity: '14K', touch: '585' }],
+])('normalizes imported legacy purity to the POS preset', (source, expected) => {
+  expect(normalizePurityPreset(source)).toMatchObject(expected);
+});
+
+test('only accepts a complete canonical POS purity tuple', () => {
+  expect(hasCanonicalPurityPreset({ supplier_purity: '92', purity: '22K', touch: '916' })).toBe(true);
+  expect(hasCanonicalPurityPreset({ supplier_purity: '92', purity: '18K', touch: '750' })).toBe(false);
+  expect(normalizePurityPreset({ purity: '21K', touch: '875' })).toBeNull();
+  expect(normalizePurityPreset({ supplier_purity: '92', touch: '', purity: '87.5' })).toBeNull();
 });
 
 test('calculates net weight exactly once from physical weights', () => {
