@@ -154,7 +154,9 @@ def build_rows(sql, only=None, exclude=None):
 
         huids = clean_huids(g(p, "sttr_hallmark_uid"))
         piece_count = max(1, len(huids))
-        huid_weight = round((net or 0) / piece_count, 3) if huids else 0
+        # A HUID identifies a physical piece, so use the gross piece weight.
+        # Net weight excludes stones and must not be copied to the certificate slot.
+        huid_weight = round((gross or 0) / piece_count, 3) if huids else 0
 
         addons = []
         for k in children:
