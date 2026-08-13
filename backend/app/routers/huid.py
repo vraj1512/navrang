@@ -2,6 +2,7 @@
 HUID Entry Management API Routes
 CRUD operations for BIS hallmark HUID tracking
 """
+import asyncio
 import re
 import uuid
 from typing import Optional
@@ -16,6 +17,7 @@ from app.dependencies import get_current_user, require_role
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
+from app.utils.huid_categories import merge_huid_categories, register_huid_categories
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -72,10 +74,12 @@ async def list_huid_entries(
 async def list_categories(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
-    """Return sorted list of distinct non-empty categories among non-deleted entries."""
-    raw = await database.db.huid_entries.distinct("category", {"deleted_at": None})
-    categories = sorted(c for c in raw if c)
-    return categories
+    """Return shared HUID category suggestions, including older HUID records."""
+    catalog_categories, legacy_categories = await asyncio.gather(
+        database.db.huid_categories.distinct("category"),
+        database.db.huid_entries.distinct("category", {"deleted_at": None}),
+    )
+    return merge_huid_categories(catalog_categories, legacy_categories)
 
 
 @router.get("/check/{huid}")
@@ -119,6 +123,11 @@ async def create_huid_entry(
     }
 
     await database.db.huid_entries.insert_one(doc)
+    await register_huid_categories(
+        database.db.huid_categories,
+        [entry.category],
+        current_user,
+    )
 
     await create_audit_log(
         action="create",
@@ -157,6 +166,12 @@ async def update_huid_entry(
         {"$set": set_fields},
         return_document=True,
     )
+    if "category" in set_fields:
+        await register_huid_categories(
+            database.db.huid_categories,
+            [set_fields["category"]],
+            current_user,
+        )
 
     await create_audit_log(
         action="update",
