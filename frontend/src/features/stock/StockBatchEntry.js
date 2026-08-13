@@ -376,7 +376,7 @@ export default function StockBatchEntry() {
   const [saveProgress, setSaveProgress] = useState({ completed: 0, total: 0 });
   const [itemNameSuggestions] = useState(() => loadCatalogSuggestions('item_name'));
   const [categorySuggestions] = useState(() => loadCatalogSuggestions('category'));
-  const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError } = useHuidCategories();
+  const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError, rememberCategories } = useHuidCategories();
 
   const supplier = useMemo(() => suppliers.find((s) => String(s.id) === String(supplierId)), [suppliers, supplierId]);
   const activeRow = rows[activeIndex] || rows[0];
@@ -558,10 +558,12 @@ export default function StockBatchEntry() {
       if (row.create_status === 'created') continue;
       setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'saving', create_error: '' } : r));
       try {
-        const res = await post('/stock', buildStockPayload(row, batchFields, supplier), {
+        const payload = buildStockPayload(row, batchFields, supplier);
+        const res = await post('/stock', payload, {
           headers: { 'Idempotency-Key': row.idempotency_key },
         });
         const created = res.data || res;
+        rememberCategories(payload.huids.map((slot) => slot.category));
         lastTag = created.tag_number;
         try {
           await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
@@ -602,7 +604,7 @@ export default function StockBatchEntry() {
     toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved`);
     setReviewOpen(false);
     setTimeout(() => navigate(lastTag ? `/stock/${lastTag}/edit` : '/stock'), 1200);
-  }, [allValid, rows, batchFields, supplier, navigate, munimRef, clearDraft]);
+  }, [allValid, rows, batchFields, supplier, navigate, munimRef, clearDraft, rememberCategories]);
 
   return (
     <>

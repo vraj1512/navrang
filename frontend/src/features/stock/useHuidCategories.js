@@ -4,13 +4,22 @@ import { get } from '../../utils/api';
 let cachedCategories = null;
 let categoryRequest = null;
 
+function cleanCategories(values) {
+  const unique = new Map();
+  (values || []).forEach((value) => {
+    const category = String(value || '').trim().replace(/\s+/g, ' ');
+    if (category) unique.set(category.toLocaleLowerCase(), category);
+  });
+  return [...unique.values()].sort((left, right) => left.localeCompare(right));
+}
+
 function fetchCategories(force = false) {
   if (!force && cachedCategories) return Promise.resolve(cachedCategories);
   if (!force && categoryRequest) return categoryRequest;
   categoryRequest = get('/huid-entries/categories')
     .then((response) => {
       const data = response.data ?? response;
-      cachedCategories = Array.isArray(data) ? data : [];
+      cachedCategories = cleanCategories(Array.isArray(data) ? data : []);
       return cachedCategories;
     })
     .finally(() => { categoryRequest = null; });
@@ -36,5 +45,11 @@ export default function useHuidCategories() {
 
   useEffect(() => { load(false); }, [load]);
 
-  return { categories, loading, error, reload: () => load(true) };
+  const rememberCategories = useCallback((values) => {
+    const next = cleanCategories([...(cachedCategories || []), ...(values || [])]);
+    cachedCategories = next;
+    setCategories(next);
+  }, []);
+
+  return { categories, loading, error, reload: () => load(true), rememberCategories };
 }

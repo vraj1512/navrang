@@ -200,7 +200,7 @@ function SingleStockEntry({ tagNumber }) {
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
   const [suppliers, setSuppliers] = useState([]);
-  const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError } = useHuidCategories();
+  const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError, rememberCategories } = useHuidCategories();
   const createKeyRef = useRef(crypto.randomUUID());
 
   const set = (k) => (e) => {
@@ -430,15 +430,18 @@ function SingleStockEntry({ tagNumber }) {
     if (err) { toast.error(err); return; }
     setSaving(true);
     try {
+      const payload = buildPayload();
       if (isEdit) {
-        await patch(`/stock/${tagNumber}`, buildPayload());
+        await patch(`/stock/${tagNumber}`, payload);
+        rememberCategories(payload.huids.map((slot) => slot.category));
         toast.success(`Tag ${tagNumber} updated`);
         navigate('/stock');
       } else {
-        const res = await post('/stock', buildPayload(), {
+        const res = await post('/stock', payload, {
           headers: { 'Idempotency-Key': createKeyRef.current },
         });
         const created = res.data || res;
+        rememberCategories(payload.huids.map((slot) => slot.category));
         if (isMunimImport) {
           try {
             await post(`/stock-import/${encodeURIComponent(munimRef)}/imported`, { tag_number: Number(created.tag_number) });

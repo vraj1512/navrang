@@ -54,6 +54,7 @@ from app.permissions import user_has_permission
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
+from app.utils.huid_categories import register_huid_categories, stock_huid_categories
 from app.utils.stock_purity import canonical_pos_stock_purity, pos_stock_purity_values_agree
 
 try:
@@ -455,6 +456,18 @@ def _clean_required_text(value: object) -> str:
     return str(value or "").strip()
 
 
+async def _remember_stock_huid_categories(huids: list[object], current_user: dict) -> list[str]:
+    """Save per-piece categories to the shared HUID Manager category catalog."""
+    categories = stock_huid_categories(huids)
+    if not categories:
+        return []
+    return await register_huid_categories(
+        database.db.huid_categories,
+        categories,
+        current_user,
+    )
+
+
 def _validate_staff_supplier_terms(item_data: dict) -> None:
     """Keep staff stock entry aligned with the supplier-accounting presets."""
     supplier_purity = item_data.get("supplier_purity")
@@ -674,6 +687,7 @@ async def create_stock_item(
                 status_code=409,
                 detail="Idempotency key was reused with different stock details",
             )
+        await _remember_stock_huid_categories(existing.get("huids") or [], current_user)
         return StockItem(**existing)
 
     item_data = await _prepare_stock_create_data(item, current_user)
@@ -716,6 +730,7 @@ async def create_stock_item(
                     status_code=409,
                     detail="Idempotency key was reused with different stock details",
                 )
+            await _remember_stock_huid_categories(existing.get("huids") or [], current_user)
             return StockItem(**existing)
         migration_source = item_data.get("migration_source") or {}
         if migration_source.get("type") == "munim_import":
@@ -724,8 +739,11 @@ async def create_stock_item(
                 "migration_source.munim_ref": migration_source.get("munim_ref"),
             })
             if imported:
+                await _remember_stock_huid_categories(imported.get("huids") or [], current_user)
                 return StockItem(**imported)
         raise
+
+    await _remember_stock_huid_categories(stock_document.get("huids") or [], current_user)
 
     # Audit log
     await create_audit_log(
@@ -1979,6 +1997,9 @@ async def update_stock_item(
         {"tag_number": tag_number, "deleted_at": None},
         {"$set": update_fields}
     )
+
+    if "huids" in update_fields:
+        await _remember_stock_huid_categories(update_fields["huids"], current_user)
 
     updated_item = await database.db.stock_items.find_one({
         "tag_number": tag_number,

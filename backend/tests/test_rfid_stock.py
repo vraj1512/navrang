@@ -210,6 +210,42 @@ def test_stock_update_removing_the_last_huid_returns_to_bis_huid_pending(monkeyp
     assert item["has_bis_hallmark"] is True
 
 
+def test_stock_update_registers_each_piece_category_for_later_huid_selection(monkeypatch):
+    item = stock_item(14001, status="in_stock", huids=[])
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    huid_categories = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        huid_categories=huid_categories,
+    ))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(huids=[
+            {"huid": "AB12CD", "category": " Ring "},
+            {"huid": "EF34GH", "category": "RING"},
+            {"huid": "IJ56KL", "category": "Pendant Set"},
+        ]),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert huid_categories.update_one.await_count == 2
+    assert [call.args[0] for call in huid_categories.update_one.await_args_list] == [
+        {"category_key": "pendant set"},
+        {"category_key": "ring"},
+    ]
+
+
 def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
     monkeypatch.setattr(stock.database, "db", SimpleNamespace())
 
@@ -457,6 +493,38 @@ def test_stock_create_recovers_winner_after_idempotency_index_race(monkeypatch):
     assert result.tag_number == 14001
     assert stock_items.find_one.await_count == 2
     audit.assert_not_awaited()
+
+
+def test_stock_create_registers_huid_categories_after_saving(monkeypatch):
+    payload = stock_create(huids=[
+        {"huid": "AB12CD", "category": " Ring "},
+        {"huid": "EF34GH", "category": "Pendant Set"},
+    ])
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+    )
+    huid_categories = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        huid_categories=huid_categories,
+    ))
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", AsyncMock(return_value=14002))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(stock.create_stock_item(
+        request_with_idempotency("stock-create-categories-0001"),
+        payload,
+        current_user={"id": "user-1", "username": "tester", "role": "admin"},
+    ))
+
+    assert result.tag_number == 14002
+    stock_items.insert_one.assert_awaited_once()
+    assert huid_categories.update_one.await_count == 2
+    assert [call.args[0] for call in huid_categories.update_one.await_args_list] == [
+        {"category_key": "pendant set"},
+        {"category_key": "ring"},
+    ]
 
 
 def test_staff_stock_create_requires_only_jewellery_photo(monkeypatch):

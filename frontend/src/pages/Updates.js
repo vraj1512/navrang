@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-13',
     updates: [
+      { type: 'feat', title: 'HUID Categories Are Shared Across Stock Entry', desc: 'The category checked in BIS Care can now be picked from the same saved list in HUID Manager, Add Stock, batch entry and old-stock import. Type a missing category once and it is saved automatically with the product, ready to choose for the next piece.', commit: 'pending' },
       { type: 'fix', title: 'Tagged Sales Keep HUID Records Ready', desc: 'A scanned stock tag now stays connected to its bill from start to finish. When an eligible HUID piece is sold, its HUID details are added to HUID Manager only once, so the same HUID can be selected again for a new stock item. A HUID issued on or after 1 July 2026 needs an admin to review and approve that exact sale before it can be billed on the second series.', commit: 'pending' },
     ],
   },

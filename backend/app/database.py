@@ -881,6 +881,16 @@ async def create_database_indexes():
         await safe_create_index(db.huid_entries, "created_at", name="idx_huid_entries_created_at")
         await safe_create_index(db.huid_entries, "deleted_at", name="idx_huid_entries_deleted_at")
 
+        # Shared HUID category catalog. It is intentionally separate from HUID
+        # entries because stock may save a category before its HUID moves here.
+        await safe_create_index(db.huid_categories, "id", unique=True, name="idx_huid_categories_id")
+        await safe_create_index(
+            db.huid_categories,
+            "category_key",
+            unique=True,
+            name="idx_huid_categories_key",
+        )
+
         # ====================================================================
         # RAG embeddings collection (AI natural-language search)
         # ====================================================================

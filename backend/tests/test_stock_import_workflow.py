@@ -141,6 +141,21 @@ def test_munim_import_saves_reviewed_purity_as_canonical_pos_values(monkeypatch)
     assert prepared["touch"] == "750"
 
 
+def test_munim_import_preparation_keeps_per_piece_huid_categories_for_catalog(monkeypatch):
+    staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        create_payload(huids=[
+            {"huid": "AB12CD", "category": "Bangle"},
+            {"huid": "EF34GH", "category": "Pendant Set"},
+        ]),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin", "allowed_modules": ["stock_import"]},
+    ))
+
+    assert [piece["category"] for piece in prepared["huids"]] == ["Bangle", "Pendant Set"]
+
+
 def test_munim_import_rejects_contradictory_purity_fields(monkeypatch):
     staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))

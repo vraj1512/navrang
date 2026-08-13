@@ -235,3 +235,26 @@ def test_startup_fails_when_invoice_number_uniqueness_is_missing(monkeypatch):
         asyncio.run(database.create_database_indexes())
 
     assert ("invoices", "drop", {"name": "idx_invoices_number"}) not in fake_db.calls
+
+
+def test_huid_category_catalog_uses_a_unique_normalized_key(monkeypatch):
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(database, "db", fake_db)
+
+    asyncio.run(database.create_database_indexes())
+
+    catalog_indexes = {
+        kwargs["name"]: (fields, kwargs)
+        for collection, fields, kwargs in fake_db.calls
+        if collection == "huid_categories"
+    }
+    assert catalog_indexes == {
+        "idx_huid_categories_id": ("id", {
+            "unique": True,
+            "name": "idx_huid_categories_id",
+        }),
+        "idx_huid_categories_key": ("category_key", {
+            "unique": True,
+            "name": "idx_huid_categories_key",
+        }),
+    }
