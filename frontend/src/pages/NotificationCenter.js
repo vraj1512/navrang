@@ -331,7 +331,10 @@ const NotificationCenter = () => {
 
                       {pendingApprovals.map((approval) => {
                         const isSettlement = approval.type === 'settlement';
-                        const supplierName = getSupplierName(approval);
+                        const isRestrictedHuidSale = approval.type === 'ie1_huid_sale';
+                        const supplierName = isRestrictedHuidSale
+                          ? `Bill review for ${approval.data.customer_name || 'Walk-in customer'}`
+                          : getSupplierName(approval);
                         const expanded = expandedApprovals[approval.id];
                         const isSelected = selectedApprovals.includes(approval.id);
                         const itemCount = isSettlement ? 1 : (approval.data.items?.length || 0);
@@ -359,12 +362,12 @@ const NotificationCenter = () => {
                                 {/* Card header */}
                                 <div className="flex items-start gap-3">
                                   {/* Checkbox */}
-                                  <div className="flex-shrink-0 pt-0.5 cursor-pointer" onClick={() => toggleSelectApproval(approval.id)}>
+                                  {!isRestrictedHuidSale && <div className="flex-shrink-0 pt-0.5 cursor-pointer" onClick={() => toggleSelectApproval(approval.id)}>
                                     {isSelected
                                       ? <CheckSquare size={16} className="text-emerald-600" />
                                       : <Square size={16} className="text-gray-300 dark:text-gray-600" />
                                     }
-                                  </div>
+                                  </div>}
 
                                   {/* Type icon — bigger, colour-coded by subtype */}
                                   {(() => {
@@ -372,15 +375,21 @@ const NotificationCenter = () => {
                                     const isMoney = sType === 'money';
                                     const isFine  = sType === 'fine_metal';
                                     const isRateCut = sType === 'rate_cut';
-                                    const iconBg = isSettlement
+                                    const iconBg = isRestrictedHuidSale
+                                      ? 'bg-amber-50 dark:bg-amber-500/10'
+                                      : isSettlement
                                       ? (isMoney ? 'bg-blue-50 dark:bg-blue-500/10' : isFine ? 'bg-amber-50 dark:bg-amber-500/10' : 'bg-purple-50 dark:bg-purple-500/10')
                                       : 'bg-emerald-50 dark:bg-emerald-500/10';
-                                    const iconColor = isSettlement
+                                    const iconColor = isRestrictedHuidSale
+                                      ? 'text-amber-700 dark:text-amber-300'
+                                      : isSettlement
                                       ? (isMoney ? 'text-blue-600 dark:text-blue-400' : isFine ? 'text-amber-600 dark:text-amber-400' : 'text-purple-600 dark:text-purple-400')
                                       : 'text-emerald-600 dark:text-emerald-400';
                                     return (
                                       <div className={`w-10 h-10 rounded-xl flex-shrink-0 grid place-items-center ${iconBg}`}>
-                                        {isSettlement
+                                        {isRestrictedHuidSale
+                                          ? <AlertTriangle size={18} className={iconColor} />
+                                          : isSettlement
                                           ? (isMoney ? <IndianRupee size={18} className={iconColor} />
                                                      : isFine ? <Sparkles size={18} className={iconColor} />
                                                      : <HandCoins size={18} className={iconColor} />)
@@ -396,7 +405,9 @@ const NotificationCenter = () => {
                                     {(() => {
                                       const sType = approval.data.settlement_type || '';
                                       let label, labelCls;
-                                      if (isSettlement) {
+                                      if (isRestrictedHuidSale) {
+                                        label = 'Restricted HUID Sale Review'; labelCls = 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300';
+                                      } else if (isSettlement) {
                                         if (sType === 'money')      { label = '💰 Money Payment';  labelCls = 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400'; }
                                         else if (sType === 'fine_metal') { label = '🔶 Fine Metal';  labelCls = 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400'; }
                                         else if (sType === 'rate_cut')   { label = '📊 Rate Cut';    labelCls = 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400'; }
@@ -413,7 +424,7 @@ const NotificationCenter = () => {
                                     {/* Amount — large + clear */}
                                     <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
                                       <span className="text-[18px] font-bold text-gray-900 dark:text-white font-mono leading-none">
-                                        {formatAmount(approval.data, approval.type)}
+                                        {isRestrictedHuidSale ? `₹${Number(approval.data.grand_total || 0).toLocaleString('en-IN')}` : formatAmount(approval.data, approval.type)}
                                       </span>
                                       {approval.data.mode && (
                                         <span className="text-[11px] text-gray-500 dark:text-gray-400 bg-slate-100 dark:bg-white/5 px-1.5 py-0.5 rounded">
@@ -438,7 +449,17 @@ const NotificationCenter = () => {
                                 {/* Expanded details */}
                                 {expanded && (
                                   <div className="mt-3 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-2">
-                                    {isSettlement ? (
+                                    {isRestrictedHuidSale ? (
+                                      <div className="space-y-2">
+                                        <div className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 rounded-lg px-3 py-2">Verify every tag and HUID below before approving this sale.</div>
+                                        {(approval.data.restricted_stock || []).map((stock) => (
+                                          <div key={stock.barcode} className="bg-slate-50 dark:bg-white/[0.03] rounded-xl p-3 text-xs">
+                                            <div className="font-semibold text-gray-800 dark:text-gray-200">Tag #{stock.tag_number} · {stock.description}</div>
+                                            {(stock.restricted_huids || []).map((piece) => <div key={`${stock.barcode}-${piece.huid}`} className="mt-1 text-gray-600 dark:text-gray-300">HUID <span className="font-mono font-semibold">{piece.huid}</span> · issued {piece.issue_date || 'date unavailable'}</div>)}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : isSettlement ? (
                                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                                         {[
                                           { l: 'Supplier', v: approval.data.supplier_name },
@@ -540,17 +561,19 @@ const NotificationCenter = () => {
                                 {/* ── Action buttons ── */}
                                 <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
                                   <button
-                                    onClick={() => handleApprove(approval.id)}
+                                    onClick={() => {
+                                      if (!isRestrictedHuidSale || window.confirm('You verified the listed tag number, HUID code, and issue date. Approve this IE1 sale?')) handleApprove(approval.id);
+                                    }}
                                     className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors"
                                   >
-                                    <CheckCircle size={14} /> Approve
+                                    <CheckCircle size={14} /> {isRestrictedHuidSale ? 'Yes, approve sale' : 'Approve'}
                                   </button>
-                                  <button
+                                  {!isRestrictedHuidSale && <button
                                     onClick={() => openEditModal(approval)}
                                     className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
                                   >
                                     <Edit2 size={12} /> Edit &amp; Approve
-                                  </button>
+                                  </button>}
                                   <button
                                     onClick={() => { setSelectedApproval(approval); setShowRejectModal(true); }}
                                     className="flex items-center gap-1.5 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold px-3 py-2 rounded-lg border border-red-200 dark:border-red-500/30 transition-colors"

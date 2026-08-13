@@ -21,6 +21,20 @@ describe('stockToPosFields images', () => {
     expect(fields.item_image).toBe('/api/images/front.jpg');
   });
 
+  test('keeps the stock identity when a scanned item becomes a POS line', () => {
+    const fields = stockToPosFields({
+      id: '14052',
+      tag_number: 14052,
+      item_name: 'Gents Ring',
+    }, '14052', null);
+
+    expect(fields).toMatchObject({
+      item_id: '14052',
+      barcode: '14052',
+      is_unstock: false,
+    });
+  });
+
   test('appends and removes photos without losing the original stock image', () => {
     const item = appendPosItemImage({
       item_image: '/api/images/stock.jpg',

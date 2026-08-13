@@ -34,6 +34,7 @@ def test_invoice_rejects_duplicate_stock_tag_before_claiming():
 @pytest.mark.parametrize(
     "item, detail",
     [
+        ({"description": "Unidentified item", "is_unstock": False}, "explicitly marked off-book"),
         ({"item_id": "14001", "net_weight": 5, "metal_rate": 6000}, "no claimable barcode"),
         ({"barcode": "14001", "net_weight": 0, "metal_rate": 6000}, "positive net weight"),
         ({"barcode": "14001", "net_weight": 5, "metal_rate": 0}, "positive gold rate"),
@@ -142,3 +143,62 @@ def test_invoice_stock_claims_all_tags_with_invoice_identity(monkeypatch):
     for call in stock_items.update_one.await_args_list:
         assert call.args[1]["$set"]["status"] == "sold"
         assert call.args[1]["$set"]["invoice_id"] == "invoice-1"
+
+
+def test_ie1_huid_restriction_starts_on_july_1_2026():
+    assert billing._is_ie1_restricted_huid({"issue_date": "2026-06-30"}) is False
+    assert billing._is_ie1_restricted_huid({"issue_date": "2026-07-01"}) is True
+    assert billing._is_ie1_restricted_huid({"bis_july2026": True}) is True
+
+
+def test_ie1_restricted_huid_sale_requires_matching_admin_approval(monkeypatch):
+    stock_items = SimpleNamespace(find_one=AsyncMock(return_value={
+        "id": "14052",
+        "tag_number": 14052,
+        "item_name": "Gents Ring",
+        "huids": [{"huid": "AB12CD", "issue_date": "2026-07-01", "bis_july2026": True}],
+    }))
+    pending = SimpleNamespace(find_one_and_update=AsyncMock(return_value=None))
+    monkeypatch.setattr(billing.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        pending_approvals=pending,
+    ))
+    invoice = {
+        "id": "invoice-1", "firm_id": "IE1", "customer_name": "Vraj",
+        "items": [{"barcode": "14052", "net_weight": 4.57, "metal_rate": 6000, "purity": "22K"}],
+    }
+
+    with pytest.raises(billing.HTTPException) as exc_info:
+        asyncio.run(billing._consume_ie1_huid_sale_approval_in_session(
+            invoice, {"username": "vivek"}, session=object(),
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "Admin approval is required" in exc_info.value.detail
+    query = pending.find_one_and_update.await_args.args[0]
+    assert query["data.invoice_id"] == "invoice-1"
+    assert query["status"] == "approved"
+    assert query["used_at"] is None
+
+
+def test_ie1_restricted_huid_sale_consumes_one_matching_approval(monkeypatch):
+    stock_items = SimpleNamespace(find_one=AsyncMock(return_value={
+        "id": "14052", "tag_number": 14052, "item_name": "Gents Ring",
+        "huids": [{"huid": "AB12CD", "issue_date": "2026-07-01"}],
+    }))
+    pending = SimpleNamespace(find_one_and_update=AsyncMock(return_value={"id": "approval-1"}))
+    monkeypatch.setattr(billing.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        pending_approvals=pending,
+    ))
+    invoice = {
+        "id": "invoice-1", "firm_id": "IE1", "customer_name": "Vraj",
+        "items": [{"barcode": "14052", "net_weight": 4.57, "metal_rate": 6000, "purity": "22K"}],
+    }
+
+    asyncio.run(billing._consume_ie1_huid_sale_approval_in_session(
+        invoice, {"username": "vivek"}, session=object(),
+    ))
+
+    update = pending.find_one_and_update.await_args.args[1]
+    assert update["$set"]["used_by"] == "vivek"

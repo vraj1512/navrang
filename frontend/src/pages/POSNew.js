@@ -68,7 +68,7 @@ const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
-  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null, item_images: [],
+  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: true, item_image: null, item_images: [],
   other_charges: 0,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
   ghat_type: null, ghat_value: '', ghat_amount: 0,
@@ -1103,6 +1103,7 @@ export default function POSNew() {
       `Update finalized invoice ${correctionInvoice.invoice_number}?\n\nThis saves a revision and updates stock, payments, discount, advance, and totals together.`
     )) return;
     setSubmitting(true);
+    let invoiceId = resumeId;
     try {
       if (correctionInvoice) {
         const response = await put(finalizedInvoiceCorrectionPath(correctionInvoice.id), buildCorrectionPayload());
@@ -1114,9 +1115,9 @@ export default function POSNew() {
         return;
       }
       const payload = buildPayload(true);
-      let invoiceId = resumeId;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); }
       else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; }
+      setResumeId(invoiceId);
       if (!finalizeKeyRef.current) {
         finalizeKeyRef.current = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
       }
@@ -1128,7 +1129,20 @@ export default function POSNew() {
       const f = fr.data || fr;
       finalizeKeyRef.current = null;
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
-    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
+    } catch (err) {
+      const detail = err?.response?.data?.detail || err?.sanitizedMessage || '';
+      if (isSecondFirmMode && invoiceId && detail.startsWith('Admin approval is required before IE1 can sell restricted HUID')) {
+        try {
+          const approval = await post(`/invoices/${invoiceId}/ie1-huid-sale-approval`, {});
+          finalizeKeyRef.current = null;
+          toast.message((approval.data || approval).message || 'Sent to an admin for review');
+        } catch (approvalError) {
+          toast.error(approvalError?.sanitizedMessage || 'Could not send the HUID sale for approval');
+        }
+        return;
+      }
+      toast.error(detail || 'Failed to create invoice');
+    }
     finally { setSubmitting(false); }
   };
 

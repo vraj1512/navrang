@@ -2,6 +2,7 @@ import asyncio
 import copy
 import os
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import ValidationError
@@ -483,6 +484,39 @@ def test_late_correction_failure_rolls_back_stock_invoice_and_revision(monkeypat
         _run_correction(state, items=items, tax_mode="none")
 
     assert state.snapshot() == before
+
+
+def test_corrected_finalized_invoice_retries_huid_manager_handoff(monkeypatch):
+    state = _install(monkeypatch)
+    state.invoices[0]["firm_id"] = "IE1"
+    push_huids = AsyncMock()
+    monkeypatch.setattr(billing, "user_has_permission", lambda *_args: True)
+    monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, _request: firm_id)
+    monkeypatch.setattr(billing, "create_audit_log", AsyncMock())
+    monkeypatch.setattr(billing, "_upsert_customer_from_invoice", AsyncMock(return_value=None))
+    monkeypatch.setattr(billing, "_push_sold_huids_to_manager", push_huids)
+    monkeypatch.setattr(
+        billing.database,
+        "get_mongo_client",
+        lambda: SimpleNamespace(start_session=AsyncMock(return_value=Session(state))),
+    )
+
+    request = FinalizedInvoiceCorrection(
+        expected_updated_at=state.invoices[0]["updated_at"],
+    )
+    updated = asyncio.run(billing.correct_finalized_invoice(
+        "invoice-1",
+        request,
+        SimpleNamespace(),
+        "IE1",
+        {"id": "admin-1", "username": "Vraj", "role": "admin"},
+    ))
+
+    assert updated["firm_id"] == "IE1"
+    push_huids.assert_awaited_once_with(
+        updated,
+        {"id": "admin-1", "username": "Vraj", "role": "admin"},
+    )
 
 
 def test_three_item_split_keeps_first_item_and_moves_last_two_to_next_number(monkeypatch):

@@ -107,6 +107,74 @@ def test_supplier_return_is_a_valid_pending_approval_type():
     assert approval.type == "supplier_return"
 
 
+def test_ie1_huid_sale_is_a_valid_pending_approval_type():
+    approval = PendingApproval(
+        type="ie1_huid_sale",
+        data={"invoice_id": "invoice-1", "invoice_fingerprint": "fingerprint"},
+        submitted_by="vivek",
+        submitted_by_name="Vivek",
+    )
+
+    assert approval.type == "ie1_huid_sale"
+
+
+def test_restricted_huid_sale_requires_admin_review(monkeypatch):
+    approval = {
+        "id": "approval-1",
+        "type": "ie1_huid_sale",
+        "status": "pending",
+        "submitted_by": "vivek",
+        "submitted_by_name": "Vivek",
+        "data": {"invoice_id": "invoice-1", "invoice_fingerprint": "fingerprint"},
+    }
+    pending = SimpleNamespace(
+        find_one=AsyncMock(return_value=approval),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(approvals.database, "db", SimpleNamespace(pending_approvals=pending))
+
+    with pytest.raises(approvals.HTTPException) as exc_info:
+        asyncio.run(approvals.approve_entry(
+            request("/approvals/approval-1/approve"),
+            "approval-1",
+            current_user={"id": "manager-1", "username": "owner-reviewer", "role": "manager"},
+        ))
+
+    assert exc_info.value.status_code == 403
+    assert "Only an admin" in exc_info.value.detail
+    pending.find_one_and_update.assert_not_awaited()
+
+
+def test_admin_rechecks_restricted_huid_sale_before_approval(monkeypatch):
+    approval = {
+        "id": "approval-1",
+        "type": "ie1_huid_sale",
+        "status": "pending",
+        "submitted_by": "vivek",
+        "submitted_by_name": "Vivek",
+        "data": {"invoice_id": "invoice-1", "invoice_fingerprint": "fingerprint"},
+    }
+    approved = {**approval, "status": "approved"}
+    pending = SimpleNamespace(
+        find_one=AsyncMock(return_value=approval),
+        find_one_and_update=AsyncMock(return_value=approved),
+    )
+    validate = AsyncMock()
+    monkeypatch.setattr(approvals.database, "db", SimpleNamespace(pending_approvals=pending))
+    monkeypatch.setattr(approvals, "_validate_ie1_huid_sale_approval", validate)
+    monkeypatch.setattr(approvals, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(approvals.approve_entry(
+        request("/approvals/approval-1/approve"),
+        "approval-1",
+        current_user=admin_user(),
+    ))
+
+    assert result == {"message": "Entry approved and processed"}
+    validate.assert_awaited_once_with(approval)
+    pending.find_one_and_update.assert_awaited_once()
+
+
 def test_regular_approval_creates_real_supplier_return(monkeypatch):
     pending, supplier_returns = install_database(monkeypatch)
 

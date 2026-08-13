@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 13, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-13',
+    updates: [
+      { type: 'fix', title: 'Tagged Sales Keep HUID Records Ready', desc: 'A scanned stock tag now stays connected to its bill from start to finish. When an eligible HUID piece is sold, its HUID details are added to HUID Manager only once, so the same HUID can be selected again for a new stock item. A HUID issued on or after 1 July 2026 needs an admin to review and approve that exact sale before it can be billed on the second series.', commit: 'pending' },
+    ],
+  },
   // ── Aug 12, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-12',
