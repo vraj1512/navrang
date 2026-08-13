@@ -10,7 +10,7 @@ import StockImageField from './StockImageField';
 import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
-  PURITY_PRESETS, applyPurityPreset, buildStockPayload, computeNetWeight,
+  PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
   getStockRowIssues, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
@@ -50,12 +50,15 @@ function rowFromMunim(p) {
     touch: p.touch || PURITY_PRESETS[0].touch,
     supplier_purity: p.supplier_purity || PURITY_PRESETS[0].supplierPurity,
     wastage_percent: p.wastage_percent ?? '',
+    wastage_auto_filled: false,
     gross_weight_grams: p.gross_weight_grams ?? '',
     less_weight_grams: p.less_weight_grams ?? '',
     packaging_weight_grams: p.packaging_weight_grams ?? '',
     melting_ghat_grams: p.melting_ghat_grams ?? '',
     making_code: p.making_code || '',
     making_charges: p.making_charges ?? '',
+    making_charge_type: p.making_charge_type || 'Fixed',
+    making_charge_rate: p.making_charge_rate ?? p.making_charges ?? '',
     size: p.size || '',
     addons: (p.addons || []).map((a) => ({
       addon_type: a.addon_type || 'Other',
@@ -214,7 +217,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError }) {
+function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError }) {
   const net = computeNetWeight(row);
   const issueFields = new Set((issues || []).map((issue) => issue.field));
   const missing = (issues || []).map((issue) => issue.label);
@@ -309,16 +312,17 @@ function ItemEditor({ row, index, rowCount, supplier, onPurityChange, onUpdateRo
               <span className="font-mono text-2xl font-semibold leading-none">{fmt(net)}<span className="ml-1 text-xs font-normal text-white/60">g</span></span>
             </div>
           </div>
-          <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-md">
+          <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-2xl">
             <Field label="Making code" optional>
               <input className={Fh + ' font-mono'} placeholder="AJ9.5" value={row.making_code} onChange={(e) => onUpdateRow('making_code', e.target.value)} />
             </Field>
-            <Field label="Making charge">
+            <Field label={row.making_charge_type === '/g' ? 'Making charge (Rs./g)' : row.making_charge_type === '%' ? 'Making charge (% of metal)' : 'Making charge (Rs. total)'} hint={row.making_charge_type === '/g' ? 'POS charges this rate on the rounded making weight.' : undefined}>
               <div className="flex h-11 items-center gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3">
                 <span className="font-mono text-[#9A8674]">₹</span>
-                <input type="number" min="0" step="0.01" className="w-full bg-transparent text-sm font-mono outline-none" placeholder="0" value={row.making_charges} onChange={(e) => onUpdateRow('making_charges', e.target.value)} />
+                <input type="number" min="0" step="0.01" className="w-full bg-transparent text-sm font-mono outline-none" placeholder="0" value={row.making_charge_rate || row.making_charges} onChange={(e) => { onUpdateRow('making_charges', e.target.value); onUpdateRow('making_charge_rate', e.target.value); }} />
               </div>
             </Field>
+            {isAdmin && <Field label="Making method"><select className={selectF} value={row.making_charge_type} onChange={(e) => onUpdateRow('making_charge_type', e.target.value)}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
           </div>
         </section>
 
@@ -470,7 +474,11 @@ export default function StockBatchEntry() {
   const updateRow = useCallback((key, value) => {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
-      const next = { ...r, [key]: value };
+      const next = {
+        ...r,
+        [key]: value,
+        ...(key === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
+      };
       if ((key === 'item_name' || key === 'category') && r.piece_count_auto !== false) {
         const inferred = inferPieceCount(
           key === 'category' ? value : next.category,
@@ -503,10 +511,7 @@ export default function StockBatchEntry() {
   const changeSupplier = useCallback((id) => {
     const s = suppliers.find((x) => String(x.id) === String(id));
     setSupplierId(id);
-    setRows((prev) => prev.map((r) => ({
-      ...r,
-      wastage_percent: supplierWastageFor(s, r.supplier_purity) || r.wastage_percent,
-    })));
+    setRows((prev) => prev.map((row) => applySupplierWastage(row, s)));
   }, [suppliers]);
 
   const addAddon = useCallback((type) => {
@@ -526,7 +531,7 @@ export default function StockBatchEntry() {
   }, [activeIndex]);
 
   const addItem = useCallback(() => {
-    const newRow = makeBlankStockRow({ wastage_percent: supplierWastageFor(supplier, '92') });
+    const newRow = applySupplierWastage(makeBlankStockRow(), supplier, '92');
     setRows((prev) => [...prev, newRow]);
     setActiveIndex(rows.length);
   }, [rows.length, supplier]);
@@ -708,6 +713,7 @@ export default function StockBatchEntry() {
                 index={activeIndex}
                 rowCount={rows.length}
                 supplier={supplier}
+                isAdmin={isAdmin}
                 onPurityChange={changePurity}
                 onUpdateRow={updateRow}
                 onUpdatePieces={updatePieces}

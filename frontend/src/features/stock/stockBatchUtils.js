@@ -135,13 +135,14 @@ export function makeBlankStockRow(defaults = {}) {
     touch: preset.touch,
     supplier_purity: preset.supplierPurity,
     wastage_percent: '',
+    wastage_auto_filled: false,
     gross_weight_grams: '',
     less_weight_grams: '',
     packaging_weight_grams: '',
     melting_ghat_grams: '',
     making_code: '',
     making_charges: '',
-    making_charge_type: 'Fixed',
+    making_charge_type: '/g',
     making_charge_rate: '',
     diamond_charges: '',
     rhodium_charges: '',
@@ -223,16 +224,32 @@ export function supplierWastageFor(supplier, supplierPurity) {
   return '';
 }
 
+export function applySupplierWastage(row, supplier, supplierPurity = row.supplier_purity) {
+  const defaultWastage = supplierWastageFor(supplier, supplierPurity);
+  const hasManualWastage = String(row.wastage_percent ?? '').trim() !== '' && !row.wastage_auto_filled;
+
+  if (hasManualWastage || !defaultWastage) {
+    return !defaultWastage && row.wastage_auto_filled
+      ? { ...row, wastage_percent: '', wastage_auto_filled: false }
+      : row;
+  }
+
+  return {
+    ...row,
+    wastage_percent: defaultWastage,
+    wastage_auto_filled: true,
+  };
+}
+
 export function applyPurityPreset(row, supplierPurity, supplier) {
   const preset = PURITY_PRESETS.find((option) => option.supplierPurity === supplierPurity);
   if (!preset) return { ...row, supplier_purity: supplierPurity };
-  return {
+  return applySupplierWastage({
     ...row,
     supplier_purity: preset.supplierPurity,
     purity: preset.purity,
     touch: preset.touch,
-    wastage_percent: supplierWastageFor(supplier, preset.supplierPurity),
-  };
+  }, supplier, preset.supplierPurity);
 }
 
 export function getStockRowIssues(row, { imagesRequired = false } = {}) {
@@ -296,9 +313,12 @@ export function buildStockPayload(row, batch, supplier) {
   };
   [
     'client_id', 'idempotency_key', 'create_status', 'created_tag_number',
-    'create_error', 'piece_count_auto',
+    'create_error', 'piece_count_auto', 'wastage_auto_filled',
   ].forEach((key) => delete payload[key]);
   numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
+  const makingRate = Number(payload.making_charge_rate || payload.making_charges) || 0;
+  payload.making_charge_rate = makingRate;
+  payload.making_charges = makingRate;
 
   const cleanedHuids = payload.huids || [];
   const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);

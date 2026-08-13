@@ -497,6 +497,44 @@ def _validate_staff_supplier_terms(item_data: dict) -> None:
         )
 
 
+def _normalize_stock_making_terms(
+    item_data: dict,
+    *,
+    is_admin: bool,
+    is_munim_import: bool,
+    making_type_was_supplied: bool = True,
+) -> None:
+    """Store new Gold stock making consistently with POS's per-gram rule.
+
+    Staff-created Gold stock always bills making per gram. Older clients sent a
+    bare ``making_charges`` value while the model defaulted to ``Fixed``; treat
+    that value as a per-gram rate instead of silently undercharging in POS.
+    Admins may deliberately retain Fixed or percentage making, and legacy
+    imports remain untouched because their historical meaning is unknown.
+    """
+    if is_munim_import or item_data.get("metal") != "Gold":
+        return
+
+    making_type = item_data.get("making_charge_type") or "Fixed"
+    making_rate = float(item_data.get("making_charge_rate") or 0)
+    legacy_amount = float(item_data.get("making_charges") or 0)
+
+    if not is_admin:
+        if making_type == "%":
+            raise HTTPException(
+                status_code=422,
+                detail="Only an admin can use percentage making for Gold stock",
+            )
+        making_type = "/g"
+    elif not making_type_was_supplied:
+        making_type = "/g"
+
+    effective_rate = making_rate or legacy_amount
+    item_data["making_charge_type"] = making_type
+    item_data["making_charge_rate"] = effective_rate
+    item_data["making_charges"] = effective_rate
+
+
 def _stock_item_pos_unavailable_reason(item: dict) -> Optional[str]:
     if item.get("deleted_at"):
         return "This stock tag was deleted and cannot be added to POS"
@@ -548,6 +586,13 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
         item_data.update(preset)
     else:
         item_data["migration_source"] = None
+
+    _normalize_stock_making_terms(
+        item_data,
+        is_admin=is_admin,
+        is_munim_import=is_munim_import,
+        making_type_was_supplied="making_charge_type" in item.model_fields_set,
+    )
 
     if not is_admin:
         missing = []

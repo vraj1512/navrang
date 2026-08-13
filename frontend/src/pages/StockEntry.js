@@ -30,7 +30,7 @@ const BLANK = {
   item_name: '', category: '', subcategory: '', purity: '22K', touch: '916',
   gross_weight_grams: '', less_weight_grams: '', packaging_weight_grams: '', melting_ghat_grams: '',
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
-  making_charge_type: 'Fixed', making_charge_rate: '', wastage_percent: '',
+  making_charge_type: '/g', making_charge_rate: '', wastage_percent: '', wastage_auto_filled: false,
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
   huid: '', huids: [], piece_count: 1, hallmark_state: 'stamped_no_huid', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
@@ -206,7 +206,11 @@ function SingleStockEntry({ tagNumber }) {
   const set = (k) => (e) => {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setF((prev) => {
-      const next = { ...prev, [k]: v };
+      const next = {
+        ...prev,
+        [k]: v,
+        ...(k === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
+      };
       if (['item_name', 'category', 'gross_weight_grams'].includes(k)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
           grossWeightGrams: next.gross_weight_grams,
@@ -233,6 +237,8 @@ function SingleStockEntry({ tagNumber }) {
       supplier_name: '',
       image_urls: [],
       supplier_tag_image_url: '',
+      making_charge_type: prefill?.making_charge_type || 'Fixed',
+      making_charge_rate: prefill?.making_charge_rate ?? prefill?.making_charges ?? '',
       supplier_purity: purityPreset?.supplierPurity || '',
       purity: purityPreset?.purity || '',
       touch: purityPreset?.touch || '',
@@ -351,6 +357,7 @@ function SingleStockEntry({ tagNumber }) {
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
     delete p.storage_location_name;
+    delete p.wastage_auto_filled;
     p.piece_count = Math.max(1, Number(f.piece_count) || 1);
     p.huids = cleanHuidsForPayload(f.huids, f.category);
     if (p.huids.some((slot) => slot.huid)) {
@@ -368,6 +375,9 @@ function SingleStockEntry({ tagNumber }) {
     p.batch_id = null;
     if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
+    const makingRate = Number(p.making_charge_rate || p.making_charges) || 0;
+    p.making_charge_rate = makingRate;
+    p.making_charges = makingRate;
     return p;
   }
 
@@ -403,12 +413,22 @@ function SingleStockEntry({ tagNumber }) {
   function chooseSupplier(event) {
     const supplierId = event.target.value;
     const supplier = suppliers.find((entry) => String(entry.id) === String(supplierId));
-    setF((current) => ({
-      ...current,
-      supplier_id: supplierId,
-      supplier_name: supplier?.name || '',
-      wastage_percent: supplierWastageFor(supplier, current.supplier_purity) || current.wastage_percent,
-    }));
+    setF((current) => {
+      const defaultWastage = supplierWastageFor(supplier, current.supplier_purity);
+      const hasManualWastage = String(current.wastage_percent ?? '').trim() !== '' && !current.wastage_auto_filled;
+      return {
+        ...current,
+        supplier_id: supplierId,
+        supplier_name: supplier?.name || '',
+        ...(hasManualWastage ? {} : !defaultWastage && current.wastage_auto_filled ? {
+          wastage_percent: '',
+          wastage_auto_filled: false,
+        } : !defaultWastage ? {} : {
+          wastage_percent: defaultWastage,
+          wastage_auto_filled: true,
+        }),
+      };
+    });
   }
 
   function chooseSupplierPurity(event) {
@@ -416,13 +436,23 @@ function SingleStockEntry({ tagNumber }) {
     const supplier = suppliers.find((entry) => String(entry.id) === String(f.supplier_id));
     const preset = PURITY_PRESETS.find((option) => option.supplierPurity === supplierPurity);
     setPurityImportIssue('');
-    setF((current) => ({
-      ...current,
-      supplier_purity: supplierPurity,
-      purity: preset?.purity || '',
-      touch: preset?.touch || '',
-      wastage_percent: supplierWastageFor(supplier, supplierPurity) || current.wastage_percent,
-    }));
+    setF((current) => {
+      const defaultWastage = supplierWastageFor(supplier, supplierPurity);
+      const hasManualWastage = String(current.wastage_percent ?? '').trim() !== '' && !current.wastage_auto_filled;
+      return {
+        ...current,
+        supplier_purity: supplierPurity,
+        purity: preset?.purity || '',
+        touch: preset?.touch || '',
+        ...(hasManualWastage ? {} : !defaultWastage && current.wastage_auto_filled ? {
+          wastage_percent: '',
+          wastage_auto_filled: false,
+        } : !defaultWastage ? {} : {
+          wastage_percent: defaultWastage,
+          wastage_auto_filled: true,
+        }),
+      };
+    });
   }
 
   async function save() {
@@ -642,7 +672,10 @@ function SingleStockEntry({ tagNumber }) {
           <div className="mt-4 text-[11px] font-semibold text-[#9A8674]">MAKING &amp; CHARGES (₹)</div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Field label="Making code"><input className={inputCls} value={f.making_code || ''} onChange={set('making_code')} placeholder="AJ9.5" /></Field>
-            <Field label="Making"><input type="number" step="0.01" className={inputCls} value={f.making_charges} onChange={set('making_charges')} /></Field>
+            <Field label={f.making_charge_type === '/g' ? 'Making (Rs./g)' : f.making_charge_type === '%' ? 'Making (% of metal)' : 'Making (Rs. total)'}>
+              <input type="number" min="0" step="0.01" className={inputCls} value={f.making_charge_rate || f.making_charges} onChange={(event) => setF((current) => ({ ...current, making_charge_rate: event.target.value, making_charges: event.target.value }))} />
+            </Field>
+            {isAdmin && <Field label="Making method"><select className={inputCls} value={f.making_charge_type} onChange={set('making_charge_type')}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
             <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
           </div>
           <ExtraCharges addons={f.addons || []} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} />

@@ -35,6 +35,21 @@ describe('stockToPosFields images', () => {
     });
   });
 
+  test('passes Gold making as a per-gram POS rate', () => {
+    const fields = stockToPosFields({
+      tag_number: 14053,
+      item_name: 'Gold Ring',
+      making_charge_type: '/g',
+      making_charge_rate: 1550,
+      making_charges: 1550,
+    }, '14053', null);
+
+    expect(fields).toMatchObject({
+      making_charge_type: '/g',
+      making_charge_rate: '1550',
+    });
+  });
+
   test('appends and removes photos without losing the original stock image', () => {
     const item = appendPosItemImage({
       item_image: '/api/images/stock.jpg',
