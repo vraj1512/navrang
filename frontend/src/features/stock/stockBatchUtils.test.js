@@ -1,5 +1,5 @@
 import {
-  applyPurityPreset, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
+  applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
   normalizePurityPreset,
   resizeHuids, syncHuidSlots, supplierWastageFor, validateStockRow,
@@ -44,13 +44,19 @@ const completeRow = {
   notes: '',
 };
 
-test('uses Jewellery Entry supplier wastage keys for 92 and 84 purity', () => {
+test('uses supplier purity wastage defaults without replacing manual wastage', () => {
   const supplier = { default_wastage: { '92.0': 4, 84: 4.5 } };
   expect(supplierWastageFor(supplier, '92')).toBe('4');
   expect(supplierWastageFor(supplier, '84')).toBe('4.5');
-  expect(applyPurityPreset(completeRow, '84', supplier)).toMatchObject({
+  expect(applyPurityPreset({ ...completeRow, wastage_auto_filled: true }, '84', supplier)).toMatchObject({
     supplier_purity: '84', purity: '20K', touch: '833', wastage_percent: '4.5',
   });
+  expect(applyPurityPreset({ ...completeRow, wastage_percent: '7', wastage_auto_filled: false }, '84', supplier))
+    .toMatchObject({ wastage_percent: '7', wastage_auto_filled: false });
+  expect(applySupplierWastage({ ...completeRow, wastage_percent: '4', wastage_auto_filled: true }, supplier, '84'))
+    .toMatchObject({ wastage_percent: '4.5', wastage_auto_filled: true });
+  expect(applySupplierWastage({ ...completeRow, wastage_percent: '4', wastage_auto_filled: true }, { default_wastage: {} }, '84'))
+    .toMatchObject({ wastage_percent: '', wastage_auto_filled: false });
 });
 
 test.each([

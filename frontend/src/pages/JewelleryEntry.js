@@ -59,6 +59,7 @@ const JewelleryEntry = () => {
     net_weight: "",
     net_weight_touched: false,
     wastage_percent: "",
+    wastage_auto_filled: false,
     ghat_weight: "",
     fine_payable: 0,
     extra_charges: "",
@@ -268,6 +269,10 @@ const JewelleryEntry = () => {
     const updatedItems = [...items];
     updatedItems[index][field] = value;
 
+    if (field === "wastage_percent") {
+      updatedItems[index].wastage_auto_filled = false;
+    }
+
     if (field === "net_weight") {
       updatedItems[index].net_weight_touched = true;
     }
@@ -276,7 +281,7 @@ const JewelleryEntry = () => {
       updatedItems[index].net_weight = value;
     }
 
-    if (field === "purity" && value && selectedSupplier && selectedSupplier.default_wastage) {
+    if (field === "purity" && value && selectedSupplier && selectedSupplier.default_wastage && (!updatedItems[index].wastage_percent || updatedItems[index].wastage_auto_filled)) {
       // Try multiple key formats: "92", "92.0" (Python str(float) stored old data as "92.0")
       const purityNum = parseFloat(value);
       const purityKey = value.toString();
@@ -284,6 +289,7 @@ const JewelleryEntry = () => {
       const wastageVal = selectedSupplier.default_wastage[purityKey] ?? selectedSupplier.default_wastage[purityKeyFloat];
       if (wastageVal !== undefined) {
         updatedItems[index].wastage_percent = wastageVal;
+        updatedItems[index].wastage_auto_filled = true;
         toast.success(`Auto-filled wastage: ${wastageVal}% for ${value}% purity`);
       }
     }
@@ -291,6 +297,7 @@ const JewelleryEntry = () => {
     // Auto-disable wastage for 999 purity
     if (field === "purity" && (value === "999" || value === "99.9")) {
       updatedItems[index].wastage_percent = 0;
+      updatedItems[index].wastage_auto_filled = true;
     }
 
     if (field === "net_weight" || field === "purity" || field === "wastage_percent" || field === "ghat_weight") {
@@ -489,6 +496,7 @@ const JewelleryEntry = () => {
       net_weight: "",
       net_weight_touched: false,
       wastage_percent: "",
+      wastage_auto_filled: false,
       ghat_weight: "",
       fine_payable: 0,
       extra_charges: "",
@@ -669,6 +677,7 @@ const JewelleryEntry = () => {
         net_weight: "",
         net_weight_touched: false,
         wastage_percent: "",
+        wastage_auto_filled: false,
         ghat_weight: "",
         fine_payable: 0,
         extra_charges: "",

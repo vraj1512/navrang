@@ -552,6 +552,94 @@ def test_staff_stock_create_allows_missing_supplier_tag_photo(monkeypatch):
     assert prepared["supplier_tag_image_url"] is None
 
 
+def test_staff_gold_stock_normalizes_legacy_making_to_per_gram(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(
+            making_charges=1550,
+            image_urls=["https://img.example/ring.jpg"],
+        ),
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+    ))
+
+    assert prepared["making_charge_type"] == "/g"
+    assert prepared["making_charge_rate"] == 1550
+    assert prepared["making_charges"] == 1550
+
+
+def test_admin_can_keep_fixed_or_percentage_gold_making(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    defaulted = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(making_charges=1550),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+    fixed = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(making_charge_type="Fixed", making_charges=1550),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+    percentage = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(making_charge_type="%", making_charge_rate=12),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert defaulted["making_charge_type"] == "/g"
+    assert fixed["making_charge_type"] == "Fixed"
+    assert fixed["making_charge_rate"] == 1550
+    assert percentage["making_charge_type"] == "%"
+    assert percentage["making_charge_rate"] == 12
+
+
+def test_staff_gold_stock_rejects_percentage_making(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            stock_create(
+                making_charge_type="%",
+                making_charge_rate=12,
+                image_urls=["https://img.example/ring.jpg"],
+            ),
+            current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+        ))
+
+    assert exc_info.value.status_code == 422
+    assert "Only an admin" in exc_info.value.detail
+
+
+def test_stock_update_preserves_existing_making_method_when_only_rate_changes(monkeypatch):
+    item = stock_item(
+        14001,
+        metal="Gold",
+        making_charge_type="Fixed",
+        making_charge_rate=2500,
+        making_charges=2500,
+    )
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(making_charge_rate=3000, making_charges=3000),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert item["making_charge_type"] == "Fixed"
+    assert item["making_charge_rate"] == 3000
+    assert item["making_charges"] == 3000
+
+
 def test_staff_stock_create_reuses_database_supplier_name(monkeypatch):
     suppliers = SimpleNamespace(find_one=AsyncMock(return_value={
         "id": "sup-1",

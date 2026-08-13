@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Button } from './ui/button';
+import { Download, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
 
 const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
@@ -113,6 +114,34 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
   const zoomIn = () => setZoom(prev => Math.min(5, prev + 0.25));
   const zoomOut = () => setZoom(prev => Math.max(0.5, prev - 0.25));
   const rotateImage = () => setRotation(prev => (prev + 90) % 360);
+  const downloadImage = async () => {
+    const extension = imageUrl.split('?')[0].split('.').pop()?.match(/^[a-z0-9]+$/i)?.[0] || 'jpg';
+    const filename = `${String(title || 'image-preview').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'image-preview'}.${extension}`;
+
+    try {
+      const response = await fetch(imageUrl);
+      if (!response.ok) throw new Error('Image download failed');
+      const blobUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+      toast.success('Image downloaded');
+    } catch (error) {
+      const link = document.createElement('a');
+      link.href = imageUrl;
+      link.download = filename;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast.info('Opened the image for download');
+    }
+  };
 
   if (!imageUrl) return null;
 
@@ -135,7 +164,8 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
           <h3 className="text-xl font-semibold text-white">{title}</h3>
           <div className="flex gap-2">
             <Button onClick={resetView} className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm">Reset</Button>
-            <Button onClick={rotateImage} className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm">Rotate</Button>
+            <Button onClick={rotateImage} title="Rotate image" aria-label="Rotate image" className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm"><RotateCw size={16} /></Button>
+            <Button onClick={downloadImage} title="Download image" aria-label="Download image" className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm"><Download size={16} /></Button>
             <Button onClick={onClose} className="bg-white hover:bg-gray-100 text-gray-800 px-4 py-2 rounded-lg font-medium">Close</Button>
           </div>
         </div>
