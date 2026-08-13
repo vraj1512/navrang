@@ -113,6 +113,32 @@ def test_import_prefill_requires_review_for_unsupported_pos_purity():
     assert "not available in POS" in prefill["purity_import_issue"]
 
 
+def test_import_prefill_replaces_legacy_net_huid_weight_with_gross_weight():
+    prefill = stock_import._prefill({
+        "munim_ref": "RING407",
+        "munim_barcode": "11693",
+        "item_name": "Gents Ring",
+        "category": "RING",
+        "gross_weight_grams": 7.043,
+        "less_weight_grams": 0.1,
+        "piece_count": 1,
+        "huids": [{
+            "huid": "FXKUCC",
+            "weight_grams": 6.943,
+            "issue_date": None,
+            "centre": "OTHER",
+        }],
+    })
+
+    assert prefill["piece_count"] == 1
+    assert prefill["huids"] == [{
+        "huid": "FXKUCC",
+        "weight_grams": 7.043,
+        "issue_date": None,
+        "centre": "OTHER",
+    }]
+
+
 def test_munim_import_rejects_purity_not_supported_by_pos(monkeypatch):
     staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))

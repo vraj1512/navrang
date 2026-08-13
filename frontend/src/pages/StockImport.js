@@ -164,7 +164,10 @@ export default function StockImport() {
 
   const addPiece = useCallback((piece) => {
     const params = new URLSearchParams({ mode: 'single', munim_ref: piece.munim_ref });
-    navigate(`/stock/new?${params.toString()}`, { state: { munimPrefill: piece, munimRef: piece.munim_ref } });
+    // Always fetch the review prefill from the server. Existing staging rows can
+    // contain legacy net-derived HUID slot weights, which the server corrects to
+    // gross-per-piece before the staff member reviews the product.
+    navigate(`/stock/new?${params.toString()}`, { state: { munimRef: piece.munim_ref } });
   }, [navigate]);
 
   const skipPiece = useCallback(async (piece) => {
