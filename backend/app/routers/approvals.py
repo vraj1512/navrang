@@ -172,6 +172,26 @@ async def _materialize_supplier_return_approval(approval: dict) -> tuple[dict, b
     return return_data, False
 
 
+async def _validate_ie1_huid_sale_approval(approval: dict) -> None:
+    """Ensure an admin reviews the same live bill and HUID tags that were requested."""
+    from app.routers import billing
+
+    data = approval.get("data") or {}
+    invoice_id = str(data.get("invoice_id") or "").strip()
+    if not invoice_id:
+        raise HTTPException(status_code=400, detail="Invalid HUID sale approval: missing invoice")
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice or (invoice.get("firm_id") or "NJ") != "IE1":
+        raise HTTPException(status_code=409, detail="This bill is no longer available for HUID sale approval")
+    if invoice.get("status") not in {"Draft", "Estimate"}:
+        raise HTTPException(status_code=409, detail="Only an unfinalized bill can be approved")
+    if data.get("invoice_fingerprint") != billing._ie1_huid_sale_approval_fingerprint(invoice):
+        raise HTTPException(status_code=409, detail="The bill changed after this request. Review the current bill and request approval again.")
+    restricted = await billing._ie1_restricted_huid_sale_details(invoice.get("items") or [])
+    if not restricted or restricted != data.get("restricted_stock"):
+        raise HTTPException(status_code=409, detail="The restricted HUID tags changed after this request. Request approval again.")
+
+
 @router.post("/approvals")
 async def submit_for_approval(
     approval_data: ApprovalSubmission,
@@ -261,6 +281,11 @@ async def approve_entry(
                 status_code=403,
                 detail="Cannot approve your own request. Another admin must approve this entry."
             )
+
+        if approval["type"] == "ie1_huid_sale":
+            if current_user.get("role") != UserRole.ADMIN.value:
+                raise HTTPException(status_code=403, detail="Only an admin can approve a restricted HUID sale")
+            await _validate_ie1_huid_sale_approval(approval)
 
         # 🚨 P0 FIX: Validate data BEFORE marking as approved (prevent race condition)
         # Previous code marked as approved first, then validated, then rolled back on error
@@ -386,6 +411,9 @@ async def approve_entry(
                 )
                 raise
 
+        elif approval["type"] == "ie1_huid_sale":
+            pass
+
         # AUDIT LOG
         await create_audit_log(
             action="approve_entry",
@@ -404,6 +432,7 @@ async def approve_entry(
             _t = {
                 "settlement": "settlement",
                 "supplier_return": "supplier return",
+                "ie1_huid_sale": "restricted HUID sale",
             }.get(approval.get("type"), "jewellery entry")
             await notify_username(
                 approval.get("submitted_by"),
@@ -469,6 +498,13 @@ async def bulk_approve_entries(
                 results["failed"].append({
                     "id": approval_id,
                     "reason": "Cannot approve your own request"
+                })
+                continue
+
+            if approval["type"] == "ie1_huid_sale":
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": "Restricted HUID sales must be reviewed one at a time by an admin",
                 })
                 continue
 

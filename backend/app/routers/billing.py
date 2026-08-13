@@ -210,6 +210,14 @@ def _validate_invoice_stock_lines(items: list[dict]) -> None:
                 status_code=422,
                 detail=f"Invoice item {index} has a stock tag and cannot be marked off-book",
             )
+        if not item.get("is_unstock") and not has_stock_identity:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Invoice item {index} must be explicitly marked off-book "
+                    "or include a stock tag"
+                ),
+            )
         if item_id and not barcode:
             raise HTTPException(
                 status_code=422,
@@ -1616,6 +1624,179 @@ async def _reconcile_corrected_stock_in_session(
         await _claim_invoice_stock_items_in_session(invoice_id, added, session=session)
 
 
+_IE1_HUID_APPROVAL_TYPE = "ie1_huid_sale"
+_IE1_HUID_CUTOFF_DATE = "2026-07-01"
+
+
+def _is_ie1_restricted_huid(piece: dict) -> bool:
+    """Return whether the BIS image-retention rule applies to one HUID piece."""
+    return bool(piece.get("bis_july2026")) or str(piece.get("issue_date") or "") >= _IE1_HUID_CUTOFF_DATE
+
+
+async def _ie1_restricted_huid_sale_details(
+    items: list[dict],
+    *,
+    session=None,
+) -> list[dict]:
+    """Get exact stock/HUID details that need explicit IE1 sale approval."""
+    details = []
+    for barcode in _invoice_stock_barcodes(items):
+        stock = await database.db.stock_items.find_one(
+            {"id": barcode, "deleted_at": None},
+            session=session,
+        )
+        if not stock:
+            continue
+        restricted_huids = [
+            {
+                "huid": str(piece.get("huid") or "").strip().upper(),
+                "issue_date": piece.get("issue_date") or None,
+            }
+            for piece in (stock.get("huids") or [])
+            if _is_ie1_restricted_huid(piece)
+        ]
+        if restricted_huids:
+            details.append({
+                "barcode": barcode,
+                "tag_number": str(stock.get("tag_number") or barcode),
+                "description": str(stock.get("item_name") or stock.get("description") or "Stock item"),
+                "restricted_huids": restricted_huids,
+            })
+    return details
+
+
+def _ie1_huid_sale_approval_fingerprint(invoice: dict) -> str:
+    """Bind approval to the bill contents that affect the requested IE1 sale."""
+    fields = (
+        "firm_id", "items", "subtotal", "discount_percent", "discount_amount",
+        "tax_details", "grand_total", "round_off", "payments", "advance_amount",
+        "balance_due", "customer_id", "customer_name",
+    )
+    return _invoice_operation_fingerprint({field: invoice.get(field) for field in fields})
+
+
+async def _consume_ie1_huid_sale_approval_in_session(
+    invoice: dict,
+    current_user: dict,
+    *,
+    session,
+) -> None:
+    """Consume one matching admin approval before an IE1 restricted-HUID sale."""
+    restricted = await _ie1_restricted_huid_sale_details(invoice.get("items") or [], session=session)
+    if not restricted:
+        return
+    fingerprint = _ie1_huid_sale_approval_fingerprint(invoice)
+    approval = await database.db.pending_approvals.find_one_and_update(
+        {
+            "type": _IE1_HUID_APPROVAL_TYPE,
+            "status": "approved",
+            "used_at": None,
+            "data.invoice_id": invoice.get("id"),
+            "data.invoice_fingerprint": fingerprint,
+        },
+        {"$set": {
+            "used_at": get_ist_now_isoformat(),
+            "used_by": current_user.get("username"),
+        }},
+        return_document=True,
+        session=session,
+    )
+    if not approval:
+        tag_list = ", ".join(item["tag_number"] for item in restricted)
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Admin approval is required before IE1 can sell restricted HUID stock tag(s): {tag_list}. "
+                "Request approval from this bill, then finalize again after an admin has reviewed and approved it."
+            ),
+        )
+
+
+@router.post("/invoices/{invoice_id}/ie1-huid-sale-approval")
+async def request_ie1_huid_sale_approval(
+    invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_billing_finalize),
+):
+    """Request a four-eyes admin review before IE1 sells restricted HUID stock."""
+    firm_id = verify_firm_access((firm_id or "NJ").strip(), request)
+    if firm_id != "IE1":
+        raise HTTPException(status_code=400, detail="This approval is only needed for IE1 sales")
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice or (invoice.get("firm_id") or "NJ") != "IE1":
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if invoice.get("status") not in {InvoiceStatus.DRAFT.value, InvoiceStatus.ESTIMATE.value}:
+        raise HTTPException(status_code=409, detail="Only an unfinalized bill can request HUID sale approval")
+
+    restricted = await _ie1_restricted_huid_sale_details(invoice.get("items") or [])
+    if not restricted:
+        raise HTTPException(status_code=409, detail="This bill has no HUID that needs IE1 sale approval")
+    fingerprint = _ie1_huid_sale_approval_fingerprint(invoice)
+    existing = await database.db.pending_approvals.find_one({
+        "type": _IE1_HUID_APPROVAL_TYPE,
+        "data.invoice_id": invoice_id,
+        "data.invoice_fingerprint": fingerprint,
+        "status": {"$in": ["pending", "approved"]},
+        "used_at": None,
+    })
+    if existing:
+        return {
+            "approval_id": existing.get("id"),
+            "status": existing.get("status"),
+            "message": "Admin approval is already pending" if existing.get("status") == "pending" else "Admin approval is ready. Finalize this unchanged bill.",
+        }
+
+    now = get_ist_now_isoformat()
+    approval = {
+        "id": str(uuid.uuid4()),
+        "type": _IE1_HUID_APPROVAL_TYPE,
+        "data": {
+            "invoice_id": invoice_id,
+            "invoice_fingerprint": fingerprint,
+            "customer_name": invoice.get("customer_name") or "Walk-in customer",
+            "grand_total": invoice.get("grand_total") or 0,
+            "restricted_stock": restricted,
+        },
+        "submitted_by": current_user.get("username"),
+        "submitted_by_name": current_user.get("full_name") or current_user.get("username"),
+        "submitted_at": now,
+        "status": "pending",
+        "reviewed_by": None,
+        "reviewed_at": None,
+        "rejection_reason": None,
+        "used_at": None,
+        "used_by": None,
+    }
+    await database.db.pending_approvals.insert_one(approval)
+    await create_audit_log(
+        action="request_ie1_huid_sale_approval",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        firm_id="IE1",
+        details={"restricted_stock": restricted, "approval_id": approval["id"]},
+    )
+    try:
+        from app.utils.notify import notify_user
+        admins = await database.db.users.find(
+            {"role": "admin", "is_active": True, "deleted_at": None}, {"id": 1}
+        ).to_list(length=50)
+        for admin in admins:
+            await notify_user(
+                admin.get("id"),
+                title="Restricted HUID sale needs review",
+                body=f"{approval['submitted_by_name']} requested approval for bill stock tag(s): "
+                + ", ".join(item["tag_number"] for item in restricted),
+                url="/notifications",
+                ntype="approval",
+                tag="ie1-huid-sale",
+            )
+    except Exception as notify_error:
+        logging.warning("Restricted HUID sale approval notification failed: %s", notify_error)
+    return {"approval_id": approval["id"], "status": "pending", "message": "Sent to an admin for HUID sale review"}
+
+
 async def _delete_finalized_invoice_in_transaction(
     invoice_id: str,
     firm_id: str,
@@ -2145,6 +2326,23 @@ async def _correct_finalized_invoice_in_transaction(
         else copy.deepcopy(existing.get("items") or [])
     )
     _validate_invoice_stock_lines(proposed_items)
+    if firm_id == "IE1":
+        old_restricted = {
+            item["barcode"]
+            for item in await _ie1_restricted_huid_sale_details(existing.get("items") or [], session=session)
+        }
+        added_restricted = [
+            item for item in await _ie1_restricted_huid_sale_details(proposed_items, session=session)
+            if item["barcode"] not in old_restricted
+        ]
+        if added_restricted:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Restricted post-July-2026 HUID stock cannot be added through a finalized invoice correction. "
+                    "Use the original bill and the admin approval workflow."
+                ),
+            )
 
     proposed_payments = (
         [payment.model_dump() for payment in correction.payments]
@@ -2330,6 +2528,8 @@ async def correct_finalized_invoice(
         )
     except Exception as audit_error:
         logging.warning("Post-commit correction audit failed for %s: %s", invoice_id, audit_error)
+
+    await _push_sold_huids_to_manager(updated, current_user)
 
     try:
         cust_id = await _upsert_customer_from_invoice(updated)
@@ -3704,6 +3904,12 @@ async def _finalize_invoice_in_transaction(
         raise HTTPException(status_code=409, detail="Invoice is already being finalized")
 
     await _validate_invoice_stock_records_in_session(existing.get("items", []), session=session)
+    if firm_id == "IE1":
+        await _consume_ie1_huid_sale_approval_in_session(
+            existing,
+            current_user,
+            session=session,
+        )
     barcodes = _invoice_stock_barcodes(existing.get("items", []))
     await _claim_invoice_stock_items_in_session(invoice_id, barcodes, session=session)
 
@@ -3867,24 +4073,6 @@ async def finalize_invoice(
         raise HTTPException(status_code=404, detail="Invoice not found")
     if _validate_invoice_for_finalization(existing, firm_id, idempotency_key):
         return sanitize_doc(existing)
-
-    # BIS July 2026 rule: items with a post-July-2026 HUID must NOT be sold via IE1.
-    # BIS now stores the image on their server; the piece cannot flow into HUID Manager.
-    if firm_id == "IE1":
-        barcodes = _invoice_stock_barcodes(existing.get("items", []))
-        for barcode in barcodes:
-            stock = await database.db.stock_items.find_one({"id": barcode, "deleted_at": None})
-            if not stock:
-                continue
-            if any(h.get("bis_july2026") for h in (stock.get("huids") or [])):
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        f"Stock item tag #{stock.get('tag_number')} has a HUID issued after 1 July 2026. "
-                        "From that date BIS registers the item image on their portal. "
-                        "These items must be billed only via the NJ firm."
-                    ),
-                )
 
     client = database.get_mongo_client()
     if client is None:

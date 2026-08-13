@@ -70,7 +70,7 @@ const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
   metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
-  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: false, item_image: null,
+  making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: true, item_image: null,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
   ghat_type: null, ghat_value: '', ghat_amount: 0,
 };
@@ -528,6 +528,7 @@ export default function POS() {
   // Clamp to non-negative — prevents floating-point rounding producing -0.002 etc.
   const nn = v => Math.max(0, parseFloat(v) || 0);
   const buildItems = () => items.map(i => ({
+    item_id: i.item_id || null, barcode: i.barcode || null,
     description: i.description, sub_description: i.sub_description, huid: isSecondFirmMode ? null : i.huid,
     qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
     gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
@@ -543,7 +544,7 @@ export default function POS() {
     ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
     cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
     total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
-    is_unstock: i.is_unstock || false, item_image: i.item_image || null, barcode: i.barcode || null,
+    is_unstock: !!i.is_unstock, item_image: i.item_image || null,
   }));
 
   // Checkout
@@ -594,6 +595,7 @@ export default function POS() {
       } else {
         const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id;
       }
+      setResumeId(invoiceId);
       // Generate a stable idempotency key once per checkout session.
       // On double-tap / retry the same key is reused so the backend deduplicates safely.
       if (!finalizeKeyRef.current) {
@@ -607,7 +609,20 @@ export default function POS() {
       const f = fr.data || fr;
       finalizeKeyRef.current = null; // clear so a brand-new bill gets a fresh key
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
-    } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to create invoice'); }
+    } catch (err) {
+      const detail = err?.response?.data?.detail || err?.sanitizedMessage || '';
+      if (isSecondFirmMode && invoiceId && detail.startsWith('Admin approval is required before IE1 can sell restricted HUID')) {
+        try {
+          const approval = await post(`/invoices/${invoiceId}/ie1-huid-sale-approval`, {});
+          finalizeKeyRef.current = null;
+          toast.message((approval.data || approval).message || 'Sent to an admin for review');
+        } catch (approvalError) {
+          toast.error(approvalError?.sanitizedMessage || 'Could not send the HUID sale for approval');
+        }
+        return;
+      }
+      toast.error(detail || 'Failed to create invoice');
+    }
     finally { setSubmitting(false); }
   };
 

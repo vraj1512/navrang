@@ -71,7 +71,7 @@ class StockHuid(BaseModel):
     stock item may carry several HUIDs. When such an item is sold on an IE1
     invoice these entries are copied into the HUID Manager library —
     UNLESS bis_july2026 is True, in which case the BIS portal holds the image
-    and the item must only be sold via the NJ firm.
+    and an IE1 sale needs a separate admin review.
     """
 
     huid: str = Field("", max_length=6, description="6-char BIS Hallmark Unique ID, uppercase alphanumeric")
@@ -79,7 +79,7 @@ class StockHuid(BaseModel):
     issue_date: Optional[str] = Field(None, description="HUID issue date, YYYY-MM-DD")
     centre: Optional[Literal["VAB", "SHREEJI", "OTHER"]] = Field(None, description="Hallmarking centre")
     category: Optional[str] = Field(None, max_length=100, description="HUID category for HUID Manager (e.g. RING, TOPS, PENDANT)")
-    bis_july2026: bool = Field(False, description="True when issue_date >= 2026-07-01. BIS now stores the image, so this piece cannot flow to HUID Manager or be sold via IE1 firm.")
+    bis_july2026: bool = Field(False, description="True when issue_date >= 2026-07-01. BIS stores the image, so this piece cannot flow to HUID Manager and needs admin review before an IE1 sale.")
 
 
 class StockItemBase(BaseModel):

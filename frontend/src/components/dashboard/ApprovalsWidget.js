@@ -97,6 +97,7 @@ export default function ApprovalsWidget() {
       <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
         {approvals.map((approval) => {
           const isSettlement = approval.type === 'settlement';
+          const isRestrictedHuidSale = approval.type === 'ie1_huid_sale';
           return (
             <div
               key={approval.id}
@@ -105,9 +106,11 @@ export default function ApprovalsWidget() {
             >
               {/* Type icon */}
               <div className={`w-8 h-8 rounded-lg flex-shrink-0 grid place-items-center ${
-                isSettlement ? 'bg-purple-50 dark:bg-purple-500/10' : 'bg-emerald-50 dark:bg-emerald-500/10'
+                isRestrictedHuidSale ? 'bg-amber-50 dark:bg-amber-500/10' : isSettlement ? 'bg-purple-50 dark:bg-purple-500/10' : 'bg-emerald-50 dark:bg-emerald-500/10'
               }`}>
-                {isSettlement
+                {isRestrictedHuidSale
+                  ? <Sparkles size={14} className="text-amber-600 dark:text-amber-400" />
+                  : isSettlement
                   ? <HandCoins size={14} className="text-purple-600 dark:text-purple-400" />
                   : <Sparkles size={14} className="text-emerald-600 dark:text-emerald-400" />
                 }
@@ -117,18 +120,18 @@ export default function ApprovalsWidget() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${
-                    isSettlement ? 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                  }`}>{isSettlement ? 'Settl.' : 'Entry'}</span>
-                  <span className="text-[11px] font-bold text-gray-900 dark:text-white truncate">{getSupplierName(approval)}</span>
+                    isRestrictedHuidSale ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300' : isSettlement ? 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  }`}>{isRestrictedHuidSale ? 'HUID sale' : isSettlement ? 'Settl.' : 'Entry'}</span>
+                  <span className="text-[11px] font-bold text-gray-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400">{formatAmount(approval.data, approval.type)}</span>
+                  <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400">{isRestrictedHuidSale ? 'Open Approvals to verify HUID details' : formatAmount(approval.data, approval.type)}</span>
                   <span className="text-[10px] text-gray-400 dark:text-gray-500">· {timeAgo(approval.submitted_at)}</span>
                 </div>
               </div>
 
               {/* Quick approve button */}
-              <button
+              {!isRestrictedHuidSale && <button
                 onClick={(e) => handleQuickApprove(e, approval.id)}
                 disabled={approvingId === approval.id}
                 className="flex-shrink-0 w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 grid place-items-center transition-colors disabled:opacity-50"
@@ -138,7 +141,7 @@ export default function ApprovalsWidget() {
                   ? <RefreshCw size={12} className="text-emerald-600 animate-spin" />
                   : <CheckCircle size={12} className="text-emerald-600 dark:text-emerald-400" />
                 }
-              </button>
+              </button>}
             </div>
           );
         })}

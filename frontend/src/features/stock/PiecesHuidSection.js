@@ -74,7 +74,7 @@ export default function PiecesHuidSection({
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-3 py-2.5 text-[11px] text-[#9B2C3D]">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           <span>
-            <strong>BIS July 2026 rule:</strong> One or more pieces have a HUID issued on or after 1 July 2026. These pieces will only be billable via the <strong>NJ firm</strong> and will NOT flow into the HUID Manager.
+            <strong>BIS July 2026 rule:</strong> One or more pieces have a HUID issued on or after 1 July 2026. They will NOT flow into HUID Manager. An IE1 sale stays blocked until an admin reviews the tag and HUID details and approves that exact bill.
           </span>
         </div>
       )}
