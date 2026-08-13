@@ -100,6 +100,40 @@ def _catalog_mapping(mapping: Dict[str, str], label: str) -> Dict[str, str]:
     return cleaned
 
 
+def _prefill_huids_at_gross_weight(doc: dict) -> List[dict]:
+    """Return HUID review slots with the certificate's gross piece weight.
+
+    Older Munim staging files stored the net weight in each HUID record. That
+    value cannot be trusted at review time because a HUID identifies the whole
+    physical piece, including stones. Keep its descriptive details, but always
+    calculate its review weight from the imported gross weight.
+    """
+    raw_huids = doc.get("huids") or []
+    if not isinstance(raw_huids, list):
+        raw_huids = []
+
+    slots = [dict(slot) for slot in raw_huids if isinstance(slot, dict)]
+    if not slots and doc.get("huid"):
+        slots = [{"huid": code.strip()} for code in str(doc["huid"]).split(",") if code.strip()]
+
+    if not slots:
+        return []
+
+    try:
+        declared_count = int(doc.get("piece_count") or 1)
+    except (TypeError, ValueError):
+        declared_count = 1
+    piece_count = max(1, declared_count, len(slots))
+
+    try:
+        gross_weight = float(doc.get("gross_weight_grams") or 0)
+    except (TypeError, ValueError):
+        gross_weight = 0.0
+    gross_per_piece = round(gross_weight / piece_count, 3) if gross_weight > 0 else 0.0
+
+    return [{**slot, "weight_grams": gross_per_piece} for slot in slots]
+
+
 def _prefill(doc: dict) -> dict:
     keep = (
         "munim_ref", "munim_barcode", "munim_supplier", "item_name", "category",
@@ -110,6 +144,12 @@ def _prefill(doc: dict) -> dict:
         "hallmark_state", "size", "status", "location", "notes",
     )
     result = {k: doc.get(k) for k in keep}
+    result["huids"] = _prefill_huids_at_gross_weight(doc)
+    result["piece_count"] = max(
+        1,
+        int(doc.get("piece_count") or 1),
+        len(result["huids"]),
+    )
     preset = canonical_import_pos_stock_purity(doc)
     if preset:
         result.update(preset)
