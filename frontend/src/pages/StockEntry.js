@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, normalizePurityPreset, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 
@@ -243,7 +243,7 @@ function SingleStockEntry({ tagNumber }) {
       purity: purityPreset?.purity || '',
       touch: purityPreset?.touch || '',
       piece_count: pieceCount,
-      huids: syncHuidSlots(prefill?.huids, pieceCount, {
+      huids: (isMunimImport ? prepareImportedHuidSlots : syncHuidSlots)(prefill?.huids, pieceCount, {
         grossWeightGrams: prefill?.gross_weight_grams,
         category: prefill?.category,
       }),

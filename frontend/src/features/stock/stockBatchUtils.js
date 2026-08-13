@@ -108,6 +108,21 @@ export function syncHuidSlots(huids, pieceCount, { grossWeightGrams, category } 
   });
 }
 
+export function prepareImportedHuidSlots(huids, pieceCount, { grossWeightGrams, category } = {}) {
+  const importedSlots = (Array.isArray(huids) ? huids : [])
+    .filter((slot) => normalizeHuidCode(slot?.huid))
+    .map((slot) => ({
+      ...slot,
+      huid: normalizeHuidCode(slot.huid),
+      category: String(slot.category || category || '').trim().slice(0, 100),
+      // Legacy Munim files stored net-derived HUID weights. HUID certificates
+      // describe the physical piece, so imported review always starts at gross.
+      _weight_auto: true,
+      _category_auto: !String(slot.category || '').trim(),
+    }));
+  return syncHuidSlots(importedSlots, pieceCount, { grossWeightGrams, category });
+}
+
 export function cleanHuidsForPayload(huids, fallbackCategory = '') {
   return (huids || []).map((slot) => ({
     huid: normalizeHuidCode(slot.huid),

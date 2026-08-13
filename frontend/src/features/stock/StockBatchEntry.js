@@ -12,7 +12,7 @@ import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
   getStockRowIssues, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
+  makeHuidSlot, prepareImportedHuidSlots, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -27,20 +27,10 @@ function rowFromMunim(p) {
   const pieceCount = Math.max(1, Number(p.piece_count) || 1);
   const rawHuids = (p.huids || []).filter((h) => h.huid);
   const effectivePieceCount = Math.max(pieceCount, rawHuids.length);
-  const grossPerPiece = effectivePieceCount > 0 && Number(p.gross_weight_grams) > 0
-    ? Number((Number(p.gross_weight_grams) / effectivePieceCount).toFixed(3))
-    : 0;
-  const huidSlots = rawHuids
-    .map((h) => ({
-      huid: (h.huid || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6),
-      weight_grams: grossPerPiece || (h.weight_grams ?? ''),
-      issue_date: h.issue_date || null,
-      centre: h.centre || '',
-      category: h.category || p.category || '',
-      _weight_auto: true,
-      _category_auto: !h.category,
-    }))
-    .filter((h) => h.huid);
+  const huidSlots = prepareImportedHuidSlots(rawHuids, effectivePieceCount, {
+    grossWeightGrams: p.gross_weight_grams,
+    category: p.category,
+  });
   return makeBlankStockRow({
     item_name: p.item_name || '',
     category: p.category || '',
@@ -71,7 +61,7 @@ function rowFromMunim(p) {
     piece_count: effectivePieceCount,
     piece_count_auto: false,
     huids: huidSlots.length ? huidSlots : [makeHuidSlot()],
-    hallmark_state: huidSlots.length ? 'huid_done' : (p.hallmark_state || 'stamped_no_huid'),
+    hallmark_state: rawHuids.length ? 'huid_done' : (p.hallmark_state || 'stamped_no_huid'),
     has_bis_hallmark: !!p.has_bis_hallmark,
     status: 'in_stock',
     location: p.location || 'showroom',

@@ -1,7 +1,7 @@
 import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
-  normalizePurityPreset,
+  normalizePurityPreset, prepareImportedHuidSlots,
   resizeHuids, syncHuidSlots, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
@@ -227,6 +227,19 @@ test('derives per-piece HUID weights from gross weight while preserving manual o
   const resynced = syncHuidSlots(synced, 2, { grossWeightGrams: '6', category: 'Tops' });
   expect(resynced[0]).toMatchObject({ weight_grams: 3, category: 'Tops' });
   expect(resynced[1]).toMatchObject({ weight_grams: '2.2', category: 'TOPS' });
+});
+
+test('replaces legacy Munim net-derived HUID weights with gross piece weights', () => {
+  const slots = prepareImportedHuidSlots([
+    { huid: 'AB12CD', weight_grams: 4.335, issue_date: '2026-06-24', centre: 'OTHER' },
+    { huid: 'EF34GH', weight_grams: 4.335, issue_date: '2026-06-24', centre: 'OTHER' },
+  ], 2, { grossWeightGrams: 10.33, category: 'Pendant Set' });
+
+  expect(slots).toHaveLength(2);
+  expect(slots).toEqual(expect.arrayContaining([
+    expect.objectContaining({ huid: 'AB12CD', weight_grams: 5.165, category: 'Pendant Set', _weight_auto: true }),
+    expect.objectContaining({ huid: 'EF34GH', weight_grams: 5.165, category: 'Pendant Set', _weight_auto: true }),
+  ]));
 });
 
 test('rejects malformed and duplicate HUIDs on a row', () => {
