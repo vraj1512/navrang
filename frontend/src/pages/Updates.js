@@ -10,7 +10,8 @@ const UPDATES = [
   {
     date: '2026-08-14',
     updates: [
-      { type: 'fix', title: 'Tax Treatment Warning Prevents Wrong GST Selection', desc: 'When editing a finalized invoice, the Tax treatment dropdown now warns if you pick IGST for a Gujarat customer. IGST is only for inter-state sales (Gujarat to other states). Gujarat customers must use CGST + SGST. The warning explains the rule and asks you to confirm before saving, preventing accidental GST filing errors.', commit: 'pending' },
+      { type: 'fix', title: 'Tax Treatment Warning Prevents Wrong GST Selection', desc: 'When editing a finalized invoice, the Tax treatment dropdown now warns if you pick IGST for a Gujarat customer. IGST is only for inter-state sales (Gujarat to other states). Gujarat customers must use CGST + SGST. The warning explains the rule and asks you to confirm before saving, preventing accidental GST filing errors.', commit: 'ffc5a7d' },
+      { type: 'fix', title: 'Off-Book Checkbox Now Works on Old Invoices', desc: 'Admins can now tick or untick the "Off-book / unstock" checkbox when editing finalized invoices. This unblocks correcting old invoices that were missing stock barcodes — mark the item as off-book, then fix any other details like tax treatment. The checkbox only changes inventory tracking status; it does not affect the bill amount.', commit: 'a2c9a1d' },
     ],
   },
   // ── Aug 13, 2026 ─────────────────────────────────────────────────────────────
