@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import apiClient from '../utils/api';
@@ -84,6 +84,7 @@ const timeAgo = d => {
 
 export default function CommandCenter() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const { currentFirmId } = useSecondFirm();
 
@@ -222,6 +223,7 @@ export default function CommandCenter() {
     { label: 'Pending',   path: '/gst-queue',      count: pendingCount                },
     { label: 'Workshop',  path: '/orders',         count: workshopCount               },
     { label: 'Cash Book', path: '/cash-flow'                                          },
+    { label: "What's New", path: '/updates'                                          },
   ];
 
   return (
@@ -314,15 +316,15 @@ export default function CommandCenter() {
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px',
                     borderRadius: 7, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                    background: s.active ? t.accent : 'transparent',
-                    color: s.active ? '#fff' : t.inkMute,
-                    fontWeight: s.active ? 700 : 500, fontSize: 12, whiteSpace: 'nowrap',
+                    background: (s.active || location.pathname === s.path) ? t.accent : 'transparent',
+                    color: (s.active || location.pathname === s.path) ? '#fff' : t.inkMute,
+                    fontWeight: (s.active || location.pathname === s.path) ? 700 : 500, fontSize: 12, whiteSpace: 'nowrap',
                   }}
                 >
-                  <span style={{ width: 16, height: 16, borderRadius: '50%', background: s.active ? 'rgba(0,0,0,.18)' : t.ruleSoft, display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, color: 'inherit', flexShrink: 0 }}>{i + 1}</span>
+                  <span style={{ width: 16, height: 16, borderRadius: '50%', background: (s.active || location.pathname === s.path) ? 'rgba(0,0,0,.18)' : t.ruleSoft, display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, color: 'inherit', flexShrink: 0 }}>{i + 1}</span>
                   {s.label}
                   {s.count != null && s.count > 0 && (
-                    <span style={{ background: s.active ? 'rgba(0,0,0,.15)' : t.ruleSoft, padding: '1px 7px', borderRadius: 999, fontSize: 10, fontWeight: 700 }}>{s.count}</span>
+                    <span style={{ background: (s.active || location.pathname === s.path) ? 'rgba(0,0,0,.15)' : t.ruleSoft, padding: '1px 7px', borderRadius: 999, fontSize: 10, fontWeight: 700 }}>{s.count}</span>
                   )}
                 </button>
                 {i < pipeline.length - 1 && <span style={{ color: t.inkFaint, fontSize: 10, flexShrink: 0 }}>›</span>}

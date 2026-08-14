@@ -414,6 +414,7 @@ export default function TheCounter() {
     { label: 'Pending', path: '/gst-queue', badge: pendingCount || null },
     { label: 'Workshop', path: '/orders', badge: workshopCount || null },
     { label: 'Cash Book', path: '/cash-flow', badge: null },
+    { label: "What's New", path: '/updates', badge: null },
   ];
 
   const QUICK_ACTIONS = [
