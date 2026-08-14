@@ -601,6 +601,7 @@ export default function POSNew() {
         aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
         gstin: inv.customer_gstin || '', business_name: inv.customer_business_name || '',
         community: loadedCommunity,
+        delivery_location: inv.delivery_location || 'Gujarat',
       });
       if (inv.customer_gstin) setCustomerType('firm');
       if (inv.items?.length) {
@@ -819,6 +820,7 @@ export default function POSNew() {
       aadhar: c.aadhar || '',
       pan: c.pan || '',
       gstin: c.gstin || '', business_name: c.business_name || '', community: c.community || '',
+      delivery_location: 'Gujarat',
     });
     if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
     setSelectedCustomerId(c.id);
