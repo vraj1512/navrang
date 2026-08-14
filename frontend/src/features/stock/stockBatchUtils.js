@@ -44,6 +44,38 @@ export function makeBatchId() {
 }
 
 export const MAX_PIECE_COUNT = 20;
+export const TAG_PRINT_THRESHOLD_GRAMS = 2;
+
+export function getTagPrintRecommendation(row = {}) {
+  const hasHuid = (row.huids || []).some((slot) => normalizeHuidCode(slot?.huid));
+  const gross = Number(row.gross_weight_grams) || 0;
+  if (hasHuid) return { recommended: true, reason: 'has_huid', label: 'Has HUID' };
+  if (gross > 0 && gross < TAG_PRINT_THRESHOLD_GRAMS) {
+    return { recommended: true, reason: 'under_2g', label: 'Under 2g' };
+  }
+  return { recommended: false, reason: 'not_required', label: 'No physical tag required' };
+}
+
+export function getTagPrintDecision(row = {}) {
+  const recommendation = getTagPrintRecommendation(row);
+  const selected = typeof row.print_selected === 'boolean'
+    ? row.print_selected
+    : recommendation.recommended;
+  const intent = selected
+    ? 'print_now'
+    : recommendation.recommended ? 'print_later' : 'no_tag';
+  return {
+    ...recommendation,
+    selected,
+    intent,
+    label: selected && !recommendation.recommended ? 'Manually selected' : recommendation.label,
+  };
+}
+
+export function isStoredTagPrintRecommended(item = {}) {
+  if (typeof item.tag_print_recommended === 'boolean') return item.tag_print_recommended;
+  return getTagPrintRecommendation(item).recommended;
+}
 
 const PIECE_COUNT_RULES = [
   { count: 3, keywords: ['pendant set', 'necklace set', 'bridal set', 'layered set', 'choker set'] },
@@ -141,6 +173,7 @@ export function makeBlankStockRow(defaults = {}) {
     create_status: 'draft',
     created_tag_number: null,
     create_error: '',
+    print_selected: null,
     item_name: '',
     category: '',
     subcategory: '',
@@ -213,6 +246,7 @@ export function duplicateStockRow(row) {
     shelf: row.shelf,
     storage_location_name: row.storage_location_name,
     notes: row.notes,
+    print_selected: null,
   });
 }
 
@@ -325,10 +359,12 @@ export function buildStockPayload(row, batch, supplier) {
     supplier_purity: Number(row.supplier_purity),
     net_weight_grams: computeNetWeight(row),
     thumbnail_url: row.image_urls?.[0] || null,
+    tag_print_intent: getTagPrintDecision(row).intent,
   };
   [
     'client_id', 'idempotency_key', 'create_status', 'created_tag_number',
     'create_error', 'piece_count_auto', 'wastage_auto_filled',
+    'print_selected',
   ].forEach((key) => delete payload[key]);
   numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
   const makingRate = Number(payload.making_charge_rate || payload.making_charges) || 0;

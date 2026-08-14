@@ -1,6 +1,6 @@
 import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
-  getStockRowIssues, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
+  getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
   normalizePurityPreset, prepareImportedHuidSlots,
   resizeHuids, syncHuidSlots, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
@@ -115,6 +115,41 @@ test('builds a backend stock payload with batch, supplier and numeric values', (
     thumbnail_url: '/api/images/ring.jpg',
   });
   expect(payload.idempotency_key).toBeUndefined();
+});
+
+test('recommends tags below 2g or with HUID and keeps exactly 2g untagged by default', () => {
+  expect(getTagPrintRecommendation({ gross_weight_grams: '1.999', huids: [] })).toMatchObject({
+    recommended: true, reason: 'under_2g',
+  });
+  expect(getTagPrintRecommendation({ gross_weight_grams: '2.000', huids: [] })).toMatchObject({
+    recommended: false, reason: 'not_required',
+  });
+  expect(getTagPrintRecommendation({
+    gross_weight_grams: '8.500',
+    huids: [{ huid: 'AB12CD' }],
+  })).toMatchObject({ recommended: true, reason: 'has_huid' });
+});
+
+test('maps manual print selection to explicit backend intent', () => {
+  expect(getTagPrintDecision({ gross_weight_grams: '1.999', huids: [], print_selected: false })).toMatchObject({
+    selected: false, intent: 'print_later',
+  });
+  expect(getTagPrintDecision({ gross_weight_grams: '5', huids: [], print_selected: false })).toMatchObject({
+    selected: false, intent: 'no_tag',
+  });
+  expect(getTagPrintDecision({ gross_weight_grams: '5', huids: [], print_selected: true })).toMatchObject({
+    selected: true, intent: 'print_now', label: 'Manually selected',
+  });
+});
+
+test('includes the physical tag intent in the stock payload', () => {
+  const payload = buildStockPayload(
+    { ...completeRow, gross_weight_grams: '2.000', huids: [], print_selected: false },
+    { batch_id: 'NJ-260814-01', supplier_batch: '', po_number: '' },
+    { id: 'supplier-1', name: 'Rajkot Gold Works' },
+  );
+  expect(payload.tag_print_intent).toBe('no_tag');
+  expect(payload.print_selected).toBeUndefined();
 });
 
 test('rolls batch addons into charge fields exactly like single-item entry', () => {

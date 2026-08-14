@@ -27,6 +27,7 @@ from app.models.stock import (
     StockItemUpdate,
     StockItemSummary,
     StockListResponse,
+    StockBatchUpdate,
     TagNumberGenerateResponse,
     StockStatus,
     StockLocation,
@@ -83,6 +84,8 @@ STAFF_SUPPLIER_PURITY_RULES = {
     75.0: ("18K", "750"),
     58.5: ("14K", "585"),
 }
+TAG_PRINT_RULE_VERSION = "gross-under-2-or-huid-v1"
+DEFAULT_TAG_PRINT_THRESHOLD_GRAMS = 2.0
 
 
 def _rollup_stock_addons(addons: list[dict]) -> dict:
@@ -549,6 +552,42 @@ def _stock_item_pos_unavailable_reason(item: dict) -> Optional[str]:
     return None
 
 
+def _apply_tag_print_decision(item_data: dict, requested_intent: Optional[str], actor: str) -> None:
+    """Apply the receiving print rule without conflating save-only with no-tag stock."""
+    has_huid = any(_clean_required_text(entry.get("huid")) for entry in (item_data.get("huids") or []))
+    gross_weight = float(item_data.get("gross_weight_grams") or 0)
+    recommended = has_huid or gross_weight < DEFAULT_TAG_PRINT_THRESHOLD_GRAMS
+    recommendation_reason = "has_huid" if has_huid else "under_2g"
+    intent = requested_intent or "print_now"
+
+    if recommended and intent == "no_tag":
+        raise HTTPException(
+            status_code=422,
+            detail="Items under 2g or carrying HUID can be printed now or later, but cannot waive the physical tag",
+        )
+
+    if intent == "no_tag":
+        reason = "not_required"
+    elif recommended:
+        reason = recommendation_reason
+    elif intent == "print_later":
+        reason = "deferred"
+    else:
+        reason = "manual"
+
+    item_data.update({
+        "tag_print_intent": intent,
+        "tag_print_recommended": recommended,
+        "tag_print_reason": reason,
+        "tag_print_rule_version": TAG_PRINT_RULE_VERSION,
+        "tag_print_threshold_grams": DEFAULT_TAG_PRINT_THRESHOLD_GRAMS,
+        "tag_print_decided_at": get_ist_now_isoformat(),
+        "tag_print_decided_by": actor,
+        "tag_workflow_required": intent != "no_tag",
+        "tag_workflow_state": "product_added" if intent != "no_tag" else None,
+    })
+
+
 async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) -> dict:
     """Apply role rules and freeze the selected supplier's current name."""
     item_data = item.model_dump()
@@ -629,6 +668,7 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
     item_data["supplier_tag_image_url"] = (
         _clean_required_text(item.supplier_tag_image_url) or None
     )
+    _apply_tag_print_decision(item_data, item.tag_print_intent, current_user["username"])
     return item_data
 
 
@@ -650,6 +690,10 @@ async def _sync_print_job_to_stock(job: dict, actor: str) -> None:
     set_fields = {
         "tag_workflow_required": True,
         "tag_workflow_state": workflow_state,
+        "tag_print_intent": "print_now",
+        "tag_print_reason": job.get("tag_print_reason") or "manual",
+        "tag_print_decided_at": now,
+        "tag_print_decided_by": actor,
         "tag_print_job_id": job["id"],
         "last_modified": now,
         "modified_by": actor,
@@ -750,8 +794,6 @@ async def create_stock_item(
     stock_item = StockItem(
         **tag_data,
         **item_data,
-        tag_workflow_required=True,
-        tag_workflow_state="product_added",
         entry_date=now,
         entered_by=current_user["username"],
         last_modified=now
@@ -955,6 +997,12 @@ async def get_recent_stock_batches(
             "print_pending_count": {"$sum": {
                 "$cond": [{"$eq": ["$tag_workflow_state", "product_added"]}, 1, 0]
             }},
+            "print_recommended_count": {"$sum": {
+                "$cond": [{"$eq": ["$tag_print_recommended", True]}, 1, 0]
+            }},
+            "no_tag_count": {"$sum": {
+                "$cond": [{"$eq": ["$tag_print_intent", "no_tag"]}, 1, 0]
+            }},
             "missing_photo_count": {"$sum": {
                 "$cond": [{"$or": [
                     {"$eq": [{"$size": {"$ifNull": ["$image_urls", []]}}, 0]},
@@ -1000,13 +1048,101 @@ async def get_stock_batch(
         .limit(page_size)
     )
     items = [StockItem(**doc) async for doc in cursor]
+    batch = await database.db.stock_batches.find_one({"batch_id": normalized_batch_id})
     return StockListResponse(
         items=items,
         total=total,
         page=page,
         page_size=page_size,
         total_pages=(total + page_size - 1) // page_size,
+        batch=_public_mongo_document(batch) if batch else None,
     )
+
+
+@router.put("/batches/{batch_id}")
+async def update_stock_batch_receiving(
+    batch_id: str,
+    payload: StockBatchUpdate,
+    request: Request,
+    current_user: dict = Depends(require_stock_create),
+):
+    """Persist receiving reconciliation after idempotent row creation."""
+    normalized_batch_id = _clean_required_text(batch_id)
+    if not normalized_batch_id or len(normalized_batch_id) > 80:
+        raise HTTPException(status_code=400, detail="Invalid batch id")
+
+    items = await (
+        database.db.stock_items.find({"deleted_at": None, "batch_id": normalized_batch_id})
+        .sort("tag_number", 1)
+        .limit(500)
+        .to_list(500)
+    )
+    if not items:
+        raise HTTPException(status_code=404, detail="Stock batch not found")
+
+    actual_gross = round(sum(float(item.get("gross_weight_grams") or 0) for item in items), 3)
+    declared_gross = payload.declared_gross_weight_grams
+    difference = round(actual_gross - declared_gross, 3) if declared_gross is not None else None
+    item_count_difference = (
+        len(items) - payload.expected_item_count
+        if payload.expected_item_count is not None
+        else None
+    )
+    discrepancy_reason = _clean_required_text(payload.discrepancy_reason) or None
+    if (
+        (difference is not None and abs(difference) >= 0.0005)
+        or (item_count_difference is not None and item_count_difference != 0)
+    ) and not discrepancy_reason:
+        raise HTTPException(
+            status_code=422,
+            detail="Batch gross weight or item count differs; record a discrepancy reason",
+        )
+
+    now = get_ist_now_isoformat()
+    batch_document = {
+        "batch_id": normalized_batch_id,
+        "supplier_id": items[0].get("supplier_id"),
+        "supplier_name": items[0].get("supplier_name"),
+        "supplier_batch": items[0].get("supplier_batch"),
+        "po_number": items[0].get("po_number"),
+        "declared_gross_weight_grams": declared_gross,
+        "entered_gross_weight_grams": actual_gross,
+        "gross_difference_grams": difference,
+        "discrepancy_reason": discrepancy_reason,
+        "expected_item_count": payload.expected_item_count,
+        "saved_item_count": len(items),
+        "item_count_difference": item_count_difference,
+        "print_rule_version": TAG_PRINT_RULE_VERSION,
+        "print_threshold_grams": DEFAULT_TAG_PRINT_THRESHOLD_GRAMS,
+        "print_recommended_count": sum(bool(item.get("tag_print_recommended")) for item in items),
+        "print_now_count": sum(item.get("tag_print_intent") == "print_now" for item in items),
+        "print_later_count": sum(item.get("tag_print_intent") == "print_later" for item in items),
+        "no_tag_count": sum(item.get("tag_print_intent") == "no_tag" for item in items),
+        "updated_at": now,
+        "updated_by": current_user["username"],
+    }
+    await database.db.stock_batches.update_one(
+        {"batch_id": normalized_batch_id},
+        {
+            "$set": batch_document,
+            "$setOnInsert": {"created_at": now, "created_by": current_user["username"]},
+        },
+        upsert=True,
+    )
+    await create_audit_log(
+        action="stock_batch_reconciled",
+        resource_type="stock_batch",
+        resource_id=normalized_batch_id,
+        user=current_user,
+        details={
+            "saved_item_count": len(items),
+            "declared_gross_weight_grams": declared_gross,
+            "entered_gross_weight_grams": actual_gross,
+            "gross_difference_grams": difference,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return batch_document
 
 
 @router.post("/rfid/scan", response_model=RfidScanResponse)
@@ -1434,6 +1570,11 @@ async def queue_rfid_print_job(
         "command_language": "TSPL",
         "tspl": tspl,
         "rfid_epc": epc,
+        "tag_print_reason": (
+            item.get("tag_print_reason")
+            if item.get("tag_print_intent") != "no_tag"
+            else "manual"
+        ),
         "copies": 1,
         "status": "queued",
         "active": True,
@@ -1842,6 +1983,46 @@ async def verify_and_save_rfid(
         ip_address=request.client.host if request.client else "unknown",
     )
     return StockItem(**updated_item)
+
+
+@router.get("/pos-search", response_model=List[StockItem])
+async def search_pos_ready_untagged_stock(
+    q: str = Query(..., min_length=2, max_length=80),
+    limit: int = Query(12, ge=1, le=30),
+    current_user: dict = Depends(require_stock_view),
+):
+    """Search intentionally untagged, POS-ready stock by product or supplier evidence."""
+    del current_user
+    text = q.strip()
+    escaped = re.escape(text)
+    options: list[dict] = [
+        {"item_name": {"$regex": escaped, "$options": "i"}},
+        {"category": {"$regex": escaped, "$options": "i"}},
+        {"supplier_name": {"$regex": escaped, "$options": "i"}},
+        {"supplier_batch": {"$regex": escaped, "$options": "i"}},
+        {"batch_id": {"$regex": escaped, "$options": "i"}},
+    ]
+    try:
+        numeric = float(text)
+        options.extend([
+            {"gross_weight_grams": {"$gte": numeric - 0.001, "$lte": numeric + 0.001}},
+            {"net_weight_grams": {"$gte": numeric - 0.001, "$lte": numeric + 0.001}},
+        ])
+        if numeric.is_integer():
+            options.append({"tag_number": int(numeric)})
+    except ValueError:
+        pass
+
+    query = {
+        "deleted_at": None,
+        "invoice_id": None,
+        "status": StockStatus.IN_STOCK.value,
+        "tag_workflow_required": {"$ne": True},
+        "tag_print_intent": "no_tag",
+        "$or": options,
+    }
+    cursor = database.db.stock_items.find(query).sort("entry_date", -1).limit(limit)
+    return [StockItem(**item) async for item in cursor]
 
 
 @router.get("/pos/{tag_number}", response_model=StockItem)

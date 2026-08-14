@@ -623,6 +623,18 @@ async def create_database_indexes():
             [("batch_id", 1), ("tag_number", 1)],
             name="idx_stock_items_batch_tag_number",
         )
+        if not await safe_create_index(
+            db.stock_batches,
+            "batch_id",
+            unique=True,
+            name="idx_stock_batches_batch_id",
+        ):
+            critical_index_failures.append("idx_stock_batches_batch_id")
+        await safe_create_index(
+            db.stock_batches,
+            [("updated_at", -1)],
+            name="idx_stock_batches_updated_at",
+        )
         await safe_create_index(
             db.stock_items,
             [("storage_location_name", 1), ("status", 1), ("deleted_at", 1)],

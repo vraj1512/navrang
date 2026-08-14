@@ -27,6 +27,7 @@ from app.models.stock import (
     PrintJobStatusUpdate,
     RfidScanRequest,
     RfidVerifyRequest,
+    StockBatchUpdate,
     StockItem,
     StockItemCreate,
     StockItemUpdate,
@@ -63,6 +64,20 @@ class FluentAsyncCursor(AsyncCursor):
 
     def limit(self, *args, **kwargs):
         return self
+
+
+class ToListCursor:
+    def __init__(self, documents):
+        self.documents = documents
+
+    def sort(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
+        return self
+
+    async def to_list(self, *args, **kwargs):
+        return list(self.documents)
 
 
 def stock_item(tag_number=14001, **overrides):
@@ -107,6 +122,48 @@ def test_stock_create_calculates_net_weight_and_rejects_nonpositive_net():
 
     with pytest.raises(ValueError, match="Net weight must be greater than zero"):
         stock_create(gross_weight_grams=5, less_weight_grams=5)
+
+
+@pytest.mark.parametrize(
+    ("gross_weight", "huids", "intent", "required", "recommended", "reason"),
+    [
+        (1.999, [], "print_later", True, True, "under_2g"),
+        (2.000, [], "no_tag", False, False, "not_required"),
+        (8.500, [{"huid": "AB12CD"}], "print_now", True, True, "has_huid"),
+        (8.500, [], "print_now", True, False, "manual"),
+    ],
+)
+def test_stock_create_applies_explicit_tag_print_decision(
+    monkeypatch, gross_weight, huids, intent, required, recommended, reason,
+):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(
+            gross_weight_grams=gross_weight,
+            huids=huids,
+            tag_print_intent=intent,
+        ),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert prepared["tag_workflow_required"] is required
+    assert prepared["tag_workflow_state"] == ("product_added" if required else None)
+    assert prepared["tag_print_recommended"] is recommended
+    assert prepared["tag_print_reason"] == reason
+
+
+def test_stock_create_does_not_allow_recommended_item_to_waive_tag(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock._prepare_stock_create_data(
+            stock_create(gross_weight_grams=1.999, tag_print_intent="no_tag"),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 422
+    assert "cannot waive" in exc_info.value.detail
 
 
 def test_stock_update_rejects_invalid_weights_before_write(monkeypatch):
@@ -755,6 +812,96 @@ def test_pos_lookup_keeps_legacy_imported_stock_compatible(monkeypatch):
 
     assert ready.tag_number == 12999
     assert ready.tag_workflow_required is False
+
+
+def test_pos_lookup_accepts_intentionally_untagged_stock(monkeypatch):
+    item = stock_item(
+        14005,
+        status="in_stock",
+        tag_workflow_required=False,
+        tag_workflow_state=None,
+        tag_print_intent="no_tag",
+        tag_print_recommended=False,
+        tag_print_reason="not_required",
+    )
+    collection = SimpleNamespace(find_one=AsyncMock(return_value=item))
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    ready = asyncio.run(stock.get_pos_ready_stock_item(14005, current_user={"username": "vivek"}))
+
+    assert ready.tag_number == 14005
+    assert ready.tag_print_intent == "no_tag"
+
+
+def test_pos_search_only_queries_intentionally_untagged_ready_stock(monkeypatch):
+    ready_item = stock_item(
+        14005,
+        status="in_stock",
+        tag_workflow_required=False,
+        tag_print_intent="no_tag",
+        tag_print_reason="not_required",
+    )
+    stock_items = SimpleNamespace(
+        find=Mock(return_value=FluentAsyncCursor([ready_item])),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=stock_items))
+
+    result = asyncio.run(stock.search_pos_ready_untagged_stock(
+        q="Rajkot",
+        limit=12,
+        current_user={"username": "vivek"},
+    ))
+
+    assert [item.tag_number for item in result] == [14005]
+    query = stock_items.find.call_args.args[0]
+    assert query["status"] == "in_stock"
+    assert query["invoice_id"] is None
+    assert query["tag_workflow_required"] == {"$ne": True}
+    assert query["tag_print_intent"] == "no_tag"
+
+
+def test_batch_reconciliation_persists_counts_and_requires_mismatch_reason(monkeypatch):
+    items = [
+        stock_item(14001, batch_id="NJ-260814-01", gross_weight_grams=1.999, tag_print_intent="print_now", tag_print_recommended=True),
+        stock_item(14002, batch_id="NJ-260814-01", gross_weight_grams=2.001, tag_print_intent="no_tag", tag_print_recommended=False),
+    ]
+    stock_items = SimpleNamespace(find=Mock(return_value=ToListCursor(items)))
+    stock_batches = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        stock_batches=stock_batches,
+    ))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(stock.update_stock_batch_receiving(
+        "NJ-260814-01",
+        StockBatchUpdate(
+            declared_gross_weight_grams=4,
+            expected_item_count=2,
+        ),
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vraj"},
+    ))
+
+    assert result["entered_gross_weight_grams"] == 4
+    assert result["gross_difference_grams"] == 0
+    assert result["print_recommended_count"] == 1
+    assert result["no_tag_count"] == 1
+    assert result["print_threshold_grams"] == 2
+    stock_batches.update_one.assert_awaited_once()
+
+    with pytest.raises(stock.HTTPException) as mismatch:
+        asyncio.run(stock.update_stock_batch_receiving(
+            "NJ-260814-01",
+            StockBatchUpdate(
+                declared_gross_weight_grams=4.5,
+                expected_item_count=3,
+            ),
+            request=SimpleNamespace(client=None),
+            current_user={"username": "vraj"},
+        ))
+    assert mismatch.value.status_code == 422
+    assert "discrepancy reason" in mismatch.value.detail
 
 
 def test_staff_cannot_mark_or_restore_melted_stock(monkeypatch):
