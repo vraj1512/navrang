@@ -267,6 +267,19 @@ const STYLES = `
 .posx .scanbox input{ border:0; background:transparent; font-family:'JetBrains Mono',monospace; font-size:14px; padding:14px 0; width:100%; }
 .posx .scanbox input:focus{ outline:0; }
 .posx .scanbox.err{ border-color:var(--red); background:#FBEDED; }
+.posx .untagged-search{ position:relative; margin:-2px 0 12px; }
+.posx .untagged-search .usinput{ display:flex; align-items:center; gap:9px; border:1px solid var(--rule); border-radius:12px; background:var(--card); padding:0 12px; }
+.posx .untagged-search .usinput svg{ width:16px; height:16px; color:var(--ink-mute); flex:none; }
+.posx .untagged-search .usinput input{ width:100%; border:0; outline:0; background:transparent; padding:11px 0; font-size:12.5px; font-family:inherit; }
+.posx .untagged-results{ position:absolute; z-index:25; left:0; right:0; top:calc(100% + 5px); border:1px solid var(--rule); background:var(--card); box-shadow:var(--sh); max-height:290px; overflow:auto; }
+.posx .untagged-item{ width:100%; display:grid; grid-template-columns:42px 1fr auto; align-items:center; gap:10px; border:0; border-bottom:1px solid var(--rule-soft); background:transparent; padding:9px 11px; text-align:left; cursor:pointer; font-family:inherit; }
+.posx .untagged-item:last-child{ border-bottom:0; }
+.posx .untagged-item:hover{ background:var(--card-2); }
+.posx .untagged-item img,.posx .untagged-item .usph{ width:42px; height:42px; object-fit:cover; background:var(--sunk); display:grid; place-items:center; color:var(--gold-deep); }
+.posx .untagged-item .usph svg{ width:18px; height:18px; }
+.posx .untagged-item .usname{ font-size:12.5px; font-weight:700; color:var(--ink); }
+.posx .untagged-item .usmeta{ margin-top:3px; font-size:10.5px; color:var(--ink-mute); }
+.posx .untagged-item .uswt{ font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; color:var(--wine); }
 
 /* item editor */
 .posx .calcrow{ display:flex; align-items:center; justify-content:space-between; padding:11px 13px; border-radius:12px; background:var(--sunk); margin-bottom:11px; }
@@ -482,6 +495,9 @@ export default function POSNew() {
   const [editIdx, setEditIdx] = useState(null);
   const [barcode, setBarcode] = useState('');
   const barcodeRef = useRef(null);
+  const [untaggedSearch, setUntaggedSearch] = useState('');
+  const [untaggedResults, setUntaggedResults] = useState([]);
+  const [untaggedSearching, setUntaggedSearching] = useState(false);
   const finalizeKeyRef = useRef(null);
   const [payments, setPayments] = useState([{ mode: 'Cash', reference: '', amount: '' }]);
   const [discountMode, setDiscountMode] = useState('amount');
@@ -883,22 +899,53 @@ export default function POSNew() {
 
   // Barcode (verbatim behaviour)
   const [scanning, setScanning] = useState(false);
+  const addTrackedStock = (stockItem, label) => {
+    const stockFields = stockToPosFields(stockItem, String(stockItem.tag_number), goldRates);
+    const candidate = calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: stockItem.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode);
+    const issue = getTrackedStockIssue(candidate, items);
+    if (issue) {
+      setScanMsg({ ok: false, text: issue });
+      toast.error(issue);
+      return false;
+    }
+    setItems(previous => [...previous, candidate]);
+    setScanMsg({ ok: true, text: label });
+    toast.success(label);
+    return true;
+  };
+
+  useEffect(() => {
+    const query = untaggedSearch.trim();
+    if (query.length < 2) {
+      setUntaggedResults([]);
+      setUntaggedSearching(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setUntaggedSearching(true);
+      try {
+        const response = await get('/stock/pos-search', { params: { q: query, limit: 12 }, signal: controller.signal });
+        setUntaggedResults(response.data || response || []);
+      } catch (error) {
+        if (error?.name !== 'CanceledError' && error?.code !== 'ERR_CANCELED') setUntaggedResults([]);
+      } finally {
+        if (!controller.signal.aborted) setUntaggedSearching(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [untaggedSearch]);
+
   const scanBarcode = async e => {
     if (e) e.preventDefault();
     if (!barcode.trim() || scanning) return;
     setScanning(true); setScanMsg(null);
     try {
       const r = await get(`/stock/pos/${barcode.trim()}`); const s = r.data || r;
-      const stockFields = stockToPosFields(s, barcode.trim(), goldRates);
-      const candidate = calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: s.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode);
-      const issue = getTrackedStockIssue(candidate, items);
-      if (issue) {
-        setScanMsg({ ok: false, text: issue });
-        toast.error(issue);
-        return;
-      }
-      setItems(p => [...p, candidate]);
-      setScanMsg({ ok: true, text: `Stock tag #${barcode.trim()} added` }); toast.success(`Stock tag #${barcode.trim()} added`);
+      addTrackedStock(s, `Stock tag #${barcode.trim()} added`);
     } catch (err) {
       if (err?.response?.status === 404) { setScanMsg({ ok: false, text: `Stock tag #${barcode.trim()} was not found` }); toast.error('Stock tag number not found'); }
       else {
@@ -1695,6 +1742,26 @@ export default function POSNew() {
                 </div>
               </form>
               {scanMsg && <div className="ferr" style={{ margin: '-6px 2px 12px', color: scanMsg.ok ? 'var(--green)' : 'var(--red)' }}>{scanMsg.ok ? <CheckCircle style={{ width: 14, height: 14 }} /> : <AlertTriangle />}{scanMsg.text}</div>}
+              <div className="untagged-search">
+                <div className="usinput"><Search /><input value={untaggedSearch} onChange={event => setUntaggedSearch(event.target.value)} placeholder="Search untagged stock by item, supplier, batch, tag or exact weight" aria-label="Search untagged stock" />{untaggedSearching && <Loader2 className="spinner" />}</div>
+                {untaggedSearch.trim().length >= 2 && (untaggedResults.length > 0 || !untaggedSearching) && (
+                  <div className="untagged-results">
+                    {untaggedResults.length ? untaggedResults.map(stockItem => {
+                      const image = stockItem.thumbnail_url || stockItem.image_urls?.[0];
+                      return <button key={stockItem.id || stockItem.tag_number} type="button" className="untagged-item" onClick={() => {
+                        if (addTrackedStock(stockItem, `Untagged stock #${stockItem.tag_number} added`)) {
+                          setUntaggedSearch('');
+                          setUntaggedResults([]);
+                        }
+                      }}>
+                        {image ? <img src={convertToApiUrl(image)} alt="" /> : <span className="usph"><Diamond /></span>}
+                        <span><span className="usname">{stockItem.item_name}</span><span className="usmeta">#{stockItem.tag_number} · {stockItem.supplier_name || 'No supplier'} · {stockItem.batch_id || stockItem.supplier_batch || 'No batch'}</span></span>
+                        <span className="uswt">{Number(stockItem.gross_weight_grams || 0).toFixed(3)}g</span>
+                      </button>;
+                    }) : <div className="usmeta" style={{ padding: 12 }}>No POS-ready untagged stock matched.</div>}
+                  </div>
+                )}
+              </div>
 
               {/* item editor */}
               <div className="card">

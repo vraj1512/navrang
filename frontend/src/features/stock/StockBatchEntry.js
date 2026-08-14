@@ -5,13 +5,13 @@ import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
 import { useAuth } from '../../contexts/AuthContext';
 import useAutoDraft from '../../hooks/useAutoDraft';
-import { get, post } from '../../utils/api';
+import { get, post, put } from '../../utils/api';
 import StockImageField from './StockImageField';
 import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, prepareImportedHuidSlots, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
@@ -66,6 +66,7 @@ function rowFromMunim(p) {
     status: 'in_stock',
     location: p.location || 'showroom',
     notes: p.notes || '',
+    print_selected: true,
   });
 }
 
@@ -223,7 +224,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#5C0E1B] font-mono text-sm font-semibold text-white">{(row.item_name || 'I')[0].toUpperCase()}</span>
           <div>
             <p className="text-[1.05rem] font-semibold leading-none text-[#1F1612]">{row.item_name || 'New item'}</p>
-            <p className="mt-1 text-[.72rem] text-[#9A8674]">Item {index + 1} of {rowCount} · one tag per piece</p>
+            <p className="mt-1 text-[.72rem] text-[#9A8674]">Item {index + 1} of {rowCount} · one stock tag for this item</p>
           </div>
         </div>
         {row.create_status === 'created' && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[.7rem] font-semibold text-emerald-700"><Check size={12} strokeWidth={3} />Saved</span>}
@@ -361,7 +362,10 @@ export default function StockBatchEntry() {
   const [munimPrefill, setMunimPrefill] = useState(initialMunimPrefill);
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState('');
-  const [batchFields, setBatchFields] = useState(() => ({ batch_id: makeBatchId(), supplier_batch: '', po_number: '' }));
+  const [batchFields, setBatchFields] = useState(() => ({
+    batch_id: makeBatchId(), supplier_batch: '', po_number: '',
+    declared_gross_weight_grams: '', expected_item_count: '', discrepancy_reason: '',
+  }));
   const [rows, setRows] = useState(() => [initialMunimPrefill ? rowFromMunim(initialMunimPrefill) : makeBlankStockRow()]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [reviewAttempted, setReviewAttempted] = useState(false);
@@ -376,11 +380,25 @@ export default function StockBatchEntry() {
   const activeRow = rows[activeIndex] || rows[0];
   const totalGross = useMemo(() => rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0), [rows]);
   const totalNet = useMemo(() => rows.reduce((sum, r) => sum + computeNetWeight(r), 0), [rows]);
+  const printDecisions = useMemo(() => rows.map(getTagPrintDecision), [rows]);
+  const selectedPrintCount = printDecisions.filter((decision) => decision.selected).length;
+  const declaredGross = String(batchFields.declared_gross_weight_grams ?? '').trim() === ''
+    ? null
+    : Number(batchFields.declared_gross_weight_grams);
+  const grossDifference = declaredGross === null ? null : Number((totalGross - declaredGross).toFixed(3));
+  const expectedItemCount = Number(batchFields.expected_item_count) || null;
+  const reconciliationMismatch = (
+    (grossDifference !== null && Math.abs(grossDifference) >= 0.0005)
+    || (expectedItemCount !== null && expectedItemCount !== rows.length)
+  );
+  const reconciliationIssue = reconciliationMismatch && !String(batchFields.discrepancy_reason || '').trim()
+    ? 'Enter a discrepancy reason before saving this batch'
+    : '';
   const rowIssues = useMemo(() => rows.map((row) => getStockRowIssues(row, { imagesRequired })), [rows, imagesRequired]);
   const invalidRows = useMemo(() => rowIssues
     .map((issues, i) => ({ i, issues, err: issues[0]?.message || '' }))
     .filter((entry) => entry.err), [rowIssues]);
-  const allValid = invalidRows.length === 0;
+  const allValid = invalidRows.length === 0 && !reconciliationIssue;
   const draftPageKey = useMemo(
     () => `stock_batch_${munimRef ? `import_${encodeURIComponent(munimRef)}` : 'new'}`,
     [munimRef],
@@ -526,6 +544,22 @@ export default function StockBatchEntry() {
     setActiveIndex(rows.length);
   }, [rows.length, supplier]);
 
+  const setPrintSelection = useCallback((index, selected) => {
+    setRows((prev) => prev.map((row, rowIndex) => rowIndex === index ? { ...row, print_selected: selected } : row));
+  }, []);
+
+  const selectRecommended = useCallback(() => {
+    setRows((prev) => prev.map((row) => ({ ...row, print_selected: getTagPrintDecision({ ...row, print_selected: null }).recommended })));
+  }, []);
+
+  const selectAllForPrint = useCallback(() => {
+    setRows((prev) => prev.map((row) => ({ ...row, print_selected: true })));
+  }, []);
+
+  const clearPrintSelection = useCallback(() => {
+    setRows((prev) => prev.map((row) => ({ ...row, print_selected: false })));
+  }, []);
+
   const attemptReview = useCallback(() => {
     setReviewAttempted(true);
     if (allValid) {
@@ -536,17 +570,21 @@ export default function StockBatchEntry() {
     if (firstInvalid) {
       setActiveIndex(firstInvalid.i);
       toast.error(firstInvalid.err);
+    } else if (reconciliationIssue) {
+      toast.error(reconciliationIssue);
     }
-  }, [allValid, invalidRows]);
+  }, [allValid, invalidRows, reconciliationIssue]);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (queueSelected) => {
     if (!allValid) { toast.error('Fix required fields before saving'); return; }
     setSaving(true);
     const pendingCount = rows.filter((row) => row.create_status !== 'created').length;
     setSaveProgress({ completed: 0, total: pendingCount });
     let failed = 0;
     let lastTag = null;
-    const printQueueFailures = [];
+    const createdTags = new Map(
+      rows.map((row, index) => [index, row.create_status === 'created' ? row.created_tag_number : null]),
+    );
     let completed = 0;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -560,11 +598,7 @@ export default function StockBatchEntry() {
         const created = res.data || res;
         rememberCategories(payload.huids.map((slot) => slot.category));
         lastTag = created.tag_number;
-        try {
-          await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
-        } catch {
-          printQueueFailures.push(created.tag_number);
-        }
+        createdTags.set(i, created.tag_number);
         setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'created', created_tag_number: created.tag_number, create_error: '' } : r));
         saveCatalogEntry('item_name', row.item_name);
         saveCatalogEntry('category', row.category);
@@ -576,10 +610,42 @@ export default function StockBatchEntry() {
         setSaveProgress({ completed, total: pendingCount });
       }
     }
-    setSaving(false);
-    if (printQueueFailures.length) {
-      toast.error(`Saved, but printing was not queued for tag${printQueueFailures.length === 1 ? '' : 's'} ${printQueueFailures.map((tag) => `#${tag}`).join(', ')}.`);
+
+    let queuedCount = 0;
+    let printQueueFailures = [];
+    if (queueSelected) {
+      const selectedTags = rows
+        .map((row, index) => getTagPrintDecision(row).selected ? Number(createdTags.get(index)) : null)
+        .filter((tagNumber) => Number.isFinite(tagNumber) && tagNumber > 0);
+      if (selectedTags.length) {
+        try {
+          const response = await post('/stock/print-queue/bulk', { tag_numbers: selectedTags });
+          const result = response.data || response;
+          queuedCount = (result.queued || []).length;
+          printQueueFailures = result.failed || [];
+        } catch (error) {
+          printQueueFailures = selectedTags.map((tagNumber) => ({
+            tag_number: tagNumber,
+            detail: error?.response?.data?.detail || 'Could not queue print job',
+          }));
+        }
+      }
     }
+
+    if (!isMunimImport) {
+      try {
+        await put(`/stock/batches/${encodeURIComponent(batchFields.batch_id)}`, {
+          declared_gross_weight_grams: declaredGross,
+          expected_item_count: expectedItemCount,
+          discrepancy_reason: String(batchFields.discrepancy_reason || '').trim() || null,
+        });
+      } catch (error) {
+        toast.error(error?.response?.data?.detail || 'Stock saved, but batch reconciliation could not be recorded');
+      }
+    }
+    setSaving(false);
+    if (queuedCount) toast.success(`${queuedCount} selected tag${queuedCount === 1 ? '' : 's'} queued in item order`);
+    if (printQueueFailures.length) toast.error(`${printQueueFailures.length} selected tag${printQueueFailures.length === 1 ? '' : 's'} could not be queued`);
     if (failed) {
       toast.error(`${failed} item${failed !== 1 ? 's' : ''} failed — red rows show the error`);
       return;
@@ -596,10 +662,10 @@ export default function StockBatchEntry() {
       setTimeout(() => navigate('/stock/import'), 900);
       return;
     }
-    toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved`);
+    toast.success(`${rows.length} item${rows.length !== 1 ? 's' : ''} saved${queueSelected ? ` · ${queuedCount} queued` : ' without printing'}`);
     setReviewOpen(false);
-    setTimeout(() => navigate(lastTag ? `/stock/${lastTag}/edit` : '/stock'), 1200);
-  }, [allValid, rows, batchFields, supplier, navigate, munimRef, clearDraft, rememberCategories]);
+    setTimeout(() => navigate(`/stock/batches/${encodeURIComponent(batchFields.batch_id)}`), 900);
+  }, [allValid, rows, batchFields, supplier, navigate, munimRef, clearDraft, rememberCategories, isMunimImport, declaredGross, expectedItemCount]);
 
   return (
     <>
@@ -653,13 +719,24 @@ export default function StockBatchEntry() {
             <Field label="Purchase order">
               <input className={Fh} placeholder="Optional" value={batchFields.po_number} onChange={(e) => setBatchFields((p) => ({ ...p, po_number: e.target.value }))} />
             </Field>
+            {!isMunimImport && <Field label="Supplier declared gross (g)" optional hint="Example: total written on the 140g supplier lot">
+              <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="140.000" value={batchFields.declared_gross_weight_grams} onChange={(e) => setBatchFields((p) => ({ ...p, declared_gross_weight_grams: e.target.value }))} />
+            </Field>}
+            {!isMunimImport && <Field label="Expected item count" optional>
+              <input type="number" min="1" max="500" step="1" className={Fh + ' font-mono'} placeholder="80" value={batchFields.expected_item_count} onChange={(e) => setBatchFields((p) => ({ ...p, expected_item_count: e.target.value }))} />
+            </Field>}
+            {!isMunimImport && <Field label="Discrepancy reason" optional hint="Required only when entered weight or count does not match">
+              <input className={Fh} placeholder="Explain supplier or scale difference" value={batchFields.discrepancy_reason} onChange={(e) => setBatchFields((p) => ({ ...p, discrepancy_reason: e.target.value }))} />
+            </Field>}
           </section>
 
           {/* Summary strip */}
-          <div className="mb-5 grid grid-cols-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white">
+          <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white md:grid-cols-5">
             <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Items</div><div className="font-mono text-xl font-semibold">{rows.length}</div></div>
-            <div className="border-x border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{fmt(totalGross, 3)}g</div></div>
-            <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Net</div><div className="font-mono text-xl font-semibold text-[#5C0E1B]">{fmt(totalNet, 3)}g</div></div>
+            <div className="border-l border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{fmt(totalGross, 3)}g</div></div>
+            <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Difference</div><div className={`font-mono text-xl font-semibold ${grossDifference !== null && Math.abs(grossDifference) >= 0.0005 ? 'text-[#9B2C3D]' : 'text-emerald-700'}`}>{grossDifference === null ? '—' : `${grossDifference >= 0 ? '+' : ''}${fmt(grossDifference, 3)}g`}</div></div>
+            <div className="border-l border-t border-[#E7D9BE] p-3 md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Selected tags</div><div className="font-mono text-xl font-semibold text-[#5C0E1B]">{selectedPrintCount}</div></div>
+            <div className="col-span-2 border-t border-[#E7D9BE] p-3 md:col-span-1 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Net</div><div className="font-mono text-xl font-semibold">{fmt(totalNet, 3)}g</div></div>
           </div>
 
           {/* Validation banner */}
@@ -668,7 +745,7 @@ export default function StockBatchEntry() {
               <div className="flex items-start gap-2.5">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
                 <p><span className="font-semibold text-[#9B2C3D]">{isMunimImport ? 'Product needs attention. ' : 'Batch needs attention. '}</span>
-                  {invalidRows[0]?.err}{invalidRows.length > 1 ? ` · ${invalidRows.length - 1} more item${invalidRows.length > 2 ? 's' : ''}` : ''}
+                  {invalidRows[0]?.err || reconciliationIssue}{invalidRows.length > 1 ? ` · ${invalidRows.length - 1} more item${invalidRows.length > 2 ? 's' : ''}` : ''}
                 </p>
               </div>
               {invalidRows.length > 0 && invalidRows[0].i !== activeIndex && (
@@ -742,14 +819,28 @@ export default function StockBatchEntry() {
             <button type="button" disabled={saving} onClick={() => setReviewOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"><X size={18} /></button>
           </div>
           <div className="min-h-0 flex-1 divide-y divide-[#EFE5D2] overflow-y-auto">
+            {!isMunimImport && (
+              <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-[#FFFDF8] px-5 py-3">
+                <span className="mr-auto text-xs font-semibold text-[#5C4A3F]">{selectedPrintCount} of {rows.length} selected</span>
+                <button type="button" disabled={saving} onClick={selectRecommended} className="rounded-lg border border-[#E7D9BE] px-3 py-2 text-xs font-semibold hover:bg-[#F5EEDC]">Recommended</button>
+                <button type="button" disabled={saving} onClick={selectAllForPrint} className="rounded-lg border border-[#E7D9BE] px-3 py-2 text-xs font-semibold hover:bg-[#F5EEDC]">Select all</button>
+                <button type="button" disabled={saving} onClick={clearPrintSelection} className="rounded-lg border border-[#E7D9BE] px-3 py-2 text-xs font-semibold hover:bg-[#F5EEDC]">Clear</button>
+              </div>
+            )}
             {rows.map((r, i) => {
               const net = computeNetWeight(r);
+              const printDecision = printDecisions[i];
               return (
                 <div key={r.client_id} className="grid items-center gap-2 px-5 py-3.5 md:grid-cols-[2.5rem_1fr_auto]">
-                  <span className="hidden h-9 w-9 place-items-center rounded-lg bg-[#F5EEDC] font-mono text-sm font-semibold text-[#7A5A24] md:grid">{i + 1}</span>
+                  {isMunimImport ? <span className="hidden h-9 w-9 place-items-center rounded-lg bg-[#F5EEDC] font-mono text-sm font-semibold text-[#7A5A24] md:grid">{i + 1}</span> : (
+                    <label className="grid h-9 w-9 place-items-center" title="Print this physical tag">
+                      <input type="checkbox" className="h-5 w-5 accent-[#5C0E1B]" checked={printDecision.selected} disabled={saving || r.create_status === 'created'} onChange={(event) => setPrintSelection(i, event.target.checked)} />
+                    </label>
+                  )}
                   <div>
                     <p className="font-semibold text-[#1F1612]">{r.item_name} <span className="font-normal text-[#9A8674]">· {r.category}</span></p>
                     <p className="text-[.78rem] text-[#7A685C]">{r.purity} · wastage {r.wastage_percent}% · gross {fmt(r.gross_weight_grams, 3)}g · net {fmt(net, 3)}g</p>
+                    {!isMunimImport && <p className={`mt-1 text-[.7rem] font-semibold ${printDecision.selected ? 'text-[#7A5A24]' : printDecision.intent === 'print_later' ? 'text-blue-700' : 'text-[#7A685C]'}`}>{printDecision.selected ? `Print · ${printDecision.label}` : printDecision.intent === 'print_later' ? `Print later · ${printDecision.label}` : 'No physical tag required'}</p>}
                   </div>
                   <span className={`text-xs font-semibold ${r.create_status === 'created' ? 'text-emerald-700' : r.create_error ? 'text-[#9B2C3D]' : 'text-[#7A5A24]'}`}>
                     {r.create_status === 'created' ? `Tag #${r.created_tag_number}` : r.create_error || 'Ready'}
@@ -763,18 +854,22 @@ export default function StockBatchEntry() {
               <div className="text-xs text-[#9A8674]">Batch total</div>
               <div className="font-mono text-lg font-semibold">{fmt(totalGross, 3)}g gross</div>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <button type="button" onClick={() => setReviewOpen(false)} disabled={saving} className="flex items-center gap-2 rounded-xl border border-[#E7D9BE] px-4 py-3 text-sm font-semibold hover:bg-[#F5EEDC] disabled:opacity-50">
                 <RotateCcw size={15} />Edit
               </button>
-              <button type="button" onClick={save} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
+              {!isMunimImport && <button type="button" onClick={() => save(false)} disabled={saving} className="flex items-center justify-center gap-2 rounded-xl border border-[#5C0E1B] px-5 py-3 text-sm font-semibold text-[#5C0E1B] hover:bg-[#5C0E1B]/5 disabled:opacity-60">
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+                Save stock only
+              </button>}
+              <button type="button" onClick={() => save(true)} disabled={saving || (!isMunimImport && selectedPrintCount === 0)} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-60 sm:flex-none">
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Tag size={16} />}
-                {saving ? `Saving ${saveProgress.completed}/${saveProgress.total}...` : (isMunimImport ? 'Import and print tag' : `Save all ${rows.length} items`)}
+                {saving ? `Saving ${saveProgress.completed}/${saveProgress.total}...` : (isMunimImport ? 'Import and print tag' : `Save and print ${selectedPrintCount}`)}
               </button>
             </div>
           </div>
           <div className="flex items-start gap-2 border-t border-[#E7D9BE] bg-[#F7EEDB] px-5 py-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] text-xs text-[#6E5428]">
-            <Printer size={14} className="mt-0.5 shrink-0" />After saving, the iMac printer bridge will print each queued RFID tag.
+            <Printer size={14} className="mt-0.5 shrink-0" />Stock saves first. Only the checked tags are sent to the printer, in this exact order.
           </div>
         </div>
       </div>

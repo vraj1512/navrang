@@ -52,6 +52,9 @@ TagWorkflowState = Literal[
     "attached_tallied",
 ]
 
+TagPrintIntent = Literal["print_now", "print_later", "no_tag"]
+TagPrintReason = Literal["under_2g", "has_huid", "manual", "deferred", "not_required"]
+
 
 class StockAddon(BaseModel):
     """A fixed addon carried with a stock piece and copied into POS."""
@@ -198,6 +201,14 @@ def derive_huid_string(huids: List["StockHuid"], fallback: Optional[str]) -> Opt
 class StockItemCreate(StockItemBase):
     """Fields for creating a new stock item"""
 
+    tag_print_intent: Optional[TagPrintIntent] = Field(
+        None,
+        description=(
+            "Physical-tag decision. Omitted keeps the existing single-item behavior "
+            "and requires a tag; batch entry sends print_now, print_later, or no_tag."
+        ),
+    )
+
     # This is intentionally create-only. The server validates a pending Munim
     # staging record before accepting it, which permits the legacy workflow to
     # save and print first, then capture photos on a phone by tag number.
@@ -252,6 +263,13 @@ class StockItem(StockItemBase):
     # lifecycle status above (hallmark, in-stock, sold, and so on).
     tag_workflow_required: bool = Field(False, description="Whether this item must complete the RFID tag workflow before it is ready")
     tag_workflow_state: Optional[TagWorkflowState] = Field(None, description="Current product-to-physical-tag workflow stage")
+    tag_print_intent: TagPrintIntent = Field("print_now", description="Operator decision for physical tag handling")
+    tag_print_recommended: bool = Field(False, description="Whether the receiving rule recommends printing this tag")
+    tag_print_reason: TagPrintReason = Field("manual", description="Reason for the current print decision")
+    tag_print_rule_version: str = Field("gross-under-2-or-huid-v1", description="Receiving print-rule version applied at creation")
+    tag_print_threshold_grams: float = Field(2.0, ge=0, description="Gross-weight threshold used by the receiving print rule")
+    tag_print_decided_at: Optional[str] = None
+    tag_print_decided_by: Optional[str] = None
     tag_print_job_id: Optional[str] = Field(None, description="Most recent RFID print job")
     tag_printed_at: Optional[str] = Field(None, description="Printer-confirmed tag completion time")
     tag_verified_at: Optional[str] = Field(None, description="Time the attached tag was physically scanned and verified")
@@ -389,6 +407,15 @@ class StockListResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+    batch: Optional[Dict[str, Any]] = None
+
+
+class StockBatchUpdate(BaseModel):
+    """Receiving reconciliation details for a mixed supplier batch."""
+
+    declared_gross_weight_grams: Optional[float] = Field(None, ge=0)
+    expected_item_count: Optional[int] = Field(None, ge=1, le=500)
+    discrepancy_reason: Optional[str] = Field(None, max_length=500)
 
 
 class RfidScanRequest(BaseModel):
