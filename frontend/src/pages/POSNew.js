@@ -1820,7 +1820,20 @@ export default function POSNew() {
                   <div className="grid2">
                     <div className="field mb0"><label>Invoice date</label><input className="mono" type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} /></div>
                     <div className="field mb0"><label>Tax treatment</label>
-                      <select value={correctionTaxMode} disabled={isSecondFirmMode} onChange={e => setCorrectionTaxMode(e.target.value)}>
+                      <select value={correctionTaxMode} disabled={isSecondFirmMode} onChange={e => {
+                        const newMode = e.target.value;
+                        const isGujaratCustomer = customer.state === 'Gujarat' || (!customer.gstin && !customer.state) || (customer.gstin && customer.gstin.startsWith('24'));
+                        if (newMode === 'igst' && isGujaratCustomer) {
+                          const confirmed = window.confirm(
+                            '⚠️ Warning: Customer is in Gujarat (same state as seller).\n\n' +
+                            'IGST is only for inter-state sales (Gujarat → other states).\n' +
+                            'Gujarat customers should use CGST + SGST.\n\n' +
+                            'Are you sure you want to charge IGST?'
+                          );
+                          if (!confirmed) return;
+                        }
+                        setCorrectionTaxMode(newMode);
+                      }}>
                         <option value="cgst_sgst">CGST + SGST (3%)</option>
                         <option value="igst">IGST (3%)</option>
                         <option value="none">No GST</option>

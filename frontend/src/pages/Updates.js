@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 14, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-14',
+    updates: [
+      { type: 'fix', title: 'Tax Treatment Warning Prevents Wrong GST Selection', desc: 'When editing a finalized invoice, the Tax treatment dropdown now warns if you pick IGST for a Gujarat customer. IGST is only for inter-state sales (Gujarat to other states). Gujarat customers must use CGST + SGST. The warning explains the rule and asks you to confirm before saving, preventing accidental GST filing errors.', commit: 'pending' },
+    ],
+  },
   // ── Aug 13, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-13',
