@@ -502,11 +502,11 @@ def _finalized_item_money_changed(existing: list[dict], proposed: list[dict]) ->
 
 
 def _finalized_item_non_media_changed(existing: list[dict], proposed: list[dict]) -> bool:
-    """Only invoice photos and HUID compliance metadata may use the generic route."""
+    """Only invoice photos, HUID compliance metadata, and is_unstock flag may use the generic route."""
     if len(existing or []) != len(proposed or []):
         return True
 
-    allowed_fields = {"item_image", "item_images", "huid", "huid_exempt"}
+    allowed_fields = {"item_image", "item_images", "huid", "huid_exempt", "is_unstock"}
 
     def protected_view(item: dict) -> dict:
         result = copy.deepcopy(item)
