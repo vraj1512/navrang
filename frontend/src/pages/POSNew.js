@@ -77,6 +77,7 @@ const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
   city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
   gstin: '', business_name: '', community: '',
+  delivery_location: 'Gujarat', // Place of Supply (where goods are delivered)
 };
 const COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh', 'Other'];
 const PREFIXES = ['Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.'];
@@ -729,9 +730,11 @@ export default function POSNew() {
   const subtotal = items.reduce((s, i) => s + (
     i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)
   ), 0);
+  // Place of Supply = where goods are delivered (shop pickup or parcel destination)
+  const deliveryState = customer.delivery_location || customer.state || 'Gujarat';
   const buyerStateCode = (customer.gstin && customer.gstin.length >= 2)
     ? customer.gstin.substring(0, 2)
-    : (Object.entries(GSTIN_STATE_MAP).find(([, name]) => name === customer.state)?.[0] || SELLER_STATE_CODE);
+    : (Object.entries(GSTIN_STATE_MAP).find(([, name]) => name === deliveryState)?.[0] || SELLER_STATE_CODE);
   const derivedTaxMode = isSecondFirmMode ? 'none' : (buyerStateCode !== SELLER_STATE_CODE ? 'igst' : 'cgst_sgst');
   const taxMode = correctionInvoice ? correctionTaxMode : derivedTaxMode;
   const cgstT = items.reduce((s, i) => s + (i.cgst_amount || 0), 0);
@@ -1009,6 +1012,7 @@ export default function POSNew() {
     customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
     customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
     customer_community: customer.community || null,
+    delivery_location: customer.delivery_location || 'Gujarat',
     items: buildItems(),
     subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
     tax_details: isSecondFirmMode || taxMode === 'none'
@@ -1019,7 +1023,7 @@ export default function POSNew() {
     customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
     customer_business_name: customer.business_name || null,
     is_b2b: isB2B,
-    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || customer.state || null,
+    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || deliveryState,
     place_of_supply_code: buyerStateCode,
     grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
     advance_payment_method: advance > 0 ? advanceMode : null,
@@ -1049,10 +1053,11 @@ export default function POSNew() {
     customer_aadhar: customer.aadhar || null,
     customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
     customer_community: customer.community || null,
+    delivery_location: customer.delivery_location || 'Gujarat',
     customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
     customer_business_name: customer.business_name || null,
     is_b2b: isB2B,
-    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || customer.state || null,
+    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || deliveryState,
     place_of_supply_code: buyerStateCode,
     items: buildItems(),
     discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null,
@@ -1555,13 +1560,13 @@ export default function POSNew() {
                       <input className="mono" value={customer.gstin} maxLength={15} onChange={e => onGstin(e.target.value)} placeholder="15-character GSTIN" />
                       <div>
                         <span className={`gstbadge${taxMode === 'igst' ? ' inter' : ''}`}>
-                          {taxMode === 'igst' ? 'IGST 3%' : 'CGST + SGST 3%'} · {GSTIN_STATE_MAP[buyerStateCode] || customer.state || 'Gujarat'}
+                          {taxMode === 'igst' ? 'IGST 3%' : 'CGST + SGST 3%'} · {GSTIN_STATE_MAP[buyerStateCode] || deliveryState}
                         </span>
                       </div>
                       {errors.gstin && <div className="ferr"><AlertTriangle />{errors.gstin}</div>}
                     </div>
                     {taxMode === 'igst' && (
-                      <div className="banner amber"><AlertTriangle /><div><b>Inter-state sale.</b> Buyer is in {GSTIN_STATE_MAP[buyerStateCode] || customer.state}. IGST 3% applies instead of CGST + SGST.</div></div>
+                      <div className="banner amber"><AlertTriangle /><div><b>Inter-state sale.</b> Delivering to {GSTIN_STATE_MAP[buyerStateCode] || deliveryState}. IGST 3% applies instead of CGST + SGST.</div></div>
                     )}
                   </>
                 )}
@@ -1627,6 +1632,25 @@ export default function POSNew() {
                     <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))}>
                       {STATES.map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
+                  </div>
+                </div>
+
+                {/* Delivery Location — Place of Supply for GST */}
+                <div className="field">
+                  <label>Delivery Location (Place of Supply)</label>
+                  <select
+                    value={customer.delivery_location || 'Gujarat'}
+                    onChange={e => setCustomer(p => ({ ...p, delivery_location: e.target.value }))}
+                    style={{ fontWeight: 600 }}
+                  >
+                    <option value="Gujarat">🏪 Shop Pickup (Gujarat) → CGST + SGST</option>
+                    {STATES.filter(s => s !== 'Gujarat').map(s => (
+                      <option key={s} value={s}>📦 Parcel to {s} → IGST</option>
+                    ))}
+                  </select>
+                  <div className="fhint">
+                    <Info style={{ width: 14, height: 14 }} />
+                    GST depends on where goods are delivered, not customer's address. Shop pickup = Gujarat = CGST+SGST. Parcel to other state = IGST.
                   </div>
                 </div>
 

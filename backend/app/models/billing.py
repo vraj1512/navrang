@@ -132,6 +132,8 @@ class InvoiceCreate(BaseModel):
     customer_pan: Optional[str] = None
     customer_father_name: Optional[str] = None
     customer_id: Optional[str] = None
+    customer_community: Optional[str] = None
+    delivery_location: Optional[str] = "Gujarat"  # Place of Supply for GST (where goods delivered)
     # B2B / GST fields
     customer_gstin: Optional[str] = None
     customer_business_name: Optional[str] = None
@@ -188,6 +190,7 @@ class FinalizedInvoiceCorrection(BaseModel):
     customer_gstin: Optional[str] = None
     customer_business_name: Optional[str] = None
     customer_community: Optional[str] = None
+    delivery_location: Optional[str] = None  # Place of Supply for GST (where goods delivered)
     is_b2b: Optional[bool] = None
     place_of_supply: Optional[str] = None
     place_of_supply_code: Optional[str] = None
