@@ -704,11 +704,42 @@ const UPDATES = [
 ];
 
 const typeConfig = {
-  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
-  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
-  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
-  security: { icon: Shield, label: 'Security', color: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
+  feat: { icon: Sparkles, emoji: '✨', label: 'New Feature', color: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
+  fix: { icon: Bug, emoji: '🐛', label: 'Bug Fix', color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  infra: { icon: Wrench, emoji: '⚙️', label: 'Infrastructure', color: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
+  security: { icon: Shield, emoji: '🛡️', label: 'Security', color: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
 };
+
+// Keep every commit understandable without requiring staff to know code terms.
+// Existing entries can provide `eli5`, `example`, or `emoji`; the fallbacks make
+// older entries follow the same contract without rewriting the historical list.
+function splitSentences(text) {
+  return String(text || '').match(/[^.!?]+[.!?]+|[^.!?]+$/g)?.map(s => s.trim()).filter(Boolean) || [];
+}
+
+function makeRealExample(update) {
+  if (update.example) return update.example;
+  const sentences = splitSentences(update.desc);
+  const concrete = sentences.find(sentence => /example|e\.g\.|when |if |try |asking |rule:|₹|invoice|bill|customer|stock|huid|tag|phone|screen|button|search/i.test(sentence));
+  if (concrete) return concrete;
+  return `Example: A staff member can use “${update.title}” during the normal shop workflow and see the change immediately.`;
+}
+
+function explainUpdate(update) {
+  const cfg = typeConfig[update.type] || typeConfig.feat;
+  const sentences = splitSentences(update.desc);
+  return {
+    ...update,
+    emoji: update.emoji || cfg.emoji,
+    eli5: update.eli5 || sentences[0] || update.desc,
+    example: makeRealExample(update),
+  };
+}
+
+const EXPLAINED_UPDATES = UPDATES.map(day => ({
+  ...day,
+  updates: day.updates.map(explainUpdate),
+}));
 
 function formatDate(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
@@ -729,18 +760,19 @@ export default function Updates() {
 
   const toggleDay = (date) => setExpanded(p => ({ ...p, [date]: !p[date] }));
 
-  const allUpdates = UPDATES.map(day => ({
+  const allUpdates = EXPLAINED_UPDATES.map(day => ({
     ...day,
     updates: day.updates.filter(u => {
-      const matchSearch = !search || u.title.toLowerCase().includes(search.toLowerCase()) || u.desc.toLowerCase().includes(search.toLowerCase());
+      const searchable = `${u.title} ${u.desc} ${u.eli5} ${u.example}`.toLowerCase();
+      const matchSearch = !search || searchable.includes(search.toLowerCase());
       const matchFilter = filter === 'all' || u.type === filter;
       return matchSearch && matchFilter;
     })
   })).filter(day => day.updates.length > 0);
 
-  const totalCount = allUpdates.reduce((s, d) => s + d.updates.length, 0);
-  const featCount = UPDATES.flatMap(d => d.updates).filter(u => u.type === 'feat').length;
-  const fixCount = UPDATES.flatMap(d => d.updates).filter(u => u.type === 'fix').length;
+  const totalCount = EXPLAINED_UPDATES.reduce((s, d) => s + d.updates.length, 0);
+  const featCount = EXPLAINED_UPDATES.flatMap(d => d.updates).filter(u => u.type === 'feat').length;
+  const fixCount = EXPLAINED_UPDATES.flatMap(d => d.updates).filter(u => u.type === 'fix').length;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
@@ -809,11 +841,12 @@ export default function Updates() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${cfg.color} flex items-center gap-1`}>
-                              <Icon size={10} /> {cfg.label}
+                              <span aria-hidden="true">{u.emoji}</span><Icon size={10} /> {cfg.label}
                             </span>
                             <span className="text-sm font-semibold text-slate-800">{u.title}</span>
                           </div>
-                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">{u.desc}</p>
+                          <p className="text-xs text-slate-600 mt-2 leading-relaxed"><strong>ELI5:</strong> {u.eli5}</p>
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed"><strong>Example:</strong> {u.example}</p>
                           <span className="text-[10px] text-slate-300 mt-1 inline-block font-mono">{u.commit}</span>
                         </div>
                       </div>
