@@ -2080,7 +2080,9 @@ async def update_draft_invoice(
             existing.get("payments") or [],
             clean.get("payments") or [],
         )
-    if "items" in clean:
+    # Stock validation: skip for finalized invoices (they already passed validation at finalization)
+    # Exception: new invoices and draft→finalized transitions must validate
+    if "items" in clean and existing_status != InvoiceStatus.FINALIZED.value:
         _validate_invoice_stock_lines(clean.get("items") or [])
 
     if existing_status == InvoiceStatus.FINALIZED.value:
