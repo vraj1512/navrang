@@ -486,6 +486,12 @@ async def create_database_indexes():
             name="idx_invoices_items_gross_weight",
             sparse=True,
         )
+        await safe_create_index(
+            db.invoices,
+            "items.net_weight",
+            name="idx_invoices_items_net_weight",
+            sparse=True,
+        )
         # Immutable before/after snapshots for finalized invoice corrections and splits.
         await safe_create_index(db.invoice_revisions, "id", unique=True, name="idx_invoice_revisions_id")
         await safe_create_index(

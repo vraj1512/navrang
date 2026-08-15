@@ -488,7 +488,7 @@ export default function InvoiceListV2() {
                             onChange={e => setSearch(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); setMobileSearchOpen(false); } }}
                             type="search" inputMode="search" enterKeyHint="search"
-                            placeholder="Search gross wt, HUID, name, invoice #…"
+                            placeholder="Search gross/net wt, HUID, name, invoice #…"
                             className="flex-1 bg-transparent border-0 outline-none text-sm"
                             style={{ color: '#FFF7E8' }} />
                         {search && (
@@ -548,7 +548,7 @@ export default function InvoiceListV2() {
                     <Search size={18} style={{ color: COLORS.inkMute }} />
                     <input value={search} onChange={e => setSearch(e.target.value)}
                         type="search" inputMode="search" enterKeyHint="search"
-                        placeholder="Search gross weight, HUID, name, invoice #, WhatsApp…"
+                        placeholder="Search gross/net weight, HUID, name, invoice #, WhatsApp…"
                         className="flex-1 bg-transparent border-0 outline-none text-sm"
                         style={{ color: COLORS.ink }} />
                     {search && (
