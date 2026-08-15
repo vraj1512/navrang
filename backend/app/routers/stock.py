@@ -459,6 +459,85 @@ def _clean_required_text(value: object) -> str:
     return str(value or "").strip()
 
 
+def _validate_huid_manager_claims(item: StockItemCreate, entries: list[dict]) -> list[str]:
+    """Confirm selected Manager records exactly match the stock HUID payload."""
+    stock_huids: dict[str, object] = {}
+    for stock_huid in item.huids:
+        code = _clean_required_text(stock_huid.huid).upper()
+        if not code:
+            continue
+        if code in stock_huids:
+            raise HTTPException(status_code=422, detail=f"HUID {code} is repeated on this stock item")
+        stock_huids[code] = stock_huid
+
+    claimed_codes: list[str] = []
+    for entry in entries:
+        code = _clean_required_text(entry.get("huid")).upper()
+        stock_huid = stock_huids.get(code)
+        if stock_huid is None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Selected HUID {code or 'record'} no longer matches this stock item. Reopen HUID Manager search and select it again.",
+            )
+
+        matches = (
+            _clean_required_text(entry.get("purity")) == _clean_required_text(item.touch)
+            and round(float(entry.get("weight_grams") or 0), 3) == round(float(stock_huid.weight_grams or 0), 3)
+            and _clean_required_text(entry.get("category")).casefold() == _clean_required_text(stock_huid.category).casefold()
+            and _clean_required_text(entry.get("centre")) == _clean_required_text(stock_huid.centre)
+            and _clean_required_text(entry.get("issue_date")) == _clean_required_text(stock_huid.issue_date)
+        )
+        if not matches:
+            raise HTTPException(
+                status_code=409,
+                detail=f"HUID {code} changed in HUID Manager. Reopen the search and import its latest details.",
+            )
+        claimed_codes.append(code)
+
+    return claimed_codes
+
+
+async def _insert_stock_and_consume_huid_manager_entries(
+    stock_document: dict,
+    item: StockItemCreate,
+) -> list[str]:
+    """Insert stock and hard-delete selected HUID Manager rows atomically."""
+    entry_ids = item.huid_manager_entry_ids
+    if not entry_ids:
+        await database.db.stock_items.insert_one(stock_document)
+        return []
+
+    async def apply_claims(session):
+        entries = []
+        for entry_id in entry_ids:
+            entry = await database.db.huid_entries.find_one(
+                {"id": entry_id, "deleted_at": None},
+                session=session,
+            )
+            if not entry:
+                raise HTTPException(
+                    status_code=409,
+                    detail="A selected HUID is no longer available in HUID Manager. Reopen the search and choose an available entry.",
+                )
+            entries.append(entry)
+
+        claimed_codes = _validate_huid_manager_claims(item, entries)
+        await database.db.stock_items.insert_one(stock_document, session=session)
+        deleted = await database.db.huid_entries.delete_many(
+            {"id": {"$in": entry_ids}, "deleted_at": None},
+            session=session,
+        )
+        if deleted.deleted_count != len(entry_ids):
+            raise HTTPException(
+                status_code=409,
+                detail="A selected HUID was claimed by another stock entry. Reopen the search and try again.",
+            )
+        return claimed_codes
+
+    async with await database.client.start_session() as session:
+        return await session.with_transaction(apply_claims)
+
+
 async def _remember_stock_huid_categories(huids: list[object], current_user: dict) -> list[str]:
     """Save per-piece categories to the shared HUID Manager category catalog."""
     categories = stock_huid_categories(huids)
@@ -591,6 +670,7 @@ def _apply_tag_print_decision(item_data: dict, requested_intent: Optional[str], 
 async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) -> dict:
     """Apply role rules and freeze the selected supplier's current name."""
     item_data = item.model_dump()
+    item_data.pop("huid_manager_entry_ids", None)
     if "addons" in item.model_fields_set:
         item_data.update(_rollup_stock_addons(item_data.get("addons") or []))
     is_admin = current_user.get("role") == "admin"
@@ -804,8 +884,12 @@ async def create_stock_item(
     stock_document["creation_idempotency_key"] = idempotency_key
     stock_document["creation_payload_hash"] = payload_hash
 
+    claimed_huid_codes: list[str] = []
     try:
-        await database.db.stock_items.insert_one(stock_document)
+        claimed_huid_codes = await _insert_stock_and_consume_huid_manager_entries(
+            stock_document,
+            item,
+        )
     except DuplicateKeyError:
         existing = await database.db.stock_items.find_one({
             "entered_by_id": creator_id,
@@ -843,6 +927,7 @@ async def create_stock_item(
             "category": stock_item.category,
             "purity": stock_item.purity,
             "net_weight_grams": stock_item.net_weight_grams,
+            "huid_manager_claims": claimed_huid_codes,
         },
         ip_address=request.client.host if request.client else "unknown"
     )

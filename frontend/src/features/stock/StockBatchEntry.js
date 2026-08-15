@@ -11,7 +11,7 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, prepareImportedHuidSlots, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
@@ -208,7 +208,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError }) {
+function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
   const net = computeNetWeight(row);
   const issueFields = new Set((issues || []).map((issue) => issue.field));
   const missing = (issues || []).map((issue) => issue.label);
@@ -271,9 +271,12 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           itemName={row.item_name}
           autoApplied={row.piece_count_auto !== false}
           grossWeightGrams={row.gross_weight_grams}
+          purity={row.touch}
           huidCategories={huidCategories}
           categoriesLoading={huidCategoriesLoading}
           categoriesError={huidCategoriesError}
+          enableHuidManagerImport
+          huidManagerEntryIdsInUse={huidManagerEntryIdsInUse}
           onChange={onUpdatePieces}
         />
 
@@ -381,6 +384,10 @@ export default function StockBatchEntry() {
   const totalGross = useMemo(() => rows.reduce((sum, r) => sum + (Number(r.gross_weight_grams) || 0), 0), [rows]);
   const totalNet = useMemo(() => rows.reduce((sum, r) => sum + computeNetWeight(r), 0), [rows]);
   const printDecisions = useMemo(() => rows.map(getTagPrintDecision), [rows]);
+  const huidManagerEntryIdsInUse = useMemo(
+    () => rows.flatMap((row) => huidManagerEntryIds(row.huids)),
+    [rows],
+  );
   const selectedPrintCount = printDecisions.filter((decision) => decision.selected).length;
   const declaredGross = String(batchFields.declared_gross_weight_grams ?? '').trim() === ''
     ? null
@@ -795,6 +802,7 @@ export default function StockBatchEntry() {
                 huidCategories={huidCategories}
                 huidCategoriesLoading={huidCategoriesLoading}
                 huidCategoriesError={huidCategoriesError}
+                huidManagerEntryIdsInUse={huidManagerEntryIdsInUse}
               />
             )}
           </div>

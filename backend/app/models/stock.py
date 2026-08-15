@@ -201,6 +201,16 @@ def derive_huid_string(huids: List["StockHuid"], fallback: Optional[str]) -> Opt
 class StockItemCreate(StockItemBase):
     """Fields for creating a new stock item"""
 
+    huid_manager_entry_ids: List[str] = Field(
+        default_factory=list,
+        max_length=100,
+        description=(
+            "Create-only HUID Manager record IDs selected for this stock item. "
+            "The server validates them against huids[] and permanently removes "
+            "the Manager records in the same transaction as the stock insert."
+        ),
+    )
+
     tag_print_intent: Optional[TagPrintIntent] = Field(
         None,
         description=(
@@ -219,6 +229,12 @@ class StockItemCreate(StockItemBase):
 
     @model_validator(mode="after")
     def calculate_and_validate_net_weight(self):
+        normalized_manager_ids = [str(value or "").strip() for value in self.huid_manager_entry_ids]
+        if any(not value for value in normalized_manager_ids):
+            raise ValueError("HUID Manager entry IDs cannot be blank")
+        if len(set(normalized_manager_ids)) != len(normalized_manager_ids):
+            raise ValueError("A HUID Manager entry can only be selected once")
+        self.huid_manager_entry_ids = normalized_manager_ids
         net_weight = round(
             self.gross_weight_grams
             - self.less_weight_grams

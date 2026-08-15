@@ -7,7 +7,7 @@ import re
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app import database
 from app.models.huid import HUIDEntry, HUIDEntryCreate, HUIDEntryUpdate
@@ -35,7 +35,12 @@ async def list_huid_entries(
     page_size: int = 20,
     purity: Optional[str] = None,
     category: Optional[str] = None,
+    centre: Optional[str] = None,
     search: Optional[str] = None,
+    weight_grams: Optional[float] = Query(None, ge=0),
+    weight_operator: Optional[str] = Query(None, pattern="^(lt|eq|gt)$"),
+    sort_by: str = Query("issue_date", pattern="^(issue_date|created_at|huid|purity|category|weight_grams)$"),
+    sort_order: int = Query(-1, ge=-1, le=1),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """List HUID entries with pagination and optional filters."""
@@ -47,18 +52,32 @@ async def list_huid_entries(
     if category:
         query["category"] = category
 
+    if centre:
+        query["centre"] = centre
+
     if search:
         escaped = re.escape(search.upper())
         query["huid"] = {"$regex": escaped, "$options": "i"}
+
+    if weight_grams is not None and weight_operator:
+        if weight_operator == "lt":
+            query["weight_grams"] = {"$lt": weight_grams}
+        elif weight_operator == "gt":
+            query["weight_grams"] = {"$gt": weight_grams}
+        else:
+            query["weight_grams"] = {
+                "$gt": weight_grams - 0.001,
+                "$lt": weight_grams + 0.001,
+            }
 
     result = await paginate_results(
         collection=database.db.huid_entries,
         query=query,
         page=page,
         page_size=page_size,
-        sort_by="issue_date",
-        sort_order=-1,
-        allowed_sort_fields=["issue_date", "created_at", "huid", "purity", "category"],
+        sort_by=sort_by,
+        sort_order=1 if sort_order == 1 else -1,
+        allowed_sort_fields=["issue_date", "created_at", "huid", "purity", "category", "weight_grams"],
     )
 
     return {

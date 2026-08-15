@@ -61,3 +61,42 @@ def test_categories_endpoint_combines_catalog_and_existing_huid_categories(monke
     assert result == ["Pendant Set", "Ring", "TOPS"]
     catalog.distinct.assert_awaited_once_with("category")
     entries.distinct.assert_awaited_once_with("category", {"deleted_at": None})
+
+
+def test_huid_list_supports_manager_search_centre_weight_and_sort_filters(monkeypatch):
+    paginate = AsyncMock(return_value={
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 20,
+        "total_pages": 0,
+    })
+    monkeypatch.setattr(huid.limiter, "enabled", False)
+    monkeypatch.setattr(huid, "paginate_results", paginate)
+    monkeypatch.setattr(huid.database, "db", SimpleNamespace(huid_entries=object()))
+
+    asyncio.run(huid.list_huid_entries(
+        request=SimpleNamespace(),
+        page=1,
+        page_size=20,
+        purity="916",
+        category="Ring",
+        centre="VAB",
+        search="ab.12",
+        weight_grams=5.125,
+        weight_operator="eq",
+        sort_by="weight_grams",
+        sort_order=1,
+        current_user={"role": "admin"},
+    ))
+
+    assert paginate.await_args.kwargs["query"] == {
+        "deleted_at": None,
+        "purity": "916",
+        "category": "Ring",
+        "centre": "VAB",
+        "huid": {"$regex": "AB\\.12", "$options": "i"},
+        "weight_grams": {"$gt": 5.124, "$lt": 5.126},
+    }
+    assert paginate.await_args.kwargs["sort_by"] == "weight_grams"
+    assert paginate.await_args.kwargs["sort_order"] == 1

@@ -1,6 +1,7 @@
-import React, { useId, useMemo } from 'react';
-import { AlertTriangle, Check, Minus, Plus, ShieldCheck } from 'lucide-react';
-import { grossWeightPerPiece, MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, syncHuidSlots } from './stockBatchUtils';
+import React, { useId, useMemo, useState } from 'react';
+import { AlertTriangle, Check, Database, Minus, Plus, ShieldCheck, X } from 'lucide-react';
+import HuidManagerPicker from './HuidManagerPicker';
+import { grossWeightPerPiece, MAX_PIECE_COUNT, inferPieceCount, makeHuidSlot, normalizeHuidCode, slotFromHuidManagerEntry, syncHuidSlots } from './stockBatchUtils';
 
 const CENTRES = ['VAB', 'SHREEJI', 'OTHER'];
 const BIS_JULY2026_CUTOFF = '2026-07-01';
@@ -17,9 +18,12 @@ export default function PiecesHuidSection({
   itemName,
   autoApplied,
   grossWeightGrams,
+  purity = '',
   huidCategories = [],
   categoriesLoading = false,
   categoriesError = '',
+  enableHuidManagerImport = false,
+  huidManagerEntryIdsInUse = [],
   onChange,
 }) {
   const count = Math.max(1, Number(pieceCount) || 1);
@@ -28,6 +32,7 @@ export default function PiecesHuidSection({
   const showAutoHint = autoApplied && autoQty > 1 && count === autoQty;
   const taggedCount = slots.filter((slot) => normalizeHuidCode(slot.huid).length === 6).length;
   const hasPostJuly = slots.some((slot) => normalizeHuidCode(slot.huid).length === 6 && isPostJuly2026(slot.issue_date));
+  const [pickerIndex, setPickerIndex] = useState(null);
 
   const grossPerPiece = grossWeightPerPiece(grossWeightGrams, count);
 
@@ -51,6 +56,26 @@ export default function PiecesHuidSection({
     });
     onChange({ huids: nextSlots });
   }
+
+  function importManagerEntry(entry) {
+    const nextSlots = slots.map((slot, index) => (
+      index === pickerIndex ? slotFromHuidManagerEntry(entry) : slot
+    ));
+    onChange({ huids: nextSlots });
+    setPickerIndex(null);
+  }
+
+  function clearManagerEntry(index) {
+    const nextSlots = slots.map((slot, slotIndex) => (
+      slotIndex === index ? makeHuidSlot() : slot
+    ));
+    onChange({ huids: nextSlots });
+  }
+
+  const selectedPickerSlot = pickerIndex === null ? null : slots[pickerIndex];
+  const excludedManagerIds = huidManagerEntryIdsInUse.filter((entryId) => (
+    String(entryId) !== String(selectedPickerSlot?._huid_manager_entry_id || '')
+  ));
 
   return (
     <section className="relative overflow-hidden rounded-2xl border-2 border-[#B58A3A]/45 bg-gradient-to-br from-[#F7EEDB] via-[#FFFDF8] to-[#FFFDF8] p-4 shadow-[0_1px_2px_rgba(31,22,18,.04)] sm:p-5">
@@ -111,17 +136,32 @@ export default function PiecesHuidSection({
             categoriesLoading={categoriesLoading}
             categoriesError={categoriesError}
             itemCategory={category}
+            enableHuidManagerImport={enableHuidManagerImport}
+            onOpenManager={() => setPickerIndex(index)}
+            onClearManager={() => clearManagerEntry(index)}
             onSetSlot={setSlot}
           />
         ))}
       </div>
+
+      <HuidManagerPicker
+        open={pickerIndex !== null}
+        initialPurity={purity}
+        initialCategory={selectedPickerSlot?.category || category}
+        initialWeight={selectedPickerSlot?.weight_grams || grossPerPiece}
+        categories={huidCategories}
+        excludedEntryIds={excludedManagerIds}
+        onClose={() => setPickerIndex(null)}
+        onSelect={importManagerEntry}
+      />
     </section>
   );
 }
 
-function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categoriesLoading, categoriesError, itemCategory, onSetSlot }) {
+function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categoriesLoading, categoriesError, itemCategory, enableHuidManagerImport, onOpenManager, onClearManager, onSetSlot }) {
   const categoryListId = useId();
   const filled = normalizeHuidCode(slot.huid).length === 6;
+  const importedFromManager = Boolean(slot._huid_manager_entry_id);
   const postJuly = filled && isPostJuly2026(slot.issue_date);
   const categoryOptions = useMemo(() => {
     const values = [slot.category, itemCategory, ...huidCategories]
@@ -137,6 +177,11 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
           <ShieldCheck size={13} className={postJuly ? 'text-[#9B2C3D]' : 'text-[#B58A3A]'} /> Piece {index + 1} of {count}
         </span>
         <div className="flex items-center gap-1.5">
+          {importedFromManager && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+              <Database size={10} /> HUID Manager
+            </span>
+          )}
           {postJuly && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#9B2C3D]/10 px-2 py-0.5 text-[10px] font-semibold text-[#9B2C3D]">
               <AlertTriangle size={10} /> NJ only
@@ -148,6 +193,19 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
         </div>
       </div>
 
+      {enableHuidManagerImport && (
+        <div className="mb-2.5 flex flex-wrap gap-2">
+          <button type="button" onClick={onOpenManager} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#B58A3A]/40 bg-white px-3 text-xs font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#F7EEDB]">
+            <Database size={14} /> {importedFromManager ? 'Change HUID Manager import' : 'Find in HUID Manager'}
+          </button>
+          {importedFromManager && (
+            <button type="button" onClick={onClearManager} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#9B2C3D] hover:bg-red-50">
+              <X size={14} /> Clear import
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Row 1: HUID, weight, issued, centre */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <label className="flex flex-col gap-1">
@@ -157,6 +215,7 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
             maxLength={6}
             placeholder="6-char"
             value={slot.huid || ''}
+            disabled={importedFromManager}
             onChange={(e) => onSetSlot(index, 'huid', e.target.value)}
           />
         </label>
@@ -169,16 +228,17 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
             step="0.001"
             placeholder={grossPerPiece ? String(grossPerPiece) : '0.000'}
             value={slot.weight_grams ?? ''}
+            disabled={importedFromManager}
             onChange={(e) => onSetSlot(index, 'weight_grams', e.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Issued</span>
-          <input type="date" className={`${slotInput} font-mono text-[12px]`} value={slot.issue_date || ''} onChange={(e) => onSetSlot(index, 'issue_date', e.target.value)} />
+          <input type="date" disabled={importedFromManager} className={`${slotInput} font-mono text-[12px]`} value={slot.issue_date || ''} onChange={(e) => onSetSlot(index, 'issue_date', e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8674]">Centre</span>
-          <select className={slotInput} value={slot.centre || ''} onChange={(e) => onSetSlot(index, 'centre', e.target.value)}>
+          <select disabled={importedFromManager} className={slotInput} value={slot.centre || ''} onChange={(e) => onSetSlot(index, 'centre', e.target.value)}>
             <option value="">—</option>
             {CENTRES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -193,6 +253,7 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
           value={slot.category || ''}
           placeholder={categoriesLoading ? 'Loading saved categories...' : 'Choose saved or type a new category'}
           autoComplete="off"
+          disabled={importedFromManager}
           onChange={(e) => onSetSlot(index, 'category', e.target.value)}
         />
         <datalist id={categoryListId}>
