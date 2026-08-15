@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Loader2, Search, ShieldCheck, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Layers3, Loader2, Search, ShieldCheck, X } from 'lucide-react';
 import { get } from '../../utils/api';
 
 const PURITIES = [
@@ -25,6 +25,22 @@ function responseData(response) {
   return response?.data || response || {};
 }
 
+function formatWeightRange(group) {
+  const min = Number(group?.min_weight);
+  const max = Number(group?.max_weight);
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return '';
+  if (Math.abs(min - max) < 0.0005) return `${min.toFixed(3)}g`;
+  return `${min.toFixed(3)}-${max.toFixed(3)}g`;
+}
+
+function formatDateRange(group) {
+  const oldest = String(group?.oldest_issue_date || '');
+  const newest = String(group?.newest_issue_date || '');
+  if (!oldest && !newest) return '';
+  if (oldest === newest) return oldest;
+  return `${oldest || newest} - ${newest || oldest}`;
+}
+
 export default function HuidManagerPicker({
   open,
   initialPurity = '',
@@ -43,7 +59,7 @@ export default function HuidManagerPicker({
   const [weightOperator, setWeightOperator] = useState('');
   const [sort, setSort] = useState('weight_asc');
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState({ entries: [], total: 0, total_pages: 1 });
+  const [result, setResult] = useState({ groups: [], total: 0, total_groups: 0, total_pages: 1 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -69,13 +85,15 @@ export default function HuidManagerPicker({
 
   useEffect(() => {
     if (!open) return undefined;
+    let controller;
     const timer = setTimeout(async () => {
+      controller = new AbortController();
       setLoading(true);
       setError('');
       try {
         const params = {
           page,
-          page_size: 20,
+          page_size: 8,
           sort_by: sort === 'date_desc' ? 'issue_date' : 'weight_grams',
           sort_order: sort === 'weight_asc' ? 1 : -1,
         };
@@ -87,20 +105,28 @@ export default function HuidManagerPicker({
           params.weight_operator = weightOperator;
           params.weight_grams = Number(weight);
         }
-        const data = responseData(await get('/huid-entries', { params }));
+        const data = responseData(await get('/huid-entries/groups', {
+          params,
+          signal: controller.signal,
+        }));
         setResult({
-          entries: data.entries || [],
+          groups: data.groups || [],
           total: Number(data.total) || 0,
+          total_groups: Number(data.total_groups) || 0,
           total_pages: Math.max(1, Number(data.total_pages) || 1),
         });
       } catch (requestError) {
-        setResult({ entries: [], total: 0, total_pages: 1 });
+        if (requestError?.name === 'CanceledError' || requestError?.code === 'ERR_CANCELED') return;
+        setResult({ groups: [], total: 0, total_groups: 0, total_pages: 1 });
         setError(requestError?.response?.data?.detail || 'Could not load HUID Manager entries');
       } finally {
-        setLoading(false);
+        if (!controller?.signal.aborted) setLoading(false);
       }
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller?.abort();
+    };
   }, [open, search, purity, category, centre, weight, weightOperator, sort, page]);
 
   useEffect(() => {
@@ -138,7 +164,7 @@ export default function HuidManagerPicker({
             <ShieldCheck size={19} className="shrink-0 text-[#D8BB7B]" />
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold">Import from HUID Manager</h2>
-              <p className="text-[11px] text-white/65">{result.total} available match{result.total === 1 ? '' : 'es'}</p>
+              <p className="text-[11px] text-white/65">{result.total} HUID{result.total === 1 ? '' : 's'} in {result.total_groups} group{result.total_groups === 1 ? '' : 's'}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-white/10" aria-label="Close HUID Manager search">
@@ -209,34 +235,59 @@ export default function HuidManagerPicker({
             <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-[#9A8674]"><Loader2 size={18} className="animate-spin" /> Loading HUID entries</div>
           ) : error ? (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">{error}</div>
-          ) : result.entries.length === 0 ? (
+          ) : result.groups.length === 0 ? (
             <div className="flex min-h-48 items-center justify-center text-sm text-[#9A8674]">No available HUID matches these filters.</div>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {result.entries.map((entry) => {
-                const alreadySelected = excluded.has(String(entry.id));
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    disabled={alreadySelected}
-                    onClick={() => onSelect(entry)}
-                    className="rounded-lg border border-[#E7D9BE] bg-white p-3 text-left transition hover:border-[#B58A3A] hover:bg-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-base font-bold tracking-wider text-emerald-700">{entry.huid}</span>
-                      <span className="rounded-full bg-[#F7EEDB] px-2 py-0.5 text-[10px] font-semibold text-[#6E5B4E]">{entry.purity}</span>
+            <div className="space-y-3">
+              {result.groups.map((group) => (
+                <section key={group.key} className="overflow-hidden rounded-xl border border-[#E7D9BE] bg-white">
+                  <div className="border-b border-[#F0E6D2] bg-[#FFFDF8] px-3 py-3 sm:px-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-2">
+                        <Layers3 size={17} className="mt-0.5 shrink-0 text-[#B58A3A]" />
+                        <div className="min-w-0">
+                          <h3 className="truncate text-sm font-bold text-[#1F1612]">{group.category}</h3>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6E5B4E]">
+                            <span className="rounded-full bg-[#5C0E1B] px-2 py-0.5 font-semibold text-white">{group.purity}</span>
+                            <span>{group.centre || 'Centre not set'}</span>
+                            <span className="text-[#B7A58E]">·</span>
+                            <span>{group.count} HUID{group.count === 1 ? '' : 's'}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right text-[10px] text-[#9A8674]">
+                        <div className="font-mono font-semibold text-[#1F1612]">{formatWeightRange(group)}</div>
+                        <div className="mt-0.5">{formatDateRange(group)}</div>
+                      </div>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6E5B4E]">
-                      <strong className="font-mono text-[#1F1612]">{Number(entry.weight_grams).toFixed(3)}g</strong>
-                      <span>{entry.category}</span>
-                      {entry.centre && <span>{entry.centre}</span>}
-                      <span>{entry.issue_date}</span>
-                    </div>
-                    {alreadySelected && <p className="mt-2 text-[10px] font-semibold text-[#9B2C3D]">Already selected in this batch</p>}
-                  </button>
-                );
-              })}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 sm:p-3">
+                    {(group.entries || []).map((entry) => {
+                      const alreadySelected = excluded.has(String(entry.id));
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          disabled={alreadySelected}
+                          onClick={() => onSelect(entry)}
+                          className="rounded-lg border border-[#E7D9BE] bg-white p-3 text-left transition hover:border-[#B58A3A] hover:bg-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-mono text-base font-bold tracking-wider text-emerald-700">{entry.huid}</span>
+                            <span className="rounded-full bg-[#F7EEDB] px-2 py-0.5 text-[10px] font-semibold text-[#6E5B4E]">{entry.purity}</span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6E5B4E]">
+                            <strong className="font-mono text-[#1F1612]">{Number(entry.weight_grams).toFixed(3)}g</strong>
+                            <span>{entry.issue_date}</span>
+                          </div>
+                          {alreadySelected && <p className="mt-2 text-[10px] font-semibold text-[#9B2C3D]">Already selected in this batch</p>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </div>
@@ -245,7 +296,7 @@ export default function HuidManagerPicker({
           <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-[#5C0E1B] hover:bg-[#F7EEDB] disabled:opacity-35">
             <ChevronLeft size={16} /> Previous
           </button>
-          <span className="text-xs text-[#9A8674]">Page {page} of {result.total_pages}</span>
+          <span className="text-xs text-[#9A8674]">Group page {page} of {result.total_pages}</span>
           <button type="button" disabled={page >= result.total_pages || loading} onClick={() => setPage((value) => Math.min(result.total_pages, value + 1))} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-[#5C0E1B] hover:bg-[#F7EEDB] disabled:opacity-35">
             Next <ChevronRight size={16} />
           </button>
