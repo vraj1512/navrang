@@ -3,6 +3,7 @@ HUID Entry Management API Routes
 CRUD operations for BIS hallmark HUID tracking
 """
 import asyncio
+import json
 import re
 import uuid
 from typing import Optional
@@ -17,7 +18,11 @@ from app.dependencies import get_current_user, require_role
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
-from app.utils.huid_categories import merge_huid_categories, register_huid_categories
+from app.utils.huid_categories import (
+    merge_huid_categories,
+    normalize_huid_category,
+    register_huid_categories,
+)
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -27,30 +32,29 @@ limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
 
-@router.get("")
-@limiter.limit("120/minute")
-async def list_huid_entries(
-    request: Request,
-    page: int = 1,
-    page_size: int = 20,
+def _build_huid_query(
+    *,
     purity: Optional[str] = None,
     category: Optional[str] = None,
     centre: Optional[str] = None,
     search: Optional[str] = None,
-    weight_grams: Optional[float] = Query(None, ge=0),
-    weight_operator: Optional[str] = Query(None, pattern="^(lt|eq|gt)$"),
-    sort_by: str = Query("issue_date", pattern="^(issue_date|created_at|huid|purity|category|weight_grams)$"),
-    sort_order: int = Query(-1, ge=-1, le=1),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
-):
-    """List HUID entries with pagination and optional filters."""
+    weight_grams: Optional[float] = None,
+    weight_operator: Optional[str] = None,
+) -> dict:
+    """Build the shared HUID Manager query used by flat and grouped results."""
     query: dict = {"deleted_at": None}
 
     if purity:
         query["purity"] = purity
 
-    if category:
-        query["category"] = category
+    normalized_category = normalize_huid_category(category)
+    if normalized_category:
+        words = [re.escape(word) for word in normalized_category.split(" ")]
+        category_pattern = r"\s+".join(words)
+        query["category"] = {
+            "$regex": rf"^\s*{category_pattern}\s*$",
+            "$options": "i",
+        }
 
     if centre:
         query["centre"] = centre
@@ -70,6 +74,65 @@ async def list_huid_entries(
                 "$lt": weight_grams + 0.001,
             }
 
+    return query
+
+
+def _normalized_category_key_expression() -> dict:
+    """Mongo expression matching the category catalog's case/space semantics."""
+    words = {
+        "$filter": {
+            "input": {
+                "$split": [
+                    {"$trim": {"input": {"$ifNull": ["$category", ""]}}},
+                    " ",
+                ]
+            },
+            "as": "word",
+            "cond": {"$ne": ["$$word", ""]},
+        }
+    }
+    collapsed = {
+        "$reduce": {
+            "input": words,
+            "initialValue": "",
+            "in": {
+                "$concat": [
+                    "$$value",
+                    {"$cond": [{"$eq": ["$$value", ""]}, "", " "]},
+                    "$$this",
+                ]
+            },
+        }
+    }
+    return {"$toLower": collapsed}
+
+
+@router.get("")
+@limiter.limit("120/minute")
+async def list_huid_entries(
+    request: Request,
+    page: int = 1,
+    page_size: int = 20,
+    purity: Optional[str] = None,
+    category: Optional[str] = None,
+    centre: Optional[str] = None,
+    search: Optional[str] = None,
+    weight_grams: Optional[float] = Query(None, ge=0),
+    weight_operator: Optional[str] = Query(None, pattern="^(lt|eq|gt)$"),
+    sort_by: str = Query("issue_date", pattern="^(issue_date|created_at|huid|purity|category|weight_grams)$"),
+    sort_order: int = Query(-1, ge=-1, le=1),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+):
+    """List HUID entries with pagination and optional filters."""
+    query = _build_huid_query(
+        purity=purity,
+        category=category,
+        centre=centre,
+        search=search,
+        weight_grams=weight_grams,
+        weight_operator=weight_operator,
+    )
+
     result = await paginate_results(
         collection=database.db.huid_entries,
         query=query,
@@ -86,6 +149,131 @@ async def list_huid_entries(
         "page": result["page"],
         "page_size": result["page_size"],
         "total_pages": result["total_pages"],
+    }
+
+
+@router.get("/groups")
+@limiter.limit("120/minute")
+async def list_huid_entry_groups(
+    request: Request,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(8, ge=1, le=20),
+    purity: Optional[str] = None,
+    category: Optional[str] = None,
+    centre: Optional[str] = None,
+    search: Optional[str] = None,
+    weight_grams: Optional[float] = Query(None, ge=0),
+    weight_operator: Optional[str] = Query(None, pattern="^(lt|eq|gt)$"),
+    sort_by: str = Query("weight_grams", pattern="^(issue_date|weight_grams)$"),
+    sort_order: int = Query(1, ge=-1, le=1),
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+):
+    """Return whole filtered HUID groups without splitting a group across pages."""
+    query = _build_huid_query(
+        purity=purity,
+        category=category,
+        centre=centre,
+        search=search,
+        weight_grams=weight_grams,
+        weight_operator=weight_operator,
+    )
+    direction = 1 if sort_order == 1 else -1
+    member_sort = {sort_by: direction, "huid": 1}
+    if sort_by == "weight_grams" and direction == 1:
+        group_sort = {"min_weight": 1, "_id.category": 1, "_id.purity": 1, "_id.centre": 1}
+    elif sort_by == "weight_grams":
+        group_sort = {"max_weight": -1, "_id.category": 1, "_id.purity": 1, "_id.centre": 1}
+    else:
+        group_sort = {"newest_issue_date": direction, "_id.category": 1, "_id.purity": 1, "_id.centre": 1}
+
+    pipeline = [
+        {"$match": query},
+        {"$set": {"_group_category_key": _normalized_category_key_expression()}},
+        {"$sort": member_sort},
+        {
+            "$group": {
+                "_id": {
+                    "category": "$_group_category_key",
+                    "purity": {"$ifNull": ["$purity", ""]},
+                    "centre": {"$ifNull": ["$centre", ""]},
+                },
+                "category": {"$first": "$category"},
+                "count": {"$sum": 1},
+                "min_weight": {"$min": "$weight_grams"},
+                "max_weight": {"$max": "$weight_grams"},
+                "oldest_issue_date": {"$min": "$issue_date"},
+                "newest_issue_date": {"$max": "$issue_date"},
+                "entries": {
+                    "$push": {
+                        "id": "$id",
+                        "huid": "$huid",
+                        "weight_grams": "$weight_grams",
+                        "purity": "$purity",
+                        "category": "$category",
+                        "centre": "$centre",
+                        "issue_date": "$issue_date",
+                        "notes": "$notes",
+                        "created_at": "$created_at",
+                    }
+                },
+            }
+        },
+        {"$sort": group_sort},
+        {
+            "$facet": {
+                "metadata": [
+                    {
+                        "$group": {
+                            "_id": None,
+                            "total": {"$sum": "$count"},
+                            "total_groups": {"$sum": 1},
+                        }
+                    }
+                ],
+                "groups": [
+                    {"$skip": (page - 1) * page_size},
+                    {"$limit": page_size},
+                ],
+            }
+        },
+    ]
+
+    aggregated = await database.db.huid_entries.aggregate(pipeline).to_list(length=1)
+    payload = aggregated[0] if aggregated else {"metadata": [], "groups": []}
+    metadata = payload.get("metadata") or []
+    total = int(metadata[0].get("total", 0)) if metadata else 0
+    total_groups = int(metadata[0].get("total_groups", 0)) if metadata else 0
+    total_pages = (total_groups + page_size - 1) // page_size
+
+    groups = []
+    for raw_group in payload.get("groups") or []:
+        group_id = raw_group.get("_id") or {}
+        category_name = normalize_huid_category(raw_group.get("category")) or "Uncategorised"
+        purity_value = str(group_id.get("purity") or "")
+        centre_value = str(group_id.get("centre") or "") or None
+        groups.append({
+            "key": json.dumps(
+                [group_id.get("category") or "", purity_value, centre_value or ""],
+                separators=(",", ":"),
+            ),
+            "category": category_name,
+            "purity": purity_value,
+            "centre": centre_value,
+            "count": int(raw_group.get("count") or 0),
+            "min_weight": raw_group.get("min_weight"),
+            "max_weight": raw_group.get("max_weight"),
+            "oldest_issue_date": raw_group.get("oldest_issue_date"),
+            "newest_issue_date": raw_group.get("newest_issue_date"),
+            "entries": [sanitize_doc(entry) for entry in raw_group.get("entries") or []],
+        })
+
+    return {
+        "groups": groups,
+        "total": total,
+        "total_groups": total_groups,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
     }
 
 
