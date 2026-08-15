@@ -3,7 +3,7 @@ import asyncio
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 
 from app.utils.huid_categories import (
@@ -93,10 +93,74 @@ def test_huid_list_supports_manager_search_centre_weight_and_sort_filters(monkey
     assert paginate.await_args.kwargs["query"] == {
         "deleted_at": None,
         "purity": "916",
-        "category": "Ring",
+        "category": {
+            "$regex": r"^\s*Ring\s*$",
+            "$options": "i",
+        },
         "centre": "VAB",
         "huid": {"$regex": "AB\\.12", "$options": "i"},
         "weight_grams": {"$gt": 5.124, "$lt": 5.126},
     }
     assert paginate.await_args.kwargs["sort_by"] == "weight_grams"
     assert paginate.await_args.kwargs["sort_order"] == 1
+
+
+def test_huid_group_list_applies_filters_before_grouping_and_returns_complete_groups(monkeypatch):
+    class AggregateCursor:
+        async def to_list(self, _length):
+            return [{
+                "metadata": [{"total": 3, "total_groups": 1}],
+                "groups": [{
+                    "_id": {"category": "ring", "purity": "916", "centre": "VAB"},
+                    "category": " Ring ",
+                    "count": 3,
+                    "min_weight": 2.04,
+                    "max_weight": 8.0,
+                    "oldest_issue_date": "2025-05-29",
+                    "newest_issue_date": "2026-02-26",
+                    "entries": [
+                        {"id": "one", "huid": "AB12CD", "weight_grams": 2.04},
+                        {"id": "two", "huid": "EF34GH", "weight_grams": 5.0},
+                        {"id": "three", "huid": "IJ56KL", "weight_grams": 8.0},
+                    ],
+                }],
+            }]
+
+    aggregate = MagicMock(return_value=AggregateCursor())
+    monkeypatch.setattr(huid.limiter, "enabled", False)
+    monkeypatch.setattr(huid.database, "db", SimpleNamespace(
+        huid_entries=SimpleNamespace(aggregate=aggregate),
+    ))
+
+    result = asyncio.run(huid.list_huid_entry_groups(
+        request=SimpleNamespace(),
+        page=1,
+        page_size=8,
+        purity="916",
+        category="ring",
+        centre="VAB",
+        search="ab",
+        weight_grams=5,
+        weight_operator="gt",
+        sort_by="weight_grams",
+        sort_order=1,
+        current_user={"role": "admin"},
+    ))
+
+    assert result["total"] == 3
+    assert result["total_groups"] == 1
+    assert result["total_pages"] == 1
+    assert result["groups"][0]["category"] == "Ring"
+    assert len(result["groups"][0]["entries"]) == 3
+
+    pipeline = aggregate.await_args.args[0]
+    assert pipeline[0]["$match"] == {
+        "deleted_at": None,
+        "purity": "916",
+        "category": {"$regex": r"^\s*ring\s*$", "$options": "i"},
+        "centre": "VAB",
+        "huid": {"$regex": "AB", "$options": "i"},
+        "weight_grams": {"$gt": 5},
+    }
+    assert "$facet" in pipeline[-1]
+    assert pipeline[-1]["$facet"]["groups"] == [{"$skip": 0}, {"$limit": 8}]
