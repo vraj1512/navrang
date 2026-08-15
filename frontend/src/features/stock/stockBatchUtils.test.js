@@ -1,8 +1,8 @@
 import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
-  normalizePurityPreset, prepareImportedHuidSlots,
-  resizeHuids, syncHuidSlots, supplierWastageFor, validateStockRow,
+  huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
+  makeHuidSlot, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
 const completeRow = {
@@ -250,6 +250,51 @@ test('cleans HUID slots into backend shape', () => {
   expect(cleaned[1]).toEqual({ huid: '', weight_grams: 0, issue_date: null, centre: null, category: 'Fallback' });
 });
 
+test('imports HUID Manager details and keeps the record id out of huids payload', () => {
+  const slot = slotFromHuidManagerEntry({
+    id: 'manager-1',
+    huid: 'ab12cd',
+    weight_grams: 4.215,
+    issue_date: '2026-06-30',
+    centre: 'VAB',
+    category: ' Ring ',
+  });
+
+  expect(slot).toMatchObject({
+    huid: 'AB12CD',
+    weight_grams: 4.215,
+    issue_date: '2026-06-30',
+    centre: 'VAB',
+    category: 'Ring',
+    _huid_manager_entry_id: 'manager-1',
+    _huid_manager_purity: '',
+    _weight_auto: false,
+    _category_auto: false,
+  });
+  expect(huidManagerEntryIds([slot, slot, makeHuidSlot()])).toEqual(['manager-1', 'manager-1']);
+  expect(cleanHuidsForPayload([slot], 'Fallback')[0]).not.toHaveProperty('_huid_manager_entry_id');
+});
+
+test('flags a selected HUID Manager entry after stock purity changes', () => {
+  const mismatch = {
+    ...completeRow,
+    touch: '833',
+    purity: '20K',
+    huids: [slotFromHuidManagerEntry({
+      id: 'manager-916',
+      huid: 'AB12CD',
+      purity: '916',
+      weight_grams: 10,
+      issue_date: '2026-06-30',
+      centre: 'VAB',
+      category: 'Ring',
+    })],
+  };
+
+  expect(validateStockRow(mismatch, { imagesRequired: false }))
+    .toBe('A selected HUID Manager entry does not match this stock purity');
+});
+
 test('derives per-piece HUID weights from gross weight while preserving manual overrides', () => {
   expect(grossWeightPerPiece('5', 2)).toBe(2.5);
   const synced = syncHuidSlots([
@@ -295,7 +340,7 @@ test('includes piece count and cleaned HUIDs in the payload', () => {
     ...completeRow,
     piece_count: 2,
     huids: [
-      { huid: '7a9k2m', weight_grams: '4.2', issue_date: '2026-07-24', centre: 'VAB' },
+      { huid: '7a9k2m', weight_grams: '4.2', issue_date: '2026-07-24', centre: 'VAB', _huid_manager_entry_id: 'manager-7' },
       { huid: '', weight_grams: '', issue_date: '', centre: '' },
     ],
   };
@@ -304,5 +349,6 @@ test('includes piece count and cleaned HUIDs in the payload', () => {
   expect(payload.huids).toHaveLength(2);
   expect(payload.huids[0].huid).toBe('7A9K2M');
   expect(payload.huids[0].category).toBe('Ring');
+  expect(payload.huid_manager_entry_ids).toEqual(['manager-7']);
   expect(payload.piece_count_auto).toBeUndefined();
 });

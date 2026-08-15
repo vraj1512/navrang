@@ -584,6 +584,192 @@ def test_stock_create_registers_huid_categories_after_saving(monkeypatch):
     ]
 
 
+def test_stock_create_hard_deletes_selected_huid_manager_entry_after_insert(monkeypatch):
+    payload = stock_create(
+        touch="916",
+        huids=[{
+            "huid": "AB12CD",
+            "weight_grams": 5.125,
+            "issue_date": "2026-06-30",
+            "centre": "VAB",
+            "category": "Ring",
+        }],
+        huid_manager_entry_ids=["manager-1"],
+    )
+    manager_entry = {
+        "id": "manager-1",
+        "huid": "AB12CD",
+        "weight_grams": 5.125,
+        "purity": "916",
+        "category": "Ring",
+        "centre": "VAB",
+        "issue_date": "2026-06-30",
+        "deleted_at": None,
+    }
+    events = []
+
+    async def insert_stock(_document, session=None):
+        assert session is transaction_session
+        events.append("stock_insert")
+
+    async def delete_huids(query, session=None):
+        assert session is transaction_session
+        events.append("huid_hard_delete")
+        assert query == {"id": {"$in": ["manager-1"]}, "deleted_at": None}
+        return SimpleNamespace(deleted_count=1)
+
+    class TransactionSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def with_transaction(self, callback):
+            return await callback(self)
+
+    transaction_session = TransactionSession()
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=insert_stock,
+    )
+    huid_entries = SimpleNamespace(
+        find_one=AsyncMock(return_value=manager_entry),
+        delete_many=delete_huids,
+    )
+    huid_categories = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        huid_entries=huid_entries,
+        huid_categories=huid_categories,
+    ))
+    monkeypatch.setattr(stock.database, "client", SimpleNamespace(
+        start_session=AsyncMock(return_value=transaction_session),
+    ))
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", AsyncMock(return_value=14003))
+    audit = AsyncMock()
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    result = asyncio.run(stock.create_stock_item(
+        request_with_idempotency("stock-create-huid-manager-0001"),
+        payload,
+        current_user={"id": "user-1", "username": "tester", "role": "admin"},
+    ))
+
+    assert result.tag_number == 14003
+    assert events == ["stock_insert", "huid_hard_delete"]
+    assert audit.await_args.kwargs["details"]["huid_manager_claims"] == ["AB12CD"]
+
+
+def test_stock_create_keeps_huid_manager_entry_when_stock_insert_fails(monkeypatch):
+    payload = stock_create(
+        touch="916",
+        huids=[{
+            "huid": "AB12CD",
+            "weight_grams": 5.125,
+            "issue_date": "2026-06-30",
+            "centre": "VAB",
+            "category": "Ring",
+        }],
+        huid_manager_entry_ids=["manager-1"],
+    )
+    manager_entry = {
+        "id": "manager-1",
+        "huid": "AB12CD",
+        "weight_grams": 5.125,
+        "purity": "916",
+        "category": "Ring",
+        "centre": "VAB",
+        "issue_date": "2026-06-30",
+        "deleted_at": None,
+    }
+
+    class TransactionSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def with_transaction(self, callback):
+            return await callback(self)
+
+    transaction_session = TransactionSession()
+    delete_huids = AsyncMock()
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(side_effect=RuntimeError("stock insert failed")),
+    )
+    huid_entries = SimpleNamespace(
+        find_one=AsyncMock(return_value=manager_entry),
+        delete_many=delete_huids,
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        huid_entries=huid_entries,
+    ))
+    monkeypatch.setattr(stock.database, "client", SimpleNamespace(
+        start_session=AsyncMock(return_value=transaction_session),
+    ))
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", AsyncMock(return_value=14004))
+
+    with pytest.raises(RuntimeError, match="stock insert failed"):
+        asyncio.run(stock.create_stock_item(
+            request_with_idempotency("stock-create-huid-manager-0002"),
+            payload,
+            current_user={"id": "user-1", "username": "tester", "role": "admin"},
+        ))
+
+    delete_huids.assert_not_awaited()
+
+
+def test_stock_create_rejects_stale_huid_manager_selection_before_insert(monkeypatch):
+    payload = stock_create(
+        touch="916",
+        huids=[{"huid": "AB12CD", "weight_grams": 5.125, "category": "Ring"}],
+        huid_manager_entry_ids=["manager-missing"],
+    )
+
+    class TransactionSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def with_transaction(self, callback):
+            return await callback(self)
+
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+    )
+    huid_entries = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        delete_many=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        huid_entries=huid_entries,
+    ))
+    monkeypatch.setattr(stock.database, "client", SimpleNamespace(
+        start_session=AsyncMock(return_value=TransactionSession()),
+    ))
+    monkeypatch.setattr(stock, "get_next_tag_number_from_counter", AsyncMock(return_value=14005))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.create_stock_item(
+            request_with_idempotency("stock-create-huid-manager-0003"),
+            payload,
+            current_user={"id": "user-1", "username": "tester", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    assert "no longer available" in exc_info.value.detail
+    stock_items.insert_one.assert_not_awaited()
+    huid_entries.delete_many.assert_not_awaited()
+
+
 def test_staff_stock_create_requires_only_jewellery_photo(monkeypatch):
     monkeypatch.setattr(stock.database, "db", SimpleNamespace())
 

@@ -104,6 +104,26 @@ export function makeHuidSlot(defaults = {}) {
   };
 }
 
+export function slotFromHuidManagerEntry(entry) {
+  return makeHuidSlot({
+    huid: normalizeHuidCode(entry?.huid),
+    weight_grams: Number(entry?.weight_grams) || '',
+    issue_date: entry?.issue_date || '',
+    centre: entry?.centre || '',
+    category: String(entry?.category || '').trim().slice(0, 100),
+    _weight_auto: false,
+    _category_auto: false,
+    _huid_manager_entry_id: String(entry?.id || '').trim(),
+    _huid_manager_purity: String(entry?.purity || '').trim(),
+  });
+}
+
+export function huidManagerEntryIds(huids) {
+  return (huids || [])
+    .map((slot) => String(slot?._huid_manager_entry_id || '').trim())
+    .filter(Boolean);
+}
+
 export function resizeHuids(huids, count) {
   const target = Math.max(1, Math.min(MAX_PIECE_COUNT, Number(count) || 1));
   const current = Array.isArray(huids) ? huids : [];
@@ -316,6 +336,14 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
     issues.push({ field: 'image_urls', label: 'jewellery photo', message: 'Add a jewellery photo' });
   }
   const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
+  const managerPurityMismatch = (row.huids || []).some((slot) => (
+    slot?._huid_manager_entry_id
+    && slot?._huid_manager_purity
+    && String(slot._huid_manager_purity) !== String(row.touch || '')
+  ));
+  if (managerPurityMismatch) {
+    issues.push({ field: 'huids', label: 'matching HUID purity', message: 'A selected HUID Manager entry does not match this stock purity' });
+  }
   if (codes.some((code) => code.length !== 6)) {
     issues.push({ field: 'huids', label: 'valid HUIDs', message: 'Each HUID must be exactly 6 letters or digits' });
   }
@@ -351,6 +379,7 @@ export function buildStockPayload(row, batch, supplier) {
     addons,
     piece_count: Math.max(1, Number(row.piece_count) || 1),
     huids: cleanHuidsForPayload(row.huids, row.category),
+    huid_manager_entry_ids: huidManagerEntryIds(row.huids),
     batch_id: batch.batch_id,
     supplier_id: supplier?.id || null,
     supplier_name: supplier?.name || null,

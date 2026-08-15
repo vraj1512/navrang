@@ -889,6 +889,8 @@ async def create_database_indexes():
         )
         await safe_create_index(db.huid_entries, "purity", name="idx_huid_entries_purity")
         await safe_create_index(db.huid_entries, "category", name="idx_huid_entries_category")
+        await safe_create_index(db.huid_entries, "centre", name="idx_huid_entries_centre")
+        await safe_create_index(db.huid_entries, "weight_grams", name="idx_huid_entries_weight")
         await safe_create_index(db.huid_entries, "issue_date", name="idx_huid_entries_issue_date")
         await safe_create_index(db.huid_entries, "created_at", name="idx_huid_entries_created_at")
         await safe_create_index(db.huid_entries, "deleted_at", name="idx_huid_entries_deleted_at")
