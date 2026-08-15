@@ -1082,13 +1082,18 @@ async def list_invoices(
         weight = _invoice_search_weight(raw)
         weight_clauses = []
         if weight is not None:
-            tolerance = 0.001
-            weight_clauses.append({
-                "items": {"$elemMatch": {"gross_weight": {
-                    "$gte": round(max(0.0, weight - tolerance), 6),
-                    "$lte": round(weight + tolerance, 6),
-                }}}
-            })
+            # Invoice weights are displayed to three decimals, but users often
+            # search a rounded value such as 2.3 for a stored 2.306/2.310.
+            # Search both values shown on invoice items and allow 10 mg drift.
+            tolerance = 0.01
+            weight_range = {
+                "$gte": round(max(0.0, weight - tolerance), 6),
+                "$lte": round(weight + tolerance, 6),
+            }
+            weight_clauses.extend([
+                {"items": {"$elemMatch": {"gross_weight": weight_range}}},
+                {"items": {"$elemMatch": {"net_weight": weight_range}}},
+            ])
         search_clause = {"$or": [
             {"invoice_number": {"$regex": safe_q, "$options": "i"}},
             {"customer_name": {"$regex": safe_q, "$options": "i"}},

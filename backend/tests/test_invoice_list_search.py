@@ -83,7 +83,16 @@ def test_invoice_search_adds_gross_weight_without_removing_existing_fields(monke
     assert {"customer_whatsapp": {"$regex": "5\\.125g", "$options": "i"}} in options
     assert {"items": {"$elemMatch": {"huid": {"$regex": "5\\.125g", "$options": "i"}}}} in options
     assert {"items": {"$elemMatch": {"description": {"$regex": "5\\.125g", "$options": "i"}}}} in options
-    assert {"items": {"$elemMatch": {"gross_weight": {"$gte": 5.124, "$lte": 5.126}}}} in options
+    assert {"items": {"$elemMatch": {"gross_weight": {"$gte": 5.115, "$lte": 5.135}}}} in options
+    assert {"items": {"$elemMatch": {"net_weight": {"$gte": 5.115, "$lte": 5.135}}}} in options
+
+
+def test_invoice_search_matches_rounded_nearby_net_weight(monkeypatch):
+    query = _list_invoices(monkeypatch, search="2.3g", firm_id="NJ")
+    options = _search_options(query)
+
+    assert {"items": {"$elemMatch": {"gross_weight": {"$gte": 2.29, "$lte": 2.31}}}} in options
+    assert {"items": {"$elemMatch": {"net_weight": {"$gte": 2.29, "$lte": 2.31}}}} in options
 
 
 @pytest.mark.parametrize(
