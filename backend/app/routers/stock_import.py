@@ -269,6 +269,10 @@ async def import_queue(
             {"munim_barcode": {"$regex": safe, "$options": "i"}},
             {"item_name": {"$regex": safe, "$options": "i"}},
             {"category": {"$regex": safe, "$options": "i"}},
+            # Old imports use both the legacy comma-separated HUID field and
+            # the newer per-piece HUID records.
+            {"huid": {"$regex": safe, "$options": "i"}},
+            {"huids.huid": {"$regex": safe, "$options": "i"}},
         ]
 
     cursor = database.db.munim_import_staging.find(query).sort("munim_ref", 1).limit(limit)

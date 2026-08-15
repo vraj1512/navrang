@@ -139,6 +139,44 @@ def test_import_prefill_replaces_legacy_net_huid_weight_with_gross_weight():
     }]
 
 
+def test_import_queue_search_includes_legacy_and_per_piece_huids(monkeypatch):
+    class EmptyCursor:
+        def sort(self, *_args):
+            return self
+
+        def limit(self, *_args):
+            return self
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            raise StopAsyncIteration
+
+    class StagingCollection:
+        def __init__(self):
+            self.query = None
+
+        def find(self, query):
+            self.query = query
+            return EmptyCursor()
+
+    staging = StagingCollection()
+    monkeypatch.setattr(stock_import.database, "db", SimpleNamespace(munim_import_staging=staging))
+
+    result = asyncio.run(stock_import.import_queue(
+        status="pending",
+        search="FXKUCC",
+        category="",
+        limit=50,
+        current_user={},
+    ))
+
+    assert result == {"items": [], "count": 0}
+    assert {"huid": {"$regex": "FXKUCC", "$options": "i"}} in staging.query["$or"]
+    assert {"huids.huid": {"$regex": "FXKUCC", "$options": "i"}} in staging.query["$or"]
+
+
 def test_munim_import_rejects_purity_not_supported_by_pos(monkeypatch):
     staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
