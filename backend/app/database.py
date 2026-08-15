@@ -480,6 +480,12 @@ async def create_database_indexes():
         await safe_create_index(db.invoices, [("firm_id", 1), ("created_at", -1)], name="idx_invoices_firm_created")
         # HUID search — allows regex on items[].huid without full collection scan
         await safe_create_index(db.invoices, "items.huid", name="idx_invoices_items_huid", sparse=True)
+        await safe_create_index(
+            db.invoices,
+            "items.gross_weight",
+            name="idx_invoices_items_gross_weight",
+            sparse=True,
+        )
         # Immutable before/after snapshots for finalized invoice corrections and splits.
         await safe_create_index(db.invoice_revisions, "id", unique=True, name="idx_invoice_revisions_id")
         await safe_create_index(
