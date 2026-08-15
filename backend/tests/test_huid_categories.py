@@ -107,7 +107,7 @@ def test_huid_list_supports_manager_search_centre_weight_and_sort_filters(monkey
 
 def test_huid_group_list_applies_filters_before_grouping_and_returns_complete_groups(monkeypatch):
     class AggregateCursor:
-        async def to_list(self, _length):
+        async def to_list(self, _length=None, **_kwargs):
             return [{
                 "metadata": [{"total": 3, "total_groups": 1}],
                 "groups": [{
@@ -153,7 +153,7 @@ def test_huid_group_list_applies_filters_before_grouping_and_returns_complete_gr
     assert result["groups"][0]["category"] == "Ring"
     assert len(result["groups"][0]["entries"]) == 3
 
-    pipeline = aggregate.await_args.args[0]
+    pipeline = aggregate.call_args.args[0]
     assert pipeline[0]["$match"] == {
         "deleted_at": None,
         "purity": "916",
