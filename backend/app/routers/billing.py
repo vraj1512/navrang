@@ -75,6 +75,22 @@ class LocationCreate(BaseModel):
 router = APIRouter(tags=["Billing & POS"])
 
 
+def _invoice_search_weight(raw: str) -> Optional[float]:
+    """Parse a search term that consists only of a gram weight."""
+    match = re.fullmatch(
+        r"\s*(?P<weight>(?:\d+(?:\.\d*)?|\.\d+))\s*(?:g|gm|gms|gram|grams)?\s*",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return None
+    try:
+        weight = float(match.group("weight"))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return weight if math.isfinite(weight) else None
+
+
 def _cashfree_payment_number(value) -> Optional[float]:
     try:
         number = float(value or 0)
@@ -1063,12 +1079,23 @@ async def list_invoices(
             {"items": {"$elemMatch": {"huid": {"$regex": re.escape(p), "$options": "i"}}}}
             for p in huid_parts
         ]
+        weight = _invoice_search_weight(raw)
+        weight_clauses = []
+        if weight is not None:
+            tolerance = 0.001
+            weight_clauses.append({
+                "items": {"$elemMatch": {"gross_weight": {
+                    "$gte": round(max(0.0, weight - tolerance), 6),
+                    "$lte": round(weight + tolerance, 6),
+                }}}
+            })
         search_clause = {"$or": [
             {"invoice_number": {"$regex": safe_q, "$options": "i"}},
             {"customer_name": {"$regex": safe_q, "$options": "i"}},
             {"customer_whatsapp": {"$regex": safe_q, "$options": "i"}},
             *huid_clauses,
             {"items": {"$elemMatch": {"description": {"$regex": safe_q, "$options": "i"}}}},
+            *weight_clauses,
         ]}
         query["$and"] = [soft_delete_clause, search_clause, firm_clause]
     else:
