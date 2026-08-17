@@ -82,6 +82,21 @@ const sanitizeErrorMessage = (error) => {
   return error.message || 'An error occurred';
 };
 
+export const getApiErrorMessage = (error, fallback = 'An error occurred') => {
+  const sanitized = error?.sanitizedMessage;
+  if (typeof sanitized === 'string' && sanitized.trim()) return sanitized.trim();
+
+  const detail = error?.response?.data?.detail ?? error?.detail;
+  if (typeof detail === 'string' && detail.trim()) return detail.trim();
+
+  // Validation arrays and structured error objects are not valid React children.
+  // apiCall normally attaches sanitizedMessage; fallback keeps non-api callers safe.
+  if (Array.isArray(detail) || (detail && typeof detail === 'object')) return fallback;
+
+  if (typeof error?.message === 'string' && error.message.trim()) return error.message.trim();
+  return fallback;
+};
+
 const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,
   timeout: 30000,

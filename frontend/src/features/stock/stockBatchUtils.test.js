@@ -81,6 +81,22 @@ test('calculates net weight exactly once from physical weights', () => {
   expect(computeNetWeight(completeRow)).toBe(9.65);
 });
 
+test('blocks a stock row when deductions reduce net weight to zero', () => {
+  const zeroNetRow = {
+    ...completeRow,
+    gross_weight_grams: '5',
+    less_weight_grams: '4.5',
+    packaging_weight_grams: '0.5',
+    melting_ghat_grams: '0',
+  };
+
+  expect(getStockRowIssues(zeroNetRow)).toContainEqual({
+    field: 'net_weight_grams',
+    label: 'positive net weight',
+    message: 'Net weight must be more than 0 after deductions',
+  });
+});
+
 test('requires the jewellery photo for staff but keeps the supplier tag photo optional', () => {
   const withoutPhotos = { ...completeRow, image_urls: [], supplier_tag_image_url: '' };
   expect(validateStockRow(withoutPhotos, { imagesRequired: true })).toBe('Add a jewellery photo');

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import { get, getApiBase, getApiFirmId, getApiFirmToken, post } from '../utils/api';
+import { get, getApiBase, getApiErrorMessage, getApiFirmId, getApiFirmToken, post } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { getBatchList } from '../features/stock/stockBatchUtils';
 import { dispatchTotals, indiaDate, normalizeReturnHuid } from '../features/stock/hallmarkDispatchUtils';
@@ -24,7 +24,7 @@ function fmtWeight(value) {
 }
 
 function getError(error, fallback) {
-  return error?.response?.data?.detail || error?.sanitizedMessage || fallback;
+  return getApiErrorMessage(error, fallback);
 }
 
 function StatusPill({ status }) {

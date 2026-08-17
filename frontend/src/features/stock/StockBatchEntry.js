@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
 import { useAuth } from '../../contexts/AuthContext';
 import useAutoDraft from '../../hooks/useAutoDraft';
-import { get, post, put } from '../../utils/api';
+import { get, getApiErrorMessage, post, put } from '../../utils/api';
 import StockImageField from './StockImageField';
 import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
@@ -611,7 +611,8 @@ export default function StockBatchEntry() {
         saveCatalogEntry('category', row.category);
       } catch (err) {
         failed++;
-        setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'failed', create_error: err?.response?.data?.detail || 'Save failed' } : r));
+        const message = getApiErrorMessage(err, 'Save failed');
+        setRows((prev) => prev.map((r, idx) => idx === i ? { ...r, create_status: 'failed', create_error: message } : r));
       } finally {
         completed++;
         setSaveProgress({ completed, total: pendingCount });
@@ -633,7 +634,7 @@ export default function StockBatchEntry() {
         } catch (error) {
           printQueueFailures = selectedTags.map((tagNumber) => ({
             tag_number: tagNumber,
-            detail: error?.response?.data?.detail || 'Could not queue print job',
+            detail: getApiErrorMessage(error, 'Could not queue print job'),
           }));
         }
       }
@@ -647,7 +648,7 @@ export default function StockBatchEntry() {
           discrepancy_reason: String(batchFields.discrepancy_reason || '').trim() || null,
         });
       } catch (error) {
-        toast.error(error?.response?.data?.detail || 'Stock saved, but batch reconciliation could not be recorded');
+        toast.error(getApiErrorMessage(error, 'Stock saved, but batch reconciliation could not be recorded'));
       }
     }
     setSaving(false);

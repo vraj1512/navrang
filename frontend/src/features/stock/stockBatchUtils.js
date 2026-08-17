@@ -331,6 +331,12 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
   }
   if (!(Number(row.gross_weight_grams) > 0)) {
     issues.push({ field: 'gross_weight_grams', label: 'gross weight', message: 'Gross weight must be more than 0' });
+  } else if (!(computeNetWeight(row) > 0)) {
+    issues.push({
+      field: 'net_weight_grams',
+      label: 'positive net weight',
+      message: 'Net weight must be more than 0 after deductions',
+    });
   }
   if (imagesRequired && !row.image_urls?.length) {
     issues.push({ field: 'image_urls', label: 'jewellery photo', message: 'Add a jewellery photo' });
