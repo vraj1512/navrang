@@ -3,6 +3,7 @@ import {
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
+  removeBatchDraftRow,
 } from './stockBatchUtils';
 
 const completeRow = {
@@ -111,6 +112,29 @@ test('keeps legacy FastAPI validation objects out of restored batch JSX', () => 
   expect(restored.create_status).toBe('failed');
   expect(typeof restored.create_error).toBe('string');
   expect(restored.create_error).toBe('Previous save failed. Review this item and try again.');
+});
+
+test('removes a draft row and keeps the correct neighboring row active', () => {
+  const rows = [
+    { ...completeRow, client_id: 'first', item_name: 'Ring' },
+    { ...completeRow, client_id: 'second', item_name: 'Tops' },
+    { ...completeRow, client_id: 'third', item_name: 'Pendant' },
+  ];
+
+  expect(removeBatchDraftRow(rows, 2, 1)).toMatchObject({
+    removed: { client_id: 'second' },
+    activeIndex: 1,
+    rows: [{ client_id: 'first' }, { client_id: 'third' }],
+  });
+  expect(removeBatchDraftRow(rows, 0, 2)).toMatchObject({
+    removed: { client_id: 'third' },
+    activeIndex: 0,
+  });
+});
+
+test('does not remove a stock row that was already created', () => {
+  const rows = [{ ...completeRow, create_status: 'created', created_tag_number: 14001 }];
+  expect(removeBatchDraftRow(rows, 0, 0)).toEqual({ rows, activeIndex: 0, removed: null });
 });
 
 test('requires the jewellery photo for staff but keeps the supplier tag photo optional', () => {
