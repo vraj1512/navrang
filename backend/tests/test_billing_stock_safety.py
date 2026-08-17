@@ -31,6 +31,13 @@ def test_invoice_rejects_duplicate_stock_tag_before_claiming():
     assert "more than once" in exc_info.value.detail
 
 
+def test_invoice_allows_multiple_explicit_manual_items_without_barcodes():
+    assert billing._invoice_stock_barcodes([
+        {"description": "Pendant", "is_unstock": True},
+        {"description": "Tops", "is_unstock": True},
+    ]) == []
+
+
 @pytest.mark.parametrize(
     "item, detail",
     [
