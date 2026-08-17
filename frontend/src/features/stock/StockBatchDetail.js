@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, CheckCircle2, CircleAlert, Loader2, PackageCheck, Pencil,
-  Printer, RefreshCw, ScanLine, Tag, Tags,
+  Printer, RefreshCw, ScanLine, Send, Tag, Tags,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
@@ -152,7 +152,10 @@ export default function StockBatchDetail() {
                 <p className="text-xs text-[#7A685C]">{batch?.supplier_name || items[0]?.supplier_name || 'Supplier'} · {items.length} items</p>
               </div>
             </div>
-            <button type="button" onClick={() => load()} className="rounded-xl border border-[#E7D9BE] p-2.5 text-[#5C4A3F] hover:bg-[#F5EEDC]" aria-label="Refresh batch"><RefreshCw size={17} /></button>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => navigate(`/stock/hallmark-dispatches?batch=${encodeURIComponent(batchId)}`)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#5C0E1B] px-3 text-xs font-semibold text-white hover:bg-[#76172A]"><Send size={16} /> Hallmark dispatch</button>
+              <button type="button" onClick={() => load()} className="rounded-lg border border-[#E7D9BE] p-2.5 text-[#5C4A3F] hover:bg-[#F5EEDC]" aria-label="Refresh batch"><RefreshCw size={17} /></button>
+            </div>
           </div>
         </header>
 

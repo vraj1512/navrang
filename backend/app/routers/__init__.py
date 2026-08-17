@@ -50,6 +50,7 @@ from .sessions import router as sessions_router
 # 📦 KARAT ERP - STOCK MODULE
 from .stock import router as stock_router
 from .stock_gallery import router as stock_gallery_router
+from .hallmark_dispatch import router as hallmark_dispatch_router
 
 # 💰 CASH FLOW MODULE
 from .cash_flow import router as cash_flow_router
@@ -130,6 +131,7 @@ __all__ = [
     # KARAT ERP - STOCK
     "stock_router",
     "stock_gallery_router",
+    "hallmark_dispatch_router",
     # CASH FLOW
     "cash_flow_router",
     # BILLING

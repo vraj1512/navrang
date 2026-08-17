@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Boxes, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Trash2, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { toast } from 'sonner';
@@ -290,6 +290,17 @@ export default function StockList() {
             <button onClick={load} className="p-2 rounded-lg hover:bg-gray-100" title="Refresh">
               <RefreshCw size={16} />
             </button>
+            {canEditStock && (
+              <button
+                type="button"
+                onClick={() => navigate('/stock/hallmark-dispatches')}
+                className="grid h-9 w-9 place-items-center rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                title="Hallmark dispatch"
+                aria-label="Open hallmark dispatch"
+              >
+                <Send size={16} />
+              </button>
+            )}
             <button
               onClick={() => navigate('/stock/new')}
               className="flex items-center gap-1 bg-amber-600 text-white text-sm px-3 py-2 rounded-lg hover:bg-amber-700"

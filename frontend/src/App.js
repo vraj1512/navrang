@@ -97,6 +97,7 @@ const StockImportCatalog = lazy(() => import("./pages/StockImportCatalog"));
 const StockPhotoCapture = lazy(() => import("./pages/StockPhotoCapture"));
 const StockBatchDetail = lazy(() => import("./features/stock/StockBatchDetail"));
 const HUIDManager = lazy(() => import("./pages/HUIDManager"));
+const HallmarkDispatch = lazy(() => import("./pages/HallmarkDispatch"));
 
 // 🔧 Admin Tools - NEW MODULES
 const CustomersPage = lazy(() => import("./pages/CustomersPage"));
@@ -642,6 +643,22 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['inventory_write']}>
                             <StockPhotoCapture />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/hallmark-dispatches"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['inventory_write']}>
+                            <HallmarkDispatch />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/hallmark-dispatches/:dispatchId"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['inventory_write']}>
+                            <HallmarkDispatch />
                           </ProtectedRoute>
                         }
                       />

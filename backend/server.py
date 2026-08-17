@@ -68,6 +68,7 @@ from app.routers import (
     # 📦 KARAT ERP - STOCK MODULE
     stock_router,
     stock_gallery_router,
+    hallmark_dispatch_router,
     # 💰 CASH FLOW MODULE
     cash_flow_router,
     # 🛒 BILLING & POS
@@ -367,6 +368,7 @@ app.include_router(sessions_router, prefix="/api")
 # 📦 KARAT ERP - STOCK MODULE
 app.include_router(stock_router, prefix="/api")
 app.include_router(stock_gallery_router, prefix="/api")
+app.include_router(hallmark_dispatch_router, prefix="/api")
 app.include_router(stock_tally_router, prefix="/api")
 app.include_router(stock_import_router, prefix="/api")
 
