@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, X } from 'lucide-react';
-import { get, post, patch } from '../utils/api';
+import { get, getApiErrorMessage, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import StockBatchEntry from '../features/stock/StockBatchEntry';
@@ -292,7 +292,7 @@ function SingleStockEntry({ tagNumber }) {
           applyPrefill(data.prefill || data);
         })
         .catch((error) => {
-          toast.error(error?.response?.data?.detail || 'Could not load old-stock product');
+          toast.error(getApiErrorMessage(error, 'Could not load old-stock product'));
           navigate('/stock/import', { replace: true });
         })
         .finally(() => { if (active) setLoading(false); });
@@ -491,7 +491,7 @@ function SingleStockEntry({ tagNumber }) {
         navigate(isMunimImport ? '/stock/import' : `/stock/${created.tag_number}/edit`);
       }
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Save failed');
+      toast.error(getApiErrorMessage(e, 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -513,7 +513,7 @@ function SingleStockEntry({ tagNumber }) {
       setF((current) => ({ ...current, tag_workflow_required: true, tag_workflow_state: 'print_queued' }));
       toast.success('RFID tag queued for printer. Scan after printing to verify.');
     } catch (e) {
-      const detail = e?.response?.data?.detail || '';
+      const detail = getApiErrorMessage(e, '');
       const needsReasonedReprint = e?.response?.status === 409
         && (detail.includes('printer delivery is uncertain') || detail.includes('label was already printed'));
       if (needsReasonedReprint) {
@@ -528,7 +528,7 @@ function SingleStockEntry({ tagNumber }) {
             setF((current) => ({ ...current, tag_workflow_required: true, tag_workflow_state: 'print_queued' }));
             toast.success('RFID reprint queued. Scan after printing to verify.');
           } catch (retryError) {
-            toast.error(retryError?.response?.data?.detail || 'Could not queue RFID reprint');
+            toast.error(getApiErrorMessage(retryError, 'Could not queue RFID reprint'));
           }
         }
       } else {
@@ -584,7 +584,7 @@ function SingleStockEntry({ tagNumber }) {
       setScannedTid('');
       toast.success(`RFID verified and saved for tag ${tagNumber}`);
     } catch (e) {
-      setVerifyError(e?.response?.data?.detail || 'RFID verification failed. Nothing was saved.');
+      setVerifyError(getApiErrorMessage(e, 'RFID verification failed. Nothing was saved.'));
     } finally {
       setVerifying(false);
     }
