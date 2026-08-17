@@ -101,6 +101,26 @@ def test_live_supplier_return_item_is_unique(monkeypatch):
     }]
 
 
+def test_hallmark_dispatch_and_returned_huid_indexes_are_unique(monkeypatch):
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(database, "db", fake_db)
+
+    asyncio.run(database.create_database_indexes())
+
+    calls = {
+        kwargs.get("name"): (collection, fields, kwargs)
+        for collection, fields, kwargs in fake_db.calls
+        if kwargs.get("name", "").startswith("idx_hallmark_")
+    }
+    assert calls["idx_hallmark_dispatches_id"][2]["unique"] is True
+    assert calls["idx_hallmark_dispatches_number"][2]["unique"] is True
+    assert calls["idx_hallmark_huid_claims_huid"] == (
+        "hallmark_huid_claims",
+        "huid",
+        {"unique": True, "name": "idx_hallmark_huid_claims_huid"},
+    )
+
+
 def test_order_payment_idempotency_only_indexes_string_keys(monkeypatch):
     fake_db = FakeDatabase()
     monkeypatch.setattr(database, "db", fake_db)

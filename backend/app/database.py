@@ -716,6 +716,43 @@ async def create_database_indexes():
         ):
             critical_index_failures.append("idx_stock_items_tally_eligibility")
 
+        # Hallmark-centre dispatch records and HUID claims. Dispatch id/number
+        # uniqueness protects retries; the claim registry prevents two return
+        # transactions from assigning the same newly issued HUID.
+        await safe_create_index(
+            db.hallmark_dispatches,
+            "id",
+            unique=True,
+            name="idx_hallmark_dispatches_id",
+        )
+        await safe_create_index(
+            db.hallmark_dispatches,
+            "dispatch_number",
+            unique=True,
+            name="idx_hallmark_dispatches_number",
+        )
+        await safe_create_index(
+            db.hallmark_dispatches,
+            [("status", 1), ("created_at", -1)],
+            name="idx_hallmark_dispatches_status_created",
+        )
+        await safe_create_index(
+            db.hallmark_dispatches,
+            [("batch_ids", 1), ("created_at", -1)],
+            name="idx_hallmark_dispatches_batch_created",
+        )
+        await safe_create_index(
+            db.hallmark_huid_claims,
+            "huid",
+            unique=True,
+            name="idx_hallmark_huid_claims_huid",
+        )
+        await safe_create_index(
+            db.hallmark_huid_claims,
+            [("dispatch_id", 1), ("tag_number", 1)],
+            name="idx_hallmark_huid_claims_dispatch_tag",
+        )
+
         # Expiring customer-facing stock galleries. Only the SHA-256 token hash
         # is stored; MongoDB automatically removes expired share documents.
         await safe_create_index(
