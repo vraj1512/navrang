@@ -99,7 +99,17 @@ const ADV_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
 const CASHFREE_UI_ENABLED = process.env.REACT_APP_CASHFREE_ENABLED === 'true';
 
 // ─── Helpers (verbatim from POS.js) ───────────────────────────────────────────
-function calcItem(item, taxMode = 'cgst_sgst') {
+export function normalizeInvoiceItemTracking(item = {}) {
+  const barcode = String(item.barcode ?? '').trim();
+  return {
+    ...item,
+    item_id: barcode ? String(item.item_id ?? barcode).trim() : null,
+    barcode: barcode || null,
+    is_unstock: !barcode,
+  };
+}
+
+export function calcItem(item, taxMode = 'cgst_sgst') {
   const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
   const metalValue = nw * rate;
   let ghatAmt = 0;
@@ -323,6 +333,19 @@ const STYLES = `
 .posx .checkrow.on .checkbox{ background:var(--wine); border-color:var(--wine); color:#F3E6CC; }
 .posx .checkbox svg{ width:13px; height:13px; }
 .posx .checkrow .cl{ font-size:12.5px; font-weight:600; color:var(--ink-soft); } .posx .checkrow .cs{ font-size:11px; color:var(--ink-mute); }
+.posx .itemsource{ display:flex; align-items:center; gap:8px; padding:10px 2px; margin-top:4px; border-top:1px solid var(--rule-soft); font-size:11.5px; font-weight:700; }
+.posx .itemsource svg{ width:15px; height:15px; }
+.posx .itemsource.manual{ color:var(--gold-deep); } .posx .itemsource.tracked{ color:var(--green); }
+.posx .pricebreakdown{ margin:4px 0 12px; padding:12px 2px 4px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); }
+.posx .pricehead{ display:flex; justify-content:space-between; gap:12px; margin-bottom:8px; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--gold-deep); }
+.posx .pricerow{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:5px 0; color:var(--ink-soft); font-size:12px; }
+.posx .pricerow span{ min-width:0; } .posx .pricerow span b{ color:var(--ink); font-weight:700; }
+.posx .pricerow small{ display:block; margin-top:2px; color:var(--ink-mute); font-family:'JetBrains Mono',monospace; font-size:10px; }
+.posx .pricerow strong{ flex:none; color:var(--ink); font-family:'JetBrains Mono',monospace; font-size:12.5px; }
+.posx .pricerow.subtotal{ margin-top:4px; padding-top:9px; border-top:1px dashed var(--rule); font-weight:700; }
+.posx .pricerow.tax{ color:var(--gold-deep); }
+.posx .pricetotal{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:6px; padding:11px 0 7px; border-top:1px solid var(--rule); color:var(--wine); font-size:13px; font-weight:800; }
+.posx .pricetotal strong{ font-family:'JetBrains Mono',monospace; color:var(--gold-deep); font-size:20px; }
 .posx .moremenu{ position:relative; }
 .posx .morepop{ position:absolute; top:calc(100% + 6px); left:0; background:var(--card); border:1px solid var(--rule); border-radius:13px; box-shadow:var(--sh-lg); padding:6px; z-index:12; display:grid; grid-template-columns:1fr 1fr; gap:2px; width:230px; }
 .posx .morepop button{ border:0; background:transparent; text-align:left; font-size:12.5px; font-weight:500; color:var(--ink-soft); padding:9px 11px; border-radius:9px; cursor:pointer; font-family:inherit; }
@@ -634,7 +657,7 @@ export default function POSNew() {
             && (!Number(i.making_charge_rate) && Number(i.making_charge_amount) > 0)
             ? i.making_charge_amount
             : i.making_charge_rate;
-          return calcItem({
+          return calcItem(normalizeInvoiceItemTracking({
             ...EMPTY_ITEM, ...i,
             addons: loadedAddons,
             item_images: itemImages,
@@ -648,7 +671,7 @@ export default function POSNew() {
               ? String(i.ghat_value)
               : ((Number(i.ghat_amount) || 0) > 0 ? String(i.ghat_amount) : ''),
             other_charges: String(i.other_charges || ''),
-          }, loadedTaxMode);
+          }), loadedTaxMode);
         }));
       }
       const loadedDiscount = inferCorrectionDiscount(inv);
@@ -708,7 +731,7 @@ export default function POSNew() {
     { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, editing, showForm },
     (saved) => {
       if (saved.customer) setCustomer(saved.customer);
-      if (saved.items?.length) setItems(saved.items);
+      if (saved.items?.length) setItems(saved.items.map(normalizeInvoiceItemTracking));
       if (saved.payments?.length) setPayments(saved.payments);
       if (saved.discountMode) setDiscountMode(saved.discountMode);
       if (saved.discountAmt !== undefined) setDiscountAmt(saved.discountAmt);
@@ -719,7 +742,7 @@ export default function POSNew() {
       if (saved.notes !== undefined) setNotes(saved.notes);
       if (saved.step && saved.step !== 'done') setStep(saved.step);
       if (saved.selectedCustomerId) setSelectedCustomerId(saved.selectedCustomerId);
-      if (saved.editing) setEditing(saved.editing);
+      if (saved.editing) setEditing(normalizeInvoiceItemTracking(saved.editing));
       if (saved.showForm) setShowForm(true);
     },
     {
@@ -901,7 +924,11 @@ export default function POSNew() {
   const [scanning, setScanning] = useState(false);
   const addTrackedStock = (stockItem, label) => {
     const stockFields = stockToPosFields(stockItem, String(stockItem.tag_number), goldRates);
-    const candidate = calcItem({ ...EMPTY_ITEM, ...stockFields, hsn: stockItem.hsn || computeHSN(stockFields.purity, stockFields.addons) }, taxMode);
+    const candidate = calcItem(normalizeInvoiceItemTracking({
+      ...EMPTY_ITEM,
+      ...stockFields,
+      hsn: stockItem.hsn || computeHSN(stockFields.purity, stockFields.addons),
+    }), taxMode);
     const issue = getTrackedStockIssue(candidate, items);
     if (issue) {
       setScanMsg({ ok: false, text: issue });
@@ -993,7 +1020,7 @@ export default function POSNew() {
 
   // Items (verbatim)
   const saveItem = () => {
-    const c = calcItem(editing, taxMode);
+    const c = calcItem(normalizeInvoiceItemTracking(editing), taxMode);
     const ie = {};
     if (!c.description.trim()) ie.description = 'Item name required';
     if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) ie.gross_weight = 'Gross weight required';
@@ -1012,7 +1039,7 @@ export default function POSNew() {
     }
     setEditIdx(null); setShowForm(false); setItemErrors({});
   };
-  const editItem = useCallback((i) => { setEditing({ ...items[i] }); setEditIdx(i); setShowForm(true); setItemErrors({}); }, [items]);
+  const editItem = useCallback((i) => { setEditing(normalizeInvoiceItemTracking(items[i])); setEditIdx(i); setShowForm(true); setItemErrors({}); }, [items]);
   const rmItem = useCallback((i) => setItems(p => p.filter((_, j) => j !== i)), []);
 
   // Payments (verbatim)
@@ -1026,29 +1053,32 @@ export default function POSNew() {
   };
 
   const nn = v => Math.max(0, parseFloat(v) || 0);
-  const buildItems = () => items.map(i => ({
-    item_id: i.item_id || null, barcode: i.barcode || null,
-    description: i.description, sub_description: i.sub_description, category: i.category || null,
-    huid: isSecondFirmMode ? null : i.huid, huid_exempt: !!i.huid_exempt,
-    qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
-    gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
-    metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
-    making_charge_code: i.making_charge_code || null,
-    making_charge_type: i.making_charge_type, making_charge_rate: nn(i.making_charge_rate),
-    making_charge_amount: nn(i.making_charge_amount),
-    addons: (i.addons || []).map(a => ({
-      addon_type: a.addon_type, label: a.label || null,
-      quantity: Math.max(0, parseInt(a.quantity) || 0),
-      weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
-    })),
-    addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: nn(i.other_charges),
-    ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
-    cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
-    total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
-    is_unstock: i.is_unstock || false,
-    item_image: normalizePosItemImages(i)[0] || null,
-    item_images: normalizePosItemImages(i),
-  }));
+  const buildItems = () => items.map(source => {
+    const i = normalizeInvoiceItemTracking(source);
+    return ({
+      item_id: i.item_id, barcode: i.barcode,
+      description: i.description, sub_description: i.sub_description, category: i.category || null,
+      huid: isSecondFirmMode ? null : i.huid, huid_exempt: !!i.huid_exempt,
+      qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
+      gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
+      metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
+      making_charge_code: i.making_charge_code || null,
+      making_charge_type: i.making_charge_type, making_charge_rate: nn(i.making_charge_rate),
+      making_charge_amount: nn(i.making_charge_amount),
+      addons: (i.addons || []).map(a => ({
+        addon_type: a.addon_type, label: a.label || null,
+        quantity: Math.max(0, parseInt(a.quantity) || 0),
+        weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
+      })),
+      addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: nn(i.other_charges),
+      ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
+      cgst_amount: nn(i.cgst_amount), sgst_amount: nn(i.sgst_amount), igst_amount: nn(i.igst_amount),
+      total_value_before_tax: nn(i.total_value - (i.cgst_amount || 0) - (i.sgst_amount || 0) - (i.igst_amount || 0)),
+      is_unstock: i.is_unstock,
+      item_image: normalizePosItemImages(i)[0] || null,
+      item_images: normalizePosItemImages(i),
+    });
+  });
 
   const buildPayload = (withStatus) => ({
     customer_id: selectedCustomerId || null,
@@ -1250,7 +1280,9 @@ export default function POSNew() {
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
 
   // ─── derived render helpers ───
-  const editingCalc = calcItem(editing, taxMode);
+  const normalizedEditing = normalizeInvoiceItemTracking(editing);
+  const editingCalc = calcItem(normalizedEditing, taxMode);
+  const editingTax = editingCalc.cgst_amount + editingCalc.sgst_amount + editingCalc.igst_amount;
   const editingImages = normalizePosItemImages(editing);
   const goldChange = goldRates?.change_from_yesterday || 0;
   const goldUp = (goldRates?.trend || (goldChange >= 0 ? 'up' : 'down')) !== 'down';
@@ -1870,14 +1902,24 @@ export default function POSNew() {
                   </div>
                 )}
 
-                <div className={`checkrow${editing.is_unstock ? ' on' : ''}`} onClick={() => setEditing(p => ({ ...p, is_unstock: !p.is_unstock }))}>
-                  <span className="checkbox"><Check /></span>
-                  <div><span className="cl">Off-book / unstock</span> <span className="cs">— exclude from stock ledger</span></div>
+                <div className={`itemsource ${normalizedEditing.is_unstock ? 'manual' : 'tracked'}`}>
+                  {normalizedEditing.is_unstock ? <ShoppingBag /> : <ScanLine />}
+                  <span>{normalizedEditing.is_unstock ? 'Manual item · no barcode' : `Stock tag #${normalizedEditing.barcode}`}</span>
                 </div>
 
-                <div className="calcrow gold">
-                  <div className="ck">Line total <b>· {editing.purity}</b></div>
-                  <div className="cv">₹{fmtINR(editingCalc.total_value)}</div>
+                <div className="pricebreakdown" aria-label="Item price breakdown">
+                  <div className="pricehead"><span>Live price · {editing.purity}</span><span>{taxMode === 'none' ? 'Tax free' : taxMode === 'igst' ? 'IGST' : 'GST'}</span></div>
+                  <div className="pricerow">
+                    <span><b>Gold value</b><small>₹{fmtINR(parseFloat(editing.metal_rate) || 0)}/g × {parseFloat(editing.net_weight || 0).toFixed(3)}g</small></span>
+                    <strong>₹{fmtINR(editingCalc.metal_value)}</strong>
+                  </div>
+                  <div className="pricerow"><span>Making charges</span><strong>₹{fmtINR(editingCalc.making_charge_amount)}</strong></div>
+                  {editingCalc.ghat_amount > 0 && <div className="pricerow"><span>Ghat / wastage</span><strong>₹{fmtINR(editingCalc.ghat_amount)}</strong></div>}
+                  {editingCalc.addons_total > 0 && <div className="pricerow"><span>Additional charges</span><strong>₹{fmtINR(editingCalc.addons_total)}</strong></div>}
+                  <div className="pricerow"><span>Other charges</span><strong>₹{fmtINR(editingCalc.other_charges)}</strong></div>
+                  <div className="pricerow subtotal"><span>Subtotal before tax</span><strong>₹{fmtINR(editingCalc.total_value_before_tax)}</strong></div>
+                  <div className="pricerow tax"><span>{taxMode === 'none' ? 'GST · not applied' : taxMode === 'igst' ? 'IGST · 3%' : 'GST · 3%'}</span><strong>₹{fmtINR(editingTax)}</strong></div>
+                  <div className="pricetotal"><span>Line total</span><strong>₹{fmtINR(editingCalc.total_value)}</strong></div>
                 </div>
                 <div className="editactions">
                   <button className="btn btn-gold wide" onClick={saveItem}>{editIdx !== null ? 'Update item' : 'Add to bill'}</button>

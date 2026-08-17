@@ -6,6 +6,13 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 17, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-17',
+    updates: [
+      { type: 'fix', title: 'Manual Billing No Longer Needs an Off-Book Tick', desc: 'Items that have not been imported into stock can now be entered directly in POS without a barcode or a separate off-book checkbox. Add a pendant, tops and any other manual lines to the same bill; POS classifies each no-barcode line automatically while scanned stock stays linked to inventory. The item editor also shows the complete live price calculation for manual and scanned items: gold rate multiplied by net weight, making, wastage, add-ons, other charges, tax when applicable, and the final line total.', commit: 'pending' },
+    ],
+  },
   // ── Aug 14, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-14',
