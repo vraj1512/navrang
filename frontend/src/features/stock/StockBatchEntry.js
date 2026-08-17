@@ -12,7 +12,7 @@ import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, prepareImportedHuidSlots, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
+  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -416,8 +416,10 @@ export default function StockBatchEntry() {
     if (draft.supplierId !== undefined) setSupplierId(draft.supplierId);
     if (draft.batchFields) setBatchFields(draft.batchFields);
     if (draft.rows?.length) {
-      setRows(draft.rows);
-      setActiveIndex(Math.max(0, Math.min(Number(draft.activeIndex) || 0, draft.rows.length - 1)));
+      const restoredRows = normalizeRestoredBatchRows(draft.rows);
+      if (!restoredRows.length) return;
+      setRows(restoredRows);
+      setActiveIndex(Math.max(0, Math.min(Number(draft.activeIndex) || 0, restoredRows.length - 1)));
     }
   }, []);
 

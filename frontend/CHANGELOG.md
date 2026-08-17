@@ -1,6 +1,44 @@
 # Changelog
 
-## Unreleased - 2026-08-11
+## Unreleased - 2026-08-17
+
+### Add Stock Batch Page Restored
+
+#### Old failed drafts no longer crash the batch entry screen
+
+**ELI5:** A saved error is now turned back into normal text before the page tries to show it.
+
+**Real example:** Opening `/stock/new?mode=batch` after an earlier stock validation failure no longer shows an error page with React error `#31`. Existing batch details are restored, the failed item shows a clear retry message, and an item left in the middle of saving returns to an editable draft. HUID Manager lookup failures are also displayed as safe text instead of a server object.
+
+### Hallmark Dispatch, HUID Export, and Centre Processing
+
+#### Imported HUID products can be dispatched for printing and centre work
+
+**ELI5:** Jewellery that already has its HUID can now travel through the same centre list as jewellery waiting for a new HUID.
+
+**Real example:** Select batches such as `NJ-260816-01`, `NJ-260816-02`, and `NJ-260816-03`. Products whose HUIDs were imported from HUID Manager appear in a separate **HUID ready for print** section. Staff explicitly select those products and choose VAB, Shreeji, or another centre for each tag before confirming the dispatch.
+
+One dispatch can contain products for multiple centres. The selected centre is saved against each product and is the centre shown in the PDF and Excel export, even when the imported HUID originally came from a different centre.
+
+#### Every imported HUID is exported with its original weight
+
+**ELI5:** A three-piece item gets three clear lines, so no HUID or weight is hidden inside one product row.
+
+**Real example:** If tag `14472` has three imported HUIDs, the export contains three rows for that tag. Every row shows its own six-character HUID and original gram weight, plus the ERP tag, selected centre, category, BIS issue date, dispatch date, gross weight, and net weight. This still works when an older stock record incorrectly says the product has only one piece.
+
+Imported HUID codes and original weights are locked during the return step. Sending the product through centre processing does not create duplicate HUID claims or replace its imported weights.
+
+#### PDF and Excel exports include large jewellery photos
+
+**ELI5:** The centre receives the product picture inside the list instead of having to open a tiny link.
+
+**Real example:** The PDF embeds the jewellery image in a dedicated large photo column, and Excel embeds a larger image in a taller row. The image keeps its proportions so rings, pendants, tops, and other products remain recognizable when the list is printed or shared.
+
+#### Untouched dispatch lists can be deleted safely
+
+**ELI5:** A dispatch made by mistake can be removed before any product is marked returned.
+
+**Real example:** Open a dispatch that has no returned products and use **Delete dispatch**. The dispatch is permanently removed and every product returns to the stock status it had before dispatch. A partially returned or completed dispatch cannot be deleted.
 
 ### Security and Reliability Remediation
 

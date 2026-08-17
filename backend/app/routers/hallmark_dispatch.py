@@ -45,18 +45,60 @@ def _has_filled_huid(item: dict) -> bool:
     return any(str(entry.get("huid") or "").strip() for entry in (item.get("huids") or []))
 
 
-def _candidate_reason(item: dict) -> Optional[str]:
+def _base_candidate_reason(item: dict) -> Optional[str]:
     if item.get("deleted_at") is not None:
         return "deleted"
     if item.get("status") not in DISPATCHABLE_STATUSES:
         return f"status_{item.get('status') or 'unknown'}"
     if item.get("active_hallmark_dispatch_id"):
         return "already_dispatched"
-    if _has_filled_huid(item) or item.get("hallmark_state") == "huid_done":
-        return "huid_complete"
+    return None
+
+
+def _candidate_reason(item: dict) -> Optional[str]:
+    base_reason = _base_candidate_reason(item)
+    if base_reason:
+        return base_reason
+    if _has_filled_huid(item):
+        return None
+    if item.get("hallmark_state") == "huid_done":
+        return "huid_complete_missing_code"
     if item.get("hallmark_state") not in {"not_hallmarked", "stamped_no_huid"}:
         return "not_marked_for_hallmarking"
     return None
+
+
+def _existing_huid_rows(item: dict) -> list[dict]:
+    rows = []
+    for entry in item.get("huids") or []:
+        code = str(entry.get("huid") or "").strip().upper()
+        if not code:
+            continue
+        issue_date = entry.get("issue_date")
+        if hasattr(issue_date, "isoformat"):
+            issue_date = issue_date.isoformat()
+        rows.append({
+            "huid": code,
+            "weight_grams": round(float(entry.get("weight_grams") or 0), 3),
+            "issue_date": issue_date or None,
+            "centre": entry.get("centre") or "OTHER",
+            "category": entry.get("category") or item.get("category") or "",
+            "bis_july2026": bool(entry.get("bis_july2026")),
+        })
+    if rows:
+        return rows
+    for code in str(item.get("huid") or "").split(","):
+        cleaned = code.strip().upper()
+        if cleaned:
+            rows.append({
+                "huid": cleaned,
+                "weight_grams": 0,
+                "issue_date": None,
+                "centre": "OTHER",
+                "category": item.get("category") or "",
+                "bis_july2026": False,
+            })
+    return rows
 
 
 def _candidate_snapshot(item: dict) -> dict:
@@ -66,6 +108,7 @@ def _candidate_snapshot(item: dict) -> dict:
         item.get("tag_workflow_required") is not True
         or item.get("tag_workflow_state") == "attached_tallied"
     )
+    existing_huids = _existing_huid_rows(item)
     return {
         "id": str(item.get("id") or item.get("tag_number")),
         "tag_number": int(item.get("tag_number")),
@@ -82,12 +125,15 @@ def _candidate_snapshot(item: dict) -> dict:
         "tag_workflow_state": item.get("tag_workflow_state"),
         "tag_verified": tag_verified,
         "image_url": image_url,
+        "existing_huids": existing_huids,
+        "dispatch_purpose": "existing_huid_print" if existing_huids else "new_huid",
     }
 
 
 def _candidate_response(items: list[dict], batch_ids: list[str]) -> dict:
     ready = []
     stamped = []
+    huid_assigned = []
     excluded = []
     for item in items:
         reason = _candidate_reason(item)
@@ -95,27 +141,35 @@ def _candidate_response(items: list[dict], batch_ids: list[str]) -> dict:
             excluded.append({"tag_number": item.get("tag_number"), "reason": reason})
             continue
         snapshot = _candidate_snapshot(item)
-        if snapshot["hallmark_state"] == "stamped_no_huid":
+        if snapshot["dispatch_purpose"] == "existing_huid_print":
+            huid_assigned.append(snapshot)
+        elif snapshot["hallmark_state"] == "stamped_no_huid":
             stamped.append(snapshot)
         else:
             ready.append(snapshot)
-    selected = ready + stamped
+    selected = ready + stamped + huid_assigned
     return {
         "batch_ids": batch_ids,
         "ready_items": ready,
         "stamped_no_huid_items": stamped,
+        "huid_assigned_items": huid_assigned,
         "excluded_items": excluded,
         "totals": {
             "products": len(selected),
-            "pieces": sum(item["piece_count"] for item in selected),
+            "pieces": sum(max(item["piece_count"], len(item.get("existing_huids") or [])) for item in selected),
             "gross_weight_grams": round(sum(item["gross_weight_grams"] for item in selected), 3),
             "net_weight_grams": round(sum(item["net_weight_grams"] for item in selected), 3),
         },
     }
 
 
-def _validate_return_rows(payload: HallmarkReturnRequest, piece_counts: dict[int, int]) -> list[str]:
+def _validate_return_rows(
+    payload: HallmarkReturnRequest,
+    piece_counts: dict[int, int],
+    existing_huid_tags: Optional[set[int]] = None,
+) -> list[str]:
     today = get_ist_now().date()
+    existing_huid_tags = existing_huid_tags or set()
     all_codes = []
     for returned_item in payload.items:
         expected = piece_counts.get(returned_item.tag_number)
@@ -129,7 +183,7 @@ def _validate_return_rows(payload: HallmarkReturnRequest, piece_counts: dict[int
         for piece in returned_item.pieces:
             if not HUID_PATTERN.fullmatch(piece.huid):
                 raise HTTPException(status_code=422, detail=f"HUID {piece.huid} must be exactly 6 uppercase letters or digits")
-            if piece.issue_date > today:
+            if piece.issue_date > today and returned_item.tag_number not in existing_huid_tags:
                 raise HTTPException(status_code=422, detail=f"HUID {piece.huid} has a future BIS issue date")
             all_codes.append(piece.huid)
     if len(all_codes) != len(set(all_codes)):
@@ -199,6 +253,17 @@ async def create_hallmark_dispatch(
         raise HTTPException(status_code=422, detail="Dispatch date cannot be in the future")
     selected_tags = set(payload.tag_numbers)
     stamped_tags = set(payload.include_stamped_tag_numbers)
+    huid_assigned_tags = set(payload.include_huid_assigned_tag_numbers)
+    assignments = payload.assignments or [{"centre": payload.centre, "tag_numbers": payload.tag_numbers}]
+    centre_by_tag = {}
+    centres = []
+    for assignment in assignments:
+        centre = assignment.centre if hasattr(assignment, "centre") else assignment["centre"]
+        tag_numbers = assignment.tag_numbers if hasattr(assignment, "tag_numbers") else assignment["tag_numbers"]
+        centre_data = centre.model_dump() if hasattr(centre, "model_dump") else dict(centre)
+        if centre_data not in centres:
+            centres.append(centre_data)
+        centre_by_tag.update({int(tag): centre_data for tag in tag_numbers})
 
     async def create_transaction(session):
         items = []
@@ -214,9 +279,11 @@ async def create_hallmark_dispatch(
             if item.get("hallmark_state") == "stamped_no_huid" and tag_number not in stamped_tags:
                 raise HTTPException(status_code=409, detail=f"Tag {tag_number} is stamped without HUID and requires explicit inclusion")
             snapshot = _candidate_snapshot(item)
+            if snapshot["dispatch_purpose"] == "existing_huid_print" and tag_number not in huid_assigned_tags:
+                raise HTTPException(status_code=409, detail=f"Tag {tag_number} already has HUID and requires explicit inclusion")
             if not snapshot["tag_verified"] and not payload.allow_unverified_tags:
                 raise HTTPException(status_code=409, detail=f"Tag {tag_number} is not attached and RFID-tallied. Confirm the warning to continue.")
-            items.append((item, snapshot))
+            items.append((item, {**snapshot, "centre": centre_by_tag[tag_number]}))
 
         if selected_tags != {snapshot["tag_number"] for _, snapshot in items}:
             raise HTTPException(status_code=409, detail="Selected dispatch tags changed. Reload the candidate list.")
@@ -224,13 +291,19 @@ async def create_hallmark_dispatch(
         dispatch_id = str(uuid.uuid4())
         dispatch_number = await _next_dispatch_number(session, payload.dispatch_date)
         now = get_ist_now_isoformat()
-        snapshots = [{**snapshot, "return_status": "pending", "returned_huids": []} for _, snapshot in items]
+        snapshots = [{
+            **snapshot,
+            "previous_status": item.get("status") or "in_stock",
+            "return_status": "pending",
+            "returned_huids": [],
+        } for item, snapshot in items]
         document = {
             "id": dispatch_id,
             "dispatch_number": dispatch_number,
             "dispatch_date": payload.dispatch_date.isoformat(),
             "status": "dispatched",
-            "centre": payload.centre.model_dump(),
+            "centre": centres[0],
+            "centres": centres,
             "batch_ids": payload.batch_ids,
             "reference": payload.reference,
             "notes": payload.notes,
@@ -265,7 +338,7 @@ async def create_hallmark_dispatch(
                     "$push": {"hallmark_dispatch_history": {
                         "dispatch_id": dispatch_id,
                         "dispatch_number": dispatch_number,
-                        "centre": payload.centre.model_dump(),
+                        "centre": snapshot["centre"],
                         "dispatched_at": now,
                         "status": "dispatched",
                     }},
@@ -287,7 +360,7 @@ async def create_hallmark_dispatch(
         resource_type="hallmark_dispatch",
         resource_id=document["id"],
         user=current_user,
-        details={"dispatch_number": document["dispatch_number"], "tag_numbers": payload.tag_numbers, "batch_ids": payload.batch_ids},
+        details={"dispatch_number": document["dispatch_number"], "tag_numbers": payload.tag_numbers, "batch_ids": payload.batch_ids, "centre_codes": [centre["code"] for centre in centres]},
         ip_address=request.client.host if request.client else "unknown",
     )
     return sanitize_doc(document)
@@ -296,6 +369,69 @@ async def create_hallmark_dispatch(
 @router.get("/{dispatch_id}")
 async def get_hallmark_dispatch(dispatch_id: str, _: dict = Depends(require_stock_view)):
     return sanitize_doc(await _load_dispatch(dispatch_id))
+
+
+@router.delete("/{dispatch_id}")
+async def delete_hallmark_dispatch(
+    dispatch_id: str,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    async def delete_transaction(session):
+        dispatch = await _load_dispatch(dispatch_id, session=session)
+        if dispatch.get("status") != "dispatched" or any(
+            item.get("return_status") == "returned" for item in (dispatch.get("items") or [])
+        ):
+            raise HTTPException(status_code=409, detail="Only an untouched dispatch can be deleted")
+        now = get_ist_now_isoformat()
+        for item in dispatch.get("items") or []:
+            tag_number = int(item["tag_number"])
+            previous_status = item.get("previous_status") or "in_stock"
+            result = await database.db.stock_items.update_one(
+                {
+                    "tag_number": tag_number,
+                    "active_hallmark_dispatch_id": dispatch["id"],
+                    "status": "sent_for_hallmarking",
+                    "deleted_at": None,
+                },
+                {
+                    "$set": {
+                        "status": previous_status,
+                        "last_modified": now,
+                        "modified_by": current_user.get("username"),
+                    },
+                    "$unset": {"active_hallmark_dispatch_id": "", "hallmark_dispatched_at": ""},
+                    "$push": {"hallmark_dispatch_history": {
+                        "dispatch_id": dispatch["id"],
+                        "dispatch_number": dispatch["dispatch_number"],
+                        "deleted_at": now,
+                        "deleted_by": current_user.get("username"),
+                        "status": "dispatch_deleted",
+                    }},
+                },
+                session=session,
+            )
+            if result.modified_count != 1:
+                raise HTTPException(status_code=409, detail=f"Tag {tag_number} changed while deleting. Reload and try again.")
+        result = await database.db.hallmark_dispatches.delete_one(
+            {"id": dispatch["id"], "status": "dispatched", "updated_at": dispatch.get("updated_at")},
+            session=session,
+        )
+        if result.deleted_count != 1:
+            raise HTTPException(status_code=409, detail="This dispatch changed while deleting. Reload and try again.")
+        return dispatch
+
+    async with await database.client.start_session() as session:
+        deleted = await session.with_transaction(delete_transaction)
+    await create_audit_log(
+        action="hallmark_dispatch_delete",
+        resource_type="hallmark_dispatch",
+        resource_id=deleted["id"],
+        user=current_user,
+        details={"dispatch_number": deleted["dispatch_number"], "tag_numbers": [item["tag_number"] for item in deleted.get("items") or []]},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"message": f"Dispatch {deleted['dispatch_number']} deleted"}
 
 
 @router.post("/{dispatch_id}/returns")
@@ -316,25 +452,52 @@ async def return_hallmark_items(
             for item in (dispatch.get("items") or [])
             if item.get("return_status") != "returned"
         }
-        codes = _validate_return_rows(payload, {
-            tag: max(1, int(item.get("piece_count") or 1)) for tag, item in pending.items()
+        _validate_return_rows(payload, {
+            tag: max(
+                1,
+                int(item.get("piece_count") or 1),
+                len(item.get("existing_huids") or []),
+            )
+            for tag, item in pending.items()
+        }, {
+            tag for tag, item in pending.items()
+            if item.get("dispatch_purpose") == "existing_huid_print"
         })
 
-        legacy_huid_pattern = rf"(^|,\s*)({'|'.join(re.escape(code) for code in codes)})(\s*,|$)"
-        existing_stock = await database.db.stock_items.find_one({
-            "$or": [
-                {"huids.huid": {"$in": codes}},
-                {"huid": {"$regex": legacy_huid_pattern, "$options": "i"}},
-            ],
-        }, session=session)
-        if existing_stock:
-            raise HTTPException(status_code=409, detail=f"HUID already exists on stock tag {existing_stock.get('tag_number')}")
-        existing_manager = await database.db.huid_entries.find_one({
-            "huid": {"$in": codes},
-            "deleted_at": None,
-        }, session=session)
-        if existing_manager:
-            raise HTTPException(status_code=409, detail=f"HUID {existing_manager.get('huid')} already exists in HUID Manager")
+        fresh_codes = []
+        for returned_item in payload.items:
+            dispatch_item = pending.get(returned_item.tag_number) or {}
+            if dispatch_item.get("dispatch_purpose") == "existing_huid_print":
+                expected_codes = {
+                    str(piece.get("huid") or "").strip().upper()
+                    for piece in (dispatch_item.get("existing_huids") or [])
+                    if str(piece.get("huid") or "").strip()
+                }
+                submitted_codes = {piece.huid for piece in returned_item.pieces}
+                if submitted_codes != expected_codes:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Tag {returned_item.tag_number} must return with its imported HUID codes unchanged",
+                    )
+            else:
+                fresh_codes.extend(piece.huid for piece in returned_item.pieces)
+
+        if fresh_codes:
+            legacy_huid_pattern = rf"(^|,\s*)({'|'.join(re.escape(code) for code in fresh_codes)})(\s*,|$)"
+            existing_stock = await database.db.stock_items.find_one({
+                "$or": [
+                    {"huids.huid": {"$in": fresh_codes}},
+                    {"huid": {"$regex": legacy_huid_pattern, "$options": "i"}},
+                ],
+            }, session=session)
+            if existing_stock:
+                raise HTTPException(status_code=409, detail=f"HUID already exists on stock tag {existing_stock.get('tag_number')}")
+            existing_manager = await database.db.huid_entries.find_one({
+                "huid": {"$in": fresh_codes},
+                "deleted_at": None,
+            }, session=session)
+            if existing_manager:
+                raise HTTPException(status_code=409, detail=f"HUID {existing_manager.get('huid')} already exists in HUID Manager")
 
         now = get_ist_now_isoformat()
         claims = []
@@ -350,11 +513,29 @@ async def return_hallmark_items(
             if not stock:
                 raise HTTPException(status_code=409, detail=f"Tag {returned_item.tag_number} is no longer active in this dispatch")
             normalized = []
+            is_existing_huid_return = dispatch_item.get("dispatch_purpose") == "existing_huid_print"
+            original_huids_by_code = {
+                str(piece.get("huid") or "").strip().upper(): piece
+                for piece in (dispatch_item.get("existing_huids") or [])
+                if str(piece.get("huid") or "").strip()
+            }
             for piece in returned_item.pieces:
-                centre_code = piece.centre or (dispatch.get("centre") or {}).get("code") or "OTHER"
+                original_piece = original_huids_by_code.get(piece.huid) if is_existing_huid_return else None
+                original_weight = original_piece.get("weight_grams") if original_piece else None
+                preserved_weight = (
+                    original_weight
+                    if original_weight not in (None, "") and float(original_weight) > 0
+                    else piece.weight_grams
+                )
+                assigned_centre_code = (dispatch_item.get("centre") or {}).get("code")
+                centre_code = (
+                    assigned_centre_code
+                    if is_existing_huid_return
+                    else piece.centre or assigned_centre_code
+                ) or (dispatch.get("centre") or {}).get("code") or "OTHER"
                 row = {
                     "huid": piece.huid,
-                    "weight_grams": round(float(piece.weight_grams), 3),
+                    "weight_grams": round(float(preserved_weight), 3),
                     "issue_date": piece.issue_date.isoformat(),
                     "centre": centre_code,
                     "category": piece.category,
@@ -362,14 +543,15 @@ async def return_hallmark_items(
                 }
                 normalized.append(row)
                 returned_categories.append(piece.category)
-                claims.append({
-                    "id": str(uuid.uuid4()),
-                    "huid": piece.huid,
-                    "dispatch_id": dispatch["id"],
-                    "dispatch_number": dispatch["dispatch_number"],
-                    "tag_number": returned_item.tag_number,
-                    "claimed_at": now,
-                })
+                if not is_existing_huid_return:
+                    claims.append({
+                        "id": str(uuid.uuid4()),
+                        "huid": piece.huid,
+                        "dispatch_id": dispatch["id"],
+                        "dispatch_number": dispatch["dispatch_number"],
+                        "tag_number": returned_item.tag_number,
+                        "claimed_at": now,
+                    })
             result = await database.db.stock_items.update_one(
                 {
                     "tag_number": returned_item.tag_number,
@@ -383,7 +565,7 @@ async def return_hallmark_items(
                         "huid": ", ".join(piece["huid"] for piece in normalized),
                         "hallmark_state": "huid_done",
                         "has_bis_hallmark": True,
-                        "status": "in_stock",
+                        "status": dispatch_item.get("previous_status") or "in_stock",
                         "last_hallmark_dispatch_id": dispatch["id"],
                         "hallmark_returned_at": now,
                         "last_modified": now,

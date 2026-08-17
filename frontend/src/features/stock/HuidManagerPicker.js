@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Layers3, Loader2, Search, ShieldCheck, X } from 'lucide-react';
-import { get } from '../../utils/api';
+import { get, getApiErrorMessage } from '../../utils/api';
 
 const PURITIES = [
   ['All', 'All purities'],
@@ -118,7 +118,7 @@ export default function HuidManagerPicker({
       } catch (requestError) {
         if (requestError?.name === 'CanceledError' || requestError?.code === 'ERR_CANCELED') return;
         setResult({ groups: [], total: 0, total_groups: 0, total_pages: 1 });
-        setError(requestError?.response?.data?.detail || 'Could not load HUID Manager entries');
+        setError(getApiErrorMessage(requestError, 'Could not load HUID Manager entries'));
       } finally {
         if (!controller?.signal.aborted) setLoading(false);
       }

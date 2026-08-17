@@ -31,11 +31,23 @@ class HallmarkCandidateRequest(BaseModel):
         return list(dict.fromkeys(value for value in cleaned if value))
 
 
+class HallmarkDispatchAssignment(BaseModel):
+    centre: HallmarkCentre
+    tag_numbers: List[int] = Field(..., min_length=1, max_length=500)
+
+    @field_validator("tag_numbers", mode="before")
+    @classmethod
+    def unique_tag_numbers(cls, values):
+        return list(dict.fromkeys(int(value) for value in (values or [])))
+
+
 class HallmarkDispatchCreate(BaseModel):
     batch_ids: List[str] = Field(..., min_length=1, max_length=100)
     tag_numbers: List[int] = Field(..., min_length=1, max_length=500)
     include_stamped_tag_numbers: List[int] = Field(default_factory=list, max_length=500)
-    centre: HallmarkCentre
+    include_huid_assigned_tag_numbers: List[int] = Field(default_factory=list, max_length=500)
+    centre: Optional[HallmarkCentre] = None
+    assignments: List[HallmarkDispatchAssignment] = Field(default_factory=list, max_length=20)
     dispatch_date: date
     reference: Optional[str] = Field(None, max_length=120)
     notes: Optional[str] = Field(None, max_length=1000)
@@ -47,7 +59,12 @@ class HallmarkDispatchCreate(BaseModel):
         cleaned = [str(value or "").strip() for value in (values or [])]
         return list(dict.fromkeys(value for value in cleaned if value))
 
-    @field_validator("tag_numbers", "include_stamped_tag_numbers", mode="before")
+    @field_validator(
+        "tag_numbers",
+        "include_stamped_tag_numbers",
+        "include_huid_assigned_tag_numbers",
+        mode="before",
+    )
     @classmethod
     def unique_tag_numbers(cls, values):
         return list(dict.fromkeys(int(value) for value in (values or [])))
@@ -61,9 +78,20 @@ class HallmarkDispatchCreate(BaseModel):
     @model_validator(mode="after")
     def stamped_tags_must_be_selected(self):
         selected = set(self.tag_numbers)
-        unexpected = set(self.include_stamped_tag_numbers) - selected
+        unexpected = (
+            set(self.include_stamped_tag_numbers)
+            | set(self.include_huid_assigned_tag_numbers)
+        ) - selected
         if unexpected:
-            raise ValueError("Explicit stamped/no-HUID tags must also be selected for dispatch")
+            raise ValueError("Explicit hallmark tags must also be selected for dispatch")
+        if self.assignments:
+            assigned = [tag for assignment in self.assignments for tag in assignment.tag_numbers]
+            if len(assigned) != len(set(assigned)):
+                raise ValueError("A stock tag can only be assigned to one hallmarking centre")
+            if set(assigned) != selected:
+                raise ValueError("Every selected stock tag must be assigned to a hallmarking centre")
+        elif self.centre is None:
+            raise ValueError("Choose at least one hallmarking centre")
         return self
 
 
