@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { get } from '../../utils/api';
+import { get, getApiErrorMessage } from '../../utils/api';
 import HuidManagerPicker from './HuidManagerPicker';
 
 jest.mock('../../utils/api', () => ({
@@ -29,6 +29,11 @@ describe('HuidManagerPicker', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     get.mockReset();
+    getApiErrorMessage.mockImplementation((error, fallback) => (
+      typeof error?.response?.data?.detail === 'string'
+        ? error.response.data.detail
+        : fallback
+    ));
   });
 
   afterEach(() => {
@@ -72,7 +77,7 @@ describe('HuidManagerPicker', () => {
       );
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 450));
+      await new Promise((resolve) => setTimeout(resolve, 240));
     });
 
     expect(get).toHaveBeenCalledWith('/huid-entries/groups', expect.objectContaining({
