@@ -2,7 +2,7 @@ import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
-  makeHuidSlot, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
+  makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
 } from './stockBatchUtils';
 
 const completeRow = {
@@ -95,6 +95,22 @@ test('blocks a stock row when deductions reduce net weight to zero', () => {
     label: 'positive net weight',
     message: 'Net weight must be more than 0 after deductions',
   });
+});
+
+test('keeps legacy FastAPI validation objects out of restored batch JSX', () => {
+  const [restored] = normalizeRestoredBatchRows([{
+    ...completeRow,
+    create_status: 'failed',
+    create_error: [{
+      loc: ['body', 'net_weight_grams'],
+      msg: 'Value error, Net weight must be greater than zero after deductions',
+      type: 'value_error',
+    }],
+  }]);
+
+  expect(restored.create_status).toBe('failed');
+  expect(typeof restored.create_error).toBe('string');
+  expect(restored.create_error).toBe('Previous save failed. Review this item and try again.');
 });
 
 test('requires the jewellery photo for staff but keeps the supplier tag photo optional', () => {

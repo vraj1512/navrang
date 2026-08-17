@@ -3,7 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { get } from '../../utils/api';
 import HuidManagerPicker from './HuidManagerPicker';
 
-jest.mock('../../utils/api', () => ({ get: jest.fn() }));
+jest.mock('../../utils/api', () => ({
+  get: jest.fn(),
+  getApiErrorMessage: jest.fn((error, fallback) => (
+    typeof error?.response?.data?.detail === 'string'
+      ? error.response.data.detail
+      : fallback
+  )),
+}));
 
 describe('HuidManagerPicker', () => {
   let container;
@@ -65,7 +72,7 @@ describe('HuidManagerPicker', () => {
       );
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 240));
+      await new Promise((resolve) => setTimeout(resolve, 450));
     });
 
     expect(get).toHaveBeenCalledWith('/huid-entries/groups', expect.objectContaining({
@@ -117,5 +124,32 @@ describe('HuidManagerPicker', () => {
       .find((button) => button.textContent.includes('AB12CD'));
     expect(huidButton.disabled).toBe(true);
     expect(document.body.textContent).toContain('Already selected in this batch');
+  });
+
+  test('renders a safe message when FastAPI returns structured validation errors', async () => {
+    get.mockRejectedValue({
+      response: {
+        status: 422,
+        data: {
+          detail: [{ loc: ['query', 'page_size'], msg: 'Invalid value', type: 'value_error' }],
+        },
+      },
+    });
+
+    await act(async () => {
+      root.render(
+        <HuidManagerPicker
+          open
+          onClose={jest.fn()}
+          onSelect={jest.fn()}
+        />,
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    });
+
+    expect(document.body.textContent).toContain('Could not load HUID Manager entries');
+    expect(document.body.textContent).not.toContain('loc');
   });
 });

@@ -3,14 +3,18 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronRight,
   FileSpreadsheet, FileText, Loader2, PackageCheck, RefreshCw, Search,
-  Send, Share2, Undo2,
+  Send, Share2, Trash2, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import { get, getApiBase, getApiErrorMessage, getApiFirmId, getApiFirmToken, post } from '../utils/api';
+import ConfirmDialog from '../components/ConfirmDialog';
+import { del, get, getApiBase, getApiErrorMessage, getApiFirmId, getApiFirmToken, post } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { getBatchList } from '../features/stock/stockBatchUtils';
-import { dispatchTotals, indiaDate, normalizeReturnHuid } from '../features/stock/hallmarkDispatchUtils';
+import {
+  buildCentreAssignments, dispatchTotals, getDispatchCentres,
+  getInitialReturnPieces, indiaDate, normalizeReturnHuid,
+} from '../features/stock/hallmarkDispatchUtils';
 
 const TODAY = indiaDate();
 const STATUS_LABELS = {
@@ -85,9 +89,9 @@ function TotalsBand({ items }) {
   );
 }
 
-function CandidateRow({ item, checked, onChange, explicit = false }) {
+function CandidateRow({ item, checked, onChange, explicit = false, centres = [], centreCode = 'VAB', onCentreChange, huidAssigned = false }) {
   return (
-    <label className={`grid cursor-pointer gap-3 px-3 py-3 md:grid-cols-[1.5rem_4rem_7rem_1fr_8rem] md:items-center ${checked ? 'bg-[#FFFDF8]' : 'bg-white'}`}>
+    <label className={`grid cursor-pointer gap-3 px-3 py-3 md:grid-cols-[1.5rem_4rem_7rem_1fr_8rem_8rem] md:items-center ${checked ? 'bg-[#FFFDF8]' : 'bg-white'}`}>
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-5 w-5 accent-[#5C0E1B]" />
       <JewelleryThumb item={item} />
       <div className="font-mono text-sm font-semibold text-[#5C0E1B]">#{item.tag_number}</div>
@@ -96,10 +100,15 @@ function CandidateRow({ item, checked, onChange, explicit = false }) {
         <div className="mt-0.5 text-xs text-[#78675B]">{item.category} · {item.purity}/{item.touch} · {item.piece_count} pc</div>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {explicit && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Explicit opt-in</span>}
+          {huidAssigned && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">HUID ready for print</span>}
           {!item.tag_verified && <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">RFID not tallied</span>}
         </div>
+        {huidAssigned && <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-[#5F5046]">{(item.existing_huids || []).map((piece) => <span key={piece.huid}>{piece.huid} · {fmtWeight(piece.weight_grams)} · {piece.issue_date || 'date missing'}</span>)}</div>}
       </div>
       <div className="font-mono text-xs text-[#5F5046]"><div>{fmtWeight(item.gross_weight_grams)} G</div><div className="text-[#9A8674]">{fmtWeight(item.net_weight_grams)} N</div></div>
+      <select value={centreCode} onClick={(event) => event.stopPropagation()} onChange={(event) => onCentreChange(event.target.value)} className="h-9 rounded-md border border-[#D9C9AD] bg-white px-2 text-xs font-semibold text-[#2D211B]" aria-label={`Centre for tag ${item.tag_number}`}>
+        {centres.map((centre) => <option key={centre.code} value={centre.code}>{centre.code === 'SHREEJI' ? 'Shreeji' : centre.code === 'OTHER' ? 'Other' : centre.code}</option>)}
+      </select>
     </label>
   );
 }
@@ -115,14 +124,15 @@ function CreateDispatch() {
   const [candidateData, setCandidateData] = useState(null);
   const [selectedReady, setSelectedReady] = useState(() => new Set());
   const [selectedStamped, setSelectedStamped] = useState(() => new Set());
+  const [selectedHuid, setSelectedHuid] = useState(() => new Set());
+  const [centreByTag, setCentreByTag] = useState({});
+  const [centreDetails, setCentreDetails] = useState({});
+  const [bulkCentreCode, setBulkCentreCode] = useState('VAB');
   const [loading, setLoading] = useState(true);
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [allowUnverified, setAllowUnverified] = useState(false);
-  const [form, setForm] = useState({
-    centreCode: 'VAB', centreName: 'VAB Hallmarking Centre', phone: '917016348099',
-    address: '', dispatchDate: TODAY, reference: '', notes: '',
-  });
+  const [form, setForm] = useState({ dispatchDate: TODAY, reference: '', notes: '' });
 
   const loadBase = useCallback(async () => {
     setLoading(true);
@@ -133,7 +143,9 @@ function CreateDispatch() {
         get('/hallmark-dispatches?limit=30'),
       ]);
       setBatches(getBatchList(batchResponse.data || batchResponse));
-      setCentres((centreResponse.data || centreResponse).centres || []);
+      const nextCentres = (centreResponse.data || centreResponse).centres || [];
+      setCentres(nextCentres);
+      setCentreDetails((current) => Object.fromEntries(nextCentres.map((centre) => [centre.code, { ...centre, ...(current[centre.code] || {}) }])));
       setDispatches((dispatchResponse.data || dispatchResponse).dispatches || []);
     } catch (error) {
       toast.error(getError(error, 'Could not load hallmark dispatches'));
@@ -150,6 +162,8 @@ function CreateDispatch() {
       setCandidateData(null);
       setSelectedReady(new Set());
       setSelectedStamped(new Set());
+      setSelectedHuid(new Set());
+      setCentreByTag({});
       return undefined;
     }
     const controller = new AbortController();
@@ -160,6 +174,12 @@ function CreateDispatch() {
         setCandidateData(data);
         setSelectedReady(new Set((data.ready_items || []).map((item) => Number(item.tag_number))));
         setSelectedStamped(new Set());
+        setSelectedHuid(new Set());
+        const allItems = [...(data.ready_items || []), ...(data.stamped_no_huid_items || []), ...(data.huid_assigned_items || [])];
+        setCentreByTag(Object.fromEntries(allItems.map((item) => {
+          const importedCentre = item.existing_huids?.find((piece) => ['VAB', 'SHREEJI', 'OTHER'].includes(piece.centre))?.centre;
+          return [Number(item.tag_number), importedCentre || 'VAB'];
+        })));
         setAllowUnverified(false);
       })
       .catch((error) => {
@@ -172,8 +192,10 @@ function CreateDispatch() {
   const selectedItems = useMemo(() => [
     ...(candidateData?.ready_items || []).filter((item) => selectedReady.has(Number(item.tag_number))),
     ...(candidateData?.stamped_no_huid_items || []).filter((item) => selectedStamped.has(Number(item.tag_number))),
-  ], [candidateData, selectedReady, selectedStamped]);
+    ...(candidateData?.huid_assigned_items || []).filter((item) => selectedHuid.has(Number(item.tag_number))),
+  ], [candidateData, selectedReady, selectedStamped, selectedHuid]);
   const hasUnverified = selectedItems.some((item) => !item.tag_verified);
+  const usedCentreCodes = useMemo(() => [...new Set(selectedItems.map((item) => centreByTag[Number(item.tag_number)] || 'OTHER'))], [selectedItems, centreByTag]);
 
   function toggleSet(setter, value, checked) {
     setter((current) => {
@@ -183,22 +205,26 @@ function CreateDispatch() {
     });
   }
 
-  function chooseCentre(code) {
-    const centre = centres.find((entry) => entry.code === code);
-    setForm((current) => ({
+  function assignCentre(tagNumber, code) {
+    setCentreByTag((current) => ({ ...current, [Number(tagNumber)]: code }));
+  }
+
+  function applyBulkCentre(code) {
+    setBulkCentreCode(code);
+    setCentreByTag((current) => ({
       ...current,
-      centreCode: code,
-      centreName: centre?.name || '',
-      phone: centre?.phone || '',
-      address: centre?.address || '',
+      ...Object.fromEntries(selectedItems.map((item) => [Number(item.tag_number), code])),
     }));
+  }
+
+  function updateCentreDetail(code, field, value) {
+    setCentreDetails((current) => ({ ...current, [code]: { ...(current[code] || { code }), [field]: value } }));
   }
 
   async function createDispatch() {
     if (!selectedItems.length) return toast.error('Select at least one stock item');
-    if (!form.centreName.trim()) return toast.error('Enter the hallmarking centre name');
-    if (!form.phone.trim()) return toast.error('Enter the hallmarking centre phone');
-    if (!form.address.trim()) return toast.error('Enter the hallmarking centre address');
+    const incompleteCentre = usedCentreCodes.find((code) => !centreDetails[code]?.name?.trim() || !centreDetails[code]?.phone?.trim() || !centreDetails[code]?.address?.trim());
+    if (incompleteCentre) return toast.error(`Complete name, phone, and address for ${incompleteCentre}`);
     if (hasUnverified && !allowUnverified) return toast.error('Confirm the RFID warning before dispatch');
     setSaving(true);
     try {
@@ -206,7 +232,8 @@ function CreateDispatch() {
         batch_ids: [...selectedBatches],
         tag_numbers: selectedItems.map((item) => Number(item.tag_number)),
         include_stamped_tag_numbers: [...selectedStamped],
-        centre: { code: form.centreCode, name: form.centreName, phone: form.phone, address: form.address },
+        include_huid_assigned_tag_numbers: [...selectedHuid],
+        assignments: buildCentreAssignments(selectedItems, centreByTag, centreDetails),
         dispatch_date: form.dispatchDate,
         reference: form.reference || null,
         notes: form.notes || null,
@@ -263,12 +290,18 @@ function CreateDispatch() {
             <section className="overflow-hidden rounded-lg border border-[#D9C9AD] bg-white">
               <div className="flex items-center justify-between border-b border-[#E7D9BE] bg-[#F5EEDC] px-3 py-2.5"><h2 className="text-sm font-semibold">2. Products going to centre</h2>{candidateLoading && <Loader2 size={15} className="animate-spin" />}</div>
               {!selectedBatches.size ? <div className="p-8 text-center text-sm text-[#7A685C]">Select one or more batches.</div> : null}
-              {selectedBatches.size > 0 && !candidateLoading && !(candidateData?.ready_items || []).length && !(candidateData?.stamped_no_huid_items || []).length ? <div className="p-8 text-center text-sm text-[#7A685C]">No eligible products in these batches.</div> : null}
-              {(candidateData?.ready_items || []).length > 0 && <div className="divide-y divide-[#EFE5D2]">{candidateData.ready_items.map((item) => <CandidateRow key={item.tag_number} item={item} checked={selectedReady.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedReady, item.tag_number, checked)} />)}</div>}
+              {selectedBatches.size > 0 && !candidateLoading && !(candidateData?.ready_items || []).length && !(candidateData?.stamped_no_huid_items || []).length && !(candidateData?.huid_assigned_items || []).length ? <div className="p-8 text-center text-sm text-[#7A685C]">No eligible products in these batches.</div> : null}
+              {(candidateData?.ready_items || []).length > 0 && <div className="divide-y divide-[#EFE5D2]">{candidateData.ready_items.map((item) => <CandidateRow key={item.tag_number} item={item} centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedReady.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedReady, item.tag_number, checked)} />)}</div>}
               {(candidateData?.stamped_no_huid_items || []).length > 0 && (
                 <div className="border-t-4 border-amber-200">
                   <div className="flex items-center gap-2 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"><AlertTriangle size={14} /> Stamped without recorded HUID</div>
-                  <div className="divide-y divide-[#EFE5D2]">{candidateData.stamped_no_huid_items.map((item) => <CandidateRow key={item.tag_number} item={item} explicit checked={selectedStamped.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedStamped, item.tag_number, checked)} />)}</div>
+                  <div className="divide-y divide-[#EFE5D2]">{candidateData.stamped_no_huid_items.map((item) => <CandidateRow key={item.tag_number} item={item} explicit centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedStamped.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedStamped, item.tag_number, checked)} />)}</div>
+                </div>
+              )}
+              {(candidateData?.huid_assigned_items || []).length > 0 && (
+                <div className="border-t-4 border-emerald-200">
+                  <div className="flex items-center gap-2 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900"><CheckCircle2 size={14} /> HUID imported, send for printing / centre processing</div>
+                  <div className="divide-y divide-[#EFE5D2]">{candidateData.huid_assigned_items.map((item) => <CandidateRow key={item.tag_number} item={item} explicit huidAssigned centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedHuid.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedHuid, item.tag_number, checked)} />)}</div>
                 </div>
               )}
             </section>
@@ -276,17 +309,21 @@ function CreateDispatch() {
             <TotalsBand items={selectedItems} />
 
             <section className="rounded-lg border border-[#D9C9AD] bg-white p-4">
-              <h2 className="mb-3 text-sm font-semibold">3. Hallmarking centre</h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">3. Assign hallmarking centres</h2><span className="text-xs text-[#78675B]">{usedCentreCodes.length} centre{usedCentreCodes.length === 1 ? '' : 's'} in this export</span></div>
               <div className="mb-4 grid grid-cols-3 overflow-hidden rounded-md border border-[#D9C9AD]">
-                {centres.map((centre) => <button key={centre.code} type="button" onClick={() => chooseCentre(centre.code)} className={`px-3 py-2 text-xs font-semibold ${form.centreCode === centre.code ? 'bg-[#5C0E1B] text-white' : 'bg-white text-[#5F5046] hover:bg-[#F5EEDC]'}`}>{centre.code === 'SHREEJI' ? 'Shreeji' : centre.code === 'OTHER' ? 'Other' : 'VAB'}</button>)}
+                {centres.map((centre) => <button key={centre.code} type="button" onClick={() => applyBulkCentre(centre.code)} className={`px-3 py-2 text-xs font-semibold ${bulkCentreCode === centre.code ? 'bg-[#5C0E1B] text-white' : 'bg-white text-[#5F5046] hover:bg-[#F5EEDC]'}`}>All to {centre.code === 'SHREEJI' ? 'Shreeji' : centre.code === 'OTHER' ? 'Other' : 'VAB'}</button>)}
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <label className="text-xs font-medium text-[#67564A]">Centre name<input value={form.centreName} onChange={(event) => setForm({ ...form, centreName: event.target.value })} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
-                <label className="text-xs font-medium text-[#67564A]">Phone<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" inputMode="tel" /></label>
-                <label className="text-xs font-medium text-[#67564A] md:col-span-2">Address<textarea value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} className="mt-1 min-h-20 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
-                <label className="text-xs font-medium text-[#67564A]">Dispatch date<input type="date" max={TODAY} value={form.dispatchDate} onChange={(event) => setForm({ ...form, dispatchDate: event.target.value })} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
-                <label className="text-xs font-medium text-[#67564A]">Reference<input value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
-                <label className="text-xs font-medium text-[#67564A] md:col-span-2">Notes<textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="mt-1 min-h-20 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
+              <div className="space-y-3">
+                {usedCentreCodes.map((code) => {
+                  const details = centreDetails[code] || { code, name: '', phone: '', address: '' };
+                  const count = selectedItems.filter((item) => centreByTag[Number(item.tag_number)] === code).length;
+                  return <div key={code} className="border-t border-[#E7D9BE] pt-3 first:border-t-0 first:pt-0"><div className="mb-2 text-xs font-semibold text-[#5C0E1B]">{code} · {count} products</div><div className="grid gap-3 md:grid-cols-2"><label className="text-xs font-medium text-[#67564A]">Centre name<input value={details.name || ''} onChange={(event) => updateCentreDetail(code, 'name', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label><label className="text-xs font-medium text-[#67564A]">Phone<input value={details.phone || ''} onChange={(event) => updateCentreDetail(code, 'phone', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" inputMode="tel" /></label><label className="text-xs font-medium text-[#67564A] md:col-span-2">Address<textarea value={details.address || ''} onChange={(event) => updateCentreDetail(code, 'address', event.target.value)} className="mt-1 min-h-16 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label></div></div>;
+                })}
+                <div className="grid gap-3 border-t border-[#E7D9BE] pt-3 md:grid-cols-2">
+                  <label className="text-xs font-medium text-[#67564A]">Dispatch date<input type="date" max={TODAY} value={form.dispatchDate} onChange={(event) => setForm({ ...form, dispatchDate: event.target.value })} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
+                  <label className="text-xs font-medium text-[#67564A]">Reference<input value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
+                  <label className="text-xs font-medium text-[#67564A] md:col-span-2">Notes<textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="mt-1 min-h-20 w-full rounded-md border border-[#D9C9AD] px-3 py-2.5 text-sm text-[#2D211B]" /></label>
+                </div>
               </div>
               {hasUnverified && <label className="mt-4 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900"><input type="checkbox" checked={allowUnverified} onChange={(event) => setAllowUnverified(event.target.checked)} className="mt-0.5 h-4 w-4 accent-red-700" /><span><b>RFID verification exception.</b> One or more selected tags are not attached and tallied.</span></label>}
               <div className="mt-4 flex justify-end"><button type="button" onClick={createDispatch} disabled={saving || !selectedItems.length} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#5C0E1B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-45">{saving ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}{saving ? 'Confirming' : `Confirm dispatch (${selectedItems.length})`}</button></div>
@@ -300,7 +337,7 @@ function CreateDispatch() {
                 {dispatches.length === 0 && <div className="p-6 text-center text-sm text-[#7A685C]">No dispatches yet.</div>}
                 {dispatches.map((dispatch) => {
                   const totals = dispatchTotals(dispatch.items);
-                  return <button key={dispatch.id} type="button" onClick={() => navigate(`/stock/hallmark-dispatches/${dispatch.id}`)} className="block w-full p-3 text-left hover:bg-[#FFFDF8]"><div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-[#5C0E1B]">{dispatch.dispatch_number}</span><ChevronRight size={15} /></div><div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-xs text-[#625247]">{dispatch.centre?.name}</span><StatusPill status={dispatch.status} /></div><div className="mt-2 text-[10px] text-[#8B7767]">{dispatch.dispatch_date} · {totals.products} products · {totals.pieces} pieces</div></button>;
+                  return <button key={dispatch.id} type="button" onClick={() => navigate(`/stock/hallmark-dispatches/${dispatch.id}`)} className="block w-full p-3 text-left hover:bg-[#FFFDF8]"><div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-[#5C0E1B]">{dispatch.dispatch_number}</span><ChevronRight size={15} /></div><div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-xs text-[#625247]">{getDispatchCentres(dispatch).map((centre) => centre.code || centre.name).join(', ')}</span><StatusPill status={dispatch.status} /></div><div className="mt-2 text-[10px] text-[#8B7767]">{dispatch.dispatch_date} · {totals.products} products · {totals.pieces} pieces</div></button>;
                 })}
               </div>
             </div>
@@ -309,10 +346,6 @@ function CreateDispatch() {
       </main>
     </AppLayout>
   );
-}
-
-function blankPiece(item, centreCode) {
-  return { huid: '', weight_grams: '', issue_date: TODAY, category: item.category || '', centre: centreCode || 'OTHER' };
 }
 
 function DispatchDetail() {
@@ -326,6 +359,8 @@ function DispatchDetail() {
   const [selectedTags, setSelectedTags] = useState(() => new Set());
   const [returns, setReturns] = useState({});
   const [notes, setNotes] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -350,7 +385,7 @@ function DispatchDetail() {
       return next;
     });
     if (checked && !returns[item.tag_number]) {
-      setReturns((current) => ({ ...current, [item.tag_number]: Array.from({ length: Math.max(1, Number(item.piece_count) || 1) }, () => blankPiece(item, dispatch.centre?.code)) }));
+      setReturns((current) => ({ ...current, [item.tag_number]: getInitialReturnPieces(item) }));
     }
   }
 
@@ -393,9 +428,23 @@ function DispatchDetail() {
     }
   }
 
+  async function removeDispatch() {
+    setDeleting(true);
+    try {
+      await del(`/hallmark-dispatches/${encodeURIComponent(dispatch.id)}`);
+      toast.success(`${dispatch.dispatch_number} deleted and stock released`);
+      navigate('/stock/hallmark-dispatches');
+    } catch (error) {
+      toast.error(getError(error, 'Could not delete dispatch'));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function share() {
     const totals = dispatchTotals(dispatch.items);
-    const text = `${dispatch.dispatch_number} · ${dispatch.dispatch_date}\n${dispatch.centre?.name || ''}\n${totals.products} products · ${totals.pieces} pieces · ${fmtWeight(totals.gross)} gross`;
+    const centreNames = getDispatchCentres(dispatch).map((centre) => centre.name || centre.code).join(', ');
+    const text = `${dispatch.dispatch_number} · ${dispatch.dispatch_date}\n${centreNames}\n${totals.products} products · ${totals.pieces} pieces · ${fmtWeight(totals.gross)} gross`;
     try {
       const blob = await fetchDownload(dispatch.id, 'pdf');
       const file = new File([blob], `${dispatch.dispatch_number}.pdf`, { type: 'application/pdf' });
@@ -411,14 +460,17 @@ function DispatchDetail() {
 
   if (loading || !dispatch) return <AppLayout><div className="flex min-h-[60vh] items-center justify-center bg-[#FBF8F1]"><Loader2 className="mr-2 animate-spin" size={18} /> Loading dispatch</div></AppLayout>;
   const returnedItems = (dispatch.items || []).filter((item) => item.return_status === 'returned');
+  const dispatchCentres = getDispatchCentres(dispatch);
+  const canDelete = dispatch.status === 'dispatched' && returnedItems.length === 0;
 
   return (
     <AppLayout>
       <main className="min-h-screen bg-[#FBF8F1] pb-24 text-[#2D211B]">
         <header className="border-b border-[#E7D9BE] bg-white">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6">
-            <div className="flex items-center gap-3"><button type="button" onClick={() => navigate('/stock/hallmark-dispatches')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-[#F5EEDC]" aria-label="Back to dispatch list"><ArrowLeft size={19} /></button><div><div className="flex items-center gap-2"><h1 className="font-mono text-lg font-semibold">{dispatch.dispatch_number}</h1><StatusPill status={dispatch.status} /></div><div className="mt-0.5 text-xs text-[#78675B]">{dispatch.dispatch_date} · {dispatch.centre?.name}</div></div></div>
+            <div className="flex items-center gap-3"><button type="button" onClick={() => navigate('/stock/hallmark-dispatches')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-[#F5EEDC]" aria-label="Back to dispatch list"><ArrowLeft size={19} /></button><div><div className="flex items-center gap-2"><h1 className="font-mono text-lg font-semibold">{dispatch.dispatch_number}</h1><StatusPill status={dispatch.status} /></div><div className="mt-0.5 text-xs text-[#78675B]">{dispatch.dispatch_date} · {dispatchCentres.map((centre) => centre.name || centre.code).join(', ')}</div></div></div>
             <div className="flex items-center gap-2">
+              {canDelete && <button type="button" onClick={() => setDeleteOpen(true)} disabled={deleting} className="grid h-10 w-10 place-items-center rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50" title="Delete dispatch" aria-label="Delete dispatch">{deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={17} />}</button>}
               <button type="button" onClick={() => download('pdf')} disabled={downloading} className="grid h-10 w-10 place-items-center rounded-md border border-[#D9C9AD] bg-white hover:bg-[#F5EEDC]" title="Download PDF" aria-label="Download PDF">{downloading === 'pdf' ? <Loader2 size={16} className="animate-spin" /> : <FileText size={17} />}</button>
               <button type="button" onClick={() => download('excel')} disabled={downloading} className="grid h-10 w-10 place-items-center rounded-md border border-[#D9C9AD] bg-white hover:bg-[#F5EEDC]" title="Download Excel" aria-label="Download Excel">{downloading === 'excel' ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={17} />}</button>
               <button type="button" onClick={share} className="inline-flex h-10 items-center gap-2 rounded-md bg-[#5C0E1B] px-3 text-sm font-semibold text-white hover:bg-[#76172A]"><Share2 size={16} /> Share</button>
@@ -428,7 +480,7 @@ function DispatchDetail() {
 
         <div className="mx-auto max-w-7xl space-y-5 px-3 py-5 md:px-6">
           <TotalsBand items={dispatch.items} />
-          <section className="grid gap-3 border-y border-[#D9C9AD] bg-white px-4 py-3 text-xs md:grid-cols-4"><div><span className="text-[#8B7767]">Centre phone</span><div className="mt-1 font-medium">{dispatch.centre?.phone || '-'}</div></div><div><span className="text-[#8B7767]">Batches</span><div className="mt-1 font-mono font-medium">{(dispatch.batch_ids || []).join(', ')}</div></div><div><span className="text-[#8B7767]">Reference</span><div className="mt-1 font-medium">{dispatch.reference || '-'}</div></div><div><span className="text-[#8B7767]">Returned</span><div className="mt-1 font-medium">{returnedItems.length} / {dispatch.items?.length || 0} products</div></div></section>
+          <section className="grid gap-3 border-y border-[#D9C9AD] bg-white px-4 py-3 text-xs md:grid-cols-4"><div><span className="text-[#8B7767]">Centres</span><div className="mt-1 font-medium">{dispatchCentres.map((centre) => `${centre.code}: ${centre.phone || '-'}`).join(' · ')}</div></div><div><span className="text-[#8B7767]">Batches</span><div className="mt-1 font-mono font-medium">{(dispatch.batch_ids || []).join(', ')}</div></div><div><span className="text-[#8B7767]">Reference</span><div className="mt-1 font-medium">{dispatch.reference || '-'}</div></div><div><span className="text-[#8B7767]">Returned</span><div className="mt-1 font-medium">{returnedItems.length} / {dispatch.items?.length || 0} products</div></div></section>
 
           {pendingItems.length > 0 && (
             <section className="overflow-hidden rounded-lg border border-[#D9C9AD] bg-white">
@@ -437,8 +489,8 @@ function DispatchDetail() {
                 {filteredPending.map((item) => {
                   const selected = selectedTags.has(Number(item.tag_number));
                   const pieces = returns[item.tag_number] || [];
-                  return <div key={item.tag_number} className={selected ? 'bg-[#FFFDF8]' : 'bg-white'}><label className="flex cursor-pointer items-center gap-3 p-3"><input type="checkbox" checked={selected} onChange={(event) => toggleReturnItem(item, event.target.checked)} className="h-5 w-5 accent-[#5C0E1B]" /><JewelleryThumb item={item} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-semibold text-[#5C0E1B]">#{item.tag_number}</span><span className="truncate text-sm font-semibold">{item.item_name}</span></div><div className="mt-0.5 text-xs text-[#78675B]">{item.category} · {item.purity}/{item.touch} · {item.piece_count} physical piece{Number(item.piece_count) === 1 ? '' : 's'}</div></div><div className="font-mono text-xs">{fmtWeight(item.gross_weight_grams)}</div></label>
-                    {selected && <div className="border-t border-[#EFE5D2] bg-white px-3 pb-3"><div className="hidden grid-cols-[3rem_8rem_8rem_9rem_1fr_8rem] gap-2 py-2 text-[10px] font-semibold uppercase text-[#8B7767] md:grid"><span>Piece</span><span>HUID</span><span>Actual g</span><span>BIS issue date</span><span>Category</span><span>Centre</span></div>{pieces.map((piece, index) => <div key={index} className="grid gap-2 border-t border-[#F1E8DA] py-3 md:grid-cols-[3rem_8rem_8rem_9rem_1fr_8rem] md:border-0 md:py-1"><div className="text-xs font-semibold md:pt-2">{index + 1}/{pieces.length}</div><label className="text-[10px] text-[#8B7767] md:text-transparent">HUID<input value={piece.huid} onChange={(event) => updatePiece(item.tag_number, index, 'huid', event.target.value)} placeholder="ABC123" className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 font-mono text-sm uppercase text-[#2D211B] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">Actual g<input type="number" min="0.001" step="0.001" value={piece.weight_grams} onChange={(event) => updatePiece(item.tag_number, index, 'weight_grams', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 font-mono text-sm text-[#2D211B] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">BIS date<input type="date" max={TODAY} value={piece.issue_date} onChange={(event) => updatePiece(item.tag_number, index, 'issue_date', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 text-sm text-[#2D211B] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">Category<input value={piece.category} onChange={(event) => updatePiece(item.tag_number, index, 'category', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 text-sm text-[#2D211B] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">Centre<select value={piece.centre} onChange={(event) => updatePiece(item.tag_number, index, 'centre', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 text-sm text-[#2D211B] md:mt-0"><option value="VAB">VAB</option><option value="SHREEJI">Shreeji</option><option value="OTHER">Other</option></select></label></div>)}</div>}
+                  return <div key={item.tag_number} className={selected ? 'bg-[#FFFDF8]' : 'bg-white'}><label className="flex cursor-pointer items-center gap-3 p-3"><input type="checkbox" checked={selected} onChange={(event) => toggleReturnItem(item, event.target.checked)} className="h-5 w-5 accent-[#5C0E1B]" /><JewelleryThumb item={item} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-semibold text-[#5C0E1B]">#{item.tag_number}</span><span className="truncate text-sm font-semibold">{item.item_name}</span>{item.dispatch_purpose === 'existing_huid_print' && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Imported HUID</span>}</div><div className="mt-0.5 text-xs text-[#78675B]">{item.category} · {item.purity}/{item.touch} · {Math.max(Number(item.piece_count) || 1, item.existing_huids?.length || 0)} physical pieces · {item.centre?.code || 'OTHER'}</div></div><div className="font-mono text-xs">{fmtWeight(item.gross_weight_grams)}</div></label>
+                    {selected && <div className="border-t border-[#EFE5D2] bg-white px-3 pb-3"><div className="hidden grid-cols-[3rem_8rem_8rem_9rem_1fr_8rem] gap-2 py-2 text-[10px] font-semibold uppercase text-[#8B7767] md:grid"><span>Piece</span><span>HUID</span><span>{item.dispatch_purpose === 'existing_huid_print' ? 'Original g' : 'Actual g'}</span><span>BIS issue date</span><span>Category</span><span>Centre</span></div>{pieces.map((piece, index) => <div key={index} className="grid gap-2 border-t border-[#F1E8DA] py-3 md:grid-cols-[3rem_8rem_8rem_9rem_1fr_8rem] md:border-0 md:py-1"><div className="text-xs font-semibold md:pt-2">{index + 1}/{pieces.length}</div><label className="text-[10px] text-[#8B7767] md:text-transparent">HUID<input value={piece.huid} readOnly={item.dispatch_purpose === 'existing_huid_print'} onChange={(event) => updatePiece(item.tag_number, index, 'huid', event.target.value)} placeholder="ABC123" className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 font-mono text-sm uppercase text-[#2D211B] read-only:bg-[#F5EEDC] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">Weight g<input type="number" min="0.001" step="0.001" value={piece.weight_grams} readOnly={item.dispatch_purpose === 'existing_huid_print'} onChange={(event) => updatePiece(item.tag_number, index, 'weight_grams', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 font-mono text-sm text-[#2D211B] read-only:bg-[#F5EEDC] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">BIS date<input type="date" max={TODAY} value={piece.issue_date} onChange={(event) => updatePiece(item.tag_number, index, 'issue_date', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 text-sm text-[#2D211B] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">Category<input value={piece.category} onChange={(event) => updatePiece(item.tag_number, index, 'category', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 text-sm text-[#2D211B] md:mt-0" /></label><label className="text-[10px] text-[#8B7767] md:text-transparent">Centre<select value={piece.centre} onChange={(event) => updatePiece(item.tag_number, index, 'centre', event.target.value)} className="mt-1 w-full rounded-md border border-[#D9C9AD] px-2 py-2 text-sm text-[#2D211B] md:mt-0"><option value="VAB">VAB</option><option value="SHREEJI">Shreeji</option><option value="OTHER">Other</option></select></label></div>)}</div>}
                   </div>;
                 })}
               </div>
@@ -451,6 +503,15 @@ function DispatchDetail() {
           <div className="flex justify-start"><button type="button" onClick={() => navigate('/stock/hallmark-dispatches')} className="inline-flex items-center gap-2 rounded-md border border-[#D9C9AD] bg-white px-3 py-2 text-sm font-semibold hover:bg-[#F5EEDC]"><Undo2 size={15} /> Dispatch list</button></div>
         </div>
       </main>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete ${dispatch.dispatch_number}?`}
+        description="This permanently removes the untouched dispatch and releases every product back to its previous stock status. It cannot be undone."
+        confirmText="Delete dispatch"
+        confirmVariant="destructive"
+        onConfirm={removeDispatch}
+      />
     </AppLayout>
   );
 }

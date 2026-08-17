@@ -235,6 +235,24 @@ export function makeBlankStockRow(defaults = {}) {
   };
 }
 
+export function normalizeRestoredBatchRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row) => row && typeof row === 'object' && !Array.isArray(row))
+    .map((row) => ({
+      ...row,
+      // Older builds persisted FastAPI validation arrays here. Rendering those
+      // objects as React children crashes the entire restored batch screen.
+      create_error: typeof row.create_error === 'string'
+        ? row.create_error
+        : row.create_error
+          ? 'Previous save failed. Review this item and try again.'
+          : '',
+      // A browser can close while a request is in flight; restored rows must be editable.
+      create_status: row.create_status === 'saving' ? 'draft' : row.create_status,
+    }));
+}
+
 export function duplicateStockRow(row) {
   return makeBlankStockRow({
     item_name: row.item_name,
