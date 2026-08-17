@@ -2,6 +2,20 @@
 
 ## Unreleased - 2026-08-17
 
+### Stock Batch Draft Choice and Item Removal
+
+#### Staff choose whether to restore an unfinished batch
+
+**ELI5:** An old batch waits safely until you choose Continue or Start clean.
+
+**Real example:** Opening `/stock/new?mode=batch` with an unfinished batch now shows a persistent choice: **Restore draft** or **Start without draft**. The ERP no longer restores automatically, and background autosave cannot replace the old draft with a blank batch while that choice is waiting.
+
+#### Unsaved items can be removed from a batch
+
+**ELI5:** A wrong ring or tops line can be removed without throwing away the whole batch.
+
+**Real example:** Open any unsaved item and use the delete icon. After confirmation, the item is removed, its unsaved uploaded photos are cleaned up, and the correct neighboring item stays selected. Clearing the only item leaves one fresh blank item. A row that already created live stock is protected and must be managed from Stock Items instead.
+
 ### Add Stock Batch Page Restored
 
 #### Old failed drafts no longer crash the batch entry screen

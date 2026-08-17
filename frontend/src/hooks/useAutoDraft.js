@@ -10,7 +10,7 @@ import { getApiFirmId } from '../utils/api';
  * @param {object} stateObj - Object containing all form state to save
  * @param {function} restoreCallback - Called with saved state if user confirms restore
  * @param {object} options - Draft timing, restore behaviour, and optional state projection.
- * @returns {{ clearDraft: function, saveDraft: function, restoreStatus: string }}
+ * @returns {{ clearDraft: function, saveDraft: function, restoreStatus: string, restoreAvailableDraft: function, discardAvailableDraft: function }}
  */
 export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback, options = {}) {
   const {
@@ -30,6 +30,8 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
   const restoredRef = useRef(false);
   const mountedRef = useRef(true);
   const suspendedRef = useRef(false);
+  const awaitingDecisionRef = useRef(false);
+  const availableDraftRef = useRef(null);
   const [restoreStatus, setRestoreStatus] = useState('pending');
 
   // Sync ref on every render (synchronous — guarantees unmount save sees latest state)
@@ -39,7 +41,7 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
 
   // Save draft to localStorage
   const saveDraft = useCallback(() => {
-    if (!enabled || !mountedRef.current || suspendedRef.current) return;
+    if (!enabled || !mountedRef.current || suspendedRef.current || awaitingDecisionRef.current) return;
     try {
       const data = { state: serializeRef.current(stateRef.current), savedAt: new Date().toISOString() };
       localStorage.setItem(storageKey, JSON.stringify(data));
@@ -49,7 +51,26 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
   // Clear draft from localStorage
   const clearDraft = useCallback(({ suspend = false } = {}) => {
     suspendedRef.current = suspend;
+    awaitingDecisionRef.current = false;
+    availableDraftRef.current = null;
     try { localStorage.removeItem(storageKey); } catch {}
+  }, [storageKey]);
+
+  const restoreAvailableDraft = useCallback(() => {
+    const draft = availableDraftRef.current;
+    if (!draft) return false;
+    awaitingDecisionRef.current = false;
+    availableDraftRef.current = null;
+    restoreCallbackRef.current(draft);
+    setRestoreStatus('restored');
+    return true;
+  }, []);
+
+  const discardAvailableDraft = useCallback(() => {
+    awaitingDecisionRef.current = false;
+    availableDraftRef.current = null;
+    try { localStorage.removeItem(storageKey); } catch {}
+    setRestoreStatus('discarded');
   }, [storageKey]);
 
   // Restore draft on mount (once)
@@ -86,30 +107,30 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
         return;
       }
 
+      availableDraftRef.current = state;
+      awaitingDecisionRef.current = true;
       setRestoreStatus('available');
+      if (restoreMode === 'manual') return;
+
       // Non-blocking toast with action — works on mobile (no window.confirm suppression)
       toast(`Unsaved draft from ${timeAgo} ago`, {
-        duration: 8000,
+        duration: Infinity,
         action: {
           label: 'Restore',
-          onClick: () => {
-            restoreCallbackRef.current(state);
-            setRestoreStatus('restored');
-          },
+          onClick: restoreAvailableDraft,
         },
         cancel: {
           label: 'Discard',
-          onClick: () => {
-            localStorage.removeItem(storageKey);
-            setRestoreStatus('discarded');
-          },
+          onClick: discardAvailableDraft,
         },
       });
     } catch {
+      awaitingDecisionRef.current = false;
+      availableDraftRef.current = null;
       localStorage.removeItem(storageKey);
       setRestoreStatus('error');
     }
-  }, [storageKey, ttlHours, enabled, restoreMode]);
+  }, [storageKey, ttlHours, enabled, restoreMode, restoreAvailableDraft, discardAvailableDraft]);
 
   // Save shortly after a field changes. Useful for mobile forms that may be
   // killed before the normal interval or React unmount cleanup can run.
@@ -146,7 +167,7 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (enabled && !suspendedRef.current) {
+      if (enabled && !suspendedRef.current && !awaitingDecisionRef.current) {
         try {
           const data = { state: serializeRef.current(stateRef.current), savedAt: new Date().toISOString() };
           localStorage.setItem(`draft_${userId || 'anon'}_${getApiFirmId()}_${pageKey}`, JSON.stringify(data));
@@ -155,5 +176,5 @@ export default function useAutoDraft(pageKey, userId, stateObj, restoreCallback,
     };
   }, [pageKey, userId, enabled]); // eslint-disable-line
 
-  return { clearDraft, saveDraft, restoreStatus };
+  return { clearDraft, saveDraft, restoreStatus, restoreAvailableDraft, discardAvailableDraft };
 }

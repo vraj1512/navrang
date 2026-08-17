@@ -7,14 +7,14 @@ jest.mock('sonner', () => ({
   toast: Object.assign(jest.fn(), { success: jest.fn() }),
 }));
 
-function Harness({ value, onRestore, controlsRef, serialize }) {
+function Harness({ value, onRestore, controlsRef, serialize, restoreMode = 'auto' }) {
   const controls = useAutoDraft(
     'stock_batch_import_RING714',
     'staff-1',
     { value },
     onRestore,
     {
-      restoreMode: 'auto',
+      restoreMode,
       saveOnChange: true,
       changeDelayMs: 350,
       intervalMs: 5000,
@@ -90,6 +90,65 @@ describe('useAutoDraft', () => {
     });
 
     expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ value: 'updated' });
+  });
+
+  test('waits for an explicit decision without overwriting an available draft', async () => {
+    const onRestore = jest.fn();
+    const savedDraft = {
+      state: { value: 'saved batch' },
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(storageKey, JSON.stringify(savedDraft));
+
+    await act(async () => {
+      root.render(
+        <Harness
+          value="new blank batch"
+          onRestore={onRestore}
+          controlsRef={controlsRef}
+          restoreMode="manual"
+        />,
+      );
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(10000);
+    });
+
+    expect(onRestore).not.toHaveBeenCalled();
+    expect(container.querySelector('span').dataset.status).toBe('available');
+    expect(JSON.parse(localStorage.getItem(storageKey))).toEqual(savedDraft);
+
+    act(() => controlsRef.current.restoreAvailableDraft());
+
+    expect(onRestore).toHaveBeenCalledWith({ value: 'saved batch' });
+    expect(container.querySelector('span').dataset.status).toBe('restored');
+  });
+
+  test('discards an available manual draft and allows a fresh draft to save', async () => {
+    localStorage.setItem(storageKey, JSON.stringify({
+      state: { value: 'old batch' },
+      savedAt: new Date().toISOString(),
+    }));
+
+    await act(async () => {
+      root.render(
+        <Harness
+          value="fresh batch"
+          onRestore={jest.fn()}
+          controlsRef={controlsRef}
+          restoreMode="manual"
+        />,
+      );
+    });
+
+    act(() => controlsRef.current.discardAvailableDraft());
+    expect(localStorage.getItem(storageKey)).toBeNull();
+    expect(container.querySelector('span').dataset.status).toBe('discarded');
+
+    await act(async () => {
+      jest.advanceTimersByTime(350);
+    });
+    expect(JSON.parse(localStorage.getItem(storageKey)).state).toEqual({ value: 'fresh batch' });
   });
 
   test('does not recreate a successfully cleared draft during unmount', async () => {

@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState, memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArchiveRestore, ArrowLeft, Check, ChevronRight, Gem, Loader2, Plus, Printer, RotateCcw, ShieldCheck, Tag, X } from 'lucide-react';
+import { AlertTriangle, ArchiveRestore, ArrowLeft, Check, ChevronRight, Gem, Loader2, Plus, Printer, RotateCcw, ShieldCheck, Tag, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
 import useAutoDraft from '../../hooks/useAutoDraft';
-import { get, getApiErrorMessage, post, put } from '../../utils/api';
+import { del, get, getApiErrorMessage, post, put } from '../../utils/api';
+import { getImageKey } from '../../utils/imageUtils';
 import StockImageField from './StockImageField';
 import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
+  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -118,6 +120,7 @@ const ItemCard = memo(function ItemCard({ row, index, active, onSelect }) {
     <button
       type="button"
       onClick={() => onSelect(index)}
+      aria-label={`Edit item ${index + 1}: ${row.item_name || 'New item'}`}
       className={`group relative w-full rounded-2xl border p-3.5 text-left transition-all ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
     >
       {active && <span className="absolute left-0 top-3.5 h-8 w-1 rounded-r-full bg-[#5C0E1B]" />}
@@ -208,7 +211,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
+function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onRequestRemove, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
   const net = computeNetWeight(row);
   const issueFields = new Set((issues || []).map((issue) => issue.field));
   const missing = (issues || []).map((issue) => issue.label);
@@ -227,7 +230,20 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
             <p className="mt-1 text-[.72rem] text-[#9A8674]">Item {index + 1} of {rowCount} · one stock tag for this item</p>
           </div>
         </div>
-        {row.create_status === 'created' && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[.7rem] font-semibold text-emerald-700"><Check size={12} strokeWidth={3} />Saved</span>}
+        <div className="flex items-center gap-2">
+          {row.create_status === 'created' && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[.7rem] font-semibold text-emerald-700"><Check size={12} strokeWidth={3} />Saved</span>}
+          {onRequestRemove && row.create_status !== 'created' && (
+            <button
+              type="button"
+              onClick={onRequestRemove}
+              className="grid h-9 w-9 place-items-center rounded-lg text-[#9B2C3D] transition hover:bg-[#9B2C3D]/10"
+              aria-label={`Delete item ${index + 1}`}
+              title="Delete this item from the batch"
+            >
+              <Trash2 size={17} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-6 p-5">
@@ -374,6 +390,7 @@ export default function StockBatchEntry() {
   const [reviewAttempted, setReviewAttempted] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [removeCandidateIndex, setRemoveCandidateIndex] = useState(null);
   const [saveProgress, setSaveProgress] = useState({ completed: 0, total: 0 });
   const [itemNameSuggestions] = useState(() => loadCatalogSuggestions('item_name'));
   const [categorySuggestions] = useState(() => loadCatalogSuggestions('category'));
@@ -423,7 +440,7 @@ export default function StockBatchEntry() {
     }
   }, []);
 
-  const { clearDraft, restoreStatus } = useAutoDraft(
+  const { clearDraft, restoreStatus, restoreAvailableDraft, discardAvailableDraft } = useAutoDraft(
     draftPageKey,
     user?.id,
     { munimPrefill, supplierId, batchFields, rows, activeIndex },
@@ -432,14 +449,14 @@ export default function StockBatchEntry() {
       enabled: Boolean(user?.id),
       ttlHours: 24 * 7,
       intervalMs: 5000,
-      restoreMode: 'auto',
+      restoreMode: 'manual',
       saveOnChange: true,
       changeDelayMs: 350,
     },
   );
 
   useEffect(() => {
-    if (!munimRef || munimPrefill || !['empty', 'expired', 'error'].includes(restoreStatus)) return undefined;
+    if (!munimRef || munimPrefill || !['empty', 'expired', 'error', 'discarded'].includes(restoreStatus)) return undefined;
     let active = true;
     get(`/stock-import/${encodeURIComponent(munimRef)}`)
       .then((res) => {
@@ -470,7 +487,7 @@ export default function StockBatchEntry() {
   }, [munimPrefill]);
 
   useEffect(() => {
-    if (restoreStatus === 'pending' || restoreStatus === 'restored') return undefined;
+    if (!['empty', 'expired', 'error', 'discarded'].includes(restoreStatus)) return undefined;
     let active = true;
     get('/stock/batch/next')
       .then((res) => {
@@ -552,6 +569,44 @@ export default function StockBatchEntry() {
     setRows((prev) => [...prev, newRow]);
     setActiveIndex(rows.length);
   }, [rows.length, supplier]);
+
+  const requestRemoveItem = useCallback(() => {
+    if (activeRow?.create_status === 'created') {
+      toast.error('This item is already saved. Delete it from Stock Items instead.');
+      return;
+    }
+    setRemoveCandidateIndex(activeIndex);
+  }, [activeIndex, activeRow]);
+
+  const confirmRemoveItem = useCallback(() => {
+    const result = removeBatchDraftRow(rows, activeIndex, removeCandidateIndex);
+    if (!result.removed) {
+      toast.error('This item cannot be removed from the draft');
+      return;
+    }
+
+    const removedImages = [
+      ...(Array.isArray(result.removed.image_urls) ? result.removed.image_urls : []),
+      result.removed.supplier_tag_image_url,
+    ].filter(Boolean);
+    removedImages.forEach((url) => {
+      const imageKey = getImageKey(url);
+      if (!imageKey) return;
+      del(`/upload/${encodeURIComponent(imageKey)}`).catch(() => {
+        toast.error('Item removed, but one uploaded photo could not be cleaned up');
+      });
+    });
+
+    const clearedOnlyItem = result.rows.length === 0;
+    const nextRows = clearedOnlyItem
+      ? [applySupplierWastage(makeBlankStockRow(), supplier, '92')]
+      : result.rows;
+    setRows(nextRows);
+    setActiveIndex(clearedOnlyItem ? 0 : result.activeIndex);
+    setReviewAttempted(false);
+    setRemoveCandidateIndex(null);
+    toast.success(clearedOnlyItem ? 'Item cleared' : 'Item removed from batch');
+  }, [rows, activeIndex, removeCandidateIndex, supplier]);
 
   const setPrintSelection = useCallback((index, selected) => {
     setRows((prev) => prev.map((row, rowIndex) => rowIndex === index ? { ...row, print_selected: selected } : row));
@@ -797,6 +852,7 @@ export default function StockBatchEntry() {
                 onAddAddon={addAddon}
                 onUpdateAddon={updateAddon}
                 onRemoveAddon={removeAddon}
+                onRequestRemove={isMunimImport ? null : requestRemoveItem}
                 onAttemptReview={attemptReview}
                 reviewAttempted={reviewAttempted}
                 canReview={allValid}
@@ -885,6 +941,36 @@ export default function StockBatchEntry() {
         </div>
       </div>
     )}
+
+    {restoreStatus === 'available' && (
+      <div className="fixed inset-0 z-[220] grid place-items-end bg-[#1F1612]/55 p-0 backdrop-blur-sm sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="batch-draft-title">
+        <div className="w-full max-w-lg rounded-t-3xl border border-[#E7D9BE] bg-[#FFFDF8] p-6 shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)] sm:rounded-2xl">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#F5EEDC] text-[#5C0E1B]"><ArchiveRestore size={21} /></span>
+          <h2 id="batch-draft-title" className="mt-4 text-xl font-semibold text-[#1F1612]">Unsaved batch draft found</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#7A685C]">Choose whether to continue the saved batch or start clean. Nothing will overwrite the saved draft until you decide.</p>
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={discardAvailableDraft} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#9B2C3D]/35 px-4 py-3 text-sm font-semibold text-[#9B2C3D] transition hover:bg-[#9B2C3D]/8">
+              <Trash2 size={16} />Start without draft
+            </button>
+            <button type="button" onClick={restoreAvailableDraft} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A]">
+              <ArchiveRestore size={16} />Restore draft
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    <ConfirmDialog
+      open={removeCandidateIndex !== null}
+      onOpenChange={(open) => { if (!open) setRemoveCandidateIndex(null); }}
+      title={rows.length === 1 ? 'Clear this item?' : 'Delete this item from the batch?'}
+      description={rows.length === 1
+        ? 'The item details and unsaved uploaded photos will be removed. A new blank item will remain so you can continue this batch.'
+        : 'The item details and unsaved uploaded photos will be removed from this batch. This cannot be undone.'}
+      onConfirm={confirmRemoveItem}
+      confirmText={rows.length === 1 ? 'Clear item' : 'Delete item'}
+      confirmVariant="destructive"
+    />
 
     <div className="fixed bottom-0 left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
       <button

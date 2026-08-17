@@ -253,6 +253,25 @@ export function normalizeRestoredBatchRows(rows) {
     }));
 }
 
+export function removeBatchDraftRow(rows, activeIndex, removeIndex) {
+  const currentRows = Array.isArray(rows) ? rows : [];
+  const index = Number(removeIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= currentRows.length) {
+    return { rows: currentRows, activeIndex: Math.max(0, Number(activeIndex) || 0), removed: null };
+  }
+  const removed = currentRows[index];
+  if (removed?.create_status === 'created') {
+    return { rows: currentRows, activeIndex: Math.max(0, Number(activeIndex) || 0), removed: null };
+  }
+
+  const nextRows = currentRows.filter((_, rowIndex) => rowIndex !== index);
+  const currentActive = Math.max(0, Number(activeIndex) || 0);
+  const nextActive = index < currentActive
+    ? currentActive - 1
+    : Math.min(currentActive, Math.max(0, nextRows.length - 1));
+  return { rows: nextRows, activeIndex: nextActive, removed };
+}
+
 export function duplicateStockRow(row) {
   return makeBlankStockRow({
     item_name: row.item_name,
