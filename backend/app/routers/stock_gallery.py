@@ -276,6 +276,7 @@ def _image_key(raw_url: str) -> Optional[str]:
 
 
 def _internal_item(item: dict) -> dict:
+    image_urls = item.get("image_urls") or []
     return {
         "tag_number": item.get("tag_number"),
         "item_name": (item.get("item_name") or "Jewellery").strip(),
@@ -287,19 +288,28 @@ def _internal_item(item: dict) -> dict:
         "location": item.get("location"),
         "shelf": item.get("shelf"),
         "storage_location_name": item.get("storage_location_name"),
-        "image_urls": item.get("image_urls") or [],
-        "thumbnail_url": item.get("thumbnail_url") or (item.get("image_urls") or [None])[0],
+        "image_urls": image_urls,
+        "image_rotations": (item.get("image_rotations") or [])[:len(image_urls)],
+        "thumbnail_url": item.get("thumbnail_url") or (image_urls or [None])[0],
         "entry_date": item.get("entry_date"),
     }
 
 
 def _customer_item(item: dict, rate_doc: Optional[dict] = None, share: Optional[dict] = None) -> dict:
     signed_images = []
-    for raw_url in dict.fromkeys(item.get("image_urls") or []):
+    signed_rotations = []
+    raw_urls = item.get("image_urls") or []
+    rotations = item.get("image_rotations") or []
+    seen_urls = set()
+    for image_index, raw_url in enumerate(raw_urls):
+        if raw_url in seen_urls:
+            continue
+        seen_urls.add(raw_url)
         key = _image_key(raw_url)
         if key:
             try:
                 signed_images.append(generate_presigned_url(key, PUBLIC_IMAGE_TTL_SECONDS))
+                signed_rotations.append(rotations[image_index] if image_index < len(rotations) else 0)
             except Exception as exc:
                 logging.warning("Skipping unavailable stock gallery image %s: %s", key, exc)
 
@@ -312,6 +322,7 @@ def _customer_item(item: dict, rate_doc: Optional[dict] = None, share: Optional[
         "gross_weight_grams": item.get("gross_weight_grams"),
         "size": item.get("size"),
         "image_urls": signed_images,
+        "image_rotations": signed_rotations,
     }
     share = share or {}
     if share.get("price_mode") in {"live", "locked"}:

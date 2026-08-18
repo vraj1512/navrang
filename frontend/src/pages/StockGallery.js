@@ -22,7 +22,7 @@ import AppLayout from '../components/AppLayout';
 import ResponsiveFormSheet, { SheetField, SheetSection } from '../components/ResponsiveFormSheet';
 import StockImageViewer from '../components/StockImageViewer';
 import { get, post } from '../utils/api';
-import { getStockImageUrls } from '../utils/stockImages';
+import { getStockImageDisplayEntries } from '../utils/stockImages';
 
 
 const DEFAULT_FILTERS = {
@@ -424,19 +424,19 @@ export default function StockGallery() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {items.map((item) => {
               const isSelected = selected.has(item.tag_number);
-              const imageUrls = getStockImageUrls(item);
-              const imageUrl = imageUrls[0];
+              const imageEntries = getStockImageDisplayEntries(item);
+              const imageUrl = imageEntries[0]?.url;
               return (
                 <article key={item.tag_number} className={`group overflow-hidden rounded-lg border bg-white transition ${isSelected ? 'border-[#5C0E1B] ring-2 ring-[#5C0E1B]/15' : 'border-[#E7D9BE] hover:border-[#C8A96E]'}`}>
                   <div className="relative aspect-square overflow-hidden bg-[#F0ECE5]">
-                    <button type="button" onClick={() => imageUrl && setPreview({ item, imageUrls })} className="h-full w-full" aria-label={`View ${item.item_name}`}>
-                      {imageUrl ? <img src={imageUrl} alt={item.item_name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /> : <span className="grid h-full place-items-center text-[#A99889]"><ImageOff size={28} /></span>}
+                    <button type="button" onClick={() => imageUrl && setPreview({ item, imageEntries })} className="h-full w-full" aria-label={`View ${item.item_name}`}>
+                      {imageUrl ? <img src={imageUrl} alt={item.item_name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" style={{ transform: `rotate(${imageEntries[0]?.rotation || 0}deg)` }} /> : <span className="grid h-full place-items-center text-[#A99889]"><ImageOff size={28} /></span>}
                     </button>
                     <button type="button" onClick={() => toggleSelected(item.tag_number)} className={`absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-md border shadow-sm ${isSelected ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-white/80 bg-white/90 text-[#5C4A3F]'}`} aria-label={isSelected ? 'Remove from selection' : 'Select item'}>
                       {isSelected ? <Check size={17} /> : <span className="h-3.5 w-3.5 rounded-sm border border-[#8B796D]" />}
                     </button>
                     <span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>
-                    {imageUrls.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageUrls.length} photos</span>}
+                    {imageEntries.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageEntries.length} photos</span>}
                   </div>
                   <div className="p-3">
                     <h2 className="truncate text-sm font-semibold text-[#241813]" title={item.item_name}>{item.item_name}</h2>
@@ -463,7 +463,7 @@ export default function StockGallery() {
 
       {preview && (
         <StockImageViewer
-          images={preview.imageUrls}
+          images={preview.imageEntries}
           title={preview.item.item_name}
           subtitle={`Tag #${preview.item.tag_number}`}
           onClose={() => setPreview(null)}

@@ -7,7 +7,7 @@ import AppLayout from '../components/AppLayout';
 import StockImageViewer from '../components/StockImageViewer';
 import { getBatchList } from '../features/stock/stockBatchUtils';
 import { useAuth } from '../contexts/AuthContext';
-import { getStockImageUrls } from '../utils/stockImages';
+import { getStockImageDisplayEntries } from '../utils/stockImages';
 
 // Status values mirror backend StockStatus enum (app/models/stock.py) exactly.
 const STATUS_LABELS = {
@@ -63,8 +63,8 @@ const TAG_WORKFLOW = {
 };
 
 function StockImagePreview({ item, onOpen }) {
-  const imageUrls = getStockImageUrls(item);
-  const imageUrl = imageUrls[0];
+  const imageEntries = getStockImageDisplayEntries(item);
+  const imageUrl = imageEntries[0]?.url;
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ function StockImagePreview({ item, onOpen }) {
   return (
     <button
       type="button"
-      onClick={() => imageUrl && !imageFailed && onOpen({ item, imageUrls })}
+      onClick={() => imageUrl && !imageFailed && onOpen({ item, imageEntries })}
       disabled={!imageUrl || imageFailed}
       className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E7D9BE] bg-[#F7F4EF] text-[#A99889] transition hover:border-[#B58A3A] disabled:cursor-default disabled:opacity-80 md:h-24 md:w-24"
       aria-label={imageUrl && !imageFailed ? `View jewellery photo for tag ${item.tag_number}` : `No jewellery photo for tag ${item.tag_number}`}
@@ -89,10 +89,11 @@ function StockImagePreview({ item, onOpen }) {
             decoding="async"
             onError={() => setImageFailed(true)}
             className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+            style={{ transform: `rotate(${imageEntries[0]?.rotation || 0}deg)` }}
           />
-          {imageUrls.length > 1 && (
+          {imageEntries.length > 1 && (
             <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white">
-              {imageUrls.length} photos
+              {imageEntries.length} photos
             </span>
           )}
         </>
@@ -453,7 +454,7 @@ export default function StockList() {
       </div>
       {imagePreview && (
         <StockImageViewer
-          images={imagePreview.imageUrls}
+          images={imagePreview.imageEntries}
           title={imagePreview.item.item_name || 'Jewellery photos'}
           subtitle={`Tag #${imagePreview.item.tag_number}${imagePreview.item.huid ? ` · HUID ${imagePreview.item.huid}` : ''}`}
           onClose={() => setImagePreview(null)}
