@@ -47,10 +47,10 @@ const KarigarDashboard = () => {
     localStorage.setItem('darkMode', newMode.toString());
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.success('Logged out successfully');
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   // Fetch karigar-specific data
