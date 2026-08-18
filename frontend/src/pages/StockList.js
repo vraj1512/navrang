@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Boxes, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Trash2 } from 'lucide-react';
+import { AlertTriangle, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Filter, ImageOff, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Trash2, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -23,6 +23,10 @@ const STATUS_LABELS = {
 };
 const STATUS_OPTIONS = Object.keys(STATUS_LABELS);
 const LOCATION_OPTIONS = ['showroom', 'vault', 'karigar', 'other'];
+const EMPTY_STOCK_OPTIONS = {
+  products: [], categories: [], subcategories: [], purities: [], metals: [], locations: [],
+  batches: [], storage_locations: [], suppliers: [],
+};
 
 const STATUS_COLORS = {
   in_stock: 'bg-green-100 text-green-700',
@@ -126,9 +130,25 @@ export default function StockList() {
 
   // filters
   const [search, setSearch] = useState('');
+  const [productFilter, setProductFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [subcategoryFilter, setSubcategoryFilter] = useState('');
+  const [purityFilter, setPurityFilter] = useState('');
+  const [metalFilter, setMetalFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
+  const [batchFilter, setBatchFilter] = useState('');
+  const [storageFilter, setStorageFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  const [supplierFilter, setSupplierFilter] = useState('');
+  const [imageFilter, setImageFilter] = useState('');
+  const [huidFilter, setHuidFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [minNetWeight, setMinNetWeight] = useState('');
+  const [maxNetWeight, setMaxNetWeight] = useState('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [stockOptions, setStockOptions] = useState(EMPTY_STOCK_OPTIONS);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -139,9 +159,23 @@ export default function StockList() {
       const params = new URLSearchParams();
       params.set('page', String(page));
       params.set('page_size', '20');
+      if (productFilter) params.set('product', productFilter);
+      if (categoryFilter) params.set('category', categoryFilter);
+      if (subcategoryFilter) params.set('subcategory', subcategoryFilter);
+      if (purityFilter) params.set('purity', purityFilter);
+      if (metalFilter) params.set('metal', metalFilter);
       if (statusFilter) params.set('status', statusFilter);
       if (locationFilter) params.set('location', locationFilter);
+      if (batchFilter) params.set('batch_id', batchFilter);
+      if (storageFilter) params.set('storage_location_name', storageFilter);
       if (tagFilter) params.set('tag_workflow', tagFilter);
+      if (supplierFilter) params.set('supplier_id', supplierFilter);
+      if (imageFilter) params.set('has_images', imageFilter);
+      if (huidFilter) params.set('has_huid', huidFilter);
+      if (dateFrom) params.set('date_from', dateFrom);
+      if (dateTo) params.set('date_to', dateTo);
+      if (minNetWeight !== '') params.set('min_net_weight', minNetWeight);
+      if (maxNetWeight !== '') params.set('max_net_weight', maxNetWeight);
       if (search.trim()) params.set('search', search.trim());
       const res = await get(`/stock?${params.toString()}`);
       const data = res.data || res;
@@ -155,7 +189,7 @@ export default function StockList() {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, locationFilter, tagFilter, search]);
+  }, [page, productFilter, categoryFilter, subcategoryFilter, purityFilter, metalFilter, statusFilter, locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo, minNetWeight, maxNetWeight, search]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -164,6 +198,12 @@ export default function StockList() {
     get('/stock/stats/summary')
       .then((res) => setStats(res.data || res))
       .catch(() => { /* stats are optional; ignore */ });
+  }, []);
+
+  useEffect(() => {
+    get('/stock/filter-options')
+      .then((res) => setStockOptions({ ...EMPTY_STOCK_OPTIONS, ...(res.data || res) }))
+      .catch(() => { /* filter options are optional; the free-text search still works */ });
   }, []);
 
   useEffect(() => {
@@ -210,6 +250,34 @@ export default function StockList() {
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Delete failed');
     }
+  }
+
+  const activeFilterCount = [
+    productFilter, categoryFilter, subcategoryFilter, purityFilter, metalFilter, statusFilter,
+    locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo,
+    minNetWeight, maxNetWeight,
+  ].filter(Boolean).length;
+
+  function clearFilters() {
+    setPage(1);
+    setSearch('');
+    setProductFilter('');
+    setCategoryFilter('');
+    setSubcategoryFilter('');
+    setPurityFilter('');
+    setMetalFilter('');
+    setStatusFilter('');
+    setLocationFilter('');
+    setBatchFilter('');
+    setStorageFilter('');
+    setTagFilter('');
+    setSupplierFilter('');
+    setImageFilter('');
+    setHuidFilter('');
+    setDateFrom('');
+    setDateTo('');
+    setMinNetWeight('');
+    setMaxNetWeight('');
   }
 
   if (accessDenied) {
@@ -304,16 +372,25 @@ export default function StockList() {
         )}
 
         {/* Filters */}
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div className="mb-3 rounded-xl border border-gray-200 bg-gray-50 p-2">
+          <div className="flex flex-wrap gap-2">
           <div className="flex items-center gap-1 bg-white border rounded-lg px-2 flex-1 min-w-[180px]">
             <Search size={16} className="text-gray-400" />
             <input
               value={search}
               onChange={(e) => { setPage(1); setSearch(e.target.value); }}
-              placeholder="Search name / HUID / tag…"
+              placeholder="Search product / category / HUID / tag…"
               className="py-2 text-sm outline-none w-full"
             />
           </div>
+          <select value={productFilter} onChange={(e) => { setPage(1); setProductFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm min-w-[150px]">
+            <option value="">All products</option>
+            {stockOptions.products.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={categoryFilter} onChange={(e) => { setPage(1); setCategoryFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm">
+            <option value="">All categories</option>
+            {stockOptions.categories.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
           <select
             value={statusFilter}
             onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
@@ -322,14 +399,15 @@ export default function StockList() {
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
           </select>
-          <select
-            value={locationFilter}
-            onChange={(e) => { setPage(1); setLocationFilter(e.target.value); }}
-            className="bg-white border rounded-lg px-2 py-2 text-sm"
-          >
-            <option value="">All locations</option>
-            {LOCATION_OPTIONS.map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'}`}>
+            <Filter size={15} /> More filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          </button>
+          {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-red-600 hover:bg-red-50" title="Clear all filters"><X size={15} /> Clear</button>}
+          </div>
+          {showMoreFilters && <div className="mt-2 grid gap-2 border-t border-gray-200 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+          <select value={subcategoryFilter} onChange={(e) => { setPage(1); setSubcategoryFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All subcategories</option>{stockOptions.subcategories.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={purityFilter} onChange={(e) => { setPage(1); setPurityFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All purities</option>{stockOptions.purities.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={metalFilter} onChange={(e) => { setPage(1); setMetalFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All metals</option>{stockOptions.metals.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select
             value={tagFilter}
             onChange={(e) => { setPage(1); setTagFilter(e.target.value); }}
@@ -339,6 +417,17 @@ export default function StockList() {
             <option value="pending">Needs tag work</option>
             <option value="complete">Attached and tallied</option>
           </select>
+          <select value={supplierFilter} onChange={(e) => { setPage(1); setSupplierFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All suppliers</option>{stockOptions.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
+          <select value={imageFilter} onChange={(e) => { setPage(1); setImageFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">Any photo state</option><option value="true">With product photo</option><option value="false">Without product photo</option></select>
+          <select value={huidFilter} onChange={(e) => { setPage(1); setHuidFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">Any HUID state</option><option value="true">With HUID</option><option value="false">Without HUID</option></select>
+          <select value={locationFilter} onChange={(e) => { setPage(1); setLocationFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All locations</option>{(stockOptions.locations.length ? stockOptions.locations : LOCATION_OPTIONS).map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={batchFilter} onChange={(e) => { setPage(1); setBatchFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All batches</option>{stockOptions.batches.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={storageFilter} onChange={(e) => { setPage(1); setStorageFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All trays / boxes</option>{stockOptions.storage_locations.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500"><Calendar size={14} /><span>From</span><input type="date" value={dateFrom} onChange={(e) => { setPage(1); setDateFrom(e.target.value); }} className="min-w-0 flex-1 text-sm text-gray-700 outline-none" /></label>
+          <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500"><Calendar size={14} /><span>To</span><input type="date" value={dateTo} onChange={(e) => { setPage(1); setDateTo(e.target.value); }} className="min-w-0 flex-1 text-sm text-gray-700 outline-none" /></label>
+          <label className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500">Min net g<input type="number" min="0" step="0.001" value={minNetWeight} onChange={(e) => { setPage(1); setMinNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-gray-700 outline-none" /></label>
+          <label className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500">Max net g<input type="number" min="0" step="0.001" value={maxNetWeight} onChange={(e) => { setPage(1); setMaxNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-gray-700 outline-none" /></label>
+          </div>}
         </div>
 
         {/* List */}

@@ -964,7 +964,11 @@ async def list_stock_items(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     status: Optional[StockStatus] = Query(None, description="Filter by status"),
+    product: Optional[str] = Query(None, max_length=150, description="Filter by exact product name"),
     category: Optional[str] = Query(None, description="Filter by category"),
+    subcategory: Optional[str] = Query(None, max_length=100, description="Filter by subcategory"),
+    purity: Optional[str] = Query(None, max_length=20, description="Filter by purity"),
+    metal: Optional[str] = Query(None, max_length=20, description="Filter by metal"),
     location: Optional[StockLocation] = Query(None, description="Filter by location"),
     batch_id: Optional[str] = Query(None, max_length=80, description="Filter by stock-entry batch"),
     storage_location_name: Optional[str] = Query(None, max_length=80, description="Filter by named tray or box"),
@@ -972,57 +976,38 @@ async def list_stock_items(
     tag_workflow: Optional[Literal["pending", "complete"]] = Query(
         None, description="Filter by physical tag workflow"
     ),
-    search: Optional[str] = Query(None, description="Search in item_name, huid, or tag_number"),
+    has_images: Optional[bool] = Query(None, description="Filter by product photo presence"),
+    has_huid: Optional[bool] = Query(None, description="Filter by HUID presence"),
+    date_from: Optional[str] = Query(None, description="Entry date from (YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="Entry date through (YYYY-MM-DD)"),
+    min_net_weight: Optional[float] = Query(None, ge=0, description="Minimum net weight in grams"),
+    max_net_weight: Optional[float] = Query(None, ge=0, description="Maximum net weight in grams"),
+    search: Optional[str] = Query(None, description="Search in product, category, HUID, supplier, or tag"),
     current_user: dict = Depends(require_stock_view)
 ):
     """
     List stock items with pagination and filters.
     """
-    # Build query
-    query = {"deleted_at": None}
-    if status:
-        query["status"] = status.value
-    if category:
-        query["category"] = category
-    if location:
-        query["location"] = location.value
-    if batch_id:
-        query["batch_id"] = _clean_required_text(batch_id)
-    if storage_location_name:
-        query["storage_location_name"] = _clean_required_text(storage_location_name)
-    if supplier_id:
-        query["supplier_id"] = _clean_required_text(supplier_id)
-    if tag_workflow == "pending":
-        query["tag_workflow_required"] = True
-        query["tag_workflow_state"] = {"$ne": "attached_tallied"}
-    elif tag_workflow == "complete":
-        query.setdefault("$and", []).append({"$or": [
-            {"tag_workflow_state": "attached_tallied"},
-            {
-                "tag_workflow_required": {"$ne": True},
-                "rfid_epc": {"$type": "string", "$ne": ""},
-                "rfid_tid": {"$type": "string", "$ne": ""},
-            },
-        ]})
-    if search:
-        # 🔒 CRITICAL SECURITY FIX: Sanitize and escape user input to prevent NoSQL injection
-        # CVE-NJ-001: Previous code allowed regex injection and MongoDB operator injection
-        sanitized_search = sanitize_mongodb_input(search)
-        escaped_search = re.escape(str(sanitized_search))
-        search_conditions = [
-            {"item_name": {"$regex": escaped_search, "$options": "i"}},
-            {"huid": {"$regex": escaped_search, "$options": "i"}},
-            {"supplier_name": {"$regex": escaped_search, "$options": "i"}},
-            {"batch_id": {"$regex": escaped_search, "$options": "i"}},
-            {"storage_location_name": {"$regex": escaped_search, "$options": "i"}},
-        ]
-        # Also match tag_number if search looks like a number
-        if str(sanitized_search).isdigit():
-            search_conditions.append({"tag_number": int(sanitized_search)})
-        if "$and" in query:
-            query["$and"].append({"$or": search_conditions})
-        else:
-            query["$or"] = search_conditions
+    query = _build_stock_list_query(
+        status=status,
+        product=product,
+        category=category,
+        subcategory=subcategory,
+        purity=purity,
+        metal=metal,
+        location=location,
+        batch_id=batch_id,
+        storage_location_name=storage_location_name,
+        supplier_id=supplier_id,
+        tag_workflow=tag_workflow,
+        has_images=has_images,
+        has_huid=has_huid,
+        date_from=date_from,
+        date_to=date_to,
+        min_net_weight=min_net_weight,
+        max_net_weight=max_net_weight,
+        search=search,
+    )
 
     # Get total count
     total = await database.db.stock_items.count_documents(query)
@@ -1042,6 +1027,181 @@ async def list_stock_items(
         page_size=page_size,
         total_pages=total_pages
     )
+
+
+@router.get("/filter-options")
+async def get_stock_filter_options(
+    current_user: dict = Depends(require_stock_view),
+):
+    """Return catalog values used by the Stock Items filter controls."""
+    del current_user
+    documents = await database.db.stock_items.find(
+        {"deleted_at": None},
+        {
+            "item_name": 1,
+            "category": 1,
+            "subcategory": 1,
+            "purity": 1,
+            "metal": 1,
+            "location": 1,
+            "supplier_id": 1,
+            "supplier_name": 1,
+            "batch_id": 1,
+            "storage_location_name": 1,
+        },
+    ).to_list(None)
+
+    def values(field: str) -> list[str]:
+        return sorted({
+            _clean_required_text(document.get(field))
+            for document in documents
+            if _clean_required_text(document.get(field))
+        }, key=str.casefold)
+
+    suppliers = sorted(
+        {
+            (
+                _clean_required_text(document.get("supplier_id")),
+                _clean_required_text(document.get("supplier_name")),
+            )
+            for document in documents
+            if _clean_required_text(document.get("supplier_id"))
+        },
+        key=lambda pair: (pair[1] or pair[0]).casefold(),
+    )
+    return {
+        "products": values("item_name"),
+        "categories": values("category"),
+        "subcategories": values("subcategory"),
+        "purities": values("purity"),
+        "metals": values("metal"),
+        "locations": values("location"),
+        "batches": values("batch_id"),
+        "storage_locations": values("storage_location_name"),
+        "suppliers": [{"id": supplier_id, "name": supplier_name or supplier_id} for supplier_id, supplier_name in suppliers],
+    }
+
+
+def _stock_exact_filter(value: Optional[str]) -> Optional[dict]:
+    cleaned = _clean_required_text(value)
+    if not cleaned:
+        return None
+    return {"$regex": f"^{re.escape(cleaned)}$", "$options": "i"}
+
+
+def _stock_date_bound(value: Optional[str], *, end_of_day: bool = False) -> Optional[str]:
+    cleaned = _clean_required_text(value)
+    if not cleaned:
+        return None
+    if "T" not in cleaned:
+        return f"{cleaned}T{'23:59:59.999999' if end_of_day else '00:00:00'}"
+    return cleaned
+
+
+def _build_stock_list_query(
+    *,
+    status: Optional[StockStatus] = None,
+    product: Optional[str] = None,
+    category: Optional[str] = None,
+    subcategory: Optional[str] = None,
+    purity: Optional[str] = None,
+    metal: Optional[str] = None,
+    location: Optional[StockLocation] = None,
+    batch_id: Optional[str] = None,
+    storage_location_name: Optional[str] = None,
+    supplier_id: Optional[str] = None,
+    tag_workflow: Optional[Literal["pending", "complete"]] = None,
+    has_images: Optional[bool] = None,
+    has_huid: Optional[bool] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    min_net_weight: Optional[float] = None,
+    max_net_weight: Optional[float] = None,
+    search: Optional[str] = None,
+) -> dict:
+    """Build the paginated stock query in one place for API and regression tests."""
+    query: dict = {"deleted_at": None}
+    exact_fields = {
+        "item_name": product,
+        "category": category,
+        "subcategory": subcategory,
+        "purity": purity,
+        "metal": metal,
+        "batch_id": batch_id,
+        "storage_location_name": storage_location_name,
+        "supplier_id": supplier_id,
+    }
+    if status:
+        query["status"] = status.value
+    if location:
+        query["location"] = location.value
+    for field, value in exact_fields.items():
+        exact = _stock_exact_filter(value)
+        if exact:
+            query[field] = exact
+
+    if tag_workflow == "pending":
+        query["tag_workflow_required"] = True
+        query["tag_workflow_state"] = {"$ne": "attached_tallied"}
+    elif tag_workflow == "complete":
+        query.setdefault("$and", []).append({"$or": [
+            {"tag_workflow_state": "attached_tallied"},
+            {
+                "tag_workflow_required": {"$ne": True},
+                "rfid_epc": {"$type": "string", "$ne": ""},
+                "rfid_tid": {"$type": "string", "$ne": ""},
+            },
+        ]})
+
+    if has_images is True:
+        query.setdefault("$and", []).append({"$or": [
+            {"image_urls.0": {"$exists": True}},
+            {"thumbnail_url": {"$type": "string", "$ne": ""}},
+        ]})
+    elif has_images is False:
+        query.setdefault("$and", []).append({"$nor": [
+            {"image_urls.0": {"$exists": True}},
+            {"thumbnail_url": {"$type": "string", "$ne": ""}},
+        ]})
+
+    if has_huid is True:
+        query.setdefault("$and", []).append({"huid": {"$nin": [None, ""]}})
+    elif has_huid is False:
+        query.setdefault("$and", []).append({"$or": [{"huid": None}, {"huid": ""}, {"huid": {"$exists": False}}]})
+
+    if date_from or date_to:
+        date_query = {}
+        start = _stock_date_bound(date_from)
+        end = _stock_date_bound(date_to, end_of_day=True)
+        if start:
+            date_query["$gte"] = start
+        if end:
+            date_query["$lte"] = end
+        query["entry_date"] = date_query
+
+    if min_net_weight is not None or max_net_weight is not None:
+        weight_query = {}
+        if min_net_weight is not None:
+            weight_query["$gte"] = min_net_weight
+        if max_net_weight is not None:
+            weight_query["$lte"] = max_net_weight
+        query["net_weight_grams"] = weight_query
+
+    if search:
+        sanitized_search = sanitize_mongodb_input(search)
+        escaped_search = re.escape(str(sanitized_search).strip())
+        search_conditions = [
+            {field: {"$regex": escaped_search, "$options": "i"}}
+            for field in (
+                "item_name", "category", "subcategory", "purity", "huid",
+                "supplier_name", "batch_id", "storage_location_name",
+            )
+        ]
+        if str(sanitized_search).strip().isdigit():
+            search_conditions.append({"tag_number": int(str(sanitized_search).strip())})
+        query.setdefault("$and", []).append({"$or": search_conditions})
+
+    return query
 
 
 @router.get("/summary", response_model=List[StockItemSummary])
