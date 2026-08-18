@@ -63,8 +63,8 @@ export const AuthProvider = ({ children }) => {
     const idleMs = localStorage.getItem('nj_extended_session') === '1'
       ? 8 * 60 * 60 * 1000   // 8 hours when Remember Me was checked
       : 30 * 60 * 1000;       // 30 minutes default
-    idleTimerRef.current = setTimeout(() => {
-      logout();
+    idleTimerRef.current = setTimeout(async () => {
+      await logout();
       window.location.href = '/login?reason=idle';
     }, idleMs);
   }, [user]); // eslint-disable-line
