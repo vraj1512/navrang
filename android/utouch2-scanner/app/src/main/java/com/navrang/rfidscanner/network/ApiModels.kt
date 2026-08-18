@@ -191,6 +191,7 @@ data class TallyUnexpectedDto(
     val epc: String,
     @Json(name = "decoded_tag_number") val decodedTagNumber: Long? = null,
     val reason: String,
+    val status: String? = null,
 )
 data class TallyInvalidReadDto(val epc: String, val reason: String)
 data class StockTallyDto(

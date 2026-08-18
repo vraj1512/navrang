@@ -367,7 +367,7 @@ class TallyActivity : AppCompatActivity() {
         if (value.unexpectedReads.isNotEmpty()) {
             lines += "\nUNEXPECTED"
             value.unexpectedReads.forEach { read ->
-                lines += "${read.decodedTagNumber ?: read.epc} · ${tallyUnexpectedReasonMessage(read.reason)}"
+                lines += "${read.decodedTagNumber ?: read.epc} · ${tallyUnexpectedReasonMessage(read.reason, read.status)}"
             }
         }
         return lines.joinToString("\n")

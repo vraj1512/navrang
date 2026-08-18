@@ -33,6 +33,35 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL')
 
 
+async def _is_referenced_by_jewellery_entry(image_key: str) -> bool:
+    """Allow legacy entry images that predate the file_uploads registry.
+
+    Older jewellery entries stored the R2 key directly but were created before
+    file_uploads tracking was introduced. Keep the authenticated image proxy
+    closed to arbitrary R2 keys while preserving those live database references.
+    """
+    entries = getattr(database.db, "jewellery_entries", None)
+    if entries is None:
+        return False
+
+    references = [image_key, f"/api/images/{image_key}"]
+    if R2_PUBLIC_URL:
+        references.append(f"{R2_PUBLIC_URL.rstrip('/')}/{image_key}")
+
+    linked = await entries.find_one(
+        {
+            "$or": [
+                {"voucher_image": {"$in": references}},
+                {"voucher_images": {"$in": references}},
+                {"items.jewellery_image": {"$in": references}},
+                {"items.jewellery_images": {"$in": references}},
+            ]
+        },
+        {"_id": 1},
+    )
+    return linked is not None
+
+
 @router.post("/upload")
 @limiter.limit("20/minute")  # Max 20 uploads per minute
 async def upload_file(
@@ -271,7 +300,7 @@ async def serve_image(
             {"key": image_key},
             {"_id": 0, "key": 1},
         )
-        if not upload:
+        if not upload and not await _is_referenced_by_jewellery_entry(image_key):
             raise HTTPException(status_code=404, detail="Image not found")
 
         # Generate presigned URL (signing only, no file transfer)
