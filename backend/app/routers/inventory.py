@@ -24,7 +24,7 @@ from pymongo import ReturnDocument
 from app import database
 from app.dependencies import (
     require_role,
-    require_inventory_access,
+    require_inventory_read,
     require_inventory_write,
 )
 from app.utils.security import sanitize_mongodb_input
@@ -277,7 +277,7 @@ async def update_balance(purity: str, quantity_change: float, session=None) -> d
 @router.get("/inventory/balance")
 async def get_inventory_balance(
     purity: Optional[str] = None,
-    _: dict = Depends(require_inventory_access)
+    _: dict = Depends(require_inventory_read)
 ):
     """
     Get current inventory balance
@@ -324,7 +324,7 @@ async def list_transactions(
     transaction_type: Optional[TransactionType] = None,
     order_id: Optional[str] = None,
     limit: int = 100,
-    _: dict = Depends(require_inventory_access)
+    _: dict = Depends(require_inventory_read)
 ):
     """List inventory transactions with filters"""
     try:

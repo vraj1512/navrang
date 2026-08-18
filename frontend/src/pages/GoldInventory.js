@@ -234,7 +234,7 @@ export default function GoldInventory() {
           <h2 className="mb-2 text-xl font-semibold text-slate-700">Inventory Access Required</h2>
           <p className="max-w-sm text-sm text-slate-500">
             You don't have permission to view gold inventory. Ask your admin to enable
-            &quot;Inventory&quot; module access for your account in User Management.
+            &quot;Inventory view&quot; access for your account in User Management.
           </p>
         </div>
         <BottomNavigation />

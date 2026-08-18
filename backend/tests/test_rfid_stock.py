@@ -1129,7 +1129,7 @@ def test_staff_cannot_mark_or_restore_melted_stock(monkeypatch):
     collection.update_one.assert_not_awaited()
 
 
-def test_stock_list_filters_batch_location_supplier_and_search(monkeypatch):
+def test_stock_list_filters_inventory_fields_and_search(monkeypatch):
     collection = SimpleNamespace(
         count_documents=AsyncMock(return_value=0),
         find=Mock(return_value=FluentAsyncCursor([])),
@@ -1141,23 +1141,41 @@ def test_stock_list_filters_batch_location_supplier_and_search(monkeypatch):
         page=1,
         page_size=20,
         status=None,
+        product="Classic Ring",
         category=None,
+        subcategory="Wedding",
+        purity="22K",
+        metal="Gold",
         location=None,
         batch_id="JUL-21-RINGS",
         storage_location_name="Display Tray 1",
         supplier_id="sup-1",
         tag_workflow=None,
+        has_images=True,
+        has_huid=False,
+        date_from="2026-07-01",
+        date_to="2026-07-31",
+        min_net_weight=1.5,
+        max_net_weight=8,
         search="Rajkot",
         current_user={"username": "vraj"},
     ))
 
     assert result.total == 0
     query = collection.count_documents.await_args.args[0]
-    assert query["batch_id"] == "JUL-21-RINGS"
-    assert query["storage_location_name"] == "Display Tray 1"
-    assert query["supplier_id"] == "sup-1"
-    searchable_fields = {next(iter(condition)) for condition in query["$or"]}
-    assert {"item_name", "supplier_name", "batch_id", "storage_location_name"} <= searchable_fields
+    assert query["batch_id"]["$options"] == "i"
+    assert query["storage_location_name"]["$options"] == "i"
+    assert query["supplier_id"]["$options"] == "i"
+    assert query["item_name"]["$regex"] == "^Classic\\ Ring$"
+    assert query["subcategory"]["$regex"] == "^Wedding$"
+    assert query["purity"]["$regex"] == "^22K$"
+    assert query["net_weight_grams"] == {"$gte": 1.5, "$lte": 8}
+    assert query["entry_date"]["$gte"] == "2026-07-01T00:00:00"
+    assert query["entry_date"]["$lte"] == "2026-07-31T23:59:59.999999"
+    and_conditions = query["$and"]
+    assert any("$or" in condition and any("item_name" in term for term in condition["$or"]) for condition in and_conditions)
+    assert any("image_urls.0" in term for condition in and_conditions if "$or" in condition for term in condition["$or"])
+    assert any("$nor" in condition for condition in and_conditions)
 
 
 def test_stock_create_recovery_is_scoped_to_current_creator(monkeypatch):

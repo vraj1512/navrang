@@ -162,6 +162,22 @@ def test_inventory_transactions_use_live_database_handle(monkeypatch):
     transactions.find.assert_called_once_with({})
 
 
+def test_inventory_read_endpoints_use_inventory_read_permission():
+    balance_dependency = next(
+        parameter.default.dependency
+        for parameter in inspect.signature(inventory.get_inventory_balance).parameters.values()
+        if hasattr(parameter.default, "dependency")
+    )
+    transaction_dependency = next(
+        parameter.default.dependency
+        for parameter in inspect.signature(inventory.list_transactions).parameters.values()
+        if hasattr(parameter.default, "dependency")
+    )
+
+    assert balance_dependency is inventory.require_inventory_read
+    assert transaction_dependency is inventory.require_inventory_read
+
+
 def test_create_transaction_sanitizes_mutated_insert_and_balance(monkeypatch):
     transactions = MutatingInsertCollection()
     session = FakeSession()
