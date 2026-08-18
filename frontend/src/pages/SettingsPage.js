@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Edit3, LogOut, AlertTriangle, Info, Bell } from 'lucide-react';
+import { ChevronRight, Edit3, AlertTriangle, Info, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import BottomNavigation from '../components/BottomNavigation';
 import { get, put } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { pushSupported, ensurePushSubscription } from '../utils/push';
@@ -22,7 +21,7 @@ const RATE_SETTINGS = [
 
 const ACCOUNT_SETTINGS = [
   { label: 'Staff Members', value: '', path: '/users', amber: false },
-  { label: 'Backup Data', value: '', path: '/system-hub', amber: false },
+  { label: 'Backup Data', value: '', path: '/admin', amber: false },
   { label: 'Export All', value: '', path: '/export-center', amber: false },
 ];
 
@@ -156,12 +155,15 @@ function NotificationSettings() {
 
 export default function SettingsPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate('/login');
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    await logout();
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -228,13 +230,11 @@ export default function SettingsPage() {
             <div className="text-sm text-gray-500 mb-5">You will need to sign in again to access the app.</div>
             <div className="flex gap-3">
               <button onClick={() => setShowLogoutConfirm(false)} className="flex-1 border border-gray-200 text-gray-700 font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
-              <button onClick={handleLogout} className="flex-1 bg-red-600 text-white font-semibold py-2.5 rounded-xl text-sm">Logout</button>
+              <button disabled={loggingOut} onClick={handleLogout} className="flex-1 bg-red-600 text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-60">{loggingOut ? 'Signing out…' : 'Logout'}</button>
             </div>
           </div>
         </div>
       )}
-
-      <BottomNavigation />
     </AppLayout>
   );
 }
