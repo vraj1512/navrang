@@ -7,7 +7,6 @@ import { convertToApiUrl } from '../utils/imageUtils';
 import { toast } from 'sonner';
 import ImageModal from '../components/ImageModal';
 import AppLayout from '../components/AppLayout';
-import BottomNavigation from '../components/BottomNavigation';
 import {
   RefreshCw, Image, Sparkles, ChevronLeft, ChevronRight,
   FileText, Link2, AlertTriangle, Trash2, HardDrive, Download,
@@ -964,7 +963,7 @@ export default function R2ImageManager() {
                   <p className="text-sm font-medium">No scan run yet</p>
                   <p className="text-xs text-center max-w-xs">
                     Lists every file in the R2 bucket and compares it against all database references.
-                    May take a few seconds for large buckets.
+                    Fresh uploads are held for one hour and database backups are always protected.
                   </p>
                   <button
                     onClick={runOrphanedScan}
@@ -1006,6 +1005,12 @@ export default function R2ImageManager() {
                       <p className="text-[10px] text-slate-500 mt-0.5">Orphaned · {orphaned.total_size_mb} MB</p>
                     </div>
                   </div>
+
+                  {(orphaned.protected_recent > 0 || orphaned.protected_system > 0) && (
+                    <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+                      Protected: {orphaned.protected_recent || 0} fresh upload{orphaned.protected_recent === 1 ? '' : 's'} and {orphaned.protected_system || 0} system file{orphaned.protected_system === 1 ? '' : 's'}.
+                    </p>
+                  )}
 
                   {/* All clean */}
                   {orphaned.total_orphaned === 0 && (
@@ -1057,8 +1062,6 @@ export default function R2ImageManager() {
           onClose={closeModal}
         />
       )}
-
-      <BottomNavigation />
     </AppLayout>
   );
 }

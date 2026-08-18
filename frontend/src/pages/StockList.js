@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Boxes, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, ChevronLeft, ChevronRight, ImageOff, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Trash2 } from 'lucide-react';
 import { get, post, del } from '../utils/api';
-import { convertToApiUrl } from '../utils/imageUtils';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import BottomNavigation from '../components/BottomNavigation';
+import StockImageViewer from '../components/StockImageViewer';
 import { getBatchList } from '../features/stock/stockBatchUtils';
 import { useAuth } from '../contexts/AuthContext';
+import { getStockImageUrls } from '../utils/stockImages';
 
 // Status values mirror backend StockStatus enum (app/models/stock.py) exactly.
 const STATUS_LABELS = {
@@ -62,13 +62,9 @@ const TAG_WORKFLOW = {
   attached_tallied: { label: 'Tag attached and tallied', className: 'text-green-700', Icon: CheckCircle2 },
 };
 
-function getStockImageUrl(item) {
-  const firstImage = Array.isArray(item?.image_urls) ? item.image_urls[0] : null;
-  return convertToApiUrl(item?.thumbnail_url || firstImage || item?.jewellery_image);
-}
-
 function StockImagePreview({ item, onOpen }) {
-  const imageUrl = getStockImageUrl(item);
+  const imageUrls = getStockImageUrls(item);
+  const imageUrl = imageUrls[0];
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -78,21 +74,28 @@ function StockImagePreview({ item, onOpen }) {
   return (
     <button
       type="button"
-      onClick={() => imageUrl && !imageFailed && onOpen({ item, imageUrl })}
+      onClick={() => imageUrl && !imageFailed && onOpen({ item, imageUrls })}
       disabled={!imageUrl || imageFailed}
       className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E7D9BE] bg-[#F7F4EF] text-[#A99889] transition hover:border-[#B58A3A] disabled:cursor-default disabled:opacity-80 md:h-24 md:w-24"
       aria-label={imageUrl && !imageFailed ? `View jewellery photo for tag ${item.tag_number}` : `No jewellery photo for tag ${item.tag_number}`}
       title={imageUrl && !imageFailed ? 'View jewellery photo' : 'No jewellery photo available'}
     >
       {imageUrl && !imageFailed ? (
-        <img
-          src={imageUrl}
-          alt={`${item.item_name || 'Jewellery'} · tag ${item.tag_number}`}
-          loading="lazy"
-          decoding="async"
-          onError={() => setImageFailed(true)}
-          className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
-        />
+        <>
+          <img
+            src={imageUrl}
+            alt={`${item.item_name || 'Jewellery'} · tag ${item.tag_number}`}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+          />
+          {imageUrls.length > 1 && (
+            <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+              {imageUrls.length} photos
+            </span>
+          )}
+        </>
       ) : (
         <span className="flex h-full flex-col items-center justify-center gap-1 px-1 text-center text-[10px] leading-tight">
           <ImageOff size={20} />
@@ -100,61 +103,6 @@ function StockImagePreview({ item, onOpen }) {
         </span>
       )}
     </button>
-  );
-}
-
-function StockImageDialog({ preview, onClose }) {
-  useEffect(() => {
-    if (!preview) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [preview, onClose]);
-
-  if (!preview) return null;
-
-  const { item, imageUrl } = preview;
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
-      role="presentation"
-      onClick={onClose}
-    >
-      <div
-        className="relative w-full max-w-xl overflow-hidden rounded-xl border border-[#E7D9BE] bg-white shadow-2xl"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="stock-image-dialog-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-[#EEE5D8] px-4 py-3">
-          <div className="min-w-0">
-            <h2 id="stock-image-dialog-title" className="truncate text-base font-semibold text-[#35251E]">{item.item_name || 'Jewellery photo'}</h2>
-            <p className="mt-0.5 text-xs text-[#6E5A4E]">Tag #{item.tag_number}{item.huid ? ` · HUID ${item.huid}` : ''}</p>
-          </div>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#6E5A4E] hover:bg-[#F7F4EF]" aria-label="Close jewellery photo">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-center bg-[#F7F4EF] p-3 sm:p-5">
-          <img
-            src={imageUrl}
-            alt={`${item.item_name || 'Jewellery'} · tag ${item.tag_number}`}
-            className="max-h-[65vh] w-full rounded-lg object-contain sm:max-h-[70vh]"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#EEE5D8] px-4 py-3 text-xs text-[#6E5A4E]">
-          {item.category && <span>{item.category}</span>}
-          {item.purity && <span>{item.purity}</span>}
-          {item.net_weight_grams !== undefined && <span>Net {fmtWeight(item.net_weight_grams)}</span>}
-          {item.location && <span>{item.location}</span>}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -503,8 +451,22 @@ export default function StockList() {
           </div>
         )}
       </div>
-      <BottomNavigation />
-      <StockImageDialog preview={imagePreview} onClose={() => setImagePreview(null)} />
+      {imagePreview && (
+        <StockImageViewer
+          images={imagePreview.imageUrls}
+          title={imagePreview.item.item_name || 'Jewellery photos'}
+          subtitle={`Tag #${imagePreview.item.tag_number}${imagePreview.item.huid ? ` · HUID ${imagePreview.item.huid}` : ''}`}
+          onClose={() => setImagePreview(null)}
+          footer={(
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {imagePreview.item.category && <span>{imagePreview.item.category}</span>}
+              {imagePreview.item.purity && <span>{imagePreview.item.purity}</span>}
+              {imagePreview.item.net_weight_grams !== undefined && <span>Net {fmtWeight(imagePreview.item.net_weight_grams)}</span>}
+              {imagePreview.item.location && <span>{imagePreview.item.location}</span>}
+            </div>
+          )}
+        />
+      )}
     </AppLayout>
   );
 }

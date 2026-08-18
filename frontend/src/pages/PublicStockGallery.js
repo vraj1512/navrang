@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  ChevronLeft, ChevronRight, Gem, ImageOff, KeyRound, Loader2, Search,
-  ShieldCheck, Sparkles, X,
+  Gem, ImageOff, KeyRound, Loader2, Search, ShieldCheck, Sparkles, X,
 } from 'lucide-react';
 
+import StockImageViewer from '../components/StockImageViewer';
 import { get, post } from '../utils/api';
+import { getStockImageReferences } from '../utils/stockImages';
 
 
 function formatWeight(value) {
@@ -127,12 +128,6 @@ export default function PublicStockGallery() {
     });
   }, [category, gallery, search]);
 
-  function movePreview(direction) {
-    if (!preview) return;
-    const images = preview.item.image_urls || [];
-    setPreview((current) => ({ ...current, index: (current.index + direction + images.length) % images.length }));
-  }
-
   if (loading) {
     return <main className="min-h-[100dvh] bg-[#F6F4F1] px-3 py-6"><div className="mx-auto max-w-6xl"><div className="mb-6 h-16 w-64 animate-pulse rounded bg-[#E9E4DE]" /><PublicGallerySkeleton /></div></main>;
   }
@@ -188,15 +183,26 @@ export default function PublicStockGallery() {
         <div className="sticky top-0 z-20 -mx-3 border-y border-[#E4DDD4] bg-[#F6F4F1]/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4"><div className="flex gap-2"><label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#D9D0C6] bg-white px-3 focus-within:border-[#9C7530]"><Search size={17} className="shrink-0 text-[#93857B]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this collection" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#A89C93]" />{search && <button type="button" onClick={() => setSearch('')} className="rounded p-1 text-[#93857B]" aria-label="Clear search"><X size={15} /></button>}</label><select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 max-w-[45%] rounded-lg border border-[#D9D0C6] bg-white px-3 text-sm outline-none focus:border-[#9C7530]"><option value="">All types</option>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value)}</option>)}</select></div></div>
 
         {filteredItems.length === 0 ? <div className="flex min-h-[40vh] flex-col items-center justify-center text-center text-[#766A61]"><ImageOff size={36} className="mb-3 text-[#B2A69D]" /><p className="font-semibold text-[#453930]">No items match</p><button type="button" onClick={() => { setSearch(''); setCategory(''); }} className="mt-2 text-sm font-semibold text-[#7A1A2C] hover:underline">Show all pieces</button></div> : (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{filteredItems.map((item) => { const imageUrl = item.image_urls?.[0]; return (
-            <article key={item.tag_number} className="overflow-hidden rounded-lg border border-[#E2DBD2] bg-white"><button type="button" onClick={() => imageUrl && setPreview({ item, index: 0 })} className="relative block aspect-square w-full overflow-hidden bg-[#EEEAE5]" aria-label={`View ${item.item_name}`}><ProductImage src={imageUrl} alt={item.item_name} /><span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>{item.image_urls?.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{item.image_urls.length} photos</span>}{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-2 left-2 max-w-[70%] truncate rounded bg-white/75 px-2 py-1 text-[9px] font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</button><div className="p-3"><h2 className="truncate text-sm font-semibold" title={item.item_name}>{item.item_name}</h2><p className="mt-1 truncate text-xs text-[#71645B]">{categoryLabel(item.category)} · {item.purity}{item.size ? ` · Size ${item.size}` : ''}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-1"><p className="text-sm font-semibold text-[#5C0E1B]">{formatWeight(item.net_weight_grams)}</p>{item.estimate && <p className="text-right text-sm font-bold text-[#245C39]">{formatINR(item.estimate.estimated_total)}<span className="block text-[9px] font-medium text-[#718078]">estimated incl. GST</span></p>}</div><PriceBreakdown breakdown={item.estimate?.breakdown} /></div></article>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{filteredItems.map((item) => { const imageUrls = getStockImageReferences(item); const imageUrl = imageUrls[0]; return (
+            <article key={item.tag_number} className="overflow-hidden rounded-lg border border-[#E2DBD2] bg-white"><button type="button" onClick={() => imageUrl && setPreview({ item, imageUrls })} className="relative block aspect-square w-full overflow-hidden bg-[#EEEAE5]" aria-label={`View ${item.item_name}`}><ProductImage src={imageUrl} alt={item.item_name} /><span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>{imageUrls.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageUrls.length} photos</span>}{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-2 left-2 max-w-[70%] truncate rounded bg-white/75 px-2 py-1 text-[9px] font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</button><div className="p-3"><h2 className="truncate text-sm font-semibold" title={item.item_name}>{item.item_name}</h2><p className="mt-1 truncate text-xs text-[#71645B]">{categoryLabel(item.category)} · {item.purity}{item.size ? ` · Size ${item.size}` : ''}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-1"><p className="text-sm font-semibold text-[#5C0E1B]">{formatWeight(item.net_weight_grams)}</p>{item.estimate && <p className="text-right text-sm font-bold text-[#245C39]">{formatINR(item.estimate.estimated_total)}<span className="block text-[9px] font-medium text-[#718078]">estimated incl. GST</span></p>}</div><PriceBreakdown breakdown={item.estimate?.breakdown} /></div></article>
           ); })}</div>
         )}
 
         <footer className="mt-10 border-t border-[#DED6CC] pt-5 text-center text-xs leading-5 text-[#7B6F66]">{pricing.mode === 'hidden' ? 'Availability can change after this gallery is shared. Please contact the shop for pricing.' : pricing.disclaimer}</footer>
       </div>
 
-      {preview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3" onClick={() => setPreview(null)}><button type="button" onClick={() => setPreview(null)} className="absolute right-4 top-4 z-10 rounded-md bg-white/10 p-2 text-white hover:bg-white/20" aria-label="Close image"><X size={22} /></button>{preview.item.image_urls.length > 1 && <button type="button" onClick={(event) => { event.stopPropagation(); movePreview(-1); }} className="absolute left-3 z-10 rounded-md bg-white/10 p-2 text-white hover:bg-white/20" aria-label="Previous image"><ChevronLeft size={25} /></button>}<div className="relative" onClick={(event) => event.stopPropagation()}><img src={preview.item.image_urls[preview.index]} alt={preview.item.item_name} className="max-h-[86vh] max-w-full object-contain" />{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-3 left-3 rounded bg-white/75 px-3 py-1.5 text-xs font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</div>{preview.item.image_urls.length > 1 && <button type="button" onClick={(event) => { event.stopPropagation(); movePreview(1); }} className="absolute right-3 z-10 rounded-md bg-white/10 p-2 text-white hover:bg-white/20" aria-label="Next image"><ChevronRight size={25} /></button>}<div className="absolute bottom-4 left-1/2 max-w-[85vw] -translate-x-1/2 rounded-md bg-black/70 px-4 py-2 text-center text-sm text-white">{preview.item.item_name} · Tag #{preview.item.tag_number}{preview.item.estimate ? ` · ${formatINR(preview.item.estimate.estimated_total)}` : ''}</div></div>}
+      {preview && (
+        <StockImageViewer
+          images={preview.imageUrls}
+          title={preview.item.item_name}
+          subtitle={`Tag #${preview.item.tag_number}${preview.item.estimate ? ` · ${formatINR(preview.item.estimate.estimated_total)}` : ''}`}
+          onClose={() => setPreview(null)}
+          imageOverlay={gallery.watermark_customer && gallery.customer_label ? (
+            <span className="absolute bottom-3 left-3 rounded bg-white/75 px-3 py-1.5 text-xs font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>
+          ) : null}
+          footer={`${categoryLabel(preview.item.category)} · ${preview.item.purity || ''} · ${formatWeight(preview.item.net_weight_grams)}`}
+        />
+      )}
     </main>
   );
 }

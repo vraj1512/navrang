@@ -295,7 +295,7 @@ def _internal_item(item: dict) -> dict:
 
 def _customer_item(item: dict, rate_doc: Optional[dict] = None, share: Optional[dict] = None) -> dict:
     signed_images = []
-    for raw_url in item.get("image_urls") or []:
+    for raw_url in dict.fromkeys(item.get("image_urls") or []):
         key = _image_key(raw_url)
         if key:
             try:

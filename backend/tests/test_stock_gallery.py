@@ -15,8 +15,13 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.routers import stock_gallery
-from app.routers.r2_images import _invoice_item_image_references, _stock_image_references
+from app.routers import r2_images, stock_gallery
+from app.routers.r2_images import (
+    _invoice_item_image_references,
+    _is_protected_r2_key,
+    _orphaned_objects,
+    _stock_image_references,
+)
 from app.middleware.auth_middleware import _is_public_path
 from app.services.stock_gallery_pricing import (
     calculate_stock_estimate,
@@ -94,6 +99,29 @@ def test_customer_item_exposes_only_customer_safe_fields(monkeypatch):
     assert "rfid_tid" not in result
 
 
+def test_customer_item_signs_every_unique_stock_photo_in_order(monkeypatch):
+    monkeypatch.setattr(
+        stock_gallery,
+        "generate_presigned_url",
+        lambda key, _expires: f"https://signed.example/{key}",
+    )
+
+    result = stock_gallery._customer_item({
+        "tag_number": 14512,
+        "item_name": "Ring",
+        "image_urls": [
+            "/api/images/front.jpg",
+            "/api/images/side.jpg",
+            "/api/images/front.jpg",
+        ],
+    })
+
+    assert result["image_urls"] == [
+        "https://signed.example/front.jpg",
+        "https://signed.example/side.jpg",
+    ]
+
+
 def test_r2_orphan_scan_includes_all_stock_image_fields():
     references = _stock_image_references({
         "image_urls": ["/api/images/front.jpg", "/api/images/side.jpg"],
@@ -104,9 +132,85 @@ def test_r2_orphan_scan_includes_all_stock_image_fields():
     assert references == [
         "/api/images/front.jpg",
         "/api/images/side.jpg",
-        "/api/images/front.jpg",
         "/api/images/tag.jpg",
     ]
+
+
+def test_r2_orphan_scan_collects_every_saved_multi_photo_stock_key(monkeypatch):
+    class AsyncRows:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def __aiter__(self):
+            async def iterate():
+                for row in self.rows:
+                    yield row
+            return iterate()
+
+    class FakeCollection:
+        def __init__(self, rows=()):
+            self.rows = list(rows)
+
+        def find(self, *_args, **_kwargs):
+            return AsyncRows(self.rows)
+
+    empty = FakeCollection()
+    stock_items = FakeCollection([{
+        "image_urls": [
+            "/api/images/stock/front.jpg",
+            "https://images.example/stock/side.jpg",
+        ],
+        "thumbnail_url": "/api/images/stock/front.jpg",
+        "supplier_tag_image_url": "/api/images/stock/tag.jpg",
+    }])
+    monkeypatch.setattr(
+        r2_images.database,
+        "db",
+        SimpleNamespace(
+            invoices=empty,
+            jewellery_entries=empty,
+            settlements=empty,
+            supplier_returns=empty,
+            orders=empty,
+            order_payments=empty,
+            order_changes=empty,
+            pending_approvals=empty,
+            stock_items=stock_items,
+        ),
+    )
+    monkeypatch.setattr(
+        r2_images,
+        "extract_r2_key_from_url",
+        lambda value: value if not value.startswith("https://images.example/") else value.split("https://images.example/", 1)[1],
+    )
+
+    references = asyncio.run(r2_images._collect_all_referenced_keys())
+
+    assert {
+        "stock/front.jpg",
+        "stock/side.jpg",
+        "stock/tag.jpg",
+    }.issubset(references)
+
+
+def test_orphan_scan_protects_fresh_uploads_and_backup_archives():
+    now = datetime(2026, 8, 18, 12, 0, tzinfo=timezone.utc)
+    result = _orphaned_objects(
+        [
+            {"key": "linked.jpg", "size": 10, "last_modified": "2026-08-10T12:00:00+00:00"},
+            {"key": "old-orphan.jpg", "size": 20, "last_modified": "2026-08-10T12:00:00+00:00"},
+            {"key": "fresh-upload.jpg", "size": 30, "last_modified": "2026-08-18T11:30:00+00:00"},
+            {"key": "backups/20260818/db.gz", "size": 40, "last_modified": "2026-08-10T12:00:00+00:00"},
+        ],
+        {"linked.jpg"},
+        now=now,
+    )
+
+    assert [item["key"] for item in result["orphaned"]] == ["old-orphan.jpg"]
+    assert result["protected_recent"] == 1
+    assert result["protected_system"] == 1
+    assert _is_protected_r2_key("backups/20260818/db.gz")
+    assert not _is_protected_r2_key("old-orphan.jpg")
 
 
 def test_r2_orphan_scan_includes_legacy_and_multi_invoice_photos_once():
