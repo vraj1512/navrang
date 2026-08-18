@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { get, post } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import BottomNavigation from '../components/BottomNavigation';
 import {
   ShieldCheck, HardDrive, Activity, DownloadCloud, Users as UsersIcon,
   Trash2, Database, ImageIcon, FileDown, Coins, Bell, ArrowLeft, Server
@@ -194,8 +193,6 @@ export default function AdminControlPanel() {
         </section>
 
       </div>
-
-      <BottomNavigation />
     </AppLayout>
   );
 }
