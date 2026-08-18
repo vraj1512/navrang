@@ -114,4 +114,26 @@ class SeuicEpcParserTest {
             accumulator.result(observedAtMillis = 1234L),
         )
     }
+
+    @Test
+    fun buildsOemEpcFilterPayload() {
+        assertArrayEquals(
+            byteArrayOf(
+                1, 0, 12, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x36, 0xB1.toByte(),
+            ),
+            SeuicEpcFilter.payload("0000000000000000000036B1"),
+        )
+    }
+
+    @Test
+    fun targetAccumulatorIsEmptyUntilTheCurrentCycleObservesTheTag() {
+        val accumulator = TagSignalAccumulator("0000000000000000000036B1")
+
+        assertEquals(null, accumulator.result(observedAtMillis = 1000L))
+
+        accumulator.observe("0000000000000000000036B1", -58)
+
+        assertEquals(-58, accumulator.result(2000L)?.rssi)
+    }
 }

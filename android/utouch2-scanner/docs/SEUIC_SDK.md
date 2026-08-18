@@ -52,13 +52,21 @@ The context-only adapter reads these application metadata values:
 
 ```text
 com.navrang.rfidscanner.SEUIC_APPROVED_REGION
-com.navrang.rfidscanner.SEUIC_VERIFY_POWER_DBM       (default 10)
+com.navrang.rfidscanner.SEUIC_VERIFY_POWER_DBM       (default 33; configured scan power)
 com.navrang.rfidscanner.SEUIC_TID_LENGTH_BYTES      (default 12)
 com.navrang.rfidscanner.SEUIC_INVENTORY_TIMEOUT_MS  (default 100, allowed 1..500)
 ```
 
 Blank or missing approved-region configuration keeps the scanner blocked. The
 adapter compares the device-reported region and never calls `setRegion()`.
+
+The connected CRUISE2/E710 profile has been compared with the installed OEM UHF Tool: normal
+inventory uses 33 dBm, while the OEM proximity-search activity uses 30 dBm; the inventory
+parameters are link profile 1, inventory session 1, session target 0, tag focus 0, FastID 0, and
+clear-on-start enabled. Navrang applies and read-verifies the configured 33 dBm profile on open.
+The adapter also registers the OEM read-tag callback and retains polling as a fallback. Find My
+uses the OEM EPC filter and restarts 100 ms inventory windows so a tag that is no longer seen
+does not remain in the reader's cumulative tag map. The configured power is restored on close.
 
 ## Hardware trigger
 

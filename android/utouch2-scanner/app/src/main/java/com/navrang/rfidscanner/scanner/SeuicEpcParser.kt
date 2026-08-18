@@ -109,6 +109,22 @@ object SeuicEpcParser {
         }
 }
 
+/** Builds the EPC filter payload used by the SEUIC OEM app (bank 1, EPC offset 0). */
+internal object SeuicEpcFilter {
+    fun payload(epc: String): ByteArray {
+        val normalized = SeuicEpcParser.normalizeEpc(epc)
+        val bytes = ByteArray(normalized.length / 2) { index ->
+            normalized.substring(index * 2, index * 2 + 2).toInt(16).toByte()
+        }
+        return ByteArray(4 + bytes.size).also { payload ->
+            payload[0] = 1 // EPC memory bank
+            payload[1] = 0 // EPC offset 0, matching SearchActivity in the OEM app
+            payload[2] = bytes.size.toByte()
+            bytes.copyInto(payload, destinationOffset = 4)
+        }
+    }
+}
+
 /** Pure target matcher shared by the OEM adapter and deterministic JVM fake. */
 internal class TagSignalAccumulator(targetEpc: String) {
     val normalizedTargetEpc = SeuicEpcParser.normalizeEpc(targetEpc)
