@@ -22,6 +22,7 @@ from app.routers.r2_images import (
     _orphaned_objects,
     _stock_image_references,
 )
+from app.models.stock import normalize_stock_image_rotations
 from app.middleware.auth_middleware import _is_public_path
 from app.services.stock_gallery_pricing import (
     calculate_stock_estimate,
@@ -92,6 +93,7 @@ def test_customer_item_exposes_only_customer_safe_fields(monkeypatch):
         "gross_weight_grams": 3.3,
         "size": "14",
         "image_urls": ["https://signed.example/ring.jpg?ttl=900"],
+        "image_rotations": [0],
     }
     assert "supplier_name" not in result
     assert "making_charges" not in result
@@ -114,12 +116,21 @@ def test_customer_item_signs_every_unique_stock_photo_in_order(monkeypatch):
             "/api/images/side.jpg",
             "/api/images/front.jpg",
         ],
+        "image_rotations": [90, 180, 270],
     })
 
     assert result["image_urls"] == [
         "https://signed.example/front.jpg",
         "https://signed.example/side.jpg",
     ]
+    assert result["image_rotations"] == [90, 180]
+
+
+def test_stock_image_rotations_are_quarter_turns_and_align_to_images():
+    assert normalize_stock_image_rotations([90, 180], 3) == [90, 180, 0]
+    assert normalize_stock_image_rotations([90, 180, 270, 0], 2) == [90, 180]
+    with pytest.raises(ValueError):
+        normalize_stock_image_rotations([45], 1)
 
 
 def test_r2_orphan_scan_includes_all_stock_image_fields():
