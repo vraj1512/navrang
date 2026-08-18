@@ -165,6 +165,10 @@ export const apiCall = async (method, url, data = null, opts = {}) => {
     config.timeout = opts.timeout;
   }
 
+  if (opts.responseType) {
+    config.responseType = opts.responseType;
+  }
+
   if (opts.headers) {
     config.headers = { ...config.headers, ...opts.headers };
   }

@@ -241,12 +241,6 @@ class TallyActivity : AppCompatActivity() {
             binding.status.text = "Saved batch belongs to tally ${pendingTallyId ?: "unknown"}. Resume that tally first."
             return
         }
-        val missingTidCount = allReads.count { it.tid.isBlank() }
-        if (missingTidCount > 0) {
-            binding.status.text = "$missingTidCount of ${allReads.size} tags had no TID. Scan a smaller area closer to the items."
-            clearPendingBatch()
-            return
-        }
         runCatching { persistPendingBatch(current.id) }.onFailure {
             binding.status.text = it.message
             return
