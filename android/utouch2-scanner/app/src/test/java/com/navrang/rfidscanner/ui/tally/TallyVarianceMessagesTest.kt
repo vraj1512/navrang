@@ -53,6 +53,14 @@ class TallyVarianceMessagesTest {
     }
 
     @Test
+    fun `wrong status includes the ERP lifecycle state`() {
+        assertEquals(
+            "ERP status is sent for hallmarking. Verify the item or update ERP.",
+            tallyUnexpectedReasonMessage("wrong_status", "sent_for_hallmarking"),
+        )
+    }
+
+    @Test
     fun `stale and unverifiable RFID reasons block tally completion`() {
         assertEquals(true, tallyReasonBlocksCompletion("rfid_changed_after_snapshot"))
         assertEquals(true, tallyReasonBlocksCompletion("tid_mismatch"))

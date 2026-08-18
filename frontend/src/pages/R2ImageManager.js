@@ -574,7 +574,7 @@ export default function R2ImageManager() {
   const downloadOneEntryImage = async (image) => {
     setDownloadState(entryImageKey(image));
     try {
-      const response = await post('/entry-images/download', {
+      const response = await post('/r2/entry-images/download', {
         entry_id: image.entry_id,
         item_index: image.item_index,
         image_index: image.image_index,
@@ -598,7 +598,7 @@ export default function R2ImageManager() {
     }
     setDownloadState('zip');
     try {
-      const response = await post('/entry-images/download-zip', {
+      const response = await post('/r2/entry-images/download-zip', {
         images: images.map((image) => ({
           entry_id: image.entry_id,
           item_index: image.item_index,

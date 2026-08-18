@@ -39,7 +39,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class FindTagActivity : AppCompatActivity() {
@@ -51,10 +50,6 @@ class FindTagActivity : AppCompatActivity() {
     private var isLocating = false
     private var tone: ToneGenerator? = null
     private var lastCueAt = 0L
-    private val directionTracker = DirectionalSignalTracker()
-    private lateinit var headingProvider: DeviceHeadingProvider
-    private var currentHeadingDegrees: Float? = null
-    private var directionSensorAvailable = false
 
     // Exponential moving average for signal smoothing — removes jitter like AirTag
     private var smoothedRssi: Double? = null
@@ -73,7 +68,6 @@ class FindTagActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityFindTagBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        headingProvider = DeviceHeadingProvider(this, ::onHeadingChanged)
         onBackPressedDispatcher.addCallback(this) {
             stopLocating()
             returnHome()
@@ -183,7 +177,6 @@ class FindTagActivity : AppCompatActivity() {
         stopLocating()
         target = item
         smoothedRssi = null
-        directionTracker.clear()
         binding.searchPanel.visibility = View.GONE
         binding.locatorPanel.visibility = View.VISIBLE
         binding.targetTitle.text = item.itemName
@@ -198,7 +191,6 @@ class FindTagActivity : AppCompatActivity() {
         stopLocating()
         target = null
         smoothedRssi = null
-        directionTracker.clear()
         binding.locatorPanel.visibility = View.GONE
         binding.searchPanel.visibility = View.VISIBLE
     }
@@ -213,13 +205,10 @@ class FindTagActivity : AppCompatActivity() {
         if (isLocating) return
         isLocating = true
         smoothedRssi = null
-        directionTracker.clear()
-        lastCueAt = 0L
         binding.locateButton.text = "Stop searching"
         binding.signalLabel.text = "SCANNING"
         binding.signalLabel.setTextColor(color(R.color.muted))
-        binding.rssiValue.text = "Searching for a fresh tag signal"
-        renderDirectionIndicator()
+        binding.rssiValue.text = "Sweep the reader — moving signal means you're close."
 
         locateJob = lifecycleScope.launch {
             runCatching {
@@ -250,11 +239,6 @@ class FindTagActivity : AppCompatActivity() {
 
     private fun onSignalUpdate(signal: TagSignal?) {
         if (!isLocating) return
-        if (signal != null) {
-            currentHeadingDegrees?.let { heading ->
-                directionTracker.observe(heading, signal.rssi, signal.observedAtMillis)
-            }
-        }
         if (signal == null) {
             // Tag not seen this cycle — fade smoothed value toward null slowly
             val current = smoothedRssi
@@ -276,10 +260,9 @@ class FindTagActivity : AppCompatActivity() {
         if (signal == null || smoothedRssi == null) {
             binding.signalLabel.text = if (isLocating) "SCANNING" else "READY"
             binding.signalLabel.setTextColor(color(R.color.muted))
-            binding.rssiValue.text = if (isLocating) "Searching for a fresh tag signal" else "Signal guidance ready"
+            binding.rssiValue.text = "Sweep the reader through each display shelf."
             binding.signalMeter.progress = 0
             binding.signalMeter.progressTintList = ColorStateList.valueOf(color(R.color.muted))
-            renderDirectionIndicator()
             return
         }
         val rssi = smoothedRssi!!.roundToInt()
@@ -290,7 +273,6 @@ class FindTagActivity : AppCompatActivity() {
         binding.signalMeter.progress = progress
         binding.signalMeter.progressTintList = ColorStateList.valueOf(color(level.color))
         binding.rssiValue.text = level.hint
-        renderDirectionIndicator(level)
 
         val now = System.currentTimeMillis()
         if (now - lastCueAt >= level.cadenceMillis) {
@@ -311,74 +293,10 @@ class FindTagActivity : AppCompatActivity() {
         tone?.stopTone()
         runCatching { vibrator.cancel() }
         binding.locateButton.text = "Start searching"
-        renderDirectionIndicator()
-    }
-
-    private fun onHeadingChanged(headingDegrees: Float) {
-        currentHeadingDegrees = headingDegrees
-        if (target != null) renderDirectionIndicator()
-    }
-
-    private fun renderDirectionIndicator(level: SignalLevel? = smoothedRssi?.roundToInt()?.let(SignalLevel::from)) {
-        if (!directionSensorAvailable) {
-            binding.directionArrow.alpha = 0.22f
-            binding.directionArrow.rotation = 0f
-            binding.directionArrow.imageTintList = ColorStateList.valueOf(color(R.color.muted))
-            binding.directionStatus.text = "SIGNAL ONLY"
-            binding.directionStatus.setTextColor(color(R.color.muted))
-            binding.turnValue.text = "—"
-            binding.directionArrow.contentDescription = "Direction sensor unavailable"
-            return
-        }
-        if (!isLocating) {
-            binding.directionArrow.alpha = 0.28f
-            binding.directionArrow.rotation = 0f
-            binding.directionArrow.imageTintList = ColorStateList.valueOf(color(R.color.maroon))
-            binding.directionStatus.text = "READY"
-            binding.directionStatus.setTextColor(color(R.color.muted))
-            binding.turnValue.text = "—"
-            binding.directionArrow.contentDescription = "Direction guidance ready"
-            return
-        }
-
-        val heading = currentHeadingDegrees
-        val estimate = heading?.let { directionTracker.estimate(it, System.currentTimeMillis()) }
-        if (estimate == null) {
-            binding.directionArrow.alpha = 0.32f
-            binding.directionArrow.rotation = 0f
-            binding.directionArrow.imageTintList = ColorStateList.valueOf(color(R.color.signal_amber))
-            binding.directionStatus.text = "BUILDING DIRECTION"
-            binding.directionStatus.setTextColor(color(R.color.signal_amber))
-            binding.turnValue.text = "SWEEP"
-            binding.directionArrow.contentDescription = "Direction is being measured"
-            return
-        }
-
-        val desiredRotation = estimate.turnDegrees
-        val currentRotation = binding.directionArrow.rotation
-        binding.directionArrow.rotation = currentRotation + DirectionalSignalTracker.shortestTurn(
-            currentRotation,
-            desiredRotation,
-        )
-        val absoluteTurn = abs(estimate.turnDegrees).roundToInt()
-        val directionText = when {
-            absoluteTurn <= AHEAD_TOLERANCE_DEGREES -> "AHEAD"
-            estimate.turnDegrees > 0f -> "$absoluteTurn° RIGHT"
-            else -> "$absoluteTurn° LEFT"
-        }
-        val locked = estimate.confidence >= DIRECTION_LOCK_CONFIDENCE
-        val directionColor = level?.color ?: R.color.gold
-        binding.directionArrow.alpha = if (locked) 1f else 0.72f
-        binding.directionArrow.imageTintList = ColorStateList.valueOf(color(directionColor))
-        binding.directionStatus.text = if (locked) "DIRECTION LOCKED" else "REFINING DIRECTION"
-        binding.directionStatus.setTextColor(color(directionColor))
-        binding.turnValue.text = directionText
-        binding.directionArrow.contentDescription = "Tag direction: $directionText"
     }
 
     override fun onStart() {
         super.onStart()
-        directionSensorAvailable = headingProvider.start()
         scannerOwnerToken = container.scanner.arm()
         requireScannerSession()
     }
@@ -386,9 +304,6 @@ class FindTagActivity : AppCompatActivity() {
     override fun onPause() {
         stopLocating()
         isLocating = false
-        headingProvider.stop()
-        directionSensorAvailable = false
-        currentHeadingDegrees = null
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -399,7 +314,6 @@ class FindTagActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        headingProvider.stop()
         tone?.release()
         tone = null
         super.onDestroy()
@@ -416,11 +330,6 @@ class FindTagActivity : AppCompatActivity() {
 
     private fun color(id: Int) = ContextCompat.getColor(this, id)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    private companion object {
-        const val AHEAD_TOLERANCE_DEGREES = 12
-        const val DIRECTION_LOCK_CONFIDENCE = 0.45f
-    }
 
     private enum class SignalLevel(
         val label: String,

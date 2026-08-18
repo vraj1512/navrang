@@ -165,7 +165,7 @@ def test_detail_response_accepts_legacy_snapshots_without_image_fields():
     assert detail.missing_items[0].image_urls == []
 
 
-def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monkeypatch):
+def test_create_freezes_physically_present_pending_hallmark_stock(monkeypatch):
     cursor = AsyncCursor([
         {
             "tag_number": 14001,
@@ -173,9 +173,9 @@ def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monke
             "category": "Ring",
             "purity": "22K",
             "location": "showroom",
-                "status": "in_stock",
-                "rfid_epc": tally._tag_number_to_epc(14001),
-                "rfid_tid": "E280A1",
+            "status": "pending_hallmark",
+            "rfid_epc": tally._tag_number_to_epc(14001),
+            "rfid_tid": "E280A1",
         }
     ])
     stock_items = SimpleNamespace(find=Mock(return_value=cursor))
@@ -200,7 +200,7 @@ def test_create_freezes_only_non_deleted_non_invoiced_in_stock_or_reserved(monke
     assert query == {
         "deleted_at": None,
         "invoice_id": None,
-        "status": {"$in": ["in_stock", "reserved"]},
+        "status": {"$in": ["pending_hallmark", "in_stock", "reserved"]},
         "rfid_epc": {"$type": "string", "$ne": ""},
         "rfid_tid": {"$type": "string", "$ne": ""},
         "location": "showroom",
@@ -436,13 +436,18 @@ def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypa
             "invalid": [],
             "unexpected": [
                 {"epc": wrong_location_epc, "decoded_tag_number": 15001, "reason": "wrong_location"},
-                {"epc": wrong_status_epc, "decoded_tag_number": 15002, "reason": "wrong_status"},
+                {
+                    "epc": wrong_status_epc,
+                    "decoded_tag_number": 15002,
+                    "reason": "wrong_status",
+                    "status": "on_approval",
+                },
             ],
         }],
     )
     stock_cursor = AsyncCursor([
         {"tag_number": 15001, "status": "in_stock", "location": "vault"},
-        {"tag_number": 15002, "status": "damaged", "location": "showroom"},
+        {"tag_number": 15002, "status": "on_approval", "location": "showroom"},
     ])
     stock_items = SimpleNamespace(find=Mock(return_value=stock_cursor))
     stock_tallies = SimpleNamespace(
@@ -472,11 +477,21 @@ def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypa
     assert set(stock_items.find.call_args.args[0]["tag_number"]["$in"]) == {15001, 15002}
     pushed_batch = stock_tallies.find_one_and_update.call_args.args[1]["$push"]["scan_batches"]
     assert pushed_batch["tid_by_epc"][wrong_location_epc] == "E28001"
+    pushed_wrong_status = next(
+        row for row in pushed_batch["unexpected"]
+        if row["reason"] == "wrong_status"
+    )
+    assert pushed_wrong_status["status"] == "on_approval"
     scan_filter = stock_tallies.find_one_and_update.call_args.args[0]
     assert scan_filter["scan_batch_count"] == {"$lt": tally.MAX_SCAN_BATCHES}
     assert {row["reason"] for row in result["session"]["unexpected_reads"]} == {
         "wrong_location", "wrong_status"
     }
+    wrong_status = next(
+        row for row in result["session"]["unexpected_reads"]
+        if row["reason"] == "wrong_status"
+    )
+    assert wrong_status["status"] == "on_approval"
     assert not hasattr(stock_items, "update_one")
 
 

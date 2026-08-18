@@ -28,15 +28,17 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 
 router = APIRouter(prefix="/stock-tallies", tags=["Stock Tallies"])
 
-# Only sellable or customer-reserved pieces are expected at their recorded location.
-# Every other lifecycle state may intentionally be off-site or require separate handling.
+# Whole-shop tally is a physical presence check, not a sale-eligibility check.
+# Pending-hallmark pieces are still in the shop until they are dispatched. States that
+# are known to be off-site (hallmark dispatch, approval, sold, melted) remain excluded.
 PHYSICALLY_EXPECTED_STATUSES = (
+    "pending_hallmark",
     "in_stock",
     "reserved",
 )
 ELIGIBILITY_RULE = (
     "Frozen at creation from non-deleted, non-invoiced, RFID-bound stock in statuses "
-    "in_stock or reserved. Single-location tallies use the selected recorded location. "
+    "pending_hallmark, in_stock, or reserved. Single-location tallies use the selected recorded location. "
     "Whole-shop tallies have no location filter and exclude workflow-required tags until "
     "they are physically attached and verified."
 )
@@ -608,11 +610,14 @@ async def append_stock_tally_scan(
             )
         ):
             reason = "rfid_not_attached"
-        unexpected.append({
+        unexpected_row = {
             "epc": epc,
             "decoded_tag_number": tag_number,
             "reason": reason,
-        })
+        }
+        if reason == "wrong_status" and item:
+            unexpected_row["status"] = str(item.get("status") or "")
+        unexpected.append(unexpected_row)
 
     accepted_epcs = set()
     for epc in sorted(unique_reads & expected_epcs):

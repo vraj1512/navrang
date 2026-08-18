@@ -44,6 +44,7 @@ class TallyUnexpectedRead(BaseModel):
     epc: str
     decoded_tag_number: Optional[int] = None
     reason: str
+    status: Optional[str] = None
 
 
 class TallyInvalidRead(BaseModel):
