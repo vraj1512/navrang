@@ -134,7 +134,17 @@ function Thumbnail({
   );
 }
 
-function ImageGrid({ images, getLabel, onImageClick, ...thumbnailProps }) {
+function ImageGrid({
+  images,
+  getLabel,
+  onImageClick,
+  selectable,
+  selected,
+  onToggleSelect,
+  onRotate,
+  onDownload,
+  rotation,
+}) {
   return (
     <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
       {images.map((img, i) => (
@@ -143,7 +153,12 @@ function ImageGrid({ images, getLabel, onImageClick, ...thumbnailProps }) {
           presignedUrl={convertToApiUrl(img.image_url)}
           description={getLabel(img, i)}
           onClick={() => onImageClick(convertToApiUrl(img.image_url), getLabel(img, i), img)}
-          {...Object.fromEntries(Object.entries(thumbnailProps).map(([key, value]) => [key, typeof value === 'function' ? () => value(img, i) : value]))}
+          selectable={selectable}
+          selected={typeof selected === 'function' ? selected(img, i) : selected}
+          onToggleSelect={onToggleSelect ? () => onToggleSelect(img, i) : undefined}
+          onRotate={onRotate ? () => onRotate(img, i) : undefined}
+          onDownload={onDownload ? () => onDownload(img, i) : undefined}
+          rotation={typeof rotation === 'function' ? rotation(img, i) : rotation}
         />
       ))}
     </div>
@@ -342,9 +357,12 @@ export default function R2ImageManager() {
   const [suppliers, setSuppliers] = useState([]);
   const [supplierFilter, setSupplierFilter] = useState(''); // '' = all suppliers
 
+  // Entry-image archive controls
+  const [selectedEntryImages, setSelectedEntryImages] = useState({});
+  const [downloadState, setDownloadState] = useState('');
+
   // Modal
-  const [modalUrl, setModalUrl] = useState(null);
-  const [modalTitle, setModalTitle] = useState('');
+  const [modalImage, setModalImage] = useState(null);
 
   // Access guard
   useEffect(() => {
@@ -491,8 +509,110 @@ export default function R2ImageManager() {
   // Reset page counters when firm switches OR supplier filter changes (so user goes back to page 1)
   useEffect(() => { setPages({ invoices: 1, entries: 1 }); }, [currentFirmId, supplierFilter]);
 
-  const openModal = (url, title) => { setModalUrl(url); setModalTitle(title); };
-  const closeModal = () => { setModalUrl(null); setModalTitle(''); };
+  const entryImageKey = (image) => `${image.entry_id}:${image.item_index}:${image.image_index}`;
+
+  const openModal = (url, title, image = null) => {
+    setModalImage({
+      url,
+      title,
+      image: image && image.entry_id ? image : null,
+    });
+  };
+  const closeModal = () => setModalImage(null);
+
+  const updateEntryImage = (imageKey, updater) => {
+    setGalleryData((groups) => groups.map((group) => ({
+      ...group,
+      images: (group.images || []).map((image) => (
+        entryImageKey(image) === imageKey ? updater(image) : image
+      )),
+    })));
+  };
+
+  const saveEntryImageRotation = async (image, rotation) => {
+    if (!image?.entry_id) return true;
+    try {
+      await put('/entry-image-rotations', {
+        entry_id: image.entry_id,
+        item_index: image.item_index,
+        image_index: image.image_index,
+        rotation,
+      });
+      const key = entryImageKey(image);
+      updateEntryImage(key, (current) => ({ ...current, rotation }));
+      setModalImage((current) => current?.image && entryImageKey(current.image) === key
+        ? { ...current, image: { ...current.image, rotation } }
+        : current);
+      return true;
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Could not save image rotation');
+      return false;
+    }
+  };
+
+  const toggleEntryImage = (image) => {
+    const key = entryImageKey(image);
+    setSelectedEntryImages((current) => {
+      const next = { ...current };
+      if (next[key]) delete next[key];
+      else next[key] = image;
+      return next;
+    });
+  };
+
+  const triggerBlobDownload = (data, filename, type) => {
+    const url = window.URL.createObjectURL(new Blob([data], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const downloadOneEntryImage = async (image) => {
+    setDownloadState(entryImageKey(image));
+    try {
+      const response = await post('/entry-images/download', {
+        entry_id: image.entry_id,
+        item_index: image.item_index,
+        image_index: image.image_index,
+      }, { responseType: 'blob', timeout: 120000 });
+      const extension = image.image_url?.split('?')[0].split('.').pop()?.match(/^[a-z0-9]+$/i)?.[0] || 'jpg';
+      const name = `${(image.item_description || 'jewellery').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'jewellery'}-item-${image.item_index + 1}-photo-${image.image_index + 1}.${extension}`;
+      triggerBlobDownload(response.data, name, response.headers?.['content-type'] || 'image/jpeg');
+      toast.success('Image downloaded');
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Could not download image');
+    } finally {
+      setDownloadState('');
+    }
+  };
+
+  const downloadSelectedEntryImages = async () => {
+    const images = Object.values(selectedEntryImages);
+    if (!images.length) {
+      toast.info('Select at least one jewellery image');
+      return;
+    }
+    setDownloadState('zip');
+    try {
+      const response = await post('/entry-images/download-zip', {
+        images: images.map((image) => ({
+          entry_id: image.entry_id,
+          item_index: image.item_index,
+          image_index: image.image_index,
+        })),
+      }, { responseType: 'blob', timeout: 180000 });
+      triggerBlobDownload(response.data, `jewellery-entry-images-${new Date().toISOString().slice(0, 10)}.zip`, 'application/zip');
+      toast.success(`${images.length} image${images.length === 1 ? '' : 's'} downloaded as ZIP`);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Could not create image ZIP');
+    } finally {
+      setDownloadState('');
+    }
+  };
 
   const refreshCurrent = () => {
     if (tab === 'invoices' || tab === 'entries') fetchGallery();
@@ -605,6 +725,39 @@ export default function R2ImageManager() {
           </div>
         )}
 
+        {tab === 'entries' && (
+          <div className="bg-slate-900 text-white px-4 sm:px-6 py-3">
+            <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm">
+                <Sparkles size={15} className="text-emerald-300" />
+                <span className="font-semibold">Jewellery image archive</span>
+                <span className="text-slate-400">{Object.keys(selectedEntryImages).length} selected</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {Object.keys(selectedEntryImages).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEntryImages({})}
+                    className="px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={downloadSelectedEntryImages}
+                  disabled={downloadState === 'zip' || Object.keys(selectedEntryImages).length === 0}
+                  className="flex items-center gap-2 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  title="Download selected jewellery images as ZIP"
+                >
+                  <Download size={14} />
+                  {downloadState === 'zip' ? 'Preparing ZIP…' : 'Download ZIP'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Content */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 space-y-4">
 
@@ -640,7 +793,19 @@ export default function R2ImageManager() {
               )}
               {!loading && galleryData.length > 0 && (
                 <>
-                  {galleryData.map((g) => <EntryGroup key={`ent-p${page}-${g.entry_id}`} group={g} onImageClick={openModal} />)}
+                  {galleryData.map((g) => (
+                    <EntryGroup
+                      key={`ent-p${page}-${g.entry_id}`}
+                      group={g}
+                      onImageClick={openModal}
+                      selectable
+                      selected={(image) => !!selectedEntryImages[entryImageKey(image)]}
+                      onToggleSelect={(image) => toggleEntryImage(image)}
+                      onRotate={(image) => saveEntryImageRotation(image, ((image.rotation || 0) + 90) % 360)}
+                      onDownload={(image) => downloadOneEntryImage(image)}
+                      rotation={(image) => image.rotation || 0}
+                    />
+                  ))}
                   <Pagination
                     page={page} totalPages={totalPages}
                     onPrev={() => setTabPage('entries', page - 1)}
@@ -883,8 +1048,14 @@ export default function R2ImageManager() {
         </div>
       </div>
 
-      {modalUrl && (
-        <ImageModal imageUrl={modalUrl} title={modalTitle} onClose={closeModal} />
+      {modalImage && (
+        <ImageModal
+          imageUrl={modalImage.url}
+          title={modalImage.title}
+          initialRotation={modalImage.image?.rotation || 0}
+          onRotationChange={modalImage.image ? (rotation) => saveEntryImageRotation(modalImage.image, rotation) : undefined}
+          onClose={closeModal}
+        />
       )}
 
       <BottomNavigation />

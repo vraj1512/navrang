@@ -163,11 +163,11 @@ def _invoice_item_image_references(item: dict) -> list[str]:
 
 
 def _entry_item_image_references(item: dict) -> list[str]:
-    """Return plural jewellery photos, falling back to the legacy single field."""
+    """Return legacy and multi-photo jewellery references without duplicates."""
     raw_urls = list(item.get("jewellery_images") or [])
-    if not raw_urls and item.get("jewellery_image"):
-        raw_urls = [item["jewellery_image"]]
-    return [url for url in raw_urls if url]
+    if item.get("jewellery_image"):
+        raw_urls.insert(0, item["jewellery_image"])
+    return list(dict.fromkeys(url for url in raw_urls if url))
 
 
 def _entry_image_rotation(item: dict, image_index: int) -> int:

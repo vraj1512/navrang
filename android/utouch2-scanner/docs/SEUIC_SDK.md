@@ -71,6 +71,17 @@ EPC filter is enabled for short Navrang EPCs. Callback observations update the U
 expire after 750 ms without a fresh read. Restarted inventory windows are used only if callback
 registration is unavailable. The configured power is restored on close.
 
+## Direction guidance
+
+The CRUISE2 reader does not expose UWB ranging or UHF angle-of-arrival data, so Find My must not
+display an invented distance or claim the precision of a UWB tracker. The direction screen combines
+the reader's directional UHF antenna RSSI with Android rotation-vector heading. While the operator
+turns, recent RSSI observations are grouped into 15-degree heading bins; after a minimum 30-degree
+sweep, the arrow points toward the strongest recent bin. Observations expire after eight seconds so
+the bearing can adapt when the operator walks to another counter. Rotation-vector data is preferred,
+with accelerometer and magnetic-field sensors as fallback. If no heading sensor is available, the
+screen retains proximity, tone, and vibration guidance without showing a directional lock.
+
 ## Hardware trigger
 
 The archive contains no trigger API, key code, broadcast action, receiver, or
