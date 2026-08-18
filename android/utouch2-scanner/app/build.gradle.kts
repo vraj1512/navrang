@@ -6,7 +6,7 @@ plugins {
 val apiBase = providers.gradleProperty("NAVRANG_API_BASE")
     .orElse("https://api.nj.zexus.co/api")
 val approvedRegion = providers.gradleProperty("SEUIC_APPROVED_REGION").orElse("")
-val verificationPower = providers.gradleProperty("SEUIC_VERIFY_POWER").orElse("10")
+val verificationPower = providers.gradleProperty("SEUIC_VERIFY_POWER").orElse("33")
 val tidByteLength = providers.gradleProperty("SEUIC_TID_BYTE_LENGTH").orElse("12")
 val scanTimeoutMillis = providers.gradleProperty("SEUIC_INVENTORY_TIMEOUT_MS").orElse("100")
 val batchTallyEnabled = providers.gradleProperty("SEUIC_BATCH_TALLY_ENABLED").orElse("true")

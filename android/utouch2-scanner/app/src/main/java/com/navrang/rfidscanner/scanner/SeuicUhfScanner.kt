@@ -6,7 +6,9 @@ import android.util.Log
 import android.view.KeyEvent
 import com.navrang.rfidscanner.domain.EpcCodec
 import com.seuic.uhf.EPC
+import com.seuic.uhf.IReadTagsListener
 import com.seuic.uhf.UHFService
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -28,6 +30,7 @@ class SeuicUhfScanner private constructor(
 
     private val dispatcher = executor.asCoroutineDispatcher()
     private val regionPolicy = RegionPolicy(config.approvedRegion)
+    private val configuredPowerDbm = config.powerDbm
     private val configuredTidLengthBytes = config.tidLengthBytes
     private val configuredInventoryTimeoutMs = config.inventoryTimeoutMs
     private val batchTallyEnabled = config.batchTallyEnabled
@@ -43,9 +46,28 @@ class SeuicUhfScanner private constructor(
     private var device: UHFService? = null
     private var verifiedRegion: String? = null
     private var verifiedPower: Int? = null
+    private var previousPower: Int? = null
     private var embeddedTidEnabled = false
+    private var readTagsRegistered = false
+    private val callbackTags = ConcurrentLinkedQueue<EPC>()
+    private val readTagsListener = object : IReadTagsListener {
+        override fun tagsRead(tags: MutableList<EPC>?) {
+            val received = tags.orEmpty()
+            if (received.isNotEmpty()) {
+                Log.i(
+                    TAG,
+                    "[DEBUG-SEUIC-CB] count=${received.size} " +
+                        received.joinToString { "id=${safeDiagnostic(it.getId())} rssi=${it.rssi}" },
+                )
+            }
+            received.forEach(callbackTags::add)
+        }
+    }
 
     init {
+        require(config.powerDbm in MIN_POWER_DBM..MAX_POWER_DBM) {
+            "SEUIC scan power must be between $MIN_POWER_DBM and $MAX_POWER_DBM dBm"
+        }
         require(config.tidLengthBytes in 2..MAX_TID_LENGTH_BYTES) {
             "SEUIC TID byte length must be between 2 and $MAX_TID_LENGTH_BYTES"
         }
@@ -89,10 +111,59 @@ class SeuicUhfScanner private constructor(
         try {
             if (!radio.open()) throw ScannerException.Unavailable("SEUIC UHF radio did not open")
             device = radio
+            callbackTags.clear()
+            runCatching { radio.registerReadTags(readTagsListener) }
+                .onSuccess { readTagsRegistered = true }
+                .onFailure { error ->
+                    readTagsRegistered = false
+                    Log.w(TAG, "SEUIC reader callback registration failed; polling fallback remains active", error)
+                }
 
             val reportedRegion = radio.getRegion()
             val regionCheck = regionPolicy.check(reportedRegion)
             if (!regionCheck.isAllowed) throw ScannerException.RegionNotConfirmed(regionCheck.reason)
+
+            previousPower = readPowerSafely(radio)
+            if (!radio.setPower(configuredPowerDbm)) {
+                throw ScannerException.Unavailable(
+                    "SEUIC reader rejected configured scan power $configuredPowerDbm dBm",
+                )
+            }
+            val appliedPower = readPowerSafely(radio)
+            if (appliedPower != configuredPowerDbm) {
+                throw ScannerException.Unavailable(
+                    "SEUIC reader power did not verify: requested=$configuredPowerDbm dBm " +
+                        "reported=${appliedPower ?: "not-reported"}",
+                )
+            }
+
+            // Match the connected OEM UHF Tool inventory profile. The reader service is shared
+            // with other apps, so relying on its previous session/profile leaves range dependent
+            // on whichever app used the gun last.
+            setReaderParameter(radio, UHFService.PARAMETER_LINK_PROFILE, OEM_LINK_PROFILE, "link profile")
+            setReaderParameter(
+                radio,
+                UHFService.PARAMETER_INVENTORY_SESSION,
+                OEM_INVENTORY_SESSION,
+                "inventory session",
+            )
+            setReaderParameter(
+                radio,
+                UHFService.PARAMETER_INVENTORY_SESSION_TARGET,
+                OEM_INVENTORY_TARGET,
+                "inventory target",
+            )
+            setReaderParameter(radio, UHFService.PARAMETER_EXTENSIONS_TAGFOCUS, 0, "tag focus")
+            setReaderParameter(radio, UHFService.PARAMETER_EXTENSIONS_FASTID, 0, "FastID")
+            setReaderParameter(
+                radio,
+                UHFService.PARAMETER_CLEAR_EPCLIST_WHEN_START_INVENTORY,
+                1,
+                "inventory list reset",
+            )
+            if (!radio.setParamBytes(UHFService.PARAMETER_TAG_FILTER, null)) {
+                throw ScannerException.Unavailable("SEUIC reader could not clear its previous EPC filter")
+            }
 
             // PARAMETER_HIDE_PC=0 exposes the Protocol Control word in EPC.getId(). Printed
             // Navrang tags return 4 PC + 24 EPC hex characters; factory EPC length may vary with
@@ -117,9 +188,7 @@ class SeuicUhfScanner private constructor(
             }
 
             verifiedRegion = reportedRegion.trim()
-            // Several UTouch firmware builds expose inventory but return no RF power. Preserve
-            // the device's existing power and report it only when the SDK exposes a valid value.
-            verifiedPower = readPowerSafely(radio)
+            verifiedPower = appliedPower
             state = State.OPEN
             Log.i(
                 TAG,
@@ -129,10 +198,12 @@ class SeuicUhfScanner private constructor(
             currentStatus()
         } catch (error: Throwable) {
             clearEmbeddedTidQuietly(radio)
+            unregisterReadTagsQuietly(radio)
             closeRadioQuietly(radio)
             device = null
             verifiedRegion = null
             verifiedPower = null
+            previousPower = null
             embeddedTidEnabled = false
             state = State.CLOSED
             throw error
@@ -303,12 +374,14 @@ class SeuicUhfScanner private constructor(
             requireActiveSession(requestedGeneration)
             stopRequested = false
             val radio = requireOpenDevice()
-            inventoryTargetWindow(
-                radio = radio,
-                durationMillis = durationMillis.coerceIn(MIN_LOCATE_WINDOW_MS, MAX_LOCATE_WINDOW_MS),
-                expectedGeneration = requestedGeneration,
-                accumulator = accumulator,
-            )
+            withLocateRadioProfile(radio, targetEpc) {
+                inventoryTargetWindow(
+                    radio = radio,
+                    durationMillis = durationMillis.coerceIn(MIN_LOCATE_WINDOW_MS, MAX_LOCATE_WINDOW_MS),
+                    expectedGeneration = requestedGeneration,
+                    accumulator = accumulator,
+                )
+            }
         }
     }
 
@@ -317,8 +390,8 @@ class SeuicUhfScanner private constructor(
         onSignal: (TagSignal?) -> Unit,
     ): TagSignal? {
         val requestedGeneration = sessionGeneration.get()
-        val accumulator = try {
-            TagSignalAccumulator(targetEpc)
+        val normalizedTarget = try {
+            SeuicEpcParser.normalizeEpc(targetEpc)
         } catch (error: IllegalArgumentException) {
             throw ScannerException.InvalidTag(error.message ?: "Invalid target EPC")
         }
@@ -326,41 +399,38 @@ class SeuicUhfScanner private constructor(
             requireActiveSession(requestedGeneration)
             stopRequested = false
             val radio = requireOpenDevice()
-            state = State.SCANNING
-            var stopped = false
-            var lastSignal: TagSignal? = null
-            try {
-                if (!radio.inventoryStart()) {
-                    throw ScannerException.Unavailable("SEUIC continuous locate did not start")
-                }
-                while (
-                    !stopRequested &&
-                    sessionArmed &&
-                    sessionGeneration.get() == requestedGeneration
-                ) {
-                    for (tag in radio.getTagIDs().orEmpty()) {
-                        val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
-                            ?: continue
-                        accumulator.observe(parsed.epcHex, tag.rssi)
-                    }
-                    val signal = accumulator.result(System.currentTimeMillis())
-                    onSignal(signal)
-                    if (signal != null) lastSignal = signal
-                    Thread.sleep(INVENTORY_POLL_INTERVAL_MS)
-                }
-                if (!radio.inventoryStop()) {
-                    throw ScannerException.Unavailable("SEUIC continuous locate did not stop")
-                }
-                stopped = true
-                if (!sessionArmed || sessionGeneration.get() != requestedGeneration) {
-                    throw ScannerException.Unavailable("SEUIC continuous locate was canceled")
-                }
-                lastSignal
-            } finally {
-                if (!stopped) runCatching { radio.inventoryStop() }
-                if (state != State.CLOSED) state = State.OPEN
+            withLocateRadioProfile(radio, normalizedTarget) {
+                locateContinuousInternal(normalizedTarget, radio, requestedGeneration, onSignal)
             }
         }
+    }
+
+    private fun locateContinuousInternal(
+        targetEpc: String,
+        radio: UHFService,
+        requestedGeneration: Long,
+        onSignal: (TagSignal?) -> Unit,
+    ): TagSignal? {
+        state = State.SCANNING
+        var lastSignal: TagSignal? = null
+        while (
+            !stopRequested &&
+            sessionArmed &&
+            sessionGeneration.get() == requestedGeneration
+        ) {
+            val signal = inventoryTargetCycle(
+                radio = radio,
+                expectedGeneration = requestedGeneration,
+                targetEpc = targetEpc,
+            )
+            onSignal(signal)
+            if (signal != null) lastSignal = signal
+        }
+        if (!sessionArmed || sessionGeneration.get() != requestedGeneration) {
+            throw ScannerException.Unavailable("SEUIC continuous locate was canceled")
+        }
+        state = State.OPEN
+        return lastSignal
     }
 
     override suspend fun stop(ownerToken: Long?) {
@@ -391,11 +461,16 @@ class SeuicUhfScanner private constructor(
             } finally {
                 if (radio != null) {
                     clearEmbeddedTidQuietly(radio)
+                    clearTargetFilterQuietly(radio)
+                    restorePreviousPowerQuietly(radio)
+                    unregisterReadTagsQuietly(radio)
                     closeRadioQuietly(radio)
                 }
                 device = null
+                callbackTags.clear()
                 verifiedRegion = null
                 verifiedPower = null
+                previousPower = null
                 embeddedTidEnabled = false
                 state = State.CLOSED
             }
@@ -411,6 +486,7 @@ class SeuicUhfScanner private constructor(
         var stopped = false
         val unique = SeuicInventoryAccumulator<EPC>()
         try {
+            callbackTags.clear()
             if (!radio.inventoryStart()) {
                 throw ScannerException.Unavailable("SEUIC inventory did not start")
             }
@@ -423,6 +499,7 @@ class SeuicUhfScanner private constructor(
                 for (tag in radio.getTagIDs().orEmpty()) {
                     unique.addVendorTag(tag)
                 }
+                drainCallbackTags().forEach { tag -> unique.addVendorTag(tag) }
                 val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
                 if (remainingMillis <= 0) break
                 Thread.sleep(minOf(INVENTORY_POLL_INTERVAL_MS, remainingMillis))
@@ -455,6 +532,7 @@ class SeuicUhfScanner private constructor(
         val accumulated = SeuicInventoryAccumulator<EPC>()
         var lastProgressCount = 0
         try {
+            callbackTags.clear()
             if (!radio.inventoryStart()) {
                 throw ScannerException.Unavailable("SEUIC inventory did not start")
             }
@@ -467,6 +545,7 @@ class SeuicUhfScanner private constructor(
                 for (tag in radio.getTagIDs().orEmpty()) {
                     accumulated.addVendorTag(tag)
                 }
+                drainCallbackTags().forEach { tag -> accumulated.addVendorTag(tag) }
                 val afterCount = accumulated.count()
                 if (afterCount > beforeCount && afterCount != lastProgressCount) {
                     lastProgressCount = afterCount
@@ -500,6 +579,7 @@ class SeuicUhfScanner private constructor(
         state = State.SCANNING
         var stopped = false
         try {
+            callbackTags.clear()
             if (!radio.inventoryStart()) {
                 throw ScannerException.Unavailable("SEUIC target inventory did not start")
             }
@@ -510,8 +590,15 @@ class SeuicUhfScanner private constructor(
                 sessionGeneration.get() == expectedGeneration
             ) {
                 for (tag in radio.getTagIDs().orEmpty()) {
+                    Log.d(TAG, "Locate inventory tag id=${safeDiagnostic(tag.getId())} rssi=${tag.rssi}")
                     val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
                         ?: continue
+                    accumulator.observe(parsed.epcHex, tag.rssi)
+                }
+                drainCallbackTags().forEach { tag ->
+                    Log.d(TAG, "Locate callback tag id=${safeDiagnostic(tag.getId())} rssi=${tag.rssi}")
+                    val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                        ?: return@forEach
                     accumulator.observe(parsed.epcHex, tag.rssi)
                 }
                 val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
@@ -522,6 +609,7 @@ class SeuicUhfScanner private constructor(
                 throw ScannerException.Unavailable("SEUIC target inventory did not stop")
             }
             stopped = true
+            collectTargetTagsAfterStop(radio, accumulator)
             if (
                 stopRequested ||
                 !sessionArmed ||
@@ -534,6 +622,85 @@ class SeuicUhfScanner private constructor(
             if (!stopped) runCatching { radio.inventoryStop() }
             if (state != State.CLOSED) state = State.OPEN
         }
+    }
+
+    /** One fresh reader window. E710 retains its tag map while inventory runs, so each cycle is
+     * restarted to make a missing result mean "not seen now" rather than "seen earlier". */
+    private fun inventoryTargetCycle(
+        radio: UHFService,
+        expectedGeneration: Long,
+        targetEpc: String,
+    ): TagSignal? {
+        val accumulator = TagSignalAccumulator(targetEpc)
+        var stopped = false
+        try {
+            callbackTags.clear()
+            if (!radio.inventoryStart()) {
+                throw ScannerException.Unavailable("SEUIC target inventory cycle did not start")
+            }
+            val deadlineNanos = System.nanoTime() + LOCATE_CYCLE_MS * 1_000_000L
+            while (
+                !stopRequested &&
+                sessionArmed &&
+                sessionGeneration.get() == expectedGeneration
+            ) {
+                for (tag in radio.getTagIDs().orEmpty()) {
+                    val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                        ?: continue
+                    accumulator.observe(parsed.epcHex, tag.rssi)
+                }
+                drainCallbackTags().forEach { tag ->
+                    val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                        ?: return@forEach
+                    accumulator.observe(parsed.epcHex, tag.rssi)
+                }
+                val remainingMillis = (deadlineNanos - System.nanoTime()) / 1_000_000L
+                if (remainingMillis <= 0) break
+                Thread.sleep(minOf(INVENTORY_POLL_INTERVAL_MS, remainingMillis))
+            }
+            if (!radio.inventoryStop()) {
+                throw ScannerException.Unavailable("SEUIC target inventory cycle did not stop")
+            }
+            stopped = true
+            collectTargetTagsAfterStop(radio, accumulator)
+            if (stopRequested || !sessionArmed || sessionGeneration.get() != expectedGeneration) {
+                throw ScannerException.Unavailable("SEUIC target inventory was canceled")
+            }
+            return accumulator.result(System.currentTimeMillis())
+        } finally {
+            if (!stopped) runCatching { radio.inventoryStop() }
+        }
+    }
+
+    private fun collectTargetTags(radio: UHFService, accumulator: TagSignalAccumulator) {
+        for (tag in radio.getTagIDs().orEmpty()) {
+            Log.d(TAG, "Locate inventory tag id=${safeDiagnostic(tag.getId())} rssi=${tag.rssi}")
+            val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                ?: continue
+            accumulator.observe(parsed.epcHex, tag.rssi)
+        }
+    }
+
+    private fun collectTargetTagsAfterStop(radio: UHFService, accumulator: TagSignalAccumulator) {
+        repeat(TARGET_RESULT_SETTLE_POLLS) { attempt ->
+            val tags = radio.getTagIDs().orEmpty() + drainCallbackTags()
+            if (tags.isNotEmpty()) {
+                tags.forEach { tag ->
+                    Log.d(TAG, "Locate inventory tag id=${safeDiagnostic(tag.getId())} rssi=${tag.rssi}")
+                    val parsed = runCatching { SeuicEpcParser.parseInventoryId(tag.getId()) }.getOrNull()
+                        ?: return@forEach
+                    accumulator.observe(parsed.epcHex, tag.rssi)
+                }
+                return
+            }
+            if (attempt + 1 < TARGET_RESULT_SETTLE_POLLS) {
+                Thread.sleep(TARGET_RESULT_SETTLE_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun drainCallbackTags(): List<EPC> = buildList {
+        while (true) add(callbackTags.poll() ?: break)
     }
 
     private fun runTidDiagnostic(
@@ -651,6 +818,70 @@ class SeuicUhfScanner private constructor(
         radio.getPower().takeIf { it in MIN_POWER_DBM..MAX_POWER_DBM }
     }.getOrNull()
 
+    private fun setReaderParameter(radio: UHFService, parameter: Int, value: Int, name: String) {
+        if (!radio.setParameters(parameter, value)) {
+            throw ScannerException.Unavailable("SEUIC reader rejected $name=$value")
+        }
+    }
+
+    private fun <T> withLocateRadioProfile(
+        radio: UHFService,
+        targetEpc: String,
+        operation: () -> T,
+    ): T {
+        val restoreEmbeddedTid = embeddedTidEnabled
+        if (restoreEmbeddedTid) {
+            val cleared = runCatching {
+                radio.setParamBytes(UHFService.PARAMETER_TAG_EMBEDEDDATA, null)
+            }.getOrDefault(false)
+            if (!cleared) {
+                Log.w(TAG, "SEUIC embedded TID could not be disabled for proximity search")
+            } else {
+                embeddedTidEnabled = false
+            }
+        }
+        if (!radio.setParamBytes(UHFService.PARAMETER_TAG_FILTER, SeuicEpcFilter.payload(targetEpc))) {
+            if (restoreEmbeddedTid) restoreEmbeddedTidQuietly(radio)
+            throw ScannerException.Unavailable("SEUIC reader could not apply the Find My EPC filter")
+        }
+        return try {
+            operation()
+        } finally {
+            clearTargetFilterQuietly(radio)
+            if (restoreEmbeddedTid) restoreEmbeddedTidQuietly(radio)
+        }
+    }
+
+    private fun restoreEmbeddedTidQuietly(radio: UHFService) {
+        val restored = runCatching {
+            radio.setParamBytes(
+                UHFService.PARAMETER_TAG_EMBEDEDDATA,
+                byteArrayOf(
+                    TID_MEMORY_BANK.toByte(),
+                    TID_START_OFFSET_BYTES.toByte(),
+                    configuredTidLengthBytes.toByte(),
+                    0, 0, 0, 0,
+                ),
+            )
+        }.getOrDefault(false)
+        embeddedTidEnabled = restored
+        if (!restored) Log.w(TAG, "SEUIC embedded TID inventory setting could not be restored")
+    }
+
+    private fun clearTargetFilterQuietly(radio: UHFService) {
+        val cleared = runCatching {
+            radio.setParamBytes(UHFService.PARAMETER_TAG_FILTER, null)
+        }.getOrDefault(false)
+        if (!cleared) Log.w(TAG, "SEUIC EPC filter could not be cleared")
+    }
+
+    private fun restorePreviousPowerQuietly(radio: UHFService) {
+        val power = previousPower ?: return
+        if (!radio.setPower(power)) {
+            Log.w(TAG, "SEUIC previous RF power could not be restored: $power dBm")
+        }
+    }
+
     private fun SeuicInventoryAccumulator<EPC>.addVendorTag(tag: EPC) {
         val rawId = tag.getId()?.filterNot(Char::isWhitespace)?.uppercase().orEmpty()
         val parsed = runCatching { SeuicEpcParser.parseInventoryId(rawId) }.getOrNull()
@@ -759,6 +990,13 @@ class SeuicUhfScanner private constructor(
         if (!cleared) Log.w(TAG, "SEUIC embedded TID inventory setting could not be cleared")
     }
 
+    private fun unregisterReadTagsQuietly(radio: UHFService) {
+        if (!readTagsRegistered) return
+        runCatching { radio.unregisterReadTags(readTagsListener) }
+            .onFailure { error -> Log.w(TAG, "SEUIC reader callback unregister failed", error) }
+        readTagsRegistered = false
+    }
+
     private fun closeRadioQuietly(radio: UHFService) {
         try {
             radio.close()
@@ -800,6 +1038,7 @@ class SeuicUhfScanner private constructor(
 
     private data class SeuicConfig(
         val approvedRegion: String,
+        val powerDbm: Int,
         val tidLengthBytes: Int,
         val inventoryTimeoutMs: Int,
         val batchTallyEnabled: Boolean,
@@ -828,14 +1067,17 @@ class SeuicUhfScanner private constructor(
         const val MAX_LOCATE_WINDOW_MS = 2_000L
         const val MAX_BATCH_TAGS = 500
         const val INVENTORY_POLL_INTERVAL_MS = 25L
+        const val LOCATE_CYCLE_MS = 100L
+        const val TARGET_RESULT_SETTLE_POLLS = 6
+        const val TARGET_RESULT_SETTLE_INTERVAL_MS = 25L
         const val MAX_EMBEDDED_TID_ROUND_MS = 1_000L
         const val DIRECT_READ_SETTLE_MS = 100L
         const val DIAGNOSTIC_SETTLE_TIMEOUT_MS = 1_000L
         const val DIAGNOSTIC_POLL_INTERVAL_MS = 25L
         const val MIN_POWER_DBM = 0
-        const val MAX_POWER_DBM = 30
+        const val MAX_POWER_DBM = 33
         const val META_APPROVED_REGION = "com.navrang.rfidscanner.SEUIC_APPROVED_REGION"
-        /** Legacy build metadata only; firmware-compatible scanner sessions never set RF power. */
+        /** Configured RF power for the scanner session; verified on open and restored on close. */
         const val META_VERIFY_POWER_DBM = "com.navrang.rfidscanner.SEUIC_VERIFY_POWER_DBM"
         const val META_TID_LENGTH_BYTES = "com.navrang.rfidscanner.SEUIC_TID_LENGTH_BYTES"
         const val META_INVENTORY_TIMEOUT_MS = "com.navrang.rfidscanner.SEUIC_INVENTORY_TIMEOUT_MS"
@@ -850,6 +1092,8 @@ class SeuicUhfScanner private constructor(
             val metadata = applicationInfo.metaData
             return SeuicConfig(
                 approvedRegion = metadata?.getString(META_APPROVED_REGION)?.trim().orEmpty(),
+                powerDbm = metadata?.getInt(META_VERIFY_POWER_DBM, DEFAULT_SCAN_POWER_DBM)
+                    ?: DEFAULT_SCAN_POWER_DBM,
                 tidLengthBytes = metadata?.getInt(META_TID_LENGTH_BYTES, DEFAULT_TID_LENGTH_BYTES)
                     ?: DEFAULT_TID_LENGTH_BYTES,
                 inventoryTimeoutMs = metadata?.getInt(
@@ -859,6 +1103,11 @@ class SeuicUhfScanner private constructor(
                 batchTallyEnabled = metadata?.getBoolean(META_BATCH_TALLY_ENABLED, false) ?: false,
             )
         }
+
+        const val DEFAULT_SCAN_POWER_DBM = 33
+        const val OEM_LINK_PROFILE = 1
+        const val OEM_INVENTORY_SESSION = 1
+        const val OEM_INVENTORY_TARGET = 0
     }
 }
 
