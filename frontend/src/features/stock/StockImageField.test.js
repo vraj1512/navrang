@@ -90,6 +90,30 @@ describe('StockImageField', () => {
     expect(preview.getAttribute('alt')).toBe('Supplier tag photo 1');
   });
 
+  test('rotates a selected jewellery photo and reports its saved orientation', async () => {
+    const onRotationsChange = jest.fn();
+
+    await act(async () => {
+      root.render(
+        <StockImageField
+          label="Jewellery photo"
+          value={['/api/images/ring.jpg']}
+          rotations={[90]}
+          onChange={jest.fn()}
+          onRotationsChange={onRotationsChange}
+          multiple
+        />,
+      );
+    });
+
+    const rotateButton = container.querySelector('button[aria-label="Rotate Jewellery photo 1"]');
+    expect(rotateButton).not.toBeNull();
+    expect(container.querySelector('img').style.transform).toBe('rotate(90deg)');
+
+    await act(async () => { rotateButton.click(); });
+    expect(onRotationsChange).toHaveBeenCalledWith([180]);
+  });
+
   test('deletes a removed draft upload from cloud storage', async () => {
     const onChange = jest.fn();
     del.mockResolvedValue({ success: true });

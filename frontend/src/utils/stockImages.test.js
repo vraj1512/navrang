@@ -1,4 +1,4 @@
-import { getStockImageReferences, getStockImageUrls } from './stockImages';
+import { getStockImageDisplayEntries, getStockImageReferences, getStockImageUrls } from './stockImages';
 
 jest.mock('./imageUtils', () => ({
   convertToApiUrl: (value) => value ? `api:${value}` : null,
@@ -12,6 +12,7 @@ test('stock image helpers preserve every photo and remove thumbnail duplicates',
       '/api/images/side.jpg',
       '/api/images/detail.jpg',
     ],
+    image_rotations: [90, 180, 270],
     jewellery_image: '/api/images/legacy.jpg',
   };
 
@@ -26,6 +27,12 @@ test('stock image helpers preserve every photo and remove thumbnail duplicates',
     'api:/api/images/side.jpg',
     'api:/api/images/detail.jpg',
     'api:/api/images/legacy.jpg',
+  ]);
+  expect(getStockImageDisplayEntries(item)).toEqual([
+    { reference: '/api/images/front.jpg', rotation: 90, url: 'api:/api/images/front.jpg' },
+    { reference: '/api/images/side.jpg', rotation: 180, url: 'api:/api/images/side.jpg' },
+    { reference: '/api/images/detail.jpg', rotation: 270, url: 'api:/api/images/detail.jpg' },
+    { reference: '/api/images/legacy.jpg', rotation: 0, url: 'api:/api/images/legacy.jpg' },
   ]);
 });
 
