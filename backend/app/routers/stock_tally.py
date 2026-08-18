@@ -35,10 +35,13 @@ PHYSICALLY_EXPECTED_STATUSES = (
     "pending_hallmark",
     "in_stock",
     "reserved",
+    "returned",
+    "damaged",
 )
 ELIGIBILITY_RULE = (
     "Frozen at creation from non-deleted, non-invoiced, RFID-bound stock in statuses "
-    "pending_hallmark, in_stock, or reserved. Single-location tallies use the selected recorded location. "
+    "pending_hallmark, in_stock, reserved, returned, or damaged. Single-location "
+    "tallies use the selected recorded location. "
     "Whole-shop tallies have no location filter and exclude workflow-required tags until "
     "they are physically attached and verified."
 )

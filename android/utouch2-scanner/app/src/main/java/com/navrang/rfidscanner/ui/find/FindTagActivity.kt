@@ -205,6 +205,7 @@ class FindTagActivity : AppCompatActivity() {
         if (isLocating) return
         isLocating = true
         smoothedRssi = null
+        lastCueAt = 0L
         binding.locateButton.text = "Stop searching"
         binding.signalLabel.text = "SCANNING"
         binding.signalLabel.setTextColor(color(R.color.muted))

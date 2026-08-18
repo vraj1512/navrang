@@ -58,7 +58,7 @@ Do not produce or install a live-use APK until all of these are recorded:
 5. Zero-tag and two-tag verification attempts are rejected without changing ERP stock. The two-tag test must include different EPCs and, if test media permits, the same EPC programmed onto two chips with different TIDs.
 6. Five printed test tags pass print, attach, EPC scan, TID read, proof consumption, and ERP save 5/5.
 7. After gates 1-6 pass, build a controlled batch-test APK with `SEUIC_BATCH_TALLY_ENABLED=true`. Confirm that one tally batch reads several tags, deduplicates them, verifies every TID, survives an identical network retry, and displays complete missing/unexpected variance.
-8. The hardware trigger key contract is observed on the real UTouch2 or confirmed by SEUIC; until then, on-screen scan controls remain authoritative.
+8. The hardware trigger remains verified as `keyCode=142`, `ACTION_DOWN`, and `repeatCount=0`; on-screen scan controls remain available as a fallback.
 9. Backend uniqueness preflight confirms no duplicate `tag_number`, non-empty `rfid_epc`, non-empty `rfid_tid`, or stock-create idempotency keys.
 10. The owner explicitly approves production deployment after reviewing the five-tag evidence.
 

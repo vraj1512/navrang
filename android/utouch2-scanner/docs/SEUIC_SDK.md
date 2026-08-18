@@ -73,11 +73,12 @@ registration is unavailable. The configured power is restored on close.
 
 ## Hardware trigger
 
-The archive contains no trigger API, key code, broadcast action, receiver, or
-sample trigger handling. The first build must use an on-screen scan command.
-On the physical device, record `dispatchKeyEvent` and `adb shell getevent -l`
-while pressing the UTouch trigger, then obtain the official contract from
-SRK/SEUIC before binding it. Do not guess a key code or intercept barcode keys.
+The physical CRUISE2 reports the UHF trigger through `dispatchKeyEvent` as
+`keyCode=142`. Navrang starts a scan only for `ACTION_DOWN` with
+`repeatCount=0`, so holding the trigger cannot repeatedly restart inventory.
+The on-screen scan command remains available as a fallback. Do not bind other
+barcode or side keys without observing their event contract on the target
+device first.
 
 ## Device spike
 
