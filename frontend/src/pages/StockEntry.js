@@ -35,7 +35,7 @@ const BLANK = {
   huid: '', huids: [], piece_count: 1, hallmark_state: 'stamped_no_huid', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
-  image_urls: [], supplier_tag_image_url: '', addons: [],
+  image_urls: [], image_rotations: [], supplier_tag_image_url: '', addons: [],
 };
 
 const Field = ({ label, children, className = '' }) => (
@@ -727,7 +727,15 @@ function SingleStockEntry({ tagNumber }) {
           <div className="text-xs font-semibold text-gray-400 pt-1">JEWELLERY &amp; TAG IMAGES</div>
           {isMunimImport && <p className="mt-2 text-xs text-[#7A685C]">You can save and print this imported product first, then add both photos later from the phone using its new tag number.</p>}
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <StockImageField label="Jewellery photo" required={imagesRequired} multiple value={f.image_urls || []} onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))} />
+            <StockImageField
+              label="Jewellery photo"
+              required={imagesRequired}
+              multiple
+              value={f.image_urls || []}
+              rotations={f.image_rotations || []}
+              onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))}
+              onRotationsChange={(value) => setF((current) => ({ ...current, image_rotations: value }))}
+            />
             <StockImageField label="Supplier tag photo" showOptional value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
           </div>
           </section>

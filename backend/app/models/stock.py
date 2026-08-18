@@ -138,6 +138,7 @@ class StockItemBase(BaseModel):
 
     # Images
     image_urls: List[str] = Field(default_factory=list, description="Product images")
+    image_rotations: List[int] = Field(default_factory=list, description="Clockwise quarter-turn orientation for each product image")
     thumbnail_url: Optional[str] = Field(None, description="Thumbnail image URL")
     supplier_tag_image_url: Optional[str] = Field(None, description="Photo of the supplier's physical tag")
 
@@ -198,6 +199,23 @@ def derive_huid_string(huids: List["StockHuid"], fallback: Optional[str]) -> Opt
     return fallback
 
 
+def normalize_stock_image_rotations(rotations: Optional[List[int]], image_count: Optional[int] = None) -> List[int]:
+    """Keep stock-photo orientation metadata to supported quarter turns."""
+    cleaned: List[int] = []
+    for value in rotations or []:
+        try:
+            rotation = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Image rotation must be 0, 90, 180, or 270 degrees") from exc
+        if rotation not in (0, 90, 180, 270):
+            raise ValueError("Image rotation must be 0, 90, 180, or 270 degrees")
+        cleaned.append(rotation)
+    if image_count is not None:
+        cleaned = cleaned[:image_count]
+        cleaned.extend([0] * max(0, image_count - len(cleaned)))
+    return cleaned
+
+
 class StockItemCreate(StockItemBase):
     """Fields for creating a new stock item"""
 
@@ -246,6 +264,7 @@ class StockItemCreate(StockItemBase):
             raise ValueError("Net weight must be greater than zero after deductions")
         self.net_weight_grams = net_weight
         self.huids = normalize_stock_huids(self.huids)
+        self.image_rotations = normalize_stock_image_rotations(self.image_rotations, len(self.image_urls))
         derived = derive_huid_string(self.huids, self.huid)
         if derived:
             self.huid = derived
@@ -383,6 +402,7 @@ class StockItemUpdate(BaseModel):
     hallmark_state: Optional[Literal["not_hallmarked", "stamped_no_huid", "huid_done"]] = None
     size: Optional[str] = None
     image_urls: Optional[List[str]] = None
+    image_rotations: Optional[List[int]] = None
     thumbnail_url: Optional[str] = None
     supplier_tag_image_url: Optional[str] = None
     status: Optional[StockStatus] = None

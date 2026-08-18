@@ -343,7 +343,17 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
         <section>
           <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photo is optional.' : 'Both photos are optional.'} />
           <div className="mt-3 grid gap-5 md:grid-cols-2">
-            <StockImageField label="Jewellery photo" required={imagesRequired} invalid={photoInvalid} multiple deleteOnRemove={row.create_status !== 'created'} value={row.image_urls} onChange={(v) => onUpdateRow('image_urls', v)} />
+            <StockImageField
+              label="Jewellery photo"
+              required={imagesRequired}
+              invalid={photoInvalid}
+              multiple
+              deleteOnRemove={row.create_status !== 'created'}
+              value={row.image_urls}
+              rotations={row.image_rotations || []}
+              onChange={(v) => onUpdateRow('image_urls', v)}
+              onRotationsChange={(v) => onUpdateRow('image_rotations', v)}
+            />
             <StockImageField label="Supplier tag photo" showOptional deleteOnRemove={row.create_status !== 'created'} value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
           </div>
         </section>

@@ -25,6 +25,7 @@ from app.models.stock import (
     StockItem,
     StockItemCreate,
     StockItemUpdate,
+    normalize_stock_image_rotations,
     StockItemSummary,
     StockListResponse,
     StockBatchUpdate,
@@ -745,6 +746,10 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
     item_data["image_urls"] = [
         url for url in (_clean_required_text(value) for value in item.image_urls) if url
     ]
+    item_data["image_rotations"] = normalize_stock_image_rotations(
+        item_data.get("image_rotations"),
+        len(item_data["image_urls"]),
+    )
     item_data["supplier_tag_image_url"] = (
         _clean_required_text(item.supplier_tag_image_url) or None
     )
@@ -2182,7 +2187,7 @@ async def update_stock_item(
         "making_charge_rate", "wastage_percent", "diamond_charges",
         "rhodium_charges", "hallmark_charges", "other_charges",
         "other_charges_desc", "addons", "huid", "huids", "has_bis_hallmark", "size",
-        "image_urls", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
+        "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
         "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",
     }
     if (
@@ -2238,6 +2243,16 @@ async def update_stock_item(
     } & update_fields.keys():
         if merged_for_validation.get("supplier_purity") is not None:
             _validate_staff_supplier_terms({**item, **update_fields})
+
+    if "image_rotations" in update_fields or "image_urls" in update_fields:
+        image_urls = update_fields.get("image_urls", item.get("image_urls") or []) or []
+        try:
+            update_fields["image_rotations"] = normalize_stock_image_rotations(
+                update_fields.get("image_rotations", item.get("image_rotations") or []),
+                len(image_urls),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]

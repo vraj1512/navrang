@@ -229,6 +229,7 @@ export function makeBlankStockRow(defaults = {}) {
     shelf: '',
     storage_location_name: '',
     image_urls: [],
+    image_rotations: [],
     supplier_tag_image_url: '',
     notes: '',
     ...defaults,
@@ -431,6 +432,7 @@ export function buildStockPayload(row, batch, supplier) {
     supplier_purity: Number(row.supplier_purity),
     net_weight_grams: computeNetWeight(row),
     thumbnail_url: row.image_urls?.[0] || null,
+    image_rotations: (row.image_rotations || []).slice(0, row.image_urls?.length || 0),
     tag_print_intent: getTagPrintDecision(row).intent,
   };
   [
