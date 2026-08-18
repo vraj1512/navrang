@@ -40,6 +40,15 @@ describe('StockImageViewer', () => {
 
     expect(container.textContent).toContain('1 / 3');
     expect(container.querySelector('img[alt="Ring photo 1"]').getAttribute('src')).toBe('front.jpg');
+    expect(container.querySelector('button[aria-label="Zoom in"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Download image"]')).not.toBeNull();
+
+    await act(async () => {
+      container.querySelector('button[aria-label="Zoom in"]').click();
+      container.querySelector('button[aria-label="Rotate image"]').click();
+    });
+    expect(container.textContent).toContain('125%');
+    expect(container.querySelector('img[alt="Ring photo 1"]').style.transform).toContain('rotate(90deg)');
 
     await act(async () => {
       container.querySelector('button[aria-label="Next image"]').click();
