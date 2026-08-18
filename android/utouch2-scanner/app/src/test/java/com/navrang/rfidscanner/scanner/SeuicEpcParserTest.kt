@@ -116,17 +116,6 @@ class SeuicEpcParserTest {
     }
 
     @Test
-    fun buildsOemEpcFilterPayload() {
-        assertArrayEquals(
-            byteArrayOf(
-                1, 0, 12, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x36, 0xB1.toByte(),
-            ),
-            SeuicEpcFilter.payload("0000000000000000000036B1"),
-        )
-    }
-
-    @Test
     fun targetAccumulatorIsEmptyUntilTheCurrentCycleObservesTheTag() {
         val accumulator = TagSignalAccumulator("0000000000000000000036B1")
 
@@ -135,5 +124,33 @@ class SeuicEpcParserTest {
         accumulator.observe("0000000000000000000036B1", -58)
 
         assertEquals(-58, accumulator.result(2000L)?.rssi)
+    }
+
+    @Test
+    fun freshSignalTrackerExpiresOldCallbacksWithoutForgettingTheLatestRead() {
+        val tracker = FreshTagSignalTracker(
+            targetEpc = "0000000000000000000036B1",
+            freshnessMillis = 750L,
+        )
+
+        assertEquals(null, tracker.observe("0000000000000000000036B2", -20, 1000L))
+        assertEquals(-61, tracker.observe("0000000000000000000036B1", -61, 1000L)?.rssi)
+        assertEquals(-48, tracker.observe("0000000000000000000036B1", -48, 1000L)?.rssi)
+        assertEquals(-48, tracker.current(1750L)?.rssi)
+        assertEquals(null, tracker.current(1751L))
+        assertEquals(-48, tracker.latest()?.rssi)
+    }
+
+    @Test
+    fun freshSignalTrackerUsesAWeakerNewReadInsteadOfKeepingAnOldPeak() {
+        val tracker = FreshTagSignalTracker(
+            targetEpc = "0000000000000000000036B1",
+            freshnessMillis = 750L,
+        )
+
+        tracker.observe("0000000000000000000036B1", -35, 1000L)
+        tracker.observe("0000000000000000000036B1", -72, 1100L)
+
+        assertEquals(-72, tracker.current(1100L)?.rssi)
     }
 }

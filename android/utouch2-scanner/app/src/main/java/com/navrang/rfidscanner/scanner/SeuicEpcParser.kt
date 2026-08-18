@@ -109,22 +109,6 @@ object SeuicEpcParser {
         }
 }
 
-/** Builds the EPC filter payload used by the SEUIC OEM app (bank 1, EPC offset 0). */
-internal object SeuicEpcFilter {
-    fun payload(epc: String): ByteArray {
-        val normalized = SeuicEpcParser.normalizeEpc(epc)
-        val bytes = ByteArray(normalized.length / 2) { index ->
-            normalized.substring(index * 2, index * 2 + 2).toInt(16).toByte()
-        }
-        return ByteArray(4 + bytes.size).also { payload ->
-            payload[0] = 1 // EPC memory bank
-            payload[1] = 0 // EPC offset 0, matching SearchActivity in the OEM app
-            payload[2] = bytes.size.toByte()
-            bytes.copyInto(payload, destinationOffset = 4)
-        }
-    }
-}
-
 /** Pure target matcher shared by the OEM adapter and deterministic JVM fake. */
 internal class TagSignalAccumulator(targetEpc: String) {
     val normalizedTargetEpc = SeuicEpcParser.normalizeEpc(targetEpc)
@@ -144,4 +128,41 @@ internal class TagSignalAccumulator(targetEpc: String) {
             observedAtMillis = observedAtMillis,
         )
     }
+}
+
+/** Keeps callback observations usable for the UI without treating an old read as current forever. */
+internal class FreshTagSignalTracker(
+    targetEpc: String,
+    private val freshnessMillis: Long,
+) {
+    private val normalizedTargetEpc = SeuicEpcParser.normalizeEpc(targetEpc)
+    private var latestSignal: TagSignal? = null
+
+    init {
+        require(freshnessMillis >= 0) { "Signal freshness must not be negative" }
+    }
+
+    fun observe(epc: String, rssi: Int?, observedAtMillis: Long): TagSignal? {
+        if (rssi == null) return null
+        val normalized = runCatching { SeuicEpcParser.normalizeEpc(epc) }.getOrNull() ?: return null
+        if (normalized != normalizedTargetEpc) return null
+
+        val existing = latestSignal
+        latestSignal = TagSignal(
+            epc = normalizedTargetEpc,
+            rssi = if (existing?.observedAtMillis == observedAtMillis) {
+                maxOf(existing.rssi, rssi)
+            } else {
+                rssi
+            },
+            observedAtMillis = observedAtMillis,
+        )
+        return latestSignal
+    }
+
+    fun current(nowMillis: Long): TagSignal? = latestSignal?.takeIf { signal ->
+        (nowMillis - signal.observedAtMillis).coerceAtLeast(0) <= freshnessMillis
+    }
+
+    fun latest(): TagSignal? = latestSignal
 }

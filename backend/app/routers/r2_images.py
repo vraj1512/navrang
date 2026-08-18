@@ -13,18 +13,29 @@ full URLs via convertToApiUrl(). The /api/images/{key} proxy in files.py handles
 presigning — same path used by invoices, ledger, and notifications throughout.
 """
 import asyncio
+import io
 import logging
 import math
+import mimetypes
+import re
+import zipfile
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from fastapi import APIRouter, Depends, Query, HTTPException, Request, Response
+from pydantic import BaseModel, Field, validator
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app import database
 from app.dependencies import require_role, get_current_user
 from app.models.user import UserRole
-from app.services.r2_service import extract_r2_key_from_url, delete_file_from_r2, list_r2_objects
+from app.config import Config
+from app.services.r2_service import (
+    extract_r2_key_from_url,
+    delete_file_from_r2,
+    get_r2_client,
+    list_r2_objects,
+)
 from app.utils.audit import create_audit_log
 
 router = APIRouter()
@@ -42,6 +53,28 @@ _NJ_FIRM_OR = [
 ]
 
 _NOT_DELETED = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+
+
+class EntryImageReference(BaseModel):
+    """Stable database coordinates for one jewellery-entry photo."""
+
+    entry_id: str = Field(..., min_length=1, max_length=100)
+    item_index: int = Field(..., ge=0, le=1000)
+    image_index: int = Field(..., ge=0, le=100)
+
+
+class EntryImageRotationUpdate(EntryImageReference):
+    rotation: int = Field(..., description="Clockwise rotation in degrees")
+
+    @validator("rotation")
+    def validate_rotation(cls, value: int) -> int:
+        if value not in (0, 90, 180, 270):
+            raise ValueError("rotation must be 0, 90, 180, or 270 degrees")
+        return value
+
+
+class EntryImageDownloadRequest(BaseModel):
+    images: list[EntryImageReference] = Field(..., min_items=1, max_items=200)
 
 
 def _build_firm_filter(firm_id: str) -> dict:
@@ -127,6 +160,124 @@ def _invoice_item_image_references(item: dict) -> list[str]:
     if item.get("item_image"):
         references.insert(0, item["item_image"])
     return list(dict.fromkeys(url for url in references if url))
+
+
+def _entry_item_image_references(item: dict) -> list[str]:
+    """Return plural jewellery photos, falling back to the legacy single field."""
+    raw_urls = list(item.get("jewellery_images") or [])
+    if not raw_urls and item.get("jewellery_image"):
+        raw_urls = [item["jewellery_image"]]
+    return [url for url in raw_urls if url]
+
+
+def _entry_image_rotation(item: dict, image_index: int) -> int:
+    """Read a saved clockwise rotation without allowing malformed data to leak out."""
+    rotations = item.get("jewellery_image_rotations") or []
+    try:
+        rotation = int(rotations[image_index])
+    except (IndexError, TypeError, ValueError):
+        return 0
+    return rotation if rotation in (0, 90, 180, 270) else 0
+
+
+async def _resolve_entry_image(reference: EntryImageReference) -> dict:
+    """Resolve and authorize a photo using its live entry/item/photo coordinates."""
+    entry = await database.db.jewellery_entries.find_one(
+        {"id": reference.entry_id, "status": {"$ne": "deleted"}},
+        {"_id": 0, "id": 1, "entry_date": 1, "items": 1},
+    )
+    if not entry:
+        raise HTTPException(status_code=404, detail="Jewellery entry not found")
+
+    items = entry.get("items") or []
+    if reference.item_index >= len(items):
+        raise HTTPException(status_code=404, detail="Jewellery item not found")
+
+    item = items[reference.item_index]
+    raw_urls = _entry_item_image_references(item)
+    if reference.image_index >= len(raw_urls):
+        raise HTTPException(status_code=404, detail="Jewellery image not found")
+
+    raw_url = raw_urls[reference.image_index]
+    r2_key = _normalize_key(raw_url)
+    if not r2_key:
+        raise HTTPException(status_code=422, detail="Jewellery image has an invalid storage reference")
+
+    return {
+        "entry": entry,
+        "item": item,
+        "raw_url": raw_url,
+        "r2_key": r2_key,
+        "rotation": _entry_image_rotation(item, reference.image_index),
+    }
+
+
+def _safe_download_name(value: str, fallback: str) -> str:
+    """Keep archive names readable while preventing path traversal."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", str(value or "")).strip("-._")
+    return cleaned[:80] or fallback
+
+
+def _image_extension(key: str, content_type: Optional[str] = None) -> str:
+    extension = key.rsplit("/", 1)[-1].rsplit(".", 1)[-1].lower() if "." in key.rsplit("/", 1)[-1] else "jpg"
+    if extension not in {"jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff"}:
+        extension = mimetypes.guess_extension(content_type or "") or ".jpg"
+        extension = extension.lstrip(".")
+    return extension
+
+
+def _rotate_image_bytes(image_bytes: bytes, rotation: int, object_key: str, content_type: Optional[str]) -> tuple[bytes, str]:
+    """Rotate an image clockwise and return bytes plus a suitable MIME type."""
+    extension = _image_extension(object_key, content_type)
+    if rotation == 0:
+        return image_bytes, content_type or mimetypes.guess_type(object_key)[0] or "image/jpeg"
+
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as exc:  # pragma: no cover - deployment dependency guard
+        raise HTTPException(status_code=500, detail="Image rotation is not available on the server") from exc
+
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            image = ImageOps.exif_transpose(source)
+            # Pillow rotates counter-clockwise for positive angles. The UI uses
+            # clockwise quarter-turns, so invert the sign here.
+            rotated = image.rotate(-rotation, expand=True)
+            output = io.BytesIO()
+            format_name = (image.format or extension).upper()
+            if format_name == "JPG":
+                format_name = "JPEG"
+            if format_name == "JPEG" and rotated.mode not in ("RGB", "L"):
+                rotated = rotated.convert("RGB")
+            rotated.save(output, format=format_name)
+            return output.getvalue(), mimetypes.guess_type(f"file.{extension}")[0] or "image/jpeg"
+    except Exception as exc:
+        logging.warning("Could not rotate R2 image %s: %s", object_key, exc)
+        raise HTTPException(status_code=422, detail="The selected file is not a supported image") from exc
+
+
+async def _read_r2_object(object_key: str) -> tuple[bytes, Optional[str]]:
+    """Read a private R2 object without blocking the FastAPI event loop."""
+    def _read() -> tuple[bytes, Optional[str]]:
+        client = get_r2_client()
+        result = client.get_object(Bucket=Config.R2_BUCKET_NAME, Key=object_key)
+        return result["Body"].read(), result.get("ContentType")
+
+    try:
+        return await asyncio.to_thread(_read)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.error("Could not read R2 object %s: %s", object_key, exc)
+        raise HTTPException(status_code=404, detail="Image file is not available") from exc
+
+
+def _download_filename(resolved: dict, reference: EntryImageReference) -> str:
+    item = resolved["item"]
+    entry_id = _safe_download_name(reference.entry_id[-8:], "entry")
+    description = _safe_download_name(item.get("item_description"), "jewellery")
+    extension = _image_extension(resolved["r2_key"])
+    return f"{entry_id}_item-{reference.item_index + 1}_photo-{reference.image_index + 1}_{description}.{extension}"
 
 
 # ── Collect all DB-referenced R2 keys (used by orphaned scan) ─────────────────
@@ -346,6 +497,105 @@ async def list_invoice_images(
 
 # ── Jewellery entry images ────────────────────────────────────────────────────
 
+@router.put("/entry-image-rotations")
+async def save_entry_image_rotation(
+    payload: EntryImageRotationUpdate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Persist the default clockwise orientation for one entry photo."""
+    resolved = await _resolve_entry_image(payload)
+    item = resolved["item"]
+    raw_urls = _entry_item_image_references(item)
+    rotations = list(item.get("jewellery_image_rotations") or [])
+    if len(rotations) < len(raw_urls):
+        rotations.extend([0] * (len(raw_urls) - len(rotations)))
+    rotations[payload.image_index] = payload.rotation
+
+    result = await database.db.jewellery_entries.update_one(
+        {"id": payload.entry_id, "status": {"$ne": "deleted"}},
+        {"$set": {f"items.{payload.item_index}.jewellery_image_rotations": rotations}},
+    )
+    if result.modified_count == 0 and _entry_image_rotation(item, payload.image_index) != payload.rotation:
+        raise HTTPException(status_code=409, detail="Jewellery entry changed. Refresh and try again.")
+
+    await create_audit_log(
+        action="update",
+        resource_type="jewellery_entry_image_rotation",
+        resource_id=f"{payload.entry_id}:{payload.item_index}:{payload.image_index}",
+        user=current_user,
+        details={"rotation": payload.rotation},
+    )
+    return {
+        "saved": True,
+        "entry_id": payload.entry_id,
+        "item_index": payload.item_index,
+        "image_index": payload.image_index,
+        "rotation": payload.rotation,
+    }
+
+
+@router.post("/entry-images/download")
+async def download_entry_image(
+    payload: EntryImageReference,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Download one live jewellery-entry image in its saved orientation."""
+    resolved = await _resolve_entry_image(payload)
+    image_bytes, content_type = await _read_r2_object(resolved["r2_key"])
+    output, output_type = _rotate_image_bytes(
+        image_bytes,
+        resolved["rotation"],
+        resolved["r2_key"],
+        content_type,
+    )
+    filename = _download_filename(resolved, payload)
+    return Response(
+        content=output,
+        media_type=output_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/entry-images/download-zip")
+async def download_entry_images_zip(
+    payload: EntryImageDownloadRequest,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Download selected jewellery-entry photos as one ZIP in saved orientations."""
+    resolved_images = []
+    seen = set()
+    for reference in payload.images:
+        identity = (reference.entry_id, reference.item_index, reference.image_index)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        resolved_images.append((reference, await _resolve_entry_image(reference)))
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for reference, resolved in resolved_images:
+            image_bytes, content_type = await _read_r2_object(resolved["r2_key"])
+            output, _ = _rotate_image_bytes(
+                image_bytes,
+                resolved["rotation"],
+                resolved["r2_key"],
+                content_type,
+            )
+            bundle.writestr(_download_filename(resolved, reference), output)
+
+    await create_audit_log(
+        action="download",
+        resource_type="jewellery_entry_images",
+        user=_,
+        details={"image_count": len(resolved_images), "format": "zip"},
+    )
+    archive.seek(0)
+    return Response(
+        content=archive.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="jewellery-entry-images.zip"'},
+    )
+
 @router.get("/entry-images")
 async def list_entry_images(
     page: int = Query(1, ge=1),
@@ -392,22 +642,24 @@ async def list_entry_images(
     items_out = []
     for entry in raw_entries:
         images = []
-        for item in entry.get("items", []):
+        for item_index, item in enumerate(entry.get("items", [])):
             if supplier_id and item.get("supplier_id") != supplier_id:
                 continue
-            raw_urls: list = item.get("jewellery_images") or []
-            if not raw_urls and item.get("jewellery_image"):
-                raw_urls = [item["jewellery_image"]]
-            for raw_url in raw_urls:
+            raw_urls = _entry_item_image_references(item)
+            for image_index, raw_url in enumerate(raw_urls):
                 api_url = _to_api_url(raw_url)
                 if api_url is None:
                     continue
                 images.append({
+                    "entry_id": entry.get("id", ""),
+                    "item_index": item_index,
+                    "image_index": image_index,
                     "item_description": item.get("item_description", ""),
                     "supplier_name": item.get("supplier_name", ""),
                     "purity": str(item.get("purity", "")),
                     "image_url": api_url,
                     "r2_key": extract_r2_key_from_url(raw_url),
+                    "rotation": _entry_image_rotation(item, image_index),
                 })
         if not images:
             continue

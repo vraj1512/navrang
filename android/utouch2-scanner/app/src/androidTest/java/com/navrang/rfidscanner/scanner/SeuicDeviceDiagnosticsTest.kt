@@ -41,7 +41,7 @@ class SeuicDeviceDiagnosticsTest {
 
         assertTrue("Approved SEUIC region must be configured", approvedRegion.isNotEmpty())
         assertFalse("FCC must never be configured for this deployment", approvedRegion.equals("FCC", true))
-        assertTrue("Verification power must be 0..30 dBm", power in 0..30)
+        assertTrue("Verification power must be 0..33 dBm", power in 0..33)
         assertTrue("TID byte length must be positive", tidLength > 0)
         assertTrue("inventoryOnce timeout must be 1..500 ms", timeout in 1..500)
         assertTrue("Bulk RFID inventory must be enabled for stock workflows", batchEnabled)
@@ -66,8 +66,8 @@ class SeuicDeviceDiagnosticsTest {
             diagnostics.region in setOf("FCC", "ETSI", "China1", "China2"),
         )
         assertTrue(
-            "SEUIC power should be within the documented 0..30 dBm range",
-            diagnostics.powerDbm?.let { it in 0..30 } == true,
+            "SEUIC power should be within the documented 0..33 dBm range",
+            diagnostics.powerDbm?.let { it in 0..33 } == true,
         )
         assertNotNull("SEUIC firmware version should be exposed", diagnostics.firmwareVersion)
     }

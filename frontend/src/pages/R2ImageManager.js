@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
-import { get, del } from '../utils/api';
+import { get, post, put, del } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { toast } from 'sonner';
 import ImageModal from '../components/ImageModal';
@@ -10,8 +10,8 @@ import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import {
   RefreshCw, Image, Sparkles, ChevronLeft, ChevronRight,
-  FileText, Link2, AlertTriangle, Trash2, HardDrive,
-  Package, RotateCcw, Database, CheckCircle, Copy,
+  FileText, Link2, AlertTriangle, Trash2, HardDrive, Download,
+  Package, RotateCcw, RotateCw, Database, CheckCircle, Check, Copy,
 } from 'lucide-react';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -56,38 +56,85 @@ function Empty({ label, hint, firmId }) {
   );
 }
 
-function Thumbnail({ presignedUrl, description, onClick }) {
+function Thumbnail({
+  presignedUrl,
+  description,
+  onClick,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
+  onRotate,
+  onDownload,
+  rotation = 0,
+}) {
   const [errored, setErrored] = useState(false);
   return (
-    <button
-      onClick={onClick}
-      title={description || 'View image'}
-      className="relative group w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-emerald-400 dark:hover:border-emerald-500 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500"
-    >
-      {errored ? (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500">
-          <Image size={20} />
-          <span className="text-[9px]">unavailable</span>
-        </div>
-      ) : (
-        <img
-          src={presignedUrl}
-          alt={description || 'jewellery'}
-          loading="lazy"
-          onError={() => setErrored(true)}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-        />
+    <div className={`relative group w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-white/5 border transition-all ${selected ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-slate-200 dark:border-white/10 hover:border-emerald-400 dark:hover:border-emerald-500'}`}>
+      <button
+        onClick={onClick}
+        title={description || 'View image'}
+        className="w-full h-full focus:outline-none focus:ring-2 focus:ring-emerald-500"
+      >
+        {errored ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500">
+            <Image size={20} />
+            <span className="text-[9px]">unavailable</span>
+          </div>
+        ) : (
+          <img
+            src={presignedUrl}
+            alt={description || 'jewellery'}
+            loading="lazy"
+            onError={() => setErrored(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+            style={{ transform: `rotate(${rotation}deg)` }}
+          />
+        )}
+        {description && (
+          <div className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[9px] px-1.5 py-1 truncate opacity-0 group-hover:opacity-100 transition-opacity">
+            {description}
+          </div>
+        )}
+      </button>
+      {selectable && (
+        <button
+          type="button"
+          onClick={(event) => { event.stopPropagation(); onToggleSelect(); }}
+          className={`absolute left-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md shadow-sm ${selected ? 'bg-emerald-600 text-white' : 'bg-white/90 text-slate-600 hover:bg-white'} `}
+          title={selected ? 'Remove from ZIP' : 'Select for ZIP'}
+          aria-label={selected ? 'Remove image from ZIP' : 'Select image for ZIP'}
+        >
+          {selected ? <Check size={15} /> : <span className="h-3.5 w-3.5 border-2 border-current rounded-sm" />}
+        </button>
       )}
-      {description && (
-        <div className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[9px] px-1.5 py-1 truncate opacity-0 group-hover:opacity-100 transition-opacity">
-          {description}
-        </div>
+      {onRotate && (
+        <button
+          type="button"
+          onClick={(event) => { event.stopPropagation(); onRotate(); }}
+          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md bg-white/90 text-slate-700 shadow-sm hover:bg-white"
+          title={`Rotate image${rotation ? ` · saved ${rotation}°` : ''}`}
+          aria-label="Rotate image"
+        >
+          <RotateCw size={14} />
+        </button>
       )}
-    </button>
+      {onDownload && (
+        <button
+          type="button"
+          onClick={(event) => { event.stopPropagation(); onDownload(); }}
+          className="absolute bottom-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-md bg-black/65 text-white shadow-sm hover:bg-black/80"
+          title="Download image"
+          aria-label="Download image"
+        >
+          <Download size={14} />
+        </button>
+      )}
+      {rotation !== 0 && <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white">{rotation}°</span>}
+    </div>
   );
 }
 
-function ImageGrid({ images, getLabel, onImageClick }) {
+function ImageGrid({ images, getLabel, onImageClick, ...thumbnailProps }) {
   return (
     <div className="p-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
       {images.map((img, i) => (
@@ -95,7 +142,8 @@ function ImageGrid({ images, getLabel, onImageClick }) {
           key={img.image_url || `${img.invoice_id || img.entry_id || 'img'}-${i}`}
           presignedUrl={convertToApiUrl(img.image_url)}
           description={getLabel(img, i)}
-          onClick={() => onImageClick(convertToApiUrl(img.image_url), getLabel(img, i))}
+          onClick={() => onImageClick(convertToApiUrl(img.image_url), getLabel(img, i), img)}
+          {...Object.fromEntries(Object.entries(thumbnailProps).map(([key, value]) => [key, typeof value === 'function' ? () => value(img, i) : value]))}
         />
       ))}
     </div>
@@ -123,7 +171,7 @@ function InvoiceGroup({ group, onImageClick }) {
   );
 }
 
-function EntryGroup({ group, onImageClick }) {
+function EntryGroup({ group, onImageClick, ...thumbnailProps }) {
   return (
     <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
@@ -134,6 +182,7 @@ function EntryGroup({ group, onImageClick }) {
         images={group.images}
         getLabel={(img, i) => `${group.supplier_name} — ${img.item_description || `Item ${i + 1}`}`}
         onImageClick={onImageClick}
+        {...thumbnailProps}
       />
     </div>
   );

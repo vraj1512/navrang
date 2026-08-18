@@ -22,10 +22,6 @@ class TallyRepository(private val api: NavrangApi) {
         batchId: String,
     ): StockTallyDto {
         require(reads.isNotEmpty()) { "No RFID tags were read." }
-        val missingTidCount = reads.count { it.tid.isBlank() }
-        require(missingTidCount == 0) {
-            "$missingTidCount of ${reads.size} RFID tags did not return a readable TID. Scan a smaller area closer to the items."
-        }
         val tidsByEpc = reads.groupBy { it.epc }.mapValues { (_, epcReads) ->
             epcReads.map { it.tid }.distinct()
         }

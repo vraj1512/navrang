@@ -3,7 +3,7 @@ import { Button } from './ui/button';
 import { Download, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
 
-const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
+const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotation = 0, onRotationChange }) => {
   const [imageError, setImageError] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -13,12 +13,19 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
   const imageRef = useRef(null);
   const scrollYRef = useRef(0); // Persist scroll position across renders
 
+  const persistRotation = (nextRotation) => {
+    setRotation(nextRotation);
+    if (onRotationChange) {
+      Promise.resolve(onRotationChange(nextRotation)).catch(() => {});
+    }
+  };
+
   useEffect(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
-    setRotation(0);
+    setRotation([0, 90, 180, 270].includes(initialRotation) ? initialRotation : 0);
     setIsDragging(false);
-  }, [imageUrl]);
+  }, [imageUrl, initialRotation]);
 
   useEffect(() => {
     const handleEscape = (e) => {
@@ -27,7 +34,13 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
       }
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        setRotation(prev => (prev + 90) % 360);
+        setRotation(prev => {
+          const nextRotation = (prev + 90) % 360;
+          if (onRotationChange) {
+            Promise.resolve(onRotationChange(nextRotation)).catch(() => {});
+          }
+          return nextRotation;
+        });
       }
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
@@ -48,7 +61,7 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [onClose, zoom]);
+  }, [onClose, onRotationChange, zoom]);
 
   useEffect(() => {
     // Store current scroll position to prevent scroll-to-top bug
@@ -108,12 +121,18 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
   const resetView = () => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
-    setRotation(0);
+    persistRotation(0);
   };
 
   const zoomIn = () => setZoom(prev => Math.min(5, prev + 0.25));
   const zoomOut = () => setZoom(prev => Math.max(0.5, prev - 0.25));
-  const rotateImage = () => setRotation(prev => (prev + 90) % 360);
+  const rotateImage = () => setRotation(prev => {
+    const nextRotation = (prev + 90) % 360;
+    if (onRotationChange) {
+      Promise.resolve(onRotationChange(nextRotation)).catch(() => {});
+    }
+    return nextRotation;
+  });
   const downloadImage = async () => {
     const extension = imageUrl.split('?')[0].split('.').pop()?.match(/^[a-z0-9]+$/i)?.[0] || 'jpg';
     const filename = `${String(title || 'image-preview').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'image-preview'}.${extension}`;
@@ -121,7 +140,34 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview" }) => {
     try {
       const response = await fetch(imageUrl);
       if (!response.ok) throw new Error('Image download failed');
-      const blobUrl = URL.createObjectURL(await response.blob());
+      const sourceBlob = await response.blob();
+      let downloadBlob = sourceBlob;
+
+      // The saved orientation must also be reflected in the downloaded file,
+      // not only in the on-screen CSS transform.
+      if (rotation !== 0) {
+        const sourceUrl = URL.createObjectURL(sourceBlob);
+        const sourceImage = new Image();
+        sourceImage.src = sourceUrl;
+        await new Promise((resolve, reject) => {
+          sourceImage.onload = resolve;
+          sourceImage.onerror = reject;
+        });
+        const quarterTurn = rotation === 90 || rotation === 270;
+        const canvas = document.createElement('canvas');
+        canvas.width = quarterTurn ? sourceImage.naturalHeight : sourceImage.naturalWidth;
+        canvas.height = quarterTurn ? sourceImage.naturalWidth : sourceImage.naturalHeight;
+        const context = canvas.getContext('2d');
+        context.translate(canvas.width / 2, canvas.height / 2);
+        context.rotate((rotation * Math.PI) / 180);
+        context.drawImage(sourceImage, -sourceImage.naturalWidth / 2, -sourceImage.naturalHeight / 2);
+        downloadBlob = await new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not encode rotated image')), sourceBlob.type || 'image/jpeg', 0.95);
+        });
+        URL.revokeObjectURL(sourceUrl);
+      }
+
+      const blobUrl = URL.createObjectURL(downloadBlob);
       const link = document.createElement('a');
       link.href = blobUrl;
       link.download = filename;

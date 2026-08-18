@@ -60,13 +60,16 @@ com.navrang.rfidscanner.SEUIC_INVENTORY_TIMEOUT_MS  (default 100, allowed 1..500
 Blank or missing approved-region configuration keeps the scanner blocked. The
 adapter compares the device-reported region and never calls `setRegion()`.
 
-The connected CRUISE2/E710 profile has been compared with the installed OEM UHF Tool: normal
-inventory uses 33 dBm, while the OEM proximity-search activity uses 30 dBm; the inventory
-parameters are link profile 1, inventory session 1, session target 0, tag focus 0, FastID 0, and
-clear-on-start enabled. Navrang applies and read-verifies the configured 33 dBm profile on open.
-The adapter also registers the OEM read-tag callback and retains polling as a fallback. Find My
-uses the OEM EPC filter and restarts 100 ms inventory windows so a tag that is no longer seen
-does not remain in the reader's cumulative tag map. The configured power is restored on close.
+The connected CRUISE2/E710 profile has been compared live with the installed OEM UHF Tool. Its
+Custom inventory profile is P6 / S2 / target A at 33 dBm, represented by SDK values link profile
+6, inventory session 2, and session target 0. Tag focus and FastID are disabled, and clear-on-start
+is enabled. Navrang applies and read-verifies this configured profile when opening the radio. The
+adapter registers the OEM read-tag callback and retains polling as a fallback. Find My clears any
+filter left by another app, starts one sustained inventory session, and matches the selected EPC
+in software because firmware 5.25.11.082 suppresses callback and polling results when the hardware
+EPC filter is enabled for short Navrang EPCs. Callback observations update the UI every 100 ms and
+expire after 750 ms without a fresh read. Restarted inventory windows are used only if callback
+registration is unavailable. The configured power is restored on close.
 
 ## Hardware trigger
 

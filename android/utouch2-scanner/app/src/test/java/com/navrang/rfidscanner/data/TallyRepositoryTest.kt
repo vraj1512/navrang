@@ -7,7 +7,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,54 +26,54 @@ class TallyRepositoryTest {
     }
 
     @Test
-    fun allBlankTidsFailsLocallyWithoutSubmittingTheBatch() = runTest {
-        val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
-
-        val error = try {
-            repository.saveBatch(
-                id = "tally-1",
-                reads = listOf(RfidTagRead("0000000000000000000036B1", "   ")),
-                batchId = "batch-1",
-            )
-            null
-        } catch (failure: IllegalArgumentException) {
-            failure
-        }
-
-        assertNotNull(error)
-        assertEquals(
-            "1 of 1 RFID tags did not return a readable TID. Scan a smaller area closer to the items.",
-            error?.message,
+    fun allBlankTidsAreSubmittedForBackendTidMissingClassification() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"session":{"id":"tally-1","status":"active"}}"""),
         )
-        assertEquals(0, server.requestCount)
+        val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
+        val epc = "0000000000000000000036B1"
+
+        repository.saveBatch(
+            id = "tally-1",
+            reads = listOf(RfidTagRead(epc, "")),
+            batchId = "batch-1",
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"epcs\":[\"$epc\"]"))
+        assertTrue(body.contains("\"tid_by_epc\":{\"$epc\":\"\"}"))
+        assertTrue(body.contains("\"tids_by_epc\":{\"$epc\":[\"\"]}"))
     }
 
     @Test
-    fun mixedTidBatchFailsLocallyInsteadOfSilentlyDroppingTags() = runTest {
+    fun mixedTidBatchSubmitsValidAndEpcOnlyReadsTogether() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"session":{"id":"tally-1","status":"active"}}"""),
+        )
         val repository = TallyRepository(ApiClient(server.url("api/").toString()).api)
         val goodEpc = "4E4A00014001"
         val goodTid = "E2801160600002051C248198"
         val badEpc = "4E4A00014002"
 
-        val error = try {
-            repository.saveBatch(
-                id = "tally-1",
-                reads = listOf(
-                    RfidTagRead(goodEpc, goodTid),
-                    RfidTagRead(badEpc, ""),
-                ),
-                batchId = "batch-2",
-            )
-            null
-        } catch (failure: IllegalArgumentException) {
-            failure
-        }
-
-        assertEquals(
-            "1 of 2 RFID tags did not return a readable TID. Scan a smaller area closer to the items.",
-            error?.message,
+        repository.saveBatch(
+            id = "tally-1",
+            reads = listOf(
+                RfidTagRead(goodEpc, goodTid),
+                RfidTagRead(badEpc, ""),
+            ),
+            batchId = "batch-2",
         )
-        assertEquals(0, server.requestCount)
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"epcs\":[\"$goodEpc\",\"$badEpc\"]"))
+        assertTrue(body.contains("\"$goodEpc\":\"$goodTid\""))
+        assertTrue(body.contains("\"$badEpc\":\"\""))
+        assertTrue(body.contains("\"$goodEpc\":[\"$goodTid\"]"))
+        assertTrue(body.contains("\"$badEpc\":[\"\"]"))
     }
 
     @Test
