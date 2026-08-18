@@ -165,7 +165,7 @@ def test_detail_response_accepts_legacy_snapshots_without_image_fields():
     assert detail.missing_items[0].image_urls == []
 
 
-def test_create_freezes_physically_present_pending_hallmark_stock(monkeypatch):
+def test_create_freezes_every_physically_present_stock_status(monkeypatch):
     cursor = AsyncCursor([
         {
             "tag_number": 14001,
@@ -176,7 +176,27 @@ def test_create_freezes_physically_present_pending_hallmark_stock(monkeypatch):
             "status": "pending_hallmark",
             "rfid_epc": tally._tag_number_to_epc(14001),
             "rfid_tid": "E280A1",
-        }
+        },
+        {
+            "tag_number": 14002,
+            "item_name": "Returned chain",
+            "category": "Chain",
+            "purity": "22K",
+            "location": "showroom",
+            "status": "returned",
+            "rfid_epc": tally._tag_number_to_epc(14002),
+            "rfid_tid": "E280A2",
+        },
+        {
+            "tag_number": 14003,
+            "item_name": "Damaged bangle",
+            "category": "Bangle",
+            "purity": "22K",
+            "location": "showroom",
+            "status": "damaged",
+            "rfid_epc": tally._tag_number_to_epc(14003),
+            "rfid_tid": "E280A3",
+        },
     ])
     stock_items = SimpleNamespace(find=Mock(return_value=cursor))
     stock_tallies = SimpleNamespace(
@@ -200,16 +220,24 @@ def test_create_freezes_physically_present_pending_hallmark_stock(monkeypatch):
     assert query == {
         "deleted_at": None,
         "invoice_id": None,
-        "status": {"$in": ["pending_hallmark", "in_stock", "reserved"]},
+        "status": {"$in": [
+            "pending_hallmark",
+            "in_stock",
+            "reserved",
+            "returned",
+            "damaged",
+        ]},
         "rfid_epc": {"$type": "string", "$ne": ""},
         "rfid_tid": {"$type": "string", "$ne": ""},
         "location": "showroom",
     }
-    assert result["session"]["expected_snapshot"][0]["tag_number"] == 14001
+    assert [
+        row["tag_number"] for row in result["session"]["expected_snapshot"]
+    ] == [14001, 14002, 14003]
     assert result["session"]["counts"] == {
-        "expected": 1,
+        "expected": 3,
         "scanned": 0,
-        "missing": 1,
+        "missing": 3,
         "unexpected": 0,
         "duplicate": 0,
         "invalid": 0,
@@ -427,24 +455,16 @@ def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypa
     wrong_location_epc = tally._tag_number_to_epc(15001)
     wrong_status_epc = tally._tag_number_to_epc(15002)
     before = tally_document(expected_snapshot=[])
-    after = tally_document(
-        expected_snapshot=[],
-        scan_batch_ids=["batch-0001"],
-        scan_batches=[{
-            "batch_id": "batch-0001",
-            "reads": [wrong_location_epc, wrong_status_epc],
-            "invalid": [],
-            "unexpected": [
-                {"epc": wrong_location_epc, "decoded_tag_number": 15001, "reason": "wrong_location"},
-                {
-                    "epc": wrong_status_epc,
-                    "decoded_tag_number": 15002,
-                    "reason": "wrong_status",
-                    "status": "on_approval",
-                },
-            ],
-        }],
-    )
+
+    async def append_batch(_filter, update, **_kwargs):
+        batch = update["$push"]["scan_batches"]
+        return tally_document(
+            expected_snapshot=[],
+            scan_batch_ids=[batch["batch_id"]],
+            scan_batches=[batch],
+            scan_batch_count=1,
+        )
+
     stock_cursor = AsyncCursor([
         {"tag_number": 15001, "status": "in_stock", "location": "vault"},
         {"tag_number": 15002, "status": "on_approval", "location": "showroom"},
@@ -452,7 +472,7 @@ def test_scan_classifies_wrong_location_and_status_with_one_stock_query(monkeypa
     stock_items = SimpleNamespace(find=Mock(return_value=stock_cursor))
     stock_tallies = SimpleNamespace(
         find_one=AsyncMock(return_value=before),
-        find_one_and_update=AsyncMock(return_value=after),
+        find_one_and_update=AsyncMock(side_effect=append_batch),
         update_one=AsyncMock(),
     )
     monkeypatch.setattr(
