@@ -6,6 +6,15 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 18, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-18',
+    updates: [
+      { type: 'fix', title: 'Settings Actions and Logout Work Reliably', desc: 'Logout now closes the server session before returning to Login, Backup opens the current Admin Control Panel, and duplicate mobile navigation no longer sits over page controls.', commit: 'pending' },
+      { type: 'fix', title: 'Every Stock Photo Appears in Lists and Shared Galleries', desc: 'Stock previews, the staff gallery and customer gallery now open every saved photo for an item with arrows, photo count and thumbnails. Duplicate thumbnail references are shown only once.', commit: 'pending' },
+      { type: 'fix', title: 'Fresh Stock Photos Are Protected from Orphan Cleanup', desc: 'The R2 scan checks every stock image, holds fresh uploads for one hour while a stock item is being saved, protects database backup archives, and re-checks a file before permanent deletion.', commit: 'pending' },
+    ],
+  },
   // ── Aug 17, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-17',

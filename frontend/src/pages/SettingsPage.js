@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Edit3, AlertTriangle, Info, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import { get, put } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { pushSupported, ensurePushSubscription } from '../utils/push';
 
@@ -156,6 +155,7 @@ function NotificationSettings() {
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -194,20 +194,22 @@ export default function SettingsPage() {
         {/* Sections */}
         <NotificationSettings />
         <SettingsSection title="Billing" rows={BILLING_SETTINGS} navigate={navigate} />
-        <SettingsSection title="Rates" rows={RATE_SETTINGS} navigate={navigate} />
-        <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />
+        <SettingsSection title="Rates" rows={isAdmin ? RATE_SETTINGS : RATE_SETTINGS.filter((row) => !row.path)} navigate={navigate} />
+        {isAdmin && <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />}
 
         {/* Danger zone */}
         <div className="mb-6">
           <div className="px-4 py-2 text-xs font-bold text-red-500 tracking-wider uppercase">Danger Zone</div>
           <div className="bg-white rounded-2xl shadow-sm border border-red-100 overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 border-b border-red-50 text-left"
-              onClick={() => navigate('/data-management')}
-            >
-              <span className="text-sm font-semibold text-red-500">Clear All Data</span>
-              <ChevronRight size={14} className="text-red-400" />
-            </button>
+            {isAdmin && (
+              <button
+                className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 border-b border-red-50 text-left"
+                onClick={() => navigate('/data-management')}
+              >
+                <span className="text-sm font-semibold text-red-500">Clear All Data</span>
+                <ChevronRight size={14} className="text-red-400" />
+              </button>
+            )}
             <button
               className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 text-left"
               onClick={() => setShowLogoutConfirm(true)}

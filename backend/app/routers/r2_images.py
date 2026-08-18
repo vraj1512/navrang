@@ -19,6 +19,7 @@ import math
 import mimetypes
 import re
 import zipfile
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request, Response
@@ -43,6 +44,9 @@ router = APIRouter()
 # Rate limiter — same pattern as auth.py. Shared Redis storage if REDIS_URL is set;
 # falls back to in-memory (acceptable since these are admin-only endpoints).
 limiter = Limiter(key_func=get_remote_address)
+
+ORPHAN_UPLOAD_GRACE_SECONDS = 60 * 60
+PROTECTED_R2_PREFIXES = ("backups/",)
 
 # ── Firm helpers ───────────────────────────────────────────────────────────────
 
@@ -151,7 +155,79 @@ def _stock_image_references(stock_item: dict) -> list[str]:
     for field in ("thumbnail_url", "supplier_tag_image_url"):
         if stock_item.get(field):
             references.append(stock_item[field])
-    return references
+    return list(dict.fromkeys(url for url in references if url))
+
+
+def _is_protected_r2_key(key: str) -> bool:
+    """Keep non-gallery operational objects out of image cleanup."""
+    return any(str(key or "").startswith(prefix) for prefix in PROTECTED_R2_PREFIXES)
+
+
+def _parse_r2_modified(value) -> Optional[datetime]:
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _orphaned_objects(r2_objects: list[dict], referenced_keys: set, now: Optional[datetime] = None) -> dict:
+    """Classify only old, user-uploaded, unreferenced objects as deletable orphans."""
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    orphaned = []
+    protected_recent = 0
+    protected_system = 0
+    protected_unknown_age = 0
+
+    for obj in r2_objects:
+        key = obj["key"]
+        if key in referenced_keys:
+            continue
+        if _is_protected_r2_key(key):
+            protected_system += 1
+            continue
+        modified = _parse_r2_modified(obj.get("last_modified"))
+        if modified is None:
+            protected_unknown_age += 1
+            continue
+        if (now - modified).total_seconds() < ORPHAN_UPLOAD_GRACE_SECONDS:
+            protected_recent += 1
+            continue
+        size = obj["size"]
+        orphaned.append({
+            "key": key,
+            "size": size,
+            "size_mb": round(size / (1024 * 1024), 3),
+            "last_modified": obj["last_modified"],
+            "image_url": f"/api/images/{key}",
+        })
+
+    orphaned.sort(key=lambda item: item["last_modified"], reverse=True)
+    return {
+        "orphaned": orphaned,
+        "protected_recent": protected_recent,
+        "protected_system": protected_system,
+        "protected_unknown_age": protected_unknown_age,
+    }
+
+
+async def _r2_key_is_recent(key: str, now: Optional[datetime] = None) -> bool:
+    client = get_r2_client()
+    response = await asyncio.to_thread(
+        client.head_object,
+        Bucket=Config.R2_BUCKET_NAME,
+        Key=key,
+    )
+    modified = _parse_r2_modified(response.get("LastModified"))
+    if modified is None:
+        return True
+    current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    return (current - modified).total_seconds() < ORPHAN_UPLOAD_GRACE_SECONDS
 
 
 def _invoice_item_image_references(item: dict) -> list[str]:
@@ -853,21 +929,8 @@ async def list_orphaned_images(
         _collect_all_referenced_keys(),
     )
 
-    orphaned = []
-    for obj in r2_objects:
-        key = obj["key"]
-        if key not in referenced_keys:
-            size = obj["size"]
-            orphaned.append({
-                "key": key,
-                "size": size,
-                "size_mb": round(size / (1024 * 1024), 3),
-                "last_modified": obj["last_modified"],
-                "image_url": f"/api/images/{key}",
-            })
-
-    # Newest orphans first
-    orphaned.sort(key=lambda x: x["last_modified"], reverse=True)
+    classification = _orphaned_objects(r2_objects, referenced_keys)
+    orphaned = classification["orphaned"]
     total_size = sum(o["size"] for o in orphaned)
 
     return {
@@ -876,6 +939,10 @@ async def list_orphaned_images(
         "total_referenced": len(referenced_keys),
         "total_orphaned": len(orphaned),
         "total_size_mb": round(total_size / (1024 * 1024), 2),
+        "protected_recent": classification["protected_recent"],
+        "protected_system": classification["protected_system"],
+        "protected_unknown_age": classification["protected_unknown_age"],
+        "upload_grace_minutes": ORPHAN_UPLOAD_GRACE_SECONDS // 60,
     }
 
 
@@ -887,6 +954,9 @@ async def delete_orphaned_image(
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Permanently delete a single orphaned file from R2. Deletion is audited."""
+    if _is_protected_r2_key(r2_key):
+        raise HTTPException(status_code=409, detail="Protected system file cannot be deleted here.")
+
     # R2-SEC-001: verify this key is not referenced in any DB record before
     # deleting. Prevents permanent loss of live invoice/entry/settlement images
     # via crafted requests or stale scan results. Full DB walk is acceptable here
@@ -897,6 +967,12 @@ async def delete_orphaned_image(
             status_code=409,
             detail="Cannot delete: file is referenced in a database record. "
                    "Re-run the orphaned scan to get an up-to-date list.",
+        )
+
+    if await _r2_key_is_recent(r2_key):
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete a fresh upload. Wait for the upload safety window and re-run the scan.",
         )
 
     success = delete_file_from_r2(r2_key)
