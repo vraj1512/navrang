@@ -410,6 +410,7 @@ async def create_database_indexes():
         await safe_create_index(db.inventory_transactions, "order_id", name="idx_inventory_transactions_order_id")
         await safe_create_index(db.inventory_transactions, "created_at", name="idx_inventory_transactions_created_at")
         await safe_create_index(db.inventory_transactions, [("purity", 1), ("created_at", -1)], name="idx_inventory_transactions_purity_date")
+        await safe_create_index(db.inventory_transactions, "reversal_of_transaction_id", name="idx_inventory_transactions_reversal", sparse=True)
 
         # 🚨 CRITICAL: Supplier returns collection indexes (prevents full table scans)
         await safe_create_index(db.supplier_returns, "id", unique=True, name="idx_supplier_returns_id")

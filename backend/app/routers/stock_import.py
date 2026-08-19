@@ -51,7 +51,7 @@ class SeedRow(BaseModel):
     size: Optional[str] = None
     status: str = "in_stock"
     location: str = "showroom"
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)
 
 
 class SeedRequest(BaseModel):
@@ -371,7 +371,11 @@ async def apply_import_catalog(
         staging_updates += result.modified_count
         if imported_tags:
             result = await stock.update_many(
-                {"tag_number": {"$in": imported_tags}, "deleted_at": None},
+                {
+                    "tag_number": {"$in": imported_tags},
+                    "deleted_at": None,
+                    "migration_source.type": "munim_import",
+                },
                 {"$set": {"item_name": target, "last_modified": now, "modified_by": current_user.get("username")}},
             )
             stock_updates += result.modified_count
@@ -389,7 +393,11 @@ async def apply_import_catalog(
         staging_updates += result.modified_count
         if imported_tags:
             result = await stock.update_many(
-                {"tag_number": {"$in": imported_tags}, "deleted_at": None},
+                {
+                    "tag_number": {"$in": imported_tags},
+                    "deleted_at": None,
+                    "migration_source.type": "munim_import",
+                },
                 {"$set": {"category": target, "last_modified": now, "modified_by": current_user.get("username")}},
             )
             stock_updates += result.modified_count
@@ -479,9 +487,17 @@ async def link_existing_stock_item(
     doc = await database.db.munim_import_staging.find_one({"munim_ref": munim_ref})
     if not doc:
         raise HTTPException(status_code=404, detail="Piece not found in import queue")
-    stock = await database.db.stock_items.find_one({"tag_number": body.tag_number, "deleted_at": None})
+    stock = await database.db.stock_items.find_one({
+        "tag_number": body.tag_number,
+        "deleted_at": None,
+        "migration_source.type": "munim_import",
+        "migration_source.munim_ref": munim_ref,
+    })
     if not stock:
-        raise HTTPException(status_code=404, detail=f"Stock tag {body.tag_number} not found")
+        raise HTTPException(
+            status_code=409,
+            detail="Stock tag not linked to this old-stock product"
+        )
     now = get_ist_now_isoformat()
     await database.db.munim_import_staging.update_one(
         {"munim_ref": munim_ref},

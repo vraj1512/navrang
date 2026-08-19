@@ -117,7 +117,7 @@ def _already_reversed_allocation_ids(
                     allocation_weight,
                     return_weight,
                     rel_tol=0.0,
-                    abs_tol=1e-9,
+                    abs_tol=1e-6,
                 )
             ):
                 reversed_ids.add(allocation_id)
@@ -126,7 +126,7 @@ def _already_reversed_allocation_ids(
     return reversed_ids
 
 
-async def get_inventory_rate(purity: str, balance: Optional[dict] = None) -> float:
+async def get_inventory_rate(purity: str, balance: Optional[dict] = None, session=None) -> float:
     """Return a real, positive rate for an inventory movement."""
     balance_rate = (balance or {}).get("current_rate_per_gram", 0)
     try:
@@ -138,7 +138,7 @@ async def get_inventory_rate(purity: str, balance: Optional[dict] = None) -> flo
         return balance_rate
 
     latest_rate = await database.db.gold_rates.find_one(
-        {"deleted_at": None}, sort=[("rate_date", -1)]
+        {"deleted_at": None}, sort=[("rate_date", -1)], session=session
     )
     if latest_rate:
         normalized = purity.upper().replace(" ", "").replace("KT", "K")
@@ -220,7 +220,7 @@ async def update_balance(purity: str, quantity_change: float, session=None) -> d
     # SECURITY FIX #5: Pre-validate before attempting update
     if quantity_change < 0:
         available = current_balance.get("available_stock_grams", 0)
-        if available + quantity_change < -1e-9:
+        if available + quantity_change < -1e-6:
             raise ValueError(
                 f"Insufficient stock for {normalized}. Available: {available:.3f}g, Requested: {abs(quantity_change):.3f}g"
             )
@@ -229,7 +229,7 @@ async def update_balance(purity: str, quantity_change: float, session=None) -> d
 
     filter_query = {"purity": normalized}
     if quantity_change < 0:
-        filter_query["available_stock_grams"] = {"$gte": abs(quantity_change) - 1e-9}
+        filter_query["available_stock_grams"] = {"$gte": abs(quantity_change) - 1e-6}
 
     update_operations = {
         "$inc": {
@@ -253,22 +253,14 @@ async def update_balance(purity: str, quantity_change: float, session=None) -> d
     if result is None:
         raise ValueError(f"Insufficient available stock for {normalized}.")
 
+    # Post-condition check: negative stock indicates a race condition or filter bug
+    # MongoDB transaction abort will revert everything automatically
     if result["current_stock_grams"] < -1e-6 or result["available_stock_grams"] < -1e-6:
-        # Roll back immediately to prevent corruption
-        rollback_kwargs = {"session": session} if session is not None else {}
-        await database.db.inventory_balances.find_one_and_update(
-            {"purity": normalized},
-            {
-                "$inc": {
-                    "current_stock_grams": -quantity_change,
-                    "available_stock_grams": -quantity_change
-                },
-                "$set": {"last_updated": get_ist_now_isoformat()}
-            },
-            **rollback_kwargs,
-        )
         raise ValueError(
-            f"Insufficient stock for {normalized}. Operation cancelled."
+            f"Inventory integrity violation for {normalized}: "
+            f"current={result['current_stock_grams']:.3f}g, "
+            f"available={result['available_stock_grams']:.3f}g. "
+            f"Transaction will be aborted automatically."
         )
 
     return result
@@ -530,7 +522,7 @@ async def allocate_order(
                 # Resolve rates only for a new allocation, before any stock write.
                 inventory_rates = {}
                 for purity, balance in balances_by_purity.items():
-                    inventory_rates[purity] = await get_inventory_rate(purity, balance)
+                    inventory_rates[purity] = await get_inventory_rate(purity, balance, session=session)
 
                 allocations = []
                 created_transactions = []
@@ -540,7 +532,7 @@ async def allocate_order(
                     updated_balance = await database.db.inventory_balances.find_one_and_update(
                         {
                             "purity": purity,
-                            "available_stock_grams": {"$gte": total_weight - 1e-9}
+                            "available_stock_grams": {"$gte": total_weight - 1e-6}
                         },
                         {
                             "$inc": {
@@ -586,6 +578,27 @@ async def allocate_order(
                 await session.commit_transaction()
 
                 logging.info(f"Inventory allocated for order {order.get('order_number')} (transaction committed)")
+
+                await create_audit_log(
+                    action="inventory_allocate_order",
+                    resource_type="inventory_allocation",
+                    resource_id=order_id,
+                    user=current_user,
+                    details={
+                        "order_id": order_id,
+                        "order_number": order.get("order_number"),
+                        "allocations": [
+                            {
+                                "purity": a["purity"],
+                                "quantity_grams": abs(a["quantity_grams"]),
+                                "rate_per_gram": a["rate_per_gram"],
+                                "value": a["transaction_value"]
+                            }
+                            for a in allocations
+                        ],
+                        "total_value": sum(a["transaction_value"] for a in allocations)
+                    }
+                )
 
                 return {
                     "success": True,
@@ -653,7 +666,7 @@ async def _release_order_in_transaction(
         except (TypeError, ValueError):
             allocation_rate = 0
         if not math.isfinite(allocation_rate) or allocation_rate <= 0:
-            allocation_rate = await get_inventory_rate(purity, balance)
+            allocation_rate = await get_inventory_rate(purity, balance, session=session)
 
         transaction = InventoryTransaction(
             transaction_type=TransactionType.ORDER_RETURN,
@@ -666,7 +679,6 @@ async def _release_order_in_transaction(
             reversal_of_transaction_id=allocation_id,
             created_by_id=current_user["id"],
             created_by_name=current_user["full_name"],
-            balance_after_grams=balance["current_stock_grams"],
             notes=f"Released {allocated_weight}g {purity} from cancelled order"
         )
 
@@ -693,7 +705,7 @@ async def _release_order_in_transaction(
         updated_balance = await database.db.inventory_balances.find_one_and_update(
             {
                 "purity": purity,
-                "allocated_stock_grams": {"$gte": allocated_weight - 1e-9}
+                "allocated_stock_grams": {"$gte": allocated_weight - 1e-6}
             },
             {
                 "$inc": {
@@ -730,6 +742,26 @@ async def _release_order_in_transaction(
         }
 
     logging.info(f"Inventory released for order {order_id}")
+    
+    await create_audit_log(
+        action="inventory_release_order",
+        resource_type="inventory_release",
+        resource_id=order_id,
+        user=current_user,
+        details={
+            "order_id": order_id,
+            "releases": [
+                {
+                    "purity": r["purity"],
+                    "quantity_grams": r["quantity_grams"],
+                    "reversal_of": r.get("reversal_of_transaction_id")
+                }
+                for r in releases
+            ],
+            "total_released_count": len(releases)
+        }
+    )
+    
     return {
         "success": True,
         "message": "Inventory released successfully",

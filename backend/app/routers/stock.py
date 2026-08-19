@@ -958,6 +958,9 @@ async def get_stock_by_idempotency_key(
     return StockItem(**item)
 
 
+# IMPORTANT: stock_items are SHARED across all firms by owner decision.
+# firm_id filtering is intentionally absent from all stock read endpoints.
+# See CLAUDE.md "IE1 Multi-Firm Mode" section for architecture rationale.
 @router.get("", response_model=StockListResponse)
 async def list_stock_items(
     request: Request,
@@ -1711,7 +1714,9 @@ async def assign_stock_storage_location_bulk(
             user=current_user,
             details={
                 "location_name": location_name,
-                "tag_numbers": [item.tag_number for item in assigned],
+                "tag_numbers_assigned": [item.tag_number for item in assigned],
+                "tag_numbers_rejected": [r.get("tag_number") for r in rejected if r.get("tag_number")],
+                "total_scanned": len(normalized_epcs),
                 "rejected_count": len(rejected),
             },
             ip_address=request.client.host if request.client else "unknown",
@@ -1921,6 +1926,38 @@ async def claim_next_rfid_print_job(
     normalized_bridge_id = str(bridge_id).strip()
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", normalized_bridge_id):
         raise HTTPException(status_code=400, detail="Invalid bridge_id")
+
+    # Pre-sweep: bulk-cancel queued jobs for deleted/unavailable stock before
+    # entering the per-job retry loop.  Without this, each deleted-stock job
+    # costs one full loop iteration, exhausting the 20-retry budget during
+    # busy entry periods and returning HTTP 503 to the printer bridge.
+    queued_jobs_preview = await database.db.print_jobs.find(
+        {"status": "queued", "active": True, "type": "stock_rfid_tag"},
+        {"tag_number": 1, "_id": 0},
+    ).limit(100).to_list(100)
+    if queued_jobs_preview:
+        preview_tags = [j["tag_number"] for j in queued_jobs_preview if j.get("tag_number")]
+        deleted_tags_cursor = database.db.stock_items.find(
+            {"tag_number": {"$in": preview_tags}, "deleted_at": {"$ne": None}},
+            {"tag_number": 1, "_id": 0},
+        )
+        deleted_tag_numbers = [d["tag_number"] async for d in deleted_tags_cursor]
+        if deleted_tag_numbers:
+            await database.db.print_jobs.update_many(
+                {
+                    "tag_number": {"$in": deleted_tag_numbers},
+                    "status": "queued",
+                    "active": True,
+                },
+                {
+                    "$set": {
+                        "status": "cancelled",
+                        "active": False,
+                        "error": "Stock item deleted",
+                        "updated_at": get_ist_now_isoformat(),
+                    }
+                },
+            )
 
     for _ in range(20):
         now = get_ist_now_isoformat()
@@ -2320,11 +2357,33 @@ async def update_stock_item(
     if not update_fields:
         raise HTTPException(status_code=400, detail="No fields to update")
     if {"rfid_epc", "rfid_tid", "rfid_encoded_at"} & update_fields.keys():
+        await create_audit_log(
+            action="stock_update_blocked_rfid_field",
+            resource_type="stock_item",
+            user=current_user,
+            details={
+                "tag_number": tag_number,
+                "attempted_fields": list({"rfid_epc", "rfid_tid", "rfid_encoded_at"} & update_fields.keys()),
+                "reason": "RFID fields can only be changed through scan verification"
+            },
+            ip_address=request.client.host if request.client else "unknown"
+        )
         raise HTTPException(
             status_code=400,
             detail="RFID fields can only be changed through scan verification",
         )
     if "storage_location_name" in update_fields:
+        await create_audit_log(
+            action="stock_update_blocked_rfid_field",
+            resource_type="stock_item",
+            user=current_user,
+            details={
+                "tag_number": tag_number,
+                "attempted_fields": ["storage_location_name"],
+                "reason": "Tray or box location can only be changed through an exact RFID scan"
+            },
+            ip_address=request.client.host if request.client else "unknown"
+        )
         raise HTTPException(
             status_code=400,
             detail="Tray or box location can only be changed through an exact RFID scan",
@@ -2339,14 +2398,35 @@ async def update_stock_item(
                 detail="Only an admin can mark or restore melted stock",
             )
 
+    # Financial fields restricted to admin at ALL workflow stages
+    FINANCIAL_FIELDS = {
+        "making_charges", "making_charge_rate", "making_charge_type",
+        "wastage_percent", "diamond_charges", "rhodium_charges",
+        "hallmark_charges", "other_charges", "addons",
+    }
+    if current_user.get("role") != "admin" and FINANCIAL_FIELDS & update_fields.keys():
+        await create_audit_log(
+            action="stock_update_blocked_financial_field",
+            resource_type="stock_item",
+            user=current_user,
+            details={
+                "tag_number": tag_number,
+                "attempted_fields": list(FINANCIAL_FIELDS & update_fields.keys()),
+                "reason": "Only admin can edit pricing fields at any workflow stage"
+            },
+            ip_address=request.client.host if request.client else "unknown"
+        )
+        raise HTTPException(
+            status_code=403,
+            detail="Only admin can edit pricing fields",
+        )
+
+    # Product identity fields protected after RFID verification
     protected_after_verification = {
         "item_name", "category", "subcategory", "metal", "piece_count",
         "purity", "touch", "gross_weight_grams", "less_weight_grams",
         "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams",
-        "making_code", "making_charges", "making_charge_type",
-        "making_charge_rate", "wastage_percent", "diamond_charges",
-        "rhodium_charges", "hallmark_charges", "other_charges",
-        "other_charges_desc", "addons", "huid", "huids", "has_bis_hallmark", "size",
+        "making_code", "huid", "huids", "has_bis_hallmark", "size",
         "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
         "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",
     }
@@ -2479,10 +2559,20 @@ async def update_stock_item(
             )
         update_fields["net_weight_grams"] = net_weight
 
-    await database.db.stock_items.update_one(
-        {"tag_number": tag_number, "deleted_at": None},
+    result = await database.db.stock_items.update_one(
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": [StockStatus.SOLD.value, "finalizing", "Finalizing"]},
+        },
         {"$set": update_fields}
     )
+    if result.modified_count != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Stock item changed during update — refresh and retry"
+        )
 
     if "huids" in update_fields:
         await _remember_stock_huid_categories(update_fields["huids"], current_user)
@@ -2588,14 +2678,24 @@ async def update_stock_status(
             detail="Only an admin can mark or restore melted stock",
         )
 
-    await database.db.stock_items.update_one(
-        {"tag_number": tag_number, "deleted_at": None},
+    result = await database.db.stock_items.update_one(
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": old_status,
+        },
         {"$set": {
             "status": new_status.value,
             "last_modified": get_ist_now_isoformat(),
             "modified_by": current_user["username"]
         }}
     )
+    if result.modified_count != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Status changed concurrently — refresh and retry"
+        )
 
     await create_audit_log(
         action="stock_status_change",
