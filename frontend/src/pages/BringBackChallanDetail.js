@@ -1,0 +1,158 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { get, getApiFirmId, getApiFirmToken } from '../utils/api';
+import AppLayout from '../components/AppLayout';
+import BottomNavigation from '../components/BottomNavigation';
+import { ArrowLeft, Download, Package, Truck } from 'lucide-react';
+
+const fmtDate = (value) => {
+  if (!value) return '—';
+  try {
+    return new Date(value).toLocaleDateString('en-IN', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+  } catch {
+    return String(value).slice(0, 16).replace('T', ' ');
+  }
+};
+
+const fmtMoney = (value) => new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', maximumFractionDigits: 2,
+}).format(Number(value || 0));
+
+export default function BringBackChallanDetail() {
+  const { challanId } = useParams();
+  const navigate = useNavigate();
+  const [challan, setChallan] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const response = await get(`/bring-back-challans/${challanId}`);
+      setChallan(response.data || {});
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Failed to load challan');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, [challanId]);
+
+  const firmQuery = () => {
+    const firmId = getApiFirmId();
+    const firmToken = getApiFirmToken();
+    return firmId === 'IE1' ? `?firm_id=IE1&firm_token=${encodeURIComponent(firmToken)}` : '';
+  };
+
+  const downloadPdf = () => {
+    window.open(
+      `${process.env.REACT_APP_BACKEND_URL}/api/bring-back-challans/${challanId}/pdf${firmQuery()}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  };
+
+  if (loading) {
+    return <AppLayout><div className="p-8 text-center text-gray-500">Loading...</div><BottomNavigation /></AppLayout>;
+  }
+  if (!challan) return null;
+
+  const totalWeight = (challan.items || []).reduce((sum, item) => sum + (Number(item.weight_grams) || 0), 0);
+  const delivered = challan.delivery_status === 'delivered';
+
+  return (
+    <AppLayout>
+      <div className="max-w-3xl mx-auto px-4 py-4 pb-24 md:pb-6">
+        <div className="flex items-start justify-between gap-3 mb-5">
+          <div className="flex items-start gap-3 min-w-0">
+            <button onClick={() => navigate('/bring-back-challan')} className="mt-0.5 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="Back to bring back challans">
+              <ArrowLeft className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-mono text-lg font-bold text-gray-900 dark:text-white break-all">{challan.challan_number}</h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{challan.supplier_name}</p>
+            </div>
+          </div>
+          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${delivered ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+            {delivered ? 'Delivered' : 'Pending'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-5">
+          <button onClick={downloadPdf} className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">
+            <Download className="h-4 w-4" /> Download stamped PDF
+          </button>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <section className="border border-gray-200 dark:border-gray-700 rounded-xl p-4 bg-white dark:bg-gray-800">
+            <h2 className="text-xs font-bold uppercase text-gray-500 mb-3">Route</h2>
+            <div className="text-sm text-gray-700 dark:text-gray-200 space-y-2">
+              <p><span className="text-gray-500">From:</span> <strong>{challan.supplier_name}</strong></p>
+              <p className="whitespace-pre-line text-gray-600 dark:text-gray-300">{challan.supplier_address || 'Supplier address not recorded'}</p>
+              <p><span className="text-gray-500">To:</span> <strong>Navrang Jewellers</strong></p>
+            </div>
+          </section>
+
+          <section className="border border-gray-200 dark:border-gray-700 rounded-xl p-4 bg-white dark:bg-gray-800">
+            <h2 className="text-xs font-bold uppercase text-gray-500 mb-3 flex items-center gap-2"><Truck className="h-4 w-4" /> Carrier</h2>
+            <div className="text-sm text-gray-700 dark:text-gray-200 space-y-2">
+              <p><strong>{challan.delivery_person_name}</strong></p>
+              <p>{challan.delivery_person_phone || 'No phone recorded'}</p>
+              <p><span className="text-gray-500">Vehicle:</span> {challan.vehicle_number || 'Not recorded'}</p>
+              <p><span className="text-gray-500">Created:</span> {fmtDate(challan.created_at)}</p>
+            </div>
+          </section>
+        </div>
+
+        <section className="mt-4 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-800">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2"><Package className="h-4 w-4" /> Items</h2>
+            <span className="text-sm font-semibold text-indigo-600">{totalWeight.toFixed(3)} g</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50 dark:bg-gray-700/50 text-left text-xs text-gray-500">
+                <tr><th className="px-4 py-3">Description</th><th className="px-4 py-3">Purity</th><th className="px-4 py-3 text-right">Weight</th><th className="px-4 py-3 text-right">Qty</th></tr>
+              </thead>
+              <tbody>
+                {(challan.items || []).map((item, index) => (
+                  <tr key={`${item.description}-${index}`} className="border-t border-gray-100 dark:border-gray-700">
+                    <td className="px-4 py-3 text-gray-800 dark:text-gray-100">{item.description}</td>
+                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{item.purity}</td>
+                    <td className="px-4 py-3 text-right text-gray-800 dark:text-gray-100">{Number(item.weight_grams || 0).toFixed(3)} g</td>
+                    <td className="px-4 py-3 text-right text-gray-800 dark:text-gray-100">{item.quantity}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="border border-indigo-200 dark:border-indigo-900 rounded-xl p-4 bg-indigo-50/50 dark:bg-indigo-950/20">
+            <p className="text-xs font-bold uppercase text-indigo-700 dark:text-indigo-300">Insurance Value</p>
+            <p className="mt-1 text-xl font-bold text-indigo-900 dark:text-indigo-100">{fmtMoney(challan.insurance_value)}</p>
+          </div>
+          <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-4 bg-white dark:bg-gray-800">
+            <p className="text-xs font-bold uppercase text-gray-500">Payment Voucher</p>
+            {challan.is_paid ? <p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">{fmtMoney(challan.payment_amount)} via {challan.payment_mode || 'Not recorded'}</p> : <p className="mt-1 text-sm text-gray-500">No supplier payment recorded</p>}
+          </div>
+        </section>
+
+        {challan.remarks && (
+          <section className="mt-4 border border-gray-200 dark:border-gray-700 rounded-xl p-4 bg-white dark:bg-gray-800">
+            <h2 className="text-xs font-bold uppercase text-gray-500 mb-2">Remarks</h2>
+            <p className="text-sm whitespace-pre-line text-gray-700 dark:text-gray-200">{challan.remarks}</p>
+          </section>
+        )}
+
+        {delivered && <p className="mt-4 text-sm text-emerald-700 dark:text-emerald-400">Confirmed {fmtDate(challan.delivered_at)}{challan.delivery_confirmed_by ? ` by ${challan.delivery_confirmed_by}` : ''}.</p>}
+      </div>
+      <BottomNavigation />
+    </AppLayout>
+  );
+}

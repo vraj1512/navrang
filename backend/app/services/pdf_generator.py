@@ -240,7 +240,7 @@ def number_to_words(num):
     try:
         if num is None:
             return "Zero Rupees Only"
-            
+
         # Handle decimals
         rupees = int(num)
         paise = int(round((num - rupees) * 100))
@@ -286,7 +286,7 @@ def number_to_words(num):
         words = ' '.join(result)
         if not words:
             words = 'Zero'
-            
+
         words += ' Rupees'
 
         if paise > 0:
@@ -430,7 +430,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         delivery_token = generate_delivery_token()
 
     buffer = io.BytesIO()
-    
+
     # Reduced margins to ensure single page fit
     doc = SimpleDocTemplate(
         buffer,
@@ -440,7 +440,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         topMargin=20,
         bottomMargin=20
     )
-    
+
     story = []
     styles = getSampleStyleSheet()
 
@@ -455,7 +455,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         alignment=TA_LEFT,
         leading=32
     )
-    
+
     # Company Subtitle/Details
     company_details_style = ParagraphStyle(
         'CompanyDetails',
@@ -466,7 +466,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         alignment=TA_RIGHT,
         leading=14  # Increased spacing between address lines
     )
-    
+
     # Header for boxes
     box_header_style = ParagraphStyle(
         'BoxHeader',
@@ -487,7 +487,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         alignment=TA_LEFT,
         leading=12
     )
-    
+
     # Terms text
     terms_style = ParagraphStyle(
         'Terms',
@@ -544,7 +544,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
 
     # ==================== HEADER LAYOUT ====================
     # Row 1: Logo/Name (Left) and Address/Contact (Right)
-    
+
     # Left cell content: Name + Line
     company_name_para = Paragraph(COMPANY_NAME, title_style)
     # Right cell content: Address block - Increased font size and spacing
@@ -563,7 +563,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (0,0), 0),
         ('RIGHTPADDING', (1,0), (1,0), 0),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 15), 
+        ('BOTTOMPADDING', (0,0), (-1,-1), 15),
     ]))
     story.append(header_table)
 
@@ -634,7 +634,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         ('BOTTOMPADDING', (0,0), (-1,-1), 6),
     ]))
     story.append(strip_table)
-    
+
     # ==================== CUSTOMER DETAILS GRID ====================
     info_data = [
         [
@@ -656,7 +656,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
             Paragraph(f"{phone}", box_content_style)
         ]
     ]
-    
+
     info_table = Table(info_data, colWidths=[1.2*inch, 3.3*inch, 1.2*inch, 1.8*inch])
     info_table.setStyle(TableStyle([
         ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
@@ -667,7 +667,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
     ]))
     story.append(info_table)
-    
+
     # ==================== ITEM TABLE ====================
     # Headers
     items_header = [
@@ -676,7 +676,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         Paragraph("<b>GROSS WEIGHT</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
         Paragraph("<b>AMOUNT (Rs.)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT))
     ]
-    
+
     # Data Row (User requested Insurance Amount to be in Amount column)
     item_row = [
         Paragraph("1", ParagraphStyle('C_Center', parent=box_content_style, alignment=TA_CENTER)),
@@ -684,15 +684,15 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         Paragraph(f"{weight_grams:.3f} gm", ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
         Paragraph(f"{insurance_amount:,.2f}", ParagraphStyle('C_RightBold', parent=box_content_style, fontName='Helvetica-Bold', alignment=TA_RIGHT))
     ]
-    
+
     # Empty rows to fill space
     empty_row = ["", "", "", ""]
-    
+
     item_data = [items_header, item_row]
     # Reduced to 4 empty rows to ensure single page fits easily on all printers
     for _ in range(4):
         item_data.append(empty_row)
-        
+
     # Total Row
     total_row = [
         "",
@@ -711,21 +711,21 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
         ('TOPPADDING', (0,0), (-1,-1), 6),
     ]))
     story.append(item_table)
-    
+
     # ==================== FOOTER SECTION ====================
     amount_in_words = number_to_words(insurance_amount)
-    
+
     # Left Side Content
     courier_para = Paragraph(f"<b>Courier / Angadia:</b> {courier_name}", box_content_style)
     remarks_para = Paragraph(f"<b>Remarks:</b> {remarks}", box_content_style)
-    
+
     # Approx Amount (Insurance Value)
     approx_amt_para = Paragraph(f"<b>Approx Amount / Insurance Value Rs.:</b> {insurance_amount:,.2f}",
                                ParagraphStyle('Amt', parent=box_content_style, fontSize=11, textColor=THEME_COLOR))
-    
-    words_para = Paragraph(f"<b>Amount in Words:</b><br/>{amount_in_words}", 
+
+    words_para = Paragraph(f"<b>Amount in Words:</b><br/>{amount_in_words}",
                           ParagraphStyle('Words', parent=box_content_style, fontSize=9, leading=11))
-    
+
     terms_text = """
     <b>NOTE:</b><br/>
     1. We are sending for your selection & approval.<br/>
@@ -733,7 +733,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     3. Subject to Junagadh Jurisdiction.
     """
     terms_para = Paragraph(terms_text, terms_style)
-    
+
     left_cell_data = [
         [courier_para],
         [remarks_para],
@@ -758,7 +758,7 @@ def generate_settlement_pdf(settlement_data: dict, supplier_data: dict, is_pendi
     <b>Authorized Signatory</b>
     """
     sig_para = Paragraph(sig_text, ParagraphStyle('Sig', parent=box_content_style, alignment=TA_CENTER))
-    
+
     right_cell_data = [[sig_para]]
     right_subtable = Table(right_cell_data, colWidths=[2.7*inch])
     right_subtable.setStyle(TableStyle([
@@ -3391,4 +3391,420 @@ def generate_challan_pdf(challan_data: dict, qr_url: str) -> bytes:
     pdf_bytes = buffer.getvalue()
     buffer.close()
     logging.info(f"Delivery Challan PDF generated: {challan_data.get('challan_number')} ({len(pdf_bytes)} bytes)")
+    return pdf_bytes
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# BRING BACK CHALLAN PDF — Jewelry being brought FROM supplier TO Navrang
+# Similar to settlement PDF but with focus on delivery person and insurance coverage
+# ══════════════════════════════════════════════════════════════════════════════
+
+def generate_bring_back_challan_pdf(challan_data: dict, supplier_data: dict, qr_url: str) -> bytes:
+    """
+    Generate a professional Bring Back Challan PDF for jewelry being brought from supplier to Navrang.
+    Includes government compliance stamp, insurance details, and delivery person tracking.
+
+    Args:
+        challan_data: BringBackChallan dict from MongoDB
+        supplier_data: Supplier dict from MongoDB
+        qr_url: Full URL encoded in QR code for delivery confirmation
+
+    Returns:
+        PDF bytes
+    """
+    buffer = io.BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=20,
+        leftMargin=20,
+        topMargin=20,
+        bottomMargin=20
+    )
+
+    story = []
+    styles = getSampleStyleSheet()
+
+    # --- Styles ---
+    title_style = ParagraphStyle(
+        'CompanyTitle',
+        parent=styles['Heading1'],
+        fontName='Times-Bold',
+        fontSize=28,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT,
+        leading=32
+    )
+
+    company_details_style = ParagraphStyle(
+        'CompanyDetails',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_RIGHT,
+        leading=14
+    )
+
+    box_header_style = ParagraphStyle(
+        'BoxHeader',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=8,
+        textColor=THEME_COLOR,
+        alignment=TA_LEFT
+    )
+
+    box_content_style = ParagraphStyle(
+        'BoxContent',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=10,
+        textColor=colors.black,
+        alignment=TA_LEFT,
+        leading=12
+    )
+
+    # ==================== DATA PREPARATION ====================
+    challan_number = sanitize_pdf_text(challan_data.get('challan_number', 'N/A'))
+
+    created_at = challan_data.get('created_at', datetime.now().isoformat())
+    try:
+        date_obj = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
+        formatted_date = date_obj.strftime('%d/%m/%Y')
+    except (ValueError, TypeError, AttributeError):
+        formatted_date = created_at[:10] if created_at else 'N/A'
+
+    # Supplier details (FROM)
+    supplier_name = validate_dict_field(supplier_data, 'name', 'N/A', 'name')
+    supplier_address_parts = []
+    if supplier_data.get('address'):
+        supplier_address_parts.append(sanitize_pdf_text(supplier_data.get('address'), 'address'))
+    if supplier_data.get('city'):
+        supplier_address_parts.append(sanitize_pdf_text(supplier_data.get('city'), 'city'))
+    if supplier_data.get('state'):
+        supplier_address_parts.append(sanitize_pdf_text(supplier_data.get('state'), 'city'))
+    if supplier_data.get('pin_code'):
+        supplier_address_parts.append(sanitize_pdf_text(supplier_data.get('pin_code'), 'pin_code'))
+    supplier_address = ', '.join(supplier_address_parts) if supplier_address_parts else 'N/A'
+    supplier_phone = validate_dict_field(supplier_data, 'contact', '', 'phone')
+    supplier_gstin = validate_dict_field(supplier_data, 'gst_number', '', 'gst_number')
+
+    # Delivery person details
+    delivery_person = sanitize_pdf_text(challan_data.get('delivery_person_name', 'N/A'), 'name')
+    delivery_phone = sanitize_pdf_text(challan_data.get('delivery_person_phone') or '', 'phone')
+    vehicle_number = sanitize_pdf_text(challan_data.get('vehicle_number') or '', 'notes')
+
+    # Financial details
+    insurance_value = sanitize_pdf_number(challan_data.get('insurance_value', 0))
+    is_order = challan_data.get('is_order', False)
+    is_paid = challan_data.get('is_paid', False)
+    payment_amount = sanitize_pdf_number(challan_data.get('payment_amount', 0))
+    payment_mode = sanitize_pdf_text(challan_data.get('payment_mode') or '', 'notes')
+    remarks = sanitize_pdf_text(challan_data.get('remarks') or '', 'remarks')
+
+    # Items
+    items = challan_data.get('items', [])
+    total_weight = sum(sanitize_pdf_number(item.get('weight_grams', 0)) for item in items)
+    total_quantity = sum(int(item.get('quantity', 0)) for item in items)
+
+    # ==================== HEADER ====================
+    company_name_para = Paragraph(COMPANY_NAME, title_style)
+    address_block = f"""
+    <b>{COMPANY_ADDRESS}</b><br/>
+    Ph: {COMPANY_PHONE}<br/>
+    Email: {COMPANY_EMAIL}<br/>
+    <b>GSTIN: {COMPANY_GST}</b>
+    """
+    company_addr_para = Paragraph(address_block, company_details_style)
+
+    header_data = [[company_name_para, company_addr_para]]
+    header_table = Table(header_data, colWidths=[4.0*inch, 3.5*inch])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (0,0), 0),
+        ('RIGHTPADDING', (1,0), (1,0), 0),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 15),
+    ]))
+    story.append(header_table)
+
+    # ==================== CHALLAN STRIP ====================
+    strip_text = Paragraph("<b>BRING BACK CHALLAN / DELIVERY VOUCHER</b>",
+                          ParagraphStyle('Strip', fontSize=12, textColor=colors.white, alignment=TA_CENTER))
+    strip_table = Table([[strip_text]], colWidths=[7.5*inch])
+    strip_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(strip_table)
+
+    # ==================== CHALLAN INFO ====================
+    info_data = [
+        [
+            Paragraph("CHALLAN NO:", box_header_style),
+            Paragraph(f"<b>{challan_number}</b>", box_content_style),
+            Paragraph("DATE:", box_header_style),
+            Paragraph(f"<b>{formatted_date}</b>", box_content_style)
+        ]
+    ]
+
+    info_table = Table(info_data, colWidths=[1.2*inch, 3.3*inch, 1.2*inch, 1.8*inch])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
+    ]))
+    story.append(info_table)
+
+    # ==================== FROM/TO SECTION ====================
+    party_data = [
+        [
+            Paragraph("FROM (SUPPLIER):", box_header_style),
+            Paragraph("TO (NAVRANG JEWELLERS):", box_header_style),
+        ],
+        [
+            Paragraph(f"<b>{supplier_name.upper()}</b>", box_content_style),
+            Paragraph(f"<b>{COMPANY_NAME}</b>", box_content_style),
+        ],
+        [
+            Paragraph(supplier_address, ParagraphStyle('Small', parent=box_content_style, fontSize=9)),
+            Paragraph(f"{COMPANY_ADDRESS}", ParagraphStyle('Small', parent=box_content_style, fontSize=9)),
+        ],
+        [
+            Paragraph(f"Ph: {supplier_phone}" if supplier_phone else "",
+                     ParagraphStyle('Small', parent=box_content_style, fontSize=9)),
+            Paragraph(f"Ph: {COMPANY_PHONE}", ParagraphStyle('Small', parent=box_content_style, fontSize=9)),
+        ],
+        [
+            Paragraph(f"GSTIN: {supplier_gstin}" if supplier_gstin else "",
+                     ParagraphStyle('Small', parent=box_content_style, fontSize=9)),
+            Paragraph(f"GSTIN: {COMPANY_GST}", ParagraphStyle('Small', parent=box_content_style, fontSize=9)),
+        ],
+    ]
+
+    party_table = Table(party_data, colWidths=[3.75*inch, 3.75*inch])
+    party_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,0), LIGHT_THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+    ]))
+    story.append(party_table)
+
+    # ==================== DELIVERY PERSON DETAILS ====================
+    delivery_data = [
+        [
+            Paragraph("DELIVERY PERSON:", box_header_style),
+            Paragraph(f"<b>{delivery_person}</b>", box_content_style),
+            Paragraph("PHONE:", box_header_style),
+            Paragraph(delivery_phone or "—", box_content_style),
+        ],
+        [
+            Paragraph("VEHICLE NUMBER:", box_header_style),
+            Paragraph(vehicle_number or "—", box_content_style),
+            Paragraph("PURPOSE:", box_header_style),
+            Paragraph("Bring Back to Navrang", box_content_style),
+        ]
+    ]
+
+    delivery_table = Table(delivery_data, colWidths=[1.5*inch, 2.0*inch, 1.2*inch, 2.8*inch])
+    delivery_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (0,-1), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (2,0), (2,-1), LIGHT_THEME_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(delivery_table)
+
+    # ==================== ITEMS TABLE ====================
+    item_header = [
+        Paragraph("<b>S.No</b>", ParagraphStyle('H_Center', parent=box_header_style, alignment=TA_CENTER)),
+        Paragraph("<b>ITEM DESCRIPTION</b>", box_header_style),
+        Paragraph("<b>PURITY</b>", box_header_style),
+        Paragraph("<b>WEIGHT (g)</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
+        Paragraph("<b>QTY</b>", ParagraphStyle('H_Right', parent=box_header_style, alignment=TA_RIGHT)),
+    ]
+
+    item_rows = [item_header]
+    for idx, item in enumerate(items, 1):
+        item_rows.append([
+            Paragraph(str(idx), ParagraphStyle('C_Center', parent=box_content_style, alignment=TA_CENTER)),
+            Paragraph(sanitize_pdf_text(item.get('description', ''), 'description'), box_content_style),
+            Paragraph(sanitize_pdf_text(item.get('purity', ''), 'notes'), box_content_style),
+            Paragraph(f"{sanitize_pdf_number(item.get('weight_grams', 0)):.3f}",
+                     ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+            Paragraph(str(int(item.get('quantity', 1))),
+                     ParagraphStyle('C_Right', parent=box_content_style, alignment=TA_RIGHT)),
+        ])
+
+    # Add empty rows to fill space
+    for _ in range(max(0, 5 - len(items))):
+        item_rows.append([Paragraph("", box_content_style) for _ in range(5)])
+
+    # Total row
+    item_rows.append([
+        Paragraph("", box_content_style),
+        Paragraph("<b>TOTAL</b>", ParagraphStyle('T_Right', parent=box_content_style, alignment=TA_RIGHT)),
+        Paragraph("", box_content_style),
+        Paragraph(f"<b>{total_weight:.3f}</b>",
+                 ParagraphStyle('T_Right', parent=box_content_style, alignment=TA_RIGHT)),
+        Paragraph(f"<b>{total_quantity}</b>",
+                 ParagraphStyle('T_Right', parent=box_content_style, alignment=TA_RIGHT)),
+    ])
+
+    item_table = Table(item_rows, colWidths=[0.5*inch, 3.5*inch, 1.3*inch, 1.2*inch, 1.0*inch])
+    item_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('BACKGROUND', (0,0), (-1,0), LIGHT_THEME_COLOR),
+        ('BACKGROUND', (0,-1), (-1,-1), LIGHT_THEME_COLOR),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 4),
+    ]))
+    story.append(item_table)
+
+    # ==================== INSURANCE & PAYMENT INFO ====================
+    amount_in_words = number_to_words(insurance_value)
+
+    insurance_payment_data = [
+        [
+            Paragraph("<b>INSURANCE VALUE:</b>", box_content_style),
+            Paragraph(f"<b>Rs. {insurance_value:,.2f}</b>",
+                     ParagraphStyle('Amt', parent=box_content_style, fontSize=11, textColor=THEME_COLOR)),
+        ],
+        [
+            Paragraph("<b>Amount in Words:</b>", box_content_style),
+            Paragraph(amount_in_words, ParagraphStyle('Words', parent=box_content_style, fontSize=9)),
+        ],
+    ]
+
+    if is_paid and payment_amount > 0:
+        insurance_payment_data.append([
+            Paragraph(f"<b>PAYMENT MADE:</b>", box_content_style),
+            Paragraph(f"Rs. {payment_amount:,.2f} via {payment_mode}", box_content_style),
+        ])
+
+    if is_order:
+        insurance_payment_data.append([
+            Paragraph("<b>TYPE:</b>", box_content_style),
+            Paragraph("Order Fulfillment", box_content_style),
+        ])
+
+    if remarks:
+        insurance_payment_data.append([
+            Paragraph("<b>REMARKS:</b>", box_content_style),
+            Paragraph(remarks, ParagraphStyle('Remarks', parent=box_content_style, fontSize=9)),
+        ])
+
+    ins_pay_table = Table(insurance_payment_data, colWidths=[1.5*inch, 6.0*inch])
+    ins_pay_table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(ins_pay_table)
+
+    # ==================== IMPORTANT NOTES ====================
+    story.append(Spacer(1, 8))
+    terms_text = """
+    <b>IMPORTANT NOTES:</b><br/>
+    1. This challan serves as proof of jewelry being transported from supplier to Navrang Jewellers.<br/>
+    2. In case of government inspection or loss, this document validates legal possession and insurance coverage.<br/>
+    3. The delivery person must carry valid ID proof along with this challan during transit.<br/>
+    4. Upon delivery, scan the QR code below to confirm receipt and complete the transaction.<br/>
+    5. Subject to Junagadh Jurisdiction. All disputes to be settled in Junagadh courts only.
+    """
+    terms_para = Paragraph(terms_text, ParagraphStyle('Terms', parent=styles['Normal'],
+                                                      fontSize=7, textColor=THEME_COLOR, leading=9))
+    story.append(terms_para)
+
+    # ==================== FOOTER: SIGNATURE + QR + STAMP ====================
+    story.append(Spacer(1, 10))
+
+    # Generate QR code
+    qr_buffer = generate_qr_code_image(qr_url, size=100)
+    qr_image = Image(qr_buffer, width=2.5*cm, height=2.5*cm)
+
+    # Load authority stamp
+    import os
+    stamp_path = os.path.join(os.path.dirname(__file__), '../templates/invoices/assets/stamp-authority.png')
+    stamp_img = None
+    if os.path.exists(stamp_path):
+        try:
+            stamp_img = Image(stamp_path, width=3.5*cm, height=3.5*cm)
+        except Exception:
+            pass
+
+    # Left: Signature block
+    sig_text = f"""
+    <br/><br/>
+    For, <b>{COMPANY_NAME}</b>
+    <br/><br/><br/>
+    <b>Authorized Signatory</b>
+    """
+    sig_para = Paragraph(sig_text, ParagraphStyle('Sig', parent=box_content_style, alignment=TA_LEFT))
+
+    # Center: Authority Stamp
+    if stamp_img:
+        stamp_cell = [[stamp_img], [Paragraph("<b>NJ Authority Stamp</b>",
+                                              ParagraphStyle('StampLabel', parent=box_content_style,
+                                                           fontSize=7, alignment=TA_CENTER))]]
+    else:
+        stamp_cell = [[Paragraph("<b>[STAMP]</b>", ParagraphStyle('StampPlaceholder',
+                                                                   parent=box_content_style,
+                                                                   fontSize=16, alignment=TA_CENTER))]]
+
+    stamp_subtable = Table(stamp_cell, colWidths=[2.5*inch])
+    stamp_subtable.setStyle(TableStyle([
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+    ]))
+
+    # Right: QR code
+    qr_cell = [[qr_image],
+               [Paragraph(f"<b>SCAN TO CONFIRM</b><br/>DELIVERY",
+                         ParagraphStyle('QRLabel', parent=box_content_style, fontSize=7, alignment=TA_CENTER))]]
+    qr_subtable = Table(qr_cell, colWidths=[1.8*inch])
+    qr_subtable.setStyle(TableStyle([
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('TOPPADDING', (0,0), (-1,-1), 2),
+    ]))
+
+    footer_data = [[sig_para, stamp_subtable, qr_subtable]]
+    footer_table = Table(footer_data, colWidths=[2.5*inch, 2.5*inch, 2.5*inch])
+    footer_table.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('ALIGN', (0,0), (0,0), 'LEFT'),
+        ('ALIGN', (1,0), (1,0), 'CENTER'),
+        ('ALIGN', (2,0), (2,0), 'CENTER'),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+    ]))
+    story.append(footer_table)
+
+    # ==================== TIMESTAMP ====================
+    generated_time = datetime.now().strftime('%d/%m/%Y at %I:%M %p')
+    timestamp = Paragraph(
+        f"Generated: {generated_time} | Challan: {challan_number} | System: Navrang Jewellers Management System",
+        ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6, textColor=colors.gray, alignment=TA_CENTER)
+    )
+    story.append(Spacer(1, 8))
+    story.append(timestamp)
+
+    # Build PDF
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    logging.info(f"✅ Bring Back Challan PDF generated: {challan_number} ({len(pdf_bytes)} bytes)")
     return pdf_bytes

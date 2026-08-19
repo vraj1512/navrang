@@ -122,6 +122,12 @@ async def get_voucher_by_token(voucher_type: str, token: str):
             "delivery_token": token,
             "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
         })
+    elif voucher_type == 'bring-back-challan':
+        collection = database.db.bring_back_challans
+        voucher = await collection.find_one({
+            "delivery_token": token,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        })
     else:
         return None, None
 
@@ -204,6 +210,15 @@ async def delivery_confirmation_page(
         purpose_detail = html_escape(voucher.get('purpose_detail') or '')
         amount_info = f"Purpose: {purpose}" + (f" — {purpose_detail}" if purpose_detail else "")
         insurance_info = f"Net Weight: {total_nw:.3f} g  |  Items: {len(items)}"
+    elif voucher_type == 'bring-back-challan':
+        title = "Bring Back Challan — Jewelry Receipt Confirmation"
+        recipient_name = html_escape(voucher.get('delivery_person_name', 'Delivery Person'))
+        voucher_id = html_escape(voucher.get('challan_number', voucher.get('id', '')[-6:]))
+        items = voucher.get('items') or []
+        total_weight = sum(float(i.get('weight_grams', 0) or 0) for i in items)
+        supplier_name = html_escape(voucher.get('supplier_name', 'Supplier'))
+        amount_info = f"From: {supplier_name}  |  Total Weight: {total_weight:.3f} g"
+        insurance_info = f"Insurance Value: Rs. {voucher.get('insurance_value', 0):,.2f}"
     else:  # supplier_return
         title = "Supplier Return Delivery"
         recipient_name = html_escape(voucher.get('supplier_name', 'Supplier'))
