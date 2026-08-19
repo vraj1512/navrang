@@ -411,7 +411,26 @@ async def _build_public_payload(share: dict) -> dict:
     tag_numbers = share.get("tag_numbers") or []
     rows = await database.db.stock_items.find(
         {**_live_photo_query(), "tag_number": {"$in": tag_numbers}},
-        {"_id": 0},
+        {
+            "_id": 0,
+            "tag_number": 1,
+            "item_name": 1,
+            "category": 1,
+            "purity": 1,
+            "net_weight_grams": 1,
+            "gross_weight_grams": 1,
+            "size": 1,
+            "image_urls": 1,
+            "image_rotations": 1,
+            "making_charge_type": 1,
+            "making_charge_rate": 1,
+            "making_charges": 1,
+            "diamond_charges": 1,
+            "rhodium_charges": 1,
+            "hallmark_charges": 1,
+            "other_charges": 1,
+            "addons": 1,
+        },
     ).to_list(MAX_SHARE_ITEMS)
     by_tag = {row["tag_number"]: row for row in rows}
 
