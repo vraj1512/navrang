@@ -679,7 +679,7 @@ async def purge_rejected_approvals(
 
 ALLOWED_TRASH_COLLECTIONS = [
     "invoices", "users", "customers", "suppliers", "orders",
-    "cash_flow_entries", "order_templates", "supplier_returns"
+    "cash_flow_entries", "order_templates", "supplier_returns", "bring_back_challans"
 ]
 
 # Collection metadata: (type label, primary label field, secondary label field)
@@ -692,6 +692,7 @@ _TRASH_COLLECTION_META = {
     "cash_flow_entries": ("Cash Flow",      "description",    "amount",         "type"),
     "order_templates":  ("Order Template",  "name",           None,             None),
     "supplier_returns": ("Supplier Return", "supplier_name",  "id",             None),
+    "bring_back_challans": ("Bring Back Challan", "challan_number", "supplier_name", None),
 }
 
 
@@ -710,7 +711,7 @@ async def get_trash(
         firm_filter = {"firm_id": firm_id}
 
     # Collections that are firm-scoped and require firm filter in trash
-    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans"}
 
     items = []
     by_type = {}

@@ -378,3 +378,101 @@ async def download_bring_back_challan_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f"inline; filename={filename}"},
     )
+
+
+# ── Admin: Mark Delivered ─────────────────────────────────────────────────────
+
+@router.post("/{challan_id}/admin-mark-delivered")
+async def admin_mark_delivered(
+    challan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Admin shortcut to mark challan delivered without QR confirmation.
+    Use when QR flow is not practical (damaged code, carrier unavailable, etc.)."""
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    
+    result = await database.db.bring_back_challans.find_one_and_update(
+        {
+            "id": challan_id,
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                _firm_match_clause(firm_id),
+            ],
+        },
+        {"$set": {
+            "delivery_status": "delivered",
+            "delivered_at": get_ist_now_isoformat(),
+            "delivery_confirmed_by": current_user.get("username", ""),
+            "admin_override": True,
+            "updated_at": get_ist_now_isoformat(),
+        }},
+        return_document=True,
+    )
+    
+    if not result:
+        raise HTTPException(404, "Bring back challan not found")
+    
+    await create_audit_log(
+        action="admin_mark_delivered",
+        resource_type="bring_back_challan",
+        resource_id=challan_id,
+        user=current_user,
+        details={
+            "challan_number": result.get("challan_number"),
+            "supplier_name": result.get("supplier_name"),
+            "method": "admin_override"
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    
+    return sanitize_doc(result)
+
+
+# ── Admin: Permanent Delete ───────────────────────────────────────────────────
+
+@router.delete("/{challan_id}/permanent")
+async def permanent_delete_bring_back_challan(
+    challan_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """Permanently delete a bring back challan from the database.
+    IRREVERSIBLE. Should only be used for test data or erroneous entries.
+    The challan must already be soft-deleted."""
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    
+    # Must be soft-deleted first (safety check)
+    doc = await database.db.bring_back_challans.find_one({
+        "id": challan_id,
+        "deleted_at": {"$ne": None},
+        "$and": [_firm_match_clause(firm_id)],
+    })
+    
+    if not doc:
+        raise HTTPException(
+            404,
+            "Challan not found or not soft-deleted. Soft-delete first before permanent deletion."
+        )
+    
+    challan_number = doc.get("challan_number", challan_id)
+    supplier_name = doc.get("supplier_name", "")
+    
+    await database.db.bring_back_challans.delete_one({"id": challan_id})
+    
+    await create_audit_log(
+        action="permanent_delete",
+        resource_type="bring_back_challan",
+        resource_id=challan_id,
+        user=current_user,
+        details={
+            "challan_number": challan_number,
+            "supplier_name": supplier_name,
+            "warning": "IRREVERSIBLE_DELETION"
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    
+    return {"message": "Bring back challan permanently deleted"}
