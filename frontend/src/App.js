@@ -29,6 +29,9 @@ const Trash = lazy(() => import("./pages/Trash"));
 const ChallanList = lazy(() => import("./pages/ChallanList"));
 const ChallanForm = lazy(() => import("./pages/ChallanForm"));
 const ChallanDetail = lazy(() => import("./pages/ChallanDetail"));
+const BringBackChallanList = lazy(() => import("./pages/BringBackChallanList"));
+const BringBackChallanForm = lazy(() => import("./pages/BringBackChallanForm"));
+const BringBackChallanDetail = lazy(() => import("./pages/BringBackChallanDetail"));
 const InvoiceList = lazy(() => import("./pages/InvoiceListV2"));
 const Updates = lazy(() => import("./pages/Updates"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -851,6 +854,32 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']}>
                             <ChallanDetail />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* 📦 Bring Back Challan (Supplier to Navrang) */}
+                      <Route
+                        path="/bring-back-challan"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <BringBackChallanList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/bring-back-challan/new"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <BringBackChallanForm />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/bring-back-challan/:challanId"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                            <BringBackChallanDetail />
                           </ProtectedRoute>
                         }
                       />

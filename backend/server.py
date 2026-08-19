@@ -84,6 +84,7 @@ from app.routers import (
     einvoice_router,
     # 📦 DIGITAL DELIVERY CHALLAN
     challan_router,
+    bring_back_challan_router,
     # ⚙️ APP SETTINGS
     settings_router,
     # 🖼️ R2 IMAGE GALLERY
@@ -389,6 +390,9 @@ app.include_router(einvoice_router, prefix="/api")
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")
+
+# 📦 BRING BACK CHALLAN (Jewelry from Supplier to Navrang)
+app.include_router(bring_back_challan_router, prefix="/api")
 
 # ⚙️ APP SETTINGS
 app.include_router(settings_router, prefix="/api")
