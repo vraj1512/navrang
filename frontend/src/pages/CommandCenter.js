@@ -101,6 +101,8 @@ export default function CommandCenter() {
   const [estimates, setEstimates]     = useState([]);     // /invoices?status=Estimate
   const [orders, setOrders]           = useState([]);     // /orders?status=in_progress,booked,ready
   const [orderMeta, setOrderMeta]     = useState(null);   // /analytics/order-metrics
+  const [challans, setChallans]       = useState([]);     // /bring-back-challans?status=pending
+  const [challanStats, setChallanStats] = useState(null); // /bring-back-challans/stats/summary
 
   const firm = currentFirmId || 'NJ';
   const firstName = (user?.full_name || user?.username || 'Admin').split(' ')[0];
