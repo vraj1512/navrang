@@ -12,6 +12,7 @@ const TYPE_COLORS = {
   Order: 'bg-amber-100 text-amber-700',
   Invoice: 'bg-purple-100 text-purple-700',
   User: 'bg-red-100 text-red-700',
+  'Bring Back Challan': 'bg-indigo-100 text-indigo-700',
   default: 'bg-gray-100 text-gray-600',
 };
 
