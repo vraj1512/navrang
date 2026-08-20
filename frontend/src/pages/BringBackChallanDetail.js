@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { get, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { get, post, del, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
-import { ArrowLeft, Download, Package, Truck } from 'lucide-react';
+import { ArrowLeft, Download, Package, Truck, CheckCircle, Trash2 } from 'lucide-react';
 
 const fmtDate = (value) => {
   if (!value) return '—';
@@ -24,8 +25,10 @@ const fmtMoney = (value) => new Intl.NumberFormat('en-IN', {
 export default function BringBackChallanDetail() {
   const { challanId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [challan, setChallan] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -55,6 +58,34 @@ export default function BringBackChallanDetail() {
     );
   };
 
+  const handleMarkDelivered = async () => {
+    if (!window.confirm('Mark this challan as delivered? This action confirms receipt without QR code scan.')) return;
+    setActionLoading(true);
+    try {
+      await post(`/bring-back-challans/${challanId}/admin-mark-delivered`);
+      toast.success('Challan marked as delivered');
+      await load();
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Failed to mark delivered');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSoftDelete = async () => {
+    if (!window.confirm('Soft-delete this challan? It will be moved to Trash and can be restored later.')) return;
+    setActionLoading(true);
+    try {
+      await del(`/bring-back-challans/${challanId}`);
+      toast.success('Challan moved to trash');
+      navigate('/bring-back-challan');
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Failed to delete challan');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return <AppLayout><div className="p-8 text-center text-gray-500">Loading...</div><BottomNavigation /></AppLayout>;
   }
@@ -62,6 +93,7 @@ export default function BringBackChallanDetail() {
 
   const totalWeight = (challan.items || []).reduce((sum, item) => sum + (Number(item.weight_grams) || 0), 0);
   const delivered = challan.delivery_status === 'delivered';
+  const isAdmin = user?.role === 'admin';
 
   return (
     <AppLayout>
@@ -85,6 +117,24 @@ export default function BringBackChallanDetail() {
           <button onClick={downloadPdf} className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">
             <Download className="h-4 w-4" /> Download stamped PDF
           </button>
+          {isAdmin && !delivered && (
+            <button 
+              onClick={handleMarkDelivered} 
+              disabled={actionLoading}
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg"
+            >
+              <CheckCircle className="h-4 w-4" /> Mark Delivered
+            </button>
+          )}
+          {isAdmin && (
+            <button 
+              onClick={handleSoftDelete} 
+              disabled={actionLoading}
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg"
+            >
+              <Trash2 className="h-4 w-4" /> Delete
+            </button>
+          )}
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">

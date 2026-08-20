@@ -155,7 +155,7 @@ export default function CommandCenter() {
     setLoading(true);
     const params = { firm_id: firm };
 
-    const [statsR, metR, goldR, actR, estR, ordR, ordMetR] = await Promise.allSettled([
+    const [statsR, metR, goldR, actR, estR, ordR, ordMetR, challanR, challanStatsR] = await Promise.allSettled([
       apiClient.get('/billing/today-stats', { params }),
       apiClient.get('/analytics/dashboard-metrics', { params }),
       apiClient.get('/gold-rates/today'),
@@ -163,6 +163,8 @@ export default function CommandCenter() {
       apiClient.get('/invoices', { params: { status: 'Estimate', page_size: 4, page: 1, ...params } }),
       apiClient.get('/orders', { params: { status: 'in_progress,booked,ready', page_size: 5, page: 1, ...params } }),
       apiClient.get('/analytics/order-metrics', { params }),
+      apiClient.get('/bring-back-challans', { params: { status: 'pending', page_size: 5, page: 1, ...params } }),
+      apiClient.get('/bring-back-challans/stats/summary', { params }),
     ]);
 
     if (statsR.status === 'fulfilled')  setTodayStats(statsR.value.data);
@@ -178,6 +180,11 @@ export default function CommandCenter() {
       setOrders(d?.orders || d?.items || d?.data || []);
     }
     if (ordMetR.status === 'fulfilled') setOrderMeta(ordMetR.value.data);
+    if (challanR.status === 'fulfilled') {
+      const d = challanR.value.data;
+      setChallans(d?.items || d?.data || []);
+    }
+    if (challanStatsR.status === 'fulfilled') setChallanStats(challanStatsR.value.data);
     setLoading(false);
   }, [firm]);
 
@@ -201,6 +208,7 @@ export default function CommandCenter() {
   const workshopCount   = orderMeta?.in_progress != null
                             ? (orderMeta.in_progress + (orderMeta.pending || 0))
                             : (orders.length);
+  const challanPending  = challanStats?.pending || 0;
   const goldPrice22     = goldRate?.rate_22k || 0;
   const goldPrice24     = goldRate?.rate_24k || 0;
   const goldChange      = goldRate?.change_from_yesterday || 0;
@@ -571,6 +579,42 @@ export default function CommandCenter() {
                 </button>
               </div>
             </div>
+
+            {/* ── Bring Back Challans (new section) ── */}
+            {user?.role === 'admin' && (
+              <div style={card}>
+                <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: t.inkMute, marginBottom: 6 }}>Bring Back Challans</div>
+                <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
+                  {loading ? <Skeleton h={18} w="60%" /> : `${challanPending} pending deliver${challanPending !== 1 ? 'ies' : 'y'}`}
+                </div>
+                {loading ? (
+                  Array.from({ length: 3 }).map((_, i) => <div key={i} style={{ padding: '8px 0', borderBottom: `1px dashed ${t.rule}` }}><Skeleton h={12} w="85%" /></div>)
+                ) : challans.length === 0 ? (
+                  <div style={{ fontSize: 12, color: t.accent, padding: '12px 0', fontWeight: 600 }}>✓ All challans delivered</div>
+                ) : (
+                  challans.slice(0, 4).map((ch, i, a) => (
+                    <div
+                      key={ch.id}
+                      onClick={() => navigate(`/bring-back-challan/${ch.id}`)}
+                      style={{ padding: '7px 0', borderBottom: i < a.length - 1 ? `1px dotted ${t.rule}` : 'none', cursor: 'pointer' }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+                        <span style={{ fontSize: 12.5, fontWeight: 600, color: t.ink }}>{ch.supplier_name}</span>
+                        <span style={{ fontSize: 10, color: t.inkMute, fontFamily: 'ui-monospace, monospace' }}>{ch.challan_number}</span>
+                      </div>
+                      <div style={{ fontSize: 9.5, color: t.inkMute }}>
+                        {(ch.items || []).length} item{(ch.items || []).length !== 1 ? 's' : ''} · 
+                        {(ch.items || []).reduce((s, it) => s + (parseFloat(it.weight_grams) || 0), 0).toFixed(1)}g ·
+                        {ch.delivery_person_name}
+                      </div>
+                    </div>
+                  ))
+                )}
+                <button onClick={() => navigate('/bring-back-challan')} style={{ marginTop: 10, fontSize: 11, color: t.accent, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 600 }}>
+                  View All Challans →
+                </button>
+              </div>
+            )}
 
             {/* ── Bottom row ── */}
             <div className="cc-bot">
