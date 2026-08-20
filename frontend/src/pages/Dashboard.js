@@ -26,6 +26,30 @@ import {
  * Drop-in replacement — every section preserved, fully restyled.
  * Previous version saved as Dashboard_OLD.js.
  */
+
+const TONE_CLASSES = {
+  emerald: {
+    bg: 'bg-emerald-50 dark:bg-emerald-500/10',
+    border: 'border-emerald-200 dark:border-emerald-500/30',
+    text: 'text-emerald-600 dark:text-emerald-400',
+  },
+  blue: {
+    bg: 'bg-blue-50 dark:bg-blue-500/10',
+    border: 'border-blue-200 dark:border-blue-500/30',
+    text: 'text-blue-600 dark:text-blue-400',
+  },
+  amber: {
+    bg: 'bg-amber-50 dark:bg-amber-500/10',
+    border: 'border-amber-200 dark:border-amber-500/30',
+    text: 'text-amber-600 dark:text-amber-400',
+  },
+  purple: {
+    bg: 'bg-purple-50 dark:bg-purple-500/10',
+    border: 'border-purple-200 dark:border-purple-500/30',
+    text: 'text-purple-600 dark:text-purple-400',
+  },
+};
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user, logout, isAdmin, isKarigar, authReady } = useAuth();
@@ -448,18 +472,21 @@ const Dashboard = () => {
                 { l: 'Amount',   v: `₹${(todaySummary.todayAmount / 100000).toFixed(2)}L`, tone: 'blue' },
                 { l: 'Cash Due', v: `₹${(todaySummary.cashPending / 1000).toFixed(0)}K`,  tone: 'amber' },
                 { l: 'Fine Due', v: `${(todaySummary.finePending || 0).toFixed(2)}g`,     tone: 'purple' },
-              ].map((k) => (
+              ].map((k) => {
+                const tone = TONE_CLASSES[k.tone] || TONE_CLASSES.emerald;
+                return (
                 <div
                   key={k.l}
-                  className={`px-3 sm:px-3.5 py-2 min-w-[76px] sm:min-w-[88px] rounded-xl bg-${k.tone}-50 dark:bg-${k.tone}-500/10 border border-${k.tone}-200 dark:border-${k.tone}-500/30`}
+                  className={`px-3 sm:px-3.5 py-2 min-w-[76px] sm:min-w-[88px] rounded-xl ${tone.bg} border ${tone.border}`}
                 >
-                  <div className={`text-[8px] sm:text-[9px] font-bold tracking-[0.14em] uppercase text-${k.tone}-600 dark:text-${k.tone}-400`}>{k.l}</div>
+                  <div className={`text-[8px] sm:text-[9px] font-bold tracking-[0.14em] uppercase ${tone.text}`}>{k.l}</div>
                   <div
                     className="text-[20px] sm:text-[22px] font-semibold leading-tight tabular-nums text-gray-900 dark:text-white mt-0.5"
                     style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
                   >{k.v}</div>
                 </div>
-              ))}
+              );
+              })}
             </div>
           )}
         </div>

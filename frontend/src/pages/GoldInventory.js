@@ -98,6 +98,7 @@ export default function GoldInventory() {
   const [balances, setBalances] = useState([]);
   const [totals, setTotals] = useState({});
   const [transactions, setTransactions] = useState([]);
+  const [transactionTotal, setTransactionTotal] = useState(0);
   const [trackedPurityCount, setTrackedPurityCount] = useState(0);
   const [balanceLoading, setBalanceLoading] = useState(true);
   const [transactionsLoading, setTransactionsLoading] = useState(true);
@@ -183,6 +184,7 @@ export default function GoldInventory() {
         const payload = response.data || response;
         if (payload?.success) {
           setTransactions(payload.transactions || []);
+          setTransactionTotal(payload.total || (payload.transactions || []).length);
         } else {
           setTransactionsError('Could not load transactions');
         }
@@ -369,7 +371,16 @@ export default function GoldInventory() {
           />
         </div>
 
-        <div className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-gray-400">Recent Transactions</div>
+        <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Recent Transactions</span>
+          {!transactionsLoading && !transactionsError && transactions.length > 0 && (
+            <span className="text-[11px] font-medium text-gray-400">
+              {transactionTotal > transactions.length
+                ? `Showing latest ${transactions.length} of ${transactionTotal}`
+                : `${transactions.length} total`}
+            </span>
+          )}
+        </div>
         {transactionsError ? (
           <SectionError message={transactionsError} onRetry={() => fetchData()} />
         ) : transactionsLoading ? (

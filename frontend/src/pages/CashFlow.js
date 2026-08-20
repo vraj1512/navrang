@@ -36,6 +36,7 @@ const CashFlow = () => {
   const [entryTotal, setEntryTotal] = useState(0);
 
   // Form states
+  const [creatingEntry, setCreatingEntry] = useState(false); // Double-submit guard for cash entries
   const [userForm, setUserForm] = useState({ name: '', description: '' });
   const [entryForm, setEntryForm] = useState({
     user_id: '',
@@ -162,6 +163,10 @@ const CashFlow = () => {
 
   // Entry CRUD
   const handleCreateEntry = async () => {
+    // Guard against double-tap: a duplicated cash entry creates a phantom
+    // surplus/shortage that only surfaces at day-end reconciliation.
+    if (creatingEntry) return;
+
     if (!entryForm.user_id) {
       toast.error('Please select a user');
       return;
@@ -171,6 +176,7 @@ const CashFlow = () => {
       return;
     }
 
+    setCreatingEntry(true);
     try {
       const res = await post('/cash-flow/entries', {
         ...entryForm,
@@ -191,6 +197,8 @@ const CashFlow = () => {
       fetchUsers();
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Failed to create entry');
+    } finally {
+      setCreatingEntry(false);
     }
   };
 
@@ -920,9 +928,10 @@ const CashFlow = () => {
               </button>
               <button
                 onClick={handleCreateEntry}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium"
+                disabled={creatingEntry}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {isAdmin() ? 'Create Entry' : 'Submit for Approval'}
+                {creatingEntry ? 'Saving…' : (isAdmin() ? 'Create Entry' : 'Submit for Approval')}
               </button>
             </div>
           </Card>

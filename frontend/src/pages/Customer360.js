@@ -40,7 +40,9 @@ export default function Customer360() {
     }
   };
 
-  useEffect(() => { if (customerId) fetchData(); }, [customerId]); // eslint-disable-line
+  // currentFirmId must be a dependency: switching NJ↔IE1 while viewing a customer
+  // has to refetch, otherwise the page keeps showing the previous firm's invoices/advances.
+  useEffect(() => { if (customerId) fetchData(); }, [customerId, currentFirmId]); // eslint-disable-line
 
   if (loading) return (
     <AppLayout>
