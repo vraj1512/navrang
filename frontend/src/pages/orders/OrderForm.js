@@ -442,6 +442,12 @@ const OrderForm = () => {
       toast.error('Please fill in item type and weight');
       return;
     }
+    // Zero-weight check: "0" string is truthy and passes the above check, but creates ₹0 line items.
+    // Karigars receive orders with no weight target → requires manual correction at delivery.
+    if (parseFloat(currentItem.estimated_weight_grams) <= 0) {
+      toast.error('Weight must be greater than zero');
+      return;
+    }
 
     if (!currentItem.locked_gold_rate || parseFloat(currentItem.locked_gold_rate) <= 0) {
       toast.error('Please enter a valid gold rate');

@@ -37,6 +37,7 @@ const CashFlow = () => {
 
   // Form states
   const [creatingEntry, setCreatingEntry] = useState(false); // Double-submit guard for cash entries
+  const [actioningId, setActioningId] = useState(null); // Row-level guard for approve/reject/delete
   const [userForm, setUserForm] = useState({ name: '', description: '' });
   const [entryForm, setEntryForm] = useState({
     user_id: '',
@@ -203,6 +204,8 @@ const CashFlow = () => {
   };
 
   const handleApproveEntry = async (entryId) => {
+    if (actioningId) return; // Guard: double-click would send duplicate approvals
+    setActioningId(entryId);
     try {
       await post(`/cash-flow/entries/${entryId}/approve`, {});
       toast.success('Entry approved');
@@ -211,11 +214,15 @@ const CashFlow = () => {
       fetchUsers();
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Failed to approve entry');
+    } finally {
+      setActioningId(null);
     }
   };
 
   const handleRejectEntry = async (entryId) => {
+    if (actioningId) return;
     const reason = prompt('Enter rejection reason (optional):');
+    setActioningId(entryId);
     try {
       await post(`/cash-flow/entries/${entryId}/reject?reason=${encodeURIComponent(reason || '')}`, {});
       toast.success('Entry rejected');
@@ -223,12 +230,16 @@ const CashFlow = () => {
       fetchSummary();
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Failed to reject entry');
+    } finally {
+      setActioningId(null);
     }
   };
 
   const handleDeleteEntry = async (entryId) => {
+    if (actioningId) return;
     if (!window.confirm('Are you sure you want to delete this entry?')) return;
 
+    setActioningId(entryId);
     try {
       await del(`/cash-flow/entries/${entryId}`);
       toast.success('Entry deleted');
@@ -237,6 +248,8 @@ const CashFlow = () => {
       fetchUsers();
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Failed to delete entry');
+    } finally {
+      setActioningId(null);
     }
   };
 
@@ -618,14 +631,16 @@ const CashFlow = () => {
                           <>
                             <button
                               onClick={() => handleApproveEntry(entry.id)}
-                              className="p-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600"
+                              disabled={actioningId === entry.id}
+                              className="p-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600 disabled:opacity-40 disabled:cursor-not-allowed"
                               title="Approve"
                             >
                               <CheckCircle className="w-5 h-5" />
                             </button>
                             <button
                               onClick={() => handleRejectEntry(entry.id)}
-                              className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/20 text-red-600"
+                              disabled={actioningId === entry.id}
+                              className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/20 text-red-600 disabled:opacity-40 disabled:cursor-not-allowed"
                               title="Reject"
                             >
                               <XCircle className="w-5 h-5" />
@@ -635,7 +650,8 @@ const CashFlow = () => {
                         {(entry.status === 'pending' || isAdmin()) && (
                           <button
                             onClick={() => handleDeleteEntry(entry.id)}
-                            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-red-600"
+                            disabled={actioningId === entry.id}
+                            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed"
                             title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
