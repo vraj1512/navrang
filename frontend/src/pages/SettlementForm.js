@@ -114,13 +114,14 @@ const SettlementForm = () => {
 
     if (!amount || !settlementType) return { newFine, newCash };
 
-    const amountNum = parseFloat(amount);
+    // parseFloat('') is NaN — without the fallback the whole preview renders "NaN.000g" / "₹NaN.00"
+    const amountNum = parseFloat(amount) || 0;
 
     if (settlementType === "fine_metal") {
       newFine = current.fine - amountNum;
     } else if (settlementType === "rate_cut") {
       newFine = current.fine - amountNum;
-      const rate = parseFloat(ratePerGram);
+      const rate = parseFloat(ratePerGram) || 0;
       const cashEquivalent = amountNum * rate;
       newCash = current.cash + cashEquivalent;
     } else if (settlementType === "money") {
@@ -616,7 +617,7 @@ const SettlementForm = () => {
                         Subtracting {amount}g fine metal from balance
                       </p>
                     )}
-                    {settlementType === "rate_cut" && (
+                    {settlementType === "rate_cut" && amount && ratePerGram && (
                       <p className="text-sm text-green-700 dark:text-green-300 mt-4 flex items-center">
                         <CheckCircle className="w-4 h-4 mr-2" />
                         Converting {amount}g at ₹{ratePerGram}/g = ₹{(parseFloat(amount) * parseFloat(ratePerGram)).toFixed(2)} added to cash payable

@@ -509,11 +509,13 @@ export default function InvoiceListV2() {
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         <Download size={14} /> Excel export
                     </button>
-                    <button onClick={() => setShowCaPack(true)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
-                        style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
-                        <Download size={14} /> CA Pack <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>ZIP</span>
-                    </button>
+                    {currentFirmId !== 'IE1' && (
+                        <button onClick={() => setShowCaPack(true)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
+                            style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
+                            <Download size={14} /> CA Pack <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>ZIP</span>
+                        </button>
+                    )}
                     <div className="flex-1" />
                     <button onClick={async () => {
                         if (!window.confirm('Recalculate balance_due for ALL invoices?')) return;

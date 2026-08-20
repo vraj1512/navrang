@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../utils/api";
 import { Button } from "../components/ui/button";
@@ -13,6 +13,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 const SupplierMaster = () => {
   const navigate = useNavigate();
   const [suppliers, setSuppliers] = useState([]);
+  const reqIdRef = useRef(0); // Race-condition guard: pagination clicks fire multiple requests
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState({
@@ -140,6 +141,7 @@ const SupplierMaster = () => {
   };
 
   const fetchSuppliers = async () => {
+    const myReqId = ++reqIdRef.current;
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -149,6 +151,9 @@ const SupplierMaster = () => {
       });
 
       const response = await apiClient.get(`/suppliers?${params.toString()}`);
+      
+      // Discard stale responses: if user clicked page 3 before page 2 resolved, ignore page 2
+      if (myReqId !== reqIdRef.current) return;
 
       // Handle paginated response
       if (response.data.items) {

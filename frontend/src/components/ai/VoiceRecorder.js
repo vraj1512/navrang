@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import apiClient from '../../utils/api';
 import { Mic, StopCircle, Loader2, Volume2 } from 'lucide-react';
@@ -27,6 +27,20 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
+
+  // Unmount cleanup: the recording timer is only cleared in MediaRecorder.onstop, so
+  // navigating away mid-recording left the interval running (leak + setState-after-unmount).
+  // Also release the microphone so the browser's recording indicator turns off.
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch { /* already stopped */ }
+      }
+      recorder?.stream?.getTracks?.().forEach(track => track.stop());
+    };
+  }, []);
 
   // Start recording
   const startRecording = async () => {

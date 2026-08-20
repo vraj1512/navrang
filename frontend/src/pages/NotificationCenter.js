@@ -185,7 +185,7 @@ const NotificationCenter = () => {
     }
     if (type === 'jewellery_entry' && data.items?.length) {
       const totalFine = data.items.reduce((t, i) => t + (i.fine_payable || 0), 0);
-      return `${totalFine.toFixed(2)}g fine`;
+      return `${(totalFine || 0).toFixed(2)}g fine`;
     }
     return `${data.fine_payable || 0}g fine`;
   };
