@@ -122,6 +122,18 @@ export default function AdvanceMoney() {
     setShowAddModal(false);
   };
 
+  // Reset modal state on close: without this, backdrop/X-click leaves useTarget/useAmount/useSelectedInvoice
+  // populated from the previous session. Opening the modal again pre-fills the WRONG customer's advance.
+  const closeUseModal = () => {
+    setShowUseModal(false);
+    setUseTarget(null);
+    setUseAmount('');
+    setUseSelectedInvoice(null);
+    setUseInvoiceQ('');
+    setUseInvoiceResults([]);
+    useAdvanceKeyRef.current = null;
+  };
+
   const handleUse = (adv) => {
     setUseTarget(adv);
     setUseAmount(String(remainingForAdvance(adv) || ''));
@@ -154,8 +166,7 @@ export default function AdvanceMoney() {
         idempotency_key: useAdvanceKeyRef.current,
       });
       toast.success('Advance used successfully!');
-      setShowUseModal(false);
-      useAdvanceKeyRef.current = null;
+      closeUseModal();
       fetchAdvances();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Failed to use advance');
@@ -329,11 +340,11 @@ export default function AdvanceMoney() {
 
       {/* Use Advance Modal */}
       {showUseModal && useTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={() => setShowUseModal(false)}>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeUseModal}>
           <div className="bg-white rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-gray-900 text-lg">Use Advance</h2>
-              <button onClick={() => setShowUseModal(false)} className="p-1 rounded-lg hover:bg-gray-100">
+              <button onClick={closeUseModal} className="p-1 rounded-lg hover:bg-gray-100">
                 <X size={18} className="text-gray-400" />
               </button>
             </div>

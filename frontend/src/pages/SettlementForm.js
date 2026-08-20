@@ -253,6 +253,20 @@ const SettlementForm = () => {
           toast.error("Please enter a valid rate per gram");
           return false;
         }
+        // Catch overshoot client-side. The backend rejects it too, but without this the preview
+        // shows a nonsensical negative balance and staff retry thinking it was a network glitch.
+        {
+          const currentBalance = getCurrentBalance();
+          const entered = parseFloat(amount);
+          if (settlementType === "money" && entered > currentBalance.cash) {
+            toast.error(`Amount exceeds cash payable (₹${currentBalance.cash.toFixed(2)})`);
+            return false;
+          }
+          if ((settlementType === "fine_metal" || settlementType === "rate_cut") && entered > currentBalance.fine) {
+            toast.error(`Amount exceeds fine payable (${currentBalance.fine.toFixed(3)}g)`);
+            return false;
+          }
+        }
         return true;
 
       case 3:
