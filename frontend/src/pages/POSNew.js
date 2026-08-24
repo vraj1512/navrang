@@ -37,7 +37,7 @@ import {
  */
 
 // ─── Constants (verbatim from POS.js) ─────────────────────────────────────────
-const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
+const PURITY_OPTIONS = ['24K', '22K', '21K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
 const DECORATIVE_ADDONS = ['Diamond', 'Kundan', 'Swaroski', 'Poto', 'Moti'];
 function computeHSN(purity, addons = []) {
   if (purity === '24K Bar') return '71081200';
@@ -710,7 +710,7 @@ export default function POSNew() {
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
     if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) setEditing(p => ({ ...p, metal_rate: String(rate) }));
   }, [editing.purity, goldRates]); // eslint-disable-line

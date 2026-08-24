@@ -93,6 +93,7 @@ def test_non_import_staff_entry_still_requires_a_jewellery_photo(monkeypatch):
     ("source", "expected"),
     [
         ({"purity": "91.6", "touch": "", "supplier_purity": None}, (92, "22K", "916")),
+        ({"purity": "87.5", "touch": "", "supplier_purity": "92"}, (87.5, "21K", "875")),
         ({"purity": "", "touch": "833", "supplier_purity": None}, (84, "20K", "833")),
         ({"purity": "83.30", "touch": "", "supplier_purity": "92"}, (84, "20K", "833")),
         ({"purity": "75.50", "touch": "", "supplier_purity": "92"}, (75, "18K", "750")),
@@ -105,12 +106,12 @@ def test_import_prefill_normalizes_legacy_purity_for_pos(source, expected):
     assert (prefill["supplier_purity"], prefill["purity"], prefill["touch"]) == expected
 
 
-def test_import_prefill_requires_review_for_unsupported_pos_purity():
+def test_import_prefill_accepts_legacy_21k_for_pos():
     prefill = stock_import._prefill({"purity": "87.5", "touch": "", "supplier_purity": "92"})
-    assert prefill["supplier_purity"] is None
-    assert prefill["purity"] == ""
-    assert prefill["touch"] == ""
-    assert "not available in POS" in prefill["purity_import_issue"]
+    assert prefill["supplier_purity"] == 87.5
+    assert prefill["purity"] == "21K"
+    assert prefill["touch"] == "875"
+    assert "purity_import_issue" not in prefill
 
 
 def test_import_prefill_replaces_legacy_net_huid_weight_with_gross_weight():
@@ -177,18 +178,44 @@ def test_import_queue_search_includes_legacy_and_per_piece_huids(monkeypatch):
     assert {"huids.huid": {"$regex": "FXKUCC", "$options": "i"}} in staging.query["$or"]
 
 
-def test_munim_import_rejects_purity_not_supported_by_pos(monkeypatch):
+def test_munim_import_accepts_legacy_21k_purity(monkeypatch):
     staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
 
-    with pytest.raises(stock.HTTPException) as exc_info:
-        asyncio.run(stock._prepare_stock_create_data(
-            create_payload(purity="21K", touch="875", supplier_purity=None),
-            current_user={"id": "admin-1", "username": "vraj", "role": "admin", "allowed_modules": ["stock_import"]},
-        ))
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        create_payload(purity="21K", touch="875", supplier_purity=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin", "allowed_modules": ["stock_import"]},
+    ))
 
-    assert exc_info.value.status_code == 422
-    assert "Choose a POS purity" in exc_info.value.detail
+    assert prepared["supplier_purity"] == 87.5
+    assert prepared["purity"] == "21K"
+    assert prepared["touch"] == "875"
+
+
+def test_legacy_21k_stock_accepts_20k_huid_manager_purity():
+    item = create_payload(
+        purity="21K",
+        touch="875",
+        supplier_purity=87.5,
+        piece_count=1,
+        huids=[{
+            "huid": "ABC123",
+            "weight_grams": 4.25,
+            "issue_date": "2026-06-01",
+            "centre": "VAB",
+            "category": "RING",
+        }],
+    )
+    entries = [{
+        "huid": "ABC123",
+        "purity": "833",
+        "weight_grams": 4.25,
+        "issue_date": "2026-06-01",
+        "centre": "VAB",
+        "category": "RING",
+    }]
+
+    assert stock._validate_huid_manager_claims(item, entries) == ["ABC123"]
 
 
 def test_munim_import_saves_reviewed_purity_as_canonical_pos_values(monkeypatch):

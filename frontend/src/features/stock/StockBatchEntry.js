@@ -13,7 +13,7 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
@@ -287,7 +287,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           itemName={row.item_name}
           autoApplied={row.piece_count_auto !== false}
           grossWeightGrams={row.gross_weight_grams}
-          purity={row.touch}
+          purity={huidPurityForStockTouch(row.touch)}
           huidCategories={huidCategories}
           categoriesLoading={huidCategoriesLoading}
           categoriesError={huidCategoriesError}

@@ -39,6 +39,7 @@ from app.models.billing import (
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.money_utils import calculate_making_weight
+from app.utils.stock_purity import huid_touch_for_stock
 
 # ── Module-level base64 image cache ─────────────────────────────────────────
 # Images are read from disk and base64-encoded ONCE at first use, then served
@@ -3860,7 +3861,7 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
             if not stock:
                 continue
             touch = str(stock.get("touch") or "").strip()
-            purity = _HUID_TOUCH_TO_PURITY.get(touch)
+            purity = _HUID_TOUCH_TO_PURITY.get(huid_touch_for_stock(touch))
             category = str(stock.get("category") or "Uncategorised").strip() or "Uncategorised"
             for piece in (stock.get("huids") or []):
                 code = str(piece.get("huid") or "").strip().upper()
@@ -5036,7 +5037,7 @@ async def get_invoice_html(
     customer_address_full = ", ".join(addr_parts)
 
     # ── Purity display helper — e.g. "22K" → "22K (916)", "20ct" → "20K (833)", "750" → "18K (750)" ──
-    _KARAT_FINENESS = {24: 999, 22: 916, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
+    _KARAT_FINENESS = {24: 999, 22: 916, 21: 875, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
     _FINENESS_TO_KARAT = {v: k for k, v in _KARAT_FINENESS.items()}
 
     def _purity_display(raw: str) -> str:

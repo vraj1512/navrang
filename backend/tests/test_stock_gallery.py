@@ -4,6 +4,7 @@ from pathlib import Path
 import asyncio
 import hashlib
 import sys
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -284,6 +285,11 @@ def test_rate_mapping_handles_numeric_purity_and_rejects_non_gold():
     }
 
     assert rate_for_purity(rates, "92.0") == 7360
+    assert rate_for_purity(rates, "21K") == 7000
+    assert rate_for_purity(rates, "875") == 7000
+    assert rate_for_purity(rates, "87.5") == 7000
+    precise_rates = {**rates, "rate_24k": 14426.70}
+    assert rate_for_purity(precise_rates, "87.50") == Decimal("12623.36")
     assert rate_for_purity(rates, "75.50") == 6000
     assert rate_for_purity(rates, "585") == 4680
     assert rate_for_purity(rates, "24K Coin") == 8000

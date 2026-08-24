@@ -165,6 +165,8 @@ class TodayRateResponse(BaseModel):
             return self.rate_24k
         elif purity in ['22K', '22', '916']:
             return self.rate_22k
+        elif purity in ['21K', '21', '875', '87.5']:
+            return round(self.rate_24k * 0.875, 2)
         elif purity in ['20K', '20', '833'] and self.rate_20k is not None:
             return self.rate_20k
         elif purity in ['18K', '18', '750'] and self.rate_18k:

@@ -21,7 +21,7 @@ import { stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
-const PURITY_OPTIONS = ['24K', '22K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
+const PURITY_OPTIONS = ['24K', '22K', '21K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
 
 // Decorative addons that change HSN to 71131940 (jewellery with stones/embellishments)
 const DECORATIVE_ADDONS = ['Diamond', 'Kundan', 'Swaroski', 'Poto', 'Moti'];
@@ -56,6 +56,7 @@ const PURITY_COLORS = {
   '24K Bar': 'bg-yellow-200 text-yellow-900 border border-yellow-500',
   '24K Coin': 'bg-yellow-200 text-yellow-900 border border-yellow-500',
   '22K': 'bg-amber-100 text-amber-800 border border-amber-400',
+  '21K': 'bg-yellow-100 text-yellow-800 border border-yellow-300',
   '20K': 'bg-orange-100 text-orange-700 border border-orange-300',
   '18K': 'bg-purple-100 text-purple-700 border border-purple-300',
   '14K': 'bg-blue-100 text-blue-700 border border-blue-300',
@@ -278,7 +279,7 @@ export default function POS() {
   // Auto-fill metal rate when purity changes (if gold rates available)
   useEffect(() => {
     if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) {
       setEditing(p => ({ ...p, metal_rate: String(rate) }));
@@ -1044,7 +1045,7 @@ export default function POS() {
                 <button onClick={() => {
                   const lastPurity = items.length > 0 ? items[items.length - 1].purity : EMPTY_ITEM.purity;
                   const lastRate = items.length > 0 ? String(items[items.length - 1].metal_rate || '') : '';
-                  const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
+                  const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
                   const defaultRate = purityMap[lastPurity] ? String(purityMap[lastPurity]) : lastRate;
                   const defGhat = customerDefaultGhat[lastPurity] || {};
                   setEditing({ ...EMPTY_ITEM, purity: lastPurity, metal_rate: defaultRate, ghat_type: defGhat.type || null, ghat_value: defGhat.value ? String(defGhat.value) : '' });

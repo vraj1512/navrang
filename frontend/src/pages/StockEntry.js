@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
@@ -444,7 +444,9 @@ function SingleStockEntry({ tagNumber }) {
   function calculateDiamondAllocation() {
     const weight = Number(f.less_weight_grams) || 0;
     const purityKey = String(f.purity || '22K').toLowerCase().replace(/[^0-9]/g, '');
-    const rate = Number(goldRates?.[`rate_${purityKey}k`]) || Number(goldRates?.rate_22k) || 0;
+    const rate = purityKey === '21'
+      ? Math.round((Number(goldRates?.rate_24k) || 0) * 0.875 * 100) / 100
+      : Number(goldRates?.[`rate_${purityKey}k`]) || Number(goldRates?.rate_22k) || 0;
     if (!(weight > 0) || !(rate > 0)) {
       toast.error('Enter less weight and make sure today’s gold rate is available');
       return;
@@ -760,6 +762,7 @@ function SingleStockEntry({ tagNumber }) {
             itemName={f.item_name}
             autoApplied={false}
             grossWeightGrams={f.gross_weight_grams}
+            purity={huidPurityForStockTouch(f.touch)}
             huidCategories={huidCategories}
             categoriesLoading={huidCategoriesLoading}
             categoriesError={huidCategoriesError}

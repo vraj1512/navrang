@@ -35,6 +35,16 @@ describe('stockToPosFields images', () => {
     });
   });
 
+  test('prices scanned legacy 21K stock at 87.5% of the live 24K rate', () => {
+    const fields = stockToPosFields({
+      tag_number: 14054,
+      item_name: 'Legacy 21K Ring',
+      purity: '21K',
+    }, '14054', { rate_24k: 14426.70, rate_20k: 12839.76 });
+
+    expect(fields).toMatchObject({ purity: '21K', metal_rate: '12623.36' });
+  });
+
   test('passes Gold making as a per-gram POS rate', () => {
     const fields = stockToPosFields({
       tag_number: 14053,

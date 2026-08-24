@@ -67,7 +67,7 @@ def test_purity_mapping_keeps_supported_rate_keys_and_flags_nonstandard_values()
 
     purity, touch, flags = migration.normalize_purity("Gold", "87.5")
     assert (purity, touch) == ("21K", "875")
-    assert flags == ["unsupported_live_rate:21K"]
+    assert flags == []
 
     assert migration.normalize_purity("Silver", "92.5") == ("Silver", "925", [])
 

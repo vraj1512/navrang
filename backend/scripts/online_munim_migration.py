@@ -274,8 +274,7 @@ def normalize_purity(metal: str, raw_value: Any) -> tuple[str, str, list[str]]:
             flags.append(f"nonstandard_18k_touch:{touch}")
         return "18K", touch, flags
     if Decimal("87.3") <= raw <= Decimal("87.7"):
-        flags.append("unsupported_live_rate:21K")
-        return "21K", touch, flags
+        return "21K", "875", flags
     if Decimal("78.8") <= raw <= Decimal("79.2"):
         flags.append("unsupported_live_rate:19K")
         return "19K", touch, flags

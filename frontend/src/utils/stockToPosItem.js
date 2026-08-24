@@ -69,7 +69,9 @@ function aggregateAddons(stock) {
 export function stockToPosFields(stock, scannedTag, goldRates) {
   const purity = stock.purity || '22K';
   const rateField = RATE_FIELDS[purity];
-  const liveRate = rateField && goldRates ? goldRates[rateField] : null;
+  const liveRate = purity === '21K' && goldRates?.rate_24k != null
+    ? Math.round(num(goldRates.rate_24k) * 0.875 * 100) / 100
+    : rateField && goldRates ? goldRates[rateField] : null;
   const newMakingRate = num(stock.making_charge_rate);
   const makingRate = newMakingRate > 0 ? newMakingRate : num(stock.making_charges);
   const itemImages = normalizePosItemImages(stock);
