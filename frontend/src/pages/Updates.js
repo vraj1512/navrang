@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'fix', title: 'Old-stock polish charge buttons match the shop workflow', desc: 'Copy Rhodium has been removed from the old-stock charge choices, Oxidise is now available as a quick button, and More includes Oxidise + Dull Polish plus a separate Dull Polish option.', commit: 'pending' },
       { type: 'fix', title: 'Hallmark charges stay fixed at the government rate', desc: 'The old-stock calculator now splits less-weight value between Diamond at 70% and Rhodium at 30%. Hallmark is charged separately at exactly ₹45 per physical piece, so a ring is ₹45, Tops are ₹90 and a pendant set is ₹135.', commit: 'pending' },
       { type: 'feat', title: 'Legacy 21K old stock now keeps its correct value', desc: 'Old-stock import accepts 87.5 purity as 21K and bills it at 87.5% of the current 24K rate. Because new 21K HUIDs are no longer issued, hallmark dispatch and HUID Manager use the supported 20K / 833 purity while the stock item and invoice still clearly remain 21K / 875.', commit: 'pending' },
       { type: 'fix', title: 'Old-stock review survives logout or failed save', desc: 'Review & Import now saves the product form locally while you work. If the session expires, the network fails, or the app sends you back to login, reopening the same old-stock product offers the saved charges, weights, HUIDs and selections instead of losing them. The local copy is cleared only after the product is successfully imported.', commit: 'pending' },

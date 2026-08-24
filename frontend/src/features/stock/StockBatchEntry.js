@@ -16,7 +16,7 @@ import {
   getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
-import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, makeAddon, recalcAddon } from './posAddons';
+import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
 
 // ── shared field class mirrors OpenDesign .field token ──────────────────────
@@ -174,7 +174,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
           </button>
           {more && (
             <div className="absolute z-20 mt-1.5 w-44 overflow-hidden rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_60px_-28px_rgba(74,10,21,.35)]">
-              {ADDON_TYPES.filter((t) => !COMMON_ADDONS.includes(t.type)).map((t) => (
+              {MORE_ADDON_TYPES.map((t) => (
                 <button key={t.type} type="button" onClick={() => { onAddAddon(t.type); setMore(false); }}
                   className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-[#1F1612] transition hover:bg-[#B58A3A]/10">
                   <Plus size={13} strokeWidth={2.2} className="text-[#B58A3A]" />{t.type}
