@@ -37,6 +37,40 @@ def create_payload(**overrides):
     return StockItemCreate(**values)
 
 
+def test_stock_create_keeps_three_piece_mixed_pendant_count():
+    payload = create_payload(
+        item_name="TOPS BUTTI",
+        category="PENDENT SET",
+        piece_count=3,
+        huids=[
+            {"huid": "QRP11S"},
+            {"huid": "QM3NLF"},
+            {"huid": "AB12CD"},
+        ],
+    )
+    assert payload.piece_count == 3
+
+
+def test_linked_stock_reconciliation_repairs_two_piece_hallmark():
+    update = stock_import._reconcile_linked_stock(
+        {
+            "category": "TOPS",
+            "item_name": "EARINGS",
+            "piece_count": 1,
+            "huids": [{"huid": "QRP11S"}, {"huid": "QM3NLF"}],
+        },
+        {
+            "piece_count": 1,
+            "hallmark_charges": 45,
+            "addons": [{"addon_type": "Hallmark", "quantity": 1, "rate": 45, "amount": 45}],
+        },
+    )
+    assert update["piece_count"] == 2
+    assert update["hallmark_charges"] == 90.0
+    assert update["addons"][0]["quantity"] == 2
+    assert update["addons"][0]["amount"] == 90.0
+
+
 def test_hallmark_addons_are_deduplicated_and_fixed_at_45_per_piece():
     addons = stock._canonicalize_stock_addons([
         {"addon_type": "Hallmark", "quantity": 1, "rate": 500, "amount": 500},
@@ -143,6 +177,12 @@ def test_import_prefill_accepts_legacy_21k_for_pos():
 )
 def test_import_prefill_reconciles_physical_piece_count(doc, expected_count):
     assert stock_import._prefill(doc)["piece_count"] == expected_count
+
+
+def test_import_prefill_handles_malformed_piece_count():
+    assert stock_import._prefill({"category": "TOPS", "piece_count": "oops"})["piece_count"] == 2
+    assert stock_import._prefill({"category": "Ring", "piece_count": "2.5"})["piece_count"] == 2
+    assert stock_import._prefill({"category": "Ring", "piece_count": "Infinity"})["piece_count"] == 1
 
 
 def test_import_prefill_replaces_legacy_net_huid_weight_with_gross_weight():

@@ -254,10 +254,13 @@ class StockItemCreate(StockItemBase):
             raise ValueError("A HUID Manager entry can only be selected once")
         self.huid_manager_entry_ids = normalized_manager_ids
         category_text = f"{self.category or ''} {self.item_name or ''}".lower()
-        if any(keyword in category_text for keyword in ('tops', 'earring', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair')):
-            self.piece_count = 2
-        elif any(keyword in category_text for keyword in ('pendant set', 'pendal set', 'pendent set', 'necklace set', 'bridal set', 'layered set', 'choker set')):
-            self.piece_count = 3
+        inferred_count = 1
+        if any(keyword in category_text for keyword in ('pendant set', 'pendal set', 'pendent set', 'necklace set', 'bridal set', 'layered set', 'choker set')):
+            inferred_count = 3
+        elif any(keyword in category_text for keyword in ('tops', 'earring', 'earing', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair')):
+            inferred_count = 2
+        huid_count = sum(1 for huid in self.huids if str(huid.huid or '').strip())
+        self.piece_count = max(self.piece_count, inferred_count, huid_count, 1)
         net_weight = round(
             self.gross_weight_grams
             - self.less_weight_grams

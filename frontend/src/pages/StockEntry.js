@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
@@ -218,8 +218,7 @@ function SingleStockEntry({ tagNumber }) {
         ...(k === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
       };
       if (['item_name', 'category'].includes(k)) {
-        const inferredPieceCount = inferPieceCount(next.category, next.item_name);
-        if (inferredPieceCount > 1) next.piece_count = inferredPieceCount;
+        next.piece_count = inferPhysicalPieceCount(next);
       }
       if (['item_name', 'category', 'gross_weight_grams'].includes(k)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
@@ -270,6 +269,7 @@ function SingleStockEntry({ tagNumber }) {
       setF({
         ...draft.form,
         piece_count: pieceCount,
+        huids: syncHuidSlots(draft.form.huids, pieceCount, { grossWeightGrams: draft.form.gross_weight_grams, category: draft.form.category }),
         addons: normalizeAddonsForForm({ ...draft.form, piece_count: pieceCount }),
       });
     }
