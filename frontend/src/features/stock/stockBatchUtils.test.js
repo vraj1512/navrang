@@ -5,7 +5,7 @@ import {
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
   removeBatchDraftRow,
 } from './stockBatchUtils';
-import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, recalcAddon } from './posAddons';
+import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 
 test('shows Oxidise in quick charges and the requested polish choices under More', () => {
   expect(COMMON_ADDONS).toContain('Oxidise');
@@ -22,6 +22,11 @@ test('splits old-stock value 70/30 and keeps hallmark fixed at 45 per piece', ()
   });
   expect(calculateOldStockChargeAllocation(0.25, 15000, 2).Hallmark).toBe(90);
   expect(calculateOldStockChargeAllocation(0.25, 15000, 3).Hallmark).toBe(135);
+});
+
+test('creates Hallmark from the current physical piece count', () => {
+  expect(makeAddon('Hallmark', inferPieceCount('TOPS', 'EARINGS'))).toMatchObject({ quantity: 2, rate: 45, amount: 90 });
+  expect(makeAddon('Hallmark', 3)).toMatchObject({ quantity: 3, rate: 45, amount: 135 });
 });
 
 test('prevents hallmark rate and amount from changing away from 45 per piece', () => {

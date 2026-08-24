@@ -574,7 +574,7 @@ export default function StockBatchEntry() {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
       if (type === 'Hallmark' && (r.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return r;
-      return { ...r, addons: [...(r.addons || []), makeAddon(type)] };
+      return { ...r, addons: [...(r.addons || []), makeAddon(type, r.piece_count)] };
     }));
   }, [activeIndex]);
 
