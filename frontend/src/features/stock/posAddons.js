@@ -8,8 +8,8 @@ export const ADDON_TYPES = [
   { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-sky-50 text-sky-700' },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
   { type: 'Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Copy Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-teal-50 text-teal-700' },
   { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
+  { type: 'Oxidise + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
   { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
@@ -19,7 +19,10 @@ export const ADDON_TYPES = [
 
 export const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 
-export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Rhodium', 'Dull Polish', 'Copy Rhodium', 'Hallmark'];
+export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Rhodium', 'Dull Polish', 'Oxidise', 'Hallmark'];
+export const MORE_ADDON_TYPES = ADDON_TYPES.filter(({ type }) => (
+  !COMMON_ADDONS.includes(type) || type === 'Dull Polish'
+));
 
 export function makeAddon(type) {
   const c = ADDON_TYPES.find((t) => t.type === type) || ADDON_TYPES[ADDON_TYPES.length - 1];

@@ -10,7 +10,7 @@ import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
 import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
-import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
+import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
 
@@ -113,7 +113,7 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
           </button>
           {moreOpen && (
             <div className="absolute left-0 z-20 mt-1.5 w-48 overflow-hidden rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] py-1 shadow-[0_18px_45px_-25px_rgba(74,10,21,.4)]">
-              {ADDON_TYPES.filter(({ type }) => !COMMON_ADDONS.includes(type)).map(({ type }) => (
+              {MORE_ADDON_TYPES.map(({ type }) => (
                 <button
                   key={type}
                   type="button"

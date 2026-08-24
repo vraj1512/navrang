@@ -5,7 +5,16 @@ import {
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
   removeBatchDraftRow,
 } from './stockBatchUtils';
-import { recalcAddon } from './posAddons';
+import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, recalcAddon } from './posAddons';
+
+test('shows Oxidise in quick charges and the requested polish choices under More', () => {
+  expect(COMMON_ADDONS).toContain('Oxidise');
+  expect(COMMON_ADDONS).not.toContain('Copy Rhodium');
+  expect(ADDON_TYPES.some(({ type }) => type === 'Copy Rhodium')).toBe(false);
+  expect(MORE_ADDON_TYPES.map(({ type }) => type)).toEqual(expect.arrayContaining([
+    'Oxidise + Dull Polish', 'Dull Polish',
+  ]));
+});
 
 test('splits old-stock value 70/30 and keeps hallmark fixed at 45 per piece', () => {
   expect(calculateOldStockChargeAllocation(0.25, 15000, 1)).toEqual({
