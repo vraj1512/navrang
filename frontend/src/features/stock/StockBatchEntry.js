@@ -13,7 +13,7 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
@@ -522,14 +522,8 @@ export default function StockBatchEntry() {
         [key]: value,
         ...(key === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
       };
-      if ((key === 'item_name' || key === 'category') && r.piece_count_auto !== false) {
-        const inferred = inferPieceCount(
-          key === 'category' ? value : next.category,
-          key === 'item_name' ? value : next.item_name,
-        );
-        if (inferred !== (Number(r.piece_count) || 1)) {
-          next.piece_count = inferred;
-        }
+      if (key === 'item_name' || key === 'category') {
+        next.piece_count = inferPhysicalPieceCount(next);
       }
       if (['item_name', 'category', 'gross_weight_grams'].includes(key)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {

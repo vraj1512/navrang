@@ -278,6 +278,7 @@ export function normalizeRestoredBatchRows(rows) {
       return {
         ...row,
         piece_count: pieceCount,
+        huids: syncHuidSlots(row.huids, pieceCount, { grossWeightGrams: row.gross_weight_grams, category: row.category }),
         addons: (row.addons || []).map((addon) => addon.addon_type === 'Hallmark'
           ? { ...addon, quantity: pieceCount, rate: HALLMARK_RATE_PER_PIECE, amount: pieceCount * HALLMARK_RATE_PER_PIECE }
           : addon),

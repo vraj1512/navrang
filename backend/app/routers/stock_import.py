@@ -106,6 +106,13 @@ PIECE_COUNT_RULES = (
 )
 
 
+def _declared_piece_count(doc: dict) -> int:
+    try:
+        return max(1, int(float(doc.get("piece_count") or 1)))
+    except (TypeError, ValueError, OverflowError):
+        return 1
+
+
 def _category_piece_count(doc: dict) -> int:
     text = f"{doc.get('category') or ''} {doc.get('item_name') or ''}".lower()
     for count, keywords in PIECE_COUNT_RULES:
@@ -133,11 +140,8 @@ def _prefill_huids_at_gross_weight(doc: dict) -> List[dict]:
     if not slots:
         return []
 
-    try:
-        declared_count = int(doc.get("piece_count") or 1)
-    except (TypeError, ValueError):
-        declared_count = 1
-    piece_count = max(1, declared_count, len(slots))
+    declared_count = _declared_piece_count(doc)
+    piece_count = max(1, declared_count, _category_piece_count(doc), len(slots))
 
     try:
         gross_weight = float(doc.get("gross_weight_grams") or 0)
@@ -161,7 +165,7 @@ def _prefill(doc: dict) -> dict:
     result["huids"] = _prefill_huids_at_gross_weight(doc)
     result["piece_count"] = max(
         1,
-        int(doc.get("piece_count") or 1),
+        _declared_piece_count(doc),
         _category_piece_count(doc),
         len(result["huids"]),
     )
@@ -492,6 +496,57 @@ async def mark_imported(
     return {"munim_ref": munim_ref, "new_tag_number": body.tag_number}
 
 
+def _reconcile_linked_stock(doc: dict, stock: dict) -> dict:
+    staged_huids = _prefill_huids_at_gross_weight(doc)
+    stock_huid_count = sum(
+        1 for huid in (stock.get("huids") or [])
+        if isinstance(huid, dict) and str(huid.get("huid") or "").strip()
+    )
+    piece_count = max(
+        _declared_piece_count(doc),
+        _category_piece_count(doc),
+        len(staged_huids),
+        _declared_piece_count(stock),
+        stock_huid_count,
+    )
+
+    addons = []
+    hallmark_added = False
+    for raw_addon in stock.get("addons") or []:
+        addon = dict(raw_addon)
+        if str(addon.get("addon_type") or "").strip() != "Hallmark":
+            addons.append(addon)
+            continue
+        if hallmark_added:
+            continue
+        addons.append({
+            **addon,
+            "addon_type": "Hallmark",
+            "label": str(addon.get("label") or "Hallmark").strip() or "Hallmark",
+            "quantity": piece_count,
+            "weight": 0.0,
+            "rate": 45.0,
+            "amount": piece_count * 45.0,
+        })
+        hallmark_added = True
+
+    if not hallmark_added and float(stock.get("hallmark_charges") or 0) > 0:
+        addons.append({
+            "addon_type": "Hallmark",
+            "label": "Hallmark",
+            "quantity": piece_count,
+            "weight": 0.0,
+            "rate": 45.0,
+            "amount": piece_count * 45.0,
+        })
+        hallmark_added = True
+
+    update = {"piece_count": piece_count}
+    if hallmark_added:
+        update.update({"addons": addons, "hallmark_charges": piece_count * 45.0})
+    return update
+
+
 @router.post("/{munim_ref}/link-existing")
 async def link_existing_stock_item(
     munim_ref: str,
@@ -513,6 +568,17 @@ async def link_existing_stock_item(
             status_code=409,
             detail="Stock tag not linked to this old-stock product"
         )
+    stock_filter = {
+        "tag_number": body.tag_number,
+        "deleted_at": None,
+        "migration_source.type": "munim_import",
+        "migration_source.munim_ref": munim_ref,
+    }
+    stock_update = _reconcile_linked_stock(doc, stock)
+    repair_result = await database.db.stock_items.update_one(stock_filter, {"$set": stock_update})
+    if repair_result.matched_count != 1:
+        raise HTTPException(status_code=409, detail="Existing stock changed; refresh and link it again")
+
     now = get_ist_now_isoformat()
     await database.db.munim_import_staging.update_one(
         {"munim_ref": munim_ref},
@@ -534,6 +600,9 @@ async def link_existing_stock_item(
             "old_code": doc.get("munim_barcode"),
             "item_name": doc.get("item_name"),
             "stock_item_name": stock.get("item_name"),
+            "piece_count_before": stock.get("piece_count"),
+            "piece_count_after": stock_update["piece_count"],
+            "hallmark_charges_after": stock_update.get("hallmark_charges", stock.get("hallmark_charges")),
         },
         ip_address=request.client.host if request.client else "unknown",
     )
