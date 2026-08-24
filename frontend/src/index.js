@@ -3,29 +3,84 @@ import ReactDOM from "react-dom/client";
 import "@/index.css";
 import App from "@/App";
 import { shouldRegisterErpServiceWorker } from "@/utils/serviceWorkerPolicy";
+import {
+  acknowledgePwaBoot,
+  clearPwaStaticCaches,
+  ensurePwaServiceWorkerRegistration,
+  evaluatePwaBootSafety,
+  resetPwaRecovery,
+} from "@/utils/pwaRuntimeSafety";
 
-// Register the service worker at app BOOT — independent of login — so static-asset
-// caching + fast reopen works for ALL users (web browser or installed PWA), on every
-// page, for every role, from the very first load. Previously the SW only registered
-// after the /auth/me round-trip (inside NotificationManager), so logged-out / first
-// visit / plain-web users got no file caching at all. Registering the same URL+scope
-// again later (for push) is idempotent — the browser returns this registration.
-if (
-  "serviceWorker" in navigator
-  && shouldRegisterErpServiceWorker(window.location.hostname)
-) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("/service-worker.js")
-      .catch(() => {
-        /* non-fatal — the app works fine without the SW */
-      });
-  });
-}
+const isStandalone =
+  window.matchMedia?.("(display-mode: standalone)").matches
+  || window.navigator.standalone === true;
+let localStore = null;
+try { localStore = window.localStorage; } catch { /* Safari storage may be unavailable. */ }
 
+const bootSafety = evaluatePwaBootSafety({
+  storage: localStore,
+  now: Date.now(),
+  isStandalone,
+});
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+
+const PwaBootAcknowledger = () => {
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => acknowledgePwaBoot(localStore), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return null;
+};
+
+const renderApp = () => {
+  root.render(
+    <React.StrictMode>
+      <PwaBootAcknowledger />
+      <App />
+    </React.StrictMode>,
+  );
+};
+
+const renderRecoveryScreen = () => {
+  root.render(
+    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f8fafc', fontFamily: 'system-ui, sans-serif' }}>
+      <section style={{ width: 'min(420px, 100%)', padding: 24, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+        <h1 style={{ margin: '0 0 10px', fontSize: 22, color: '#0f172a' }}>App recovery</h1>
+        <p style={{ margin: '0 0 18px', lineHeight: 1.5, color: '#475569' }}>Safari repeatedly restarted the app. Cached files have been disabled to stop the loop.</p>
+        <button
+          type="button"
+          onClick={() => {
+            resetPwaRecovery(localStore);
+            window.location.replace('/login?recovery=retry');
+          }}
+          style={{ width: '100%', minHeight: 44, border: 0, borderRadius: 6, background: '#166534', color: '#fff', fontWeight: 700 }}
+        >
+          Retry securely
+        </button>
+      </section>
+    </main>,
+  );
+};
+
+const registerServiceWorker = () => {
+  if (!("serviceWorker" in navigator) || !shouldRegisterErpServiceWorker(window.location.hostname)) return;
+  ensurePwaServiceWorkerRegistration({
+    serviceWorker: navigator.serviceWorker,
+    windowObject: window,
+    documentObject: document,
+  });
+};
+
+const boot = async () => {
+  if (bootSafety.action === 'block') {
+    renderRecoveryScreen();
+    return;
+  }
+
+  // Register before asynchronous cache recovery so Web Push cannot miss window.load.
+  registerServiceWorker();
+  if (bootSafety.action === 'recover') await clearPwaStaticCaches();
+  renderApp();
+};
+
+boot();
