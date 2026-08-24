@@ -1,4 +1,21 @@
-import { rollUpAddonCharges } from './posAddons';
+import { HALLMARK_RATE_PER_PIECE, rollUpAddonCharges } from './posAddons';
+
+export function calculateOldStockChargeAllocation(weight, rate, pieceCount = 1) {
+  const numericWeight = Number(weight) || 0;
+  const numericRate = Number(rate) || 0;
+  if (!(numericWeight > 0) || !(numericRate > 0)) return null;
+
+  const quantity = Math.max(1, Number.parseInt(pieceCount, 10) || 1);
+  const metalValue = Math.round(numericWeight * numericRate);
+  const diamond = Math.round(metalValue * 0.7);
+  return {
+    metalValue,
+    pieceCount: quantity,
+    Diamond: diamond,
+    Rhodium: metalValue - diamond,
+    Hallmark: quantity * HALLMARK_RATE_PER_PIECE,
+  };
+}
 
 export const PURITY_PRESETS = [
   { supplierPurity: '92', purity: '22K', touch: '916', label: '92 → 916 (22K)' },
@@ -414,20 +431,28 @@ export function buildStockPayload(row, batch, supplier) {
     'wastage_percent', 'diamond_charges', 'rhodium_charges',
     'hallmark_charges', 'other_charges',
   ];
-  const addons = (row.addons || []).map((addon) => ({
-    addon_type: addon.addon_type,
-    label: addon.label || addon.addon_type,
-    quantity: parseInt(addon.quantity, 10) || 0,
-    weight: Number(addon.weight) || 0,
-    rate: Number(addon.rate) || 0,
-    amount: Number(addon.amount) || 0,
-  }));
+  const pieceCount = Math.max(1, Number(row.piece_count) || 1);
+  let hallmarkAdded = false;
+  const addons = (row.addons || []).flatMap((addon) => {
+    const isHallmark = addon.addon_type === 'Hallmark';
+    if (isHallmark && hallmarkAdded) return [];
+    if (isHallmark) hallmarkAdded = true;
+    const quantity = isHallmark ? pieceCount : (parseInt(addon.quantity, 10) || 0);
+    return [{
+      addon_type: addon.addon_type,
+      label: addon.label || addon.addon_type,
+      quantity,
+      weight: Number(addon.weight) || 0,
+      rate: isHallmark ? HALLMARK_RATE_PER_PIECE : (Number(addon.rate) || 0),
+      amount: isHallmark ? quantity * HALLMARK_RATE_PER_PIECE : (Number(addon.amount) || 0),
+    }];
+  });
   const rollup = rollUpAddonCharges(addons);
   const payload = {
     ...row,
     ...rollup,
     addons,
-    piece_count: Math.max(1, Number(row.piece_count) || 1),
+    piece_count: pieceCount,
     huids: cleanHuidsForPayload(row.huids, row.category),
     huid_manager_entry_ids: huidManagerEntryIds(row.huids),
     batch_id: batch.batch_id,

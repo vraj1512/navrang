@@ -16,7 +16,7 @@ import {
   getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
-import { ADDON_TYPES, COMMON_ADDONS, makeAddon, recalcAddon } from './posAddons';
+import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
 
 // ── shared field class mirrors OpenDesign .field token ──────────────────────
@@ -196,10 +196,10 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
                   <span className="text-[.62rem] uppercase tracking-wide text-[#9A8674]">Charge</span>
                   <input className={Fh + ' font-medium'} value={addon.label ?? addon.addon_type} onChange={(e) => onUpdateAddon(i, 'label', e.target.value)} />
                 </div>
-                {meta.hasQty && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Qty</span><input type="number" min="1" className={F + ' h-10 w-14 px-2 font-mono'} value={addon.quantity} onChange={(e) => onUpdateAddon(i, 'quantity', e.target.value)} /></div>}
+                {meta.hasQty && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Qty</span><input type="number" min="1" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-14 px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.quantity} onChange={(e) => onUpdateAddon(i, 'quantity', e.target.value)} /></div>}
                 {meta.hasWeight && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Wt(g)</span><input type="number" step="0.001" className={F + ' h-10 w-16 px-2 font-mono'} value={addon.weight} onChange={(e) => onUpdateAddon(i, 'weight', e.target.value)} /></div>}
-                {(meta.hasQty || meta.hasWeight) && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Rate</span><input type="number" className={F + ' h-10 w-20 px-2 font-mono'} value={addon.rate} onChange={(e) => onUpdateAddon(i, 'rate', e.target.value)} /></div>}
-                <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Amount ₹</span><input type="number" className={F + ' h-10 w-24 px-2 font-mono font-semibold'} value={addon.amount} onChange={(e) => onUpdateAddon(i, 'amount', parseFloat(e.target.value) || 0)} /></div>
+                {(meta.hasQty || meta.hasWeight) && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Rate</span><input type="number" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-20 px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.rate} onChange={(e) => onUpdateAddon(i, 'rate', e.target.value)} /></div>}
+                <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Amount ₹</span><input type="number" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-24 px-2 font-mono font-semibold disabled:bg-gray-100 disabled:text-gray-500'} value={addon.amount} onChange={(e) => onUpdateAddon(i, 'amount', parseFloat(e.target.value) || 0)} /></div>
                 <button type="button" aria-label="Remove" onClick={() => onRemoveAddon(i)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={16} strokeWidth={2.2} /></button>
               </div>
             );
@@ -538,6 +538,10 @@ export default function StockBatchEntry() {
           category: next.category,
         });
       }
+      const pieceCount = Math.max(1, Number(next.piece_count) || 1);
+      next.addons = (next.addons || []).map((addon) => addon.addon_type === 'Hallmark'
+        ? { ...addon, quantity: pieceCount, rate: HALLMARK_RATE_PER_PIECE, amount: pieceCount * HALLMARK_RATE_PER_PIECE }
+        : addon);
       return next;
     }));
     if (key === 'item_name' && value) saveCatalogEntry('item_name', value);
@@ -545,7 +549,15 @@ export default function StockBatchEntry() {
   }, [activeIndex]);
 
   const updatePieces = useCallback((patch) => {
-    setRows((prev) => prev.map((r, i) => i === activeIndex ? { ...r, ...patch } : r));
+    setRows((prev) => prev.map((r, i) => {
+      if (i !== activeIndex) return r;
+      const next = { ...r, ...patch };
+      const pieceCount = Math.max(1, Number(next.piece_count) || 1);
+      next.addons = (next.addons || []).map((addon) => addon.addon_type === 'Hallmark'
+        ? { ...addon, quantity: pieceCount, rate: HALLMARK_RATE_PER_PIECE, amount: pieceCount * HALLMARK_RATE_PER_PIECE }
+        : addon);
+      return next;
+    }));
   }, [activeIndex]);
 
   const changePurity = useCallback((sp) => {
@@ -559,7 +571,11 @@ export default function StockBatchEntry() {
   }, [suppliers]);
 
   const addAddon = useCallback((type) => {
-    setRows((prev) => prev.map((r, i) => i === activeIndex ? { ...r, addons: [...(r.addons || []), makeAddon(type)] } : r));
+    setRows((prev) => prev.map((r, i) => {
+      if (i !== activeIndex) return r;
+      if (type === 'Hallmark' && (r.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return r;
+      return { ...r, addons: [...(r.addons || []), makeAddon(type)] };
+    }));
   }, [activeIndex]);
 
   const updateAddon = useCallback((idx, field, value) => {

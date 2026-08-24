@@ -9,8 +9,8 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
-import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
+import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
 
@@ -49,13 +49,15 @@ const inputCls = 'mt-1 h-11 w-full rounded-xl border border-[#E7D9BE] bg-[#FFFDF
 
 function normalizeAddonsForForm(item = {}) {
   if (Array.isArray(item.addons) && item.addons.length) {
-    return item.addons.map((addon) => ({
+    return item.addons.filter((addon, index, addons) => (
+      addon.addon_type !== 'Hallmark' || addons.findIndex((entry) => entry.addon_type === 'Hallmark') === index
+    )).map((addon) => ({
       addon_type: addon.addon_type || 'Other',
       label: addon.label || addon.addon_type || 'Other',
-      quantity: Number.parseInt(addon.quantity, 10) || 1,
+      quantity: addon.addon_type === 'Hallmark' ? Math.max(1, Number(item.piece_count) || 1) : (Number.parseInt(addon.quantity, 10) || 1),
       weight: Number(addon.weight) || 0,
-      rate: Number(addon.rate) || 0,
-      amount: Number(addon.amount) || 0,
+      rate: addon.addon_type === 'Hallmark' ? HALLMARK_RATE_PER_PIECE : (Number(addon.rate) || 0),
+      amount: addon.addon_type === 'Hallmark' ? Math.max(1, Number(item.piece_count) || 1) * HALLMARK_RATE_PER_PIECE : (Number(addon.amount) || 0),
     }));
   }
 
@@ -68,14 +70,14 @@ function normalizeAddonsForForm(item = {}) {
   ].filter(([, , amount]) => Number(amount) > 0).map(([addon_type, label, amount]) => ({
     addon_type,
     label,
-    quantity: 1,
+    quantity: addon_type === 'Hallmark' ? Math.max(1, Number(item.piece_count) || 1) : 1,
     weight: 0,
-    rate: Number(amount) || 0,
-    amount: Number(amount) || 0,
+    rate: addon_type === 'Hallmark' ? HALLMARK_RATE_PER_PIECE : (Number(amount) || 0),
+    amount: addon_type === 'Hallmark' ? Math.max(1, Number(item.piece_count) || 1) * HALLMARK_RATE_PER_PIECE : (Number(amount) || 0),
   }));
 }
 
-function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon, onCalculateDiamond }) {
+function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRemoveAddon, onCalculateDiamond }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const total = addonsTotal(addons);
 
@@ -129,6 +131,7 @@ function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon, onCalc
       {addons.length > 0 && (
         <div className="mt-3 space-y-2">
           {addons.map((addon, index) => {
+            const allocationLocked = lockAllocation && ['Diamond', 'Rhodium'].includes(addon.addon_type);
             const meta = ADDON_TYPES.find(({ type }) => type === addon.addon_type) || ADDON_TYPES[ADDON_TYPES.length - 1];
             return (
               <div key={`${addon.addon_type}-${index}`} className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8]/70 p-2.5">
@@ -136,11 +139,11 @@ function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon, onCalc
                 <Field label="Charge" className="min-w-[10rem] flex-1">
                   <input className={inputCls} value={addon.label ?? addon.addon_type} onChange={(event) => onUpdateAddon(index, 'label', event.target.value)} />
                 </Field>
-                {meta.hasQty && <Field label="Qty" className="w-16"><input type="number" min="1" className={inputCls + ' px-2 font-mono'} value={addon.quantity} onChange={(event) => onUpdateAddon(index, 'quantity', event.target.value)} /></Field>}
-                {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" className={inputCls + ' px-2 font-mono'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
-                {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" className={inputCls + ' px-2 font-mono'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
-                <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" className={inputCls + ' px-2 font-mono font-semibold'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
-                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title="Calculate diamond, rhodium and hallmark allocation"><Calculator size={15} /> Calculate</button>}
+                {meta.hasQty && <Field label="Qty" className="w-16"><input type="number" min="1" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.quantity} onChange={(event) => onUpdateAddon(index, 'quantity', event.target.value)} /></Field>}
+                {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" disabled={allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
+                {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
+                <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark'} className={inputCls + ' px-2 font-mono font-semibold disabled:bg-gray-100 disabled:text-gray-500'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
+                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title="Split value 70% Diamond and 30% Rhodium; add Hallmark at ₹45 per piece"><Calculator size={15} /> Calculate</button>}
                 <button type="button" onClick={() => onRemoveAddon(index)} aria-label={`Remove ${addon.label || addon.addon_type} charge`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={17} strokeWidth={2.2} /></button>
               </div>
             );
@@ -350,6 +353,20 @@ function SingleStockEntry({ tagNumber }) {
   }, []);
 
   useEffect(() => {
+    const pieceCount = Math.max(1, Number(f.piece_count) || 1);
+    setF((current) => {
+      const hallmark = (current.addons || []).find((addon) => addon.addon_type === 'Hallmark');
+      if (!hallmark || (hallmark.quantity === pieceCount && hallmark.rate === HALLMARK_RATE_PER_PIECE && hallmark.amount === pieceCount * HALLMARK_RATE_PER_PIECE)) return current;
+      return {
+        ...current,
+        addons: current.addons.map((addon) => addon.addon_type === 'Hallmark'
+          ? { ...addon, quantity: pieceCount, rate: HALLMARK_RATE_PER_PIECE, amount: pieceCount * HALLMARK_RATE_PER_PIECE }
+          : addon),
+      };
+    });
+  }, [f.piece_count]);
+
+  useEffect(() => {
     get('/suppliers?page=1&page_size=100')
       .then((res) => {
         const data = res.data || res;
@@ -387,21 +404,26 @@ function SingleStockEntry({ tagNumber }) {
       'gross_weight_grams', 'less_weight_grams', 'packaging_weight_grams', 'melting_ghat_grams',
       'net_weight_grams', 'making_charges', 'making_charge_rate', 'wastage_percent',
     ];
-    const addons = (f.addons || []).map((addon) => ({
-      addon_type: addon.addon_type || 'Other',
-      label: (addon.label || addon.addon_type || 'Other').trim(),
-      quantity: Number.parseInt(addon.quantity, 10) || 0,
-      weight: Number(addon.weight) || 0,
-      rate: Number(addon.rate) || 0,
-      amount: Number(addon.amount) || 0,
-    }));
+    const pieceCount = Math.max(1, Number(f.piece_count) || 1);
+    const addons = (f.addons || []).map((addon) => {
+      const addonType = addon.addon_type || 'Other';
+      const quantity = addonType === 'Hallmark' ? pieceCount : (Number.parseInt(addon.quantity, 10) || 0);
+      return {
+        addon_type: addonType,
+        label: (addon.label || addonType).trim(),
+        quantity,
+        weight: Number(addon.weight) || 0,
+        rate: addonType === 'Hallmark' ? HALLMARK_RATE_PER_PIECE : (Number(addon.rate) || 0),
+        amount: addonType === 'Hallmark' ? quantity * HALLMARK_RATE_PER_PIECE : (Number(addon.amount) || 0),
+      };
+    });
     const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(f) };
     delete p.rfid_epc;
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
     delete p.storage_location_name;
     delete p.wastage_auto_filled;
-    p.piece_count = Math.max(1, Number(f.piece_count) || 1);
+    p.piece_count = pieceCount;
     p.huids = cleanHuidsForPayload(f.huids, f.category);
     if (p.huids.some((slot) => slot.huid)) {
       p.hallmark_state = 'huid_done';
@@ -425,7 +447,10 @@ function SingleStockEntry({ tagNumber }) {
   }
 
   function addAddon(type) {
-    setF((current) => ({ ...current, addons: [...(current.addons || []), makeAddon(type)] }));
+    setF((current) => {
+      if (type === 'Hallmark' && (current.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return current;
+      return { ...current, addons: [...(current.addons || []), makeAddon(type)] };
+    });
   }
 
   function updateAddon(index, field, value) {
@@ -451,23 +476,20 @@ function SingleStockEntry({ tagNumber }) {
       toast.error('Enter less weight and make sure today’s gold rate is available');
       return;
     }
-    const metalValue = weight * rate;
-    const diamond = Math.round(metalValue * 0.5);
-    const rhodium = Math.round(metalValue * (1375 / 3750));
-    const hallmark = Math.max(0, Math.round(metalValue - diamond - rhodium));
-    const pieceCount = Math.max(1, Number(f.piece_count) || 1);
-    const amounts = { Diamond: diamond, Rhodium: rhodium, Hallmark: hallmark };
+    const allocation = calculateOldStockChargeAllocation(weight, rate, f.piece_count);
+    const { metalValue, pieceCount } = allocation;
+    const amounts = { Diamond: allocation.Diamond, Rhodium: allocation.Rhodium, Hallmark: allocation.Hallmark };
     setF((current) => {
       const next = [...(current.addons || [])];
       Object.entries(amounts).forEach(([type, amount]) => {
         const index = next.findIndex((addon) => addon.addon_type === type);
-        const patch = { addon_type: type, label: type, quantity: type === 'Hallmark' ? pieceCount : 1, weight: type === 'Diamond' ? weight : 0, rate: type === 'Hallmark' ? amount / pieceCount : (type === 'Diamond' ? rate : amount), amount };
+        const patch = { addon_type: type, label: type, quantity: type === 'Hallmark' ? pieceCount : 1, weight: type === 'Diamond' ? weight : 0, rate: type === 'Hallmark' ? HALLMARK_RATE_PER_PIECE : (type === 'Diamond' ? amount / weight : amount), amount };
         if (index >= 0) next[index] = { ...next[index], ...patch };
         else next.push({ ...makeAddon(type), ...patch });
       });
       return { ...current, addons: next };
     });
-    toast.success(`₹${metalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} split into diamond, rhodium and hallmark`);
+    toast.success(`₹${metalValue.toLocaleString('en-IN')} split 70/30; Hallmark ₹${allocation.Hallmark} at ₹45 per piece`);
   }
 
   function validate() {
@@ -752,7 +774,7 @@ function SingleStockEntry({ tagNumber }) {
             {isAdmin && <Field label="Making method"><select className={inputCls} value={f.making_charge_type} onChange={set('making_charge_type')}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
             <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
           </div>
-          <ExtraCharges addons={f.addons || []} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} onCalculateDiamond={calculateDiamondAllocation} />
+          <ExtraCharges addons={f.addons || []} lockAllocation={isMunimImport} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} onCalculateDiamond={calculateDiamondAllocation} />
           </section>
 
           <PiecesHuidSection

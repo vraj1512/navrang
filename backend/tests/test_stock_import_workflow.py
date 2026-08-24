@@ -37,6 +37,25 @@ def create_payload(**overrides):
     return StockItemCreate(**values)
 
 
+def test_hallmark_addons_are_deduplicated_and_fixed_at_45_per_piece():
+    addons = stock._canonicalize_stock_addons([
+        {"addon_type": "Hallmark", "quantity": 1, "rate": 500, "amount": 500},
+        {"addon_type": "Diamond", "quantity": 1, "rate": 100, "amount": 100},
+        {"addon_type": "Hallmark", "quantity": 9, "rate": 999, "amount": 999},
+    ], 3)
+
+    hallmark_rows = [addon for addon in addons if addon["addon_type"] == "Hallmark"]
+    assert hallmark_rows == [{
+        "addon_type": "Hallmark",
+        "label": "Hallmark",
+        "quantity": 3,
+        "weight": 0.0,
+        "rate": 45.0,
+        "amount": 135.0,
+    }]
+    assert stock._rollup_stock_addons(addons)["hallmark_charges"] == 135.0
+
+
 def test_pending_munim_import_allows_staff_to_save_before_photos(monkeypatch):
     staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(munim_import_staging=staging))
