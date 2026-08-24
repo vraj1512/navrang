@@ -8,7 +8,7 @@ import base64
 from jinja2 import Environment, FileSystemLoader
 
 # Karat → fineness map for the buy-back purity declaration (matches billing.py).
-_KARAT_FINENESS = {24: 999, 22: 916, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
+_KARAT_FINENESS = {24: 999, 22: 916, 21: 875, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
 _FINENESS_TO_KARAT = {v: k for k, v in _KARAT_FINENESS.items()}
 
 

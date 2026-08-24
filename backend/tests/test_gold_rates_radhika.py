@@ -342,6 +342,9 @@ def test_today_rate_helper_uses_saved_20k_then_cash_89_percent_fallback():
         source="radhika_api",
     )
 
+    assert response.get_rate("21K") == 12623.36
+    assert response.get_rate("875") == 12623.36
+    assert response.get_rate("87.5") == 12623.36
     assert response.get_rate("20K") == 12839.76
     assert response.get_rate("833") == 12839.76
 
@@ -373,6 +376,28 @@ def test_public_833_lookup_uses_ist_today_and_saved_20k(monkeypatch):
         "rate_date": "2026-07-23",
         "deleted_at": None,
     })
+
+
+def test_public_875_lookup_derives_rounded_21k_rate(monkeypatch):
+    collection = SimpleNamespace(find_one=AsyncMock(return_value={
+        "rate_date": "2026-07-23",
+        "rate_24k": 14426.70,
+        "rate_22k": 13272.56,
+        "rate_20k": 12839.76,
+        "source": "radhika_api",
+        "market_name": "Radhika Live",
+    }))
+    monkeypatch.setattr(gold_rates.database, "db", SimpleNamespace(gold_rates=collection))
+    monkeypatch.setattr(
+        gold_rates,
+        "get_ist_now",
+        lambda: SimpleNamespace(date=lambda: __import__("datetime").date(2026, 7, 23)),
+    )
+
+    result = asyncio.run(gold_rates.get_rate_for_purity("875", None, {}))
+
+    assert result["purity"] == "21K"
+    assert result["rate_per_gram"] == 12623.36
 
 
 def test_manual_sync_skips_when_five_minute_worker_holds_lock(monkeypatch):

@@ -668,7 +668,7 @@ async def list_gold_rates(
 
 @router.get("/gold-rates/rate-for-purity")
 async def get_rate_for_purity(
-    purity: str = Query(..., description="22K, 18K, 24K, 14K"),
+    purity: str = Query(..., description="24K, 22K, legacy 21K/875, 20K, 18K, or 14K"),
     rate_date: Optional[str] = Query(None, description="Date in YYYY-MM-DD format"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
@@ -683,7 +683,7 @@ async def get_rate_for_purity(
     purity_map = {
         '24': '24K', '24K': '24K', '999': '24K',
         '22': '22K', '22K': '22K', '916': '22K',
-        '21': '21K', '21K': '21K',
+        '21': '21K', '21K': '21K', '875': '21K', '87.5': '21K',
         '20': '20K', '20K': '20K', '833': '20K',
         '18': '18K', '18K': '18K', '750': '18K',
         '14': '14K', '14K': '14K', '585': '14K',

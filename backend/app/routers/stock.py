@@ -57,7 +57,7 @@ from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import register_huid_categories, stock_huid_categories
-from app.utils.stock_purity import canonical_pos_stock_purity, pos_stock_purity_values_agree
+from app.utils.stock_purity import canonical_pos_stock_purity, huid_touch_for_stock, pos_stock_purity_values_agree
 
 try:
     from PIL import Image
@@ -81,6 +81,7 @@ _PRINT_QUEUE_META: ContextVar[Optional[dict]] = ContextVar("stock_print_queue_me
 
 STAFF_SUPPLIER_PURITY_RULES = {
     92.0: ("22K", "916"),
+    87.5: ("21K", "875"),
     84.0: ("20K", "833"),
     75.0: ("18K", "750"),
     58.5: ("14K", "585"),
@@ -482,7 +483,7 @@ def _validate_huid_manager_claims(item: StockItemCreate, entries: list[dict]) ->
             )
 
         matches = (
-            _clean_required_text(entry.get("purity")) == _clean_required_text(item.touch)
+            _clean_required_text(entry.get("purity")) == huid_touch_for_stock(item.touch)
             and round(float(entry.get("weight_grams") or 0), 3) == round(float(stock_huid.weight_grams or 0), 3)
             and _clean_required_text(entry.get("category")).casefold() == _clean_required_text(stock_huid.category).casefold()
             and _clean_required_text(entry.get("centre")) == _clean_required_text(stock_huid.centre)
@@ -565,7 +566,7 @@ def _validate_staff_supplier_terms(item_data: dict) -> None:
     if not expected:
         raise HTTPException(
             status_code=422,
-            detail="Staff must choose a supported supplier purity: 92, 84, 75 or 58.5",
+            detail="Staff must choose a supported supplier purity: 92, 87.5, 84, 75 or 58.5",
         )
     expected_purity, expected_touch = expected
     if _clean_required_text(item_data.get("purity")).upper() != expected_purity:
@@ -701,7 +702,7 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
         if not preset or not pos_stock_purity_values_agree(*submitted_purity):
             raise HTTPException(
                 status_code=422,
-                detail="Choose a POS purity: 22K / 916, 20K / 833, 18K / 750 or 14K / 585",
+                detail="Choose a POS purity: 22K / 916, legacy 21K / 875, 20K / 833, 18K / 750 or 14K / 585",
             )
         item_data.update(preset)
     else:

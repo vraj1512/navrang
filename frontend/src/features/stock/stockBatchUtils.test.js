@@ -1,6 +1,6 @@
 import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, inferPieceCount, normalizeHuidCode,
+  getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
   removeBatchDraftRow,
@@ -62,6 +62,8 @@ test('uses supplier purity wastage defaults without replacing manual wastage', (
 
 test.each([
   [{ purity: '91.6' }, { supplierPurity: '92', purity: '22K', touch: '916' }],
+  [{ touch: '875' }, { supplierPurity: '87.5', purity: '21K', touch: '875' }],
+  [{ purity: '87.5' }, { supplierPurity: '87.5', purity: '21K', touch: '875' }],
   [{ touch: '833' }, { supplierPurity: '84', purity: '20K', touch: '833' }],
   [{ supplier_purity: '92', touch: '', purity: '83.30' }, { supplierPurity: '84', purity: '20K', touch: '833' }],
   [{ supplier_purity: '92', touch: '', purity: '75.50' }, { supplierPurity: '75', purity: '18K', touch: '750' }],
@@ -74,8 +76,11 @@ test.each([
 test('only accepts a complete canonical POS purity tuple', () => {
   expect(hasCanonicalPurityPreset({ supplier_purity: '92', purity: '22K', touch: '916' })).toBe(true);
   expect(hasCanonicalPurityPreset({ supplier_purity: '92', purity: '18K', touch: '750' })).toBe(false);
-  expect(normalizePurityPreset({ purity: '21K', touch: '875' })).toBeNull();
-  expect(normalizePurityPreset({ supplier_purity: '92', touch: '', purity: '87.5' })).toBeNull();
+  expect(hasCanonicalPurityPreset({ supplier_purity: '87.5', purity: '21K', touch: '875' })).toBe(true);
+  expect(normalizePurityPreset({ purity: '21K', touch: '875' })).toMatchObject({ purity: '21K', touch: '875' });
+  expect(normalizePurityPreset({ supplier_purity: '92', touch: '', purity: '87.5' })).toMatchObject({ supplierPurity: '87.5', purity: '21K', touch: '875' });
+  expect(huidPurityForStockTouch('875')).toBe('833');
+  expect(huidPurityForStockTouch('916')).toBe('916');
 });
 
 test('calculates net weight exactly once from physical weights', () => {

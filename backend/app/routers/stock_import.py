@@ -156,7 +156,7 @@ def _prefill(doc: dict) -> dict:
     else:
         result.update({"supplier_purity": None, "purity": "", "touch": ""})
         result["purity_import_issue"] = (
-            "This old purity is not available in POS. Choose 22K, 20K, 18K or 14K before saving."
+            "This old purity is not available in POS. Choose 22K, legacy 21K, 20K, 18K or 14K before saving."
         )
     return result
 

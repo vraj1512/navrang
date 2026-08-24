@@ -11,6 +11,12 @@ POS_STOCK_PURITY_PRESETS = (
         "aliases": {"92", "91.6", "916", "22", "22K"},
     },
     {
+        "supplier_purity": 87.5,
+        "purity": "21K",
+        "touch": "875",
+        "aliases": {"87.5", "875", "21", "21K"},
+    },
+    {
         "supplier_purity": 84.0,
         "purity": "20K",
         "touch": "833",
@@ -80,6 +86,12 @@ def canonical_import_pos_stock_purity(item: dict) -> Optional[dict]:
     if purity:
         return canonical_pos_stock_purity(purity)
     return canonical_pos_stock_purity(item.get("supplier_purity"))
+
+
+def huid_touch_for_stock(touch: object) -> str:
+    """Map commercial stock touch to a government-supported HUID purity."""
+    token = _purity_token(touch)
+    return "833" if token == "875" else token
 
 
 def pos_stock_purity_values_agree(*values: object) -> bool:

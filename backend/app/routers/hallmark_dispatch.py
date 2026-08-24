@@ -26,6 +26,7 @@ from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import register_huid_categories
+from app.utils.stock_purity import huid_touch_for_stock
 
 
 router = APIRouter(prefix="/hallmark-dispatches", tags=["Hallmark Dispatch"])
@@ -109,14 +110,20 @@ def _candidate_snapshot(item: dict) -> dict:
         or item.get("tag_workflow_state") == "attached_tallied"
     )
     existing_huids = _existing_huid_rows(item)
+    stock_purity = str(item.get("purity") or "").strip()
+    stock_touch = str(item.get("touch") or "").strip()
+    huid_touch = huid_touch_for_stock(stock_touch)
+    huid_purity = "20K" if huid_touch == "833" and stock_purity.upper() in {"21K", "21", "87.5", "875"} else stock_purity
     return {
         "id": str(item.get("id") or item.get("tag_number")),
         "tag_number": int(item.get("tag_number")),
         "batch_id": item.get("batch_id"),
         "item_name": item.get("item_name") or "",
         "category": item.get("category") or "",
-        "purity": item.get("purity") or "",
-        "touch": item.get("touch") or "",
+        "purity": huid_purity,
+        "touch": huid_touch,
+        "stock_purity": stock_purity,
+        "stock_touch": stock_touch,
         "piece_count": max(1, int(item.get("piece_count") or 1)),
         "gross_weight_grams": round(float(item.get("gross_weight_grams") or 0), 3),
         "net_weight_grams": round(float(item.get("net_weight_grams") or 0), 3),

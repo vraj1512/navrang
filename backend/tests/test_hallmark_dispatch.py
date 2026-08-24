@@ -21,6 +21,7 @@ from app.routers import hallmark_dispatch
 from app.services import hallmark_dispatch_export
 from app.routers.hallmark_dispatch import (
     _candidate_response,
+    _candidate_snapshot,
     _validate_return_rows,
     create_hallmark_dispatch,
     delete_hallmark_dispatch,
@@ -53,6 +54,18 @@ def stock_item(tag, *, state="not_hallmarked", pieces=1, status="in_stock", work
         "huids": [],
         "huid": None,
     }
+
+
+def test_legacy_21k_dispatch_uses_government_supported_20k_huid_purity():
+    item = stock_item(14457)
+    item.update({"purity": "21K", "touch": "875"})
+
+    snapshot = _candidate_snapshot(item)
+
+    assert snapshot["purity"] == "20K"
+    assert snapshot["touch"] == "833"
+    assert snapshot["stock_purity"] == "21K"
+    assert snapshot["stock_touch"] == "875"
 
 
 def return_piece(code="ABC123", issue_date=date(2026, 8, 17)):

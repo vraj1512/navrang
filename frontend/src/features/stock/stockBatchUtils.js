@@ -2,6 +2,7 @@ import { rollUpAddonCharges } from './posAddons';
 
 export const PURITY_PRESETS = [
   { supplierPurity: '92', purity: '22K', touch: '916', label: '92 → 916 (22K)' },
+  { supplierPurity: '87.5', purity: '21K', touch: '875', label: '87.5 → 875 (21K; HUID as 833 / 20K)' },
   { supplierPurity: '84', purity: '20K', touch: '833', label: '84 → 833 (20K)' },
   { supplierPurity: '75', purity: '18K', touch: '750', label: '75 → 750 (18K)' },
   { supplierPurity: '58.5', purity: '14K', touch: '585', label: '58.5 → 585 (14K)' },
@@ -9,6 +10,7 @@ export const PURITY_PRESETS = [
 
 const PURITY_ALIASES = [
   ['92', '91.6', '916', '22', '22K'],
+  ['87.5', '875', '21', '21K'],
   ['84', '83.3', '833', '20', '20K'],
   ['75', '75.3', '75.5', '750', '18', '18K'],
   ['58.5', '585', '14', '14K'],
@@ -31,6 +33,10 @@ export function normalizePurityPreset(item = {}) {
   if (!sourceToken) return null;
   const index = PURITY_ALIASES.findIndex((aliases) => aliases.includes(sourceToken));
   return index >= 0 ? PURITY_PRESETS[index] : null;
+}
+
+export function huidPurityForStockTouch(touch) {
+  return purityToken(touch) === '875' ? '833' : purityToken(touch);
 }
 
 export function hasCanonicalPurityPreset(item = {}) {
@@ -383,7 +389,7 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
   const managerPurityMismatch = (row.huids || []).some((slot) => (
     slot?._huid_manager_entry_id
     && slot?._huid_manager_purity
-    && String(slot._huid_manager_purity) !== String(row.touch || '')
+    && String(slot._huid_manager_purity) !== huidPurityForStockTouch(row.touch)
   ));
   if (managerPurityMismatch) {
     issues.push({ field: 'huids', label: 'matching HUID purity', message: 'A selected HUID Manager entry does not match this stock purity' });

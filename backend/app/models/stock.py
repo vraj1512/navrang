@@ -150,7 +150,7 @@ class StockItemBase(BaseModel):
     # Supplier Info
     supplier_id: Optional[str] = Field(None, description="Supplier reference")
     supplier_name: Optional[str] = Field(None, description="Supplier name copied at entry time")
-    supplier_purity: Optional[float] = Field(None, ge=0, le=999, description="Supplier-accounting purity such as 92 or 84")
+    supplier_purity: Optional[float] = Field(None, ge=0, le=999, description="Supplier-accounting purity such as 92, legacy 87.5, or 84")
     supplier_batch: Optional[str] = Field(None, description="Batch identifier")
     po_number: Optional[str] = Field(None, description="Purchase order number")
 
