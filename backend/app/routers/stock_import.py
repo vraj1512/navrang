@@ -100,6 +100,20 @@ def _catalog_mapping(mapping: Dict[str, str], label: str) -> Dict[str, str]:
     return cleaned
 
 
+PIECE_COUNT_RULES = (
+    (3, ("pendant set", "pendal set", "pendent set", "necklace set", "bridal set", "layered set", "choker set")),
+    (2, ("tops", "earring", "earing", "jhumka", "butti", "bali", "bangle", "bangles", "kada", "kadi", "payal", "anklet", "pair")),
+)
+
+
+def _category_piece_count(doc: dict) -> int:
+    text = f"{doc.get('category') or ''} {doc.get('item_name') or ''}".lower()
+    for count, keywords in PIECE_COUNT_RULES:
+        if any(keyword in text for keyword in keywords):
+            return count
+    return 1
+
+
 def _prefill_huids_at_gross_weight(doc: dict) -> List[dict]:
     """Return HUID review slots with the certificate's gross piece weight.
 
@@ -148,6 +162,7 @@ def _prefill(doc: dict) -> dict:
     result["piece_count"] = max(
         1,
         int(doc.get("piece_count") or 1),
+        _category_piece_count(doc),
         len(result["huids"]),
     )
     preset = canonical_import_pos_stock_purity(doc)

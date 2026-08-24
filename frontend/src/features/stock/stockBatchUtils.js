@@ -102,7 +102,7 @@ export function isStoredTagPrintRecommended(item = {}) {
 
 const PIECE_COUNT_RULES = [
   { count: 3, keywords: ['pendant set', 'pendal set', 'pendent set', 'necklace set', 'bridal set', 'layered set', 'choker set'] },
-  { count: 2, keywords: ['tops', 'earring', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair'] },
+  { count: 2, keywords: ['tops', 'earring', 'earing', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair'] },
 ];
 
 export function inferPieceCount(category, itemName) {
@@ -112,6 +112,16 @@ export function inferPieceCount(category, itemName) {
     if (rule.keywords.some((keyword) => haystack.includes(keyword))) return rule.count;
   }
   return 1;
+}
+
+export function inferPhysicalPieceCount(item = {}) {
+  const declared = Math.max(1, Number.parseInt(item.piece_count, 10) || 1);
+  const inferred = inferPieceCount(item.category, item.item_name);
+  const slotCount = Array.isArray(item.huids)
+    ? item.huids.filter((slot) => String(slot?.huid || '').trim()).length
+    : 0;
+  const legacyHuidCount = String(item.huid || '').split(/[,;/]+/).map((code) => code.trim()).filter(Boolean).length;
+  return Math.min(MAX_PIECE_COUNT, Math.max(declared, inferred, slotCount, legacyHuidCount));
 }
 
 export function makeHuidSlot(defaults = {}) {
@@ -263,18 +273,25 @@ export function normalizeRestoredBatchRows(rows) {
   if (!Array.isArray(rows)) return [];
   return rows
     .filter((row) => row && typeof row === 'object' && !Array.isArray(row))
-    .map((row) => ({
-      ...row,
-      // Older builds persisted FastAPI validation arrays here. Rendering those
-      // objects as React children crashes the entire restored batch screen.
-      create_error: typeof row.create_error === 'string'
-        ? row.create_error
-        : row.create_error
-          ? 'Previous save failed. Review this item and try again.'
-          : '',
-      // A browser can close while a request is in flight; restored rows must be editable.
-      create_status: row.create_status === 'saving' ? 'draft' : row.create_status,
-    }));
+    .map((row) => {
+      const pieceCount = inferPhysicalPieceCount(row);
+      return {
+        ...row,
+        piece_count: pieceCount,
+        addons: (row.addons || []).map((addon) => addon.addon_type === 'Hallmark'
+          ? { ...addon, quantity: pieceCount, rate: HALLMARK_RATE_PER_PIECE, amount: pieceCount * HALLMARK_RATE_PER_PIECE }
+          : addon),
+        // Older builds persisted FastAPI validation arrays here. Rendering those
+        // objects as React children crashes the entire restored batch screen.
+        create_error: typeof row.create_error === 'string'
+          ? row.create_error
+          : row.create_error
+            ? 'Previous save failed. Review this item and try again.'
+            : '',
+        // A browser can close while a request is in flight; restored rows must be editable.
+        create_status: row.create_status === 'saving' ? 'draft' : row.create_status,
+      };
+    });
 }
 
 export function removeBatchDraftRow(rows, activeIndex, removeIndex) {

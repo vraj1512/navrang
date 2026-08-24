@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
@@ -232,10 +232,7 @@ function SingleStockEntry({ tagNumber }) {
   };
 
   function applyPrefill(prefill) {
-    const inferredPieceCount = inferPieceCount(prefill?.category, prefill?.item_name);
-    const pieceCount = inferredPieceCount > 1
-      ? inferredPieceCount
-      : Math.max(1, Number(prefill?.piece_count) || 1);
+    const pieceCount = inferPhysicalPieceCount(prefill);
     const purityPreset = normalizePurityPreset(prefill);
     setPurityImportIssue(purityPreset ? '' : (
       prefill?.purity_import_issue
@@ -268,7 +265,14 @@ function SingleStockEntry({ tagNumber }) {
     [munimRef],
   );
   const restoreDraft = useCallback((draft) => {
-    if (draft?.form) setF(draft.form);
+    if (draft?.form) {
+      const pieceCount = inferPhysicalPieceCount(draft.form);
+      setF({
+        ...draft.form,
+        piece_count: pieceCount,
+        addons: normalizeAddonsForForm({ ...draft.form, piece_count: pieceCount }),
+      });
+    }
     if (draft?.createKey) createKeyRef.current = draft.createKey;
     setLoading(false);
     if (draft?.purityImportIssue !== undefined) setPurityImportIssue(draft.purityImportIssue);

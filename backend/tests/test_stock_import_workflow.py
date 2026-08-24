@@ -133,6 +133,18 @@ def test_import_prefill_accepts_legacy_21k_for_pos():
     assert "purity_import_issue" not in prefill
 
 
+@pytest.mark.parametrize(
+    ("doc", "expected_count"),
+    [
+        ({"category": "TOPS", "item_name": "EARINGS", "piece_count": 1}, 2),
+        ({"category": "Pendant Set", "item_name": "PENDAL SET", "piece_count": 1}, 3),
+        ({"category": "Unknown", "piece_count": 1, "huids": [{"huid": "QRP11S"}, {"huid": "QM3NLF"}]}, 2),
+    ],
+)
+def test_import_prefill_reconciles_physical_piece_count(doc, expected_count):
+    assert stock_import._prefill(doc)["piece_count"] == expected_count
+
+
 def test_import_prefill_replaces_legacy_net_huid_weight_with_gross_weight():
     prefill = stock_import._prefill({
         "munim_ref": "RING407",
