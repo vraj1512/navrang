@@ -253,6 +253,11 @@ class StockItemCreate(StockItemBase):
         if len(set(normalized_manager_ids)) != len(normalized_manager_ids):
             raise ValueError("A HUID Manager entry can only be selected once")
         self.huid_manager_entry_ids = normalized_manager_ids
+        category_text = f"{self.category or ''} {self.item_name or ''}".lower()
+        if any(keyword in category_text for keyword in ('tops', 'earring', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair')):
+            self.piece_count = 2
+        elif any(keyword in category_text for keyword in ('pendant set', 'pendal set', 'pendent set', 'necklace set', 'bridal set', 'layered set', 'choker set')):
+            self.piece_count = 3
         net_weight = round(
             self.gross_weight_grams
             - self.less_weight_grams
