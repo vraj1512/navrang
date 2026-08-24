@@ -449,7 +449,7 @@ function SingleStockEntry({ tagNumber }) {
   function addAddon(type) {
     setF((current) => {
       if (type === 'Hallmark' && (current.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return current;
-      return { ...current, addons: [...(current.addons || []), makeAddon(type)] };
+      return { ...current, addons: [...(current.addons || []), makeAddon(type, current.piece_count)] };
     });
   }
 

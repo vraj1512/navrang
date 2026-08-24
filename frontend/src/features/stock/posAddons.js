@@ -24,14 +24,16 @@ export const MORE_ADDON_TYPES = ADDON_TYPES.filter(({ type }) => (
   !COMMON_ADDONS.includes(type) || type === 'Dull Polish'
 ));
 
-export function makeAddon(type) {
+export function makeAddon(type, pieceCount = 1) {
   const c = ADDON_TYPES.find((t) => t.type === type) || ADDON_TYPES[ADDON_TYPES.length - 1];
+  const quantity = type === 'Hallmark' ? Math.max(1, Number.parseInt(pieceCount, 10) || 1) : 1;
   return {
     ...EMPTY_ADDON,
     addon_type: type,
     label: type,
+    quantity,
     rate: c.defaultRate || 0,
-    amount: c.hasQty ? (c.defaultRate || 0) * 1 : (c.defaultRate || 0),
+    amount: c.hasQty ? (c.defaultRate || 0) * quantity : (c.defaultRate || 0),
   };
 }
 
