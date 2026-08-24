@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'fix', title: 'Supplier advance metal can exceed the current payable balance', desc: 'Staff can again give fine metal to a supplier in advance even when it is more than the supplier’s current fine balance. Cash and rate-cut settlements still block accidental overpayment.', commit: 'pending' },
       { type: 'fix', title: 'Hallmark button now uses the product piece count', desc: 'All remaining old-stock products now reconcile physical pieces from their category, saved count and imported HUIDs. Adding Hallmark to Tops or earrings immediately creates 2 pieces at ₹45 each, while pendant sets create 3 pieces at ₹45 each. The button no longer starts every product at one Hallmark piece.', commit: 'pending' },
       { type: 'fix', title: 'Old-stock polish charge buttons match the shop workflow', desc: 'Copy Rhodium has been removed from the old-stock charge choices, Oxidise is now available as a quick button, and More includes Oxidise + Dull Polish plus a separate Dull Polish option.', commit: 'pending' },
       { type: 'fix', title: 'Hallmark charges stay fixed at the government rate', desc: 'The old-stock calculator now splits less-weight value between Diamond at 70% and Rhodium at 30%. Hallmark is charged separately at exactly ₹45 per physical piece, so a ring is ₹45, Tops are ₹90 and a pendant set is ₹135.', commit: 'pending' },
