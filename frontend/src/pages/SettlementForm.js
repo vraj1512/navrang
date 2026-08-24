@@ -10,7 +10,6 @@ import { Card } from "../components/ui/card";
 import { toast } from "sonner";
 import imageCompression from "browser-image-compression";
 import {
-import AppLayout from '../components/AppLayout';
   Check,
   ChevronRight,
   ChevronLeft,
@@ -403,7 +402,6 @@ const SettlementForm = () => {
   ];
 
   return (
-    <AppLayout>
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950">
 
       {/* Modern Header */}
@@ -997,7 +995,6 @@ const SettlementForm = () => {
         }
       `}</style>
     </div>
-      </AppLayout>
   );
 };
 

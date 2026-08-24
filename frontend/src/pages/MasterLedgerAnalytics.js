@@ -6,7 +6,6 @@ import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { toast } from 'sonner';
 import {
-import AppLayout from '../components/AppLayout';
   TrendingUp,
   TrendingDown,
   Scale,
@@ -106,9 +105,7 @@ const MasterLedgerAnalytics = () => {
       .reduce((sum, s) => {
         const rate = s.rate_per_gram || 0;
         const amount = s.amount || 0;
-          <AppLayout>
         return sum + (amount * rate);
-          </AppLayout>
       }, 0);
 
     const netCashBalance = totalCashIn + rateCutConversions - totalCashOut;

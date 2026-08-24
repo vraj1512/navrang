@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import AppLayout from '../components/AppLayout';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -111,8 +110,7 @@ const PaymentReminders = () => {
   });
 
   return (
-    <AppLayout>
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-purple-950/30 dark:to-slate-900 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-purple-950/30 dark:to-slate-900 p-6">
       {/* Header */}
       <div className="max-w-6xl mx-auto mb-6">
         <div className="flex items-center gap-4 mb-4">
@@ -372,7 +370,6 @@ const PaymentReminders = () => {
         )}
       </div>
     </div>
-    </AppLayout>
   );
 };
 

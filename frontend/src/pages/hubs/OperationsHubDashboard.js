@@ -4,7 +4,7 @@ import { get } from '../../utils/api';
 import { Card } from '../../components/ui/card';
 import { Sparkles, HandCoins, Users, Package, Bell } from 'lucide-react';
 
-import AppLayout from '../components/AppLayout';
+import AppLayout from '../../components/AppLayout';
 /**
  * Operations Hub Dashboard
  * Fully responsive - mobile (99%) and desktop/web

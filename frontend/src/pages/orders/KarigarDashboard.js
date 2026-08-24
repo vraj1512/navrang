@@ -5,7 +5,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { get, put } from '../../utils/api';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import {
-import AppLayout from '../../components/AppLayout';
   RefreshCw,
   AlertTriangle,
   Clock,
@@ -79,31 +78,29 @@ const SkeletonCard = () => (
 const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, loading }) => {
   if (!open) return null;
   return (
-    <AppLayout>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-              <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
-              <p className="text-gray-600 text-sm mb-6">{message}</p>
-              <div className="flex gap-3">
-                <button
-                  onClick={onCancel}
-                  disabled={loading}
-                  className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold text-base active:bg-gray-50 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={onConfirm}
-                  disabled={loading}
-                  className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-base active:bg-emerald-700 disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Confirm
-                </button>
-              </div>
-            </div>
-          </div>
-    </AppLayout>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
+        <p className="text-gray-600 text-sm mb-6">{message}</p>
+        <div className="flex gap-3">
+          <button
+            onClick={onCancel}
+            disabled={loading}
+            className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold text-base active:bg-gray-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={loading}
+            className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-base active:bg-emerald-700 disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };
 

@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import Pagination from "../components/Pagination";
 import { Search } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
-import AppLayout from '../components/AppLayout';
 
 const SupplierMaster = () => {
   const navigate = useNavigate();
@@ -60,9 +59,7 @@ const SupplierMaster = () => {
     if (!gst) return { valid: true, error: '' }; // Optional field
     const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
     if (gst.length !== 15) {
-        <AppLayout>
       return { valid: false, error: 'GST number must be 15 characters' };
-        </AppLayout>
     }
     if (!gstRegex.test(gst)) {
       return { valid: false, error: 'Invalid GST format (e.g., 24AAKFN2459A1ZK)' };
