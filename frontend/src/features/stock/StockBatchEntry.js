@@ -13,7 +13,7 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
@@ -26,9 +26,8 @@ const selectF = Fh + ' appearance-none bg-[image:url("data:image/svg+xml,%3Csvg 
 
 const fmt = (n, d = 3) => (Number.isFinite(+n) ? (+n).toFixed(d) : (0).toFixed(d));
 function rowFromMunim(p) {
-  const pieceCount = Math.max(1, Number(p.piece_count) || 1);
   const rawHuids = (p.huids || []).filter((h) => h.huid);
-  const effectivePieceCount = Math.max(pieceCount, rawHuids.length);
+  const effectivePieceCount = inferPhysicalPieceCount({ ...p, huids: rawHuids });
   const huidSlots = prepareImportedHuidSlots(rawHuids, effectivePieceCount, {
     grossWeightGrams: p.gross_weight_grams,
     category: p.category,

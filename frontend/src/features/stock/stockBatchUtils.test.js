@@ -1,6 +1,6 @@
 import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, calculateOldStockChargeAllocation, cleanHuidsForPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizeHuidCode,
+  getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
   removeBatchDraftRow,
@@ -130,6 +130,15 @@ test('blocks a stock row when deductions reduce net weight to zero', () => {
     label: 'positive net weight',
     message: 'Net weight must be more than 0 after deductions',
   });
+});
+
+test('repairs piece count and Hallmark when restoring an old TOPS batch draft', () => {
+  const [restored] = normalizeRestoredBatchRows([{
+    category: 'TOPS', item_name: 'EARINGS', piece_count: 1, huids: [{ huid: 'QRP11S' }, { huid: 'QM3NLF' }],
+    addons: [{ addon_type: 'Hallmark', quantity: 1, rate: 45, amount: 45 }],
+  }]);
+  expect(restored.piece_count).toBe(2);
+  expect(restored.addons[0]).toMatchObject({ quantity: 2, rate: 45, amount: 90 });
 });
 
 test('keeps legacy FastAPI validation objects out of restored batch JSX', () => {
@@ -304,6 +313,13 @@ test('removing the last HUID returns a BIS item to HUID pending', () => {
     hallmark_state: 'stamped_no_huid',
     has_bis_hallmark: true,
   });
+});
+
+test('reconciles legacy piece count from category and imported HUIDs', () => {
+  expect(inferPhysicalPieceCount({ category: 'TOPS', item_name: 'EARINGS', piece_count: 1 })).toBe(2);
+  expect(inferPhysicalPieceCount({ category: 'Unknown', piece_count: 1, huids: [{ huid: 'QRP11S' }, { huid: 'QM3NLF' }] })).toBe(2);
+  expect(inferPhysicalPieceCount({ category: 'Ring', piece_count: 1, huids: [{ huid: '' }, { huid: '' }] })).toBe(1);
+  expect(inferPhysicalPieceCount({ category: 'Pendant Set', piece_count: 1 })).toBe(3);
 });
 
 test('infers piece count from category and item name', () => {
