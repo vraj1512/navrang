@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, X } from 'lucide-react';
+import { AlertTriangle, Calculator, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, X } from 'lucide-react';
 import { get, getApiErrorMessage, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 
@@ -74,7 +74,7 @@ function normalizeAddonsForForm(item = {}) {
   }));
 }
 
-function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon }) {
+function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon, onCalculateDiamond }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const total = addonsTotal(addons);
 
@@ -139,6 +139,7 @@ function ExtraCharges({ addons, onAddAddon, onUpdateAddon, onRemoveAddon }) {
                 {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" className={inputCls + ' px-2 font-mono'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
                 {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" className={inputCls + ' px-2 font-mono'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
                 <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" className={inputCls + ' px-2 font-mono font-semibold'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
+                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title="Calculate diamond, rhodium and hallmark allocation"><Calculator size={15} /> Calculate</button>}
                 <button type="button" onClick={() => onRemoveAddon(index)} aria-label={`Remove ${addon.label || addon.addon_type} charge`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={17} strokeWidth={2.2} /></button>
               </div>
             );
@@ -200,6 +201,7 @@ function SingleStockEntry({ tagNumber }) {
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
   const [suppliers, setSuppliers] = useState([]);
+  const [goldRates, setGoldRates] = useState(null);
   const { categories: huidCategories, loading: huidCategoriesLoading, error: huidCategoriesError, rememberCategories } = useHuidCategories();
   const createKeyRef = useRef(crypto.randomUUID());
 
@@ -211,6 +213,10 @@ function SingleStockEntry({ tagNumber }) {
         [k]: v,
         ...(k === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
       };
+      if (['item_name', 'category'].includes(k)) {
+        const inferredPieceCount = inferPieceCount(next.category, next.item_name);
+        if (inferredPieceCount > 1) next.piece_count = inferredPieceCount;
+      }
       if (['item_name', 'category', 'gross_weight_grams'].includes(k)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
           grossWeightGrams: next.gross_weight_grams,
@@ -222,7 +228,10 @@ function SingleStockEntry({ tagNumber }) {
   };
 
   function applyPrefill(prefill) {
-    const pieceCount = Math.max(1, Number(prefill?.piece_count) || 1);
+    const inferredPieceCount = inferPieceCount(prefill?.category, prefill?.item_name);
+    const pieceCount = inferredPieceCount > 1
+      ? inferredPieceCount
+      : Math.max(1, Number(prefill?.piece_count) || 1);
     const purityPreset = normalizePurityPreset(prefill);
     setPurityImportIssue(purityPreset ? '' : (
       prefill?.purity_import_issue
@@ -305,6 +314,12 @@ function SingleStockEntry({ tagNumber }) {
       .finally(() => setLoading(false));
     return undefined;
   }, [isEdit, tagNumber, initialMunimPrefill, munimRef, navigate]);
+
+  useEffect(() => {
+    get('/gold-rates/today')
+      .then((res) => setGoldRates(res.data || res))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     get('/suppliers?page=1&page_size=100')
@@ -396,6 +411,33 @@ function SingleStockEntry({ tagNumber }) {
 
   function removeAddon(index) {
     setF((current) => ({ ...current, addons: (current.addons || []).filter((_, addonIndex) => addonIndex !== index) }));
+  }
+
+  function calculateDiamondAllocation() {
+    const weight = Number(f.less_weight_grams) || 0;
+    const purityKey = String(f.purity || '22K').toLowerCase().replace(/[^0-9]/g, '');
+    const rate = Number(goldRates?.[`rate_${purityKey}k`]) || Number(goldRates?.rate_22k) || 0;
+    if (!(weight > 0) || !(rate > 0)) {
+      toast.error('Enter less weight and make sure today’s gold rate is available');
+      return;
+    }
+    const metalValue = weight * rate;
+    const diamond = Math.round(metalValue * 0.5);
+    const rhodium = Math.round(metalValue * (1375 / 3750));
+    const hallmark = Math.max(0, Math.round(metalValue - diamond - rhodium));
+    const pieceCount = Math.max(1, Number(f.piece_count) || 1);
+    const amounts = { Diamond: diamond, Rhodium: rhodium, Hallmark: hallmark };
+    setF((current) => {
+      const next = [...(current.addons || [])];
+      Object.entries(amounts).forEach(([type, amount]) => {
+        const index = next.findIndex((addon) => addon.addon_type === type);
+        const patch = { addon_type: type, label: type, quantity: type === 'Hallmark' ? pieceCount : 1, weight: type === 'Diamond' ? weight : 0, rate: type === 'Hallmark' ? amount / pieceCount : (type === 'Diamond' ? rate : amount), amount };
+        if (index >= 0) next[index] = { ...next[index], ...patch };
+        else next.push({ ...makeAddon(type), ...patch });
+      });
+      return { ...current, addons: next };
+    });
+    toast.success(`₹${metalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })} split into diamond, rhodium and hallmark`);
   }
 
   function validate() {
@@ -678,7 +720,7 @@ function SingleStockEntry({ tagNumber }) {
             {isAdmin && <Field label="Making method"><select className={inputCls} value={f.making_charge_type} onChange={set('making_charge_type')}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
             <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
           </div>
-          <ExtraCharges addons={f.addons || []} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} />
+          <ExtraCharges addons={f.addons || []} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} onCalculateDiamond={calculateDiamondAllocation} />
           </section>
 
           <PiecesHuidSection

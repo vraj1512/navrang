@@ -78,7 +78,7 @@ export function isStoredTagPrintRecommended(item = {}) {
 }
 
 const PIECE_COUNT_RULES = [
-  { count: 3, keywords: ['pendant set', 'necklace set', 'bridal set', 'layered set', 'choker set'] },
+  { count: 3, keywords: ['pendant set', 'pendal set', 'pendent set', 'necklace set', 'bridal set', 'layered set', 'choker set'] },
   { count: 2, keywords: ['tops', 'earring', 'jhumka', 'butti', 'bali', 'bangle', 'bangles', 'kada', 'kadi', 'payal', 'anklet', 'pair'] },
 ];
 

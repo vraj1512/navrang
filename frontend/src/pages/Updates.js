@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-18',
     updates: [
+      { type: 'feat', title: 'Import charge calculator and set piece counts', desc: 'Old-stock review now includes Dull Polish and Copy Rhodium choices, plus a calculator that splits metal value into diamond, rhodium and hallmark charges using today’s selected-karat rate. Tops use 2 pieces and pendant or pendal sets use 3, so hallmark quantities match the physical set.', commit: 'pending' },
       { type: 'feat', title: 'Bring Back Challan for Incoming Jewellery', desc: 'Create delivery documents for jewellery being transported from a supplier back to the shop. Each challan includes item weights, insurance value, carrier details, optional payment voucher, QR-code delivery confirmation, and a stamped PDF that protects the delivery person during transport and supports insurance claims.', commit: 'e0f8dd46' },
       { type: 'feat', title: 'Command Center Shows Pending Challans', desc: 'Admin Command Center now displays pending Bring Back Challans with quick access to mark delivered, soft-delete incorrect entries, and view all challan details. Admins can bypass QR scan for trusted deliveries and permanently delete challans from trash when needed.', commit: 'd04c32e6' },
       { type: 'fix', title: 'Settings Actions and Logout Work Reliably', desc: 'Logout now closes the server session before returning to Login, Backup opens the current Admin Control Panel, and duplicate mobile navigation no longer sits over page controls.', commit: 'pending' },
