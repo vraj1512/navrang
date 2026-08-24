@@ -12,6 +12,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { get, post, patch } from '../../utils/api';
+import AppLayout from '../../components/AppLayout';
 
 const CATEGORIES = [
   { value: 'chain',      label: 'Chains' },
@@ -87,7 +88,11 @@ const OrderTemplateForm = () => {
       }
     })();
 
-    return () => { cancelled = true; };
+    return (
+    <AppLayout>
+      
+    </AppLayout>
+  ) => { cancelled = true; };
   }, [id, isEdit, navigate]);
 
   // ── Field helpers ────────────────────────────────────────────────────────────

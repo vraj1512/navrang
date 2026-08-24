@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import {
+import AppLayout from '../components/AppLayout';
   Truck, Plus, Search, MapPin, Smartphone, User, Clock, Edit, Filter,
   CheckCircle, XCircle, ArrowLeft, RefreshCw, Package, AlertTriangle, Timer
 } from 'lucide-react';
@@ -75,6 +76,7 @@ const ParcelDelivery = () => {
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
       return (
+        <AppLayout>
         d.supplier_name?.toLowerCase().includes(q) ||
         d.id?.toLowerCase().includes(q) ||
         d.courier?.toLowerCase().includes(q)
@@ -82,6 +84,7 @@ const ParcelDelivery = () => {
     }
     return true;
   });
+        </AppLayout>
 
   // Summary stats
   const stats = {

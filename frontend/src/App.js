@@ -576,7 +576,7 @@ function App() {
                       <Route
                         path="/payment-reminders"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['installments']}>
                             <PaymentReminders />
                           </ProtectedRoute>
                         }
@@ -836,7 +836,7 @@ function App() {
                       <Route
                         path="/challan"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
                             <ChallanList />
                           </ProtectedRoute>
                         }
@@ -844,7 +844,7 @@ function App() {
                       <Route
                         path="/challan/new"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
                             <ChallanForm />
                           </ProtectedRoute>
                         }
@@ -852,7 +852,7 @@ function App() {
                       <Route
                         path="/challan/:challanId"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
                             <ChallanDetail />
                           </ProtectedRoute>
                         }
@@ -862,7 +862,7 @@ function App() {
                       <Route
                         path="/bring-back-challan"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
                             <BringBackChallanList />
                           </ProtectedRoute>
                         }
@@ -870,7 +870,7 @@ function App() {
                       <Route
                         path="/bring-back-challan/new"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
                             <BringBackChallanForm />
                           </ProtectedRoute>
                         }
@@ -878,7 +878,7 @@ function App() {
                       <Route
                         path="/bring-back-challan/:challanId"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
                             <BringBackChallanDetail />
                           </ProtectedRoute>
                         }

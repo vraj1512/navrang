@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
+import AppLayout from '../../components/AppLayout';
 import {
   Package,
   Plus,
@@ -281,6 +282,7 @@ const OrderHub = () => {
   const comingSoonFeatures = features.filter(f => f.status === 'coming_soon');
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4 md:p-6">
       {/* Header */}
       <div className="max-w-7xl mx-auto mb-6 md:mb-8">
@@ -439,6 +441,7 @@ const OrderHub = () => {
         </p>
       </div>
     </div>
+  </AppLayout>
   );
 };
 

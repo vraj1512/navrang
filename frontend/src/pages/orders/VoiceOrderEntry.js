@@ -7,6 +7,7 @@ import { ArrowLeft, Mic, StopCircle, CheckCircle2, Star, AlertCircle, Loader2 } 
 import { toast } from 'sonner';
 import { postFormData } from '../../utils/api';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
+import AppLayout from '../../components/AppLayout';
 
 /**
  * 🎤 VOICE ORDER ENTRY - AI-Powered Speech-to-Order
@@ -34,7 +35,11 @@ const VoiceOrderEntry = () => {
 
   useEffect(() => {
     restoreDraftFromStorage();
-    return () => {
+    return (
+    <AppLayout>
+      
+    </AppLayout>
+  ) => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);

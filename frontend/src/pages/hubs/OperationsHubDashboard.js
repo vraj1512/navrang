@@ -4,6 +4,7 @@ import { get } from '../../utils/api';
 import { Card } from '../../components/ui/card';
 import { Sparkles, HandCoins, Users, Package, Bell } from 'lucide-react';
 
+import AppLayout from '../components/AppLayout';
 /**
  * Operations Hub Dashboard
  * Fully responsive - mobile (99%) and desktop/web
@@ -65,6 +66,7 @@ const OperationsHubDashboard = () => {
   ];
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
       {/* Header */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
@@ -261,6 +263,7 @@ const OperationsHubDashboard = () => {
         </div>
       </main>
     </div>
+  </AppLayout>
   );
 };
 

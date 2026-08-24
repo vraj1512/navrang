@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { get } from '../../utils/api';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { Card } from '../../components/ui/card';
+import AppLayout from '../components/AppLayout';
 import {
   Package,
   Clock,
@@ -175,6 +176,7 @@ const OrderHubDashboard = () => {
   const showAlert = !loading && (metrics.overdue > 0 || metrics.ready > 0);
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
 
       {/* ── Header ── */}
@@ -387,6 +389,7 @@ const OrderHubDashboard = () => {
         </div>
       </main>
     </div>
+  </AppLayout>
   );
 };
 

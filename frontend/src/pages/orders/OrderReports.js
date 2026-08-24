@@ -4,6 +4,7 @@ import { get } from '../../utils/api';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import {
+import AppLayout from '../../components/AppLayout';
   BarChart3,
   Download,
   RefreshCw,
@@ -104,27 +105,29 @@ const StatusBarChart = ({ data, total }) => {
     return <p className="text-sm text-gray-400 dark:text-gray-500 py-4 text-center">No data available</p>;
   }
   return (
-    <div className="space-y-3">
-      {data.map(({ key, label, count }) => {
-        const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-        return (
-          <div key={key} className="flex items-center gap-3">
-            <span className={`w-24 sm:w-28 text-xs sm:text-sm font-medium shrink-0 ${BAR_LABEL_COLORS[key] || 'text-gray-600 dark:text-gray-400'}`}>
-              {label}
-            </span>
-            <div className="flex-1 bg-gray-100 dark:bg-gray-700 rounded-full h-4 overflow-hidden">
-              <div
-                className={`${BAR_COLORS[key] || 'bg-gray-400'} h-4 rounded-full transition-all duration-500`}
-                style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%` }}
-              />
-            </div>
-            <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 w-20 text-right shrink-0">
-              {fmtNum(count)} ({pct}%)
-            </span>
+    <AppLayout>
+      <div className="space-y-3">
+            {data.map(({ key, label, count }) => {
+              const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+              return (
+                <div key={key} className="flex items-center gap-3">
+                  <span className={`w-24 sm:w-28 text-xs sm:text-sm font-medium shrink-0 ${BAR_LABEL_COLORS[key] || 'text-gray-600 dark:text-gray-400'}`}>
+                    {label}
+                  </span>
+                  <div className="flex-1 bg-gray-100 dark:bg-gray-700 rounded-full h-4 overflow-hidden">
+                    <div
+                      className={`${BAR_COLORS[key] || 'bg-gray-400'} h-4 rounded-full transition-all duration-500`}
+                      style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%` }}
+                    />
+                  </div>
+                  <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 w-20 text-right shrink-0">
+                    {fmtNum(count)} ({pct}%)
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        );
-      })}
-    </div>
+    </AppLayout>
   );
 };
 

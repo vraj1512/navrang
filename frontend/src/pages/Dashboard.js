@@ -19,6 +19,7 @@ import {
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
   Fingerprint, Trash2, ChevronRight, Wallet, Truck, Clock, CheckCircle, AlertCircle
 } from 'lucide-react';
+import AppLayout from '../components/AppLayout';
 
 /**
  * Navrang Jewellers — Admin Dashboard v2 (redesigned)
