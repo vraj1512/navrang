@@ -1,10 +1,25 @@
 import {
-  applyPurityPreset, applySupplierWastage, buildStockPayload, cleanHuidsForPayload, computeNetWeight,
+  applyPurityPreset, applySupplierWastage, buildStockPayload, calculateOldStockChargeAllocation, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
   removeBatchDraftRow,
 } from './stockBatchUtils';
+import { recalcAddon } from './posAddons';
+
+test('splits old-stock value 70/30 and keeps hallmark fixed at 45 per piece', () => {
+  expect(calculateOldStockChargeAllocation(0.25, 15000, 1)).toEqual({
+    metalValue: 3750, pieceCount: 1, Diamond: 2625, Rhodium: 1125, Hallmark: 45,
+  });
+  expect(calculateOldStockChargeAllocation(0.25, 15000, 2).Hallmark).toBe(90);
+  expect(calculateOldStockChargeAllocation(0.25, 15000, 3).Hallmark).toBe(135);
+});
+
+test('prevents hallmark rate and amount from changing away from 45 per piece', () => {
+  expect(recalcAddon({ addon_type: 'Hallmark', quantity: 2, rate: 999, amount: 999 }, 'amount', 500)).toMatchObject({
+    quantity: 2, rate: 45, amount: 90,
+  });
+});
 
 const completeRow = {
   client_id: 'client-1',
@@ -394,6 +409,21 @@ test('rejects malformed and duplicate HUIDs on a row', () => {
     ],
   };
   expect(validateStockRow(dupes, { imagesRequired: false })).toBe('Two pieces have the same HUID');
+});
+
+test('canonicalizes hallmark to 45 times the physical piece count in payloads', () => {
+  const payload = buildStockPayload({
+    ...completeRow,
+    piece_count: 3,
+    addons: [
+      { addon_type: 'Hallmark', label: 'Hallmark', quantity: 1, rate: 500, amount: 500 },
+      { addon_type: 'Hallmark', label: 'Duplicate', quantity: 9, rate: 999, amount: 999 },
+    ],
+  }, { batch_id: 'NJ-260724-01', supplier_batch: '', po_number: '' }, { id: 's1', name: 'X' });
+
+  expect(payload.addons).toHaveLength(1);
+  expect(payload.addons[0]).toMatchObject({ quantity: 3, rate: 45, amount: 135 });
+  expect(payload.hallmark_charges).toBe(135);
 });
 
 test('includes piece count and cleaned HUIDs in the payload', () => {

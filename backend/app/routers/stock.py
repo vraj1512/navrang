@@ -90,6 +90,34 @@ TAG_PRINT_RULE_VERSION = "gross-under-2-or-huid-v1"
 DEFAULT_TAG_PRINT_THRESHOLD_GRAMS = 2.0
 
 
+HALLMARK_RATE_PER_PIECE = 45.0
+
+
+def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dict]:
+    """Enforce one statutory Hallmark row at INR 45 per physical piece."""
+    quantity = max(1, int(piece_count or 1))
+    normalized = []
+    hallmark_added = False
+    for raw_addon in addons or []:
+        addon = dict(raw_addon)
+        if _clean_required_text(addon.get("addon_type")) != "Hallmark":
+            normalized.append(addon)
+            continue
+        if hallmark_added:
+            continue
+        normalized.append({
+            **addon,
+            "addon_type": "Hallmark",
+            "label": _clean_required_text(addon.get("label")) or "Hallmark",
+            "quantity": quantity,
+            "weight": 0.0,
+            "rate": HALLMARK_RATE_PER_PIECE,
+            "amount": quantity * HALLMARK_RATE_PER_PIECE,
+        })
+        hallmark_added = True
+    return normalized
+
+
 def _rollup_stock_addons(addons: list[dict]) -> dict:
     """Keep legacy charge totals in sync with the detailed POS addon rows.
 
@@ -674,7 +702,10 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
     item_data = item.model_dump()
     item_data.pop("huid_manager_entry_ids", None)
     if "addons" in item.model_fields_set:
-        item_data.update(_rollup_stock_addons(item_data.get("addons") or []))
+        item_data["addons"] = _canonicalize_stock_addons(
+            item_data.get("addons") or [], item_data.get("piece_count") or 1
+        )
+        item_data.update(_rollup_stock_addons(item_data["addons"]))
     is_admin = current_user.get("role") == "admin"
     migration_source = item.migration_source or {}
     is_munim_import = migration_source.get("type") == "munim_import"
@@ -2458,8 +2489,12 @@ async def update_stock_item(
             update_fields["supplier_id"] = None
             update_fields["supplier_name"] = None
 
-    if "addons" in update_fields:
-        update_fields.update(_rollup_stock_addons(update_fields.get("addons") or []))
+    if "addons" in update_fields or ("piece_count" in update_fields and item.get("addons")):
+        source_addons = update_fields.get("addons", item.get("addons") or [])
+        update_fields["addons"] = _canonicalize_stock_addons(
+            source_addons, update_fields.get("piece_count", item.get("piece_count") or 1)
+        )
+        update_fields.update(_rollup_stock_addons(update_fields["addons"]))
 
     required_staff_fields = {"supplier_id", "supplier_purity", "image_urls"}
     if (

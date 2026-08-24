@@ -1,3 +1,5 @@
+export const HALLMARK_RATE_PER_PIECE = 45;
+
 export const ADDON_TYPES = [
   { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
   { type: 'Swaroski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
@@ -32,6 +34,10 @@ export function makeAddon(type) {
 
 export function recalcAddon(addon, field, value) {
   const updated = { ...addon, [field]: value };
+  if (updated.addon_type === 'Hallmark') {
+    const quantity = Math.max(1, Number.parseInt(updated.quantity, 10) || 1);
+    return { ...updated, quantity, rate: HALLMARK_RATE_PER_PIECE, amount: quantity * HALLMARK_RATE_PER_PIECE };
+  }
   const c = ADDON_TYPES.find((t) => t.type === updated.addon_type);
   if (field !== 'amount' && c && parseFloat(updated.rate) > 0) {
     if (c.hasQty) updated.amount = (parseInt(updated.quantity, 10) || 1) * (parseFloat(updated.rate) || 0);
