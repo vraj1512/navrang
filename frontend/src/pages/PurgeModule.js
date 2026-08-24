@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { toast } from "sonner";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Trash2, AlertTriangle, CheckCircle, Database, FileX, UserX } from "lucide-react";
+import AppLayout from '../components/AppLayout';
 
 const PurgeModule = () => {
   const navigate = useNavigate();
@@ -48,7 +49,9 @@ const PurgeModule = () => {
   const handlePurge = () => {
     if (!selectedSupplier) {
       toast.error("Please select a supplier to purge");
+        <AppLayout>
       return;
+        </AppLayout>
     }
 
     const supplier = settledSuppliers.find(s => s.supplier_id === selectedSupplier);

@@ -12,6 +12,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { Camera, Send, X, Image as ImageIcon } from 'lucide-react';
+import AppLayout from '../components/AppLayout';
 
 const PURITY_OPTIONS = ['24K999', '22K92', '20K84', '18K76'];
 
@@ -203,6 +204,7 @@ const JewelleryCard = () => {
   };
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-purple-100 dark:from-gray-900 dark:via-purple-900 dark:to-gray-900 transition-colors">
       <Header
         title="Jewellery Card"
@@ -439,6 +441,7 @@ const JewelleryCard = () => {
         </Card>
       </div>
     </div>
+      </AppLayout>
   );
 };
 

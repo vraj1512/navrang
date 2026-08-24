@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import AppLayout from '../components/AppLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import Header from '../components/Header';

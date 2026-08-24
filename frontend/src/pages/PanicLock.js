@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useViewMode } from '../contexts/PanicContext';
+import AppLayout from '../components/AppLayout';
 
 /**
  * System verification page — looks completely blank/boring.
@@ -50,7 +51,8 @@ export default function SystemVerify() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center p-6">
+    <AppLayout>
+      <div className="min-h-screen bg-white flex items-center justify-center p-6">
       <form onSubmit={handleSubmit} className="w-full max-w-xs space-y-4">
         <input
           ref={inputRef}
@@ -71,6 +73,7 @@ export default function SystemVerify() {
           verify
         </button>
       </form>
-    </div>
+      </div>
+    </AppLayout>
   );
 }

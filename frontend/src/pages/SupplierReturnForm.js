@@ -9,6 +9,7 @@ import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
 import apiClient, { get, post } from '../utils/api';
 import {
+import AppLayout from '../components/AppLayout';
   ArrowLeft,
   ArrowRight,
   Check,
@@ -44,7 +45,9 @@ const SupplierReturnForm = () => {
 
   // Return Details
   const [returnDetails, setReturnDetails] = useState({
+      <AppLayout>
     return_reason: 'faulty',
+      </AppLayout>
     insurance_value: '',
     courier: '',
     tracking_number: '',
