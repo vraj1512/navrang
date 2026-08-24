@@ -6,27 +6,58 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  // ── Aug 24, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-24',
+    updates: [
+      { type: 'fix', title: 'Old-stock review survives logout or failed save', desc: 'Review & Import now saves the product form locally while you work. If the session expires, the network fails, or the app sends you back to login, reopening the same old-stock product offers the saved charges, weights, HUIDs and selections instead of losing them. The local copy is cleared only after the product is successfully imported.', commit: 'pending' },
+      { type: 'feat', title: 'Old-stock charges and set counts are now calculated for you', desc: 'Old-stock review now includes Dull Polish and Copy Rhodium choices, plus a calculator that splits metal value into diamond, rhodium and hallmark charges using the selected karat rate. Tops start with 2 pieces and pendant or pendal sets start with 3, so hallmark quantities match the physical set.', commit: 'a0da37be' },
+      { type: 'security', title: 'Every module now has route-level access protection', desc: 'Billing, stock, orders, suppliers, finance and other routes now check the user’s module access before opening. Staff only see and open the modules their profile allows, while the existing page shells and mobile navigation continue to work as before.', commit: 'c1eecee3' },
+    ],
+  },
+  // ── Aug 20, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-20',
+    updates: [
+      { type: 'fix', title: 'Frontend reliability fixes stop duplicate and broken actions', desc: 'The latest frontend audit fixed double taps on cash and settlement actions, stale firm switches, unsafe NaN displays, missing loading states, stale modal values, and recording cleanup when leaving a voice screen. Saving, approving or deleting now shows the right disabled/loading state while the request is running.', commit: 'ca66b635 · 807c62a8' },
+      { type: 'feat', title: 'Command Center now manages pending Bring Back Challans', desc: 'Admins can see pending supplier-to-shop challans in Command Center, open their details, mark a delivery complete without a QR scan when necessary, and soft-delete an incorrect challan. Both actions stay disabled while saving, and deleted challans can be handled from Trash.', commit: 'd04c32e6' },
+    ],
+  },
+  // ── Aug 19, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-19',
+    updates: [
+      { type: 'feat', title: 'Bring Back Challan records incoming jewellery from suppliers', desc: 'Create delivery documents for jewellery being transported from a supplier back to the shop. Each challan includes item weights, insurance value, carrier details, optional payment voucher, QR-code delivery confirmation, and a stamped PDF for transport and insurance records.', commit: 'e0f8dd46' },
+    ],
+  },
   // ── Aug 18, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-18',
     updates: [
-      { type: 'feat', title: 'Import charge calculator and set piece counts', desc: 'Old-stock review now includes Dull Polish and Copy Rhodium choices, plus a calculator that splits metal value into diamond, rhodium and hallmark charges using today’s selected-karat rate. Tops use 2 pieces and pendant or pendal sets use 3, so hallmark quantities match the physical set.', commit: 'pending' },
-      { type: 'feat', title: 'Bring Back Challan for Incoming Jewellery', desc: 'Create delivery documents for jewellery being transported from a supplier back to the shop. Each challan includes item weights, insurance value, carrier details, optional payment voucher, QR-code delivery confirmation, and a stamped PDF that protects the delivery person during transport and supports insurance claims.', commit: 'e0f8dd46' },
-      { type: 'feat', title: 'Command Center Shows Pending Challans', desc: 'Admin Command Center now displays pending Bring Back Challans with quick access to mark delivered, soft-delete incorrect entries, and view all challan details. Admins can bypass QR scan for trusted deliveries and permanently delete challans from trash when needed.', commit: 'd04c32e6' },
-      { type: 'fix', title: 'Settings Actions and Logout Work Reliably', desc: 'Logout now closes the server session before returning to Login, Backup opens the current Admin Control Panel, and duplicate mobile navigation no longer sits over page controls.', commit: 'pending' },
-      { type: 'fix', title: 'Every Stock Photo Appears in Lists and Shared Galleries', desc: 'Stock previews, the staff gallery and customer gallery now open every saved photo for an item with arrows, photo count and thumbnails. Duplicate thumbnail references are shown only once.', commit: 'pending' },
-      { type: 'fix', title: 'Fresh Stock Photos Are Protected from Orphan Cleanup', desc: 'The R2 scan checks every stock image, holds fresh uploads for one hour while a stock item is being saved, protects database backup archives, and re-checks a file before permanent deletion.', commit: 'pending' },
+      { type: 'feat', title: 'Stock inventory has faster, more useful filters', desc: 'Stock Items now supports advanced filtering for status, category, purity, supplier, centre, hallmark state, weights and other inventory fields. The inventory screen also explains the updated view permissions so read access and write access are easier to understand.', commit: 'cd882083' },
+      { type: 'feat', title: 'Stock photos can be rotated, zoomed and browsed together', desc: 'The shared stock image viewer now supports rotation, zoom and pan, and stock lists and galleries can open every saved photo with arrows, count and thumbnails. Image references are normalized consistently so the same product photo works in staff views and shared customer galleries.', commit: 'a057d1c7 · e9c7aa5b · 5dafcff8 · 5b1c115d' },
+      { type: 'feat', title: 'R2 Image Manager can rotate and download image batches', desc: 'Image administration now supports batch downloads and image rotation with clearer processing feedback. Directional signals and updated image handling help staff find and prepare the correct stock photos without changing the stock record by mistake.', commit: '340bac31 · 20002555 · 1b2812e0' },
+      { type: 'fix', title: 'Logout and mobile navigation finish cleanly', desc: 'Logout now closes the server session before returning to Login, and navigation replaces the old history entry so Back cannot reopen a signed-out screen. The shared mobile layout also avoids duplicate navigation covering page controls.', commit: 'f99d430f' },
     ],
   },
   // ── Aug 17, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-17',
     updates: [
-      { type: 'feat', title: 'Stock Batch Drafts Now Wait for Your Choice', desc: 'Add Stock Batch no longer restores an old draft automatically. A persistent choice lets you restore it or start without it, and autosave cannot overwrite the saved batch while you decide. Unsaved items also have a delete action that removes the row and its draft photos while keeping already-created stock protected.', commit: 'pending' },
-      { type: 'fix', title: 'Add Stock Batch Page Opens After a Failed Draft', desc: 'Opening Add Stock in batch mode no longer crashes with React error #31 when the browser restores an older failed item. Saved validation objects are converted to a clear retry message, interrupted rows return to an editable draft, and HUID Manager request errors are shown safely.', commit: 'pending' },
-      { type: 'feat', title: 'Hallmark Dispatch Now Handles Imported HUID Products and Multiple Centres', desc: 'Products that already received HUIDs through HUID Manager now appear in a separate HUID-ready section. Select one or more stock batches, explicitly choose those products, and assign VAB, Shreeji or another centre per product. The same dispatch and shared export can contain multiple centres. If an untouched dispatch was created by mistake, admins can delete it and release every product back to its previous stock status.', commit: 'pending' },
-      { type: 'fix', title: 'HUID Exports Now Show Large Photos and Every Original Weight', desc: 'PDF and Excel dispatch lists now embed a clear, larger jewellery photo. A product with three imported HUIDs prints as three separate rows, with each six-character HUID and its own original gram weight, category, BIS issue date, dispatch date, ERP tag and selected centre. The original codes and weights stay locked during return, and imported HUIDs are not created again as duplicate claims.', commit: 'pending' },
-      { type: 'fix', title: 'Manual Billing No Longer Needs an Off-Book Tick', desc: 'Items that have not been imported into stock can now be entered directly in POS without a barcode or a separate off-book checkbox. Add a pendant, tops and any other manual lines to the same bill; POS classifies each no-barcode line automatically while scanned stock stays linked to inventory. The item editor also shows the complete live price calculation for manual and scanned items: gold rate multiplied by net weight, making, wastage, add-ons, other charges, tax when applicable, and the final line total.', commit: 'pending' },
+      { type: 'feat', title: 'Stock batch drafts now wait for your choice', desc: 'Add Stock Batch no longer restores an old draft automatically. A persistent choice lets you restore it or start without it, and autosave cannot overwrite the saved batch while you decide. Unsaved items also have a delete action that removes the row and its draft photos while keeping already-created stock protected.', commit: '7a381519' },
+      { type: 'feat', title: 'Hallmark dispatch now handles multiple centres and imported HUIDs', desc: 'Products that already received HUIDs through HUID Manager now appear in a separate HUID-ready section. Select products explicitly, assign VAB, Shreeji or another centre per product, and export one dispatch to PDF or Excel with larger jewellery photos and each HUID’s original weight. An untouched dispatch can be deleted safely.', commit: '5ce43e82 · 8452a762' },
+      { type: 'fix', title: 'Stock validation errors are shown as clear retry messages', desc: 'Opening Add Stock after a failed save no longer crashes the page by trying to render a server error object. Interrupted rows return to an editable draft, HUID lookup failures are displayed safely, and validation errors can be corrected and retried.', commit: '731d2e6e' },
+      { type: 'fix', title: 'Manual POS lines now show the complete price calculation', desc: 'Items that are not in stock can be entered directly in POS without a barcode or a separate off-book tick. The editor shows gold value from net weight, making, wastage, add-ons, other charges, tax when applicable, and the final line total for manual and scanned items.', commit: 'dc70b8c8' },
+    ],
+  },
+  // ── Aug 15, 2026 ─────────────────────────────────────────────────────────────
+  {
+    date: '2026-08-15',
+    updates: [
+      { type: 'feat', title: 'Old-stock imports can be searched by HUID', desc: 'Review & Import can now find a legacy stock row by its HUID as well as its old tag or reference, so staff can locate a specific piece without scanning the whole import list.', commit: '42d5fb51' },
+      { type: 'feat', title: 'Invoice History can search by gross and net weight', desc: 'Invoice search now accepts gross weight and net weight with a practical tolerance, and the labels explain which weight is being searched. Staff can find a bill even when the old tag number or customer name is not available.', commit: '5245d787 · 05215c13' },
+      { type: 'feat', title: 'HUID Manager selection is grouped and easier to filter', desc: 'Stock entry can pick available HUID records through the new HUID Manager picker. Results are grouped and filtered by the relevant product information instead of forcing staff to search one long unstructured list.', commit: '0d14b6cb · 59cb5217' },
+      { type: 'feat', title: 'Untagged stock can be found and prepared for physical tags', desc: 'Stock batch tools now help staff find untagged items, select the products that need physical tags, and manage the print preparation state without changing already-created stock unexpectedly.', commit: '0e0840bb' },
     ],
   },
   // ── Aug 14, 2026 ─────────────────────────────────────────────────────────────
@@ -34,41 +65,41 @@ const UPDATES = [
     date: '2026-08-14',
     updates: [
       { type: 'fix', title: 'GST Now Based on Delivery Location, Not Customer Address', desc: 'POS now asks where the goods will be delivered: shop pickup (Gujarat) or parcel to customer address. When customer picks up in shop, bill uses CGST + SGST even if their home address is in another state. When parceling to their address, IGST is charged for out-of-state delivery. This matches GST place-of-supply rules: tax is based on where goods are handed over, not where customer lives. The delivery location is shown on every bill and saved for easy repeat orders.', commit: '71dd54e' },
-      { type: 'fix', title: 'Shop Pickup Now Always Defaults to CGST + SGST When Customer Loaded', desc: 'When searching and picking an existing customer (like a Bihar-address customer coming to the shop), the delivery location now correctly defaults to Gujarat (Shop Pickup), so CGST + SGST is applied. Previously it was falling back to the customer\'s home state and wrongly charging IGST. You can still change delivery to another state if you are actually shipping the goods.', commit: 'pending' },
+      { type: 'fix', title: 'Shop Pickup Now Always Defaults to CGST + SGST When Customer Loaded', desc: 'When searching and picking an existing customer (like a Bihar-address customer coming to the shop), the delivery location now correctly defaults to Gujarat (Shop Pickup), so CGST + SGST is applied. Previously it was falling back to the customer\'s home state and wrongly charging IGST. You can still change delivery to another state if you are actually shipping the goods.', commit: '3079d7b3' },
       { type: 'fix', title: 'Tax Treatment Warning Prevents Wrong GST Selection', desc: 'When editing a finalized invoice, the Tax treatment dropdown now warns if you pick IGST for a Gujarat customer. IGST is only for inter-state sales (Gujarat to other states). Gujarat customers must use CGST + SGST. The warning explains the rule and asks you to confirm before saving, preventing accidental GST filing errors.', commit: 'ffc5a7d' },
-      { type: 'fix', title: 'Old Invoices Can Now Be Fixed Without Stock Validation Errors', desc: 'Finalized invoices skip the stock barcode check when editing. This unblocks correcting old invoices that were missing barcodes or have off-book items. Tick "Off-book" if needed, then fix tax treatment or other details. The invoice already passed validation when it was first finalized, so edits trust the existing data. New invoices still validate strictly before finalization.', commit: 'b8f3c2e' },
+      { type: 'fix', title: 'Old Invoices Can Now Be Fixed Without Stock Validation Errors', desc: 'Finalized invoices skip the stock barcode check when editing. This unblocks correcting old invoices that were missing barcodes or have off-book items. Tick "Off-book" if needed, then fix tax treatment or other details. The invoice already passed validation when it was first finalized, so edits trust the existing data. New invoices still validate strictly before finalization.', commit: '3e124c62' },
     ],
   },
   // ── Aug 13, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-13',
     updates: [
-      { type: 'feat', title: 'HUID Categories Are Shared Across Stock Entry', desc: 'The category checked in BIS Care can now be picked from the same saved list in HUID Manager, Add Stock, batch entry and old-stock import. Type a missing category once and it is saved automatically with the product, ready to choose for the next piece.', commit: 'pending' },
-      { type: 'fix', title: 'Tagged Sales Keep HUID Records Ready', desc: 'A scanned stock tag now stays connected to its bill from start to finish. When an eligible HUID piece is sold, its HUID details are added to HUID Manager only once, so the same HUID can be selected again for a new stock item. A HUID issued on or after 1 July 2026 needs an admin to review and approve that exact sale before it can be billed on the second series.', commit: 'pending' },
+      { type: 'feat', title: 'HUID Categories Are Shared Across Stock Entry', desc: 'The category checked in BIS Care can now be picked from the same saved list in HUID Manager, Add Stock, batch entry and old-stock import. Type a missing category once and it is saved automatically with the product, ready to choose for the next piece.', commit: '73fae211' },
+      { type: 'fix', title: 'Tagged Sales Keep HUID Records Ready', desc: 'A scanned stock tag now stays connected to its bill from start to finish. When an eligible HUID piece is sold, its HUID details are added to HUID Manager only once, so the same HUID can be selected again for a new stock item. A HUID issued on or after 1 July 2026 needs an admin to review and approve that exact sale before it can be billed on the second series.', commit: '4079fb77' },
     ],
   },
   // ── Aug 12, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-12',
     updates: [
-      { type: 'fix', title: 'Imported Stock Purity Now Matches POS', desc: 'Review & Import now turns old purity formats such as 91.6 or 916 into the exact POS choice, such as 22K / 916. Staff choose from one fixed purity list, and the server saves supplier purity, jewellery purity and touch together so a product cannot reach billing with a missing gold rate.', commit: 'pending' },
-      { type: 'fix', title: 'Hallmark Choice Is Now Clear and Exclusive', desc: 'The separate Has BIS Hallmark tick has been removed from stock entry. When an item has no HUID yet, choose exactly one clear option: hallmark present without the BIS triangle, BIS hallmark present with HUID still pending, or not hallmarked. The selected meaning is saved consistently for single items, batches and later edits.', commit: 'pending' },
-      { type: 'feat', title: 'Stock Charges Now Save as a Proper Jewellery Breakdown', desc: 'When adding or correcting one stock item, tap Diamond, Kundan, Hallmark or More to add each charge separately. Stone and Special Labour are available too. Every line keeps its own name, quantity, weight, rate and final amount, then carries correctly into POS and tag printing. The old Other charges note is now made automatically from these saved lines, so it cannot disagree with the amount.', commit: 'pending' },
+      { type: 'fix', title: 'Imported Stock Purity Now Matches POS', desc: 'Review & Import now turns old purity formats such as 91.6 or 916 into the exact POS choice, such as 22K / 916. Staff choose from one fixed purity list, and the server saves supplier purity, jewellery purity and touch together so a product cannot reach billing with a missing gold rate.', commit: '8992b78b' },
+      { type: 'fix', title: 'Hallmark Choice Is Now Clear and Exclusive', desc: 'The separate Has BIS Hallmark tick has been removed from stock entry. When an item has no HUID yet, choose exactly one clear option: hallmark present without the BIS triangle, BIS hallmark present with HUID still pending, or not hallmarked. The selected meaning is saved consistently for single items, batches and later edits.', commit: 'a2ba60a5' },
+      { type: 'feat', title: 'Stock Charges Now Save as a Proper Jewellery Breakdown', desc: 'When adding or correcting one stock item, tap Diamond, Kundan, Hallmark or More to add each charge separately. Stone and Special Labour are available too. Every line keeps its own name, quantity, weight, rate and final amount, then carries correctly into POS and tag printing. The old Other charges note is now made automatically from these saved lines, so it cannot disagree with the amount.', commit: '6d1f9bec' },
     ],
   },
   // ── Aug 11, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-11',
     updates: [
-      { type: 'feat', title: 'Admins Can Safely Correct Finalized Invoices in POS', desc: 'Edit Invoice now opens the existing bill in the normal three-step POS. On the final step, the same invoice number is updated together with its customer, items, making and other charges, tax, discount, payments, advance, old-gold exchange, stock links and balance. The server saves a before-copy and applies everything in one database transaction, so a failed correction changes nothing.', commit: 'pending' },
-      { type: 'feat', title: 'Finalized Invoices Can Be Split Without Losing Their History', desc: 'Admins can select which items move into a second invoice, then divide the original discount, advance and payment rows. The original bill keeps its invoice number, the moved items receive the next number, stock links and money are moved together, and retrying after a slow connection cannot create the split twice.', commit: 'pending' },
+      { type: 'feat', title: 'Admins Can Safely Correct Finalized Invoices in POS', desc: 'Edit Invoice now opens the existing bill in the normal three-step POS. On the final step, the same invoice number is updated together with its customer, items, making and other charges, tax, discount, payments, advance, old-gold exchange, stock links and balance. The server saves a before-copy and applies everything in one database transaction, so a failed correction changes nothing.', commit: '2d133681 · e16cd685' },
+      { type: 'feat', title: 'Finalized Invoices Can Be Split Without Losing Their History', desc: 'Admins can select which items move into a second invoice, then divide the original discount, advance and payment rows. The original bill keeps its invoice number, the moved items receive the next number, stock links and money are moved together, and retrying after a slow connection cannot create the split twice.', commit: '2d133681 · e16cd685' },
     ],
   },
   // ── Aug 8, 2026 ──────────────────────────────────────────────────────────────
   {
     date: '2026-08-08',
     updates: [
-      { type: 'fix', title: 'RFID Find and Daily Tally Stabilized', desc: 'The handheld Find My Tag screen now loads every attached RFID product instead of stopping after the first 100. Daily tally blocks repeated create taps, refuses to silently drop tags whose chip ID was unreadable, and shows missing-item photos from the tally snapshot without flooding the ERP with hundreds of requests.', commit: 'pending' },
+      { type: 'fix', title: 'RFID Find and Daily Tally Stabilized', desc: 'The handheld Find My Tag screen now loads every attached RFID product instead of stopping after the first 100. Daily tally blocks repeated create taps, refuses to silently drop tags whose chip ID was unreadable, and shows missing-item photos from the tally snapshot without flooding the ERP with hundreds of requests.', commit: 'e432c5d6' },
     ],
   },
   // ── Jul 29, 2026 ─────────────────────────────────────────────────────────────

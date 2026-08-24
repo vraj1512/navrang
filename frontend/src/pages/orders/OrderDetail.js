@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { get, post, put } from '../../utils/api';
 import apiClient from '../../utils/api';
 import OrderPipeline from '../../components/OrderPipeline';
-import AppLayout from '../../components/AppLayout';
 import {
   ArrowLeft,
   User,
@@ -423,14 +422,12 @@ const OrderDetail = () => {
 
   if (loading) {
     return (
-    <AppLayout>
       <div className="min-h-screen bg-gradient-to-br bg-gray-50 p-4">
         <Card className="p-8 animate-pulse bg-white/80 border-gray-200">
           <div className="h-40 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded"></div>
         </Card>
       </div>
-    </AppLayout>
-  );
+    );
   }
 
   if (!order) {
@@ -1168,3 +1165,245 @@ const OrderDetail = () => {
                 >
                   {updatingStatus ? 'Updating...' : 'Change Status'}
                 </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delivery Confirmation Modal */}
+        <Dialog open={showDeliveryModal} onOpenChange={setShowDeliveryModal}>
+          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-emerald-900">🚚 Confirm Delivery</DialogTitle>
+              <DialogDescription>
+                Mark order {order?.order_number} as delivered. Add photos, signature, and customer feedback.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleDeliveryConfirmation} className="space-y-4 mt-4">
+              {/* Delivery Photos */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Delivery Photos ({deliveryForm.delivery_photos.length}/10)
+                </label>
+                <label className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer">
+                  <Download className="w-5 h-5 text-emerald-600 mr-2" />
+                  <span className="text-sm text-emerald-700">Upload Delivery Photos</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => handleDeliveryPhotoUpload(e.target.files[0])}
+                    className="hidden"
+                  />
+                </label>
+                {deliveryForm.delivery_photos.length > 0 && (
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {deliveryForm.delivery_photos.map((photo, idx) => (
+                      <div key={idx} className="relative">
+                        <img
+                          src={`${process.env.REACT_APP_BACKEND_URL}${photo}`}
+                          alt={`Delivery ${idx + 1}`}
+                          className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryForm(prev => ({
+                            ...prev,
+                            delivery_photos: prev.delivery_photos.filter((_, i) => i !== idx)
+                          }))}
+                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+                        >
+                          <Download className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Customer Rating */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Customer Rating (Optional)
+                </label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map(rating => (
+                    <button
+                      key={rating}
+                      type="button"
+                      onClick={() => setDeliveryForm({ ...deliveryForm, customer_rating: rating })}
+                      className={`text-3xl transition-all ${
+                        rating <= deliveryForm.customer_rating ? 'text-yellow-400' : 'text-gray-300'
+                      }`}
+                    >
+                      ⭐
+                    </button>
+                  ))}
+                  <span className="ml-2 text-sm text-gray-600 self-center">
+                    {deliveryForm.customer_rating}/5
+                  </span>
+                </div>
+              </div>
+
+              {/* Customer Feedback */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Customer Feedback (Optional)
+                </label>
+                <textarea
+                  placeholder="What did the customer say about the jewellery?"
+                  value={deliveryForm.customer_feedback}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, customer_feedback: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  rows={3}
+                />
+              </div>
+
+              {/* Delivery Notes */}
+              <div>
+                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  Delivery Notes (Optional)
+                </label>
+                <textarea
+                  placeholder="Any delivery notes or observations..."
+                  value={deliveryForm.delivery_notes}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, delivery_notes: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  rows={2}
+                />
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowDeliveryModal(false)}
+                  className="flex-1"
+                  disabled={confirmingDelivery}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white"
+                  disabled={confirmingDelivery}
+                >
+                  {confirmingDelivery ? 'Confirming...' : '✅ Confirm Delivery'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Force Delete Confirmation Dialog */}
+        <Dialog open={showForceDeleteModal} onOpenChange={setShowForceDeleteModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-red-600">PERMANENT DELETE WARNING</DialogTitle>
+              <DialogDescription className="space-y-3 pt-2">
+                <p className="font-bold text-gray-900 dark:text-gray-100">
+                  This will <span className="text-red-600">PERMANENTLY DELETE</span> this order and ALL its data:
+                </p>
+                <ul className="list-disc list-inside text-sm space-y-1 text-gray-700 dark:text-gray-300">
+                  <li>Order details and items</li>
+                  <li>Payment history ({payments.length} payment{payments.length !== 1 ? 's' : ''})</li>
+                  <li>Status history and audit logs</li>
+                </ul>
+                <p className="text-red-600 font-bold text-sm">
+                  This action CANNOT be undone!
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Order: <span className="font-mono font-bold">{order?.order_number}</span>
+                </p>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex gap-3 mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowForceDeleteModal(false)}
+                className="flex-1"
+                disabled={deletingOrder}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleForceDelete}
+                className="flex-1 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold"
+                disabled={deletingOrder}
+              >
+                {deletingOrder ? 'Deleting...' : 'DELETE FOREVER'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Clone / Reorder Confirmation Dialog */}
+        <Dialog open={showCloneModal} onOpenChange={setShowCloneModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-indigo-700 flex items-center gap-2">
+                <Copy className="h-5 w-5" />
+                Clone Order
+              </DialogTitle>
+              <DialogDescription className="pt-2">
+                Create a new order based on <strong>{order?.order_number}</strong>?
+                All items, customer details, and specifications will be copied into a new draft order.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex gap-3 mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowCloneModal(false)}
+                className="flex-1"
+                disabled={cloning}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleCloneOrder}
+                className="flex-1 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-bold"
+                disabled={cloning}
+              >
+                {cloning ? 'Cloning...' : 'Clone / Reorder'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Sticky Bottom Bar — Mobile Only */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-2xl px-4 py-3 flex gap-2 safe-area-inset-bottom">
+        {order && !['delivered', 'cancelled'].includes(order.status) && (
+          <Button
+            className="flex-1 h-11 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold text-sm"
+            onClick={() => navigate(`/orders/${id}/edit`)}
+          >
+            <Edit className="h-4 w-4 mr-1.5" />
+            Edit Order
+          </Button>
+        )}
+        <Button
+          className="flex-1 h-11 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-bold text-sm"
+          onClick={() => setShowCloneModal(true)}
+        >
+          <Copy className="h-4 w-4 mr-1.5" />
+          Clone
+        </Button>
+        <Button
+          className="h-11 px-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold text-sm"
+          onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
+          aria-label="Download PDF"
+        >
+          <Download className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default OrderDetail;

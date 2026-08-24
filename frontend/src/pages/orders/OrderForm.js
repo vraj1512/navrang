@@ -15,7 +15,6 @@ import useAutoDraft from '../../hooks/useAutoDraft';
 import { useAuth } from '../../contexts/AuthContext';
 import { makingBillableWeight } from '../../utils/makingWeight';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
-import AppLayout from '../../components/AppLayout';
 import {
   ArrowLeft,
   ArrowRight,
@@ -192,9 +191,7 @@ const OrderForm = () => {
       }
     };
     fetchActiveOrders();
-    return (
-    <AppLayout></AppLayout>
-  ) => { cancelled = true; };
+    return () => { cancelled = true; };
   }, [selectedCustomer?.id]);
 
   const fetchTaxConfig = async () => {
@@ -1240,3 +1237,531 @@ const OrderForm = () => {
                       htmlFor="item-image-upload"
                       className="touch-manipulation flex-1 flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer"
                     >
+                      <Upload className="w-5 h-5 text-emerald-600 mr-2 flex-shrink-0" />
+                      <span className="text-sm text-emerald-700">Upload New (compressed)</span>
+                      <input
+                        id="item-image-upload"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => { handleImageUpload(e.target.files[0]); e.target.value = ''; }}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openR2Browser}
+                      className="touch-manipulation flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-blue-300 rounded-lg hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50 transition-colors text-sm text-blue-700"
+                    >
+                      <ImageIcon className="w-4 h-4 flex-shrink-0" />
+                      Browse R2
+                    </button>
+                  </div>
+
+                  {/* Image Thumbnails */}
+                  {currentItem.design_images && currentItem.design_images.length > 0 && (
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      {currentItem.design_images.map((imageUrl, idx) => (
+                        <div key={idx} className="relative group">
+                          <img
+                            src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
+                            alt={`Design ${idx + 1}`}
+                            className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500 shadow-md"
+                            onError={(e) => {
+                              e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2YzZjRmNiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5Y2EzYWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj5JbWFnZSBOb3QgRm91bmQ8L3RleHQ+PC9zdmc+';
+                              console.error(`Failed to load image: ${imageUrl}`);
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeItemImage(idx)}
+                            className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs px-1 py-0.5 text-center rounded-b-lg">
+                            {idx + 1}/{currentItem.design_images.length}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <Button
+                  onClick={handleAddItem}
+                  className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-lg mt-4"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Item to Order
+                </Button>
+              </div>
+            </Card>
+
+            {/* Added Items List */}
+            {items.length > 0 && (
+              <Card className="p-4 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+                <h3 className="font-bold mb-3 text-emerald-900 dark:text-emerald-100">Added Items ({items.length})</h3>
+                <div className="space-y-2">
+                  {items.map(item => (
+                    <div key={item.id} className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 rounded-lg border border-gray-200 dark:border-gray-600">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1">
+                          <p className="font-semibold text-emerald-900 dark:text-emerald-100">{item.item_type} ({item.purity})</p>
+                          <p className="text-sm text-emerald-700 dark:text-emerald-300">{item.estimated_weight_grams}g × ₹{item.locked_gold_rate}/g</p>
+                          <p className="font-bold text-emerald-600 dark:text-emerald-400 mt-1">{formatCurrency(item.item_total)}</p>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => handleRemoveItem(item.id)} className="text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      {/* Item Images Thumbnails */}
+                      {item.design_images && item.design_images.length > 0 && (
+                        <div className="flex gap-2 mt-2 overflow-x-auto">
+                          {item.design_images.slice(0, 5).map((imageUrl, idx) => (
+                            <img
+                              key={idx}
+                              src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
+                              alt={`${item.item_type} ${idx + 1}`}
+                              className="w-12 h-12 object-cover rounded border border-emerald-500 flex-shrink-0"
+                              onError={(e) => {
+                                e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSIjZjNmNGY2Ii8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSI4IiBmaWxsPSIjOWNhM2FmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+Tm8gSW1nPC90ZXh0Pjwvc3ZnPg==';
+                              }}
+                            />
+                          ))}
+                          {item.design_images.length > 5 && (
+                            <div className="w-12 h-12 bg-emerald-100 rounded flex items-center justify-center text-xs text-emerald-700 font-bold flex-shrink-0">
+                              +{item.design_images.length - 5}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  <div className="pt-3 border-t border-gray-200 dark:border-gray-600">
+                    <div className="flex justify-between font-bold text-lg text-emerald-900 dark:text-emerald-100">
+                      <span>Subtotal:</span>
+                      <span>{formatCurrency(totals.subtotal)}</span>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* STEP 3: Discount & GST/Hallmark */}
+        {currentStep === 3 && (
+          <div className="space-y-3 md:space-y-4">
+            {/* Discount Section */}
+            <Card className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/90 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <IndianRupee className="h-4 w-4 md:h-5 md:w-5 text-green-600 dark:text-green-400" />
+                Apply Discount (Optional)
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Discount Percentage (%)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    placeholder="0"
+                    value={orderData.discount_percent}
+                    onChange={(e) => setOrderData({
+                      ...orderData,
+                      discount_percent: parseFloat(e.target.value) || 0,
+                      discount_amount: 0
+                    })}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                  />
+                </div>
+                <div className="text-center text-emerald-600 dark:text-emerald-400 font-semibold">OR</div>
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Fixed Discount Amount (₹)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={orderData.discount_amount}
+                    onChange={(e) => setOrderData({
+                      ...orderData,
+                      discount_amount: parseFloat(e.target.value) || 0,
+                      discount_percent: 0
+                    })}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                  />
+                </div>
+              </div>
+            </Card>
+
+            {/* 🏆 GST / Hallmark Section */}
+            <Card className="p-6 bg-gradient-to-br bg-gray-50 dark:bg-gray-900/50 border-2 border-gray-300 dark:border-gray-600 shadow-2xl">
+              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 animate-pulse" />
+                GST & Hallmark Charges
+              </h3>
+
+              {/* GST Toggle */}
+              <div className="mb-4 p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-emerald-900 dark:text-emerald-100 font-bold">GST Applicable?</Label>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">If YES: {taxConfig.cgst * 100}% CGST + {taxConfig.sgst * 100}% SGST ({taxConfig.total * 100}% total)</p>
+                  </div>
+                  <button
+                    onClick={() => setOrderData({...orderData, gst_applicable: !orderData.gst_applicable})}
+                    className={`relative inline-flex h-8 w-16 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 ${
+                      orderData.gst_applicable ? 'bg-gradient-to-r from-green-500 to-emerald-500' : 'bg-gray-300 dark:bg-gray-600'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-lg transition-transform ${
+                        orderData.gst_applicable ? 'translate-x-9' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Show GST Breakdown if applicable */}
+              {orderData.gst_applicable ? (
+                <div className="p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg">
+                  <p className="text-sm font-semibold text-green-900 dark:text-green-100 mb-2">GST Breakdown:</p>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex justify-between text-green-800 dark:text-green-200">
+                      <span>CGST ({taxConfig.cgst * 100}%):</span>
+                      <span className="font-bold">{formatCurrency(totals.cgst)}</span>
+                    </div>
+                    <div className="flex justify-between text-green-800 dark:text-green-200">
+                      <span>SGST ({taxConfig.sgst * 100}%):</span>
+                      <span className="font-bold">{formatCurrency(totals.sgst)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-green-900 dark:text-green-100 pt-2 border-t border-green-300 dark:border-green-700">
+                      <span>Total GST:</span>
+                      <span>{formatCurrency(totals.totalGst)}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 bg-emerald-100 dark:bg-emerald-900/30 border border-gray-300 dark:border-gray-600 rounded-lg">
+                  <Label className="text-emerald-900 dark:text-emerald-100 font-bold">Hallmark / Card Charges (₹)</Label>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300 mb-2">Flat amount added to total</p>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={orderData.hallmark_charges}
+                    onChange={(e) => setOrderData({...orderData, hallmark_charges: parseFloat(e.target.value) || 0})}
+                    className="border-emerald-400 focus:border-emerald-600 focus:ring-emerald-600 bg-white dark:bg-gray-700 dark:text-white dark:border-emerald-800"
+                  />
+                  {totals.hallmarkCharges > 0 && (
+                    <p className="text-sm font-bold text-emerald-900 dark:text-emerald-100 mt-2">
+                      Hallmark Charges: {formatCurrency(totals.hallmarkCharges)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </Card>
+
+            {/* Financial Summary */}
+            <Card className="p-6 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-2xl">
+              <div className="space-y-3 text-white">
+                <div className="flex justify-between text-emerald-100">
+                  <span>Subtotal:</span>
+                  <span className="font-semibold">{formatCurrency(totals.subtotal)}</span>
+                </div>
+                {totals.discountAmount > 0 && (
+                  <div className="flex justify-between text-yellow-100">
+                    <span>Discount:</span>
+                    <span className="font-semibold">- {formatCurrency(totals.discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-emerald-100">
+                  <span>After Discount:</span>
+                  <span className="font-semibold">{formatCurrency(totals.afterDiscount)}</span>
+                </div>
+                {orderData.gst_applicable ? (
+                  <>
+                    <div className="flex justify-between text-green-100">
+                      <span>CGST ({taxConfig.cgst * 100}%):</span>
+                      <span className="font-semibold">{formatCurrency(totals.cgst)}</span>
+                    </div>
+                    <div className="flex justify-between text-green-100">
+                      <span>SGST ({taxConfig.sgst * 100}%):</span>
+                      <span className="font-semibold">{formatCurrency(totals.sgst)}</span>
+                    </div>
+                  </>
+                ) : totals.hallmarkCharges > 0 && (
+                  <div className="flex justify-between text-emerald-100">
+                    <span>Hallmark Charges:</span>
+                    <span className="font-semibold">+ {formatCurrency(totals.hallmarkCharges)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-2xl font-bold pt-3 border-t-2 border-white/30 drop-shadow-lg">
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="h-6 w-6 animate-pulse" />
+                    GRAND TOTAL:
+                  </span>
+                  <span>{formatCurrency(totals.grandTotal)}</span>
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* STEP 4: Delivery & Payment */}
+        {currentStep === 4 && (
+          <div className="space-y-3 md:space-y-4">
+            <Card className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <Calendar className="h-4 w-4 md:h-5 md:w-5 text-orange-600 dark:text-orange-400" />
+                Delivery Details
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Expected Delivery Date *</Label>
+                  <Input
+                    type="date"
+                    value={orderData.expected_delivery_date}
+                    onChange={(e) => setOrderData({...orderData, expected_delivery_date: e.target.value})}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                    min={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Special Instructions (Optional)</Label>
+                  <Textarea
+                    placeholder="Any special notes or instructions..."
+                    value={orderData.special_instructions}
+                    onChange={(e) => setOrderData({...orderData, special_instructions: e.target.value})}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                    rows={3}
+                  />
+                </div>
+              </div>
+            </Card>
+
+            <Card className="p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="font-bold mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <IndianRupee className="h-5 w-5 text-green-600 dark:text-green-400" />
+                Advance Payment (Optional)
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Amount (₹)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={advancePayment.amount}
+                    onChange={(e) => setAdvancePayment({...advancePayment, amount: e.target.value})}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Payment Method</Label>
+                  <select
+                    value={advancePayment.payment_method}
+                    onChange={(e) => setAdvancePayment({...advancePayment, payment_method: e.target.value})}
+                    className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white focus:border-emerald-500 focus:ring-emerald-500"
+                  >
+                    {paymentMethods.map(method => (
+                      <option key={method.value} value={method.value}>{method.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label className="text-emerald-900 dark:text-emerald-100">Notes (Optional)</Label>
+                  <Textarea
+                    placeholder="Payment notes..."
+                    value={advancePayment.notes}
+                    onChange={(e) => setAdvancePayment({...advancePayment, notes: e.target.value})}
+                    className="mt-1 border-gray-300 dark:border-gray-600 focus:border-emerald-500 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white"
+                    rows={2}
+                  />
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* STEP 5: Review & Confirm */}
+        {currentStep === 5 && (
+          <div className="space-y-3 md:space-y-4">
+            <Card className="p-4 md:p-6 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-gray-200 dark:border-gray-700 shadow-xl">
+              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                <Check className="h-4 w-4 md:h-5 md:w-5 text-green-600 dark:text-green-400" />
+                Review Order
+              </h3>
+
+              {/* Customer */}
+              <div className="mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-1">Customer</p>
+                <p className="font-bold text-emerald-900 dark:text-emerald-100">{selectedCustomer?.name || newCustomer.name}</p>
+                <p className="text-sm text-emerald-700 dark:text-emerald-300">{selectedCustomer?.contact || newCustomer.phone}</p>
+              </div>
+
+              {/* Items */}
+              <div className="mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-2">Items ({items.length})</p>
+                {items.map(item => (
+                  <div key={item.id} className="mb-2 text-sm text-emerald-900 dark:text-emerald-100">
+                    <span className="font-semibold">{item.item_type}</span> - {item.estimated_weight_grams}g × {item.locked_gold_rate}/g = {formatCurrency(item.item_total)}
+                  </div>
+                ))}
+              </div>
+
+              {/* Financial Summary */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-emerald-800 dark:text-emerald-200">
+                  <span>Subtotal:</span>
+                  <span className="font-semibold">{formatCurrency(totals.subtotal)}</span>
+                </div>
+                {totals.discountAmount > 0 && (
+                  <div className="flex justify-between text-green-700 dark:text-green-400">
+                    <span>Discount:</span>
+                    <span className="font-semibold">- {formatCurrency(totals.discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-emerald-800 dark:text-emerald-200">
+                  <span>After Discount:</span>
+                  <span className="font-semibold">{formatCurrency(totals.afterDiscount)}</span>
+                </div>
+                {orderData.gst_applicable ? (
+                  <>
+                    <div className="flex justify-between text-green-700 dark:text-green-400">
+                      <span>CGST ({taxConfig.cgst * 100}%):</span>
+                      <span className="font-semibold">{formatCurrency(totals.cgst)}</span>
+                    </div>
+                    <div className="flex justify-between text-green-700 dark:text-green-400">
+                      <span>SGST ({taxConfig.sgst * 100}%):</span>
+                      <span className="font-semibold">{formatCurrency(totals.sgst)}</span>
+                    </div>
+                  </>
+                ) : totals.hallmarkCharges > 0 && (
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
+                    <span>Hallmark Charges:</span>
+                    <span className="font-semibold">+ {formatCurrency(totals.hallmarkCharges)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-xl font-bold pt-2 border-t-2 border-gray-300 dark:border-gray-600 text-emerald-900 dark:text-emerald-100">
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                    GRAND TOTAL:
+                  </span>
+                  <span>{formatCurrency(totals.grandTotal)}</span>
+                </div>
+                {advancePayment.amount && parseFloat(advancePayment.amount) > 0 && (
+                  <>
+                    <div className="flex justify-between text-green-700 dark:text-green-400">
+                      <span>Advance Payment:</span>
+                      <span className="font-semibold">{formatCurrency(parseFloat(advancePayment.amount))}</span>
+                    </div>
+                    <div className="flex justify-between text-orange-700 dark:text-orange-400 font-bold">
+                      <span>Balance:</span>
+                      <span>{formatCurrency(totals.grandTotal - parseFloat(advancePayment.amount))}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Delivery Date */}
+              <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300">Expected Delivery</p>
+                <p className="font-semibold text-emerald-900 dark:text-emerald-100">{new Date(orderData.expected_delivery_date).toLocaleDateString('en-IN', {
+                  day: '2-digit',
+                  month: 'long',
+                  year: 'numeric'
+                })}</p>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Navigation Buttons */}
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-4 md:mt-6">
+          {currentStep > 1 && (
+            <Button
+              variant="outline"
+              onClick={prevStep}
+              className="flex-1 border-gray-300 dark:border-gray-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-sm md:text-base h-11 md:h-12"
+            >
+              <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+              Previous
+            </Button>
+          )}
+          {currentStep < totalSteps ? (
+            <Button
+              onClick={nextStep}
+              className="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-lg text-sm md:text-base h-11 md:h-12"
+            >
+              Next
+              <ArrowRight className="h-3 w-3 md:h-4 md:w-4 ml-2" />
+            </Button>
+          ) : (
+            <Button
+              onClick={handleSubmitOrder}
+              disabled={loading}
+              className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold shadow-2xl text-sm md:text-base h-11 md:h-12"
+            >
+              {loading ? 'Creating Order...' : (
+                <>
+                  <Check className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                  {isEditMode ? 'Update Order' : 'Create Order'}
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* ── R2 Image Browser Modal ─────────────────────────────────── */}
+      {showR2Browser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowR2Browser(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <div>
+                <div className="font-bold text-gray-900">Browse R2 Images</div>
+                <div className="text-xs text-gray-500">Select an existing image from cloud storage</div>
+              </div>
+              <button onClick={() => setShowR2Browser(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {r2Loading ? (
+                <div className="flex items-center justify-center py-12 text-gray-400">
+                  <Upload className="w-6 h-6 animate-spin mr-2" />Loading images...
+                </div>
+              ) : r2Images.length === 0 ? (
+                <div className="text-center py-12 text-gray-400 text-sm">No images found in R2</div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                  {r2Images.map((img, i) => {
+                    const key = img.key || img.filename || img;
+                    const url = `${process.env.REACT_APP_BACKEND_URL}/api/images/${key}`;
+                    return (
+                      <button key={i} type="button" onClick={() => pickR2Image(key)}
+                        className="relative group rounded-lg overflow-hidden border-2 border-gray-200 hover:border-emerald-500 transition-all aspect-square">
+                        <img src={url} alt={key} className="w-full h-full object-cover" onError={e => { e.target.style.background = '#f3f4f6'; e.target.src = ''; }} />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition-all">
+                          <span className="text-white text-xs font-semibold opacity-0 group-hover:opacity-100">Select</span>
+                        </div>
+                        <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[9px] px-1 py-0.5 truncate">
+                          {key.split('_').pop()?.split('.')[0] || key}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OrderForm;

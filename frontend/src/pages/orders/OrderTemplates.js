@@ -14,7 +14,6 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { get, post, del } from '../../utils/api';
-import AppLayout from '../../components/AppLayout';
 
 const CATEGORY_COLORS = {
   chain:      'bg-blue-100 text-blue-700 border-blue-200',
@@ -82,11 +81,7 @@ const OrderTemplates = () => {
 
   useEffect(() => {
     const timer = setTimeout(fetchTemplates, search ? 350 : 0);
-    return (
-    <AppLayout>
-      
-    </AppLayout>
-  ) => clearTimeout(timer);
+    return () => clearTimeout(timer);
   }, [fetchTemplates, search, categoryFilter]); // eslint-disable-line
 
   const handleDelete = async (template) => {

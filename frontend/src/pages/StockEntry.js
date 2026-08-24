@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, Calculator, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, X } from 'lucide-react';
 import { get, getApiErrorMessage, post, patch } from '../utils/api';
@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { PURITY_PRESETS, cleanHuidsForPayload, hasCanonicalPurityPreset, inferPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
+import useAutoDraft from '../hooks/useAutoDraft';
 
 const STATUS_OPTIONS = [
   'pending_hallmark', 'sent_for_hallmarking', 'in_stock', 'reserved',
@@ -259,6 +260,31 @@ function SingleStockEntry({ tagNumber }) {
     });
   }
 
+  const draftPageKey = useMemo(
+    () => `stock_import_review_${encodeURIComponent(munimRef || 'new')}`,
+    [munimRef],
+  );
+  const restoreDraft = useCallback((draft) => {
+    if (draft?.form) setF(draft.form);
+    if (draft?.createKey) createKeyRef.current = draft.createKey;
+    setLoading(false);
+    if (draft?.purityImportIssue !== undefined) setPurityImportIssue(draft.purityImportIssue);
+  }, []);
+  const { clearDraft, saveDraft, restoreStatus } = useAutoDraft(
+    draftPageKey,
+    user?.id,
+    { form: f, purityImportIssue, createKey: createKeyRef.current },
+    restoreDraft,
+    {
+      enabled: isMunimImport && Boolean(user?.id),
+      ttlHours: 24 * 7,
+      intervalMs: 5000,
+      restoreMode: 'auto',
+      saveOnChange: true,
+      changeDelayMs: 350,
+    },
+  );
+
   useEffect(() => {
     if (isEdit) {
       get(`/stock/${tagNumber}`)
@@ -282,12 +308,14 @@ function SingleStockEntry({ tagNumber }) {
     }
 
     if (initialMunimPrefill) {
+      if (restoreStatus === 'restored' || !['empty', 'expired', 'error', 'discarded'].includes(restoreStatus)) return undefined;
       applyPrefill(initialMunimPrefill);
       setLoading(false);
       return undefined;
     }
 
     if (munimRef) {
+      if (restoreStatus === 'restored' || !['empty', 'expired', 'error', 'discarded'].includes(restoreStatus)) return undefined;
       let active = true;
       get(`/stock-import/${encodeURIComponent(munimRef)}`)
         .then((res) => {
@@ -313,7 +341,7 @@ function SingleStockEntry({ tagNumber }) {
       .catch(() => {})
       .finally(() => setLoading(false));
     return undefined;
-  }, [isEdit, tagNumber, initialMunimPrefill, munimRef, navigate]);
+  }, [isEdit, tagNumber, initialMunimPrefill, munimRef, navigate, restoreStatus]);
 
   useEffect(() => {
     get('/gold-rates/today')
@@ -501,6 +529,7 @@ function SingleStockEntry({ tagNumber }) {
     const err = validate();
     if (err) { toast.error(err); return; }
     setSaving(true);
+    if (isMunimImport) saveDraft();
     try {
       const payload = buildPayload();
       if (isEdit) {
@@ -522,6 +551,7 @@ function SingleStockEntry({ tagNumber }) {
             return;
           }
         }
+        if (isMunimImport) clearDraft({ suspend: true });
         try {
           await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
           toast.success(isMunimImport

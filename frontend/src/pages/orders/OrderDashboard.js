@@ -9,7 +9,6 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { get } from '../../utils/api';
-import AppLayout from '../../components/AppLayout';
 import {
   Package,
   AlertCircle,
@@ -186,7 +185,6 @@ const OrderDashboard = () => {
   );
 
   return (
-    <AppLayout>
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
 
       {/* ── Header ── */}
@@ -695,7 +693,6 @@ const OrderDashboard = () => {
         </div>
       </PullToRefresh>
     </div>
-  </AppLayout>
   );
 };
 

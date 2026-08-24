@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { get } from '../../utils/api';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import { Card } from '../../components/ui/card';
-import AppLayout from '../components/AppLayout';
+import AppLayout from '../../components/AppLayout';
 import {
   Package,
   Clock,

@@ -6,7 +6,6 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import {
-import AppLayout from '../components/AppLayout';
   ArrowLeft, CreditCard, Plus, DollarSign, Calendar,
   CheckCircle2, AlertCircle, Search, FileText, ExternalLink,
   Clock, X, ChevronDown
@@ -150,10 +149,8 @@ const CustomerDebits = () => {
   const filteredDebits = debits.filter(d => {
     const q = searchTerm.toLowerCase();
     return (
-      <AppLayout>
       d.customer_name?.toLowerCase().includes(q) ||
       d.description?.toLowerCase().includes(q)
-          </AppLayout>
     );
   });
 
