@@ -763,6 +763,46 @@ def test_selected_customer_id_wins_when_phone_is_shared(monkeypatch):
     assert "address" not in customers["customer-a"]
 
 
+def test_existing_customer_receives_all_pos_profile_fields(monkeypatch):
+    state = _install(monkeypatch)
+    state.customers.append({
+        "_id": "mongo-customer",
+        "id": "customer-1",
+        "name": "Meera Shah",
+        "contact": "9999999999",
+        "deleted_at": None,
+    })
+
+    customer_id = asyncio.run(billing._upsert_customer_from_invoice({
+        "customer_id": "customer-1",
+        "customer_name": "Meera Shah",
+        "customer_prefix": "Mrs.",
+        "customer_father_name": "Ramesh Shah",
+        "customer_whatsapp": "9999999999",
+        "customer_address": "MG Road",
+        "customer_city": "Junagadh",
+        "customer_state": "Gujarat",
+        "customer_village": "Junagadh",
+        "customer_pincode": "362001",
+        "customer_aadhar": "123412341234",
+        "customer_pan": "ABCDE1234F",
+        "customer_community": "Jain",
+    }))
+
+    assert customer_id == "customer-1"
+    customer = state.customers[0]
+    assert customer["prefix"] == "Mrs."
+    assert customer["father_name"] == "Ramesh Shah"
+    assert customer["address"] == "MG Road"
+    assert customer["city"] == "Junagadh"
+    assert customer["state"] == "Gujarat"
+    assert customer["village"] == "Junagadh"
+    assert customer["pincode"] == "362001"
+    assert customer["aadhar"] == "123412341234"
+    assert customer["pan"] == "ABCDE1234F"
+    assert customer["community"] == "Jain"
+
+
 def test_missing_selected_customer_id_is_not_replaced_by_new_identity(monkeypatch):
     state = _install(monkeypatch)
 
