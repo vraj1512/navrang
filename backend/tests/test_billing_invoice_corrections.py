@@ -803,6 +803,94 @@ def test_existing_customer_receives_all_pos_profile_fields(monkeypatch):
     assert customer["community"] == "Jain"
 
 
+def test_existing_customer_contact_can_be_corrected_without_clearing_profile(monkeypatch):
+    state = _install(monkeypatch)
+    state.customers.append({
+        "_id": "mongo-customer",
+        "id": "customer-1",
+        "name": "Meera Shah",
+        "contact": "9000000000",
+        "prefix": "Ms.",
+        "community": "Old value",
+        "gstin": "24AAAAA0000A1Z5",
+        "deleted_at": None,
+    })
+
+    asyncio.run(billing._upsert_customer_from_invoice({
+        "customer_id": "customer-1",
+        "customer_name": "Meera Shah",
+        "customer_whatsapp": "9111111111",
+        "customer_prefix": None,
+        "customer_community": None,
+        "customer_gstin": None,
+    }))
+
+    customer = state.customers[0]
+    assert customer["contact"] == "9111111111"
+    assert customer["prefix"] == "Ms."
+    assert customer["community"] == "Old value"
+    assert customer["gstin"] == "24AAAAA0000A1Z5"
+
+
+def test_resumed_draft_reselection_updates_new_customer_not_old_customer(monkeypatch):
+    state = _install(monkeypatch)
+    state.customers.extend([
+        {"_id": "mongo-a", "id": "customer-a", "name": "Customer A", "contact": "9000000001", "deleted_at": None},
+        {"_id": "mongo-b", "id": "customer-b", "name": "Customer B", "contact": "9000000002", "deleted_at": None},
+    ])
+    state.invoices.append({
+        "_id": "invoice-mongo", "id": "draft-1", "firm_id": "NJ", "status": "Draft",
+        "customer_id": "customer-a", "customer_name": "Customer A", "deleted_at": None,
+    })
+    monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, _request: firm_id)
+    monkeypatch.setattr(billing, "user_has_permission", lambda _user, _permission: True)
+
+    updated = asyncio.run(billing.update_draft_invoice(
+        "draft-1",
+        {
+            "customer_id": "customer-b",
+            "customer_name": "Customer B",
+            "customer_prefix": "Mrs.",
+            "customer_whatsapp": "9000000002",
+            "customer_community": "Jain",
+        },
+        SimpleNamespace(),
+        firm_id="NJ",
+        current_user={"id": "admin-1", "role": "admin"},
+    ))
+
+    assert updated["customer_id"] == "customer-b"
+    customers = {customer["id"]: customer for customer in state.customers}
+    assert "prefix" not in customers["customer-a"]
+    assert customers["customer-b"]["prefix"] == "Mrs."
+    assert customers["customer-b"]["community"] == "Jain"
+
+
+def test_resumed_draft_null_customer_id_preserves_existing_link(monkeypatch):
+    state = _install(monkeypatch)
+    state.customers.append({
+        "_id": "mongo-a", "id": "customer-a", "name": "Customer A",
+        "contact": "9000000001", "deleted_at": None,
+    })
+    state.invoices.append({
+        "_id": "invoice-mongo", "id": "draft-1", "firm_id": "NJ", "status": "Draft",
+        "customer_id": "customer-a", "customer_name": "Customer A", "deleted_at": None,
+    })
+    monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, _request: firm_id)
+    monkeypatch.setattr(billing, "user_has_permission", lambda _user, _permission: True)
+
+    updated = asyncio.run(billing.update_draft_invoice(
+        "draft-1",
+        {"customer_id": None, "customer_name": "Customer A", "customer_whatsapp": "9000000001"},
+        SimpleNamespace(),
+        firm_id="NJ",
+        current_user={"id": "admin-1", "role": "admin"},
+    ))
+
+    assert updated["customer_id"] == "customer-a"
+    assert len(state.customers) == 1
+
+
 def test_missing_selected_customer_id_is_not_replaced_by_new_identity(monkeypatch):
     state = _install(monkeypatch)
 
