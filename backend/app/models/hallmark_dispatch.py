@@ -50,6 +50,23 @@ class HallmarkCandidateRequest(BaseModel):
         return self
 
 
+class HallmarkDispatchExclusionRequest(BaseModel):
+    tag_numbers: List[int] = Field(default_factory=list, max_length=500)
+    whole_batch: bool = False
+    excluded: bool = True
+
+    @field_validator("tag_numbers", mode="before")
+    @classmethod
+    def unique_tag_numbers(cls, values):
+        return list(dict.fromkeys(int(value) for value in (values or [])))
+
+    @model_validator(mode="after")
+    def require_selection(self):
+        if not self.whole_batch and not self.tag_numbers:
+            raise ValueError("Select at least one stock product")
+        return self
+
+
 class HallmarkDispatchAssignment(BaseModel):
     centre: HallmarkCentre
     tag_numbers: List[int] = Field(..., min_length=1, max_length=500)

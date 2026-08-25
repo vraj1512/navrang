@@ -16,6 +16,7 @@ from app.dependencies import require_stock_edit, require_stock_view
 from app.models.hallmark_dispatch import (
     HallmarkCandidateRequest,
     HallmarkDispatchCreate,
+    HallmarkDispatchExclusionRequest,
     HallmarkReturnRequest,
 )
 from app.services.hallmark_dispatch_export import (
@@ -49,6 +50,8 @@ def _has_filled_huid(item: dict) -> bool:
 def _base_candidate_reason(item: dict) -> Optional[str]:
     if item.get("deleted_at") is not None:
         return "deleted"
+    if item.get("hallmark_dispatch_excluded") is True:
+        return "completed_before_module"
     if item.get("status") not in DISPATCHABLE_STATUSES:
         return f"status_{item.get('status') or 'unknown'}"
     if item.get("active_hallmark_dispatch_id"):
@@ -247,6 +250,89 @@ def _candidate_query(payload: HallmarkCandidateRequest) -> dict:
             search_conditions.append({"tag_number": int(payload.search)})
         selectors.append({"$or": search_conditions})
     return {"deleted_at": None, "$or": selectors}
+
+
+@router.post("/batches/{batch_id}/exclusion")
+async def set_batch_hallmark_dispatch_exclusion(
+    batch_id: str,
+    payload: HallmarkDispatchExclusionRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    normalized_batch_id = str(batch_id or "").strip()
+    if not normalized_batch_id or len(normalized_batch_id) > 80:
+        raise HTTPException(status_code=400, detail="Invalid batch id")
+
+    async def exclusion_transaction(session):
+        query = {
+            "batch_id": normalized_batch_id,
+            "deleted_at": None,
+            "hallmark_dispatch_excluded": True if not payload.excluded else {"$ne": True},
+        }
+        if not payload.whole_batch:
+            query["tag_number"] = {"$in": payload.tag_numbers}
+        items = await database.db.stock_items.find(query, session=session).sort("tag_number", 1).to_list(501)
+        if not items:
+            raise HTTPException(status_code=404, detail="No matching stock products were found in this batch")
+        if len(items) > 500:
+            raise HTTPException(status_code=422, detail="One batch can update at most 500 products")
+        if not payload.whole_batch and {int(item["tag_number"]) for item in items} != set(payload.tag_numbers):
+            raise HTTPException(status_code=409, detail="One or more selected products are no longer in this batch. Reload and try again.")
+        if payload.excluded:
+            active = next((item for item in items if item.get("active_hallmark_dispatch_id")), None)
+            if active:
+                raise HTTPException(status_code=409, detail=f"Tag {active['tag_number']} is already in an active hallmark dispatch")
+        now = get_ist_now_isoformat()
+        tag_numbers = [int(item["tag_number"]) for item in items]
+        history = {
+            "id": str(uuid.uuid4()),
+            "excluded": payload.excluded,
+            "reason": "completed_before_module",
+            "changed_at": now,
+            "changed_by": current_user.get("username"),
+        }
+        set_fields = {
+            "hallmark_dispatch_excluded": payload.excluded,
+            "hallmark_dispatch_excluded_reason": "completed_before_module" if payload.excluded else None,
+            "hallmark_dispatch_excluded_at": now if payload.excluded else None,
+            "hallmark_dispatch_excluded_by": current_user.get("username") if payload.excluded else None,
+            "last_modified": now,
+            "modified_by": current_user.get("username"),
+        }
+        update_filter = {"batch_id": normalized_batch_id, "tag_number": {"$in": tag_numbers}, "deleted_at": None}
+        if payload.excluded:
+            update_filter["$or"] = [
+                {"active_hallmark_dispatch_id": {"$exists": False}},
+                {"active_hallmark_dispatch_id": None},
+            ]
+        result = await database.db.stock_items.update_many(
+            update_filter,
+            {
+                "$set": set_fields,
+                "$push": {"hallmark_dispatch_exclusion_history": {"$each": [history], "$slice": -50}},
+            },
+            session=session,
+        )
+        if result.matched_count != len(tag_numbers):
+            raise HTTPException(status_code=409, detail="The batch changed while saving. Reload and try again.")
+        return tag_numbers
+
+    async with await database.client.start_session() as session:
+        updated_tags = await session.with_transaction(exclusion_transaction)
+    await create_audit_log(
+        action="hallmark_dispatch_exclude" if payload.excluded else "hallmark_dispatch_restore",
+        resource_type="stock_batch",
+        resource_id=normalized_batch_id,
+        user=current_user,
+        details={"tag_numbers": updated_tags, "whole_batch": payload.whole_batch, "reason": "completed_before_module"},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {
+        "batch_id": normalized_batch_id,
+        "excluded": payload.excluded,
+        "tag_numbers": updated_tags,
+        "updated_count": len(updated_tags),
+    }
 
 
 @router.post("/candidates")

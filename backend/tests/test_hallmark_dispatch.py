@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from app.models.hallmark_dispatch import (
     HallmarkCandidateRequest,
     HallmarkDispatchCreate,
+    HallmarkDispatchExclusionRequest,
     HallmarkReturnItem,
     HallmarkReturnPiece,
     HallmarkReturnRequest,
@@ -29,6 +30,7 @@ from app.routers.hallmark_dispatch import (
     delete_hallmark_dispatch,
     return_hallmark_items,
     send_hallmark_dispatch,
+    set_batch_hallmark_dispatch_exclusion,
 )
 from app.services.hallmark_dispatch_export import (
     _piece_rows,
@@ -97,6 +99,17 @@ def dispatch_document():
     }
 
 
+class FakeCursor:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def sort(self, *args):
+        return self
+
+    async def to_list(self, _limit):
+        return self.rows
+
+
 class FakeSession:
     async def __aenter__(self):
         return self
@@ -158,6 +171,64 @@ def test_candidates_keep_stamped_items_separate_and_flag_unverified_tags():
         "gross_weight_grams": 9.38,
         "net_weight_grams": 9.204,
     }
+
+
+def test_candidates_exclude_products_completed_before_module():
+    completed = stock_item(14459)
+    completed["hallmark_dispatch_excluded"] = True
+
+    result = _candidate_response([completed], ["NJ-260816-01"])
+
+    assert result["ready_items"] == []
+    assert result["huid_assigned_items"] == []
+    assert result["excluded_items"] == [{"tag_number": 14459, "reason": "completed_before_module"}]
+
+
+def test_batch_exclusion_updates_only_operational_hallmark_fields(monkeypatch):
+    rows = [stock_item(14456), stock_item(14457)]
+    find_queries = []
+    stock_items = SimpleNamespace(
+        find=lambda query, session=None: (find_queries.append(query) or FakeCursor(rows)),
+        update_many=AsyncMock(return_value=SimpleNamespace(matched_count=2)),
+    )
+    monkeypatch.setattr(database, "db", SimpleNamespace(stock_items=stock_items))
+    monkeypatch.setattr(database, "client", FakeClient())
+    monkeypatch.setattr(hallmark_dispatch, "create_audit_log", AsyncMock())
+    payload = HallmarkDispatchExclusionRequest(tag_numbers=[14456, 14457], excluded=True)
+
+    result = asyncio.run(set_batch_hallmark_dispatch_exclusion(
+        "NJ-260816-01",
+        payload,
+        SimpleNamespace(client=SimpleNamespace(host="test")),
+        {"id": "u1", "username": "admin", "role": "admin"},
+    ))
+
+    assert result["updated_count"] == 2
+    update_filter = stock_items.update_many.await_args.args[0]
+    update = stock_items.update_many.await_args.args[1]
+    assert update_filter["deleted_at"] is None
+    assert update_filter["$or"] == [
+        {"active_hallmark_dispatch_id": {"$exists": False}},
+        {"active_hallmark_dispatch_id": None},
+    ]
+    assert update["$set"]["hallmark_dispatch_excluded"] is True
+    assert update["$push"]["hallmark_dispatch_exclusion_history"]["$slice"] == -50
+    assert update["$set"]["hallmark_dispatch_excluded_reason"] == "completed_before_module"
+    assert find_queries[0]["hallmark_dispatch_excluded"] == {"$ne": True}
+    assert "status" not in update["$set"]
+    assert "huid" not in update["$set"]
+    assert "gross_weight_grams" not in update["$set"]
+
+    restore_payload = HallmarkDispatchExclusionRequest(tag_numbers=[14456, 14457], excluded=False)
+    asyncio.run(set_batch_hallmark_dispatch_exclusion(
+        "NJ-260816-01",
+        restore_payload,
+        SimpleNamespace(client=SimpleNamespace(host="test")),
+        {"id": "u1", "username": "admin", "role": "admin"},
+    ))
+    assert find_queries[1]["hallmark_dispatch_excluded"] is True
+    restore_filter = stock_items.update_many.await_args.args[0]
+    assert "$or" not in restore_filter
 
 
 def test_stamped_tag_must_be_explicitly_included():
