@@ -562,23 +562,26 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     if not contact and not name:
         return None
 
-    # Fields safe to update on an existing record (not name — that's identity)
+    # Sync only fields represented by the invoice payload. Empty submitted values
+    # intentionally clear stale profile data; name remains the customer identity.
+    profile_fields = {
+        "customer_prefix": ("prefix", None),
+        "customer_address": ("address", ""),
+        "customer_city": ("city", ""),
+        "customer_state": ("state", ""),
+        "customer_village": ("village", ""),
+        "customer_pincode": ("pincode", ""),
+        "customer_gstin": ("gstin", None),
+        "customer_business_name": ("business_name", None),
+        "customer_community": ("community", None),
+        "customer_aadhar": ("aadhar", None),
+        "customer_pan": ("pan", None),
+        "customer_father_name": ("father_name", None),
+    }
     update_fields = {
-        "prefix": inv.get("customer_prefix") or None,
-        "address": inv.get("customer_address") or "",
-        "city": inv.get("customer_city") or "",
-        "state": inv.get("customer_state") or "",
-        "village": inv.get("customer_village") or "",
-        "pincode": inv.get("customer_pincode") or "",
-        "gstin": inv.get("customer_gstin") or None,
-        "business_name": inv.get("customer_business_name") or None,
-        "community": inv.get("customer_community") or None,
-        # KYC fields: only updated when staff explicitly types them in POS.
-        # POS leaves aadhar/pan/father_name blank when loading an existing customer,
-        # so a non-empty value here means the staff entered it fresh this visit.
-        "aadhar": inv.get("customer_aadhar") or None,
-        "pan": inv.get("customer_pan") or None,
-        "father_name": inv.get("customer_father_name") or None,
+        customer_field: (inv.get(invoice_field) or empty_value)
+        for invoice_field, (customer_field, empty_value) in profile_fields.items()
+        if invoice_field in inv
     }
 
     # A selected customer ID is authoritative. Phone numbers can be shared by
@@ -591,10 +594,8 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     )
     existing = await database.db.customers.find_one(search)
     if existing:
-        # Only update non-empty address fields — never overwrite name
-        safe_update = {k: v for k, v in update_fields.items() if v}
-        # Update contact if invoice has a phone and existing record has none
-        if contact and not existing.get("contact"):
+        safe_update = dict(update_fields)
+        if "customer_whatsapp" in inv or "customer_phone" in inv:
             safe_update["contact"] = contact
         if safe_update:
             await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": safe_update})
@@ -2082,7 +2083,7 @@ async def update_draft_invoice(
 
     # Allow updating specific fields + created_at for date editing
     allowed = {
-        "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
+        "customer_id", "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
         "customer_phone", "customer_address", "customer_city", "customer_state",
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
@@ -2102,6 +2103,10 @@ async def update_draft_invoice(
             for f in financial_fields:
                 allowed.discard(f)
 
+    # Customer reassignment is valid for Draft/Estimate before any financial allocation.
+    # Finalized ownership changes must use the transactional correction endpoint.
+    if existing_status == InvoiceStatus.FINALIZED.value:
+        allowed.discard("customer_id")
     clean = {k: v for k, v in updates.items() if k in allowed}
     if "payments" in clean:
         if not isinstance(clean["payments"], list):
@@ -2257,10 +2262,12 @@ async def update_draft_invoice(
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "customer_gstin", "customer_business_name", "customer_community",
     ))
-    if has_customer_fields:
-        cust_id = await _upsert_customer_from_invoice({**existing, **clean})
-        if cust_id and not existing.get("customer_id"):
+    customer_sync_source = {**existing, **clean}
+    if has_customer_fields and not customer_sync_source.get("customer_id"):
+        cust_id = await _upsert_customer_from_invoice(customer_sync_source)
+        if cust_id:
             clean["customer_id"] = cust_id
+            customer_sync_source["customer_id"] = cust_id
 
     if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):
         merged = {**existing, **clean}
@@ -2291,6 +2298,10 @@ async def update_draft_invoice(
             status_code=409,
             detail="Invoice changed while saving. Refresh before editing again.",
         )
+    # Synchronize only after the guarded invoice write succeeds, using the customer
+    # ID accepted by that write so a resumed bill cannot update the wrong person.
+    if has_customer_fields and updated.get("customer_id"):
+        await _upsert_customer_from_invoice(updated)
     # Audit log for financial mutations on existing invoices.
     # Critical because admins can edit FINALIZED invoices (date, amount, items, etc.)
     financial_keys = {
