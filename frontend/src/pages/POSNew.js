@@ -233,19 +233,29 @@ const STYLES = `
 .posx .searchbox svg{ width:18px; height:18px; color:var(--ink-mute); flex:none; }
 .posx .searchbox input{ border:0; background:transparent; font-family:inherit; font-size:14.5px; padding:14px 0; width:100%; color:var(--ink); }
 .posx .searchbox input:focus{ outline:0; }
-.posx .results{ position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--card); border:1px solid var(--rule); border-radius:14px; box-shadow:var(--sh-lg); z-index:15; overflow:hidden; max-height:320px; overflow-y:auto; }
-.posx .resultshead{ position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; padding:9px 14px; background:var(--card-2); border-bottom:1px solid var(--rule-soft); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-mute); font-weight:700; }
-.posx .resrow{ width:100%; display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; border:0; border-bottom:1px solid var(--rule-soft); background:var(--card); color:var(--ink); font-family:inherit; text-align:left; }
-.posx .resrow:last-child{ border-bottom:0; } .posx .resrow:hover, .posx .resrow:focus-visible{ background:var(--card-2); outline:0; }
-.posx .resrow .rav{ width:38px; height:38px; border-radius:11px; flex:none; background:var(--gold-soft); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--wine); font-size:14px; }
+.posx .results{ position:absolute; left:0; right:0; top:calc(100% + 7px); z-index:30; background:var(--card); border:1px solid var(--rule); border-radius:12px; box-shadow:0 18px 45px rgba(60,38,20,.16),0 3px 10px rgba(60,38,20,.08); overflow:hidden; transform-origin:top center; }
+.posx .resultshead{ display:flex; align-items:center; justify-content:space-between; min-height:40px; padding:9px 13px; background:var(--card-2); border-bottom:1px solid var(--rule); }
+.posx .resultshead b{ font-size:12px; color:var(--ink-soft); font-weight:650; }
+.posx .resultshead span{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-mute); }
+.posx .resultsbody{ max-height:min(330px,48vh); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.posx .resrow{ width:100%; min-height:68px; display:flex; align-items:center; gap:12px; padding:11px 13px; cursor:pointer; border:0; border-bottom:1px solid var(--rule-soft); background:var(--card); color:var(--ink); font-family:inherit; text-align:left; transition:background-color 140ms ease,transform 100ms ease-out; }
+.posx .resrow:last-child{ border-bottom:0; }
+.posx .resrow:hover, .posx .resrow:focus-visible{ background:var(--card-2); outline:0; }
+.posx .resrow:active{ transform:scale(.995); }
+.posx .resrow .rav{ width:42px; height:42px; border-radius:10px; flex:none; background:var(--gold-soft); border:1px solid rgba(181,138,58,.16); display:flex; align-items:center; justify-content:center; font-weight:750; color:var(--wine); font-size:14px; }
 .posx .resrow .rbody{ flex:1; min-width:0; }
-.posx .resrow .rn{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:13.5px; }
-.posx .resrow .rm{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--ink-mute); margin-top:3px; }
-.posx .resrow .rnext{ width:16px; height:16px; flex:none; color:var(--ink-mute); }
-.posx .resrow .radv{ margin-left:auto; font-size:9.5px; font-weight:700; letter-spacing:.04em; color:var(--gold-deep); background:var(--gold-soft); padding:3px 8px; border-radius:7px; white-space:nowrap; }
-.posx .resultempty{ padding:18px 16px; text-align:center; }
+.posx .resrow .rn{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); font-weight:650; font-size:14px; line-height:1.25; }
+.posx .resrow .rcontact{ display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px; margin-top:5px; min-width:0; color:var(--ink-mute); font-size:11px; line-height:1.25; }
+.posx .resrow .rphone{ font-family:'JetBrains Mono',monospace; color:var(--ink-soft); }
+.posx .resrow .rlocation{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.posx .resrow .rnext{ width:17px; height:17px; flex:none; color:var(--ink-mute); transition:transform 140ms ease-out,color 140ms ease; }
+.posx .resrow:hover .rnext, .posx .resrow:focus-visible .rnext{ color:var(--gold-deep); transform:translateX(2px); }
+.posx .resultempty{ padding:22px 16px 24px; text-align:center; }
+.posx .resultempty .remptyicon{ width:36px; height:36px; margin:0 auto 9px; display:grid; place-items:center; border-radius:10px; background:var(--card-2); color:var(--ink-mute); }
+.posx .resultempty .remptyicon svg{ width:17px; height:17px; }
 .posx .resultempty b{ display:block; font-size:13px; color:var(--ink-soft); }
-.posx .resultempty span{ display:block; margin-top:3px; font-size:11.5px; color:var(--ink-mute); }
+.posx .resultempty span{ display:block; margin-top:4px; font-size:11.5px; color:var(--ink-mute); }
+@media(max-width:560px){ .posx .results{ left:-6px; right:-6px; } .posx .resultsbody{ max-height:min(300px,42vh); } .posx .resrow{ min-height:64px; padding:10px 12px; } }
 
 /* banners */
 .posx .banner{ display:flex; gap:11px; align-items:flex-start; padding:12px 14px; border-radius:14px; font-size:12.5px; line-height:1.45; margin-bottom:12px; }
@@ -1595,30 +1605,45 @@ export default function POSNew() {
                     {searchLoading && <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} />}
                   </div>
                   {searchLoading && searchQ.trim().length >= 2 && searchResults.length === 0 && (
-                    <div className="results">
-                      {[0, 1, 2].map(i => (
-                        <div className="resrow" key={i}>
-                          <div className="sk av" style={{ width: 38, height: 38 }} />
-                          <div style={{ flex: 1 }}><div className="sk l1" /><div className="sk l2" /></div>
-                        </div>
-                      ))}
+                    <div className="results" aria-label="Searching customers">
+                      <div className="resultshead"><b>Searching customers</b><span>Please wait</span></div>
+                      <div className="resultsbody">
+                        {[0, 1, 2].map(i => (
+                          <div className="resrow" key={i}>
+                            <div className="sk av" style={{ width: 42, height: 42 }} />
+                            <div style={{ flex: 1 }}><div className="sk l1" /><div className="sk l2" /></div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {searchOpen && searchCompleted && (
                     <div className="results">
-                      <div className="resultshead"><span>Existing customers</span><span>{searchResults.length} found</span></div>
-                      {searchResults.length > 0 ? searchResults.map(c => (
-                        <button type="button" key={c.id} className="resrow" onClick={() => selectCustomer(c)}>
-                          <span className="rav">{initial(c.name)}</span>
-                          <span className="rbody">
-                            <span className="rn">{[c.prefix, c.name].filter(Boolean).join(' ')}</span>
-                            <span className="rm">{[c.contact, c.city, c.community].filter(Boolean).join(' · ') || 'No contact details'}</span>
-                          </span>
-                          <ChevronRight className="rnext" />
-                        </button>
-                      )) : (
-                        <div className="resultempty"><b>No existing customer found</b><span>Enter the new customer details below.</span></div>
-                      )}
+                      <div className="resultshead">
+                        <b>{searchResults.length > 0 ? 'Select a customer' : 'Customer search'}</b>
+                        <span>{searchResults.length + (searchResults.length === 1 ? ' result' : ' results')}</span>
+                      </div>
+                      <div className="resultsbody">
+                        {searchResults.length > 0 ? searchResults.map(c => (
+                          <button type="button" key={c.id} className="resrow" onClick={() => selectCustomer(c)}>
+                            <span className="rav">{initial(c.name)}</span>
+                            <span className="rbody">
+                              <span className="rn">{[c.prefix, c.name].filter(Boolean).join(' ')}</span>
+                              <span className="rcontact">
+                                <span className="rphone">{c.contact || 'No phone'}</span>
+                                {(c.city || c.community) && <span className="rlocation">{[c.city, c.community].filter(Boolean).join(' · ')}</span>}
+                              </span>
+                            </span>
+                            <ChevronRight className="rnext" aria-hidden="true" />
+                          </button>
+                        )) : (
+                          <div className="resultempty">
+                            <span className="remptyicon"><Search aria-hidden="true" /></span>
+                            <b>No existing customer found</b>
+                            <span>Continue with the new customer details below.</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
