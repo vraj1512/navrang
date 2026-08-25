@@ -83,6 +83,22 @@ services:
       timeout: 10s
       retries: 3
 
+  scheduler:
+    image: navrang-backend
+    container_name: nj-scheduler
+    restart: always
+    command: ["python", "-m", "app.scheduler.worker"]
+    env_file: .env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - nj-network
+
   radhika-rates:
     image: navrang-backend
     container_name: nj-radhika-rates

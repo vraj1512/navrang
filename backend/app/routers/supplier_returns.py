@@ -105,7 +105,21 @@ async def create_supplier_return(
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
-            await database.db.pending_approvals.insert_one(approval.dict())
+            try:
+                await database.db.pending_approvals.insert_one(approval.model_dump())
+            except DuplicateKeyError:
+                existing_approval = await database.db.pending_approvals.find_one({
+                    "type": "supplier_return",
+                    "data.entry_id": supplier_return.entry_id,
+                    "data.item_index": supplier_return.item_index,
+                    "status": "pending",
+                })
+                if not existing_approval:
+                    raise HTTPException(status_code=409, detail="A return request already exists for this item")
+                return ApprovalResponse(
+                    message="Supplier return is already pending admin approval",
+                    approval_id=existing_approval["id"],
+                )
             # Notify admins (in-app feed + push). Best-effort — never block submit.
             try:
                 from app.utils.notify import notify_admins

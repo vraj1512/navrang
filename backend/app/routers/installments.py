@@ -152,6 +152,14 @@ async def _adjust_installment_schedule_payment(
         raise HTTPException(status_code=409, detail="Installment schedule payment total is inconsistent. Please contact an administrator.")
     paid_amount = max(paid_amount, 0.0)
     due_amount = round(float(schedule["due_amount"]), 2)
+    if amount_delta > 0 and paid_amount > due_amount + PAYMENT_TOLERANCE:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Payment exceeds this schedule installment by "
+                f"₹{paid_amount - due_amount:.2f}. Allocate the excess to another installment."
+            ),
+        )
     if paid_amount >= due_amount - PAYMENT_TOLERANCE:
         status = "paid"
     elif paid_amount > PAYMENT_TOLERANCE:

@@ -197,7 +197,17 @@ async def fetch_radhika_rates(
             }
             live_response = await client.post(url, data=refresh_form)
             live_response.raise_for_status()
-            return parse_radhika_rates(live_response.text)
+            try:
+                return parse_radhika_rates(live_response.text)
+            except RadhikaRateError as live_error:
+                # The vendor occasionally returns an empty refresh body even though
+                # the immediately preceding timer response contains the live table.
+                for fallback_html in (timer_response.text, initial_response.text):
+                    try:
+                        return parse_radhika_rates(fallback_html)
+                    except RadhikaRateError:
+                        continue
+                raise live_error
     except RadhikaRateError:
         raise
     except (httpx.HTTPError, ValueError) as exc:

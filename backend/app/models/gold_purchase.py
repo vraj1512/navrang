@@ -60,6 +60,8 @@ class SupplierPurchase(BaseModel):
     period_id: Optional[str] = None  # auto-matched by date or manually linked
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     created_by: Optional[str] = None
+    deleted_at: Optional[str] = None
+    deleted_by: Optional[str] = None
 
 
 class PeriodSnapshot(BaseModel):

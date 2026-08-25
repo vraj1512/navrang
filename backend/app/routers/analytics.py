@@ -57,6 +57,7 @@ async def get_dashboard_metrics(
     try:
         # 1. Calculate total fine and cash pending (from ledger aggregation)
         entry_aggregation = [
+            {"$match": {"deleted_at": None}},
             {"$unwind": "$items"},
             {"$group": {
                 "_id": None,
@@ -100,7 +101,7 @@ async def get_dashboard_metrics(
         live_rate_24k = today_rate_doc.get("rate_24k", 7000) if today_rate_doc else 7000
 
         # Subtract settlements
-        settlements_cursor = database.db.settlements.find({})
+        settlements_cursor = database.db.settlements.find({"deleted_at": None})
         settlements = await settlements_cursor.to_list(length=None)
 
         total_fine_pending = total_fine_from_entries
@@ -137,13 +138,15 @@ async def get_dashboard_metrics(
         # 2. Today's entries count
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0)
         today_entries_count = await database.db.jewellery_entries.count_documents({
-            "entry_date": {"$gte": today_start.isoformat()}
+            "entry_date": {"$gte": today_start.isoformat()},
+            "deleted_at": None,
         })
 
         # 3. This month's entries count
         month_start = get_ist_now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         month_entries_count = await database.db.jewellery_entries.count_documents({
-            "entry_date": {"$gte": month_start.isoformat()}
+            "entry_date": {"$gte": month_start.isoformat()},
+            "deleted_at": None,
         })
 
         # 4. Last month's entries count (for comparison)
@@ -152,7 +155,8 @@ async def get_dashboard_metrics(
             "entry_date": {
                 "$gte": last_month_start.isoformat(),
                 "$lt": month_start.isoformat()
-            }
+            },
+            "deleted_at": None,
         })
 
         # Calculate percentage change
@@ -168,13 +172,16 @@ async def get_dashboard_metrics(
         total_suppliers = await database.db.suppliers.count_documents({"deleted_at": None})
 
         # 7. Total customers count
-        total_customers = await database.db.customers.count_documents({}) if hasattr(database.db, 'customers') else 0
+        total_customers = await database.db.customers.count_documents({"deleted_at": None}) if hasattr(database.db, 'customers') else 0
 
         # 8. Overdue installments count
         today = get_ist_now_isoformat()
         overdue_installments = 0
         if hasattr(database.db, 'installment_plans'):
-            plans_cursor = database.db.installment_plans.find({"status": {"$ne": "completed"}})
+            plans_cursor = database.db.installment_plans.find({
+                "status": {"$ne": "completed"},
+                "deleted_at": None,
+            })
             plans = await plans_cursor.to_list(length=None)
 
             for plan in plans:
@@ -243,7 +250,8 @@ async def get_sales_trend(
         pipeline = [
             {
                 "$match": {
-                    "entry_date": {"$gte": start_date.isoformat()}
+                    "entry_date": {"$gte": start_date.isoformat()},
+                    "deleted_at": None,
                 }
             },
             {
@@ -340,7 +348,10 @@ async def get_top_suppliers(
         # Direct aggregation instead of calling get_ledger with a fake user
         # Step 1: Sum fine_payable and extra_charges per supplier from entries
         entry_agg = [
-            {"$match": {"items": {"$exists": True, "$ne": []}}},
+            {"$match": {
+                "items": {"$exists": True, "$ne": []},
+                "deleted_at": None,
+            }},
             {"$unwind": "$items"},
             {"$group": {
                 "_id": "$items.supplier_id",
@@ -372,6 +383,7 @@ async def get_top_suppliers(
 
         # Step 2: Sum settlements per supplier
         settlement_agg = [
+            {"$match": {"deleted_at": None}},
             {"$group": {"_id": "$supplier_id", "settlements": {"$push": "$$ROOT"}}}
         ]
         settlement_groups_list = await database.db.settlements.aggregate(settlement_agg).to_list(length=None)
@@ -450,11 +462,11 @@ async def get_recent_activity(
         return cached
     try:
         # Get recent entries
-        entries_cursor = database.db.jewellery_entries.find().sort("created_at", -1).limit(limit)
+        entries_cursor = database.db.jewellery_entries.find({"deleted_at": None}).sort("created_at", -1).limit(limit)
         entries = await entries_cursor.to_list(length=limit)
 
         # Get recent settlements
-        settlements_cursor = database.db.settlements.find().sort("created_at", -1).limit(limit)
+        settlements_cursor = database.db.settlements.find({"deleted_at": None}).sort("created_at", -1).limit(limit)
         settlements = await settlements_cursor.to_list(length=limit)
 
         # Format and combine
@@ -523,7 +535,7 @@ async def get_health_score(
         overdue_count = 0
         if hasattr(database.db, 'installment_plans'):
             plans = await database.db.installment_plans.find(
-                {"status": {"$ne": "completed"}, **firm_filter}
+                {"status": {"$ne": "completed"}, "deleted_at": None, **firm_filter}
             ).to_list(None)
             for plan in plans:
                 for inst in plan.get('installments', []):
@@ -573,7 +585,7 @@ async def get_pending_counts(
         overdue = 0
         if hasattr(database.db, 'installment_plans'):
             plans = await database.db.installment_plans.find(
-                {"status": {"$ne": "completed"}, **firm_filter}
+                {"status": {"$ne": "completed"}, "deleted_at": None, **firm_filter}
             ).to_list(None)
             for plan in plans:
                 for inst in plan.get('installments', []):
@@ -660,7 +672,7 @@ async def get_finance_metrics(
         pending_receivables = 0
         if hasattr(database.db, 'customer_debits'):
             debits = await database.db.customer_debits.find(
-                {"status": {"$ne": "paid"}, **firm_filter}
+                {"status": {"$ne": "paid"}, "deleted_at": None, **firm_filter}
             ).to_list(None)
             pending_receivables = sum(d.get("remaining_amount", d.get("amount", 0)) for d in debits)
 
@@ -670,7 +682,7 @@ async def get_finance_metrics(
         active_plans = 0
         if hasattr(database.db, 'installment_plans'):
             plans = await database.db.installment_plans.find(
-                {"status": {"$ne": "completed"}, **firm_filter}
+                {"status": {"$ne": "completed"}, "deleted_at": None, **firm_filter}
             ).to_list(None)
             active_plans = len(plans)
             for plan in plans:
@@ -689,7 +701,7 @@ async def get_finance_metrics(
         cash_flow = 0
         if hasattr(database.db, 'cash_flow_entries'):
             entries = await database.db.cash_flow_entries.find(
-                {"created_at": {"$gte": today_start}, **firm_filter}
+                {"created_at": {"$gte": today_start}, "deleted_at": None, **firm_filter}
             ).to_list(None)
             for e in entries:
                 # CashFlowEntry uses field `entry_type` with values "in"/"out"
@@ -732,7 +744,7 @@ async def get_operations_metrics(
         # Today's jewellery entries (production)
         today_production = 0
         today_entries = await database.db.jewellery_entries.find(
-            {"entry_date": {"$gte": today_start}}
+            {"entry_date": {"$gte": today_start}, "deleted_at": None}
         ).to_list(None)
         for entry in today_entries:
             for item in entry.get("items", []):
@@ -752,7 +764,7 @@ async def get_operations_metrics(
 
         # Today's settlements
         today_settlements = await database.db.settlements.count_documents(
-            {"settlement_date": {"$gte": today_start}}
+            {"settlement_date": {"$gte": today_start}, "deleted_at": None}
         )
 
         # Pending returns

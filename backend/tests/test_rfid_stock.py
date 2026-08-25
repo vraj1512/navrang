@@ -1175,7 +1175,11 @@ def test_stock_list_filters_inventory_fields_and_search(monkeypatch):
     and_conditions = query["$and"]
     assert any("$or" in condition and any("item_name" in term for term in condition["$or"]) for condition in and_conditions)
     assert any("image_urls.0" in term for condition in and_conditions if "$or" in condition for term in condition["$or"])
-    assert any("$nor" in condition for condition in and_conditions)
+    assert any(
+        "$or" in condition
+        and any(term.get("huid") == {"$exists": False} for term in condition["$or"])
+        for condition in and_conditions
+    )
 
 
 def test_stock_create_recovery_is_scoped_to_current_creator(monkeypatch):
@@ -1722,10 +1726,14 @@ def test_claim_cancels_job_if_stock_became_ineligible(monkeypatch):
         "active": True,
     }
     print_jobs = SimpleNamespace(
+        find=Mock(return_value=ToListCursor([])),
         find_one_and_update=AsyncMock(side_effect=[queued_job, None]),
         update_one=AsyncMock(),
     )
-    stock_items = SimpleNamespace(find_one=AsyncMock(return_value=stock_item(14001, status="sold")))
+    stock_items = SimpleNamespace(
+        find=Mock(return_value=AsyncCursor([])),
+        find_one=AsyncMock(return_value=stock_item(14001, status="sold")),
+    )
     monkeypatch.setattr(
         stock.database,
         "db",

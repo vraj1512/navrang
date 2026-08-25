@@ -24,7 +24,8 @@ limiter = Limiter(key_func=get_remote_address)
 
 from app import database
 from app.services.cache_service import invalidate_cache
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_role
+from app.models.user import UserRole
 
 router = APIRouter()
 
@@ -429,7 +430,10 @@ async def delivery_confirmation_page(
                 try {{
                     const response = await fetch('/api/delivery/{voucher_type}/{token}/confirm', {{
                         method: 'POST',
-                        headers: {{ 'Content-Type': 'application/json' }},
+                        headers: {{
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }},
                         body: JSON.stringify({{
                             name: name,
                             phone: '',
@@ -577,7 +581,9 @@ async def confirm_delivery(
 
 
 @router.get("/api/delivery/status")
-async def get_delivery_status(current_user: dict = Depends(get_current_user)):
+async def get_delivery_status(
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
     """
     Get delivery status for all pending vouchers.
     Requires authentication - for dashboard use.

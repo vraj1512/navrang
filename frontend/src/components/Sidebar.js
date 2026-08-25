@@ -40,20 +40,17 @@ import {
   Camera,
 } from 'lucide-react';
 
-// Sidebar nav — restored to owner-curated layout (commit 834a5b6).
-// Items can declare an optional `module` (matched against user.allowed_modules);
-// staff only see items they have permission for. Admin always sees everything.
-// `adminOnly: true` restricts to admin role regardless of modules.
-const navConfig = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
-  { label: 'Main Dashboard', icon: LayoutDashboard, path: '/dashboard' },
+// Workflow-first navigation. Routes remain registered in App.js so bookmarks and
+// browser history continue to work even when a legacy route is no longer linked.
+export const navConfig = [
+  { label: 'Home', icon: LayoutDashboard, path: '/' },
   {
     label: 'Billing',
     icon: Receipt,
     children: [
-      { label: 'POS', icon: ShoppingCart, path: '/pos', module: 'pos' },
+      { label: 'New Bill', icon: ShoppingCart, path: '/pos', module: 'billing.create' },
       { label: 'Invoices', icon: FileText, path: '/invoices', module: 'billing.view' },
-      { label: 'Pending Bills', icon: Clock, path: '/gst-queue', module: 'billing' },
+      { label: 'Pending Bills', icon: Clock, path: '/gst-queue', module: 'billing.manage_estimates' },
       { label: 'Advance Money', icon: Wallet, path: '/advance-money', module: 'customer_finance' },
     ],
   },
@@ -65,59 +62,84 @@ const navConfig = [
       { label: 'New Order', icon: PlusCircle, path: '/orders/new', module: 'orders' },
       { label: 'Templates', icon: Copy, path: '/orders/templates', module: 'orders' },
       { label: 'Karigar View', icon: Wrench, path: '/orders/karigar', module: 'orders' },
-      { label: 'Reports', icon: BarChart2, path: '/orders/reports', module: 'orders' },
+      { label: 'Order Reports', icon: BarChart2, path: '/orders/reports', module: 'orders' },
     ],
   },
   {
-    label: 'Customers',
+    label: 'Customers & Credit',
     icon: Users,
     children: [
-      { label: 'Directory', icon: Users, path: '/customers', exact: true, module: 'customers' },
+      { label: 'Customer Directory', icon: Users, path: '/customers', exact: true, module: 'customers' },
       { label: 'Segments', icon: BarChart2, path: '/customer-segments', module: 'customers' },
-      // Debits is part of the customers module — same gate
       { label: 'Debits', icon: CreditCard, path: '/customer-debits', module: 'customers' },
       { label: 'Installments', icon: Calendar, path: '/customer-installments', module: 'installments' },
-      { label: 'Reminders', icon: Bell, path: '/payment-reminders', module: 'installments' },
+      { label: 'Payment Reminders', icon: Bell, path: '/payment-reminders', module: 'installments' },
     ],
   },
   {
-    label: 'Inventory',
+    label: 'Stock & Inventory',
     icon: Package,
     children: [
-      // Module IDs match backend ALL_MODULE_IDS (dependencies.py): inventory, jewellery, ledger, settlements
-      { label: 'Gold Inventory', icon: Package, path: '/inventory', module: 'inventory' },
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
-      { label: 'Stock Gallery', icon: Images, path: '/stock/gallery', module: 'inventory_read' },
-      { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
       { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
       { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
       { label: 'Add Stock Photos', icon: Camera, path: '/stock/photos', module: 'inventory_write' },
+      { label: 'Hallmark Dispatches', icon: Truck, path: '/stock/hallmark-dispatches', module: 'inventory_write' },
+      { label: 'HUID Manager', icon: Tag, path: '/huid-manager', module: 'huid' },
+      { label: 'Stock Gallery', icon: Images, path: '/stock/gallery', module: 'inventory_read' },
+      { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
       { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },
+    ],
+  },
+  {
+    label: 'Suppliers & Accounts',
+    icon: BookOpen,
+    children: [
+      { label: 'Supplier Directory', icon: Users, path: '/supplier-master', module: 'suppliers' },
       { label: 'Jewellery Entry', icon: Gem, path: '/jewellery-entry', module: 'jewellery' },
-      // /gold-rates and /gold-purchase are admin-only at the route level (App.js)
+      { label: 'Supplier Ledger', icon: BookOpen, path: '/ledger', module: 'ledger' },
+      { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement', module: 'settlements' },
+      { label: 'Supplier Returns', icon: RotateCcw, path: '/supplier-returns', module: 'settlements' },
+      { label: 'Gold Inventory', icon: Package, path: '/inventory', module: 'inventory' },
+      { label: 'Cash Flow', icon: Wallet, path: '/cash-flow', module: 'cash_flow' },
       { label: 'Gold Rates', icon: TrendingUp, path: '/gold-rates', adminOnly: true },
       { label: 'GST Reconciliation', icon: Calculator, path: '/gold-purchase', adminOnly: true },
-      { label: 'Challans', icon: Truck, path: '/challan', module: 'billing' },
-      { label: 'Bring Back', icon: Truck, path: '/bring-back-challan', module: 'billing' },
-      { label: 'Ledger', icon: BookOpen, path: '/ledger', module: 'ledger' },
-      { label: 'Settlement', icon: ArrowLeftRight, path: '/settlement', module: 'settlements' },
-      { label: 'Returns', icon: RotateCcw, path: '/supplier-returns', module: 'settlements' },
-      { label: 'HUID Manager', icon: Tag, path: '/huid-manager', module: 'huid' },
     ],
   },
   {
     label: 'Reports',
     icon: BarChart2,
     children: [
-      { label: 'Overview', icon: BarChart2, path: '/reports', module: 'reports' },
+      { label: 'Business Overview', icon: BarChart2, path: '/reports', module: 'reports' },
+      { label: 'Ledger Analytics', icon: TrendingUp, path: '/master-ledger-analytics', module: 'ledger' },
       { label: 'Staff Invoices', icon: Users, path: '/staff-report', adminOnly: true },
+      { label: 'Export Center', icon: FileText, path: '/export-center', adminOnly: true },
     ],
   },
-  { label: 'Notifications', icon: Bell, path: '/notifications', module: 'approvals_manage' },
-  { label: 'Admin', icon: ShieldCheck, path: '/admin', adminOnly: true },
-  { label: 'AI Safety', icon: ShieldCheck, path: '/ai-safety', module: 'audit_logs_view' },
-  { label: 'API Credits', icon: Zap, path: '/api-credits', adminOnly: true },
-  { label: 'Settings', icon: Settings, path: '/settings' },
+  {
+    label: 'Operations',
+    icon: Truck,
+    children: [
+      { label: 'Delivery Challans', icon: Truck, path: '/challan', module: 'billing' },
+      { label: 'Bring Back Challans', icon: RotateCcw, path: '/bring-back-challan', module: 'billing' },
+      { label: 'Parcel Delivery', icon: Package, path: '/parcel-delivery', roles: ['admin', 'staff'] },
+      { label: 'Approvals', icon: Bell, path: '/notifications', module: 'approvals_manage' },
+    ],
+  },
+  {
+    label: 'Admin & System',
+    icon: ShieldCheck,
+    children: [
+      { label: 'Admin Control', icon: ShieldCheck, path: '/admin', adminOnly: true },
+      { label: 'AI Safety', icon: ShieldCheck, path: '/ai-safety', module: 'audit_logs_view' },
+      { label: 'API Credits', icon: Zap, path: '/api-credits', adminOnly: true },
+      { label: 'Data Management', icon: Settings, path: '/data-management', adminOnly: true },
+      { label: 'Image Storage', icon: Images, path: '/r2-images', adminOnly: true },
+      { label: 'Trash', icon: Trash2, path: '/trash', adminOnly: true },
+      { label: 'Settings', icon: Settings, path: '/settings' },
+      { label: 'Updates', icon: Bell, path: '/updates' },
+    ],
+  },
 ];
 
 function childIsActive(child, location) {
@@ -154,6 +176,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const visibleNav = useMemo(() => {
     const canSee = (item) => {
       if (item.adminOnly) return isAdmin;
+      if (item.roles && !item.roles.includes(user?.role)) return false;
       if (item.module && !isAdmin && !hasModuleAccess?.(item.module)) return false;
       return true;
     };
@@ -169,7 +192,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       })
       .filter(Boolean);
     // hasModuleAccess is a stable function ref from AuthContext — intentionally omitted
-  }, [isAdmin, allowedModules.join(',')]);
+  }, [isAdmin, user?.role, allowedModules.join(',')]);
 
   const handleVersionClick = () => {
     const newCount = clickCount + 1;
@@ -322,21 +345,6 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
             );
           })}
         </nav>
-
-        {/* Trash */}
-        <div className="px-2 pb-2 border-t border-[#F0E8D6] pt-2 flex-shrink-0">
-          <Link
-            to="/trash"
-            className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
-              location.pathname === '/trash'
-                ? 'bg-[#8A1414] text-white'
-                : 'text-[#9A8674] hover:bg-[#FBF8F1] hover:text-[#8A1414]'
-            }`}
-          >
-            <Trash2 size={16} />
-            Trash
-          </Link>
-        </div>
 
         {/* Version badge — triple-click to open firm switcher (hidden feature) */}
         <div

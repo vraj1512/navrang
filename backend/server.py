@@ -202,8 +202,10 @@ class CSRFMiddleware(BaseHTTPMiddleware):
     Public endpoints (no auth cookie) are unaffected.
     """
     MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
-    # Paths that are public and must not be blocked even with cookies
-    EXEMPT_PATHS = {"/api/delivery/", "/api/auth/login", "/api/auth/webauthn"}
+    # Login/WebAuthn bootstrap before an authenticated session exists. Public
+    # token endpoints need no exemption because CSRF checks only run when the
+    # access_token cookie is present.
+    EXEMPT_PATHS = {"/api/auth/login", "/api/auth/webauthn"}
 
     async def dispatch(self, request, call_next):
         if request.method in self.MUTATING_METHODS:

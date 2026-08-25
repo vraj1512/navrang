@@ -296,7 +296,7 @@ function App() {
                       <Route
                         path="/supplier-master"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['suppliers']}>
                             <SupplierMaster />
                           </ProtectedRoute>
                         }
@@ -320,7 +320,7 @@ function App() {
                       <Route
                         path="/master-ledger-analytics"
                         element={
-                          <ProtectedRoute>
+                          <ProtectedRoute requiredModules={['ledger']}>
                             <MasterLedgerAnalytics />
                           </ProtectedRoute>
                         }
@@ -336,7 +336,7 @@ function App() {
                       <Route
                         path="/supplier-returns"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']}>
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['settlements']}>
                             <SupplierReturnForm />
                           </ProtectedRoute>
                         }

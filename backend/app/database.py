@@ -178,6 +178,14 @@ async def create_database_indexes():
         await safe_create_index(db.settlements, "supplier_id", name="idx_settlements_supplier_id")
         await safe_create_index(db.settlements, [("supplier_id", 1), ("created_at", -1)], name="idx_settlements_supplier_date")
         await safe_create_index(db.settlements, "settlement_type", name="idx_settlements_type")
+        if not await safe_create_index(
+            db.settlements,
+            [("created_by", 1), ("idempotency_key", 1)],
+            unique=True,
+            name="idx_settlements_creator_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string", "$gt": ""}},
+        ):
+            critical_index_failures.append("idx_settlements_creator_idempotency")
 
         # Customer debits collection
         await safe_create_index(db.customer_debits, "id", unique=True, name="idx_customer_debits_id")
@@ -218,6 +226,26 @@ async def create_database_indexes():
         # Pending approvals collection
         await safe_create_index(db.pending_approvals, "id", unique=True, name="idx_pending_approvals_id")
         await safe_create_index(db.pending_approvals, "status", name="idx_pending_approvals_status")
+        if not await safe_create_index(
+            db.pending_approvals,
+            [("type", 1), ("data.entry_id", 1), ("data.item_index", 1), ("status", 1)],
+            unique=True,
+            name="idx_pending_supplier_return_identity",
+            partialFilterExpression={"type": "supplier_return", "status": "pending"},
+        ):
+            critical_index_failures.append("idx_pending_supplier_return_identity")
+        if not await safe_create_index(
+            db.pending_approvals,
+            [("type", 1), ("submitted_by", 1), ("data.idempotency_key", 1), ("status", 1)],
+            unique=True,
+            name="idx_pending_approvals_settlement_idempotency",
+            partialFilterExpression={
+                "type": "settlement",
+                "status": "pending",
+                "data.idempotency_key": {"$type": "string", "$gt": ""},
+            },
+        ):
+            critical_index_failures.append("idx_pending_approvals_settlement_idempotency")
 
         # Sales entries collection
         await safe_create_index(db.sales_entries, "id", unique=True, name="idx_sales_entries_id")
