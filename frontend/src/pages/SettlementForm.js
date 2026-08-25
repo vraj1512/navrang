@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getSettlementAmountError } from "../features/settlements/settlementValidation";
 import apiClient from "../utils/api";
@@ -42,6 +42,7 @@ const SettlementForm = () => {
   const [customCourier, setCustomCourier] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSubmittedId, setLastSubmittedId] = useState(null);  // Track last submission for PDF download
+  const submissionRef = useRef(null);
 
   // Courier options - Updated list
   const courierOptions = [
@@ -314,7 +315,15 @@ const SettlementForm = () => {
       };
 
 
-      const response = await apiClient.post('/settlements', settlementData);
+      const fingerprint = JSON.stringify(settlementData);
+      if (!submissionRef.current || submissionRef.current.fingerprint !== fingerprint) {
+        const key = globalThis.crypto?.randomUUID?.()
+          || `settlement-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        submissionRef.current = { key, fingerprint };
+      }
+      const response = await apiClient.post('/settlements', settlementData, {
+        headers: { 'Idempotency-Key': submissionRef.current.key }
+      });
       const createdSettlement = response.data;
 
       // Check if response is an approval (staff) or direct settlement (admin)
@@ -358,7 +367,8 @@ const SettlementForm = () => {
         toast.success("Settlement recorded successfully!");
       }
 
-      // Reset form
+      // Reset form only after the server confirms this idempotent submission.
+      submissionRef.current = null;
       setCurrentStep(1);
       setSelectedSupplier(null);
       setSettlementType("");

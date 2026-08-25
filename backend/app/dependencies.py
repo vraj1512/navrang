@@ -458,6 +458,7 @@ require_inventory_read = require_module_access(MODULE_INVENTORY_READ, [UserRole.
 require_inventory_write = require_module_access(MODULE_INVENTORY_WRITE, [UserRole.ADMIN])
 require_stock_import = require_module_access(MODULE_STOCK_IMPORT, [UserRole.ADMIN])
 require_customer_finance_access = require_module_access(MODULE_CUSTOMER_FINANCE, [UserRole.ADMIN])
+require_huid_access = require_module_access(MODULE_HUID, [UserRole.ADMIN])
 require_approvals_access = require_module_access(MODULE_APPROVALS_MANAGE, [UserRole.ADMIN])
 
 # Critical action dependencies. These are intentionally separate from page/module

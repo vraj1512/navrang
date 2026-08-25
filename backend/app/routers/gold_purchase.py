@@ -279,12 +279,18 @@ async def get_period_detail(period_id: str, _: dict = Depends(require_role([User
     deposited_total = sum(d.get("amount", 0) for d in deposits)
 
     # Supplier purchases — match by period_id OR auto-match by date if period has date range
-    purchase_query = {"$or": [{"period_id": period_id}]}
+    purchase_period_scope = {"$or": [{"period_id": period_id}]}
     if period.get("start_date") and period.get("end_date"):
-        purchase_query["$or"].append({
+        purchase_period_scope["$or"].append({
             "period_id": None,
             "invoice_date": {"$gte": period["start_date"], "$lte": period["end_date"]},
         })
+    purchase_query = {
+        "$and": [
+            purchase_period_scope,
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+        ]
+    }
     purchases = []
     async for p in database.db.supplier_purchases.find(purchase_query).sort("invoice_date", 1):
         purchases.append(_strip_id(p))
@@ -423,7 +429,11 @@ async def delete_period(period_id: str, current_user: dict = Depends(require_rol
         {"$set": {"deleted_at": get_ist_now_isoformat()}},
     )
     await database.db.supplier_purchases.update_many(
-        {"period_id": period_id}, {"$set": {"period_id": None}}
+        {
+            "period_id": period_id,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        },
+        {"$set": {"period_id": None}},
     )
     await database.db.reconciliation_periods.delete_one({"id": period_id})
     await create_audit_log(
@@ -550,7 +560,7 @@ async def list_supplier_purchases(
     to_date: Optional[str] = Query(None, alias="to"),
     _: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    q = {}
+    q = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
     if period_id:
         q["period_id"] = period_id
     if from_date or to_date:
@@ -585,7 +595,12 @@ async def update_supplier_purchase(
         "notes": payload.notes,
     }
     result = await database.db.supplier_purchases.find_one_and_update(
-        {"id": purchase_id}, {"$set": update}, return_document=True
+        {
+            "id": purchase_id,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        },
+        {"$set": update},
+        return_document=True
     )
     if not result:
         raise HTTPException(404, "Purchase not found")
@@ -595,12 +610,36 @@ async def update_supplier_purchase(
 @router.delete("/supplier-purchases/{purchase_id}")
 async def delete_supplier_purchase(
     purchase_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN])),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    result = await database.db.supplier_purchases.delete_one({"id": purchase_id})
-    if result.deleted_count == 0:
+    deleted_at = get_ist_now_isoformat()
+    purchase = await database.db.supplier_purchases.find_one_and_update(
+        {
+            "id": purchase_id,
+            "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
+        },
+        {"$set": {
+            "deleted_at": deleted_at,
+            "deleted_by": current_user.get("username"),
+        }},
+        return_document=True,
+    )
+    if not purchase:
         raise HTTPException(404, "Purchase not found")
-    return {"message": "Purchase deleted"}
+    await create_audit_log(
+        action="delete_supplier_purchase",
+        resource_type="supplier_purchase",
+        resource_id=purchase_id,
+        details={
+            "supplier_id": purchase.get("supplier_id"),
+            "supplier_name": purchase.get("supplier_name"),
+            "amount_paid": purchase.get("amount_paid"),
+            "invoice_number": purchase.get("invoice_number"),
+            "soft_delete": True,
+        },
+        user=current_user,
+    )
+    return {"message": "Purchase archived", "deleted_at": deleted_at}
 
 
 # ─── PDF Export (one-page summary for accountant) ─────────────────────────────

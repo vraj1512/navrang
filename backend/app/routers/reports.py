@@ -75,7 +75,7 @@ async def get_monthly_summary(
 
         # Get current ledger balances
         from app.routers.ledger import get_ledger
-        ledger = await get_ledger(current_user)
+        ledger = await get_ledger(request, current_user)
         logging.info(f"Retrieved ledger with {len(ledger)} suppliers")
 
         # FIX: Correct field names from LedgerSummary model

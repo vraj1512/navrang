@@ -19,7 +19,7 @@ from app.models.debit import CustomerDebit, CustomerDebitCreate, CustomerDebitUp
 from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
-from app.dependencies import require_customer_finance_access, require_role
+from app.dependencies import require_customer_finance_access, require_role, verify_firm_access
 
 # Import rate limiter from main server
 from slowapi import Limiter
@@ -27,6 +27,35 @@ from slowapi.util import get_remote_address
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+
+
+def _firm_scope(firm_id: str) -> dict:
+    if firm_id == "IE1":
+        return {"firm_id": "IE1"}
+    return {
+        "$or": [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]
+    }
+
+
+def _active_debit_query(debit_id: str, firm_id: str) -> dict:
+    return {
+        "id": debit_id,
+        "$and": [
+            _firm_scope(firm_id),
+            {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+        ],
+    }
+
+
+async def _get_active_debit_for_firm(debit_id: str, firm_id: str) -> dict:
+    debit = await database.db.customer_debits.find_one(_active_debit_query(debit_id, firm_id))
+    if not debit:
+        raise HTTPException(status_code=404, detail="Customer debit not found")
+    return debit
 
 
 def _debit_payment_fingerprint(
@@ -180,9 +209,12 @@ async def _record_debit_payment_atomic(
 async def create_customer_debit(
     request: Request,
     debit: CustomerDebitCreate,
+    firm_id: str = "NJ",
     current_user: dict = Depends(require_customer_finance_access)
 ):
     """Create customer debit entry (when customer owes money)"""
+
+    verified_firm_id = verify_firm_access(firm_id, request)
 
     # Get customer info — soft-delete aware (cannot create new debit for deleted customer)
     customer = await database.db.customers.find_one({"id": debit.customer_id, "deleted_at": None})
@@ -194,7 +226,7 @@ async def create_customer_debit(
         "id": str(uuid.uuid4()),
         "customer_name": customer["name"],
         "remaining_amount": debit.debit_amount,
-        "firm_id": debit.firm_id or "NJ",
+        "firm_id": verified_firm_id,
         "created_by": current_user["username"],
         "created_at": get_ist_now_isoformat(),
         "due_date": debit.due_date.isoformat() if debit.due_date and hasattr(debit.due_date, 'isoformat') else debit.due_date
@@ -335,9 +367,12 @@ async def record_debit_payment(
     request: Request,
     debit_id: str,
     payment: CustomerDebitPaymentCreate,
+    firm_id: str = "NJ",
     current_user: dict = Depends(require_customer_finance_access)
 ):
     """Record a payment without separating the debit balance from its ledger row."""
+    verified_firm_id = verify_firm_access(firm_id, request)
+    await _get_active_debit_for_firm(debit_id, verified_firm_id)
     payment_record, debit, replayed = await _record_debit_payment_atomic(
         debit_id,
         payment,
@@ -367,28 +402,30 @@ async def record_debit_payment(
 
 @router.get("/customer-debits/{debit_id}/payments")
 async def get_debit_payments(
+    request: Request,
     debit_id: str,
+    firm_id: str = "NJ",
     _: dict = Depends(require_customer_finance_access)
 ):
     """Get all payments for a customer debit"""
+    verified_firm_id = verify_firm_access(firm_id, request)
+    await _get_active_debit_for_firm(debit_id, verified_firm_id)
     # 🚨 P1 FIX: Add reasonable limit to prevent memory exhaustion (max 1000 payments per debit)
     payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).sort("payment_date", -1).to_list(length=1000)
     return [CustomerDebitPayment(**payment) for payment in payments]
 
 @router.put("/customer-debits/{debit_id}", response_model=CustomerDebit)
 async def update_customer_debit(
+    request: Request,
     debit_id: str,
     debit_update: CustomerDebitUpdate,
+    firm_id: str = "NJ",
     current_user: dict = Depends(require_customer_finance_access)
 ):
     """Update customer debit entry (supports partial updates)"""
 
-    existing_debit = await database.db.customer_debits.find_one({
-        "id": debit_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    })
-    if not existing_debit:
-        raise HTTPException(status_code=404, detail="Customer debit not found")
+    verified_firm_id = verify_firm_access(firm_id, request)
+    existing_debit = await _get_active_debit_for_firm(debit_id, verified_firm_id)
 
     # Build update dict with only provided fields
     update_dict = {"updated_at": get_ist_now_isoformat()}
@@ -428,11 +465,10 @@ async def update_customer_debit(
 
     # CRITICAL FIX #4: Perform update with optimistic locking to prevent race conditions
     # Only update if paid_amount hasn't changed since we fetched it
+    update_query = _active_debit_query(debit_id, verified_firm_id)
+    update_query["paid_amount"] = existing_debit.get("paid_amount", 0)
     updated_debit = await database.db.customer_debits.find_one_and_update(
-        {
-            "id": debit_id,
-            "paid_amount": existing_debit.get("paid_amount", 0)  # Ensure paid_amount hasn't changed
-        },
+        update_query,
         {"$set": update_dict},
         return_document=True
     )
@@ -440,7 +476,7 @@ async def update_customer_debit(
     # If update failed, a concurrent payment was recorded
     if not updated_debit:
         # Check if debit still exists
-        still_exists = await database.db.customer_debits.find_one({"id": debit_id})
+        still_exists = await database.db.customer_debits.find_one(_active_debit_query(debit_id, verified_firm_id))
         if not still_exists:
             raise HTTPException(status_code=404, detail="Customer debit not found")
         # Debit exists but paid_amount changed - concurrent payment detected
@@ -469,10 +505,15 @@ async def update_customer_debit(
 
 @router.delete("/customer-debits/{debit_id}")
 async def delete_customer_debit(
+    request: Request,
     debit_id: str,
+    firm_id: str = "NJ",
     current_user: dict = Depends(require_customer_finance_access)
 ):
-    """Delete customer debit entry (Admin/Staff only, with approval for non-admin)"""
+    """Soft-delete a debit while retaining its immutable payment history."""
+
+    verified_firm_id = verify_firm_access(firm_id, request)
+    debit = await _get_active_debit_for_firm(debit_id, verified_firm_id)
 
     # Check if user needs approval for this operation
     if current_user["role"] != UserRole.ADMIN.value:
@@ -508,53 +549,20 @@ async def delete_customer_debit(
                 "requires_approval": True
             }
 
-    # Admin or approved user can soft-delete directly — exclude already-deleted records
-    debit = await database.db.customer_debits.find_one({
-        "id": debit_id,
-        "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
-    })
-    if not debit:
-        raise HTTPException(status_code=404, detail="Customer debit not found")
-
-    # CRITICAL FIX #58: Admin can delete debits with payments (cascade delete)
-    # Previous: Blocked deletion if payments exist (too restrictive!)
-    # Now: Admins can delete - also cascade delete associated payments
-
     is_admin = current_user["role"] == UserRole.ADMIN.value
     payments_count = await database.db.customer_debit_payments.count_documents({"debit_id": debit_id})
 
-    if payments_count > 0:
-        if is_admin:
-            # CRITICAL FIX #3: Audit log each payment before cascade delete
-            # 🚨 P1 FIX: Add limit to prevent memory exhaustion (max 1000 payments)
-            payments = await database.db.customer_debit_payments.find({"debit_id": debit_id}).to_list(length=1000)
-            for payment in payments:
-                await create_audit_log(
-                    action="cascade_delete",
-                    resource_type="customer_debit_payment",
-                    resource_id=payment["id"],
-                    user=current_user,
-                    details={
-                        "deleted_amount": payment["payment_amount"],
-                        "payment_date": payment.get("payment_date"),
-                        "parent_debit_id": debit_id,
-                        "customer_id": payment.get("customer_id")
-                    }
-                )
-
-            # Admin can force delete - cascade delete payments first
-            await database.db.customer_debit_payments.delete_many({"debit_id": debit_id})
-            logging.warning(f"Admin {current_user['username']} cascade deleted {payments_count} payments for debit {debit_id}")
-        else:
-            # Staff cannot delete debits with payments
-            raise HTTPException(
-                status_code=400,
-                detail=f"Cannot delete customer debit - it has {payments_count} payment(s) recorded. Only admin can delete debits with payments."
-            )
+    if payments_count > 0 and not is_admin:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete customer debit - it has {payments_count} payment(s) recorded. Only admin can archive debits with payments."
+        )
+    # Payment rows are immutable financial evidence. They remain linked to the
+    # soft-deleted parent so Trash restore and later reconciliation are complete.
 
     # SOFT DELETE: Never hard-delete financial records — mark with deleted_at timestamp
     soft_delete_result = await database.db.customer_debits.update_one(
-        {"id": debit_id},
+        _active_debit_query(debit_id, verified_firm_id),
         {"$set": {
             "deleted_at": get_ist_now_isoformat(),
             "deleted_by": current_user.get("username")
@@ -574,9 +582,14 @@ async def delete_customer_debit(
             "customer_name": debit.get("customer_name"),
             "debit_amount": debit.get("debit_amount"),
             "remaining_amount": debit.get("remaining_amount"),
-            "payments_deleted": payments_count if is_admin else 0,
+            "payments_deleted": 0,
+            "payments_retained": payments_count,
             "soft_delete": True
         }
     )
 
-    return {"message": "Customer debit deleted successfully", "payments_deleted": payments_count if is_admin else 0}
+    return {
+        "message": "Customer debit archived successfully",
+        "payments_deleted": 0,
+        "payments_retained": payments_count,
+    }

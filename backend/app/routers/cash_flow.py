@@ -28,7 +28,7 @@ from app.models.cash_flow import (
     CashFlowEntryCreate,
     CashFlowEntryUpdate,
 )
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, verify_firm_access
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -262,6 +262,7 @@ async def delete_cash_flow_user(
 async def create_cash_flow_entry(
     request: Request,
     entry_data: CashFlowEntryCreate,
+    firm_id: str = Query("NJ", description="Verified firm context"),
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new cash flow entry (staff creates, needs approval)
@@ -272,6 +273,8 @@ async def create_cash_flow_entry(
     """
     if not await check_module_access(current_user):
         raise HTTPException(status_code=403, detail="Access denied to cash flow module")
+
+    verified_firm_id = verify_firm_access(firm_id, request)
 
     # Idempotency check — return existing entry if same key was used recently
     idempotency_key = request.headers.get("Idempotency-Key") or request.headers.get("idempotency-key")
@@ -326,7 +329,7 @@ async def create_cash_flow_entry(
         "reference": entry_data.reference,
         "description": entry_data.description,
         "entry_date": entry_data.entry_date or now,
-        "firm_id": entry_data.firm_id or "NJ",
+        "firm_id": verified_firm_id,
         "status": "approved" if is_admin else "pending",  # Admin entries auto-approved
         "idempotency_key": idempotency_key,
         "created_at": now,

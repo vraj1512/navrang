@@ -2,12 +2,14 @@
 Settlements API Routes
 Supplier settlement tracking and ledger management
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from datetime import date
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Union
 import logging
 import os
+import re
+from pymongo.errors import DuplicateKeyError
 from app.utils.image_utils import extract_r2_key_from_url  # 🚨 P0 FIX: Proper URL parsing for security
 
 # Import dependencies from app/
@@ -78,11 +80,34 @@ async def generate_voucher_number() -> str:
     return f"NJ/{date_code}/{sequence_number:03d}"
 
 
+def _settlement_idempotency_fingerprint(data: dict) -> tuple:
+    settlement_type = data.get("settlement_type")
+    if hasattr(settlement_type, "value"):
+        settlement_type = settlement_type.value
+    return (
+        str(data.get("supplier_id") or ""),
+        str(data.get("supplier_name") or ""),
+        str(settlement_type or ""),
+        round(float(data.get("amount") or 0), 3),
+        round(float(data.get("rate_per_gram") or 0), 2),
+        round(float(data.get("cash_paid") or 0), 2),
+    )
+
+
+def _assert_settlement_idempotency_match(existing: dict, proposed: dict) -> None:
+    if _settlement_idempotency_fingerprint(existing) != _settlement_idempotency_fingerprint(proposed):
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency-Key was already used for different settlement details.",
+        )
+
+
 @router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
 @limiter.limit("30/minute")  # Rate limit settlements to prevent abuse
 async def create_settlement(
     request: Request,
     settlement: SettlementCreate,
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
     current_user: dict = Depends(require_settlement_access)
 ):
     """
@@ -92,13 +117,39 @@ async def create_settlement(
     creating settlements. This prevents partial data insertion if the
     operation fails midway.
 
-    Note: Transactions require MongoDB replica set configuration.
-    Falls back to non-transactional insert on standalone MongoDB.
+    Transactions and the idempotency index are mandatory for this financial write.
     """
     try:
-        settlement_obj = Settlement(**settlement.dict())
+        normalized_key = idempotency_key.strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", normalized_key):
+            raise HTTPException(status_code=400, detail="Invalid Idempotency-Key format")
 
-        # Generate human-readable voucher number (e.g., SET-25-0001)
+        proposed_data = settlement.model_dump()
+        creator = current_user["username"]
+        existing = await database.db.settlements.find_one({
+            "created_by": creator,
+            "idempotency_key": normalized_key,
+        })
+        if existing:
+            _assert_settlement_idempotency_match(existing, proposed_data)
+            return Settlement(**existing)
+
+        pending = await database.db.pending_approvals.find_one({
+            "type": "settlement",
+            "submitted_by": creator,
+            "data.idempotency_key": normalized_key,
+            "status": "pending",
+        })
+        if pending:
+            _assert_settlement_idempotency_match(pending.get("data") or {}, proposed_data)
+            return ApprovalResponse(
+                message="Settlement already submitted for admin approval",
+                approval_id=pending["id"],
+            )
+
+        settlement_obj = Settlement(**proposed_data)
+
+        # Generate a voucher only after ruling out an idempotent replay.
         settlement_obj.voucher_number = await generate_voucher_number()
 
         # Validate supplier exists and name matches
@@ -122,13 +173,30 @@ async def create_settlement(
 
         # Check if user requires approval (individual setting, not role-based)
         if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
+            approval_data = settlement_obj.model_dump()
+            approval_data["idempotency_key"] = normalized_key
             approval = PendingApproval(
                 type="settlement",
-                data=settlement_obj.dict(),
+                data=approval_data,
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
-            await database.db.pending_approvals.insert_one(approval.dict())
+            try:
+                await database.db.pending_approvals.insert_one(approval.model_dump())
+            except DuplicateKeyError:
+                existing_approval = await database.db.pending_approvals.find_one({
+                    "type": "settlement",
+                    "submitted_by": creator,
+                    "data.idempotency_key": normalized_key,
+                    "status": "pending",
+                })
+                if not existing_approval:
+                    raise HTTPException(status_code=409, detail="Settlement submission conflicts with an existing approval")
+                _assert_settlement_idempotency_match(existing_approval.get("data") or {}, proposed_data)
+                return ApprovalResponse(
+                    message="Settlement already submitted for admin approval",
+                    approval_id=existing_approval["id"],
+                )
             # Notify admins (in-app feed + push). Best-effort — never block submit.
             try:
                 from app.utils.notify import notify_admins
@@ -145,32 +213,36 @@ async def create_settlement(
         # This ensures that settlement insertion and any related operations
         # happen atomically (all succeed or all fail)
         client = database.get_mongo_client()
-        settlement_dict = settlement_obj.dict()
+        if client is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Settlement transaction safety is unavailable. No settlement was recorded.",
+            )
+        settlement_dict = settlement_obj.model_dump()
         settlement_dict["created_by"] = current_user["username"]
         settlement_dict["created_by_name"] = current_user["full_name"]
+        settlement_dict["idempotency_key"] = normalized_key
 
         try:
-            # Try atomic transaction (requires replica set)
             async with await client.start_session() as session:
                 async with session.start_transaction():
-                    # Insert settlement within transaction
                     logging.info(f"Creating settlement {settlement_obj.id} in transaction")
                     await database.db.settlements.insert_one(settlement_dict, session=session)
-
-                    # If you need to update supplier balance or other collections atomically,
-                    # add those operations here within the transaction
-
-                    # Transaction commits automatically on success
-        except Exception as tx_error:
-            # Transaction failed - may be standalone MongoDB
-            # Log and fall back to non-transactional insert
-            logging.warning(f"Transaction failed (may be standalone MongoDB): {str(tx_error)}")
-            logging.info(f"Falling back to non-transactional settlement insert")
-            # Guard against a double-insert: if the transaction actually committed
-            # before raising, the doc already exists — don't insert a duplicate.
-            existing = await database.db.settlements.find_one({"id": settlement_dict["id"]})
+        except DuplicateKeyError:
+            existing = await database.db.settlements.find_one({
+                "created_by": creator,
+                "idempotency_key": normalized_key,
+            })
             if not existing:
-                await database.db.settlements.insert_one(settlement_dict)
+                raise HTTPException(status_code=409, detail="Settlement conflicts with an existing record")
+            _assert_settlement_idempotency_match(existing, proposed_data)
+            return Settlement(**existing)
+        except Exception:
+            logging.exception("Settlement transaction failed; refusing non-transactional fallback")
+            raise HTTPException(
+                status_code=503,
+                detail="Settlement could not be recorded safely. No retry was attempted without a transaction.",
+            )
 
         # Invalidate ledger cache for this supplier (outside transaction)
         # Note: Cache invalidation happens after DB commit for safety
@@ -206,11 +278,9 @@ async def create_settlement(
         # Pydantic validation errors
         logging.error(f"Validation error creating settlement: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logging.error(f"Error creating settlement: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Failed to create settlement: {str(e)}")
+    except Exception:
+        logging.exception("Unexpected error creating settlement")
+        raise HTTPException(status_code=500, detail="Failed to create settlement safely")
 
 @router.get("/settlements")
 @limiter.limit("60/minute")

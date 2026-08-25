@@ -108,6 +108,25 @@ const OrderDetail = () => {
     }
   };
 
+  const downloadPdf = async (path, fallbackName) => {
+    try {
+      const response = await apiClient.get(path, { responseType: 'blob' });
+      const disposition = response.headers['content-disposition'] || '';
+      const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || fallbackName;
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('PDF download failed:', error);
+      toast.error('Failed to download PDF');
+    }
+  };
+
   const handleAddPayment = async (e) => {
     e.preventDefault();
 
@@ -510,7 +529,7 @@ const OrderDetail = () => {
             </Button>
             <Button
               size="sm"
-              onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
+              onClick={() => downloadPdf(`/orders/${id}/pdf`, `Order_${order.order_number}.pdf`)}
               className="bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
               <Download className="h-3 w-3 md:h-4 md:w-4 mr-1" />
@@ -881,7 +900,7 @@ const OrderDetail = () => {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/payments/${payment.id}/pdf`, '_blank')}
+                            onClick={() => downloadPdf(`/order-payments/${payment.id}/pdf`, `JamaChitti_${payment.receipt_number}.pdf`)}
                             className="mt-3 border-green-300 text-green-700 hover:bg-green-50 text-xs h-8 px-3"
                             aria-label="Download payment receipt"
                           >

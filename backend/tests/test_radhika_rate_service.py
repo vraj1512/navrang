@@ -89,3 +89,25 @@ def test_fetch_radhika_rates_runs_timer_then_visible_refresh():
 
     assert result.cash_10g == 144267
     assert [method for method, _ in calls] == ["GET", "POST", "POST"]
+
+
+def test_fetch_radhika_rates_falls_back_to_valid_timer_table():
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = parse_qs((await request.aread()).decode()) if request.method == "POST" else {}
+        hidden = (
+            '<input type="hidden" name="__VIEWSTATE" value="state" />'
+            '<input type="hidden" name="__VIEWSTATEGENERATOR" value="generator" />'
+        )
+        if request.method == "GET":
+            return httpx.Response(200, text=hidden)
+        if body.get("__EVENTTARGET") == ["Timer1"]:
+            return httpx.Response(200, text=hidden + RADHIKA_HTML)
+        return httpx.Response(200, text=hidden + '<table id="Table1"></table>')
+
+    result = asyncio.run(fetch_radhika_rates(
+        "http://radhika.test/ViewInfo.aspx",
+        transport=httpx.MockTransport(handler),
+    ))
+
+    assert result.cash_10g == 144267
+    assert result.gst_10g == 149787

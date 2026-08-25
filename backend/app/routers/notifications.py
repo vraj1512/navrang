@@ -9,7 +9,7 @@ import logging
 
 from app import database
 from app.models.user import UserRole
-from app.dependencies import require_role
+from app.dependencies import require_approvals_access, require_role
 from app.utils.audit import create_audit_log
 
 router = APIRouter()
@@ -125,7 +125,7 @@ async def trigger_notification_refresh(
 @router.get("/notifications")
 async def get_all_notifications(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_approvals_access)
 ):
     """Get all notifications: pending approvals + payment reminders"""
     try:

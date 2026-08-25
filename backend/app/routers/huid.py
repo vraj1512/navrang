@@ -14,7 +14,7 @@ from app import database
 from app.models.huid import HUIDEntry, HUIDEntryCreate, HUIDEntryUpdate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role
+from app.dependencies import require_huid_access, require_role
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
@@ -121,7 +121,7 @@ async def list_huid_entries(
     weight_operator: Optional[str] = Query(None, pattern="^(lt|eq|gt)$"),
     sort_by: str = Query("issue_date", pattern="^(issue_date|created_at|huid|purity|category|weight_grams)$"),
     sort_order: int = Query(-1, ge=-1, le=1),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_huid_access),
 ):
     """List HUID entries with pagination and optional filters."""
     query = _build_huid_query(
@@ -166,7 +166,7 @@ async def list_huid_entry_groups(
     weight_operator: Optional[str] = Query(None, pattern="^(lt|eq|gt)$"),
     sort_by: str = Query("weight_grams", pattern="^(issue_date|weight_grams)$"),
     sort_order: int = Query(1, ge=-1, le=1),
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_huid_access),
 ):
     """Return whole filtered HUID groups without splitting a group across pages."""
     query = _build_huid_query(
@@ -279,7 +279,7 @@ async def list_huid_entry_groups(
 
 @router.get("/categories")
 async def list_categories(
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_huid_access),
 ):
     """Return shared HUID category suggestions, including older HUID records."""
     catalog_categories, legacy_categories = await asyncio.gather(
@@ -292,7 +292,7 @@ async def list_categories(
 @router.get("/check/{huid}")
 async def check_huid_exists(
     huid: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_huid_access),
 ):
     """Check if a HUID already exists among non-deleted entries. Used for real-time duplicate detection."""
     normalized = huid.upper()
@@ -308,7 +308,7 @@ async def check_huid_exists(
 async def create_huid_entry(
     request: Request,
     entry: HUIDEntryCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: dict = Depends(require_huid_access),
 ):
     """Create a new HUID entry. Returns 409 if HUID already exists among non-deleted entries."""
     existing = await database.db.huid_entries.find_one(

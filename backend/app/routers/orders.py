@@ -35,7 +35,7 @@ from app.models.order import (
     OrderSummary, OrderDueItem
 )
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role, require_order_access
+from app.dependencies import get_current_user, require_role, require_order_access, verify_firm_access
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.doc_utils import sanitize_doc
@@ -1795,6 +1795,8 @@ async def update_order_status(
 @router.get("/orders/{order_id}/pdf")
 async def generate_order_pdf(
     order_id: str,
+    request: Request,
+    firm_id: str = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -1807,7 +1809,20 @@ async def generate_order_pdf(
     from fastapi.concurrency import run_in_threadpool
     from app.services.pdf_generator import generate_order_receipt_pdf
 
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    resolved_firm_id = verify_firm_access(firm_id or "NJ", request)
+    if resolved_firm_id == "NJ":
+        firm_filter = {"$or": [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+    order = await database.db.orders.find_one({
+        "id": order_id,
+        "deleted_at": None,
+        **firm_filter,
+    })
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2124,6 +2139,8 @@ async def get_pending_collections(
 @router.get("/order-payments/{payment_id}/pdf")
 async def generate_payment_pdf(
     payment_id: str,
+    request: Request,
+    firm_id: str = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -2140,7 +2157,20 @@ async def generate_payment_pdf(
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
 
-    order = await database.db.orders.find_one({"id": payment["order_id"]})
+    resolved_firm_id = verify_firm_access(firm_id or "NJ", request)
+    if resolved_firm_id == "NJ":
+        firm_filter = {"$or": [
+            {"firm_id": "NJ"},
+            {"firm_id": None},
+            {"firm_id": {"$exists": False}},
+        ]}
+    else:
+        firm_filter = {"firm_id": resolved_firm_id}
+    order = await database.db.orders.find_one({
+        "id": payment["order_id"],
+        "deleted_at": None,
+        **firm_filter,
+    })
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
