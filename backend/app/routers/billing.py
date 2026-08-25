@@ -564,6 +564,7 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
 
     # Fields safe to update on an existing record (not name — that's identity)
     update_fields = {
+        "prefix": inv.get("customer_prefix") or None,
         "address": inv.get("customer_address") or "",
         "city": inv.get("customer_city") or "",
         "state": inv.get("customer_state") or "",
@@ -2087,7 +2088,7 @@ async def update_draft_invoice(
         "items", "subtotal", "discount_percent", "discount_amount", "tax_details",
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
         "advance_payment_method", "advance_reference", "payment_due_date",
-        "customer_gstin", "customer_business_name", "is_b2b", "place_of_supply", "place_of_supply_code",
+        "customer_gstin", "customer_business_name", "customer_community", "is_b2b", "place_of_supply", "place_of_supply_code",
         "created_at", "invoice_number",
     }
 
@@ -2248,12 +2249,17 @@ async def update_draft_invoice(
         except Exception as _guard_err:  # guard must never break a legitimate save
             logging.warning("[BUG-035] grand_total guard skipped (non-fatal): %s", _guard_err)
 
-    # Resolve customer linkage before the one guarded invoice write. Creating a
-    # customer is harmless if a concurrent finalization wins and this save is rejected.
-    has_customer_fields = any(k in clean for k in ("customer_name", "customer_whatsapp", "customer_phone"))
-    if has_customer_fields and not existing.get("customer_id"):
+    # Keep the shared customer profile synchronized when POS saves or resumes a bill.
+    # This is profile metadata only; customer identity and financial ownership stay unchanged.
+    has_customer_fields = any(k in clean for k in (
+        "customer_name", "customer_prefix", "customer_father_name", "customer_whatsapp",
+        "customer_phone", "customer_address", "customer_city", "customer_state",
+        "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
+        "customer_gstin", "customer_business_name", "customer_community",
+    ))
+    if has_customer_fields:
         cust_id = await _upsert_customer_from_invoice({**existing, **clean})
-        if cust_id:
+        if cust_id and not existing.get("customer_id"):
             clean["customer_id"] = cust_id
 
     if any(k in clean for k in ("payments", "advance_amount", "grand_total", "items", "discount_amount")):

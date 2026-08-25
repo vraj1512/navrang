@@ -156,34 +156,56 @@ function StepProgress({ current }) {
 
 // ─── Customer Search ─────────────────────────────────────────────────────────
 function CustomerSearch({ onSelect }) {
-  const [q, setQ] = useState(''), [results, setResults] = useState([]), [show, setShow] = useState(false), [loading, setLoading] = useState(false);
+  const [q, setQ] = useState(''), [results, setResults] = useState([]), [show, setShow] = useState(false), [loading, setLoading] = useState(false), [searched, setSearched] = useState(false);
   const ref = useRef(null), timer = useRef(null);
-  useEffect(() => { const h = e => { if (ref.current && !ref.current.contains(e.target)) setShow(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
-  const search = useCallback(async (v) => {
-    if (v.length < 2) { setResults([]); return; } setLoading(true);
-    try { const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`); setResults(r.data || r || []); setShow(true); } catch { setResults([]); } finally { setLoading(false); }
+  useEffect(() => { const h = e => { if (ref.current && !ref.current.contains(e.target)) setShow(false); }; document.addEventListener('mousedown', h); return () => { document.removeEventListener('mousedown', h); clearTimeout(timer.current); }; }, []);
+  const search = useCallback(async (value) => {
+    const v = value.trim();
+    if (v.length < 2) { setResults([]); setSearched(false); setShow(false); return; }
+    setLoading(true);
+    try { const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`); setResults(r.data || r || []); setSearched(true); setShow(true); }
+    catch { setResults([]); setSearched(false); setShow(false); }
+    finally { setLoading(false); }
   }, []);
   return (
     <div ref={ref} className="relative">
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input value={q} onChange={e => { setQ(e.target.value); clearTimeout(timer.current); timer.current = setTimeout(() => search(e.target.value), 300); }}
-            onFocus={() => results.length > 0 && setShow(true)}
-            placeholder="Search by name or phone..."
-            className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400 focus:bg-white transition-all" />
-          {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" size={14} />}
-        </div>
+      <div className="relative">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+        <input value={q} onChange={e => { setQ(e.target.value); clearTimeout(timer.current); timer.current = setTimeout(() => search(e.target.value), 300); }}
+          onFocus={() => searched && setShow(true)}
+          placeholder="Find existing customer by name or phone"
+          aria-label="Search existing customers"
+          className="w-full h-11 pl-10 pr-10 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition-all" />
+        {loading && <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-emerald-600" size={16} />}
       </div>
-      {show && results.length > 0 && (
-        <div className="absolute z-20 w-full mt-1 bg-white rounded-xl border border-slate-200 shadow-lg max-h-48 overflow-auto">
-          {results.map(c => (
-            <button key={c.id} onClick={() => { onSelect(c); setQ(''); setShow(false); }}
-              className="w-full text-left px-3 py-2.5 hover:bg-emerald-50 border-b border-slate-50 last:border-0 transition-colors">
-              <div className="font-semibold text-slate-800 text-sm">{c.name}</div>
-              <div className="text-[11px] text-slate-400">{c.contact}{c.city ? ` · ${c.city}` : ''}</div>
-            </button>
-          ))}
+      {show && searched && (
+        <div className="absolute z-30 w-full mt-2 overflow-hidden bg-white rounded-lg border border-slate-200 shadow-xl shadow-slate-900/10">
+          <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-100">
+            <span className="text-[10px] font-bold uppercase text-slate-500">Existing customers</span>
+            <span className="text-[10px] text-slate-400">{results.length} found</span>
+          </div>
+          {results.length > 0 ? (
+            <div className="max-h-72 overflow-auto divide-y divide-slate-100">
+              {results.map(c => (
+                <button type="button" key={c.id} onClick={() => { onSelect(c); setQ(''); setShow(false); setSearched(false); }}
+                  className="group w-full min-h-[58px] text-left px-3 py-2.5 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none transition-colors">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-700"><User size={16} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-slate-800">{[c.prefix, c.name].filter(Boolean).join(' ')}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-slate-500">{[c.contact, c.city, c.community].filter(Boolean).join(' · ') || 'No contact details'}</span>
+                    </span>
+                    <ChevronRight size={16} className="shrink-0 text-slate-300 group-hover:text-emerald-600" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="px-4 py-4 text-center">
+              <p className="text-sm font-semibold text-slate-700">No existing customer found</p>
+              <p className="mt-0.5 text-xs text-slate-500">Enter the new customer details below.</p>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -251,6 +273,7 @@ export default function POS() {
         village: inv.customer_village || '', pincode: inv.customer_pincode || '',
         aadhar: inv.customer_aadhar || '', pan: inv.customer_pan || '',
         gstin: inv.customer_gstin || '', business_name: inv.customer_business_name || '',
+        community: inv.customer_community || '',
       });
       if (inv.customer_gstin) setCustomerType('firm');
       if (inv.items?.length) {
