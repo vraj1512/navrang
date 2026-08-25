@@ -212,7 +212,7 @@ async def _next_dispatch_number(session, dispatch_date: date) -> str:
 
 async def _load_dispatch(dispatch_id: str, session=None) -> dict:
     dispatch = await database.db.hallmark_dispatches.find_one(
-        {"$or": [{"id": dispatch_id}, {"dispatch_number": dispatch_id}]},
+        {"deleted_at": None, "$or": [{"id": dispatch_id}, {"dispatch_number": dispatch_id}]},
         session=session,
     )
     if not dispatch:
@@ -225,17 +225,38 @@ async def list_hallmark_centres(_: dict = Depends(require_stock_view)):
     return {"centres": DEFAULT_CENTRES}
 
 
+def _candidate_query(payload: HallmarkCandidateRequest) -> dict:
+    selectors = []
+    if payload.batch_ids:
+        stored_batch_ids = [batch_id for batch_id in payload.batch_ids if batch_id != "UNBATCHED"]
+        batch_selectors = []
+        if stored_batch_ids:
+            batch_selectors.append({"batch_id": {"$in": stored_batch_ids}})
+        if "UNBATCHED" in payload.batch_ids:
+            batch_selectors.extend([{"batch_id": None}, {"batch_id": ""}])
+        selectors.append(batch_selectors[0] if len(batch_selectors) == 1 else {"$or": batch_selectors})
+    if payload.tag_numbers:
+        selectors.append({"tag_number": {"$in": payload.tag_numbers}})
+    if payload.search:
+        escaped = re.escape(payload.search)
+        search_conditions = [
+            {field: {"$regex": escaped, "$options": "i"}}
+            for field in ("item_name", "category", "huid", "supplier_name", "batch_id")
+        ]
+        if payload.search.isdigit():
+            search_conditions.append({"tag_number": int(payload.search)})
+        selectors.append({"$or": search_conditions})
+    return {"deleted_at": None, "$or": selectors}
+
+
 @router.post("/candidates")
 async def get_hallmark_candidates(
     payload: HallmarkCandidateRequest,
     _: dict = Depends(require_stock_view),
 ):
-    items = await database.db.stock_items.find({
-        "batch_id": {"$in": payload.batch_ids},
-        "deleted_at": None,
-    }).sort("tag_number", 1).to_list(501)
+    items = await database.db.stock_items.find(_candidate_query(payload)).sort("tag_number", 1).to_list(501)
     if len(items) > 500:
-        raise HTTPException(status_code=422, detail="Select fewer batches; one dispatch can contain at most 500 products")
+        raise HTTPException(status_code=422, detail="Narrow the selection; one dispatch can contain at most 500 products")
     return _candidate_response(items, payload.batch_ids)
 
 
@@ -245,7 +266,9 @@ async def list_hallmark_dispatches(
     limit: int = Query(50, ge=1, le=200),
     _: dict = Depends(require_stock_view),
 ):
-    query = {"status": status} if status else {}
+    query = {"deleted_at": None}
+    if status:
+        query["status"] = status
     rows = await database.db.hallmark_dispatches.find(query).sort("created_at", -1).limit(limit).to_list(limit)
     return {"dispatches": sanitize_doc(rows)}
 
@@ -278,7 +301,7 @@ async def create_hallmark_dispatch(
             item = await database.db.stock_items.find_one({"tag_number": tag_number}, session=session)
             if not item:
                 raise HTTPException(status_code=404, detail=f"Stock tag {tag_number} was not found")
-            if item.get("batch_id") not in payload.batch_ids:
+            if (item.get("batch_id") or "UNBATCHED") not in payload.batch_ids:
                 raise HTTPException(status_code=409, detail=f"Tag {tag_number} is no longer in the selected batches")
             reason = _candidate_reason(item)
             if reason:
@@ -308,12 +331,13 @@ async def create_hallmark_dispatch(
             "id": dispatch_id,
             "dispatch_number": dispatch_number,
             "dispatch_date": payload.dispatch_date.isoformat(),
-            "status": "dispatched",
+            "status": "dispatched" if payload.send_now else "draft",
             "centre": centres[0],
             "centres": centres,
             "batch_ids": payload.batch_ids,
             "reference": payload.reference,
             "notes": payload.notes,
+            "allow_unverified_tags": payload.allow_unverified_tags,
             "items": snapshots,
             "returns": [],
             "created_at": now,
@@ -322,6 +346,8 @@ async def create_hallmark_dispatch(
             "updated_at": now,
         }
         await database.db.hallmark_dispatches.insert_one(document, session=session)
+        if not payload.send_now:
+            return document
         for item, snapshot in items:
             result = await database.db.stock_items.update_one(
                 {
@@ -363,7 +389,7 @@ async def create_hallmark_dispatch(
         raise HTTPException(status_code=409, detail="This dispatch conflicts with an existing dispatch. Reload and try again.") from exc
 
     await create_audit_log(
-        action="hallmark_dispatch_create",
+        action="hallmark_dispatch_create" if payload.send_now else "hallmark_dispatch_draft_create",
         resource_type="hallmark_dispatch",
         resource_id=document["id"],
         user=current_user,
@@ -371,6 +397,194 @@ async def create_hallmark_dispatch(
         ip_address=request.client.host if request.client else "unknown",
     )
     return sanitize_doc(document)
+
+
+async def _draft_items_from_payload(payload: HallmarkDispatchCreate, session) -> tuple[list[dict], list[dict]]:
+    centre_by_tag = {}
+    centres = []
+    assignments = payload.assignments or [{"centre": payload.centre, "tag_numbers": payload.tag_numbers}]
+    for assignment in assignments:
+        centre = assignment.centre if hasattr(assignment, "centre") else assignment["centre"]
+        tags = assignment.tag_numbers if hasattr(assignment, "tag_numbers") else assignment["tag_numbers"]
+        centre_data = centre.model_dump() if hasattr(centre, "model_dump") else dict(centre)
+        if centre_data not in centres:
+            centres.append(centre_data)
+        centre_by_tag.update({int(tag): centre_data for tag in tags})
+
+    stamped_tags = set(payload.include_stamped_tag_numbers)
+    huid_tags = set(payload.include_huid_assigned_tag_numbers)
+    snapshots = []
+    for tag_number in payload.tag_numbers:
+        item = await database.db.stock_items.find_one({"tag_number": tag_number}, session=session)
+        if not item:
+            raise HTTPException(status_code=404, detail=f"Stock tag {tag_number} was not found")
+        if (item.get("batch_id") or "UNBATCHED") not in payload.batch_ids:
+            raise HTTPException(status_code=409, detail=f"Tag {tag_number} is no longer in the selected batches")
+        reason = _candidate_reason(item)
+        if reason:
+            raise HTTPException(status_code=409, detail=f"Tag {tag_number} cannot be added ({reason.replace('_', ' ')})")
+        snapshot = _candidate_snapshot(item)
+        if item.get("hallmark_state") == "stamped_no_huid" and tag_number not in stamped_tags:
+            raise HTTPException(status_code=409, detail=f"Tag {tag_number} requires explicit inclusion")
+        if snapshot["dispatch_purpose"] == "existing_huid_print" and tag_number not in huid_tags:
+            raise HTTPException(status_code=409, detail=f"Tag {tag_number} already has HUID and requires explicit inclusion")
+        if not snapshot["tag_verified"] and not payload.allow_unverified_tags:
+            raise HTTPException(status_code=409, detail=f"Tag {tag_number} is not attached and RFID-tallied. Confirm the warning to continue.")
+        snapshots.append({
+            **snapshot,
+            "centre": centre_by_tag[tag_number],
+            "previous_status": item.get("status") or "in_stock",
+            "return_status": "pending",
+            "returned_huids": [],
+        })
+    return snapshots, centres
+
+
+@router.put("/{dispatch_id}")
+async def update_hallmark_dispatch_draft(
+    dispatch_id: str,
+    payload: HallmarkDispatchCreate,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    if payload.dispatch_date > get_ist_now().date():
+        raise HTTPException(status_code=422, detail="Dispatch date cannot be in the future")
+
+    async def update_transaction(session):
+        dispatch = await _load_dispatch(dispatch_id, session=session)
+        if dispatch.get("status") != "draft":
+            raise HTTPException(status_code=409, detail="Only a draft dispatch can be edited")
+        snapshots, centres = await _draft_items_from_payload(payload, session)
+        now = get_ist_now_isoformat()
+        changes = {
+            "dispatch_date": payload.dispatch_date.isoformat(),
+            "centre": centres[0],
+            "centres": centres,
+            "batch_ids": payload.batch_ids,
+            "reference": payload.reference,
+            "notes": payload.notes,
+            "allow_unverified_tags": payload.allow_unverified_tags,
+            "items": snapshots,
+            "updated_at": now,
+            "updated_by": current_user.get("username"),
+        }
+        result = await database.db.hallmark_dispatches.update_one(
+            {"id": dispatch["id"], "status": "draft", "updated_at": dispatch.get("updated_at")},
+            {"$set": changes},
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(status_code=409, detail="This draft changed while it was being saved. Reload and try again.")
+        return {**dispatch, **changes}
+
+    async with await database.client.start_session() as session:
+        updated = await session.with_transaction(update_transaction)
+    await create_audit_log(
+        action="hallmark_dispatch_draft_update",
+        resource_type="hallmark_dispatch",
+        resource_id=updated["id"],
+        user=current_user,
+        details={"dispatch_number": updated["dispatch_number"], "tag_numbers": payload.tag_numbers},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return sanitize_doc(updated)
+
+
+@router.post("/{dispatch_id}/send")
+async def send_hallmark_dispatch(
+    dispatch_id: str,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    async def send_transaction(session):
+        dispatch = await _load_dispatch(dispatch_id, session=session)
+        if dispatch.get("status") != "draft":
+            raise HTTPException(status_code=409, detail="Only a draft dispatch can be sent")
+        saved_items = dispatch.get("items") or []
+        if not saved_items:
+            raise HTTPException(status_code=409, detail="Add at least one product before sending")
+        now = get_ist_now_isoformat()
+        refreshed_items = []
+        for saved in saved_items:
+            tag_number = int(saved["tag_number"])
+            stock = await database.db.stock_items.find_one({"tag_number": tag_number}, session=session)
+            if not stock:
+                raise HTTPException(status_code=404, detail=f"Stock tag {tag_number} was not found")
+            reason = _candidate_reason(stock)
+            if reason:
+                raise HTTPException(status_code=409, detail=f"Tag {tag_number} cannot be sent ({reason.replace('_', ' ')})")
+            snapshot = _candidate_snapshot(stock)
+            if not snapshot["tag_verified"] and not dispatch.get("allow_unverified_tags"):
+                raise HTTPException(status_code=409, detail=f"Tag {tag_number} is not attached and RFID-tallied. Edit the draft to confirm the warning.")
+            refreshed = {
+                **snapshot,
+                "centre": saved["centre"],
+                "previous_status": stock.get("status") or "in_stock",
+                "return_status": "pending",
+                "returned_huids": [],
+            }
+            result = await database.db.stock_items.update_one(
+                {
+                    "tag_number": tag_number,
+                    "status": stock.get("status"),
+                    "deleted_at": None,
+                    "$or": [
+                        {"active_hallmark_dispatch_id": {"$exists": False}},
+                        {"active_hallmark_dispatch_id": None},
+                    ],
+                },
+                {
+                    "$set": {
+                        "status": "sent_for_hallmarking",
+                        "active_hallmark_dispatch_id": dispatch["id"],
+                        "last_hallmark_dispatch_id": dispatch["id"],
+                        "hallmark_dispatched_at": now,
+                        "last_modified": now,
+                        "modified_by": current_user.get("username"),
+                    },
+                    "$push": {"hallmark_dispatch_history": {
+                        "dispatch_id": dispatch["id"],
+                        "dispatch_number": dispatch["dispatch_number"],
+                        "centre": saved["centre"],
+                        "dispatched_at": now,
+                        "status": "dispatched",
+                    }},
+                },
+                session=session,
+            )
+            if result.modified_count != 1:
+                raise HTTPException(status_code=409, detail=f"Tag {tag_number} changed while sending. Reload and try again.")
+            refreshed_items.append(refreshed)
+        changes = {
+            "items": refreshed_items,
+            "status": "dispatched",
+            "sent_at": now,
+            "sent_by": current_user.get("username"),
+            "updated_at": now,
+        }
+        result = await database.db.hallmark_dispatches.update_one(
+            {"id": dispatch["id"], "status": "draft", "updated_at": dispatch.get("updated_at")},
+            {"$set": changes},
+            session=session,
+        )
+        if result.modified_count != 1:
+            raise HTTPException(status_code=409, detail="This draft changed while it was being sent. Reload and try again.")
+        return {**dispatch, **changes}
+
+    try:
+        async with await database.client.start_session() as session:
+            updated = await session.with_transaction(send_transaction)
+    except DuplicateKeyError as exc:
+        raise HTTPException(status_code=409, detail="A product was claimed by another dispatch. Reload and try again.") from exc
+    await create_audit_log(
+        action="hallmark_dispatch_send",
+        resource_type="hallmark_dispatch",
+        resource_id=updated["id"],
+        user=current_user,
+        details={"dispatch_number": updated["dispatch_number"], "tag_numbers": [item["tag_number"] for item in updated["items"]]},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return sanitize_doc(updated)
 
 
 @router.get("/{dispatch_id}")
@@ -386,6 +600,14 @@ async def delete_hallmark_dispatch(
 ):
     async def delete_transaction(session):
         dispatch = await _load_dispatch(dispatch_id, session=session)
+        if dispatch.get("status") == "draft":
+            result = await database.db.hallmark_dispatches.delete_one(
+                {"id": dispatch["id"], "status": "draft", "updated_at": dispatch.get("updated_at")},
+                session=session,
+            )
+            if result.deleted_count != 1:
+                raise HTTPException(status_code=409, detail="This draft changed while deleting. Reload and try again.")
+            return dispatch
         if dispatch.get("status") != "dispatched" or any(
             item.get("return_status") == "returned" for item in (dispatch.get("items") or [])
         ):
@@ -492,6 +714,7 @@ async def return_hallmark_items(
         if fresh_codes:
             legacy_huid_pattern = rf"(^|,\s*)({'|'.join(re.escape(code) for code in fresh_codes)})(\s*,|$)"
             existing_stock = await database.db.stock_items.find_one({
+                "deleted_at": None,
                 "$or": [
                     {"huids.huid": {"$in": fresh_codes}},
                     {"huid": {"$regex": legacy_huid_pattern, "$options": "i"}},

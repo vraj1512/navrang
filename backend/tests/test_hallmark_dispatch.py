@@ -11,6 +11,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from app.models.hallmark_dispatch import (
+    HallmarkCandidateRequest,
     HallmarkDispatchCreate,
     HallmarkReturnItem,
     HallmarkReturnPiece,
@@ -20,12 +21,14 @@ from app import database
 from app.routers import hallmark_dispatch
 from app.services import hallmark_dispatch_export
 from app.routers.hallmark_dispatch import (
+    _candidate_query,
     _candidate_response,
     _candidate_snapshot,
     _validate_return_rows,
     create_hallmark_dispatch,
     delete_hallmark_dispatch,
     return_hallmark_items,
+    send_hallmark_dispatch,
 )
 from app.services.hallmark_dispatch_export import (
     _piece_rows,
@@ -108,6 +111,16 @@ class FakeSession:
 class FakeClient:
     async def start_session(self):
         return FakeSession()
+
+
+def test_candidate_query_restores_unbatched_and_normal_batch_items():
+    query = _candidate_query(HallmarkCandidateRequest(batch_ids=["NJ-260816-01", "UNBATCHED"]))
+
+    assert query["deleted_at"] is None
+    batch_selector = query["$or"][0]["$or"]
+    assert {"batch_id": {"$in": ["NJ-260816-01"]}} in batch_selector
+    assert {"batch_id": None} in batch_selector
+    assert {"batch_id": ""} in batch_selector
 
 
 def test_candidates_keep_stamped_items_separate_and_flag_unverified_tags():
@@ -538,3 +551,84 @@ def test_return_imported_huids_preserves_original_weights_without_new_claims(mon
     assert stock_items.find_one.await_count == 1
     assert huid_entries.find_one.await_count == 0
     assert claims.insert_many.await_count == 0
+
+
+def test_create_draft_does_not_claim_or_change_stock(monkeypatch):
+    item = stock_item(14456)
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        update_one=AsyncMock(),
+    )
+    dispatches = SimpleNamespace(insert_one=AsyncMock())
+    counters = SimpleNamespace(find_one_and_update=AsyncMock(return_value={"sequence_value": 1}))
+    monkeypatch.setattr(database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        hallmark_dispatches=dispatches,
+        counters=counters,
+    ))
+    monkeypatch.setattr(database, "client", FakeClient())
+    monkeypatch.setattr(hallmark_dispatch, "create_audit_log", AsyncMock())
+    payload = HallmarkDispatchCreate(
+        batch_ids=["NJ-260816-01"],
+        tag_numbers=[14456],
+        centre={"code": "VAB", "name": "VAB", "phone": "7016348099", "address": "Junagadh"},
+        dispatch_date=date(2026, 8, 17),
+        send_now=False,
+    )
+
+    result = asyncio.run(create_hallmark_dispatch(
+        payload,
+        SimpleNamespace(client=SimpleNamespace(host="test")),
+        {"id": "u1", "username": "admin", "role": "admin"},
+    ))
+
+    assert result["status"] == "draft"
+    assert result["items"][0]["tag_number"] == 14456
+    assert stock_items.update_one.await_count == 0
+
+
+def test_send_draft_atomically_claims_stock_and_marks_dispatch_sent(monkeypatch):
+    item = stock_item(14456)
+    draft = {
+        **dispatch_document(),
+        "id": "dispatch-1",
+        "status": "draft",
+        "allow_unverified_tags": False,
+        "updated_at": "2026-08-17T10:00:00+05:30",
+    }
+    draft["items"][0].update({
+        "centre": draft["centre"],
+        "previous_status": "in_stock",
+        "dispatch_purpose": "new_huid",
+    })
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)),
+    )
+    dispatches = SimpleNamespace(
+        find_one=AsyncMock(return_value=draft),
+        update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)),
+    )
+    monkeypatch.setattr(database, "db", SimpleNamespace(
+        stock_items=stock_items,
+        hallmark_dispatches=dispatches,
+    ))
+    monkeypatch.setattr(database, "client", FakeClient())
+    monkeypatch.setattr(hallmark_dispatch, "create_audit_log", AsyncMock())
+
+    result = asyncio.run(send_hallmark_dispatch(
+        "dispatch-1",
+        SimpleNamespace(client=SimpleNamespace(host="test")),
+        {"id": "u1", "username": "admin", "role": "admin"},
+    ))
+
+    assert result["status"] == "dispatched"
+    stock_filter = stock_items.update_one.await_args.args[0]
+    stock_update = stock_items.update_one.await_args.args[1]
+    assert stock_filter["deleted_at"] is None
+    assert stock_update["$set"]["status"] == "sent_for_hallmarking"
+    assert stock_update["$set"]["active_hallmark_dispatch_id"] == "dispatch-1"
+    dispatch_filter = dispatches.update_one.await_args.args[0]
+    dispatch_update = dispatches.update_one.await_args.args[1]
+    assert dispatch_filter["status"] == "draft"
+    assert dispatch_update["$set"]["status"] == "dispatched"

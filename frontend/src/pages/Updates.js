@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'feat', title: 'Hallmark dispatch lists can be prepared before sending', desc: 'Open a stock batch and select every HUID-ready product in one tap, leave under-2g pieces out unless needed, or search stock and add one or many extra products. The list can be saved as a draft and changed later; stock stays untouched until Send to centre is pressed, when every product is safely locked against a second active dispatch.', commit: 'pending' },
       { type: 'fix', title: 'POS now saves complete new-customer details', desc: 'Creating or updating a customer while making a bill now keeps the title, father’s name, community, address and identity details in the customer record for future bills. The customer search above the form also shows clearer names, phone numbers, locations and communities.', commit: 'pending' },
       { type: 'fix', title: 'Safari app recovers instead of repeatedly restarting', desc: 'If the installed Safari app repeatedly restarts after an install or update, it now detects only boots that never became stable, clears only Navrang’s cached app files, and stops the loop without disabling notifications.', commit: 'pending' },
       { type: 'fix', title: 'Supplier advance metal can exceed the current payable balance', desc: 'Staff can again give fine metal to a supplier in advance even when it is more than the supplier’s current fine balance. Cash and rate-cut settlements still block accidental overpayment.', commit: 'pending' },

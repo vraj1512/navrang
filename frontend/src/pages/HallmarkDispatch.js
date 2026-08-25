@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronRight,
-  FileSpreadsheet, FileText, Loader2, PackageCheck, RefreshCw, Search,
+  FileSpreadsheet, FileText, Loader2, PackageCheck, Plus, RefreshCw, Save, Search,
   Send, Share2, Trash2, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { del, get, getApiBase, getApiErrorMessage, getApiFirmId, getApiFirmToken, post } from '../utils/api';
+import { del, get, getApiBase, getApiErrorMessage, getApiFirmId, getApiFirmToken, post, put } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { getBatchList } from '../features/stock/stockBatchUtils';
 import {
@@ -18,6 +18,7 @@ import {
 
 const TODAY = indiaDate();
 const STATUS_LABELS = {
+  draft: 'Draft',
   dispatched: 'At centre',
   partially_returned: 'Partially returned',
   completed: 'Completed',
@@ -36,7 +37,9 @@ function StatusPill({ status }) {
     ? 'bg-emerald-100 text-emerald-800'
     : status === 'partially_returned'
       ? 'bg-blue-100 text-blue-800'
-      : 'bg-amber-100 text-amber-800';
+      : status === 'draft'
+        ? 'bg-stone-100 text-stone-700'
+        : 'bg-amber-100 text-amber-800';
   return <span className={`inline-flex rounded-md px-2 py-1 text-[11px] font-semibold ${style}`}>{STATUS_LABELS[status] || status}</span>;
 }
 
@@ -117,6 +120,7 @@ function CreateDispatch() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialBatch = searchParams.get('batch') || '';
+  const initialDraftId = searchParams.get('draft') || '';
   const [batches, setBatches] = useState([]);
   const [dispatches, setDispatches] = useState([]);
   const [centres, setCentres] = useState([]);
@@ -131,28 +135,49 @@ function CreateDispatch() {
   const [loading, setLoading] = useState(true);
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [editingDraft, setEditingDraft] = useState(null);
+  const [stockSearch, setStockSearch] = useState('');
+  const [stockResults, setStockResults] = useState([]);
+  const [stockSelection, setStockSelection] = useState(() => new Set());
+  const [stockSearching, setStockSearching] = useState(false);
+  const stockSearchRequest = useRef(0);
   const [allowUnverified, setAllowUnverified] = useState(false);
   const [form, setForm] = useState({ dispatchDate: TODAY, reference: '', notes: '' });
 
   const loadBase = useCallback(async () => {
     setLoading(true);
     try {
-      const [batchResponse, centreResponse, dispatchResponse] = await Promise.all([
+      const requests = [
         get('/stock/batches/recent?limit=30'),
         get('/hallmark-dispatches/centres'),
         get('/hallmark-dispatches?limit=30'),
-      ]);
+      ];
+      if (initialDraftId) requests.push(get(`/hallmark-dispatches/${encodeURIComponent(initialDraftId)}`));
+      const [batchResponse, centreResponse, dispatchResponse, draftResponse] = await Promise.all(requests);
       setBatches(getBatchList(batchResponse.data || batchResponse));
       const nextCentres = (centreResponse.data || centreResponse).centres || [];
       setCentres(nextCentres);
-      setCentreDetails((current) => Object.fromEntries(nextCentres.map((centre) => [centre.code, { ...centre, ...(current[centre.code] || {}) }])));
       setDispatches((dispatchResponse.data || dispatchResponse).dispatches || []);
+      const draft = draftResponse ? (draftResponse.data || draftResponse) : null;
+      if (draft && draft.status !== 'draft') {
+        navigate(`/stock/hallmark-dispatches/${draft.id}`, { replace: true });
+        return;
+      }
+      setEditingDraft(draft);
+      if (draft) {
+        setSelectedBatches(new Set(draft.batch_ids || []));
+        setForm({ dispatchDate: draft.dispatch_date || TODAY, reference: draft.reference || '', notes: draft.notes || '' });
+        setAllowUnverified(Boolean(draft.allow_unverified_tags));
+      }
+      const savedCentres = Object.fromEntries((draft?.centres || []).map((centre) => [centre.code, centre]));
+      setCentreDetails(Object.fromEntries(nextCentres.map((centre) => [centre.code, { ...centre, ...(savedCentres[centre.code] || {}) }])));
     } catch (error) {
       toast.error(getError(error, 'Could not load hallmark dispatches'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialDraftId, navigate]);
 
   useEffect(() => { loadBase(); }, [loadBase]);
 
@@ -171,23 +196,26 @@ function CreateDispatch() {
     post('/hallmark-dispatches/candidates', { batch_ids: batchIds }, { signal: controller.signal })
       .then((response) => {
         const data = response.data || response;
+        const draftTags = new Set((editingDraft?.items || []).map((item) => Number(item.tag_number)));
         setCandidateData(data);
-        setSelectedReady(new Set((data.ready_items || []).map((item) => Number(item.tag_number))));
-        setSelectedStamped(new Set());
-        setSelectedHuid(new Set());
+        setSelectedReady(new Set((data.ready_items || []).filter((item) => editingDraft && draftTags.has(Number(item.tag_number))).map((item) => Number(item.tag_number))));
+        setSelectedStamped(new Set((data.stamped_no_huid_items || []).filter((item) => editingDraft && draftTags.has(Number(item.tag_number))).map((item) => Number(item.tag_number))));
+        setSelectedHuid(new Set((data.huid_assigned_items || []).filter((item) => !editingDraft || draftTags.has(Number(item.tag_number))).map((item) => Number(item.tag_number))));
+        const savedCentreByTag = Object.fromEntries((editingDraft?.items || []).map((item) => [Number(item.tag_number), item.centre?.code || 'VAB']));
         const allItems = [...(data.ready_items || []), ...(data.stamped_no_huid_items || []), ...(data.huid_assigned_items || [])];
         setCentreByTag(Object.fromEntries(allItems.map((item) => {
+          const tag = Number(item.tag_number);
           const importedCentre = item.existing_huids?.find((piece) => ['VAB', 'SHREEJI', 'OTHER'].includes(piece.centre))?.centre;
-          return [Number(item.tag_number), importedCentre || 'VAB'];
+          return [tag, savedCentreByTag[tag] || importedCentre || 'VAB'];
         })));
-        setAllowUnverified(false);
+        if (!editingDraft) setAllowUnverified(false);
       })
       .catch((error) => {
         if (error?.code !== 'ERR_CANCELED') toast.error(getError(error, 'Could not load eligible stock'));
       })
       .finally(() => setCandidateLoading(false));
     return () => controller.abort();
-  }, [selectedBatches]);
+  }, [selectedBatches, editingDraft]);
 
   const selectedItems = useMemo(() => [
     ...(candidateData?.ready_items || []).filter((item) => selectedReady.has(Number(item.tag_number))),
@@ -221,31 +249,127 @@ function CreateDispatch() {
     setCentreDetails((current) => ({ ...current, [code]: { ...(current[code] || { code }), [field]: value } }));
   }
 
-  async function createDispatch() {
-    if (!selectedItems.length) return toast.error('Select at least one stock item');
+  function buildDraftPayload() {
+    const batchIds = [...new Set([
+      ...selectedBatches,
+      ...selectedItems.map((item) => item.batch_id || 'UNBATCHED'),
+    ])];
+    return {
+      batch_ids: batchIds,
+      tag_numbers: selectedItems.map((item) => Number(item.tag_number)),
+      include_stamped_tag_numbers: [...selectedStamped],
+      include_huid_assigned_tag_numbers: [...selectedHuid],
+      assignments: buildCentreAssignments(selectedItems, centreByTag, centreDetails),
+      dispatch_date: form.dispatchDate,
+      reference: form.reference || null,
+      notes: form.notes || null,
+      allow_unverified_tags: allowUnverified,
+      send_now: false,
+    };
+  }
+
+  function validateDraft() {
+    if (!selectedItems.length) {
+      toast.error('Select at least one stock item');
+      return false;
+    }
     const incompleteCentre = usedCentreCodes.find((code) => !centreDetails[code]?.name?.trim() || !centreDetails[code]?.phone?.trim() || !centreDetails[code]?.address?.trim());
-    if (incompleteCentre) return toast.error(`Complete name, phone, and address for ${incompleteCentre}`);
-    if (hasUnverified && !allowUnverified) return toast.error('Confirm the RFID warning before dispatch');
+    if (incompleteCentre) {
+      toast.error(`Complete name, phone, and address for ${incompleteCentre}`);
+      return false;
+    }
+    if (hasUnverified && !allowUnverified) {
+      toast.error('Confirm the RFID warning before saving');
+      return false;
+    }
+    return true;
+  }
+
+  async function saveDraft({ quiet = false } = {}) {
+    if (!validateDraft()) return null;
     setSaving(true);
     try {
-      const response = await post('/hallmark-dispatches', {
-        batch_ids: [...selectedBatches],
-        tag_numbers: selectedItems.map((item) => Number(item.tag_number)),
-        include_stamped_tag_numbers: [...selectedStamped],
-        include_huid_assigned_tag_numbers: [...selectedHuid],
-        assignments: buildCentreAssignments(selectedItems, centreByTag, centreDetails),
-        dispatch_date: form.dispatchDate,
-        reference: form.reference || null,
-        notes: form.notes || null,
-        allow_unverified_tags: allowUnverified,
-      });
-      const created = response.data || response;
-      toast.success(`${created.dispatch_number} confirmed`);
-      navigate(`/stock/hallmark-dispatches/${created.id}`);
+      const payload = buildDraftPayload();
+      const response = editingDraft
+        ? await put(`/hallmark-dispatches/${encodeURIComponent(editingDraft.id)}`, payload)
+        : await post('/hallmark-dispatches', payload);
+      const saved = response.data || response;
+      setEditingDraft(saved);
+      setSelectedBatches(new Set(saved.batch_ids || payload.batch_ids));
+      if (!quiet) toast.success(`${saved.dispatch_number} draft saved`);
+      if (!initialDraftId) navigate(`/stock/hallmark-dispatches?draft=${encodeURIComponent(saved.id)}`, { replace: true });
+      return saved;
     } catch (error) {
-      toast.error(getError(error, 'Could not confirm dispatch'));
+      toast.error(getError(error, 'Could not save dispatch draft'));
+      return null;
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function searchEligibleStock() {
+    const term = stockSearch.trim();
+    if (!term) return;
+    const requestId = stockSearchRequest.current + 1;
+    stockSearchRequest.current = requestId;
+    setStockSearching(true);
+    try {
+      const response = await post('/hallmark-dispatches/candidates', { search: term });
+      if (requestId !== stockSearchRequest.current) return;
+      const data = response.data || response;
+      const rows = [
+        ...(data.huid_assigned_items || []).map((item) => ({ ...item, candidate_group: 'huid' })),
+        ...(data.ready_items || []).map((item) => ({ ...item, candidate_group: 'ready' })),
+        ...(data.stamped_no_huid_items || []).map((item) => ({ ...item, candidate_group: 'stamped' })),
+      ];
+      setStockResults(rows);
+      setStockSelection(new Set());
+      if (!rows.length) toast.info('No eligible stock matched this search');
+    } catch (error) {
+      if (requestId === stockSearchRequest.current) toast.error(getError(error, 'Could not search stock'));
+    } finally {
+      if (requestId === stockSearchRequest.current) setStockSearching(false);
+    }
+  }
+
+  function importSelectedStock() {
+    const imported = stockResults.filter((item) => stockSelection.has(Number(item.tag_number)));
+    if (!imported.length) return;
+    setCandidateData((current) => {
+      const next = current ? { ...current } : { ready_items: [], stamped_no_huid_items: [], huid_assigned_items: [], excluded_items: [] };
+      const addUnique = (key, item) => {
+        if (!(next[key] || []).some((row) => Number(row.tag_number) === Number(item.tag_number))) next[key] = [...(next[key] || []), item];
+      };
+      imported.forEach((item) => addUnique(item.candidate_group === 'huid' ? 'huid_assigned_items' : item.candidate_group === 'stamped' ? 'stamped_no_huid_items' : 'ready_items', item));
+      return next;
+    });
+    imported.forEach((item) => {
+      const setter = item.candidate_group === 'huid' ? setSelectedHuid : item.candidate_group === 'stamped' ? setSelectedStamped : setSelectedReady;
+      toggleSet(setter, item.tag_number, true);
+    });
+    setCentreByTag((current) => ({
+      ...current,
+      ...Object.fromEntries(imported.map((item) => [Number(item.tag_number), item.existing_huids?.[0]?.centre || bulkCentreCode || 'VAB'])),
+    }));
+    setStockResults([]);
+    setStockSelection(new Set());
+    setStockSearch('');
+    toast.success(`Added ${imported.length} product${imported.length === 1 ? '' : 's'} to this dispatch`);
+  }
+
+  async function sendDraft() {
+    setSending(true);
+    try {
+      const saved = await saveDraft({ quiet: true });
+      if (!saved) return;
+      const response = await post(`/hallmark-dispatches/${encodeURIComponent(saved.id)}/send`, {});
+      const sent = response.data || response;
+      toast.success(`${sent.dispatch_number} sent to hallmarking centre`);
+      navigate(`/stock/hallmark-dispatches/${sent.id}`);
+    } catch (error) {
+      toast.error(getError(error, 'Could not send this dispatch'));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -258,7 +382,7 @@ function CreateDispatch() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 md:px-6">
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => navigate('/stock')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-[#F5EEDC]" aria-label="Back to stock"><ArrowLeft size={19} /></button>
-              <div><div className="text-[10px] font-semibold uppercase text-[#9C7530]">Stock operations</div><h1 className="text-xl font-semibold">Hallmark Dispatch</h1></div>
+              <div><div className="text-[10px] font-semibold uppercase text-[#9C7530]">Stock operations</div><div className="flex items-center gap-2"><h1 className="text-xl font-semibold">Hallmark Dispatch</h1>{editingDraft && <StatusPill status="draft" />}</div>{editingDraft && <div className="font-mono text-[10px] text-[#7A685C]">{editingDraft.dispatch_number}</div>}</div>
             </div>
             <button type="button" onClick={loadBase} className="grid h-9 w-9 place-items-center rounded-md border border-[#E7D9BE] hover:bg-[#F5EEDC]" aria-label="Refresh"><RefreshCw size={16} /></button>
           </div>
@@ -288,8 +412,8 @@ function CreateDispatch() {
             </section>
 
             <section className="overflow-hidden rounded-lg border border-[#D9C9AD] bg-white">
-              <div className="flex items-center justify-between border-b border-[#E7D9BE] bg-[#F5EEDC] px-3 py-2.5"><h2 className="text-sm font-semibold">2. Products going to centre</h2>{candidateLoading && <Loader2 size={15} className="animate-spin" />}</div>
-              {!selectedBatches.size ? <div className="p-8 text-center text-sm text-[#7A685C]">Select one or more batches.</div> : null}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7D9BE] bg-[#F5EEDC] px-3 py-2.5"><h2 className="text-sm font-semibold">2. Products going to centre</h2><div className="flex items-center gap-2">{(candidateData?.huid_assigned_items || []).length > 0 && <button type="button" onClick={() => setSelectedHuid(new Set((candidateData.huid_assigned_items || []).map((item) => Number(item.tag_number))))} className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50">Select all HUID-ready</button>}{selectedItems.length > 0 && <button type="button" onClick={() => { setSelectedReady(new Set()); setSelectedStamped(new Set()); setSelectedHuid(new Set()); }} className="rounded-md border border-[#D9C9AD] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#67564A]">Clear</button>}{candidateLoading && <Loader2 size={15} className="animate-spin" />}</div></div>
+              {!selectedBatches.size && !candidateData ? <div className="p-8 text-center text-sm text-[#7A685C]">Select a batch, or use Add stock below to build a dispatch list.</div> : null}
               {selectedBatches.size > 0 && !candidateLoading && !(candidateData?.ready_items || []).length && !(candidateData?.stamped_no_huid_items || []).length && !(candidateData?.huid_assigned_items || []).length ? <div className="p-8 text-center text-sm text-[#7A685C]">No eligible products in these batches.</div> : null}
               {(candidateData?.ready_items || []).length > 0 && <div className="divide-y divide-[#EFE5D2]">{candidateData.ready_items.map((item) => <CandidateRow key={item.tag_number} item={item} centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedReady.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedReady, item.tag_number, checked)} />)}</div>}
               {(candidateData?.stamped_no_huid_items || []).length > 0 && (
@@ -304,6 +428,17 @@ function CreateDispatch() {
                   <div className="divide-y divide-[#EFE5D2]">{candidateData.huid_assigned_items.map((item) => <CandidateRow key={item.tag_number} item={item} explicit huidAssigned centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedHuid.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedHuid, item.tag_number, checked)} />)}</div>
                 </div>
               )}
+            </section>
+
+            <section className="overflow-hidden rounded-lg border border-[#D9C9AD] bg-white">
+              <div className="flex items-center gap-2 border-b border-[#E7D9BE] bg-[#F5EEDC] px-3 py-2.5"><Plus size={15} /><h2 className="text-sm font-semibold">Add stock item</h2></div>
+              <div className="p-3">
+                <div className="flex gap-2">
+                  <label className="relative flex-1"><Search size={15} className="absolute left-3 top-3 text-[#8B7767]" /><input value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') searchEligibleStock(); }} placeholder="Search tag number, HUID, batch, item, or supplier" className="h-10 w-full rounded-md border border-[#D9C9AD] pl-9 pr-3 text-sm" /></label>
+                  <button type="button" onClick={searchEligibleStock} disabled={stockSearching || !stockSearch.trim()} className="grid h-10 w-10 place-items-center rounded-md bg-[#2D211B] text-white disabled:opacity-40" aria-label="Search eligible stock">{stockSearching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}</button>
+                </div>
+                {stockResults.length > 0 && <div className="mt-3 overflow-hidden rounded-md border border-[#E7D9BE]"><div className="flex items-center justify-between bg-[#FFFDF8] px-3 py-2 text-xs font-semibold"><span>{stockResults.length} eligible products</span><button type="button" onClick={() => setStockSelection(new Set(stockResults.map((item) => Number(item.tag_number))))} className="text-[#5C0E1B]">Select all</button></div><div className="max-h-72 divide-y divide-[#EFE5D2] overflow-y-auto">{stockResults.map((item) => <label key={item.tag_number} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-[#FFFDF8]"><input type="checkbox" checked={stockSelection.has(Number(item.tag_number))} onChange={(event) => toggleSet(setStockSelection, item.tag_number, event.target.checked)} className="h-5 w-5 accent-[#5C0E1B]" /><JewelleryThumb item={item} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-semibold text-[#5C0E1B]">#{item.tag_number}</span>{item.candidate_group === 'huid' && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">HUID-ready</span>}</div><div className="truncate text-sm font-medium">{item.item_name}</div><div className="truncate text-xs text-[#78675B]">{item.batch_id || 'No batch'} · {item.category} · {fmtWeight(item.gross_weight_grams)}</div></div></label>)}</div><div className="flex justify-end border-t border-[#E7D9BE] p-3"><button type="button" onClick={importSelectedStock} disabled={!stockSelection.size} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#5C0E1B] px-4 text-sm font-semibold text-white disabled:opacity-40"><Plus size={15} /> Add selected ({stockSelection.size})</button></div></div>}
+              </div>
             </section>
 
             <TotalsBand items={selectedItems} />
@@ -326,7 +461,7 @@ function CreateDispatch() {
                 </div>
               </div>
               {hasUnverified && <label className="mt-4 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900"><input type="checkbox" checked={allowUnverified} onChange={(event) => setAllowUnverified(event.target.checked)} className="mt-0.5 h-4 w-4 accent-red-700" /><span><b>RFID verification exception.</b> One or more selected tags are not attached and tallied.</span></label>}
-              <div className="mt-4 flex justify-end"><button type="button" onClick={createDispatch} disabled={saving || !selectedItems.length} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#5C0E1B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-45">{saving ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}{saving ? 'Confirming' : `Confirm dispatch (${selectedItems.length})`}</button></div>
+              <div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" onClick={() => saveDraft()} disabled={saving || sending || !selectedItems.length} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-[#5C0E1B] bg-white px-4 py-2.5 text-sm font-semibold text-[#5C0E1B] hover:bg-[#FFF8F0] disabled:opacity-45">{saving ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}{saving ? 'Saving' : 'Save draft'}</button><button type="button" onClick={sendDraft} disabled={saving || sending || !selectedItems.length} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#5C0E1B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#76172A] disabled:opacity-45">{sending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}{sending ? 'Sending' : `Send to centre (${selectedItems.length})`}</button></div>
             </section>
           </div>
 
@@ -337,7 +472,7 @@ function CreateDispatch() {
                 {dispatches.length === 0 && <div className="p-6 text-center text-sm text-[#7A685C]">No dispatches yet.</div>}
                 {dispatches.map((dispatch) => {
                   const totals = dispatchTotals(dispatch.items);
-                  return <button key={dispatch.id} type="button" onClick={() => navigate(`/stock/hallmark-dispatches/${dispatch.id}`)} className="block w-full p-3 text-left hover:bg-[#FFFDF8]"><div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-[#5C0E1B]">{dispatch.dispatch_number}</span><ChevronRight size={15} /></div><div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-xs text-[#625247]">{getDispatchCentres(dispatch).map((centre) => centre.code || centre.name).join(', ')}</span><StatusPill status={dispatch.status} /></div><div className="mt-2 text-[10px] text-[#8B7767]">{dispatch.dispatch_date} · {totals.products} products · {totals.pieces} pieces</div></button>;
+                  return <button key={dispatch.id} type="button" onClick={() => navigate(dispatch.status === 'draft' ? `/stock/hallmark-dispatches?draft=${dispatch.id}` : `/stock/hallmark-dispatches/${dispatch.id}`)} className="block w-full p-3 text-left hover:bg-[#FFFDF8]"><div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-[#5C0E1B]">{dispatch.dispatch_number}</span><ChevronRight size={15} /></div><div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-xs text-[#625247]">{getDispatchCentres(dispatch).map((centre) => centre.code || centre.name).join(', ')}</span><StatusPill status={dispatch.status} /></div><div className="mt-2 text-[10px] text-[#8B7767]">{dispatch.dispatch_date} · {totals.products} products · {totals.pieces} pieces</div></button>;
                 })}
               </div>
             </div>
