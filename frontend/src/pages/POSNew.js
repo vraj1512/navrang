@@ -5,7 +5,7 @@ import { makingBillableWeight } from '../utils/makingWeight';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
   ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
-  AlertTriangle, Info, Link2, Share2, Pencil, Images,
+  AlertTriangle, Info, Link2, Share2, Pencil, Images, ChevronRight,
   ShoppingBag, TrendingUp, Wallet, Home,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -233,13 +233,19 @@ const STYLES = `
 .posx .searchbox svg{ width:18px; height:18px; color:var(--ink-mute); flex:none; }
 .posx .searchbox input{ border:0; background:transparent; font-family:inherit; font-size:14.5px; padding:14px 0; width:100%; color:var(--ink); }
 .posx .searchbox input:focus{ outline:0; }
-.posx .results{ position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--card); border:1px solid var(--rule); border-radius:16px; box-shadow:var(--sh-lg); z-index:15; overflow:hidden; max-height:280px; overflow-y:auto; }
-.posx .resrow{ display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; border-bottom:1px solid var(--rule-soft); }
-.posx .resrow:last-child{ border-bottom:0; } .posx .resrow:hover{ background:var(--card-2); }
-.posx .resrow .rav{ width:38px; height:38px; border-radius:12px; flex:none; background:linear-gradient(150deg,#F2E7CD,#E7D6AE); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--wine); font-size:14px; }
-.posx .resrow .rn{ font-weight:600; font-size:13.5px; }
-.posx .resrow .rm{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-mute); margin-top:2px; }
+.posx .results{ position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--card); border:1px solid var(--rule); border-radius:14px; box-shadow:var(--sh-lg); z-index:15; overflow:hidden; max-height:320px; overflow-y:auto; }
+.posx .resultshead{ position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; padding:9px 14px; background:var(--card-2); border-bottom:1px solid var(--rule-soft); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-mute); font-weight:700; }
+.posx .resrow{ width:100%; display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; border:0; border-bottom:1px solid var(--rule-soft); background:var(--card); color:var(--ink); font-family:inherit; text-align:left; }
+.posx .resrow:last-child{ border-bottom:0; } .posx .resrow:hover, .posx .resrow:focus-visible{ background:var(--card-2); outline:0; }
+.posx .resrow .rav{ width:38px; height:38px; border-radius:11px; flex:none; background:var(--gold-soft); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--wine); font-size:14px; }
+.posx .resrow .rbody{ flex:1; min-width:0; }
+.posx .resrow .rn{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:13.5px; }
+.posx .resrow .rm{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--ink-mute); margin-top:3px; }
+.posx .resrow .rnext{ width:16px; height:16px; flex:none; color:var(--ink-mute); }
 .posx .resrow .radv{ margin-left:auto; font-size:9.5px; font-weight:700; letter-spacing:.04em; color:var(--gold-deep); background:var(--gold-soft); padding:3px 8px; border-radius:7px; white-space:nowrap; }
+.posx .resultempty{ padding:18px 16px; text-align:center; }
+.posx .resultempty b{ display:block; font-size:13px; color:var(--ink-soft); }
+.posx .resultempty span{ display:block; margin-top:3px; font-size:11.5px; color:var(--ink-mute); }
 
 /* banners */
 .posx .banner{ display:flex; gap:11px; align-items:flex-start; padding:12px 14px; border-radius:14px; font-size:12.5px; line-height:1.45; margin-bottom:12px; }
@@ -556,8 +562,10 @@ export default function POSNew() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchCompleted, setSearchCompleted] = useState(false);
   const searchWrapRef = useRef(null);
   const searchTimer = useRef(null);
+  const searchRequestRef = useRef(0);
 
   const { user, isLoading: authLoading } = useAuth();
   const { currentFirmId, isSecondFirmMode } = useSecondFirm();
@@ -590,7 +598,11 @@ export default function POSNew() {
   useEffect(() => {
     const h = e => { if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) setSearchOpen(false); };
     document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
+    return () => {
+      document.removeEventListener('mousedown', h);
+      clearTimeout(searchTimer.current);
+      searchRequestRef.current += 1;
+    };
   }, []);
 
   // Resume a draft/estimate, or load a finalized invoice in explicit correction mode.
@@ -838,11 +850,24 @@ export default function POSNew() {
   };
 
   // customer search
-  const runSearch = useCallback(async (v) => {
-    if (v.length < 2) { setSearchResults([]); return; }
+  const runSearch = useCallback(async (value) => {
+    const v = value.trim();
+    const requestId = ++searchRequestRef.current;
+    if (v.length < 2) {
+      setSearchResults([]); setSearchCompleted(false); setSearchOpen(false); setSearchLoading(false);
+      return;
+    }
     setSearchLoading(true);
-    try { const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`); setSearchResults(r.data || r || []); setSearchOpen(true); }
-    catch { setSearchResults([]); } finally { setSearchLoading(false); }
+    try {
+      const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`);
+      if (requestId !== searchRequestRef.current) return;
+      setSearchResults(r.data || r || []); setSearchCompleted(true); setSearchOpen(true);
+    } catch {
+      if (requestId !== searchRequestRef.current) return;
+      setSearchResults([]); setSearchCompleted(false); setSearchOpen(false);
+    } finally {
+      if (requestId === searchRequestRef.current) setSearchLoading(false);
+    }
   }, []);
 
   const selectCustomer = c => {
@@ -865,7 +890,8 @@ export default function POSNew() {
     setSelectedCustomerId(c.id);
     setCustomerDefaultGhat(c.default_wastage || {});
     setErrors({});
-    setSearchQ(''); setSearchOpen(false); setSearchResults([]);
+    searchRequestRef.current += 1;
+    setSearchQ(''); setSearchOpen(false); setSearchResults([]); setSearchCompleted(false); setSearchLoading(false);
     toast.success(`Loaded ${c.name}${Object.keys(c.default_wastage || {}).length ? ' · Ghat defaults loaded' : ''}`);
   };
 
@@ -1556,9 +1582,16 @@ export default function POSNew() {
                   <div className="searchbox">
                     <Search />
                     <input value={searchQ}
-                      onChange={e => { setSearchQ(e.target.value); clearTimeout(searchTimer.current); searchTimer.current = setTimeout(() => runSearch(e.target.value), 300); }}
-                      onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
-                      placeholder="Find customer by name or phone" />
+                      onChange={e => {
+                        const value = e.target.value;
+                        searchRequestRef.current += 1;
+                        setSearchQ(value); setSearchOpen(false); setSearchCompleted(false); setSearchLoading(false);
+                        clearTimeout(searchTimer.current);
+                        searchTimer.current = setTimeout(() => runSearch(value), 300);
+                      }}
+                      onFocus={() => searchCompleted && setSearchOpen(true)}
+                      aria-label="Search existing customers"
+                      placeholder="Find existing customer by name or phone" />
                     {searchLoading && <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} />}
                   </div>
                   {searchLoading && searchQ.trim().length >= 2 && searchResults.length === 0 && (
@@ -1571,14 +1604,21 @@ export default function POSNew() {
                       ))}
                     </div>
                   )}
-                  {searchOpen && searchResults.length > 0 && (
+                  {searchOpen && searchCompleted && (
                     <div className="results">
-                      {searchResults.map(c => (
-                        <div key={c.id} className="resrow" onClick={() => selectCustomer(c)}>
-                          <div className="rav">{initial(c.name)}</div>
-                          <div><div className="rn">{c.name}</div><div className="rm">{c.contact}{c.city ? ` · ${c.city}` : ''}</div></div>
-                        </div>
-                      ))}
+                      <div className="resultshead"><span>Existing customers</span><span>{searchResults.length} found</span></div>
+                      {searchResults.length > 0 ? searchResults.map(c => (
+                        <button type="button" key={c.id} className="resrow" onClick={() => selectCustomer(c)}>
+                          <span className="rav">{initial(c.name)}</span>
+                          <span className="rbody">
+                            <span className="rn">{[c.prefix, c.name].filter(Boolean).join(' ')}</span>
+                            <span className="rm">{[c.contact, c.city, c.community].filter(Boolean).join(' · ') || 'No contact details'}</span>
+                          </span>
+                          <ChevronRight className="rnext" />
+                        </button>
+                      )) : (
+                        <div className="resultempty"><b>No existing customer found</b><span>Enter the new customer details below.</span></div>
+                      )}
                     </div>
                   )}
                 </div>
