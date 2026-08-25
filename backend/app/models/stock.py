@@ -317,6 +317,13 @@ class StockItem(StockItemBase):
     tag_printed_at: Optional[str] = Field(None, description="Printer-confirmed tag completion time")
     tag_verified_at: Optional[str] = Field(None, description="Time the attached tag was physically scanned and verified")
 
+    # Legacy hallmark-centre completion recorded after this module was introduced.
+    hallmark_dispatch_excluded: bool = Field(False, description="Whether this item was already completed before hallmark dispatch tracking")
+    hallmark_dispatch_excluded_reason: Optional[str] = None
+    hallmark_dispatch_excluded_at: Optional[str] = None
+    hallmark_dispatch_excluded_by: Optional[str] = None
+    hallmark_dispatch_exclusion_history: List[Dict[str, Any]] = Field(default_factory=list)
+
     # Sale Info (populated when sold)
     invoice_id: Optional[str] = Field(None, description="Invoice number when sold")
     invoice_date: Optional[str] = Field(None, description="Date of sale")

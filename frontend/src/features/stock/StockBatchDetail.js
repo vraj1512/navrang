@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, CheckCircle2, CircleAlert, Loader2, PackageCheck, Pencil,
-  Printer, RefreshCw, ScanLine, Send, Tag, Tags,
+  ArrowLeft, CheckCircle2, CircleAlert, CircleOff, Loader2, PackageCheck, Pencil,
+  Printer, RefreshCw, RotateCcw, ScanLine, Send, Tag, Tags,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../../components/AppLayout';
@@ -28,12 +28,13 @@ function workflow(item) {
 }
 
 function canQueue(item) {
-  return ['product_added', 'print_failed', 'no_tag'].includes(workflow(item));
+  return item.hallmark_dispatch_excluded !== true && ['product_added', 'print_failed', 'no_tag'].includes(workflow(item));
 }
 
 const FILTERS = [
   ['all', 'All'], ['recommended', 'Recommended'], ['no_tag', 'No tag'],
   ['queued', 'Queued'], ['printed', 'Printed'], ['failed', 'Failed'], ['attached', 'Attached'],
+  ['excluded', 'Already completed'],
 ];
 
 export default function StockBatchDetail() {
@@ -45,6 +46,8 @@ export default function StockBatchDetail() {
   const [printing, setPrinting] = useState(false);
   const [filter, setFilter] = useState('all');
   const [selectedTags, setSelectedTags] = useState(() => new Set());
+  const [hallmarkSelection, setHallmarkSelection] = useState(() => new Set());
+  const [hallmarkUpdating, setHallmarkUpdating] = useState(false);
   const selectionInitialized = useRef(false);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
@@ -65,6 +68,10 @@ export default function StockBatchDetail() {
         }
         return new Set([...previous].filter((tagNumber) => queueable.has(tagNumber)));
       });
+      setHallmarkSelection((previous) => {
+        const available = new Set(nextItems.map((item) => Number(item.tag_number)));
+        return new Set([...previous].filter((tagNumber) => available.has(tagNumber)));
+      });
     } catch (error) {
       if (!quiet) toast.error(error?.response?.data?.detail || 'Could not load this stock batch');
     } finally {
@@ -83,6 +90,8 @@ export default function StockBatchDetail() {
   const selectedPrintable = useMemo(() => printable.filter((item) => selectedTags.has(Number(item.tag_number))), [printable, selectedTags]);
   const filteredItems = useMemo(() => items.filter((item) => {
     const state = workflow(item);
+    if (filter === 'excluded') return item.hallmark_dispatch_excluded === true;
+    if (item.hallmark_dispatch_excluded === true) return false;
     if (filter === 'recommended') return isStoredTagPrintRecommended(item);
     if (filter === 'no_tag') return state === 'no_tag';
     if (filter === 'queued') return ['print_queued', 'printing'].includes(state);
@@ -91,9 +100,10 @@ export default function StockBatchDetail() {
     if (filter === 'attached') return state === 'attached_tallied';
     return true;
   }), [filter, items]);
-  const printedCount = items.filter((item) => ['tag_printed', 'attached_tallied'].includes(workflow(item))).length;
-  const attachedCount = items.filter((item) => workflow(item) === 'attached_tallied').length;
-  const noTagCount = items.filter((item) => workflow(item) === 'no_tag').length;
+  const activeItems = items.filter((item) => item.hallmark_dispatch_excluded !== true);
+  const printedCount = activeItems.filter((item) => ['tag_printed', 'attached_tallied'].includes(workflow(item))).length;
+  const attachedCount = activeItems.filter((item) => workflow(item) === 'attached_tallied').length;
+  const noTagCount = activeItems.filter((item) => workflow(item) === 'no_tag').length;
   const batchMeta = batch?.batch || null;
 
   async function bulkPrint() {
@@ -133,6 +143,42 @@ export default function StockBatchDetail() {
       ...previous,
       ...filteredItems.filter(canQueue).map((item) => Number(item.tag_number)),
     ]));
+  }
+
+  function toggleHallmarkSelection(tagNumber, checked) {
+    setHallmarkSelection((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(Number(tagNumber)); else next.delete(Number(tagNumber));
+      return next;
+    });
+  }
+
+  async function updateHallmarkExclusion({ wholeBatch = false, excluded = true } = {}) {
+    const tagNumbers = [...hallmarkSelection];
+    if (!wholeBatch && !tagNumbers.length) return toast.error('Select at least one product');
+    if (wholeBatch) {
+      const action = excluded ? 'mark every product in this batch as already completed' : 'restore every excluded product in this batch';
+      if (!window.confirm(`Are you sure you want to ${action}?`)) return;
+    }
+    setHallmarkUpdating(true);
+    try {
+      const response = await post(`/hallmark-dispatches/batches/${encodeURIComponent(batchId)}/exclusion`, {
+        tag_numbers: wholeBatch ? [] : tagNumbers,
+        whole_batch: wholeBatch,
+        excluded,
+      });
+      const result = response.data || response;
+      toast.success(excluded
+        ? `${result.updated_count} product${result.updated_count === 1 ? '' : 's'} marked already completed`
+        : `${result.updated_count} product${result.updated_count === 1 ? '' : 's'} restored to hallmark dispatch`);
+      setHallmarkSelection(new Set());
+      if (wholeBatch && excluded) setFilter('excluded');
+      await load({ quiet: true });
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Could not update hallmark dispatch eligibility');
+    } finally {
+      setHallmarkUpdating(false);
+    }
   }
 
   if (loading) {
@@ -176,6 +222,23 @@ export default function StockBatchDetail() {
             </section>
           )}
 
+          <section className="border-y border-[#D9C9AD] bg-white px-4 py-4 md:flex md:items-center md:justify-between md:gap-5">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-[#2D211B] p-2.5 text-white">{filter === 'excluded' ? <RotateCcw size={18} /> : <CircleOff size={18} />}</div>
+              <div><h2 className="text-sm font-semibold">Hallmark dispatch eligibility</h2><p className="mt-1 text-xs leading-5 text-[#6E5B46]">{filter === 'excluded' ? 'These products were completed before dispatch tracking. Select products to restore them.' : 'Select products below that were already completed before this module.'}</p></div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 md:mt-0 md:justify-end">
+              <button type="button" onClick={() => setHallmarkSelection(new Set(filteredItems.map((item) => Number(item.tag_number))))} disabled={hallmarkUpdating || !filteredItems.length} className="rounded-lg border border-[#B99E68] bg-white px-3 py-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-40">Select visible</button>
+              {filter === 'excluded' ? <>
+                <button type="button" onClick={() => updateHallmarkExclusion({ excluded: false })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><RotateCcw size={14} /> Restore selected</button>
+                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: false })} disabled={hallmarkUpdating || !items.some((item) => item.hallmark_dispatch_excluded)} className="rounded-lg border border-emerald-700 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-40">Restore all</button>
+              </> : <>
+                <button type="button" onClick={() => updateHallmarkExclusion({ excluded: true })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-[#5C0E1B] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><CircleOff size={14} /> Mark selected completed</button>
+                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: true })} disabled={hallmarkUpdating || !items.some((item) => !item.hallmark_dispatch_excluded)} className="rounded-lg border border-[#5C0E1B] bg-white px-3 py-2 text-xs font-semibold text-[#5C0E1B] disabled:opacity-40">Mark whole batch</button>
+              </>}
+            </div>
+          </section>
+
           <section className="rounded-2xl border border-[#D6C08E] bg-[#F7EEDB] p-4 md:flex md:items-center md:justify-between md:gap-5">
             <div className="flex items-start gap-3">
               <div className="rounded-xl bg-[#5C0E1B] p-2.5 text-[#FFF7E8]"><Printer size={19} /></div>
@@ -196,6 +259,8 @@ export default function StockBatchDetail() {
             {FILTERS.map(([value, label]) => {
               const count = items.filter((item) => {
                 const state = workflow(item);
+                if (value === 'excluded') return item.hallmark_dispatch_excluded === true;
+                if (item.hallmark_dispatch_excluded === true) return false;
                 if (value === 'recommended') return isStoredTagPrintRecommended(item);
                 if (value === 'no_tag') return state === 'no_tag';
                 if (value === 'queued') return ['print_queued', 'printing'].includes(state);
@@ -204,16 +269,16 @@ export default function StockBatchDetail() {
                 if (value === 'attached') return state === 'attached_tallied';
                 return true;
               }).length;
-              return <button key={value} type="button" onClick={() => setFilter(value)} className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold ${filter === value ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-white text-[#5C4A3F] hover:border-[#B58A3A]'}`}>{label} <span className="ml-1 font-mono opacity-70">{count}</span></button>;
+              return <button key={value} type="button" onClick={() => { setFilter(value); setHallmarkSelection(new Set()); }} className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold ${filter === value ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-white text-[#5C4A3F] hover:border-[#B58A3A]'}`}>{label} <span className="ml-1 font-mono opacity-70">{count}</span></button>;
             })}
           </section>
 
-          {items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D6C08E] bg-white p-10 text-center text-sm text-[#7A685C]">No items were returned for this batch.</div>
+          {filteredItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#D6C08E] bg-white p-10 text-center text-sm text-[#7A685C]">{filter === 'excluded' ? 'No products are marked already completed.' : 'No products match this filter.'}</div>
           ) : (
             <section className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white">
-              <div className="hidden grid-cols-[3rem_7rem_1fr_8rem_11rem_3rem] gap-3 border-b border-[#E7D9BE] bg-[#F5EEDC] px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#7A685C] md:grid">
-                <span>Print</span><span>Tag</span><span>Item</span><span>Weight</span><span>Tag status</span><span />
+              <div className="hidden grid-cols-[3rem_4rem_7rem_1fr_8rem_11rem_3rem] gap-3 border-b border-[#E7D9BE] bg-[#F5EEDC] px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#7A685C] md:grid">
+                <span>Print</span><span>Choose</span><span>Tag</span><span>Item</span><span>Weight</span><span>Tag status</span><span />
               </div>
               <div className="divide-y divide-[#EFE5D2]">
                 {filteredItems.map((item) => {
@@ -222,15 +287,20 @@ export default function StockBatchDetail() {
                   const Icon = flow.Icon;
                   const queueable = canQueue(item);
                   const selected = selectedTags.has(Number(item.tag_number));
+                  const selectedForHallmark = hallmarkSelection.has(Number(item.tag_number));
                   const recommendation = isStoredTagPrintRecommended(item);
                   return (
-                    <div key={item.id || item.tag_number} className="grid gap-3 p-4 md:grid-cols-[3rem_7rem_1fr_8rem_11rem_3rem] md:items-center">
+                    <div key={item.id || item.tag_number} className="grid gap-3 p-4 md:grid-cols-[3rem_4rem_7rem_1fr_8rem_11rem_3rem] md:items-center">
                       <label className="flex items-center gap-2 text-xs text-[#7A685C] md:justify-center" title={queueable ? 'Select this tag for printing' : flow.label}>
                         <input type="checkbox" className="h-5 w-5 accent-[#5C0E1B]" checked={selected} disabled={!queueable || printing} onChange={(event) => toggleTag(item.tag_number, event.target.checked)} />
                         <span className="md:hidden">Print</span>
                       </label>
+                      <label className="flex items-center gap-2 text-xs font-medium text-[#5C4A3F] md:justify-center" title={filter === 'excluded' ? 'Select to restore' : 'Select as already completed'}>
+                        <input type="checkbox" className="h-5 w-5 accent-[#5C0E1B]" checked={selectedForHallmark} disabled={hallmarkUpdating} onChange={(event) => toggleHallmarkSelection(item.tag_number, event.target.checked)} />
+                        <span className="md:hidden">{filter === 'excluded' ? 'Restore' : 'Hallmark done'}</span>
+                      </label>
                       <div className="font-mono text-sm font-semibold text-[#5C0E1B]">#{item.tag_number}</div>
-                      <div><div className="font-semibold">{item.item_name}</div><div className="mt-0.5 text-xs text-[#7A685C]">{item.category} · {item.purity} · wastage {Number(item.wastage_percent || 0)}%{item.storage_location_name ? ` · ${item.storage_location_name}` : ''}</div><div className="mt-1 text-[10px] font-semibold uppercase text-[#9C7530]">{recommendation ? (item.tag_print_reason === 'has_huid' ? 'Has HUID' : 'Under 2g') : item.tag_print_reason === 'manual' ? 'Manually selected' : 'Not recommended'}</div></div>
+                      <div><div className="font-semibold">{item.item_name}</div><div className="mt-0.5 text-xs text-[#7A685C]">{item.category} · {item.purity} · wastage {Number(item.wastage_percent || 0)}%{item.storage_location_name ? ` · ${item.storage_location_name}` : ''}</div><div className="mt-1 text-[10px] font-semibold uppercase text-[#9C7530]">{item.hallmark_dispatch_excluded ? 'Hallmark already completed' : recommendation ? (item.tag_print_reason === 'has_huid' ? 'Has HUID' : 'Under 2g') : item.tag_print_reason === 'manual' ? 'Manually selected' : 'Not recommended'}</div></div>
                       <div className="font-mono text-xs"><div>{Number(item.gross_weight_grams || 0).toFixed(3)}g G</div><div className="text-[#9A8674]">{Number(item.net_weight_grams || 0).toFixed(3)}g N</div></div>
                       <div><span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${flow.className}`}><Icon size={13} /> {flow.label}</span></div>
                       <button type="button" onClick={() => navigate(`/stock/${item.tag_number}/edit`)} className="rounded-lg p-2 text-[#7A685C] hover:bg-[#F5EEDC]" aria-label={`Open tag ${item.tag_number}`}><Pencil size={15} /></button>
