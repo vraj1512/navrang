@@ -22,13 +22,32 @@ class HallmarkCentre(BaseModel):
 
 
 class HallmarkCandidateRequest(BaseModel):
-    batch_ids: List[str] = Field(..., min_length=1, max_length=100)
+    batch_ids: List[str] = Field(default_factory=list, max_length=100)
+    tag_numbers: List[int] = Field(default_factory=list, max_length=500)
+    search: Optional[str] = Field(None, max_length=120)
 
     @field_validator("batch_ids", mode="before")
     @classmethod
     def clean_batch_ids(cls, values):
         cleaned = [str(value or "").strip() for value in (values or [])]
         return list(dict.fromkeys(value for value in cleaned if value))
+
+    @field_validator("tag_numbers", mode="before")
+    @classmethod
+    def unique_tag_numbers(cls, values):
+        return list(dict.fromkeys(int(value) for value in (values or [])))
+
+    @field_validator("search", mode="before")
+    @classmethod
+    def clean_search(cls, value):
+        cleaned = str(value or "").strip()
+        return cleaned or None
+
+    @model_validator(mode="after")
+    def require_selector(self):
+        if not self.batch_ids and not self.tag_numbers and not self.search:
+            raise ValueError("Choose a batch, stock tag, or search term")
+        return self
 
 
 class HallmarkDispatchAssignment(BaseModel):
@@ -52,6 +71,7 @@ class HallmarkDispatchCreate(BaseModel):
     reference: Optional[str] = Field(None, max_length=120)
     notes: Optional[str] = Field(None, max_length=1000)
     allow_unverified_tags: bool = False
+    send_now: bool = True
 
     @field_validator("batch_ids", mode="before")
     @classmethod
