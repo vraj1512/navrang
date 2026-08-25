@@ -157,21 +157,26 @@ function StepProgress({ current }) {
 // ─── Customer Search ─────────────────────────────────────────────────────────
 function CustomerSearch({ onSelect }) {
   const [q, setQ] = useState(''), [results, setResults] = useState([]), [show, setShow] = useState(false), [loading, setLoading] = useState(false), [searched, setSearched] = useState(false);
-  const ref = useRef(null), timer = useRef(null);
-  useEffect(() => { const h = e => { if (ref.current && !ref.current.contains(e.target)) setShow(false); }; document.addEventListener('mousedown', h); return () => { document.removeEventListener('mousedown', h); clearTimeout(timer.current); }; }, []);
+  const ref = useRef(null), timer = useRef(null), requestRef = useRef(0);
+  useEffect(() => { const h = e => { if (ref.current && !ref.current.contains(e.target)) setShow(false); }; document.addEventListener('mousedown', h); return () => { document.removeEventListener('mousedown', h); clearTimeout(timer.current); requestRef.current += 1; }; }, []);
   const search = useCallback(async (value) => {
-    const v = value.trim();
-    if (v.length < 2) { setResults([]); setSearched(false); setShow(false); return; }
+    const v = value.trim(), requestId = ++requestRef.current;
+    if (v.length < 2) { setResults([]); setSearched(false); setShow(false); setLoading(false); return; }
     setLoading(true);
-    try { const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`); setResults(r.data || r || []); setSearched(true); setShow(true); }
-    catch { setResults([]); setSearched(false); setShow(false); }
-    finally { setLoading(false); }
+    try {
+      const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`);
+      if (requestId !== requestRef.current) return;
+      setResults(r.data || r || []); setSearched(true); setShow(true);
+    } catch {
+      if (requestId !== requestRef.current) return;
+      setResults([]); setSearched(false); setShow(false);
+    } finally { if (requestId === requestRef.current) setLoading(false); }
   }, []);
   return (
     <div ref={ref} className="relative">
       <div className="relative">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-        <input value={q} onChange={e => { setQ(e.target.value); clearTimeout(timer.current); timer.current = setTimeout(() => search(e.target.value), 300); }}
+        <input value={q} onChange={e => { const value = e.target.value; requestRef.current += 1; setQ(value); setShow(false); setSearched(false); setLoading(false); clearTimeout(timer.current); timer.current = setTimeout(() => search(value), 300); }}
           onFocus={() => searched && setShow(true)}
           placeholder="Find existing customer by name or phone"
           aria-label="Search existing customers"
@@ -187,7 +192,7 @@ function CustomerSearch({ onSelect }) {
           {results.length > 0 ? (
             <div className="max-h-72 overflow-auto divide-y divide-slate-100">
               {results.map(c => (
-                <button type="button" key={c.id} onClick={() => { onSelect(c); setQ(''); setShow(false); setSearched(false); }}
+                <button type="button" key={c.id} onClick={() => { requestRef.current += 1; onSelect(c); setQ(''); setShow(false); setSearched(false); setLoading(false); }}
                   className="group w-full min-h-[58px] text-left px-3 py-2.5 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-700"><User size={16} /></span>
@@ -265,6 +270,7 @@ export default function POS() {
     get(`/invoices/${rid}`).then(r => {
       const inv = r.data || r;
       setResumeId(inv.id);
+      setSelectedCustomerId(inv.customer_id || null);
       setCustomer({
         prefix: inv.customer_prefix || '', name: inv.customer_name || '',
         father_name: inv.customer_father_name || '', whatsapp: inv.customer_whatsapp || '',

@@ -562,8 +562,8 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     if not contact and not name:
         return None
 
-    # Sync only fields represented by the invoice payload. Empty submitted values
-    # intentionally clear stale profile data; name remains the customer identity.
+    # Sync non-empty profile fields represented by the invoice payload. Blank POS
+    # fields must not erase established shared-customer/KYC data; name stays identity.
     profile_fields = {
         "customer_prefix": ("prefix", None),
         "customer_address": ("address", ""),
@@ -594,8 +594,8 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     )
     existing = await database.db.customers.find_one(search)
     if existing:
-        safe_update = dict(update_fields)
-        if "customer_whatsapp" in inv or "customer_phone" in inv:
+        safe_update = {k: v for k, v in update_fields.items() if v not in (None, "")}
+        if contact:
             safe_update["contact"] = contact
         if safe_update:
             await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": safe_update})
@@ -2108,6 +2108,8 @@ async def update_draft_invoice(
     if existing_status == InvoiceStatus.FINALIZED.value:
         allowed.discard("customer_id")
     clean = {k: v for k, v in updates.items() if k in allowed}
+    if existing.get("customer_id") and "customer_id" in clean and not clean["customer_id"]:
+        clean.pop("customer_id")
     if "payments" in clean:
         if not isinstance(clean["payments"], list):
             raise HTTPException(status_code=400, detail="Payments must be a list")
