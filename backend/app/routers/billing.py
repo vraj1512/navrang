@@ -3502,13 +3502,17 @@ async def repair_invoice_counter(
 
 @router.post("/invoices/reset-counter")
 async def reset_invoice_counter(
-    new_start: int = 0,
+    request: Request,
+    new_start: int = Query(..., ge=1),
     force: bool = False,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """Reset invoice sequential counter for a given firm. Only allowed when no finalized invoices exist (or force=true)."""
-    firm_id = firm_id or "NJ"
+    firm_id = (firm_id or "NJ").strip()
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Invalid firm.")
+    firm_id = verify_firm_access(firm_id, request)
     counter_key = f"invoice_number_{firm_id}"
     if not force:
         if firm_id == "IE1":
@@ -3523,6 +3527,38 @@ async def reset_invoice_counter(
                 status_code=400,
                 detail=f"Cannot reset: {count} finalized invoice(s) exist for firm {firm_id}. Use force=true to override (dangerous)."
             )
+
+    # Never reuse a number already present on an invoice or marked consumed by audit.
+    # The explicit force flag remains the only opt-in for an exceptional correction.
+    if not force:
+        firm_scope = (
+            {"firm_id": "IE1"}
+            if firm_id == "IE1"
+            else {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+        )
+        highest_sequence = 0
+        prefix = _invoice_number_prefix(firm_id)
+        number_regex = f"^{re.escape(prefix)}\\d+$"
+        async for invoice in database.db.invoices.find(
+            {"invoice_number": {"$regex": number_regex}, **firm_scope},
+            {"invoice_number": 1},
+        ):
+            sequence = _parse_invoice_sequence(firm_id, invoice.get("invoice_number"))
+            if sequence is not None:
+                highest_sequence = max(highest_sequence, sequence)
+        async for log in database.db.audit_logs.find(
+            {"action": "finalized_to_estimate", "details.old_invoice_number": {"$exists": True}},
+            {"details.old_invoice_number": 1},
+        ):
+            sequence = _parse_invoice_sequence(firm_id, (log.get("details") or {}).get("old_invoice_number"))
+            if sequence is not None:
+                highest_sequence = max(highest_sequence, sequence)
+        if new_start <= highest_sequence:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot reset to {new_start}: invoice numbers through {highest_sequence} are already used. Choose a higher number or use the audited repair flow.",
+            )
+
     # Set counter to new_start - 1 so first invoice generated gets new_start
     await database.db.counters.update_one(
         {"_id": counter_key},

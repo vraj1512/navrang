@@ -320,6 +320,7 @@ export default function InvoiceListV2() {
     const [showExport, setShowExport] = useState(false);
     const [showCaPack, setShowCaPack] = useState(false);
     const [repairing, setRepairing] = useState(false);
+    const [resetting, setResetting] = useState(false);
     const pageRef = useRef(0);
     const reqIdRef = useRef(0);
     const searchDebounceRef = useRef(null);
@@ -391,6 +392,30 @@ export default function InvoiceListV2() {
         }
     };
 
+    const handleResetCounter = async () => {
+        if (resetting) return;
+        const rawStart = window.prompt(`Reset ${currentFirmId} invoice counter. What should the next invoice number be?`, '1');
+        if (rawStart === null) return;
+        const newStart = Number.parseInt(rawStart, 10);
+        if (!Number.isSafeInteger(newStart) || newStart < 1) {
+            toast.error('Enter a whole number greater than 0');
+            return;
+        }
+        const formatted = currentFirmId === 'IE1' ? `IE1/${String(newStart).padStart(4, '0')}` : `NJ/1/INV/${String(newStart).padStart(4, '0')}`;
+        if (!window.confirm(`Confirm: the next ${currentFirmId} invoice will be ${formatted}.`)) return;
+        setResetting(true);
+        try {
+            const { post: apiPost } = await import('../utils/api');
+            const res = await apiPost(`/invoices/reset-counter?new_start=${newStart}&firm_id=${currentFirmId}`);
+            const data = res.data || res;
+            toast.success(data.message || 'Invoice counter reset');
+        } catch (e) {
+            toast.error(e?.sanitizedMessage || e?.response?.data?.detail || 'Could not reset invoice counter');
+        } finally {
+            setResetting(false);
+        }
+    };
+
     const totalPages = pageSize === 0 ? 1 : Math.ceil(total / pageSize);
 
     const SortArrow = ({ field }) => {
@@ -440,6 +465,12 @@ export default function InvoiceListV2() {
                     {/* Mobile-only: admin export shortcut icons */}
                     {user?.role === 'admin' && (
                         <div className="flex gap-1.5 md:hidden">
+                            <button onClick={handleResetCounter} disabled={resetting}
+                                className="min-w-[44px] h-11 flex items-center justify-center rounded-lg disabled:opacity-50"
+                                style={{ border: '1px solid rgba(233,212,168,0.3)', backgroundColor: 'rgba(0,0,0,0.14)', color: '#EAD8B8' }}
+                                title="Reset invoice counter" aria-label="Reset invoice counter">
+                                <Hash size={16} />
+                            </button>
                             <button onClick={() => setShowExport(true)}
                                 className="min-w-[44px] h-11 flex items-center justify-center rounded-lg"
                                 style={{ border: '1px solid rgba(233,212,168,0.3)', backgroundColor: 'rgba(0,0,0,0.14)', color: '#EAD8B8' }}
@@ -528,6 +559,11 @@ export default function InvoiceListV2() {
                     }} className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
+                    </button>
+                    <button onClick={handleResetCounter} disabled={resetting}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
+                        style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
+                        <Hash size={14} /> {resetting ? 'Resetting…' : 'Reset invoice #'}
                     </button>
                     <button onClick={handleRepairCounter} disabled={repairing}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"

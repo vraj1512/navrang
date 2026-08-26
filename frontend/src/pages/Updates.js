@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Invoice tools and hallmark reuse now work on every device', desc: 'Admins can reach the invoice counter control on phones and computers. When a hallmark number is selected from the manager while adding stock, the product now claims that exact manager entry safely after saving.', commit: '5dd1f60a' },
   // ── Aug 24, 2026 ─────────────────────────────────────────────────────────────
   {
     date: '2026-08-24',
