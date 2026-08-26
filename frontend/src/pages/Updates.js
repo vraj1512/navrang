@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'fix', title: 'Protected stock report opens correctly on mobile browsers', desc: 'The report unlock token is now accepted by the browser security check, so admins can open the protected stock report without a preflight error.', commit: 'bea3d1ca' },
       { type: 'feat', title: 'Admins can open a protected gold stock report', desc: 'A separate admin-only report now shows current gold stock in kilograms and grams, with net, gross, deductions, fine-gold equivalent, purity, touch, category, status and piece details for CA and family review.', commit: '94cbb911' },
       { type: 'security', title: 'Owner view now includes the complete business picture', desc: 'When the owner-wide business view is active, invoices, orders, ledgers, reports and related financial screens include both business records. The normal shop view remains limited to its own records.', commit: '323383d3' },
       { type: 'security', title: 'Financial screens now stay inside the active business', desc: 'Staff invoices, ledger pages, dashboards and monthly reports now use the verified business context on the server. Cached results are separated too, so one business cannot appear in another business view.', commit: '6a44ae1c' },
