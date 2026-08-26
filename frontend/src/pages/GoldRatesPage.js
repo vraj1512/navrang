@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
-import { get, post } from '../utils/api';
+import { get, post, put } from '../utils/api';
+import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
@@ -10,7 +11,7 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 export const money = (value) => Number(value).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
+  maximumFractionDigits: 0,
 });
 
 export const RATE_CARDS = [
@@ -18,7 +19,8 @@ export const RATE_CARDS = [
   { key: 'gst_10g', label: 'GST 10g', detail: 'Radhika original', unit: '10g' },
   { key: 'rate_24k', label: '24K Cash', detail: 'Cash 10g divided by 10', unit: 'gram' },
   { key: 'rate_24k_gst', label: '24K GST', detail: 'GST 10g divided by 10', unit: 'gram' },
-  { key: 'rate_22k', label: '916 / 22K', detail: '24K Cash x 92%', unit: 'gram' },
+  { key: 'rate_22k', label: '916 / 22K Cash', detail: '24K Cash x 92%', unit: 'gram' },
+  { key: 'rate_22k_gst', label: '916 / 22K GST', detail: '24K GST x 92%', unit: 'gram' },
   { key: 'rate_20k', label: '20K', detail: '24K Cash x 89%', unit: 'gram' },
 ];
 
@@ -80,12 +82,16 @@ export default function GoldRatesPage() {
   const [syncing, setSyncing] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [syncError, setSyncError] = useState('');
+  const [rateSource, setRateSource] = useState('cash');
+  const [savingSource, setSavingSource] = useState(false);
+  const { user } = useAuth();
 
   const loadSaved = useCallback(async ({ showLoading = false } = {}) => {
     if (showLoading) setLoading(true);
-    const [todayResult, historyResult] = await Promise.allSettled([
+    const [todayResult, historyResult, sourceResult] = await Promise.allSettled([
       get('/gold-rates/today'),
-      get('/gold-rates/history?days=7'),
+      get('/gold-rates/history?days=730'),
+      get('/settings/pos-gold-rate-source'),
     ]);
 
     let nextError = '';
@@ -102,6 +108,10 @@ export default function GoldRatesPage() {
       setHistory(data.rates || []);
     } else {
       nextError = nextError || friendlyError(historyResult.reason, 'Could not load gold rate history.');
+    }
+    if (sourceResult?.status === 'fulfilled') {
+      const data = sourceResult.value.data || sourceResult.value;
+      setRateSource(data.source === 'gst' ? 'gst' : 'cash');
     }
     setLoadError(nextError);
     setLoading(false);
@@ -128,6 +138,20 @@ export default function GoldRatesPage() {
       toast.error(message);
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function saveRateSource(source) {
+    setRateSource(source);
+    setSavingSource(true);
+    try {
+      await put('/settings/pos-gold-rate-source?source=' + source);
+      toast.success('POS rate source saved');
+    } catch (error) {
+      setRateSource(source === 'gst' ? 'cash' : 'gst');
+      toast.error(friendlyError(error, 'Could not save POS rate preference.'));
+    } finally {
+      setSavingSource(false);
     }
   }
 
@@ -167,6 +191,18 @@ export default function GoldRatesPage() {
             ))}
           </section>
 
+          {user?.role === 'admin' && (
+            <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><div className="font-semibold text-gray-900">POS 22K rate source</div><div className="mt-1 text-xs text-gray-500">Choose the rate used for new POS items.</div></div>
+                <div className="flex rounded-lg border border-[#E8E0D2] p-1" role="group" aria-label="POS 22K rate source">
+                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('cash')} className={rateSource === 'cash' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-gray-600'}>22K Cash</button>
+                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('gst')} className={rateSource === 'gst' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-gray-600'}>22K GST</button>
+                </div>
+              </div>
+            </section>
+          )}
+
           <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
             <div className="font-semibold text-gray-900">{savedRates ? 'Today’s rate is ready' : 'No rate saved yet'}</div>
             <div className="mt-1 text-xs text-gray-500">
@@ -184,7 +220,7 @@ export default function GoldRatesPage() {
 
           <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold text-gray-900">7-day 916 trend</h2>
+              <h2 className="font-bold text-gray-900">Two-year 916 history</h2>
               {savedRates?.change_from_yesterday != null && (
                 <span className={`inline-flex items-center gap-1 text-xs font-semibold ${savedRates.change_from_yesterday >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                   {savedRates.change_from_yesterday >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
@@ -204,7 +240,8 @@ export default function GoldRatesPage() {
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">24K Cash</th>
                     <th className="px-4 py-3">24K GST</th>
-                    <th className="px-4 py-3">916</th>
+                    <th className="px-4 py-3">22K Cash</th>
+                    <th className="px-4 py-3">22K GST</th>
                     <th className="px-4 py-3">20K</th>
                     <th className="px-4 py-3">Source</th>
                   </tr>
@@ -216,11 +253,12 @@ export default function GoldRatesPage() {
                       <td className="px-4 py-3">₹{money(entry.rate_24k)}</td>
                       <td className="px-4 py-3">{entry.rate_24k_gst ? `₹${money(entry.rate_24k_gst)}` : '—'}</td>
                       <td className="px-4 py-3 font-semibold text-amber-800">₹{money(entry.rate_22k)}</td>
+                      <td className="px-4 py-3 font-semibold text-emerald-800">{entry.rate_22k_gst ? `₹${money(entry.rate_22k_gst)}` : '—'}</td>
                       <td className="px-4 py-3">{entry.rate_20k ? `₹${money(entry.rate_20k)}` : '—'}</td>
                       <td className="px-4 py-3 text-gray-500">{entry.source === 'radhika_api' ? 'Radhika' : 'Manual'}</td>
                     </tr>
                   ))}
-                  {!history.length && !loading && <tr><td colSpan="6" className="px-4 py-8 text-center text-gray-400">No saved rates</td></tr>}
+                  {!history.length && !loading && <tr><td colSpan="7" className="px-4 py-8 text-center text-gray-400">No saved rates</td></tr>}
                 </tbody>
               </table>
             </div>

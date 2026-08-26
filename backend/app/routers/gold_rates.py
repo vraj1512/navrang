@@ -98,6 +98,7 @@ async def get_today_rate(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
         rate_24k_gst=rate_obj.rate_24k_gst,
+        rate_22k_gst=rate_obj.rate_22k_gst or (round(rate_obj.rate_24k_gst * 0.92, 2) if rate_obj.rate_24k_gst else None),
         cash_10g=rate_obj.cash_10g,
         gst_10g=rate_obj.gst_10g,
         rate_22k=rate_obj.rate_22k,
@@ -145,6 +146,7 @@ async def get_rate_for_date(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
         rate_24k_gst=rate_obj.rate_24k_gst,
+        rate_22k_gst=rate_obj.rate_22k_gst or (round(rate_obj.rate_24k_gst * 0.92, 2) if rate_obj.rate_24k_gst else None),
         cash_10g=rate_obj.cash_10g,
         gst_10g=rate_obj.gst_10g,
         rate_22k=rate_obj.rate_22k,
@@ -331,6 +333,7 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
         "gst_10g": rates.gst_10g,
         "rate_24k": rates.rate_24k_cash,
         "rate_24k_gst": rates.rate_24k_gst,
+        "rate_22k_gst": round(rates.rate_24k_gst * 0.92, 2),
         "rate_22k": rates.rate_22k,
         "rate_20k": rates.rate_20k,
         "rate_18k": round(rates.rate_24k_cash * 0.75, 2),
@@ -493,6 +496,7 @@ async def create_gold_rate(
         rate_date=rate_date,
         rate_24k=rate_data.rate_24k,
         rate_24k_gst=rate_data.rate_24k_gst,
+        rate_22k_gst=round(rate_data.rate_24k_gst * 0.92, 2) if rate_data.rate_24k_gst else None,
         rate_22k=rate_data.rate_22k,
         rate_20k=rate_data.rate_20k,
         rate_18k=rate_data.rate_18k,
@@ -594,7 +598,7 @@ async def update_gold_rate(
 @limiter.limit("30/minute")
 async def get_rate_history(
     request: Request,
-    days: int = Query(30, ge=1, le=365),
+    days: int = Query(730, ge=1, le=730),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
