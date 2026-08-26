@@ -151,10 +151,49 @@ async def get_stock_report(
         for key_name in totals:
             totals[key_name] += row.get(key_name, 0)
     totals = _round_row(totals)
+    item_projection = {
+        "_id": 0, "tag_number": 1, "barcode": 1, "item_name": 1, "category": 1,
+        "subcategory": 1, "purity": 1, "touch": 1, "status": 1, "piece_count": 1,
+        "gross_weight_grams": 1, "less_weight_grams": 1, "packaging_weight_grams": 1,
+        "melting_ghat_grams": 1, "net_weight_grams": 1, "batch_id": 1,
+        "supplier_name": 1, "location": 1, "shelf": 1, "storage_location_name": 1,
+        "has_bis_hallmark": 1,
+    }
+    item_documents = await database.db.stock_items.find(active_match, item_projection).sort(
+        [("purity", 1), ("category", 1), ("item_name", 1)]
+    ).to_list(length=None)
+    item_details = []
+    for item in item_documents:
+        purity = str(item.get("purity") or "Unknown")
+        touch = _touch_value(item.get("touch"), purity)
+        detail = {
+            "tag_number": item.get("tag_number") or item.get("barcode") or "",
+            "item_name": item.get("item_name") or "Unnamed item",
+            "category": item.get("category") or "Uncategorised",
+            "subcategory": item.get("subcategory") or "",
+            "purity": purity,
+            "touch": touch,
+            "status": item.get("status") or "unknown",
+            "piece_count": int(float(item.get("piece_count") or 1)),
+            "gross_weight_grams": float(item.get("gross_weight_grams") or 0),
+            "less_weight_grams": float(item.get("less_weight_grams") or 0),
+            "packaging_weight_grams": float(item.get("packaging_weight_grams") or 0),
+            "melting_ghat_grams": float(item.get("melting_ghat_grams") or 0),
+            "net_weight_grams": float(item.get("net_weight_grams") or 0),
+            "batch_id": item.get("batch_id") or "",
+            "supplier_name": item.get("supplier_name") or "",
+            "location": item.get("location") or "",
+            "shelf": item.get("shelf") or "",
+            "storage_location_name": item.get("storage_location_name") or "",
+            "has_bis_hallmark": bool(item.get("has_bis_hallmark")),
+        }
+        detail["fine_weight_grams"] = detail["net_weight_grams"] * touch / 1000.0
+        item_details.append(_round_row(detail))
     return {
         "generated_at": get_ist_now_isoformat(),
         "scope": "current_gold_stock_excluding_sold_and_melted",
         "totals": totals,
         "by_purity": [_round_row(value) for value in purity_totals.values()],
         "details": rows,
+        "item_details": item_details,
     }
