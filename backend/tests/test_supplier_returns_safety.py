@@ -75,7 +75,7 @@ def test_supplier_return_list_uses_real_collection_cursor(monkeypatch):
     ))
 
     assert result["returns"] == [{"id": "return-1"}]
-    assert collection.find_args == ({"deleted_at": None}, {"_id": 0})
+    assert collection.find_args == ({"$and": [{"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}, {"deleted_at": None}]}, {"_id": 0})
     assert collection.cursor.skip_value == 20
     assert collection.cursor.limit_value == 10
 

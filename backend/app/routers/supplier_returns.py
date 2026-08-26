@@ -12,7 +12,7 @@ from app import database
 from app.models.supplier_return import SupplierReturn, SupplierReturnCreate, SupplierReturnUpdate, ReturnReason
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, verify_firm_access, firm_scope_filter
 from app.services.cache_service import invalidate_cache
 from app.utils.doc_utils import sanitize_doc
 
@@ -28,7 +28,8 @@ router = APIRouter()
 async def create_supplier_return(
     request: Request,
     supplier_return: SupplierReturnCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """
     Create a new supplier return for faulty/damaged items.
@@ -40,7 +41,10 @@ async def create_supplier_return(
     4. Create return record (or send to approval if staff)
     """
     try:
+        firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+        verified_firm_id = verify_firm_access(firm_id, request)
         return_obj = SupplierReturn(**supplier_return.dict())
+        return_obj.firm_id = verified_firm_id
 
         # Validate supplier exists and is not deleted
         supplier = await database.db.suppliers.find_one({
@@ -61,9 +65,7 @@ async def create_supplier_return(
             )
 
         # Validate jewellery entry exists
-        entry = await database.db.jewellery_entries.find_one({
-            "id": return_obj.entry_id
-        })
+        entry = await database.db.jewellery_entries.find_one({"$and": [firm_scope_filter(verified_firm_id), {"id": return_obj.entry_id}]})
         if not entry:
             raise HTTPException(
                 status_code=404,
@@ -100,6 +102,7 @@ async def create_supplier_return(
         # Check if user requires approval
         if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
             approval = PendingApproval(
+                firm_id=verified_firm_id,
                 type="supplier_return",
                 data=return_obj.dict(),
                 submitted_by=current_user["username"],
@@ -194,7 +197,8 @@ async def get_supplier_returns(
     return_reason: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    request: Request = None
 ):
     """
     Get all supplier returns with optional filters.
@@ -205,7 +209,9 @@ async def get_supplier_returns(
     - return_reason: Filter by reason (faulty, wrong_item, etc.)
     """
     try:
-        query = {"deleted_at": None}
+        requested_firm_id = request.query_params.get("firm_id", "NJ") if request else "NJ"
+        verified_firm_id = verify_firm_access(requested_firm_id, request) if request else "NJ"
+        query = {"$and": [firm_scope_filter(verified_firm_id), {"deleted_at": None}]}
 
         if supplier_id:
             query["supplier_id"] = supplier_id
@@ -241,12 +247,15 @@ async def get_supplier_returns(
 @router.get("/supplier-returns/{return_id}")
 async def get_supplier_return(
     return_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Get a specific supplier return by ID"""
     try:
         # Exclude soft-deleted returns (deleted_at:None matches missing-or-null).
-        supplier_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
+        verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
+        supplier_return = await database.db.supplier_returns.find_one({"$and": [firm_scope_filter(verified_firm_id), {"id": return_id, "deleted_at": None}]})
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 
@@ -271,7 +280,9 @@ async def get_supplier_return(
 async def update_supplier_return(
     return_id: str,
     update_data: SupplierReturnUpdate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """
     Update supplier return (status, tracking, etc.)
@@ -284,7 +295,8 @@ async def update_supplier_return(
     """
     try:
         # Exclude soft-deleted returns — a deleted return must not be mutated.
-        supplier_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
+        verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
+        supplier_return = await database.db.supplier_returns.find_one({"$and": [firm_scope_filter(verified_firm_id), {"id": return_id, "deleted_at": None}]})
         if not supplier_return:
             raise HTTPException(status_code=404, detail="Supplier return not found")
 

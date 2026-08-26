@@ -2,7 +2,7 @@
 Settlements API Routes
 Supplier settlement tracking and ledger management
 """
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from datetime import date
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Union
@@ -18,7 +18,7 @@ from app.models.settlement import Settlement, SettlementCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role, require_settlement_access
+from app.dependencies import get_current_user, require_role, require_settlement_access, verify_firm_access, firm_scope_filter
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
@@ -114,7 +114,8 @@ async def create_settlement(
     request: Request,
     settlement: SettlementCreate,
     idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
-    current_user: dict = Depends(require_settlement_access)
+    current_user: dict = Depends(require_settlement_access),
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """
     Create a new settlement with atomic transaction support.
@@ -126,11 +127,14 @@ async def create_settlement(
     Transactions and the idempotency index are mandatory for this financial write.
     """
     try:
+        firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+        verified_firm_id = verify_firm_access(firm_id, request)
         normalized_key = idempotency_key.strip()
         if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", normalized_key):
             raise HTTPException(status_code=400, detail="Invalid Idempotency-Key format")
 
         proposed_data = settlement.model_dump()
+        proposed_data["firm_id"] = verified_firm_id
         creator = current_user["username"]
         existing = await database.db.settlements.find_one({
             "created_by": creator,
@@ -180,8 +184,10 @@ async def create_settlement(
         # Check if user requires approval (individual setting, not role-based)
         if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
             approval_data = settlement_obj.model_dump()
+            approval_data["firm_id"] = verified_firm_id
             approval_data["idempotency_key"] = normalized_key
             approval = PendingApproval(
+                firm_id=verified_firm_id,
                 type="settlement",
                 data=approval_data,
                 submitted_by=current_user["username"],
@@ -225,6 +231,7 @@ async def create_settlement(
                 detail="Settlement transaction safety is unavailable. No settlement was recorded.",
             )
         settlement_dict = settlement_obj.model_dump()
+        settlement_dict["firm_id"] = verified_firm_id
         settlement_dict["created_by"] = current_user["username"]
         settlement_dict["created_by_name"] = current_user["full_name"]
         settlement_dict["idempotency_key"] = normalized_key
@@ -294,10 +301,13 @@ async def get_settlements(
     request: Request,
     page: int = 1,
     page_size: int = 50,
-    _: dict = Depends(require_settlement_access)
+    _: dict = Depends(require_settlement_access),
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Get all settlements with pagination"""
-    query = {}
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    query = {"$and": [firm_scope_filter(verified_firm_id)]}
     # BUG B FIX: Exclude soft-deleted settlements
     query["$or"] = [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
     result = await paginate_results(
@@ -320,10 +330,13 @@ async def get_supplier_settlements(
     supplier_id: str,
     page: int = 1,
     page_size: int = 50,
-    _: dict = Depends(require_settlement_access)
+    _: dict = Depends(require_settlement_access),
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Get settlements for a specific supplier with pagination"""
-    query = {"supplier_id": supplier_id}
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    query = {"$and": [firm_scope_filter(verified_firm_id), {"supplier_id": supplier_id}]}
     # BUG B FIX: Exclude soft-deleted settlements
     query["$or"] = [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
     result = await paginate_results(

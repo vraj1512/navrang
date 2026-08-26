@@ -2,7 +2,7 @@
 Approval System API Routes
 Entry approval workflow for staff submissions
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -17,7 +17,7 @@ from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role, require_admin_or_staff, require_approvals_access
+from app.dependencies import require_role, require_admin_or_staff, require_approvals_access, verify_firm_access, firm_scope_filter
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
@@ -195,10 +195,14 @@ async def _validate_ie1_huid_sale_approval(approval: dict) -> None:
 @router.post("/approvals")
 async def submit_for_approval(
     approval_data: ApprovalSubmission,
-    current_user: dict = Depends(require_role([UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.STAFF])),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Submit entry for admin approval (Staff only)"""
+    verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
     approval = PendingApproval(
+        firm_id=verified_firm_id,
         type=approval_data.type,
         data=approval_data.data,
         submitted_by=current_user["username"],
@@ -245,10 +249,13 @@ async def get_pending_approvals(
     page: int = 1,
     page_size: int = 50,
     status: str = "pending",
-    current_user: dict = Depends(require_approvals_access)
+    current_user: dict = Depends(require_approvals_access),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Get pending approvals with pagination (Admin or users with approvals_manage module)"""
-    query = {"status": status} if status else {}
+    verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
+    query = {"$and": [firm_scope_filter(verified_firm_id), {"status": status}]} if status else firm_scope_filter(verified_firm_id)
     result = await paginate_results(
         collection=database.db.pending_approvals,
         query=query,
@@ -1017,7 +1024,12 @@ async def reject_entry(
     }
 
 @router.get("/approvals/count")
-async def get_approval_count(current_user: dict = Depends(require_admin_or_staff)):
+async def get_approval_count(
+    current_user: dict = Depends(require_admin_or_staff),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
+):
     """Get count of pending approvals for notifications (Admin or Staff)"""
-    count = await database.db.pending_approvals.count_documents({"status": "pending"})
+    verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
+    count = await database.db.pending_approvals.count_documents({"$and": [firm_scope_filter(verified_firm_id), {"status": "pending"}]})
     return {"count": count}

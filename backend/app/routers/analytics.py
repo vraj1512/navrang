@@ -159,7 +159,7 @@ async def get_dashboard_metrics(
             entries_change_percent = 100.0 if month_entries_count > 0 else 0.0
 
         # 5. Pending approvals count
-        pending_approvals_count = await database.db.pending_approvals.count_documents({"status": "pending"})
+        pending_approvals_count = await database.db.pending_approvals.count_documents({"$and": [{"status": "pending"}, firm_filter]})
 
         # 6. Total suppliers count (non-deleted)
         total_suppliers = await database.db.suppliers.count_documents({"deleted_at": None})

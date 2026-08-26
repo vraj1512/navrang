@@ -2,7 +2,7 @@
 Jewellery Entries API Routes
 Jewellery entry management with supplier validation
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Union
 import logging
@@ -14,7 +14,7 @@ from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role, require_jewellery_access
+from app.dependencies import get_current_user, require_role, require_jewellery_access, verify_firm_access, firm_scope_filter
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 from app.utils.audit import create_audit_log
@@ -36,9 +36,12 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 async def create_jewellery_entry(
     request: Request,
     entry: JewelleryEntryCreate,
-    current_user: dict = Depends(require_jewellery_access)
+    current_user: dict = Depends(require_jewellery_access),
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     try:
+        firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+        verified_firm_id = verify_firm_access(firm_id, request)
         # 🚨 CRITICAL FIX: Filter out None values to allow default_factory to work
         # entry_date=None was overriding the default_factory, blocking new entries
         entry_data = {k: v for k, v in entry.dict().items() if v is not None}
@@ -82,8 +85,9 @@ async def create_jewellery_entry(
         # Check if user requires approval (individual setting, not role-based)
         if current_user.get("requires_approval", True) and current_user["role"] != UserRole.ADMIN.value:
             approval = PendingApproval(
+                firm_id=verified_firm_id,
                 type="jewellery_entry",
-                data=entry_obj.dict(),
+                data={**entry_obj.dict(), "firm_id": verified_firm_id},
                 submitted_by=current_user["username"],
                 submitted_by_name=current_user["full_name"]
             )
@@ -102,6 +106,7 @@ async def create_jewellery_entry(
 
         # Admin can create directly - set status to "approved" automatically
         entry_dict = entry_obj.dict()
+        entry_dict["firm_id"] = verified_firm_id
         entry_dict["status"] = "approved"  # Admin-created entries are auto-approved
         # Set creator information for audit trail
         entry_dict["created_by"] = current_user["username"]
@@ -147,10 +152,14 @@ async def get_jewellery_entries(
     page: int = 1,
     page_size: int = 50,
     supplier_id: str = None,
-    _: dict = Depends(require_jewellery_access)
+    _: dict = Depends(require_jewellery_access),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Get jewellery entries with pagination and optional supplier filter"""
-    query = {"status": {"$ne": "deleted"}}
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request) if request else "NJ"
+    query = {"$and": [firm_scope_filter(verified_firm_id), {"status": {"$ne": "deleted"}}]}
     if supplier_id:
         # FIXED: supplier_id is in items array, not at entry level
         query["items.supplier_id"] = supplier_id
@@ -184,9 +193,13 @@ async def get_jewellery_entries(
 @router.get("/jewellery-entries/{entry_id}", response_model=JewelleryEntry)
 async def get_jewellery_entry(
     entry_id: str,
-    _: dict = Depends(require_jewellery_access)
+    _: dict = Depends(require_jewellery_access),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
-    entry = await database.db.jewellery_entries.find_one({"id": entry_id, "status": {"$ne": "deleted"}})
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request) if request else "NJ"
+    entry = await database.db.jewellery_entries.find_one({"$and": [firm_scope_filter(verified_firm_id), {"id": entry_id, "status": {"$ne": "deleted"}}]})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
     return JewelleryEntry(**entry)
@@ -195,10 +208,14 @@ async def get_jewellery_entry(
 async def update_jewellery_entry(
     entry_id: str,
     entry: JewelleryEntryCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     try:
-        result = await database.db.jewellery_entries.find_one({"id": entry_id})
+        firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+        verified_firm_id = verify_firm_access(firm_id, request) if request else "NJ"
+        result = await database.db.jewellery_entries.find_one({"$and": [firm_scope_filter(verified_firm_id), {"id": entry_id}]})
         if not result:
             raise HTTPException(status_code=404, detail="Entry not found")
 
@@ -313,17 +330,21 @@ async def update_jewellery_entry(
 @router.delete("/jewellery-entries/{entry_id}")
 async def delete_jewellery_entry(
     entry_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    request: Request = None,
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """Soft-delete jewellery entry and its associated images from R2"""
     # Get entry first (needed for audit log details and image cleanup)
-    entry = await database.db.jewellery_entries.find_one({"id": entry_id, "status": {"$ne": "deleted"}})
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request) if request else "NJ"
+    entry = await database.db.jewellery_entries.find_one({"$and": [firm_scope_filter(verified_firm_id), {"id": entry_id, "status": {"$ne": "deleted"}}]})
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
 
     # Soft-delete: mark as deleted instead of removing the record (financial records must never be hard-deleted)
     soft_delete_result = await database.db.jewellery_entries.update_one(
-        {"id": entry_id},
+        {"$and": [firm_scope_filter(verified_firm_id), {"id": entry_id}]},
         {"$set": {
             "status": "deleted",
             "deleted_at": get_ist_now_isoformat(),
