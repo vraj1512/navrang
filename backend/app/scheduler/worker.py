@@ -9,7 +9,8 @@ from apscheduler.triggers.cron import CronTrigger
 
 from app.config import Config
 from app.database import connect_to_mongodb, close_mongodb_connection
-from app.services.cache_service import connect_redis, close_redis, redis_client
+from app.services import cache_service
+from app.services.cache_service import connect_redis, close_redis
 from app.scheduler.jobs import (
     update_overdue_statuses,
     create_payment_reminders,
@@ -33,12 +34,12 @@ WORKER_ID = f"{os.uname().nodename}_{uuid.uuid4().hex[:8]}"
 
 
 async def acquire_lock() -> bool:
-    if not redis_client:
+    if not cache_service.redis_client:
         logging.warning("Redis unavailable; cannot acquire scheduler lock")
         return False
 
     try:
-        result = await redis_client.set(
+        result = await cache_service.redis_client.set(
             LOCK_KEY,
             WORKER_ID,
             ex=LOCK_TTL_SECONDS,
@@ -52,11 +53,11 @@ async def acquire_lock() -> bool:
 
 async def refresh_lock() -> None:
     """Refresh the scheduler lock with exponential backoff on failure."""
-    if not redis_client:
+    if not cache_service.redis_client:
         return
 
     try:
-        await redis_client.expire(LOCK_KEY, LOCK_TTL_SECONDS)
+        await cache_service.redis_client.expire(LOCK_KEY, LOCK_TTL_SECONDS)
     except Exception as exc:
         logging.error("Failed to refresh scheduler lock: %s", exc)
         # SECURITY: If Redis fails, we could lose the lock.
@@ -65,10 +66,10 @@ async def refresh_lock() -> None:
 
 
 async def release_lock() -> None:
-    if not redis_client:
+    if not cache_service.redis_client:
         return
     try:
-        await redis_client.delete(LOCK_KEY)
+        await cache_service.redis_client.delete(LOCK_KEY)
     except Exception as exc:
         logging.error("Failed to release scheduler lock: %s", exc)
 
