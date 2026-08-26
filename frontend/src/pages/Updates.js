@@ -11,6 +11,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'fix', title: 'Invoice views stay separated between businesses', desc: 'Invoice lists, search, queues, summaries and detail pages now show only invoices belonging to the active business, while older NJ invoices without a business label remain visible in the NJ view.', commit: 'ce81ab9c' },
       { type: 'feat', title: 'Stock report now supports owner-level study and analysis', desc: 'The protected report now includes purity and status pie charts, category weight analysis, filters, owner insights, detailed purity and status ledgers, item-level stock rows, CSV export and print-ready output.', commit: 'a00f41e0' },
       { type: 'feat', title: 'Stock report is reachable from Command Center', desc: 'Admins can open the protected stock report from Command Center, the sidebar, or return to Command Center with the new back button.', commit: 'e22d0b15' },
       { type: 'fix', title: 'Protected stock report opens correctly on mobile browsers', desc: 'The report unlock token is now accepted by the browser security check, so admins can open the protected stock report without a preflight error.', commit: 'bea3d1ca' },
