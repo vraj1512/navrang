@@ -541,6 +541,14 @@ async def create_database_indexes():
         await safe_create_index(db.customer_debits, [("firm_id", 1), ("customer_id", 1)], name="idx_debits_firm_customer")
         await safe_create_index(db.installment_plans, [("firm_id", 1), ("customer_id", 1)], name="idx_installments_firm_customer")
         await safe_create_index(db.cash_flow_entries, [("firm_id", 1), ("created_at", -1)], name="idx_cashflow_firm_created")
+        if not await safe_create_index(
+            db.cash_flow_entries,
+            [("firm_id", 1), ("created_by", 1), ("idempotency_key", 1)],
+            unique=True,
+            name="idx_cashflow_firm_creator_idempotency",
+            partialFilterExpression={"idempotency_key": {"$type": "string", "$gt": ""}, "deleted_at": None},
+        ):
+            critical_index_failures.append("idx_cashflow_firm_creator_idempotency")
 
         # Cashfree Payments — all records are NJ-only, but firm_id remains indexed
         # so every operational query makes that boundary explicit.

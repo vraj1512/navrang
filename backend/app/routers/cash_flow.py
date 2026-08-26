@@ -14,6 +14,7 @@ from typing import Optional
 import logging
 import uuid
 import re
+from pymongo.errors import DuplicateKeyError
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -276,15 +277,30 @@ async def create_cash_flow_entry(
 
     verified_firm_id = verify_firm_access(firm_id, request)
 
-    # Idempotency check — return existing entry if same key was used recently
+    # Idempotency keys are scoped to creator and verified firm.
     idempotency_key = request.headers.get("Idempotency-Key") or request.headers.get("idempotency-key")
+    idempotency_fingerprint = (
+        verified_firm_id, entry_data.user_id, entry_data.entry_type,
+        round(entry_data.amount, 2), entry_data.payment_method,
+        entry_data.reference or "", entry_data.description or "",
+        entry_data.entry_date or "",
+    )
     if idempotency_key:
         existing_entry = await database.db.cash_flow_entries.find_one({
             "idempotency_key": idempotency_key,
             "created_by": current_user.get("id"),
+            "firm_id": verified_firm_id,
             "deleted_at": None
         })
         if existing_entry:
+            existing_fingerprint = (
+                existing_entry.get("firm_id", "NJ"), existing_entry.get("user_id"),
+                existing_entry.get("entry_type"), round(existing_entry.get("amount", 0), 2),
+                existing_entry.get("payment_method"), existing_entry.get("reference") or "",
+                existing_entry.get("description") or "", existing_entry.get("entry_date") or "",
+            )
+            if existing_fingerprint != idempotency_fingerprint:
+                raise HTTPException(status_code=409, detail="Idempotency-Key was already used for different cash flow details.")
             return {
                 "success": True,
                 "message": "Entry already created (idempotent replay)",
@@ -344,7 +360,27 @@ async def create_cash_flow_entry(
         entry_dict["approved_by"] = current_user.get("id")
         entry_dict["approved_by_name"] = current_user.get("full_name") or current_user.get("username")
 
-    await database.db.cash_flow_entries.insert_one(entry_dict)
+    try:
+        await database.db.cash_flow_entries.insert_one(entry_dict)
+    except DuplicateKeyError:
+        # A concurrent retry won the unique index race; replay only an identical entry.
+        existing_entry = await database.db.cash_flow_entries.find_one({
+            "idempotency_key": idempotency_key,
+            "created_by": current_user.get("id"),
+            "firm_id": verified_firm_id,
+            "deleted_at": None,
+        })
+        if not existing_entry:
+            raise HTTPException(status_code=503, detail="Could not safely confirm cash flow entry.")
+        existing_fingerprint = (
+            existing_entry.get("firm_id", "NJ"), existing_entry.get("user_id"),
+            existing_entry.get("entry_type"), round(existing_entry.get("amount", 0), 2),
+            existing_entry.get("payment_method"), existing_entry.get("reference") or "",
+            existing_entry.get("description") or "", existing_entry.get("entry_date") or "",
+        )
+        if existing_fingerprint != idempotency_fingerprint:
+            raise HTTPException(status_code=409, detail="Idempotency-Key was already used for different cash flow details.")
+        return {"success": True, "message": "Entry already created (idempotent replay)", "id": existing_entry["id"], "status": existing_entry["status"]}
 
     # Notify admins when a staff entry needs approval (in-app + push). Best-effort.
     if entry_dict.get("status") == "pending":

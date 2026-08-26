@@ -1415,7 +1415,7 @@ const OrderDetail = () => {
         </Button>
         <Button
           className="h-11 px-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold text-sm"
-          onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}/api/orders/${id}/pdf`, '_blank')}
+          onClick={() => downloadPdf(`/orders/${id}/pdf`, `Order_${order.order_number}.pdf`)}
           aria-label="Download PDF"
         >
           <Download className="h-4 w-4" />
