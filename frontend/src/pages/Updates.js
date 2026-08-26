@@ -6,7 +6,8 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
-  { type: 'feat', title: 'Gold rates keep a two-year history and POS rate choice', desc: 'Admins can review saved rates for two years, see the 22K GST rate, and choose whether new POS items use the 22K Cash or 22K GST rate.', commit: '29401fa8' },
+  { type: 'fix', title: 'Sold tags and hallmark source notes follow the active workspace', desc: 'Stock history now keeps sold tags separated by their sale workspace, while hallmark source notes appear only where they belong. Shared HUIDs remain searchable for reuse.', commit: '7edc84fa' },
+  { type: 'feat', title: 'Gold rates keep a two-year history and POS rate choice', desc: 'Admins can review saved rates for two years, see the 22K GST rate, and choose whether new POS items use the 22K Cash or 22K GST rate.', commit: '88a4bebc' },
   { type: 'fix', title: 'HUID Manager search now finds newly added hallmarks', desc: 'Searching for a hallmark number now checks the latest Manager records, so HUIDs returned from sold products appear even when the page was already open.', commit: 'b99eda10' },
   { type: 'fix', title: 'Invoice tools and hallmark reuse now work on every device', desc: 'Admins can reach the invoice counter control on phones and computers. When a hallmark number is selected from the manager while adding stock, the product now claims that exact manager entry safely after saving.', commit: '5dd1f60a' },
   // ── Aug 24, 2026 ─────────────────────────────────────────────────────────────
