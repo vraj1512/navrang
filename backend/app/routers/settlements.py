@@ -91,6 +91,12 @@ def _settlement_idempotency_fingerprint(data: dict) -> tuple:
         round(float(data.get("amount") or 0), 3),
         round(float(data.get("rate_per_gram") or 0), 2),
         round(float(data.get("cash_paid") or 0), 2),
+        str(data.get("notes") or ""),
+        str(data.get("voucher_image") or ""),
+        str(data.get("voucher_pdf_url") or ""),
+        str(data.get("voucher_generated_at") or ""),
+        round(float(data.get("insurance_value") or 0), 2),
+        str(data.get("courier") or ""),
     )
 
 
