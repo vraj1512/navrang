@@ -687,6 +687,7 @@ export default function CommandCenter() {
                       { label: 'Customers',    icon: '👥', color: t.blue,     path: '/customers'     },
                       { label: 'Reports',      icon: '📊', color: t.inkMute,  path: '/reports'       },
                       { label: 'HUID Manager', icon: '🏷',  color: t.accent,   path: '/huid-manager'  },
+                      { label: 'Stock Report',  icon: '▦',  color: t.amber,    path: '/stock/report'  },
                     ].map(q => (
                       <button key={q.label} onClick={() => navigate(q.path)} style={{
                         display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px',
