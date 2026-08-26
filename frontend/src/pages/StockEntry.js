@@ -9,7 +9,7 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
@@ -429,6 +429,9 @@ function SingleStockEntry({ tagNumber }) {
     delete p.wastage_auto_filled;
     p.piece_count = pieceCount;
     p.huids = cleanHuidsForPayload(f.huids, f.category);
+    // Keep Manager record IDs separate from the public HUID slot payload so the
+    // backend can atomically consume exactly the entries selected for this item.
+    p.huid_manager_entry_ids = huidManagerEntryIds(f.huids);
     if (p.huids.some((slot) => slot.huid)) {
       p.hallmark_state = 'huid_done';
       p.has_bis_hallmark = true;
@@ -787,6 +790,7 @@ function SingleStockEntry({ tagNumber }) {
             category={f.category}
             itemName={f.item_name}
             autoApplied={false}
+            enableHuidManagerImport={!isEdit}
             grossWeightGrams={f.gross_weight_grams}
             purity={huidPurityForStockTouch(f.touch)}
             huidCategories={huidCategories}
