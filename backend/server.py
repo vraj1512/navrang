@@ -141,6 +141,7 @@ ALLOWED_HEADERS = [
     "Access-Control-Request-Headers",
     "X-Request-ID",
     "X-Firm-Token",
+    "X-Stock-Report-Token",
     "Idempotency-Key",
 ]
 
