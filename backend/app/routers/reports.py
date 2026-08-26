@@ -11,7 +11,7 @@ from collections import defaultdict
 import logging
 
 from app import database
-from app.dependencies import require_report_access, require_role
+from app.dependencies import require_report_access, require_role, verify_firm_access, firm_scope_filter
 from app.models.user import UserRole
 
 from slowapi import Limiter
@@ -27,6 +27,7 @@ async def get_monthly_summary(
     request: Request,
     year: int = Query(..., description="Year (e.g., 2025)"),
     month: int = Query(..., ge=1, le=12, description="Month (1-12)"),
+    firm_id: str = Query("NJ", description="Verified firm context"),
     current_user: dict = Depends(require_report_access)
 ):
     """
@@ -37,6 +38,9 @@ async def get_monthly_summary(
     - Top suppliers by volume
     """
     try:
+        firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+        verified_firm_id = verify_firm_access(firm_id, request)
+        firm_filter = firm_scope_filter(verified_firm_id)
         # Create date range for the month (IST timezone-aware)
         start_date = IST.localize(datetime(year, month, 1)).isoformat()
         if month == 12:
@@ -47,16 +51,12 @@ async def get_monthly_summary(
         logging.info(f"Monthly summary for {year}-{month:02d}: date range {start_date} to {end_date}")
 
         # Count jewellery entries
-        entries_count = await database.db.jewellery_entries.count_documents({
-            "entry_date": {"$gte": start_date, "$lt": end_date}
-        })
+        entries_count = await database.db.jewellery_entries.count_documents({"$and": [firm_filter, {"entry_date": {"$gte": start_date, "$lt": end_date}}]})
         logging.info(f"Found {entries_count} jewellery entries")
         
         # Aggregate settlements
         settlements_pipeline = [
-            {"$match": {
-                "settlement_date": {"$gte": start_date, "$lt": end_date}
-            }},
+            {"$match": {"$and": [firm_filter, {"settlement_date": {"$gte": start_date, "$lt": end_date}}]}},
             {"$group": {
                 "_id": None,
                 "total_fine_paid": {"$sum": "$fine_paid"},
@@ -75,7 +75,7 @@ async def get_monthly_summary(
 
         # Get current ledger balances
         from app.routers.ledger import get_ledger
-        ledger = await get_ledger(request, current_user)
+        ledger = await get_ledger(request, current_user, verified_firm_id)
         logging.info(f"Retrieved ledger with {len(ledger)} suppliers")
 
         # FIX: Correct field names from LedgerSummary model
@@ -84,9 +84,7 @@ async def get_monthly_summary(
         
         # Top 5 suppliers by settlement volume
         top_suppliers_pipeline = [
-            {"$match": {
-                "settlement_date": {"$gte": start_date, "$lt": end_date}
-            }},
+            {"$match": {"$and": [firm_filter, {"settlement_date": {"$gte": start_date, "$lt": end_date}}]}},
             {"$group": {
                 "_id": "$supplier_id",
                 "supplier_name": {"$first": "$supplier_name"},
@@ -102,6 +100,7 @@ async def get_monthly_summary(
         
         return {
             "period": f"{year}-{month:02d}",
+            "firm_id": verified_firm_id,
             "jewellery_entries": entries_count,
             "settlements": {
                 "count": settlements_data["count"],
@@ -362,10 +361,14 @@ async def get_payment_collection_report(
 async def get_staff_invoice_report(
     request: Request,
     period: str = "month",  # "today" | "week" | "month" | "all"
+    firm_id: str = Query("NJ", description="Verified firm context"),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Admin-only: invoice counts and totals broken down by staff member and firm (NJ vs IE1)."""
     try:
+        firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+        verified_firm_id = verify_firm_access(firm_id, request)
+        firm_filter = firm_scope_filter(verified_firm_id)
         now_ist = datetime.now(IST)
 
         if period == "today":
@@ -384,6 +387,7 @@ async def get_staff_invoice_report(
             "$and": [
                 {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
                 {"status": {"$ne": "Cancelled"}},
+                firm_filter,
             ]
         }
         if from_str:
@@ -467,6 +471,7 @@ async def get_staff_invoice_report(
 
         return {
             "period": period,
+            "firm_id": verified_firm_id,
             "from_date": from_str,
             "rows": result_rows,
         }

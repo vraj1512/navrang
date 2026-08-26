@@ -10,7 +10,7 @@ import logging
 
 # Import dependencies from app/
 from app import database
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, verify_firm_access, firm_scope_filter
 from app.models.user import UserRole
 from app.services.cache_service import get_cached, set_cached
 from app.utils.audit import create_audit_log
@@ -21,6 +21,7 @@ router = APIRouter()
 @router.get("/analytics/dashboard-metrics")
 async def get_dashboard_metrics(
     request: Request,
+    firm_id: str = Query("NJ", description="Verified firm context"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -36,10 +37,14 @@ async def get_dashboard_metrics(
         - Total suppliers count
         - Recent activity summary
     """
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    firm_filter = firm_scope_filter(verified_firm_id)
+
     # Cache check FIRST — on a cache hit, skip the audit-log DB write entirely
     # (this endpoint fires on every dashboard load; writing an audit row on cache
     # hits was a Mongo write per page-load for no benefit).
-    cache_key = "analytics:dashboard_metrics"
+    cache_key = f"analytics:dashboard_metrics:{verified_firm_id}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info("✓ Cache hit for dashboard metrics")
@@ -57,7 +62,7 @@ async def get_dashboard_metrics(
     try:
         # 1. Calculate total fine and cash pending (from ledger aggregation)
         entry_aggregation = [
-            {"$match": {"deleted_at": None}},
+            {"$match": {"$and": [{"deleted_at": None}, firm_filter]}},
             {"$unwind": "$items"},
             {"$group": {
                 "_id": None,
@@ -101,7 +106,7 @@ async def get_dashboard_metrics(
         live_rate_24k = today_rate_doc.get("rate_24k", 7000) if today_rate_doc else 7000
 
         # Subtract settlements
-        settlements_cursor = database.db.settlements.find({"deleted_at": None})
+        settlements_cursor = database.db.settlements.find({"$and": [{"deleted_at": None}, firm_filter]})
         settlements = await settlements_cursor.to_list(length=None)
 
         total_fine_pending = total_fine_from_entries
@@ -137,27 +142,15 @@ async def get_dashboard_metrics(
 
         # 2. Today's entries count
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0)
-        today_entries_count = await database.db.jewellery_entries.count_documents({
-            "entry_date": {"$gte": today_start.isoformat()},
-            "deleted_at": None,
-        })
+        today_entries_count = await database.db.jewellery_entries.count_documents({"$and": [firm_filter, {"entry_date": {"$gte": today_start.isoformat()}, "deleted_at": None}]})
 
         # 3. This month's entries count
         month_start = get_ist_now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        month_entries_count = await database.db.jewellery_entries.count_documents({
-            "entry_date": {"$gte": month_start.isoformat()},
-            "deleted_at": None,
-        })
+        month_entries_count = await database.db.jewellery_entries.count_documents({"$and": [firm_filter, {"entry_date": {"$gte": month_start.isoformat()}, "deleted_at": None}]})
 
         # 4. Last month's entries count (for comparison)
         last_month_start = (month_start - timedelta(days=1)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        last_month_entries_count = await database.db.jewellery_entries.count_documents({
-            "entry_date": {
-                "$gte": last_month_start.isoformat(),
-                "$lt": month_start.isoformat()
-            },
-            "deleted_at": None,
-        })
+        last_month_entries_count = await database.db.jewellery_entries.count_documents({"$and": [firm_filter, {"entry_date": {"$gte": last_month_start.isoformat(), "$lt": month_start.isoformat()}, "deleted_at": None}]})
 
         # Calculate percentage change
         if last_month_entries_count > 0:
@@ -446,7 +439,9 @@ async def get_top_suppliers(
 
 @router.get("/analytics/recent-activity")
 async def get_recent_activity(
+    request: Request,
     limit: int = 10,
+    firm_id: str = Query("NJ", description="Verified firm context"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -456,17 +451,20 @@ async def get_recent_activity(
     Returns:
         Combined list of recent entries and settlements
     """
-    cache_key = f"analytics:recent_activity:{limit}"
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    firm_filter = firm_scope_filter(verified_firm_id)
+    cache_key = f"analytics:recent_activity:{limit}:{verified_firm_id}"
     cached = await get_cached(cache_key)
     if cached:
         return cached
     try:
         # Get recent entries
-        entries_cursor = database.db.jewellery_entries.find({"deleted_at": None}).sort("created_at", -1).limit(limit)
+        entries_cursor = database.db.jewellery_entries.find({"$and": [firm_filter, {"deleted_at": None}]}).sort("created_at", -1).limit(limit)
         entries = await entries_cursor.to_list(length=limit)
 
         # Get recent settlements
-        settlements_cursor = database.db.settlements.find({"deleted_at": None}).sort("created_at", -1).limit(limit)
+        settlements_cursor = database.db.settlements.find({"$and": [firm_filter, {"deleted_at": None}]}).sort("created_at", -1).limit(limit)
         settlements = await settlements_cursor.to_list(length=limit)
 
         # Format and combine
