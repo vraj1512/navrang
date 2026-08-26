@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'feat', title: 'Stock report now supports owner-level study and analysis', desc: 'The protected report now includes purity and status pie charts, category weight analysis, filters, owner insights, detailed purity and status ledgers, item-level stock rows, CSV export and print-ready output.', commit: 'a00f41e0' },
       { type: 'feat', title: 'Stock report is reachable from Command Center', desc: 'Admins can open the protected stock report from Command Center, the sidebar, or return to Command Center with the new back button.', commit: 'e22d0b15' },
       { type: 'fix', title: 'Protected stock report opens correctly on mobile browsers', desc: 'The report unlock token is now accepted by the browser security check, so admins can open the protected stock report without a preflight error.', commit: 'bea3d1ca' },
       { type: 'feat', title: 'Admins can open a protected gold stock report', desc: 'A separate admin-only report now shows current gold stock in kilograms and grams, with net, gross, deductions, fine-gold equivalent, purity, touch, category, status and piece details for CA and family review.', commit: '94cbb911' },
