@@ -282,6 +282,13 @@ def _round_half_up(value: float) -> float:
     return float(math.floor(value + 0.5))
 
 
+def _invoice_firm_filter(firm_id: str) -> dict:
+    """Strict invoice visibility: IE1 never includes NJ, while NJ includes legacy rows."""
+    if firm_id == "IE1":
+        return {"firm_id": "IE1"}
+    return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
+
 def _infer_invoice_tax_mode(invoice: dict) -> str:
     if (invoice.get("firm_id") or "NJ") == "IE1":
         return "none"
@@ -640,7 +647,7 @@ async def get_today_stats(
 
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_filter = firm_scope_filter("IE1")
+        firm_filter = _invoice_firm_filter("IE1")
     else:
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
@@ -697,7 +704,7 @@ async def get_customer_mini360(
 
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        inv_firm_filter = firm_scope_filter("IE1")
+        inv_firm_filter = _invoice_firm_filter("IE1")
         adv_firm_filter = firm_scope_filter("IE1")
     else:
         _nj_or = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
@@ -986,7 +993,7 @@ async def search_invoices(
     ]
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_clause = firm_scope_filter("IE1")
+        firm_clause = _invoice_firm_filter("IE1")
     else:
         firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query = {
@@ -1025,7 +1032,7 @@ async def get_quotation_queue(
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_clause = firm_scope_filter("IE1")
+        firm_clause = _invoice_firm_filter("IE1")
     else:
         firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     cursor = database.db.invoices.find(
@@ -1066,7 +1073,7 @@ async def list_invoices(
     soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_clause = firm_scope_filter("IE1")
+        firm_clause = _invoice_firm_filter("IE1")
     else:
         firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query: dict = {}
