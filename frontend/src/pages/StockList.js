@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import StockImageViewer from '../components/StockImageViewer';
 import { getBatchList } from '../features/stock/stockBatchUtils';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { useAuth } from '../contexts/AuthContext';
 import { getStockImageDisplayEntries } from '../utils/stockImages';
 
@@ -114,6 +115,7 @@ function StockImagePreview({ item, onOpen }) {
 export default function StockList() {
   const navigate = useNavigate();
   const { user, hasModuleAccess } = useAuth();
+  const { currentFirmId } = useSecondFirm();
   const isAdmin = user?.role === 'admin';
   const canEditStock = isAdmin || hasModuleAccess('stock.edit');
   const canChangeStatus = isAdmin || hasModuleAccess('stock.status');
@@ -159,6 +161,7 @@ export default function StockList() {
       const params = new URLSearchParams();
       params.set('page', String(page));
       params.set('page_size', '20');
+      params.set('firm_id', currentFirmId || 'NJ');
       if (productFilter) params.set('product', productFilter);
       if (categoryFilter) params.set('category', categoryFilter);
       if (subcategoryFilter) params.set('subcategory', subcategoryFilter);
@@ -189,7 +192,7 @@ export default function StockList() {
     } finally {
       setLoading(false);
     }
-  }, [page, productFilter, categoryFilter, subcategoryFilter, purityFilter, metalFilter, statusFilter, locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo, minNetWeight, maxNetWeight, search]);
+  }, [page, productFilter, categoryFilter, subcategoryFilter, purityFilter, metalFilter, statusFilter, locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo, minNetWeight, maxNetWeight, search, currentFirmId]);
 
   useEffect(() => { load(); }, [load]);
 

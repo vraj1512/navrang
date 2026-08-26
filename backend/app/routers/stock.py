@@ -51,6 +51,7 @@ from app.dependencies import (
     require_stock_rfid,
     require_stock_status,
     require_stock_view,
+    verify_firm_access,
 )
 from app.permissions import user_has_permission
 from app.utils.audit import create_audit_log
@@ -1018,7 +1019,8 @@ async def list_stock_items(
     min_net_weight: Optional[float] = Query(None, ge=0, description="Minimum net weight in grams"),
     max_net_weight: Optional[float] = Query(None, ge=0, description="Maximum net weight in grams"),
     search: Optional[str] = Query(None, description="Search in product, category, HUID, supplier, or tag"),
-    current_user: dict = Depends(require_stock_view)
+    current_user: dict = Depends(require_stock_view),
+    firm_id: Optional[str] = Query(None, description="Firm whose sold tags may be viewed"),
 ):
     """
     List stock items with pagination and filters.
@@ -1043,6 +1045,13 @@ async def list_stock_items(
         max_net_weight=max_net_weight,
         search=search,
     )
+
+    # Stock is shared, but sold tags belong to the invoice firm. Keep each firm's
+    # sold history separate while leaving unsold inventory visible to both firms.
+    if isinstance(firm_id, str) and firm_id:
+        scoped_firm = verify_firm_access(firm_id.strip(), request)
+        sold_invoice_ids = [doc["id"] async for doc in database.db.invoices.find({"firm_id": scoped_firm}, {"id": 1})]
+        query = {"$and": [query, {"$or": [{"invoice_id": None}, {"invoice_id": {"$exists": False}}, {"invoice_id": {"$in": sold_invoice_ids}}]}]}
 
     # Get total count
     total = await database.db.stock_items.count_documents(query)

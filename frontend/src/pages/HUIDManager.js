@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { get, post, put, del } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 
@@ -106,6 +107,7 @@ export default function HUIDManager() {
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
   const isAdmin = user?.role === 'admin';
 
   /* ── Load ───────────────────────────────────────────────────────────────── */
@@ -775,7 +777,7 @@ export default function HUIDManager() {
                           </div>
 
                           {/* Notes */}
-                          {entry.notes && (
+                          {entry.notes && (currentFirmId === 'IE1' || !entry.notes.startsWith('Auto-added from sale IE1/')) && (
                             <p className="text-xs text-gray-400 italic mt-1.5">
                               {entry.notes.length > 80 ? entry.notes.slice(0, 80) + '…' : entry.notes}
                             </p>
