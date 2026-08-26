@@ -61,9 +61,9 @@ SEGMENT_DEFINITIONS = {
 
 def _firm_filter(firm_id: str) -> dict:
     """Keep legacy records with no firm_id visible under NJ."""
-    if firm_id == "NJ":
-        return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
-    return {"firm_id": firm_id}
+    if firm_id == "IE1":
+        return {"$or": [{"firm_id": "IE1"}, {"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
 async def _get_customer(customer_id: str) -> dict:

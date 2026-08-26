@@ -1139,7 +1139,7 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
     if firm_id == "BOTH":
         pass  # no firm filter — include NJ + IE1 together
     elif firm_id == "IE1":
-        conds.append({"firm_id": "IE1"})
+        conds.append({"$or": [{"firm_id": "IE1"}, {"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]})
     else:
         conds.append({"$or": [{"firm_id": "NJ"}, {"firm_id": None},
                                {"firm_id": {"$exists": False}}]})

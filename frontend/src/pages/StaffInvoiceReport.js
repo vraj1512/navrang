@@ -132,7 +132,7 @@ export default function StaffInvoiceReport() {
                     {rows.length} {rows.length === 1 ? 'staff' : 'staff'}
                   </span>
                   <span className="text-gray-300">|</span>
-                  {activeFirm === 'NJ' && (
+                  {(activeFirm === 'NJ' || activeFirm === 'IE1') && (
                     <span>
                       <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full mr-1.5">NJ</span>
                       <span className="font-semibold text-gray-800">{summary.njCount} invoices</span>
@@ -182,7 +182,7 @@ export default function StaffInvoiceReport() {
                   {/* 3-column stats */}
                   <div className="grid grid-cols-3 divide-x divide-gray-100">
                     {/* Active firm */}
-                    {activeFirm === 'NJ' && <div className="px-4 py-3 flex flex-col gap-1">
+                    {(activeFirm === 'NJ' || activeFirm === 'IE1') && <div className="px-4 py-3 flex flex-col gap-1">
                       <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full self-start">
                         NJ Firm
                       </span>

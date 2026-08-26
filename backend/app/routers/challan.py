@@ -165,7 +165,7 @@ def _firm_match_clause(firm_id: str) -> dict:
     """Mongo clause that matches a doc belonging to the given firm.
     For NJ: also matches legacy docs with firm_id absent/null."""
     if firm_id == "IE1":
-        return {"firm_id": "IE1"}
+        return {"$or": [{"firm_id": "IE1"}, {"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 

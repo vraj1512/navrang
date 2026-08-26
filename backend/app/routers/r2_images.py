@@ -83,7 +83,7 @@ class EntryImageDownloadRequest(BaseModel):
 
 def _build_firm_filter(firm_id: str) -> dict:
     if firm_id == "IE1":
-        return {"firm_id": "IE1"}
+        return {"$or": [{"firm_id": "IE1"}, {"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     return {"$or": _NJ_FIRM_OR}
 
 

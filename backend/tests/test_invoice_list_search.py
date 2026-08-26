@@ -102,7 +102,7 @@ def test_invoice_search_matches_rounded_nearby_net_weight(monkeypatch):
             "NJ",
             {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]},
         ),
-        ("IE1", {"firm_id": "IE1"}),
+        ("IE1", {"$or": [{"firm_id": "IE1"}, {"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}),
     ],
 )
 def test_invoice_weight_search_stays_inside_selected_firm(

@@ -78,11 +78,12 @@ def test_delivery_confirmation_with_csrf_header_remains_available():
     call_next.assert_awaited_once()
 
 
-def test_debit_firm_scope_includes_legacy_nj_records_but_not_ie1():
+def test_debit_firm_scope_includes_nj_records_in_ie1_owner_view():
     nj_query = debits._active_debit_query("debit-1", "NJ")
     ie1_query = debits._active_debit_query("debit-1", "IE1")
 
-    assert {"firm_id": "IE1"} in ie1_query["$and"]
+    assert {"firm_id": "NJ"} in ie1_query["$and"][0]["$or"]
+    assert {"firm_id": "IE1"} in ie1_query["$and"][0]["$or"]
     assert {"firm_id": "NJ"} in nj_query["$and"][0]["$or"]
     assert {"firm_id": {"$exists": False}} in nj_query["$and"][0]["$or"]
 
@@ -346,7 +347,8 @@ def test_order_pdf_query_is_bound_to_verified_firm(monkeypatch):
     assert response.body == b"pdf"
     verify.assert_called_once()
     query = order_collection.find_one.await_args.args[0]
-    assert query["firm_id"] == "IE1"
+    assert {"firm_id": "IE1"} in query["$or"]
+    assert {"firm_id": "NJ"} in query["$or"]
     assert query["deleted_at"] is None
 
 
@@ -381,7 +383,8 @@ def test_payment_pdf_checks_parent_order_firm_scope(monkeypatch):
 
     assert response.body == b"pdf"
     query = order_collection.find_one.await_args.args[0]
-    assert query["firm_id"] == "IE1"
+    assert {"firm_id": "IE1"} in query["$or"]
+    assert {"firm_id": "NJ"} in query["$or"]
     assert query["deleted_at"] is None
 
 

@@ -26,6 +26,7 @@ from app.dependencies import (
     require_role,
     require_admin_or_staff,
     verify_firm_access,
+    firm_scope_filter,
 )
 from app.models.user import UserRole
 from app.permissions import user_has_permission
@@ -639,7 +640,7 @@ async def get_today_stats(
 
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_filter = {"firm_id": "IE1"}
+        firm_filter = firm_scope_filter("IE1")
     else:
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
@@ -696,8 +697,8 @@ async def get_customer_mini360(
 
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        inv_firm_filter = {"firm_id": "IE1"}
-        adv_firm_filter = {"firm_id": "IE1"}
+        inv_firm_filter = firm_scope_filter("IE1")
+        adv_firm_filter = firm_scope_filter("IE1")
     else:
         _nj_or = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
         inv_firm_filter = {"$or": _nj_or}
@@ -985,7 +986,7 @@ async def search_invoices(
     ]
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_clause = {"firm_id": "IE1"}
+        firm_clause = firm_scope_filter("IE1")
     else:
         firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query = {
@@ -1024,7 +1025,7 @@ async def get_quotation_queue(
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_clause = {"firm_id": "IE1"}
+        firm_clause = firm_scope_filter("IE1")
     else:
         firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     cursor = database.db.invoices.find(
@@ -1065,7 +1066,7 @@ async def list_invoices(
     soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
-        firm_clause = {"firm_id": "IE1"}
+        firm_clause = firm_scope_filter("IE1")
     else:
         firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query: dict = {}
