@@ -48,6 +48,7 @@ class SettlementData(BaseModel):
 class PendingApproval(BaseModel):
     """Pending approval model"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    firm_id: Optional[str] = None
     type: str  # "jewellery_entry", "settlement", "supplier_return", or "ie1_huid_sale"
     data: dict  # The actual entry data
     submitted_by: str  # Username

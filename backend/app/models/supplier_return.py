@@ -20,6 +20,7 @@ class ReturnReason(str, Enum):
 class SupplierReturn(BaseModel):
     """Supplier Return model - Track items returned to suppliers"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    firm_id: Optional[str] = None
 
     # Supplier Information
     supplier_id: str

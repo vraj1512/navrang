@@ -124,6 +124,7 @@ class JewelleryItem(BaseModel):
 class JewelleryEntry(BaseModel):
     """Jewellery entry model"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    firm_id: Optional[str] = None
     entry_date: str = Field(default_factory=get_ist_now_isoformat)
     # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
     items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
