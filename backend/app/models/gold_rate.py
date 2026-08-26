@@ -25,6 +25,7 @@ class GoldRate(BaseModel):
     # Rates per gram for different purities
     rate_24k: float = Field(..., gt=0, le=100000, description="24K rate per gram")
     rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000, description="24K GST rate per gram")
+    rate_22k_gst: Optional[float] = Field(None, gt=0, le=100000, description="22K GST rate per gram")
     cash_10g: Optional[float] = Field(None, gt=0, le=1000000, description="Radhika cash rate per 10 grams")
     gst_10g: Optional[float] = Field(None, gt=0, le=1000000, description="Radhika GST rate per 10 grams")
     rate_22k: float = Field(..., gt=0, le=100000, description="22K rate per gram")
@@ -72,6 +73,7 @@ class GoldRateCreate(BaseModel):
 
     rate_24k: float = Field(..., gt=0, le=100000)
     rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000)
+    rate_22k_gst: Optional[float] = Field(None, gt=0, le=100000)
     rate_22k: float = Field(..., gt=0, le=100000)
     rate_20k: Optional[float] = Field(None)
     rate_18k: Optional[float] = Field(None)
@@ -108,6 +110,7 @@ class GoldRateUpdate(BaseModel):
     """Gold rate update model"""
     rate_24k: Optional[float] = Field(None, gt=0, le=100000)
     rate_24k_gst: Optional[float] = Field(None, gt=0, le=100000)
+    rate_22k_gst: Optional[float] = Field(None, gt=0, le=100000)
     rate_22k: Optional[float] = Field(None, gt=0, le=100000)
     rate_20k: Optional[float] = Field(None)
     rate_18k: Optional[float] = Field(None)
@@ -143,6 +146,7 @@ class TodayRateResponse(BaseModel):
     date: str
     rate_24k: float
     rate_24k_gst: Optional[float] = None
+    rate_22k_gst: Optional[float] = None
     cash_10g: Optional[float] = None
     gst_10g: Optional[float] = None
     rate_22k: float

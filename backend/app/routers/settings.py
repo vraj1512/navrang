@@ -36,3 +36,22 @@ async def set_invoice_theme(
         "theme_name": theme_names.get(theme, "Unknown"),
         "message": f"Invoice theme set to {theme_names.get(theme)}",
     }
+
+
+@router.get("/settings/pos-gold-rate-source")
+async def get_pos_gold_rate_source(current_user: dict = Depends(get_current_user)):
+    setting = await database.db.settings.find_one({"key": "pos_gold_rate_source"})
+    return {"source": setting.get("value", "cash") if setting else "cash"}
+
+
+@router.put("/settings/pos-gold-rate-source")
+async def set_pos_gold_rate_source(
+    source: str = Query(..., pattern="^(cash|gst)$"),
+    current_user: dict = Depends(require_admin),
+):
+    await database.db.settings.update_one(
+        {"key": "pos_gold_rate_source"},
+        {"$set": {"key": "pos_gold_rate_source", "value": source, "updated_by": current_user.get("username")}},
+        upsert=True,
+    )
+    return {"source": source}

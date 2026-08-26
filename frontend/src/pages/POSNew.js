@@ -582,8 +582,10 @@ export default function POSNew() {
 
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);
+  const [rateSource, setRateSource] = useState('cash');
   useEffect(() => {
     get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
+    get('/settings/pos-gold-rate-source').then(r => setRateSource((r.data || r).source === 'gst' ? 'gst' : 'cash')).catch(() => {});
   }, []);
 
   // Today stat chip
@@ -732,7 +734,7 @@ export default function POSNew() {
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
     if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': goldRates.rate_22k, '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) setEditing(p => ({ ...p, metal_rate: String(rate) }));
   }, [editing.purity, goldRates]); // eslint-disable-line
