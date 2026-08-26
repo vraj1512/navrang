@@ -35,7 +35,7 @@ from app.models.order import (
     OrderSummary, OrderDueItem
 )
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role, require_order_access, verify_firm_access
+from app.dependencies import get_current_user, require_role, require_order_access, verify_firm_access, firm_scope_filter
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.doc_utils import sanitize_doc
@@ -52,6 +52,10 @@ ALLOWED_ORDER_SORT_FIELDS = [
 ]
 
 router = APIRouter(tags=["Orders"])
+
+
+def _order_firm_filter(firm_id: str) -> dict:
+    return firm_scope_filter(firm_id)
 
 
 # ============== HELPER FUNCTIONS ==============
@@ -510,7 +514,7 @@ async def get_order(
     if resolved_firm_id == "NJ":
         firm_filter: dict = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     order = await database.db.orders.find_one({"id": order_id, "deleted_at": None, **firm_filter})
     if not order:
@@ -571,7 +575,7 @@ async def get_order_by_number(
     if resolved_firm_id == "NJ":
         firm_filter: dict = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     order = await database.db.orders.find_one({
         "order_number": order_number.upper(),
@@ -636,7 +640,7 @@ async def list_orders(
     if resolved_firm_id == "NJ":
         query["$or"] = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
     else:
-        query["firm_id"] = resolved_firm_id
+        query.update(_order_firm_filter(resolved_firm_id))
 
     if status:
         query["status"] = status
@@ -1817,7 +1821,7 @@ async def generate_order_pdf(
             {"firm_id": {"$exists": False}},
         ]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
     order = await database.db.orders.find_one({
         "id": order_id,
         "deleted_at": None,
@@ -1984,7 +1988,7 @@ async def get_sales_analytics(
     if resolved_firm_id == "NJ":
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     query = {
         "deleted_at": None,
@@ -2093,7 +2097,7 @@ async def get_pending_collections(
     if resolved_firm_id == "NJ":
         firm_filter: dict = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     query = {
         "deleted_at": None,
@@ -2165,7 +2169,7 @@ async def generate_payment_pdf(
             {"firm_id": {"$exists": False}},
         ]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
     order = await database.db.orders.find_one({
         "id": payment["order_id"],
         "deleted_at": None,
@@ -2508,7 +2512,7 @@ async def get_order_summary(
     if resolved_firm_id == "NJ":
         firm_match = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_match = {"firm_id": resolved_firm_id}
+        firm_match = _order_firm_filter(resolved_firm_id)
 
     # Status counts
     pipeline = [
@@ -2656,7 +2660,7 @@ async def get_orders_due_soon(
     if resolved_firm_id == "NJ":
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     orders = await database.db.orders.find({
         "deleted_at": None,
@@ -2727,7 +2731,7 @@ async def get_orders_by_karigar(
     if resolved_firm_id == "NJ":
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     match_stage = {
         "deleted_at": None,
@@ -2804,7 +2808,7 @@ async def get_order_today_stats(
     if resolved_firm_id == "NJ":
         firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     else:
-        firm_filter = {"firm_id": resolved_firm_id}
+        firm_filter = _order_firm_filter(resolved_firm_id)
 
     # Today's booked orders + total value (single aggregation)
     today_pipeline = await database.db.orders.aggregate([

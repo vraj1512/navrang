@@ -321,9 +321,10 @@ def verify_firm_access(firm_id: str, request: Request) -> str:
 
 def firm_scope_filter(firm_id: str) -> dict:
     """Return the canonical query predicate for firm-scoped collections."""
-    if firm_id == "NJ":
-        return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
-    return {"firm_id": firm_id}
+    if firm_id == "IE1":
+        # IE1 is the owner-wide view: include both firms and legacy unlabeled NJ data.
+        return {"$or": [{"firm_id": "IE1"}, {"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
 # ============================================================================
