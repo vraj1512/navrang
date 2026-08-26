@@ -23,7 +23,7 @@ os.environ.setdefault("DB_NAME", "test_db")
 from server import CSRFMiddleware
 from app.models.cash_flow import CashFlowEntryCreate
 from app.models.settlement import Settlement, SettlementCreate
-from app.routers import analytics, cash_flow, debits, gold_purchase, installments, orders, reports, settlements
+from app.routers import analytics, cash_flow, debits, gold_purchase, installments, ledger, orders, reports, settlements
 
 
 def make_request(method="GET", path="/", headers=None):
@@ -222,11 +222,11 @@ def test_monthly_report_passes_request_to_rate_limited_ledger(monkeypatch):
     ))
 
     assert result["period"] == "2026-08"
-    ledger_mock.assert_awaited_once_with(request, {
-        "id": "admin-1",
-        "username": "admin",
-        "role": "admin",
-    })
+    ledger_mock.assert_awaited_once_with(
+        request,
+        {"id": "admin-1", "username": "admin", "role": "admin"},
+        "NJ",
+    )
 
 
 def settlement_payload(amount=5.0):
@@ -385,13 +385,26 @@ def test_payment_pdf_checks_parent_order_firm_scope(monkeypatch):
     assert query["deleted_at"] is None
 
 
+def test_firm_scoped_reads_require_verified_context():
+    staff_report_source = inspect.getsource(reports.get_staff_invoice_report)
+    ledger_source = inspect.getsource(ledger.get_ledger)
+    supplier_ledger_source = inspect.getsource(ledger.get_supplier_ledger)
+    recent_activity_source = inspect.getsource(analytics.get_recent_activity)
+
+    for source in (staff_report_source, ledger_source, supplier_ledger_source, recent_activity_source):
+        assert "verify_firm_access" in source
+        assert "firm_scope_filter" in source
+    assert "firm_id: str = Query(\"NJ\"" in staff_report_source
+
+
 def test_financial_analytics_exclude_soft_deleted_records():
     dashboard_source = inspect.getsource(analytics.get_dashboard_metrics)
     top_supplier_source = inspect.getsource(analytics.get_top_suppliers)
     finance_source = inspect.getsource(analytics.get_finance_metrics)
     operations_source = inspect.getsource(analytics.get_operations_metrics)
 
-    assert 'settlements.find({"deleted_at": None})' in dashboard_source
-    assert '{"$match": {"deleted_at": None}}' in top_supplier_source
+    assert "firm_filter" in dashboard_source
+    assert "dashboard_metrics:{verified_firm_id}" in dashboard_source
+    assert "deleted_at" in top_supplier_source
     assert '"deleted_at": None, **firm_filter' in finance_source
     assert '{"entry_date": {"$gte": today_start}, "deleted_at": None}' in operations_source

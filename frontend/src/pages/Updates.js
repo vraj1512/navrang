@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'security', title: 'Financial screens now stay inside the active business', desc: 'Staff invoices, ledger pages, dashboards and monthly reports now use the verified business context on the server. Cached results are separated too, so one business cannot appear in another business view.', commit: 'pending' },
       { type: 'infra', title: 'Background shop checks stay running after restart', desc: 'The background worker now reconnects to the shop cache correctly when the server starts, so reminders, overdue checks and cleanup jobs can run continuously instead of restarting.', commit: 'pending' },
       { type: 'feat', title: 'Older hallmark work can be excluded from new dispatches', desc: 'Inside a stock batch, select individual products or the whole batch when hallmark-centre work was already completed before dispatch tracking started. Those products move into an Already completed filter and stay out of new dispatch lists; an admin can restore selected products or the whole batch after a mistake.', commit: 'pending' },
       { type: 'feat', title: 'Hallmark dispatch lists can be prepared before sending', desc: 'Open a stock batch and select every HUID-ready product in one tap, leave under-2g pieces out unless needed, or search stock and add one or many extra products. The list can be saved as a draft and changed later; stock stays untouched until Send to centre is pressed, when every product is safely locked against a second active dispatch.', commit: 'pending' },

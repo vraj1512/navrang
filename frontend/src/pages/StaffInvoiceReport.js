@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { get } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import { Users } from 'lucide-react';
 
@@ -21,13 +22,14 @@ export default function StaffInvoiceReport() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
 
-  useEffect(() => { fetchReport(); }, [period]);
+  useEffect(() => { fetchReport(); }, [period, currentFirmId]);
 
   async function fetchReport() {
     setLoading(true);
     try {
-      const res = await get(`/reports/staff-invoice-report?period=${period}`);
+      const res = await get(`/reports/staff-invoice-report?period=${period}&firm_id=${currentFirmId || 'NJ'}`);
       const d = res.data || res;
       setData(d);
     } catch {
@@ -38,6 +40,7 @@ export default function StaffInvoiceReport() {
   }
 
   const rows = data?.rows || [];
+  const activeFirm = currentFirmId || data?.firm_id || 'NJ';
 
   // Compute summary totals across all rows
   const summary = rows.reduce(
@@ -129,17 +132,23 @@ export default function StaffInvoiceReport() {
                     {rows.length} {rows.length === 1 ? 'staff' : 'staff'}
                   </span>
                   <span className="text-gray-300">|</span>
-                  <span>
-                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full mr-1.5">NJ</span>
-                    <span className="font-semibold text-gray-800">{summary.njCount} invoices</span>
-                    <span className="text-emerald-600 ml-1">{fmt(summary.njTotal)}</span>
-                  </span>
-                  <span className="text-gray-300">|</span>
-                  <span>
-                    <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full mr-1.5">IE1</span>
-                    <span className="font-semibold text-gray-800">{summary.ie1Count} invoices</span>
-                    <span className="text-emerald-600 ml-1">{fmt(summary.ie1Total)}</span>
-                  </span>
+                  {activeFirm === 'NJ' && (
+                    <span>
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full mr-1.5">NJ</span>
+                      <span className="font-semibold text-gray-800">{summary.njCount} invoices</span>
+                      <span className="text-emerald-600 ml-1">{fmt(summary.njTotal)}</span>
+                    </span>
+                  )}
+                  {activeFirm === 'IE1' && (
+                    <>
+                      <span className="text-gray-300">|</span>
+                      <span>
+                        <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full mr-1.5">IE1</span>
+                        <span className="font-semibold text-gray-800">{summary.ie1Count} invoices</span>
+                        <span className="text-emerald-600 ml-1">{fmt(summary.ie1Total)}</span>
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -172,8 +181,8 @@ export default function StaffInvoiceReport() {
 
                   {/* 3-column stats */}
                   <div className="grid grid-cols-3 divide-x divide-gray-100">
-                    {/* NJ Firm */}
-                    <div className="px-4 py-3 flex flex-col gap-1">
+                    {/* Active firm */}
+                    {activeFirm === 'NJ' && <div className="px-4 py-3 flex flex-col gap-1">
                       <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full self-start">
                         NJ Firm
                       </span>
@@ -183,10 +192,9 @@ export default function StaffInvoiceReport() {
                       </p>
                       <p className="text-sm text-emerald-600">{fmt(row.nj?.total)}</p>
                       <p className="text-xs text-gray-400">{row.nj?.finalized ?? 0} finalized</p>
-                    </div>
+                    </div>}
 
-                    {/* IE1 Firm */}
-                    <div className="px-4 py-3 flex flex-col gap-1">
+                    {activeFirm === 'IE1' && <div className="px-4 py-3 flex flex-col gap-1">
                       <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full self-start">
                         IE1 Firm
                       </span>
@@ -196,7 +204,7 @@ export default function StaffInvoiceReport() {
                       </p>
                       <p className="text-sm text-emerald-600">{fmt(row.ie1?.total)}</p>
                       <p className="text-xs text-gray-400">{row.ie1?.finalized ?? 0} finalized</p>
-                    </div>
+                    </div>}
 
                     {/* Total */}
                     <div className="px-4 py-3 flex flex-col gap-1">

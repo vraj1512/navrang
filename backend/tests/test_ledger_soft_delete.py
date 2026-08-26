@@ -19,6 +19,15 @@ os.environ.setdefault("DB_NAME", "test_db")
 from app.routers import ledger
 
 
+def test_request():
+    return Request({
+        "type": "http", "http_version": "1.1", "method": "GET",
+        "scheme": "http", "path": "/ledger", "raw_path": b"/ledger",
+        "query_string": b"", "headers": [], "client": ("test", 1234),
+        "server": ("testserver", 80),
+    })
+
+
 class FakeCursor:
     def __init__(self, documents=None):
         self.documents = documents or []
@@ -90,7 +99,7 @@ def test_global_ledger_excludes_soft_deleted_settlements(monkeypatch):
     )
 
     assert result == []
-    assert settlements.pipeline[0] == {"$match": {"deleted_at": None}}
+    assert settlements.pipeline[0]["$match"]["$and"][1] == {"deleted_at": None}
 
 
 def test_supplier_ledger_excludes_soft_deleted_settlements(monkeypatch):
@@ -109,11 +118,11 @@ def test_supplier_ledger_excludes_soft_deleted_settlements(monkeypatch):
     monkeypatch.setattr(ledger, "set_cached", AsyncMock())
 
     result = asyncio.run(
-        ledger.get_supplier_ledger("supplier-1", _={"id": "admin-1"})
+        ledger.get_supplier_ledger("supplier-1", request=test_request(), _={"id": "admin-1"})
     )
 
     assert result["settlements"] == []
-    assert settlements.query == {
+    assert settlements.query["$and"][1] == {
         "supplier_id": "supplier-1",
         "deleted_at": None,
     }
@@ -142,7 +151,7 @@ def test_supplier_rate_cut_subtracts_fine_once(monkeypatch):
     monkeypatch.setattr(ledger, "set_cached", AsyncMock())
 
     result = asyncio.run(
-        ledger.get_supplier_ledger("supplier-1", _={"id": "admin-1"})
+        ledger.get_supplier_ledger("supplier-1", request=test_request(), _={"id": "admin-1"})
     )
 
     assert result["total_fine_pending"] == -1.0

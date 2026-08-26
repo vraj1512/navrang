@@ -318,6 +318,14 @@ def verify_firm_access(firm_id: str, request: Request) -> str:
         raise HTTPException(status_code=403, detail="IE1 firm access denied")
     return firm_id
 
+
+def firm_scope_filter(firm_id: str) -> dict:
+    """Return the canonical query predicate for firm-scoped collections."""
+    if firm_id == "NJ":
+        return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    return {"firm_id": firm_id}
+
+
 # ============================================================================
 # MODULE ACCESS SYSTEM - Readable Module IDs
 # ============================================================================

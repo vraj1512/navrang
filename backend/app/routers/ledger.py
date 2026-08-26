@@ -13,7 +13,7 @@ import logging
 from app import database
 from app.models.settlement import LedgerSummary
 from app.models.supplier import Supplier
-from app.dependencies import require_ledger_access
+from app.dependencies import require_ledger_access, verify_firm_access, firm_scope_filter
 from app.services.cache_service import get_cached, set_cached
 from app.services.pdf_generator import generate_supplier_statement_pdf
 from app.utils.audit import create_audit_log
@@ -30,13 +30,18 @@ router = APIRouter()
 @limiter.limit("30/minute")
 async def get_ledger(
     request: Request,
-    current_user: dict = Depends(require_ledger_access)
+    current_user: dict = Depends(require_ledger_access),
+    firm_id: str = Query("NJ", description="Verified firm context")
 ):
     """
     OPTIMIZED: Uses MongoDB aggregation pipeline for efficient calculation
     Instead of O(suppliers × entries × items), this runs in O(entries + settlements) time
     CACHED: Results cached for 2 minutes (120s) for faster loading (CRITICAL FIX #34)
     """
+
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    firm_filter = firm_scope_filter(verified_firm_id)
 
     # SECURITY FIX #15: Audit log for sensitive financial data access
     await create_audit_log(
@@ -48,7 +53,7 @@ async def get_ledger(
     )
 
     # CRITICAL FIX #34: Add caching to main ledger endpoint (same as supplier-specific)
-    cache_key = "ledger:all"
+    cache_key = f"ledger:all:{verified_firm_id}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info("✓ Cache hit for ledger:all")
@@ -62,8 +67,7 @@ async def get_ledger(
         entry_aggregation = [
             # Step 1: Match only documents with items (exclude empty entries) and exclude deleted entries
             {"$match": {
-                "items": {"$exists": True, "$ne": []},
-                "status": {"$ne": "deleted"}
+                "$and": [firm_filter, {"items": {"$exists": True, "$ne": []}, "status": {"$ne": "deleted"}}]
             }},
 
             # Step 2: Unwind items array to process each item separately
@@ -108,7 +112,7 @@ async def get_ledger(
 
         # OPTIMIZED: Use aggregation to calculate settlement totals per supplier
         settlement_aggregation = [
-            {"$match": {"deleted_at": None}},
+            {"$match": {"$and": [firm_filter, {"deleted_at": None}]}},
             {"$group": {
                 "_id": "$supplier_id",
                 "settlements": {"$push": "$$ROOT"}
@@ -128,7 +132,7 @@ async def get_ledger(
         # IMPORTANT: Only count non-deleted, non-pending returns
         return_aggregation = [
             {"$match": {
-                "deleted_at": None,  # Exclude soft-deleted returns
+                "$and": [firm_filter, {"deleted_at": None}],  # Exclude soft-deleted returns
             }},
             {"$group": {
                 "_id": "$supplier_id",
@@ -222,6 +226,8 @@ async def get_ledger(
 @router.get("/ledger/supplier/{supplier_id}")
 async def get_supplier_ledger(
     supplier_id: str,
+    request: Request,
+    firm_id: str = Query("NJ", description="Verified firm context"),
     _: dict = Depends(require_ledger_access)
 ):
     """
@@ -229,8 +235,12 @@ async def get_supplier_ledger(
     CACHED: Results cached for 5 minutes (300s) for 50x faster loading
     Removed hardcoded 1000 limit - processes all entries
     """
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    firm_filter = firm_scope_filter(verified_firm_id)
+
     # Check cache first (5 min TTL)
-    cache_key = f"ledger:supplier:{supplier_id}"
+    cache_key = f"ledger:supplier:{supplier_id}:{verified_firm_id}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info(f"✓ Cache hit for ledger:supplier:{supplier_id}")
@@ -246,8 +256,7 @@ async def get_supplier_ledger(
         # 🚀 NEW STRUCTURE: Get full entries grouped with their items
         # Find all entries that have items from this supplier
         all_entries = await database.db.jewellery_entries.find({
-            "items.supplier_id": supplier_id,
-            "status": {"$ne": "deleted"}
+            "$and": [firm_filter, {"items.supplier_id": supplier_id, "status": {"$ne": "deleted"}}]
         }).sort("entry_date", -1).to_list(50000)
 
         # Process entries and calculate totals
@@ -306,8 +315,7 @@ async def get_supplier_ledger(
 
         # Get settlements (removed 1000 limit - fetch all)
         settlements_cursor = database.db.settlements.find({
-            "supplier_id": supplier_id,
-            "deleted_at": None,
+            "$and": [firm_filter, {"supplier_id": supplier_id, "deleted_at": None}]
         }).sort("created_at", -1)
         settlements = await settlements_cursor.to_list(50000)
         settlement_details = []
@@ -389,8 +397,7 @@ async def get_supplier_ledger(
         # 🚨 CRITICAL FIX: Get supplier returns and subtract from fine balance
         # IMPORTANT: Only fetch non-deleted returns
         returns_cursor = database.db.supplier_returns.find({
-            "supplier_id": supplier_id,
-            "deleted_at": None  # Exclude soft-deleted returns
+            "$and": [firm_filter, {"supplier_id": supplier_id, "deleted_at": None}]
         }).sort("return_date", -1)
         returns = await returns_cursor.to_list(50000)
         return_details = []
@@ -491,8 +498,10 @@ async def get_supplier_ledger(
 @router.get("/ledger/supplier/{supplier_id}/statement.pdf")
 async def supplier_statement_pdf(
     supplier_id: str,
+    request: Request,
     from_date: Optional[str] = Query(None, alias="from", description="YYYY-MM-DD inclusive"),
     to_date: Optional[str] = Query(None, alias="to", description="YYYY-MM-DD inclusive"),
+    firm_id: str = Query("NJ", description="Verified firm context"),
     _: dict = Depends(require_ledger_access),
 ):
     """
@@ -505,6 +514,9 @@ async def supplier_statement_pdf(
     so the closing balance matches the dashboard. Optional ?from=&to= (YYYY-MM-DD)
     narrows the period; transactions before `from` roll into the opening balance.
     """
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    firm_filter = firm_scope_filter(verified_firm_id)
     supplier = await database.db.suppliers.find_one({"id": supplier_id})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
@@ -523,7 +535,7 @@ async def supplier_statement_pdf(
 
     # Gold IN — jewellery entries (one row per entry, items aggregated)
     entries = await database.db.jewellery_entries.find({
-        "items.supplier_id": supplier_id, "status": {"$ne": "deleted"}
+        "$and": [firm_filter, {"items.supplier_id": supplier_id, "status": {"$ne": "deleted"}}]
     }).to_list(50000)
     for e in entries:
         items = [it for it in e.get("items", []) if it.get("supplier_id") == supplier_id]
@@ -544,7 +556,7 @@ async def supplier_statement_pdf(
 
     # Gold OUT — settlements
     setts = await database.db.settlements.find({
-        "supplier_id": supplier_id, "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]
+        "$and": [firm_filter, {"supplier_id": supplier_id, "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}]
     }).to_list(50000)
     for s in setts:
         st = s.get("settlement_type")
@@ -569,7 +581,7 @@ async def supplier_statement_pdf(
 
     # Gold OUT — supplier returns (fine returned)
     rets = await database.db.supplier_returns.find({
-        "supplier_id": supplier_id, "deleted_at": None
+        "$and": [firm_filter, {"supplier_id": supplier_id, "deleted_at": None}]
     }).to_list(50000)
     for r in rets:
         fr = _f(r.get("fine_metal_returned"))
