@@ -80,6 +80,7 @@ export const navConfig = [
     label: 'Stock & Inventory',
     icon: Package,
     children: [
+      { label: 'Stock Report', icon: BarChart2, path: '/stock/report', adminOnly: true },
       { label: 'Stock Items', icon: Tag, path: '/stock', module: 'inventory_read' },
       { label: 'Add Stock Item', icon: PlusCircle, path: '/stock/new', module: 'inventory_write', exact: true },
       { label: 'Add Stock Batch', icon: Copy, path: '/stock/new?mode=batch', module: 'inventory_write' },
