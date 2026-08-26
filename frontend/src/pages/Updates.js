@@ -10,6 +10,7 @@ const UPDATES = [
   {
     date: '2026-08-24',
     updates: [
+      { type: 'security', title: 'Owner view now includes the complete business picture', desc: 'When the owner-wide business view is active, invoices, orders, ledgers, reports and related financial screens include both business records. The normal shop view remains limited to its own records.', commit: '323383d3' },
       { type: 'security', title: 'Financial screens now stay inside the active business', desc: 'Staff invoices, ledger pages, dashboards and monthly reports now use the verified business context on the server. Cached results are separated too, so one business cannot appear in another business view.', commit: '6a44ae1c' },
       { type: 'security', title: 'Supplier finance approvals stay with the active business', desc: 'New supplier entries, settlements, returns and approval requests now carry their business context from creation through review, so records cannot silently move between business views.', commit: 'a71a94f4' },
       { type: 'infra', title: 'Background shop checks stay running after restart', desc: 'The background worker now reconnects to the shop cache correctly when the server starts, so reminders, overdue checks and cleanup jobs can run continuously instead of restarting.', commit: 'pending' },
