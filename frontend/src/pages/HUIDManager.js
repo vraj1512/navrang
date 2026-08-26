@@ -109,13 +109,23 @@ export default function HUIDManager() {
   const isAdmin = user?.role === 'admin';
 
   /* ── Load ───────────────────────────────────────────────────────────────── */
-  useEffect(() => { fetchData(); }, []);
+  const searchRefreshRef = useRef(null);
+  useEffect(() => {
+    fetchData();
+    return () => clearTimeout(searchRefreshRef.current);
+  }, []);
+  useEffect(() => {
+    if (!search.trim()) return undefined;
+    clearTimeout(searchRefreshRef.current);
+    searchRefreshRef.current = setTimeout(() => fetchData(search.trim()), 250);
+    return () => clearTimeout(searchRefreshRef.current);
+  }, [search]);
 
-  async function fetchData() {
+  async function fetchData(searchTerm = '') {
     setLoading(true);
     try {
       const [entriesRes, catsRes] = await Promise.all([
-        get('/huid-entries', { params: { page_size: 500 } }),
+        get('/huid-entries', { params: { page_size: 500, ...(searchTerm ? { search: searchTerm } : {}) } }),
         get('/huid-entries/categories'),
       ]);
       const eData = entriesRes.data || entriesRes;
