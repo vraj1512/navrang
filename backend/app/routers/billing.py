@@ -5165,6 +5165,7 @@ async def get_invoice_html(
 
     # ── Items ──
     items_data = []
+    average_rate_items = []
     total_qty = 0
     total_gross = 0.0
     total_net = 0.0
@@ -5199,6 +5200,44 @@ async def get_invoice_html(
                 "addon_type": addon.get("addon_type", ""),
                 "calc_text": calc_text,
                 "amount_formatted": fmt_inr(amt),
+            })
+
+        raw_rate_parts = item.get("rate_splits") or []
+        rate_parts = []
+        rate_parts_valid = isinstance(raw_rate_parts, list) and len(raw_rate_parts) >= 2
+        for part in raw_rate_parts if rate_parts_valid else []:
+            try:
+                part_weight = float(part.get("weight", 0) or 0)
+                part_rate = float(part.get("rate", 0) or 0)
+            except (AttributeError, TypeError, ValueError):
+                rate_parts_valid = False
+                break
+            if not math.isfinite(part_weight) or not math.isfinite(part_rate) or part_weight <= 0 or part_rate <= 0:
+                rate_parts_valid = False
+                break
+            rate_parts.append({
+                "weight": f"{part_weight:.3f}",
+                "rate": fmt_inr(part_rate),
+                "value": fmt_inr(part_weight * part_rate),
+                "raw_weight": part_weight,
+                "raw_value": part_weight * part_rate,
+            })
+        if rate_parts_valid:
+            split_weight = sum(part["raw_weight"] for part in rate_parts)
+            split_value = sum(part["raw_value"] for part in rate_parts)
+            weighted_rate = split_value / split_weight
+            rate_parts_valid = (
+                abs(split_weight - net) <= 0.001
+                and abs(split_value - metal_val) <= 0.01
+                and abs(weighted_rate - rate) <= 0.011
+            )
+        if rate_parts_valid:
+            average_rate_items.append({
+                "description": item.get("description", "Item"),
+                "parts": rate_parts,
+                "total_weight": f"{split_weight:.3f}",
+                "combined_value": fmt_inr(split_value),
+                "average_rate": fmt_inr(weighted_rate),
             })
 
         total_qty += qty
@@ -5349,6 +5388,7 @@ async def get_invoice_html(
             "customer_aadhar": aadhar,
             "customer_pan": pan,
             "line_items": items_data,
+            "average_rate_items": average_rate_items,
             "total_qty": total_qty,
             "total_gross": f"{total_gross:.3f}",
             "total_net": f"{total_net:.3f}",
