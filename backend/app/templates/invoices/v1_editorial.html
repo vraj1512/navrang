@@ -142,6 +142,12 @@
   .note-card .kicker{position:absolute;top:-8px;left:5mm;background:var(--paper);padding:0 6px;font-size:7.2pt;letter-spacing:0.3em;text-transform:uppercase;color:var(--gold);font-weight:600;}
   .words{font-family:'Cormorant Garamond';font-style:italic;font-weight:500;font-size:8.4pt;color:var(--ink);line-height:1.2;}
   .words .amt{color:var(--maroon);font-weight:600;font-style:normal;font-family:'Cormorant Garamond';}
+  .average-rate-card{border:1px solid var(--rule);padding:1.2mm 2mm;background:rgba(255,255,255,0.32);break-inside:avoid;}
+  .average-rate-title{font-family:'Inter Tight';font-size:6.6pt;letter-spacing:0.18em;text-transform:uppercase;color:var(--maroon);font-weight:700;margin-bottom:0.6mm;}
+  .average-rate-item+.average-rate-item{border-top:1px dotted var(--rule);margin-top:0.7mm;padding-top:0.7mm;}
+  .average-rate-name{font-family:'Inter Tight';font-size:7.2pt;font-weight:600;color:var(--ink);margin-bottom:0.3mm;}
+  .average-rate-line,.average-rate-result{display:grid;grid-template-columns:1fr auto;gap:3mm;font-family:'JetBrains Mono';font-size:6.4pt;line-height:1.35;color:var(--ink-soft);}
+  .average-rate-result{border-top:1px solid var(--gold);margin-top:0.4mm;padding-top:0.4mm;color:var(--maroon);font-weight:600;}
   .pay-table{width:100%;border-collapse:collapse;font-size:7.4pt;}
   .pay-table th{text-align:left;font-weight:600;color:var(--maroon);font-size:6.2pt;letter-spacing:0.18em;text-transform:uppercase;padding:1mm 1.6mm;border-bottom:1px solid var(--rule);}
   .pay-table th.num{text-align:right;}
@@ -404,6 +410,21 @@
           <span style="font-style:normal;color:var(--ink-mute);font-family:'Inter Tight';font-size:7.4pt;">inclusive of CGST &amp; SGST at 1.5% each.</span>
         </div>
       </div>
+
+      {% if inv.average_rate_items %}
+      <div class="average-rate-card">
+        <div class="average-rate-title">Average Rate Calculation</div>
+        {% for calc in inv.average_rate_items %}
+        <div class="average-rate-item">
+          <div class="average-rate-name">{% if inv.average_rate_items|length > 1 %}{{ loop.index }}. {% endif %}{{ calc.description|e }} · {{ calc.total_weight }} g</div>
+          {% for part in calc.parts %}
+          <div class="average-rate-line"><span>{{ part.weight }} g × ₹ {{ part.rate }}/g</span><span>₹ {{ part.value }}</span></div>
+          {% endfor %}
+          <div class="average-rate-result"><span>₹ {{ calc.combined_value }} ÷ {{ calc.total_weight }} g</span><span>Avg ₹ {{ calc.average_rate }}/g</span></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
 
       {% if inv.payments %}
       <div>
