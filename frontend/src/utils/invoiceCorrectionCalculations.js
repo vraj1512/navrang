@@ -1,4 +1,5 @@
 import { makingBillableWeight } from './makingWeight';
+import { calculateSplitRate } from './rateSplits';
 
 const num = value => {
   const parsed = Number.parseFloat(value);
@@ -68,7 +69,8 @@ export function calculateCorrectionItem(rawItem = {}, taxMode = 'cgst_sgst') {
   const computedNet = Math.max(0, grossWeight - lessWeight);
   const netWeight = grossWeight > 0 ? computedNet : Math.max(0, num(item.net_weight));
   const rate = Math.max(0, num(item.metal_rate));
-  const metalValue = netWeight * rate;
+  const splitCalculation = calculateSplitRate(item.rate_splits);
+  const metalValue = splitCalculation.validCount >= 2 ? splitCalculation.totalValue : netWeight * rate;
 
   let ghatType = item.ghat_type || null;
   let ghatValue = Math.max(0, num(item.ghat_value));

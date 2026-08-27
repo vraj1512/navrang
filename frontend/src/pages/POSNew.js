@@ -20,6 +20,8 @@ import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionShe
 import { convertToApiUrl } from '../utils/imageUtils';
 import { appendPosItemImage, normalizePosItemImages, removePosItemImage, stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
+import SplitRateEditor, { splitRateError } from '../components/SplitRateEditor';
+import { calculateSplitRate, serializeRateSplits } from '../utils/rateSplits';
 import {
   finalizedInvoiceCorrectionPath,
   inferCorrectionDiscount,
@@ -67,7 +69,7 @@ const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
-  metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
+  metal_rate: '', rate_splits: [], metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: true, item_image: null, item_images: [],
   other_charges: 0,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
@@ -111,7 +113,8 @@ export function normalizeInvoiceItemTracking(item = {}) {
 
 export function calcItem(item, taxMode = 'cgst_sgst') {
   const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
-  const metalValue = nw * rate;
+  const splitCalculation = calculateSplitRate(item.rate_splits);
+  const metalValue = splitCalculation.validCount >= 2 ? splitCalculation.totalValue : nw * rate;
   let ghatAmt = 0;
   if (item.ghat_type === 'weight') ghatAmt = (parseFloat(item.ghat_value) || 0) * rate;
   else if (item.ghat_type === 'amount') ghatAmt = parseFloat(item.ghat_value) || 0;
@@ -736,7 +739,7 @@ export default function POSNew() {
     if (!goldRates || !editing.purity) return;
     const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
-    if (rate) setEditing(p => ({ ...p, metal_rate: String(rate) }));
+    if (rate) setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
   }, [editing.purity, goldRates]); // eslint-disable-line
 
   // Auto-apply customer default ghat when purity changes on new items (verbatim)
@@ -1064,6 +1067,8 @@ export default function POSNew() {
     if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) ie.gross_weight = 'Gross weight required';
     if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) ie.metal_rate = 'Rate required';
     if (parseFloat(c.net_weight) <= 0) ie.net_weight = 'Net must be > 0';
+    const rateError = splitRateError(c);
+    if (rateError) ie.metal_rate = rateError;
     setItemErrors(ie);
     if (Object.keys(ie).length) { toast.error('Fix the highlighted item fields'); return; }
     if (editIdx !== null) {
@@ -1099,7 +1104,7 @@ export default function POSNew() {
       huid: isSecondFirmMode ? null : i.huid, huid_exempt: !!i.huid_exempt,
       qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
       gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
-      metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
+      metal_rate: nn(i.metal_rate), rate_splits: serializeRateSplits(i.rate_splits), metal_value: nn(i.metal_value),
       making_charge_code: i.making_charge_code || null,
       making_charge_type: i.making_charge_type, making_charge_rate: nn(i.making_charge_rate),
       making_charge_amount: nn(i.making_charge_amount),
@@ -1875,11 +1880,12 @@ export default function POSNew() {
                   <div className="field"><label>HSN</label><input className="mono" value={editing.hsn} disabled={isSecondFirmMode} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} /></div>
                 </div>
                 <div className="grid3">
-                  <div className={`field${itemErrors.metal_rate ? ' err' : ''}`}><label>Rate/g <span className="req">*</span></label><input className="mono" type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} /></div>
+                  <div className={`field${itemErrors.metal_rate ? ' err' : ''}`}><label>Rate/g <span className="req">*</span></label><input className="mono" type="number" value={editing.metal_rate} disabled={(editing.rate_splits || []).length > 0} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />{itemErrors.metal_rate && <div className="ferr"><AlertTriangle />{itemErrors.metal_rate}</div>}</div>
                   <div className={`field${itemErrors.gross_weight ? ' err' : ''}`}><label>Gross wt (g) <span className="req">*</span></label><input className="mono" type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} placeholder="0.000" /></div>
                   <div className="field"><label>Less wt (g)</label><input className="mono" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} placeholder="0.000" /></div>
                 </div>
                 <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g) · auto</label><input className="mono" value={editing.net_weight} readOnly />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
+                <div style={{ marginTop: 12 }}><SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} /></div>
 
                 <div className="sec-h" style={{ marginTop: 14 }}>
                   <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>Ghat / wastage</h4>

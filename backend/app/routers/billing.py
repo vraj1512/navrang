@@ -310,6 +310,44 @@ def _making_billable_weight(weight: float) -> float:
     return float(calculate_making_weight(str(weight)))
 
 
+def _split_rate_metal_value(item: dict, index: int, net_weight: float, metal_rate: float) -> Optional[float]:
+    splits = item.get("rate_splits") or []
+    if not splits:
+        return None
+    if not isinstance(splits, list) or len(splits) < 2:
+        raise HTTPException(status_code=422, detail=f"Invoice item {index} split rate requires at least two portions")
+    normalized = []
+    for part_index, part in enumerate(splits, start=1):
+        if not isinstance(part, dict):
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} rate portion {part_index} must be an object")
+        weight = _money(part.get("weight"), f"Item {index} rate portion {part_index} weight")
+        rate = _money(part.get("rate"), f"Item {index} rate portion {part_index} rate")
+        if weight <= 0 or rate <= 0:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} rate portions need positive weight and rate")
+        normalized.append({"weight": weight, "rate": rate})
+    total_weight = sum(part["weight"] for part in normalized)
+    if abs(total_weight - net_weight) > 0.001:
+        raise HTTPException(status_code=422, detail=f"Invoice item {index} split weights must equal net weight")
+    metal_value = sum(part["weight"] * part["rate"] for part in normalized)
+    weighted_rate = metal_value / total_weight
+    if abs(weighted_rate - metal_rate) > 0.011:
+        raise HTTPException(status_code=422, detail=f"Invoice item {index} metal rate must equal its weighted split rate")
+    item["rate_splits"] = normalized
+    return metal_value
+
+
+def _validate_invoice_rate_splits(items: list[dict]) -> None:
+    for index, raw in enumerate(items, start=1):
+        if not isinstance(raw, dict) or not raw.get("rate_splits"):
+            continue
+        net_weight = _money(raw.get("net_weight"), f"Item {index} net weight")
+        metal_rate = _money(raw.get("metal_rate"), f"Item {index} metal rate")
+        exact_value = _split_rate_metal_value(raw, index, net_weight, metal_rate)
+        stored_value = _money(raw.get("metal_value"), f"Item {index} metal value")
+        if exact_value is not None and abs(stored_value - exact_value) > 0.01:
+            raise HTTPException(status_code=422, detail=f"Invoice item {index} metal value must equal its split portions")
+
+
 def _recalculate_invoice_money(
     items: list[dict],
     *,
@@ -357,7 +395,8 @@ def _recalculate_invoice_money(
         rate = _money(item.get("metal_rate"), f"Item {index} metal rate")
         if rate <= 0:
             raise HTTPException(status_code=422, detail=f"Invoice item {index} must have a positive metal rate")
-        metal_value = net_weight * rate
+        split_metal_value = _split_rate_metal_value(item, index, net_weight, rate)
+        metal_value = split_metal_value if split_metal_value is not None else net_weight * rate
 
         ghat_type = item.get("ghat_type") or None
         ghat_value = _money(item.get("ghat_value"), f"Item {index} ghat")
@@ -2133,6 +2172,7 @@ async def update_draft_invoice(
     # Exception: new invoices and draft→finalized transitions must validate
     if "items" in clean and existing_status != InvoiceStatus.FINALIZED.value:
         _validate_invoice_stock_lines(clean.get("items") or [])
+        _validate_invoice_rate_splits(clean.get("items") or [])
 
     if existing_status == InvoiceStatus.FINALIZED.value:
         direct_financial_fields = {
@@ -3866,6 +3906,7 @@ def _validate_invoice_for_finalization(
         raise HTTPException(status_code=400, detail="Cannot finalize an invoice with no items")
 
     _validate_invoice_stock_lines(invoice.get("items", []))
+    _validate_invoice_rate_splits(invoice.get("items", []))
     try:
         grand_total = float(invoice.get("grand_total", 0) or 0)
         advance_amount = float(invoice.get("advance_amount", 0) or 0)

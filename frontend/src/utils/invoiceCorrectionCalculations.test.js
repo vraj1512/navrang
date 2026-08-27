@@ -48,6 +48,25 @@ describe('invoice correction calculations', () => {
     expect(item.total_value).toBe(2163);
   });
 
+  test('uses exact split portions instead of rounded average rate', () => {
+    const item = calculateCorrectionItem({
+      description: 'Split-rate bangles',
+      gross_weight: 10000,
+      less_weight: 0,
+      net_weight: 10000,
+      metal_rate: 14497,
+      rate_splits: [
+        { weight: 9951, rate: 14497 },
+        { weight: 49, rate: 14498 },
+      ],
+      making_charge_type: 'Fixed',
+      making_charge_rate: 0,
+    }, 'none');
+
+    expect(item.metal_value).toBe(9951 * 14497 + 49 * 14498);
+    expect(item.metal_value).toBe(10000 * 14497 + 49);
+  });
+
   test('invoice total includes discounts, old-gold exchange, payments, and advance', () => {
     const result = calculateCorrectionInvoice({
       firmId: 'NJ',

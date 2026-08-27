@@ -3,7 +3,7 @@ Billing & POS Models
 Uses UUID string IDs consistent with the rest of the codebase.
 """
 import uuid
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional
 from enum import Enum
 from app.utils.datetime_utils import get_ist_now_isoformat
@@ -37,6 +37,11 @@ class ItemAddon(BaseModel):
     amount: float = Field(default=0.0, ge=0)
 
 
+class RateSplit(BaseModel):
+    weight: float = Field(..., gt=0)
+    rate: float = Field(..., gt=0)
+
+
 class InvoiceLineItem(BaseModel):
     item_id: Optional[str] = None
     barcode: Optional[str] = None
@@ -56,6 +61,7 @@ class InvoiceLineItem(BaseModel):
     less_weight: float = Field(default=0.0, ge=0)
     net_weight: float = Field(default=0.0, ge=0)
     metal_rate: float = Field(default=0.0, ge=0)
+    rate_splits: List[RateSplit] = Field(default_factory=list)
     metal_value: float = Field(default=0.0, ge=0)
     making_charge_code: Optional[str] = None
     making_charge_amount: float = Field(default=0.0, ge=0)
@@ -77,6 +83,21 @@ class InvoiceLineItem(BaseModel):
     is_unstock: bool = False  # off-book item, don't track in inventory
     item_image: Optional[str] = None  # URL to item image in R2
     item_images: List[str] = Field(default_factory=list, max_length=5)  # Primary stock photo + optional POS photos
+
+    @model_validator(mode="after")
+    def validate_rate_splits(self):
+        if not self.rate_splits:
+            return self
+        if len(self.rate_splits) < 2:
+            raise ValueError("Split rate requires at least two portions")
+        split_weight = sum(part.weight for part in self.rate_splits)
+        if abs(split_weight - self.net_weight) > 0.001:
+            raise ValueError("Split weights must equal net weight")
+        weighted_rate = sum(part.weight * part.rate for part in self.rate_splits) / split_weight
+        if abs(weighted_rate - self.metal_rate) > 0.011:
+            raise ValueError("Metal rate must equal the weighted split rate")
+        self.metal_value = sum(part.weight * part.rate for part in self.rate_splits)
+        return self
 
 
 class TaxDetails(BaseModel):
