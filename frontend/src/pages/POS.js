@@ -19,6 +19,8 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
 import { stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
+import SplitRateEditor, { splitRateError } from '../components/SplitRateEditor';
+import { calculateSplitRate, serializeRateSplits } from '../utils/rateSplits';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '21K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
@@ -70,7 +72,7 @@ const PURITY_COLORS = {
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
   gross_weight: '', less_weight: '', net_weight: '',
-  metal_rate: '', metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
+  metal_rate: '', rate_splits: [], metal_value: 0, making_charge_type: 'Fixed', making_charge_rate: '',
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: true, item_image: null,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
   ghat_type: null, ghat_value: '', ghat_amount: 0,
@@ -103,7 +105,8 @@ const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisga
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function calcItem(item, taxMode = 'cgst_sgst') {
   const nw = parseFloat(item.net_weight) || 0, rate = parseFloat(item.metal_rate) || 0;
-  const metalValue = nw * rate;
+  const splitCalculation = calculateSplitRate(item.rate_splits);
+  const metalValue = splitCalculation.validCount >= 2 ? splitCalculation.totalValue : nw * rate;
   // Ghat — added to taxable subtotal (GST applies on ghat too)
   // "weight": ghat_value grams × metal_rate  |  "amount": ghat_value rupees directly
   let ghatAmt = 0;
@@ -313,7 +316,7 @@ export default function POS() {
     const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) {
-      setEditing(p => ({ ...p, metal_rate: String(rate) }));
+      setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
     }
   }, [editing.purity, goldRates]); // eslint-disable-line
 
@@ -546,6 +549,8 @@ export default function POS() {
     if (!c.gross_weight || parseFloat(c.gross_weight) <= 0) { toast.error('Enter gross weight'); return; }
     if (!c.metal_rate || parseFloat(c.metal_rate) <= 0) { toast.error('Enter metal rate per gram'); return; }
     if (parseFloat(c.net_weight) <= 0) { toast.error('Net weight must be > 0'); return; }
+    const rateError = splitRateError(c);
+    if (rateError) { toast.error(rateError); return; }
     if (editIdx !== null) { setItems(p => p.map((x, i) => i === editIdx ? c : x)); toast.success('Updated'); }
     else { setItems(p => [...p, c]); toast.success('Added'); }
     setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false);
@@ -564,7 +569,7 @@ export default function POS() {
     description: i.description, sub_description: i.sub_description, huid: isSecondFirmMode ? null : i.huid,
     qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
     gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
-    metal_rate: nn(i.metal_rate), metal_value: nn(i.metal_value),
+    metal_rate: nn(i.metal_rate), rate_splits: serializeRateSplits(i.rate_splits), metal_value: nn(i.metal_value),
     making_charge_type: i.making_charge_type, making_charge_rate: nn(i.making_charge_rate),
     making_charge_amount: nn(i.making_charge_amount),
     addons: (i.addons || []).map(a => ({
@@ -1094,11 +1099,12 @@ export default function POS() {
                     <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity / Type</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) })); }} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
                     <Input label="Qty" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} />
                     <Input label="HSN" value={editing.hsn} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} />
-                    <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />
+                    <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} disabled={(editing.rate_splits || []).length > 0} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />
                     <Input label="Gross Wt (g)" required type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} />
                     <Input label="Less Wt (g)" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} />
                     <div><label className="block text-xs font-medium text-slate-500 mb-1">Net Wt <span className="text-emerald-500 text-[10px]">auto</span></label><div className="border-2 border-emerald-200 bg-emerald-50 rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-800">{editing.net_weight || '0.000'}</div></div>
                   </div>
+                  <SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} />
                   {/* Ghat */}
                   <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                     <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider whitespace-nowrap">Ghat</span>
