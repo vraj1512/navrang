@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'feat', title: 'Invoices explain how an average gold rate was calculated', desc: 'When a POS item uses split rates, its invoice now shows each weight and rate, the combined gold value, and the final weighted average for the customer.', commit: 'e21646eb' },
   { type: 'feat', title: 'POS can combine multiple gold rates on one item', desc: 'For the occasional order priced in portions, turn on Split rate, enter each weight and rate, and POS calculates the exact combined value and average rate automatically.', commit: '60d6406d' },
   { type: 'fix', title: 'Sold tags and hallmark source notes follow the active workspace', desc: 'Stock history now keeps sold tags separated by their sale workspace, while hallmark source notes appear only where they belong. Shared HUIDs remain searchable for reuse.', commit: '7edc84fa' },
   { type: 'feat', title: 'Gold rates keep a two-year history and POS rate choice', desc: 'Admins can review saved rates for two years, see the 22K GST rate, and choose whether new POS items use the 22K Cash or 22K GST rate.', commit: '88a4bebc' },
