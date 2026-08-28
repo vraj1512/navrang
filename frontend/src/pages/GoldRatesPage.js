@@ -11,7 +11,7 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 export const money = (value) => Number(value).toLocaleString('en-IN', {
   minimumFractionDigits: 2,
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 export const RATE_CARDS = [

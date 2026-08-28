@@ -814,10 +814,29 @@ function explainUpdate(update) {
   };
 }
 
-const EXPLAINED_UPDATES = UPDATES.map(day => ({
-  ...day,
-  updates: day.updates.map(explainUpdate),
-}));
+export function normalizeUpdates(entries, latestDate = new Date().toISOString().slice(0, 10)) {
+  const groups = [];
+  let flatEntries = [];
+
+  const flushFlatEntries = () => {
+    if (!flatEntries.length) return;
+    groups.push({ date: latestDate, updates: flatEntries.map(explainUpdate) });
+    flatEntries = [];
+  };
+
+  entries.forEach((entry) => {
+    if (Array.isArray(entry.updates)) {
+      flushFlatEntries();
+      groups.push({ ...entry, updates: entry.updates.map(explainUpdate) });
+    } else {
+      flatEntries.push(entry);
+    }
+  });
+  flushFlatEntries();
+  return groups;
+}
+
+const EXPLAINED_UPDATES = normalizeUpdates(UPDATES);
 
 function formatDate(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
