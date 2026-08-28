@@ -60,6 +60,7 @@ docker exec "${CONTAINER}" mongodump \
     --authenticationDatabase admin \
     --db "${DB_NAME}" \
     --archive="/backup/${ARCHIVE_NAME}" \
+    --oplog \
     --gzip
 
 # Copy archive out to host

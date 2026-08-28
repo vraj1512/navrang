@@ -444,6 +444,11 @@ async def delete_period(period_id: str, current_user: dict = Depends(require_rol
 
 
 # ─── Cash Deposits ────────────────────────────────────────────────────────────
+async def _insert_deposit_and_cash_flow(session, cash_flow_doc: dict, deposit_doc: dict):
+    await database.db.cash_flow_entries.insert_one(cash_flow_doc, session=session)
+    await database.db.cash_deposits.insert_one(deposit_doc, session=session)
+
+
 @router.post("/periods/{period_id}/deposits")
 async def add_deposit(
     period_id: str,
@@ -464,38 +469,49 @@ async def add_deposit(
         created_by=str(current_user.get("id", current_user.get("_id", ""))),
     )
 
-    # Auto-create matching Cash Flow OUT entry so accountant view stays consistent
-    cash_flow_id = None
-    try:
-        from app.utils.datetime_utils import get_ist_now_isoformat
-        cf_doc = {
-            "id": str(__import__("uuid").uuid4()),
-            "type": "OUT",
-            "amount": payload.amount,
-            "payment_method": "Cash",
-            "category": "Bank Deposit",
-            "description": f"Bank deposit · {period.get('name', period_id)}"
-                          + (f" · {payload.bank_account}" if payload.bank_account else "")
-                          + (f" · {payload.reference}" if payload.reference else ""),
-            "transaction_date": payload.deposit_date,
-            "user_id": current_user.get("id"),
-            "user_name": current_user.get("username") or current_user.get("name"),
-            "approved": True,
-            "approval_status": "approved",
-            "approved_by": current_user.get("id"),
-            "approved_at": get_ist_now_isoformat(),
-            "created_at": get_ist_now_isoformat(),
-            "source": "gold_purchase_module",
-            "source_period_id": period_id,
-        }
-        await database.db.cash_flow_entries.insert_one(cf_doc)
-        cash_flow_id = cf_doc["id"]
-    except Exception as e:
-        logger.warning(f"Failed to auto-create cash flow entry for deposit: {e}")
+    # The deposit and its ledger entry are one financial operation. If either
+    # insert fails, MongoDB aborts both so reconciliation cannot drift.
+    from app.utils.datetime_utils import get_ist_now_isoformat
+    import uuid
 
+    cash_flow_id = str(uuid.uuid4())
+    cf_doc = {
+        "id": cash_flow_id,
+        "type": "OUT",
+        "amount": payload.amount,
+        "payment_method": "Cash",
+        "category": "Bank Deposit",
+        "description": f"Bank deposit · {period.get('name', period_id)}"
+                      + (f" · {payload.bank_account}" if payload.bank_account else "")
+                      + (f" · {payload.reference}" if payload.reference else ""),
+        "transaction_date": payload.deposit_date,
+        "user_id": current_user.get("id"),
+        "user_name": current_user.get("username") or current_user.get("name"),
+        "approved": True,
+        "approval_status": "approved",
+        "approved_by": current_user.get("id"),
+        "approved_at": get_ist_now_isoformat(),
+        "created_at": get_ist_now_isoformat(),
+        "source": "gold_purchase_module",
+        "source_period_id": period_id,
+    }
     deposit.cash_flow_entry_id = cash_flow_id
-    await database.db.cash_deposits.insert_one(deposit.model_dump())
-    return deposit.model_dump()
+    deposit_doc = deposit.model_dump()
+
+    try:
+        async with await database.client.start_session() as session:
+            await session.with_transaction(
+                lambda active: _insert_deposit_and_cash_flow(
+                    active, cf_doc, deposit_doc
+                )
+            )
+    except Exception:
+        logger.exception("Cash deposit transaction failed; no deposit was recorded")
+        raise HTTPException(
+            status_code=503,
+            detail="Deposit could not be recorded safely. No deposit or ledger entry was saved.",
+        )
+    return deposit_doc
 
 
 @router.delete("/periods/{period_id}/deposits/{deposit_id}")

@@ -316,14 +316,21 @@ async def invalidate_cache(pattern: str, validate: bool = True) -> int:
             return 0
 
     try:
-        # Get all keys matching pattern
-        keys = []
-        async for key in redis_client.scan_iter(match=pattern):
-            keys.append(key)
+        # Older writers use logical patterns while newer keys are namespaced.
+        # Scan both forms so mutations cannot leave stale financial reads.
+        patterns = [pattern]
+        for logical, namespaced in CACHE_PREFIXES.items():
+            if pattern.startswith(f"{logical}:"):
+                patterns.append(f"{namespaced}{pattern[len(logical) + 1:]}")
+                break
+        keys = set()
+        for candidate in patterns:
+            async for key in redis_client.scan_iter(match=candidate):
+                keys.add(key)
 
         if keys:
             await redis_client.delete(*keys)
-            logging.info(f"Invalidated {len(keys)} cache keys matching: {pattern}")
+            logging.info(f"Invalidated {len(keys)} cache keys matching: {patterns}")
             return len(keys)
 
         return 0
