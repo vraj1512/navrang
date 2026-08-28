@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Disconnected browsers no longer look like server failures', desc: 'When a phone loses connection while loading a screen, the server now records it quietly so real application errors are easier to find.', commit: '66b09446' },
   { type: 'fix', title: 'Gold Rates and What’s New open normally again', desc: 'Fixed two pages that could show the error screen when opened, and made the dashboard recovery button leave the broken page properly.', commit: 'f217addd' },
   { type: 'feat', title: 'Invoices explain how an average gold rate was calculated', desc: 'When a POS item uses split rates, its invoice now shows each weight and rate, the combined gold value, and the final weighted average for the customer.', commit: 'e21646eb' },
   { type: 'feat', title: 'POS can combine multiple gold rates on one item', desc: 'For the occasional order priced in portions, turn on Split rate, enter each weight and rate, and POS calculates the exact combined value and average rate automatically.', commit: '60d6406d' },
