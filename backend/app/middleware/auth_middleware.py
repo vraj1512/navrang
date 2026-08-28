@@ -1,6 +1,7 @@
 """Global authentication middleware enforcing cookie-based auth."""
 
 from typing import Iterable
+import logging
 
 from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -73,6 +74,13 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 return JSONResponse(
                     status_code=401,
                     content={"detail": exc.detail}
+                )
+            except Exception:
+                # Auth storage outages are retryable service failures, not invalid credentials.
+                logging.exception("Authentication dependency failed")
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "Authentication service temporarily unavailable. Please retry."}
                 )
 
         response = await call_next(request)

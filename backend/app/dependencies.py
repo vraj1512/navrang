@@ -146,7 +146,11 @@ async def validate_authenticated_token(access_token: str) -> dict:
 
         invalidated_at = user["credentials_invalidated_at"]
         if isinstance(invalidated_at, str):
-            invalidated_at = datetime.fromisoformat(invalidated_at.replace("Z", "+00:00"))
+            try:
+                invalidated_at = datetime.fromisoformat(invalidated_at.replace("Z", "+00:00"))
+            except ValueError:
+                # Corrupt security metadata must fail closed, not become a 500.
+                raise HTTPException(status_code=401, detail="Session metadata is invalid. Please log in again.")
         if isinstance(invalidated_at, datetime) and token_iat < invalidated_at.timestamp():
             raise HTTPException(
                 status_code=401,
