@@ -34,6 +34,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      # WiredTiger journal recovery after an unclean shutdown can take several
+      # minutes on a large data set, and mongod refuses connections until it
+      # finishes. Without start_period the probe fails 5x in ~55s, the container
+      # is marked unhealthy, and depends_on aborts the whole stack — making a
+      # database that is merely recovering look permanently dead.
+      start_period: 300s
 
   redis:
     image: redis:7-alpine
