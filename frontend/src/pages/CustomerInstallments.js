@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import {
-  get, post, put, del,
+  get, getApiErrorMessage, post, put, del,
   createCustomerDebit, getCustomerDebits, updateCustomerDebit, deleteCustomerDebit,
   recordDebitPayment, updateInstallmentPayment, deleteInstallmentPayment
 } from '../utils/api';
@@ -298,7 +298,7 @@ const CustomerInstallments = () => {
         await handleCustomerSelect(response.data);
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to add customer');
+      toast.error(getApiErrorMessage(error, 'Failed to add customer'));
     }
   };
 
@@ -331,7 +331,7 @@ const CustomerInstallments = () => {
         setSelectedCustomer({ ...editingCustomer, ...customerForm });
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to update customer');
+      toast.error(getApiErrorMessage(error, 'Failed to update customer'));
     }
   };
 
@@ -358,7 +358,7 @@ const CustomerInstallments = () => {
 
           await fetchCustomers();
         } catch (error) {
-          toast.error(error.response?.data?.detail || 'Failed to delete customer');
+          toast.error(getApiErrorMessage(error, 'Failed to delete customer'));
         }
       },
     });
@@ -403,7 +403,7 @@ const CustomerInstallments = () => {
         await fetchCustomerData(selectedCustomer.id);
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to create installment plan');
+      toast.error(getApiErrorMessage(error, 'Failed to create installment plan'));
     }
   };
 
@@ -427,7 +427,7 @@ const CustomerInstallments = () => {
           setSelectedPlan(null);
           if (selectedCustomer) await fetchCustomerData(selectedCustomer.id);
         } catch (error) {
-          toast.error(error.response?.data?.detail || 'Failed to delete plan');
+          toast.error(getApiErrorMessage(error, 'Failed to delete plan'));
         }
       }
     });
@@ -448,7 +448,7 @@ const CustomerInstallments = () => {
           if (selectedPlan) await fetchPlanDetails(selectedPlan.id);
           if (selectedCustomer) await fetchCustomerData(selectedCustomer.id);
         } catch (error) {
-          toast.error(error.response?.data?.detail || 'Failed to delete payment');
+          toast.error(getApiErrorMessage(error, 'Failed to delete payment'));
         }
       }
     });
@@ -523,7 +523,7 @@ const CustomerInstallments = () => {
         console.error('Voucher generation error:', voucherError);
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to record payment');
+      toast.error(getApiErrorMessage(error, 'Failed to record payment'));
     }
   };
 
@@ -576,7 +576,7 @@ const CustomerInstallments = () => {
       setShowDebitModal(false);
       toast.success('Pending bill added successfully');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to add pending bill');
+      toast.error(getApiErrorMessage(error, 'Failed to add pending bill'));
     }
   };
 
@@ -613,7 +613,7 @@ const CustomerInstallments = () => {
       await fetchCustomerDebits(selectedCustomer.id);
       await fetchCustomerData(selectedCustomer.id);
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to record payment');
+      toast.error(getApiErrorMessage(error, 'Failed to record payment'));
     }
   };
 
@@ -633,7 +633,7 @@ const CustomerInstallments = () => {
           setCustomerDebits(prev => prev.filter(d => d.id !== debitId));
           toast.success('Pending bill deleted successfully');
         } catch (error) {
-          toast.error(error.response?.data?.detail || 'Failed to delete pending bill');
+          toast.error(getApiErrorMessage(error, 'Failed to delete pending bill'));
         }
       },
     });

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, Pencil, Trash2, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { get, post, put, del } from '../utils/api';
+import { get, getApiErrorMessage, post, put, del } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
@@ -179,7 +179,7 @@ export default function HUIDManager() {
       setFormErrors({});
       toast.success(`HUID ${payload.huid} added`);
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Failed to add HUID entry');
+      toast.error(getApiErrorMessage(err, 'Failed to add HUID entry'));
     } finally {
       setSaving(false);
     }
@@ -214,7 +214,7 @@ export default function HUIDManager() {
       setEditingId(null);
       toast.success('Entry updated');
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Failed to update');
+      toast.error(getApiErrorMessage(err, 'Failed to update'));
     }
   }
 
@@ -228,7 +228,7 @@ export default function HUIDManager() {
       setDeleteConfirm(null);
       toast.success('Entry deleted');
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Failed to delete');
+      toast.error(getApiErrorMessage(err, 'Failed to delete'));
     }
   }
 

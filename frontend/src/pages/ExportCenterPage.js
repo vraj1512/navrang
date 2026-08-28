@@ -9,7 +9,7 @@ import {
   Users, HandCoins, BarChart3, Calendar
 } from 'lucide-react';
 
-import { getApiBase } from '../utils/api';
+import { get, getApiErrorMessage } from '../utils/api';
 
 const ExportCenterPage = () => {
   const navigate = useNavigate();
@@ -20,19 +20,10 @@ const ExportCenterPage = () => {
   });
 
   const downloadFile = async (endpoint, filename, type) => {
-    setLoading({ ...loading, [type]: true });
+    setLoading((previous) => ({ ...previous, [type]: true }));
     try {
-      // File downloads need raw fetch for blob response (api.js returns JSON)
-      const response = await fetch(`${getApiBase()}${endpoint}`, {
-        method: 'GET',
-        credentials: 'include'
-      });
-
-      if (!response.ok) {
-        throw new Error('Download failed');
-      }
-
-      const blob = await response.blob();
+      const response = await get(endpoint, { responseType: 'blob' });
+      const blob = response.data;
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -43,9 +34,9 @@ const ExportCenterPage = () => {
       a.remove();
       toast.success(`${filename} downloaded`);
     } catch (error) {
-      toast.error('Download failed');
+      toast.error(getApiErrorMessage(error, 'Download failed'));
     } finally {
-      setLoading({ ...loading, [type]: false });
+      setLoading((previous) => ({ ...previous, [type]: false }));
     }
   };
 

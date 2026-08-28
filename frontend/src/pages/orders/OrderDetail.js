@@ -7,7 +7,7 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
-import { get, post, put } from '../../utils/api';
+import { get, getApiErrorMessage, post, put } from '../../utils/api';
 import apiClient from '../../utils/api';
 import OrderPipeline from '../../components/OrderPipeline';
 import {
@@ -187,7 +187,7 @@ const OrderDetail = () => {
       fetchPayments();
     } catch (error) {
       console.error('Error adding payment:', error);
-      toast.error(error.response?.data?.detail || 'Failed to add payment');
+      toast.error(getApiErrorMessage(error, 'Failed to add payment'));
     } finally {
       setSubmittingPayment(false);
     }
@@ -232,7 +232,7 @@ const OrderDetail = () => {
       fetchOrderDetail();
     } catch (error) {
       console.error('Error updating status:', error);
-      toast.error(error.response?.data?.detail || 'Failed to update status');
+      toast.error(getApiErrorMessage(error, 'Failed to update status'));
     } finally {
       setUpdatingStatus(false);
     }
@@ -270,7 +270,7 @@ const OrderDetail = () => {
       fetchOrderDetail();
     } catch (error) {
       console.error('Error confirming delivery:', error);
-      toast.error(error.response?.data?.detail || 'Failed to confirm delivery');
+      toast.error(getApiErrorMessage(error, 'Failed to confirm delivery'));
     } finally {
       setConfirmingDelivery(false);
     }
@@ -339,7 +339,7 @@ const OrderDetail = () => {
       navigate('/orders');
     } catch (error) {
       console.error('Error deleting order:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete order');
+      toast.error(getApiErrorMessage(error, 'Failed to delete order'));
     } finally {
       setDeletingOrder(false);
     }
@@ -360,7 +360,7 @@ const OrderDetail = () => {
       if (error.response?.status === 404) {
         toast.info('Order cloning coming soon');
       } else {
-        toast.error(error.response?.data?.detail || 'Failed to clone order');
+        toast.error(getApiErrorMessage(error, 'Failed to clone order'));
       }
     } finally {
       setCloning(false);
@@ -386,7 +386,7 @@ const OrderDetail = () => {
       toast.success('Item marked as complete');
       fetchOrderDetail();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to update item status');
+      toast.error(getApiErrorMessage(error, 'Failed to update item status'));
     }
   };
 

@@ -59,8 +59,7 @@ self.addEventListener('fetch', (event) => {
 
   // Cache-first ONLY for immutable, content-hashed build assets.
   const isImmutableAsset =
-    url.pathname.startsWith('/static/') ||
-    /\.(?:js|css|woff2?|ttf|eot|png|jpg|jpeg|svg|gif|webp|ico)$/i.test(url.pathname);
+    /^\/static\/(?:js|css|media)\/[^/]+\.[a-f0-9]{8,}\.[^/]+$/i.test(url.pathname);
 
   if (!isImmutableAsset) return; // HTML/navigations + everything else → network
 

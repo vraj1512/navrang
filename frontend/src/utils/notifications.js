@@ -130,7 +130,8 @@ class NotificationManager {
   // Check for new approvals
   async checkApprovals() {
     try {
-      const data = await get('/approvals/count');
+      const response = await get('/approvals/count');
+      const data = response.data || response;
       const currentCount = localStorage.getItem('lastApprovalCount') || '0';
 
       if (data.count > parseInt(currentCount)) {
