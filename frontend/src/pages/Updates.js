@@ -6,6 +6,8 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'App loads again after a deployment problem', desc: 'A caching rule added in the last update used a pattern the web server could not read, which stopped the app from opening. The rule is corrected and the app loads normally.', commit: 'pending' },
+  { type: 'infra', title: 'Database is given time to finish starting up', desc: 'After an unexpected shutdown, the database needs a few minutes to check its files before it can accept work. The system now waits for that instead of treating a recovering database as a failed one.', commit: 'pending' },
   { type: 'fix', title: 'Shop workflows keep the right records and messages', desc: 'Exports follow the active business, order tracking shows valid orders, approval alerts update correctly, and validation errors display cleanly.', commit: '4593a6be' },
   { type: 'fix', title: 'Exports, tracking, and ledger numbers stay accurate', desc: 'Fixed active-business exports, public order tracking, approval alerts, stale ledger refreshes, and unsafe error messages without changing stored business records.', commit: 'bda4d501' },
   { type: 'fix', title: 'Disconnected browsers no longer look like server failures', desc: 'When a phone loses connection while loading a screen, the server now records it quietly so real application errors are easier to find.', commit: '66b09446' },
