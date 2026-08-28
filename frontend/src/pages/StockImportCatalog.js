@@ -3,7 +3,7 @@ import { Check, ChevronLeft, FolderTree, RefreshCw, Save, Tags } from 'lucide-re
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import { get, post } from '../utils/api';
+import { get, getApiErrorMessage, post } from '../utils/api';
 
 const inputCls = 'h-10 w-full rounded-lg border border-[#E7D9BE] bg-white px-2.5 text-sm text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15';
 
@@ -54,7 +54,7 @@ export default function StockImportCatalog() {
     setLoading(true);
     get('/stock-import/catalog')
       .then((response) => setCatalog(response.data || response))
-      .catch((error) => toast.error(error?.response?.data?.detail || 'Could not load imported names and categories'))
+      .catch((error) => toast.error(getApiErrorMessage(error, 'Could not load imported names and categories')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -83,7 +83,7 @@ export default function StockImportCatalog() {
       setCategoryValues({});
       loadCatalog();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Could not apply catalog changes');
+      toast.error(getApiErrorMessage(error, 'Could not apply catalog changes'));
     } finally {
       setSaving(false);
     }

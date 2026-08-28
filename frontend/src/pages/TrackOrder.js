@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { post } from '../utils/api';
+import { getApiErrorMessage, post } from '../utils/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -43,20 +43,21 @@ const TrackOrder = () => {
     setSearching(true);
 
     try {
-      const data = await post('/customer-portal/track', {
+      const response = await post('/customer-portal/track', {
         order_number: orderNumber,
         customer_phone: customerPhone
       });
 
+      const data = response.data || response;
       if (data.success) {
         setAccessToken(data.access_token);
         await fetchOrderDetails(data.access_token);
       } else {
-        toast.error(data.detail || 'Order not found');
+        toast.error(getApiErrorMessage({ detail: data.detail }, 'Order not found'));
         setOrder(null);
       }
     } catch (error) {
-      toast.error('Failed to track order');
+      toast.error(getApiErrorMessage(error, 'Failed to track order'));
     } finally {
       setSearching(false);
     }
@@ -64,20 +65,21 @@ const TrackOrder = () => {
 
   const fetchOrderDetails = async (token) => {
     try {
-      const data = await post('/customer-portal/order', {
+      const response = await post('/customer-portal/order', {
         order_number: orderNumber,
         token: token,
         customer_phone: customerPhone
       });
 
+      const data = response.data || response;
       if (data.success) {
         setOrder(data.order);
         toast.success('Order found!');
       } else {
-        toast.error('Failed to load order details');
+        toast.error(getApiErrorMessage(error, 'Failed to load order details'));
       }
     } catch (error) {
-      toast.error('Failed to load order details');
+      toast.error(getApiErrorMessage(error, 'Failed to load order details'));
     }
   };
 

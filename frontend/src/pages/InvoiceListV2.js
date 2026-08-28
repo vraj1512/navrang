@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, RefreshCw, Calendar, Download, X, ChevronDown, Shield, Hash } from 'lucide-react';
-import { get } from '../utils/api';
+import { get, getApiErrorMessage } from '../utils/api';
 import apiClient from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -53,7 +53,7 @@ function ExportModal({ onClose, currentFirmId }) {
             document.body.removeChild(a); URL.revokeObjectURL(url);
             toast.success('Downloaded — open in Excel');
             onClose();
-        } catch (e) { toast.error(e?.response?.data?.detail || 'Export failed'); }
+        } catch (e) { toast.error(getApiErrorMessage(e, 'Export failed')); }
         finally { setLoading(false); }
     };
 
@@ -146,7 +146,7 @@ function CaPackModal({ onClose, currentFirmId }) {
             const res = await apiClient.post(`/exports/invoices/bulk-zip?start_invoice=${startInv}&end_invoice=${endInv}`);
             setJob({ job_id: res.data.job_id, total: res.data.total, status: 'queued', progress: 0 });
             setPolling(true);
-        } catch (e) { toast.error(e?.response?.data?.detail || 'Failed to start export'); }
+        } catch (e) { toast.error(getApiErrorMessage(e, 'Failed to start export')); }
     };
 
     useEffect(() => {
@@ -410,7 +410,7 @@ export default function InvoiceListV2() {
             const data = res.data || res;
             toast.success(data.message || 'Invoice counter reset');
         } catch (e) {
-            toast.error(e?.sanitizedMessage || e?.response?.data?.detail || 'Could not reset invoice counter');
+            toast.error(getApiErrorMessage(e, 'Could not reset invoice counter'));
         } finally {
             setResetting(false);
         }
@@ -555,7 +555,7 @@ export default function InvoiceListV2() {
                             const r = await apiPost('/invoices/recalculate-balances');
                             toast.success((r.data || r).message || 'Fixed');
                             fetchInvoices();
-                        } catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
+                        } catch (e) { toast.error(getApiErrorMessage(e, 'Failed')); }
                     }} className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
