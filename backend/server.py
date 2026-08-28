@@ -421,8 +421,16 @@ logging.info("✅ All API endpoints loaded across 36 routers (Billing, Advances,
 # P1 FIX: Add security headers middleware
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
-    """Add security headers to all responses"""
-    response = await call_next(request)
+    """Add security headers to all responses without masking app failures."""
+    try:
+        response = await call_next(request)
+    except RuntimeError as exc:
+        # Starlette can raise this when a browser disconnects before a response
+        # exists. It is not an application failure and cannot be delivered back.
+        if str(exc) != "No response returned.":
+            raise
+        logging.info("Client disconnected before response was available")
+        return JSONResponse(status_code=499, content={"detail": "Client closed request"})
 
     # HSTS (HTTP Strict Transport Security) - Enforce HTTPS in production
     if ENVIRONMENT == 'production':
