@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Exports, tracking, and ledger numbers stay accurate', desc: 'Fixed active-business exports, public order tracking, approval alerts, stale ledger refreshes, and unsafe error messages without changing stored business records.', commit: 'bda4d501' },
   { type: 'fix', title: 'Disconnected browsers no longer look like server failures', desc: 'When a phone loses connection while loading a screen, the server now records it quietly so real application errors are easier to find.', commit: '66b09446' },
   { type: 'fix', title: 'Gold Rates and What’s New open normally again', desc: 'Fixed two pages that could show the error screen when opened, and made the dashboard recovery button leave the broken page properly.', commit: 'f217addd' },
   { type: 'feat', title: 'Invoices explain how an average gold rate was calculated', desc: 'When a POS item uses split rates, its invoice now shows each weight and rate, the combined gold value, and the final weighted average for the customer.', commit: 'e21646eb' },
