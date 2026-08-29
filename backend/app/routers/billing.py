@@ -1947,6 +1947,20 @@ async def _delete_finalized_invoice_in_transaction(
     return invoice
 
 
+async def _invoice_image_referenced_elsewhere(image_key: str, invoice_id: str) -> bool:
+    """Never remove an R2 object still used by another invoice."""
+    invoices = database.db.invoices
+    references = [image_key, f"/api/images/{image_key}"]
+    linked = await invoices.find_one({
+        "id": {"$ne": invoice_id},
+        "$or": [
+            {"items.item_image": {"$in": references}},
+            {"items.item_images": {"$in": references}},
+        ],
+    }, {"_id": 1})
+    return linked is not None
+
+
 @router.delete("/invoices/{invoice_id}")
 async def delete_invoice(
     invoice_id: str,
@@ -2047,6 +2061,9 @@ async def delete_invoice(
                     # Extract filename from "/api/images/filename.jpg" or plain key
                     key = img.split("/")[-1]
                     if key and "/" not in key and ".." not in key:
+                        if await _invoice_image_referenced_elsewhere(key, invoice_id):
+                            logging.info("Keeping invoice image %s because another invoice references it", key)
+                            continue
                         delete_file_from_r2(key)
                         await database.db.file_uploads.delete_one({"key": key})
         except Exception as img_err:
