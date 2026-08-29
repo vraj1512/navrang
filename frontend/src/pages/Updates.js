@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Invoice photos load again', desc: 'Existing invoice item photos are now recognized by the secure image link, so valid product photos do not appear missing after an update.', commit: '13b46332' },
   { type: 'fix', title: 'IE1 billing checks only real post-July HUIDs', desc: 'Items without a HUID can be billed normally. Items with a HUID issued from July 1, 2026 need admin approval before final billing.', commit: 'e004475c' },
   { type: 'fix', title: 'Mistaken approval requests can be cancelled', desc: 'The person who submitted a request can now reject it to cancel the request; approving your own request remains blocked.', commit: 'd0c334ac' },
   { type: 'feat', title: 'Find stock by product size', desc: 'Stock Items now lets you combine a product search such as Ladies Ring with an exact size such as 14.', commit: '3b46bc5d' },
