@@ -22,7 +22,7 @@
 
 | What                          | Where it lives                         | Backed up?      |
 |-------------------------------|----------------------------------------|-----------------|
-| MongoDB (orders, invoices, customers, advances, stock, ledger, settings) | `mongodb-data` Docker volume | **NO — manual only** |
+| MongoDB (orders, invoices, customers, advances, stock, ledger, settings) | `mongodb-data` Docker volume | **YES — two nightly host crons, see §1a** |
 | Uploaded images (POS items, vouchers, design refs) | Cloudflare R2 bucket | Yes (R2 redundancy) |
 | Voucher / invoice PDFs        | Cloudflare R2 bucket                   | Yes (R2 redundancy, auto-deleted after 84 hours per `VOUCHER_RETENTION_HOURS`) |
 | `mongo-keyfile` (replica set auth) | Host filesystem (Oracle VPS)      | Manual — keep an offline copy |
@@ -31,6 +31,61 @@
 **Critical**: R2 protects file blobs from a single-disk failure but it does
 **not** protect the database. A corrupted DB or a wrong `delete_many()`
 permanently destroys business data unless mongodump backups exist.
+
+---
+
+## 1a. The two nightly DB backup sets (verified 2026-08-29)
+
+Both live on the **host filesystem, not in Docker volumes**. That is the only
+reason they survived `docker compose down -v` on 2026-08-28.
+
+| # | Path | Schedule | Format | Retention |
+|---|------|----------|--------|-----------|
+| 1 | `/var/backups/navrang/YYYYMMDD/navrang-navratna_production-*.gz` | 20:30 UTC (2 AM IST) | `mongodump --gzip --archive --oplog`, `navratna_production` only | 14 days |
+| 2 | `/home/ubuntu/backups/mongodb/navrang/navrang-YYYY-MM-DD.archive` | 19:15 UTC | `mongodump --archive`, all DBs, uncompressed, `.sha256` + `mongorestore --dryRun` verified | 30 days |
+
+Set 2 is driven by `/etc/cron.d/application-mongodb-backups` calling
+`/home/ubuntu/ops/backup-mongo-container`. It also backs up yugm, conclave and
+openclaw on the same schedule.
+
+Check both are current:
+
+```bash
+sudo find /var/backups/navrang -name '*.gz' -printf '%TY-%Tm-%Td %TH:%TM %p\n' | sort | tail -3
+ls -la /home/ubuntu/backups/mongodb/navrang/ | tail -3
+```
+
+> **Do not edit the "Backed up?" column back to "manual only".** That stale row
+> stood in this file while both crons had been running for weeks. During the
+> 2026-08-28 incident it made the database look unprotected and shaped a panic
+> response. Verify on the VPS before changing backup status in this doc.
+
+---
+
+## 1b. Incident 2026-08-28 — what to do differently
+
+`docker compose down -v` destroyed `navrang_mongodb-data` at 13:22:13 UTC.
+Recovered from set 1's Aug 27 archive: 25,114 docs, 0 failures. Lost only that
+morning's stock entry (20 items, 18 TOPS codes). No financial records lost.
+
+**mongo was never actually broken.** It was never OOM-killed. Its *healthcheck*
+failed because the host was at 315Mi free during a `build --no-cache` of both
+services, so the probe could not spawn `mongosh`. `depends_on:
+service_healthy` then aborted the stack and printed
+`container nj-mongodb is unhealthy`.
+
+When mongo reports unhealthy:
+
+1. `docker compose logs --tail=100 mongodb` — decide whether mongod is *down*
+   or merely *slow/unreachable*. These look identical from outside.
+2. `free -h` — if memory is tight, the probe may be starved, not the database.
+3. Wait. Journal recovery can take minutes and mongod refuses connections until
+   it finishes.
+4. **Never** run `down -v`, `docker volume rm`, `system prune --volumes`, or
+   `dropDatabase` to fix an unhealthy container. None of them fix a healthcheck
+   and every one can destroy data. `down` without `-v` is safe; `-v` is not.
+5. Build one service at a time on this host: `docker compose build --no-cache backend`
+   then `frontend`. Building both at once is what caused the memory crunch.
 
 ---
 
