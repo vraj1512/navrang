@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'feat', title: 'Find stock by product size', desc: 'Stock Items now lets you combine a product search such as Ladies Ring with an exact size such as 14.', commit: 'pending-local' },
   { type: 'fix', title: 'App loads again after a deployment problem', desc: 'A caching rule added in the last update used a pattern the web server could not read, which stopped the app from opening. The rule is corrected and the app loads normally.', commit: 'pending' },
   { type: 'infra', title: 'Database is given time to finish starting up', desc: 'After an unexpected shutdown, the database needs a few minutes to check its files before it can accept work. The system now waits for that instead of treating a recovering database as a failed one.', commit: 'pending' },
   { type: 'fix', title: 'Shop workflows keep the right records and messages', desc: 'Exports follow the active business, order tracking shows valid orders, approval alerts update correctly, and validation errors display cleanly.', commit: '4593a6be' },

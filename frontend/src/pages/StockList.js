@@ -135,6 +135,7 @@ export default function StockList() {
   const [productFilter, setProductFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [subcategoryFilter, setSubcategoryFilter] = useState('');
+  const [sizeFilter, setSizeFilter] = useState('');
   const [purityFilter, setPurityFilter] = useState('');
   const [metalFilter, setMetalFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -165,6 +166,7 @@ export default function StockList() {
       if (productFilter) params.set('product', productFilter);
       if (categoryFilter) params.set('category', categoryFilter);
       if (subcategoryFilter) params.set('subcategory', subcategoryFilter);
+      if (sizeFilter.trim()) params.set('size', sizeFilter.trim());
       if (purityFilter) params.set('purity', purityFilter);
       if (metalFilter) params.set('metal', metalFilter);
       if (statusFilter) params.set('status', statusFilter);
@@ -192,7 +194,7 @@ export default function StockList() {
     } finally {
       setLoading(false);
     }
-  }, [page, productFilter, categoryFilter, subcategoryFilter, purityFilter, metalFilter, statusFilter, locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo, minNetWeight, maxNetWeight, search, currentFirmId]);
+  }, [page, productFilter, categoryFilter, subcategoryFilter, sizeFilter, purityFilter, metalFilter, statusFilter, locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo, minNetWeight, maxNetWeight, search, currentFirmId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -256,7 +258,7 @@ export default function StockList() {
   }
 
   const activeFilterCount = [
-    productFilter, categoryFilter, subcategoryFilter, purityFilter, metalFilter, statusFilter,
+    productFilter, categoryFilter, subcategoryFilter, sizeFilter, purityFilter, metalFilter, statusFilter,
     locationFilter, batchFilter, storageFilter, tagFilter, supplierFilter, imageFilter, huidFilter, dateFrom, dateTo,
     minNetWeight, maxNetWeight,
   ].filter(Boolean).length;
@@ -267,6 +269,7 @@ export default function StockList() {
     setProductFilter('');
     setCategoryFilter('');
     setSubcategoryFilter('');
+    setSizeFilter('');
     setPurityFilter('');
     setMetalFilter('');
     setStatusFilter('');
@@ -409,6 +412,7 @@ export default function StockList() {
           </div>
           {showMoreFilters && <div className="mt-2 grid gap-2 border-t border-gray-200 pt-2 sm:grid-cols-2 lg:grid-cols-4">
           <select value={subcategoryFilter} onChange={(e) => { setPage(1); setSubcategoryFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All subcategories</option>{stockOptions.subcategories.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <label className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500">Size<input type="text" value={sizeFilter} onChange={(e) => { setPage(1); setSizeFilter(e.target.value); }} placeholder="e.g. 14" className="mt-0.5 w-full text-sm text-gray-700 outline-none" /></label>
           <select value={purityFilter} onChange={(e) => { setPage(1); setPurityFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All purities</option>{stockOptions.purities.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select value={metalFilter} onChange={(e) => { setPage(1); setMetalFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All metals</option>{stockOptions.metals.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select

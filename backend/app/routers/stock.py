@@ -1003,6 +1003,7 @@ async def list_stock_items(
     product: Optional[str] = Query(None, max_length=150, description="Filter by exact product name"),
     category: Optional[str] = Query(None, description="Filter by category"),
     subcategory: Optional[str] = Query(None, max_length=100, description="Filter by subcategory"),
+    size: Optional[str] = Query(None, max_length=50, description="Filter by product size"),
     purity: Optional[str] = Query(None, max_length=20, description="Filter by purity"),
     metal: Optional[str] = Query(None, max_length=20, description="Filter by metal"),
     location: Optional[StockLocation] = Query(None, description="Filter by location"),
@@ -1030,6 +1031,7 @@ async def list_stock_items(
         product=product,
         category=category,
         subcategory=subcategory,
+        size=size,
         purity=purity,
         metal=metal,
         location=location,
@@ -1148,6 +1150,7 @@ def _build_stock_list_query(
     product: Optional[str] = None,
     category: Optional[str] = None,
     subcategory: Optional[str] = None,
+    size: Optional[str] = None,
     purity: Optional[str] = None,
     metal: Optional[str] = None,
     location: Optional[StockLocation] = None,
@@ -1169,6 +1172,7 @@ def _build_stock_list_query(
         "item_name": product,
         "category": category,
         "subcategory": subcategory,
+        "size": size,
         "purity": purity,
         "metal": metal,
         "batch_id": batch_id,
@@ -1237,7 +1241,7 @@ def _build_stock_list_query(
         search_conditions = [
             {field: {"$regex": escaped_search, "$options": "i"}}
             for field in (
-                "item_name", "category", "subcategory", "purity", "huid",
+                "item_name", "category", "subcategory", "size", "purity", "huid",
                 "supplier_name", "batch_id", "storage_location_name",
             )
         ]
