@@ -30,15 +30,24 @@ services:
     # Generate keyfile: openssl rand -base64 756 > mongo-keyfile && chmod 400 mongo-keyfile
     command: ["--auth", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      # WiredTiger journal recovery after an unclean shutdown can take several
-      # minutes on a large data set, and mongod refuses connections until it
-      # finishes. Without start_period the probe fails 5x in ~55s, the container
-      # is marked unhealthy, and depends_on aborts the whole stack — making a
-      # database that is merely recovering look permanently dead.
+      # This probe spawns mongosh (a Node.js process) inside the container on
+      # every run, so it needs memory to answer "is mongo alive?". On 2026-08-28
+      # a `build --no-cache` of both services at once drove the host to 315Mi
+      # free; the probe could not spawn, failed 5x in ~55s, and a perfectly
+      # healthy mongod was marked unhealthy. depends_on then aborted the stack
+      # and the recovery attempt destroyed the data volume.
+      #
+      # timeout 20s + retries 10 gives ~200s of grace, so transient memory
+      # pressure or IO contention can no longer condemn a live database.
+      # Never tighten these without a way to distinguish "mongo is down" from
+      # "the probe could not run".
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 20s
+      retries: 10
+      # start_period covers a genuinely slow boot: WiredTiger journal recovery
+      # after an unclean shutdown can take minutes, and mongod refuses
+      # connections until it finishes.
       start_period: 300s
 
   redis:
