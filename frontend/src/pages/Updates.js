@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Invoice photos are protected from accidental removal', desc: 'An image is kept in storage while any other invoice still uses it, preventing one invoice cleanup from breaking another invoice photo.', commit: 'ba4cd3b1' },
   { type: 'feat', title: 'Preview and replace invoice photos', desc: 'Click an invoice item photo to open a larger preview, upload a replacement, or choose another existing product image.', commit: 'b6d5055c' },
   { type: 'fix', title: 'Invoice photos load again', desc: 'Existing invoice item photos are now recognized by the secure image link, so valid product photos do not appear missing after an update.', commit: '13b46332' },
   { type: 'fix', title: 'IE1 billing checks only real post-July HUIDs', desc: 'Items without a HUID can be billed normally. Items with a HUID issued from July 1, 2026 need admin approval before final billing.', commit: 'e004475c' },
