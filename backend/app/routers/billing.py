@@ -1710,9 +1710,37 @@ _IE1_HUID_APPROVAL_TYPE = "ie1_huid_sale"
 _IE1_HUID_CUTOFF_DATE = "2026-07-01"
 
 
-def _is_ie1_restricted_huid(piece: dict) -> bool:
-    """Return whether the BIS image-retention rule applies to one HUID piece."""
+def _is_ie1_huid_policy_piece(piece: dict) -> bool:
+    """Return whether the post-July HUID policy applies to a stock piece."""
     return bool(piece.get("bis_july2026")) or str(piece.get("issue_date") or "") >= _IE1_HUID_CUTOFF_DATE
+
+
+def _is_ie1_restricted_huid(piece: dict) -> bool:
+    """Return whether a post-July piece has a HUID requiring admin review."""
+    return bool(str(piece.get("huid") or "").strip()) and _is_ie1_huid_policy_piece(piece)
+
+
+async def _ie1_missing_huid_sale_details(items: list[dict], *, session=None) -> list[dict]:
+    """Find post-July IE1 stock pieces that cannot legally be sold without HUID."""
+    details = []
+    for barcode in _invoice_stock_barcodes(items):
+        stock = await database.db.stock_items.find_one(
+            {"id": barcode, "deleted_at": None},
+            session=session,
+        )
+        if not stock:
+            continue
+        missing = [
+            piece for piece in (stock.get("huids") or [])
+            if _is_ie1_huid_policy_piece(piece) and not str(piece.get("huid") or "").strip()
+        ]
+        if missing:
+            details.append({
+                "barcode": barcode,
+                "tag_number": str(stock.get("tag_number") or barcode),
+                "description": str(stock.get("item_name") or stock.get("description") or "Stock item"),
+            })
+    return details
 
 
 async def _ie1_restricted_huid_sale_details(
@@ -4044,6 +4072,16 @@ async def _finalize_invoice_in_transaction(
 
     await _validate_invoice_stock_records_in_session(existing.get("items", []), session=session)
     if firm_id == "IE1":
+        missing_huid = await _ie1_missing_huid_sale_details(existing.get("items", []), session=session)
+        if missing_huid:
+            tag_list = ", ".join(item["tag_number"] for item in missing_huid)
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"IE1 billing is blocked: HUID is required for post-July-2026 stock tag(s): {tag_list}. "
+                    "Add the HUID before billing. No approval request is needed."
+                ),
+            )
         await _consume_ie1_huid_sale_approval_in_session(
             existing,
             current_user,

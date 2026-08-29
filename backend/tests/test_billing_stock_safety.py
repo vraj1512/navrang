@@ -154,8 +154,10 @@ def test_invoice_stock_claims_all_tags_with_invoice_identity(monkeypatch):
 
 def test_ie1_huid_restriction_starts_on_july_1_2026():
     assert billing._is_ie1_restricted_huid({"issue_date": "2026-06-30"}) is False
-    assert billing._is_ie1_restricted_huid({"issue_date": "2026-07-01"}) is True
-    assert billing._is_ie1_restricted_huid({"bis_july2026": True}) is True
+    assert billing._is_ie1_restricted_huid({"huid": "AB12CD", "issue_date": "2026-07-01"}) is True
+    assert billing._is_ie1_restricted_huid({"huid": "AB12CD", "bis_july2026": True}) is True
+    assert billing._is_ie1_restricted_huid({"huid": "", "issue_date": "2026-07-01"}) is False
+    assert billing._is_ie1_restricted_huid({"huid": "", "bis_july2026": True}) is False
 
 
 def test_ie1_restricted_huid_sale_requires_matching_admin_approval(monkeypatch):
