@@ -62,6 +62,26 @@ async def _is_referenced_by_jewellery_entry(image_key: str) -> bool:
     return linked is not None
 
 
+async def _is_referenced_by_invoice(image_key: str) -> bool:
+    """Allow invoice photos stored before upload registry tracking was added."""
+    invoices = getattr(database.db, "invoices", None)
+    if invoices is None:
+        return False
+    references = [image_key, f"/api/images/{image_key}"]
+    if R2_PUBLIC_URL:
+        references.append(f"{R2_PUBLIC_URL.rstrip('/')}/{image_key}")
+    linked = await invoices.find_one(
+        {
+            "$or": [
+                {"items.item_image": {"$in": references}},
+                {"items.item_images": {"$in": references}},
+            ]
+        },
+        {"_id": 1},
+    )
+    return linked is not None
+
+
 @router.post("/upload")
 @limiter.limit("20/minute")  # Max 20 uploads per minute
 async def upload_file(
@@ -300,7 +320,11 @@ async def serve_image(
             {"key": image_key},
             {"_id": 0, "key": 1},
         )
-        if not upload and not await _is_referenced_by_jewellery_entry(image_key):
+        if (
+            not upload
+            and not await _is_referenced_by_jewellery_entry(image_key)
+            and not await _is_referenced_by_invoice(image_key)
+        ):
             raise HTTPException(status_code=404, detail="Image not found")
 
         # Generate presigned URL (signing only, no file transfer)
