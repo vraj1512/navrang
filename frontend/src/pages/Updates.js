@@ -6,8 +6,8 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'IE1 billing checks only real post-July HUIDs', desc: 'Items without a HUID can be billed normally. Items with a HUID issued from July 1, 2026 need admin approval before final billing.', commit: 'e004475c' },
   { type: 'fix', title: 'Mistaken approval requests can be cancelled', desc: 'The person who submitted a request can now reject it to cancel the request; approving your own request remains blocked.', commit: 'd0c334ac' },
-  { type: 'fix', title: 'IE1 blocks stock without a HUID', desc: 'A post-July stock item without a HUID is now blocked before billing and does not create an unnecessary approval request.', commit: '8c69f4d1' },
   { type: 'feat', title: 'Find stock by product size', desc: 'Stock Items now lets you combine a product search such as Ladies Ring with an exact size such as 14.', commit: '3b46bc5d' },
   { type: 'fix', title: 'App loads again after a deployment problem', desc: 'A caching rule added in the last update used a pattern the web server could not read, which stopped the app from opening. The rule is corrected and the app loads normally.', commit: 'pending' },
   { type: 'infra', title: 'Database is given time to finish starting up', desc: 'After an unexpected shutdown, the database needs a few minutes to check its files before it can accept work. The system now waits for that instead of treating a recovering database as a failed one.', commit: 'pending' },
