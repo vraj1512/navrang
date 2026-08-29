@@ -44,6 +44,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const fileInputRefs = useRef({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerItemIdx, setPickerItemIdx] = useState(null);
+  const [previewItemIdx, setPreviewItemIdx] = useState(null);
   const [showCashfree, setShowCashfree] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
 
@@ -375,7 +376,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   <div key={idx} className={`flex items-start gap-2 py-1.5 text-[10px] ${showHuidWarn ? 'bg-orange-50 -mx-1 px-1 rounded' : ''}`}>
                     <label className="cursor-pointer flex-shrink-0 mt-0.5" title="Add/change photo">
                       {item.item_image
-                        ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt="" className="w-9 h-9 rounded-lg object-cover border border-slate-200" />
+                        ? <img src={`${process.env.REACT_APP_BACKEND_URL}${item.item_image}`} alt={item.description || "Invoice item"} className="w-9 h-9 rounded-lg object-cover border border-slate-200 cursor-zoom-in" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPreviewItemIdx(idx); }} />
                         : <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>
                       }
                       <input type="file" accept="image/*" className="hidden"
@@ -543,6 +544,26 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   {invoice.e_invoice_generated_at && <div>Generated: {new Date(invoice.e_invoice_generated_at).toLocaleString('en-IN')}</div>}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      {previewItemIdx !== null && detail?.items?.[previewItemIdx]?.item_image && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={() => setPreviewItemIdx(null)}>
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">{detail.items[previewItemIdx].description || 'Invoice item image'}</h3>
+                <p className="text-[11px] text-slate-500">Preview and replace product photo</p>
+              </div>
+              <button type="button" onClick={() => setPreviewItemIdx(null)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" title="Close preview" aria-label="Close preview"><X size={17} /></button>
+            </div>
+            <div className="flex min-h-[280px] items-center justify-center bg-slate-100 p-4">
+              <img src={process.env.REACT_APP_BACKEND_URL + detail.items[previewItemIdx].item_image} alt={detail.items[previewItemIdx].description || 'Invoice item'} className="max-h-[58vh] max-w-full rounded-lg object-contain shadow-sm" />
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-3">
+              <button type="button" onClick={() => { setPickerItemIdx(previewItemIdx); setPickerOpen(true); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"><Images size={14} /> Choose from gallery</button>
+              <button type="button" onClick={() => { fileInputRefs.current[previewItemIdx]?.click(); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700"><Camera size={14} /> Replace image</button>
             </div>
           </div>
         </div>
