@@ -946,17 +946,13 @@ async def reject_entry(
     IMPORTANT: This will delete all associated images (vouchers, jewellery photos)
     from R2 storage to prevent orphaned files.
     """
-    # SECURITY: First fetch the approval to check submitter
+    # Fetch first so we can preserve the submitted data for cleanup and audit.
+    # Rejection cancels a request; it does not authorize a financial mutation.
+    # Therefore the submitter may reject their own pending request, while the
+    # separate four-eyes rule remains enforced by the approve endpoint.
     approval = await database.db.pending_approvals.find_one({"id": approval_id})
     if not approval:
         raise HTTPException(status_code=404, detail="Approval not found")
-
-    # SECURITY FIX: Four-eyes principle - prevent self-rejection
-    if approval.get("submitted_by") == current_user.get("username"):
-        raise HTTPException(
-            status_code=403,
-            detail="Cannot reject your own request. Another admin must reject this entry."
-        )
 
     # CRITICAL FIX #25: Check if approval is still pending before rejecting
     # Use atomic update with status check to prevent invalid state transitions
