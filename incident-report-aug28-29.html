@@ -1,0 +1,516 @@
+<title>August 28–29 Incident Report</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --paper: #faf8f4;
+    --ink: #1a1815;
+    --muted: #6b6560;
+    --faint: #938c84;
+    --rule: #e2dcd2;
+    --loss: #9c2f2f;
+    --good: #2f6b4f;
+    --gold: #8a6d2f;
+    --wash: #f2eee7;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 64px 28px 120px;
+  }
+
+  /* ---------- Masthead ---------- */
+  .masthead {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 22px;
+    margin-bottom: 44px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: clamp(38px, 7vw, 58px);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+    margin: 0 0 16px;
+  }
+  .standfirst {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: clamp(19px, 2.6vw, 23px);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    max-width: 62ch;
+  }
+  .byline {
+    font-size: 13px;
+    color: var(--faint);
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* ---------- Status strip ---------- */
+  .status-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    margin: 0 0 52px;
+  }
+  .status-cell {
+    background: var(--paper);
+    padding: 22px 24px;
+  }
+  .status-cell .app {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 21px;
+    font-weight: 600;
+    margin: 0 0 6px;
+  }
+  .status-cell .verdict {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--good);
+    margin: 0 0 10px;
+  }
+  .status-cell .detail {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0;
+    line-height: 1.5;
+  }
+  @media (max-width: 600px) {
+    .status-strip { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- Sections ---------- */
+  h2 {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: clamp(26px, 4vw, 33px);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin: 60px 0 6px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+  }
+  h2 .num {
+    display: block;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  h3 {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 21px;
+    font-weight: 600;
+    margin: 36px 0 10px;
+  }
+  p { margin: 0 0 18px; max-width: 68ch; }
+  strong { font-weight: 600; }
+
+  .lede {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 19px;
+    line-height: 1.55;
+    color: var(--muted);
+    margin: 0 0 26px;
+  }
+
+  /* ---------- Timeline ---------- */
+  .timeline {
+    margin: 30px 0 34px;
+    border-left: 2px solid var(--rule);
+    padding-left: 0;
+  }
+  .tl-row {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 18px;
+    padding: 14px 0 14px 22px;
+    position: relative;
+    border-bottom: 1px solid var(--rule);
+  }
+  .tl-row:last-child { border-bottom: none; }
+  .tl-row::before {
+    content: '';
+    position: absolute;
+    left: -5px; top: 21px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--faint);
+  }
+  .tl-row.critical::before { background: var(--loss); width: 12px; height: 12px; left: -7px; }
+  .tl-row.fixed::before { background: var(--good); }
+  .tl-time {
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
+    padding-top: 2px;
+  }
+  .tl-body { font-size: 15px; line-height: 1.55; }
+  .tl-body .what { font-weight: 600; display: block; margin-bottom: 2px; }
+  .tl-body .why { color: var(--muted); font-size: 14px; }
+  .tl-row.critical .tl-body .what { color: var(--loss); }
+  @media (max-width: 600px) {
+    .tl-row { grid-template-columns: 1fr; gap: 4px; }
+  }
+
+  /* ---------- Callout ---------- */
+  .callout {
+    background: var(--wash);
+    border-left: 3px solid var(--gold);
+    padding: 22px 26px;
+    margin: 30px 0;
+  }
+  .callout.danger { border-left-color: var(--loss); }
+  .callout.safe { border-left-color: var(--good); }
+  .callout .label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 10px;
+  }
+  .callout.danger .label { color: var(--loss); }
+  .callout.safe .label { color: var(--good); }
+  .callout p { margin: 0 0 12px; font-size: 15.5px; }
+  .callout p:last-child { margin-bottom: 0; }
+
+  /* ---------- Data table ---------- */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 26px 0 32px;
+    font-size: 15px;
+  }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--faint);
+    padding: 0 14px 10px 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  td {
+    padding: 11px 14px 11px 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+
+  code {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 0.88em;
+    background: var(--wash);
+    padding: 2px 6px;
+    border-radius: 3px;
+    color: #4a3f30;
+  }
+  pre {
+    background: #1e1c19;
+    color: #e8e3da;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin: 22px 0;
+    border-radius: 4px;
+  }
+  pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  pre .cmt { color: #8a8478; }
+  pre .bad { color: #e8918c; font-weight: 600; }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Incident Report</p>
+    <h1>Two Days, Two Servers</h1>
+    <p class="standfirst">What broke on Navrang and Gattuwala, what caused it, what was lost, and where everything stands now.</p>
+    <p class="byline">Covering 28–29 August 2026 · Oracle VPS · Written for a non-technical reader</p>
+  </header>
+
+  <div class="status-strip">
+    <div class="status-cell">
+      <p class="app">Navrang · Karat ERP</p>
+      <p class="verdict">Running · Data restored</p>
+      <p class="detail">25,114 records recovered. One morning of stock entry lost — 20 items. No invoices, advances, or payments lost.</p>
+    </div>
+    <div class="status-cell">
+      <p class="app">Gattuwala · AI ERP</p>
+      <p class="verdict">Running · Nothing lost</p>
+      <p class="detail">Was down roughly 21 hours. Every record intact — 37 collections, all present.</p>
+    </div>
+  </div>
+
+  <h2><span class="num">Part One</span>Navrang: the database was deleted</h2>
+
+  <p class="lede">A routine deployment made the database look dead. It wasn't. The command run to fix it is what destroyed the data.</p>
+
+  <div class="timeline">
+    <div class="tl-row">
+      <div class="tl-time">12:02–12:52</div>
+      <div class="tl-body">
+        <span class="what">Server runs out of memory, 29 times</span>
+        <span class="why">Both the frontend and backend were rebuilt from scratch at the same time. Together they consumed almost all 23 GB of RAM, leaving 315 MB free.</span>
+      </div>
+    </div>
+    <div class="tl-row">
+      <div class="tl-time">~13:00</div>
+      <div class="tl-body">
+        <span class="what">Deployment reports the database is unhealthy</span>
+        <span class="why">The app refused to start: <code>container nj-mongodb is unhealthy</code>.</span>
+      </div>
+    </div>
+    <div class="tl-row critical">
+      <div class="tl-time">13:22:13</div>
+      <div class="tl-body">
+        <span class="what">docker compose down -v — database deleted</span>
+        <span class="why">The <code>-v</code> flag deletes storage volumes. The entire database lived in one. This is the exact moment of loss, confirmed to the millisecond.</span>
+      </div>
+    </div>
+    <div class="tl-row fixed">
+      <div class="tl-time">13:42</div>
+      <div class="tl-body">
+        <span class="what">Restored from the previous night's backup</span>
+        <span class="why">25,114 records, zero failures.</span>
+      </div>
+    </div>
+    <div class="tl-row fixed">
+      <div class="tl-time">13:52</div>
+      <div class="tl-body">
+        <span class="what">Shop billing again</span>
+        <span class="why">Two invoices finalised within twenty minutes of the restore.</span>
+      </div>
+    </div>
+  </div>
+
+  <h3>The database was never actually broken</h3>
+
+  <p>This is the part worth understanding, because it changes what to do next time.</p>
+
+  <p>Every container has a <strong>health check</strong> — a small program that runs every few seconds and asks the database "are you alive?". For the answer to arrive, that program itself has to start up, and starting up needs memory.</p>
+
+  <p>With only 315 MB free, the health check couldn't start. After five missed answers in about 55 seconds, the system declared the database dead and refused to launch the app.</p>
+
+  <div class="callout danger">
+    <p class="label">The core mistake</p>
+    <p>The database was alive and holding every record the entire time. It was never starved of memory — I checked the server's kill log specifically, and the database appears zero times.</p>
+    <p><strong>What failed was the thing asking the question, not the thing being asked.</strong> A working database was reported as dead, and the attempt to revive something that was never dying is what deleted it.</p>
+  </div>
+
+  <h3>The command that did it</h3>
+
+  <p>Five commands were run together. Four failed harmlessly. The second one worked:</p>
+
+  <pre><code>docker volume rm                 <span class="cmt">← failed, no argument given</span>
+<span class="bad">docker compose down -v           ← this deleted the database</span>
+mongod --repair                  <span class="cmt">← failed, not installed</span>
+docker system prune --volumes    <span class="cmt">← cancelled with Ctrl+C</span>
+mongo dropDatabase               <span class="cmt">← failed, not installed</span></code></pre>
+
+  <p>Three of those five can destroy data. That block has the shape of a list of suggestions collected under pressure, and it was run against a live production database holding roughly ₹8 crore of gold records.</p>
+
+  <p><code>down</code> on its own is safe — it stops containers. <code>down -v</code> also erases their stored data. One character separates them.</p>
+
+  <h3>What was recovered, and what wasn't</h3>
+
+  <table>
+    <thead><tr><th>Records</th><th>Recovered</th></tr></thead>
+    <tbody>
+      <tr><td>Invoices</td><td class="num">303</td></tr>
+      <tr><td>Customers</td><td class="num">236</td></tr>
+      <tr><td>Advances</td><td class="num">115</td></tr>
+      <tr><td>Stock items</td><td class="num">725</td></tr>
+      <tr><td>Settlements</td><td class="num">266</td></tr>
+      <tr><td>Jewellery entries</td><td class="num">282</td></tr>
+      <tr><td>Audit log entries</td><td class="num">16,063</td></tr>
+    </tbody>
+  </table>
+
+  <p>Invoice counters came back intact, so no invoice number can be issued twice. That was the largest financial risk and it is clear.</p>
+
+  <p><strong>Lost:</strong> the stock entry work done that morning — 20 items, 18 TOPS codes, 22 photos, 21 RFID tag bindings. I recovered that list from the web server's own request log, which survived independently of the database. The photos are still in cloud storage, so those pieces need re-entering but not re-photographing.</p>
+
+  <p><strong>No invoices, advances, settlements, payments, or customers were lost.</strong> No money was billed that morning — the day's work was stock entry only.</p>
+
+  <div class="callout safe">
+    <p class="label">What saved you</p>
+    <p>Two separate backups run every night, and they are written to the <strong>server's own disk rather than into the containers</strong>. That single design choice is the only reason <code>-v</code> couldn't reach them.</p>
+    <p>The most recent was from 2 AM that morning — about 17 hours before the loss.</p>
+  </div>
+
+  <h3>A documentation error made it worse</h3>
+
+  <p>The recovery guide in the repository stated the database had <strong>no automatic backups</strong> and that the nightly job was <strong>not enabled</strong>. Both statements were wrong — the backups had been running for weeks.</p>
+
+  <p>Anyone reading that file during an emergency would conclude there was no safety net and nothing left to lose. That belief makes a destructive command feel reasonable. The file is now corrected, with a warning not to revert it without checking the server.</p>
+
+  <h2><span class="num">Part Two</span>Gattuwala: a lock nobody released</h2>
+
+  <p class="lede">A different failure with the same shape. The database was fine; the machinery around it was stuck. Nothing was lost.</p>
+
+  <p>Gattuwala's database had been restarting every 72 seconds for about 21 hours — <strong>1,057 times</strong>. The site loaded, but every screen that needed data failed. Its own status page read <code>database: unreachable</code>.</p>
+
+  <h3>What was actually wrong</h3>
+
+  <p>A leftover database process was still running and holding an exclusive lock on the data folder, while the container system believed it had already stopped. The two disagreed about reality.</p>
+
+  <p>That disagreement started a cycle:</p>
+
+  <div class="timeline">
+    <div class="tl-row">
+      <div class="tl-time">Step 1</div>
+      <div class="tl-body"><span class="what">Orphaned process holds the data folder</span><span class="why">The container system thought it had exited. It hadn't.</span></div>
+    </div>
+    <div class="tl-row">
+      <div class="tl-time">Step 2</div>
+      <div class="tl-body"><span class="what">The app hammers the database</span><span class="why">Running for 21 hours, it retried constantly — 64 simultaneous connection attempts.</span></div>
+    </div>
+    <div class="tl-row">
+      <div class="tl-time">Step 3</div>
+      <div class="tl-body"><span class="what">Each fresh start gets overwhelmed</span><span class="why">The flood arrived during the two-second window when the database was still preparing itself, and it locked up — 76 of 97 internal threads frozen waiting on each other.</span></div>
+    </div>
+    <div class="tl-row">
+      <div class="tl-time">Step 4</div>
+      <div class="tl-body"><span class="what">Killed after two seconds, restart, repeat</span><span class="why">1,057 times. Each cycle logged an internal election, eventually 1,235 of them.</span></div>
+    </div>
+  </div>
+
+  <h3>How it was fixed</h3>
+
+  <p>By changing the order of startup, not by deleting anything.</p>
+
+  <p>I stopped the restart cycle so the container system could reconcile with reality and release the stale lock. Then I started the database <strong>alone</strong>, with the app kept switched off so nothing could flood it. It came up cleanly and stayed up. Only then did I start the app — and the database held steady under full load.</p>
+
+  <div class="callout safe">
+    <p class="label">Nothing was deleted</p>
+    <p>I asked permission to delete a chunk of internal bookkeeping data, then found a safer route that didn't need it and never went ahead. Two safety blocks stopped me mid-way, and both times the alternative turned out to be better than the plan they interrupted.</p>
+    <p>A fresh verified backup was taken before anything changed.</p>
+  </div>
+
+  <h3>One more problem underneath</h3>
+
+  <p>With the database healthy, the site still failed. The web server had been running for three weeks holding the app's <em>old</em> internal address in memory. When the app restarted it moved to a new address, and the web server kept calling the old one. Restarting it resolved that immediately.</p>
+
+  <h3>All records confirmed present</h3>
+
+  <table>
+    <thead><tr><th>Records</th><th>Present</th></tr></thead>
+    <tbody>
+      <tr><td>Notifications</td><td class="num">5,722</td></tr>
+      <tr><td>Chat messages</td><td class="num">3,039</td></tr>
+      <tr><td>CRM leads</td><td class="num">1,929</td></tr>
+      <tr><td>Expenses</td><td class="num">468</td></tr>
+      <tr><td>Food invoices</td><td class="num">246</td></tr>
+      <tr><td>Quotations</td><td class="num">221</td></tr>
+      <tr><td>Procurement</td><td class="num">112</td></tr>
+      <tr><td>Staff</td><td class="num">109</td></tr>
+      <tr><td>Inventory items</td><td class="num">98</td></tr>
+      <tr><td>Advances</td><td class="num">75</td></tr>
+      <tr><td>Users</td><td class="num">33</td></tr>
+    </tbody>
+  </table>
+
+  <p>37 collections with data, all accounted for. The crash loop never damaged anything — the database was being stopped before it could write badly, and it repaired its own log cleanly on every restart.</p>
+
+  <h2><span class="num">Part Three</span>The common thread</h2>
+
+  <p class="lede">Both outages were caused by the health check — the code that monitors the database — and in neither case was the database itself at fault.</p>
+
+  <table>
+    <thead><tr><th></th><th>Navrang</th><th>Gattuwala</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Defect</strong></td>
+        <td>Check too fragile — needed memory it couldn't get</td>
+        <td>Check too clever — tried to reconfigure the database on every failure</td>
+      </tr>
+      <tr>
+        <td><strong>Result</strong></td>
+        <td>Live database declared dead</td>
+        <td>1,200+ elections, stuck lock, endless restarts</td>
+      </tr>
+      <tr>
+        <td><strong>Damage</strong></td>
+        <td>The recovery attempt deleted the data</td>
+        <td>None — only downtime</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>The difference in outcome came down to the response. Gattuwala was diagnosed before anything was deleted. Navrang wasn't.</p>
+
+  <div class="callout">
+    <p class="label">When the database reports unhealthy</p>
+    <p><strong>1.</strong> Read the logs first — <code>docker compose logs --tail=100 mongodb</code>. A database that is <em>down</em> and one that is merely <em>slow or unreachable</em> look identical from outside, and only the logs tell them apart.</p>
+    <p><strong>2.</strong> Check memory with <code>free -h</code>. If it's tight, the monitor may be starved rather than the database broken.</p>
+    <p><strong>3.</strong> Wait. Post-crash repair can take minutes, and the database refuses connections until it finishes.</p>
+    <p><strong>4.</strong> Never reach for <code>down -v</code>, <code>volume rm</code>, <code>prune --volumes</code>, or <code>dropDatabase</code>. None of them repair a health check, and every one can destroy data.</p>
+    <p><strong>5.</strong> Build one service at a time on this server. Building both at once caused the memory crunch that started all of this.</p>
+  </div>
+
+  <h2><span class="num">Part Four</span>Fixes and what remains</h2>
+
+  <h3>Done</h3>
+
+  <p><strong>Navrang health check widened.</strong> Roughly 200 seconds of grace instead of 55, so a temporary memory squeeze can no longer condemn a working database. Committed with a comment explaining the incident, so nobody tightens it back without knowing the cost.</p>
+
+  <p><strong>Recovery guide corrected.</strong> Both backup sets documented with paths and schedules, plus the response checklist above. The false "no backups" line is gone and carries a warning against reverting it.</p>
+
+  <p><strong>Gattuwala restored.</strong> Running, database connected, restart policy reinstated so the fix survives a reboot.</p>
+
+  <h3>Still open</h3>
+
+  <p><strong>Gattuwala's health check still contains the original defect.</strong> It attempts to reconfigure the database every time a check fails — the behaviour that caused 1,200 elections. It is harmless while the database is healthy, because that branch never runs. The risk is narrow but real: if the database restarts <em>on its own while the app is already running</em>, the same lockup can recur. A normal full restart is safe, because the app waits for the database to be ready first.</p>
+
+  <p>I did not fix this. It sits in a different repository than the one I'm working in, and I chose not to edit the live server directly for a non-urgent change — that is how untracked differences between server and repository accumulate.</p>
+
+  <p><strong>Gattuwala's database has no password.</strong> No authentication is configured, unlike Navrang. It is only reachable from inside the server, so it is not exposed to the internet, but for a system of this size it warrants a password. Adding one needs a brief restart and a connection-string update — worth doing deliberately, not during an incident.</p>
+
+  <p><strong>The restore drill has still never been run.</strong> Though in practice yesterday proved the backups work: a real restore, 25,114 records, zero failures.</p>
+
+  <div class="callout danger">
+    <p class="label">One thing only you can check</p>
+    <p>I verified both databases serve data and both apps talk to them. <strong>I never logged into either application</strong> — I have no credentials.</p>
+    <p>Please open Gattuwala and confirm the quotation, invoice, and procurement screens load and save correctly. That is the layer I cannot reach, and on Gattuwala it is the layer that matters most.</p>
+  </div>
+
+
+</div>
