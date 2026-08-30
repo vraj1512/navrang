@@ -1780,6 +1780,16 @@ async def queue_rfid_print_job(
     current_user: dict = Depends(require_stock_print),
 ):
     """Freeze one RFID label payload into the TH340R print queue."""
+    # Check if print mode is enabled
+    print_setting = await database.db.settings.find_one({"key": "print_mode_enabled"})
+    print_enabled = print_setting.get("value", True) if print_setting else True
+    if not print_enabled:
+        return {
+            "skipped": True,
+            "print_mode_disabled": True,
+            "message": "Print mode is disabled. Tag printing skipped.",
+        }
+
     item = await database.db.stock_items.find_one({"tag_number": payload.tag_number})
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {payload.tag_number}")
@@ -2947,4 +2957,248 @@ async def get_label_zpl(
         "zpl": zpl,
         "label_size_mm": {"width": 81, "height": 12},
         "printer": "Zebra ZD220"
+    }
+
+
+# ============================================================================
+# SYSTEM SETTINGS - PRINT MODE & TAG COUNTER
+# ============================================================================
+
+@router.get("/settings/print-mode")
+async def get_print_mode_setting(
+    current_user: dict = Depends(require_stock_view),
+):
+    """Get the global print mode toggle. When disabled, NO tag printing occurs
+    system-wide — stock entry, import, and manual print all skip job creation.
+
+    This allows entering items with pre-printed tags without triggering the
+    printer. Default: enabled (printing allowed).
+    """
+    setting = await database.db.settings.find_one({"key": "print_mode_enabled"})
+    enabled = setting.get("value", True) if setting else True
+    return {
+        "print_mode_enabled": enabled,
+        "updated_by": setting.get("updated_by") if setting else None,
+        "updated_at": setting.get("updated_at") if setting else None,
+    }
+
+
+@router.patch("/settings/print-mode")
+async def update_print_mode_setting(
+    enabled: bool,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Toggle print mode globally. Admin-only. Disabling print mode prevents
+    all tag print jobs from being created — useful when entering stock with
+    pre-printed tags or during printer maintenance.
+    """
+    now = get_ist_now_isoformat()
+    await database.db.settings.update_one(
+        {"key": "print_mode_enabled"},
+        {
+            "$set": {
+                "value": enabled,
+                "updated_by": current_user["username"],
+                "updated_at": now,
+            }
+        },
+        upsert=True,
+    )
+
+    await create_audit_log(
+        action="print_mode_toggled",
+        resource_type="system_setting",
+        resource_id="print_mode_enabled",
+        user=current_user,
+        details={"enabled": enabled},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return {
+        "print_mode_enabled": enabled,
+        "updated_by": current_user["username"],
+        "updated_at": now,
+    }
+
+
+@router.post("/print-jobs/bulk")
+async def queue_rfid_print_jobs_bulk_from_existing(
+    tag_numbers: List[int],
+    force_reprint: bool = False,
+    reason: Optional[str] = None,
+    request: Request = None,
+    current_user: dict = Depends(require_stock_print),
+):
+    """Bulk print RFID tags for existing stock items. Queues print jobs for
+    all provided tag numbers in a single group. Skips items that are already
+    printed unless force_reprint=True (admin-only).
+
+    Returns summary of queued, skipped, and failed items.
+    """
+    if force_reprint and current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Only admin can force reprint of already-printed tags"
+        )
+
+    # Check print mode
+    print_setting = await database.db.settings.find_one({"key": "print_mode_enabled"})
+    print_enabled = print_setting.get("value", True) if print_setting else True
+    if not print_enabled:
+        return {
+            "queued": 0,
+            "skipped": len(tag_numbers),
+            "failed": 0,
+            "print_mode_disabled": True,
+            "message": "Print mode is disabled system-wide. Enable it in settings to print tags.",
+        }
+
+    if len(tag_numbers) > 500:
+        raise HTTPException(status_code=400, detail="Maximum 500 tags per bulk print")
+
+    queued, skipped, failed = [], [], []
+    group_id = f"bulk:{uuid.uuid4()}"
+    now = get_ist_now_isoformat()
+
+    for seq, tag_num in enumerate(tag_numbers, start=1):
+        item = await database.db.stock_items.find_one({"tag_number": tag_num, "deleted_at": None})
+        if not item:
+            failed.append({"tag_number": tag_num, "reason": "not_found"})
+            continue
+
+        unavailable = _stock_item_unavailable_reason(item)
+        if unavailable:
+            failed.append({"tag_number": tag_num, "reason": unavailable})
+            continue
+
+        # Skip already-printed unless forcing
+        if item.get("rfid_epc") and not force_reprint:
+            skipped.append({"tag_number": tag_num, "reason": "already_printed"})
+            continue
+
+        # Generate EPC
+        epc = item.get("rfid_epc")
+        if not epc:
+            epc = generate_nj_epc(tag_num)
+
+        tspl, _ = build_rfid_tspl(item)
+
+        job = {
+            "id": str(uuid.uuid4()),
+            "tag_number": tag_num,
+            "tspl": tspl,
+            "rfid_epc": epc,
+            "tag_print_reason": reason or "bulk_print",
+            "copies": 1,
+            "status": "queued",
+            "active": True,
+            "attempts": 0,
+            "created_at": now,
+            "created_by": current_user["username"],
+            "claimed_at": None,
+            "claimed_by": None,
+            "printed_at": None,
+            "error": None,
+            "force_reprint": force_reprint,
+            "reprint_reason": reason if force_reprint else None,
+            "queue_group_id": group_id,
+            "queue_sequence": seq,
+        }
+
+        try:
+            await database.db.print_jobs.insert_one(dict(job))
+            queued.append(tag_num)
+        except Exception as e:
+            failed.append({"tag_number": tag_num, "reason": str(e)})
+
+    await create_audit_log(
+        action="stock_rfid_bulk_print_queued",
+        resource_type="print_job_group",
+        resource_id=group_id,
+        user=current_user,
+        details={
+            "queued": len(queued),
+            "skipped": len(skipped),
+            "failed": len(failed),
+            "force_reprint": force_reprint,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return {
+        "group_id": group_id,
+        "queued": len(queued),
+        "skipped": len(skipped),
+        "failed": len(failed),
+        "queued_tags": queued,
+        "skipped_items": skipped,
+        "failed_items": failed,
+    }
+
+
+@router.post("/settings/reset-tag-counter")
+async def reset_tag_counter(
+    new_value: int,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Reset the tag number counter to a specific value. Admin-only, irreversible.
+
+    Use case: After deleting wrongly-entered stock, reset the counter to reuse
+    those tag numbers. The system enforces that new_value must be >= highest
+    existing tag to prevent collisions.
+
+    Safety: checks highest tag_number in stock_items before allowing reset.
+    """
+    if new_value < NEW_STOCK_TAG_NUMBER_START:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Counter must be >= {NEW_STOCK_TAG_NUMBER_START} (import range is 1001-13999)"
+        )
+
+    # Safety check: new value must not collide with existing stock
+    highest = await database.db.stock_items.find_one(
+        {},
+        {"tag_number": 1},
+        sort=[("tag_number", -1)]
+    )
+    highest_tag = highest.get("tag_number", 0) if highest else 0
+
+    if new_value <= highest_tag:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot reset to {new_value}: highest existing tag is {highest_tag}. New value must be > {highest_tag} to avoid collisions."
+        )
+
+    now = get_ist_now_isoformat()
+    old_counter = await database.db.counters.find_one({"_id": TAG_NUMBER_COUNTER_KEY})
+    old_value = old_counter.get("value", 0) if old_counter else 0
+
+    await database.db.counters.update_one(
+        {"_id": TAG_NUMBER_COUNTER_KEY},
+        {"$set": {"value": new_value, "updated_at": now, "updated_by": current_user["username"]}},
+        upsert=True,
+    )
+
+    await create_audit_log(
+        action="tag_counter_reset",
+        resource_type="system_setting",
+        resource_id=TAG_NUMBER_COUNTER_KEY,
+        user=current_user,
+        details={
+            "old_value": old_value,
+            "new_value": new_value,
+            "highest_existing_tag": highest_tag,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return {
+        "counter": TAG_NUMBER_COUNTER_KEY,
+        "old_value": old_value,
+        "new_value": new_value,
+        "highest_existing_tag": highest_tag,
+        "updated_by": current_user["username"],
+        "updated_at": now,
     }
