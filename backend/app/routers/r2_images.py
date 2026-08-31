@@ -28,7 +28,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app import database
-from app.dependencies import require_role, get_current_user
+from app.dependencies import require_role, get_current_user, require_stock_create
 from app.models.user import UserRole
 from app.config import Config
 from app.services.r2_service import (
@@ -905,6 +905,59 @@ async def get_r2_stats(
         "return_images": return_count,
         "total": invoice_count + entry_count + settlement_count + return_count,
         "firm_id": firm_id,
+    }
+
+
+# ── Stock photo picker (staff-safe orphan browser) ────────────────────────────
+
+@router.get("/stock-photo-picker")
+async def list_stock_photo_picker(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    search: Optional[str] = Query(None),
+    current_user: dict = Depends(require_stock_create),
+):
+    """
+    Stock-entry photo picker: paginated orphaned R2 uploads sorted newest first.
+    
+    Staff-safe endpoint that shows only metadata and /api/images/{key} URLs.
+    No deletion capability. Protects uploads newer than 1 hour.
+    
+    Use case: Import Old Stock → Single Stock Form → Browse R2 uploads.
+    The user selects the correct photo, saves the stock form, and the image
+    becomes a normal stock reference (no longer orphaned).
+    """
+    # Scan R2 and collect referenced keys concurrently
+    r2_objects, referenced_keys = await asyncio.gather(
+        list_r2_objects(),
+        _collect_all_referenced_keys(),
+    )
+    
+    classification = _orphaned_objects(r2_objects, referenced_keys)
+    orphaned = classification["orphaned"]
+    
+    # Apply search filter if provided
+    if search:
+        search_lower = search.lower()
+        orphaned = [
+            obj for obj in orphaned
+            if search_lower in obj["key"].lower()
+        ]
+    
+    # Paginate
+    total = len(orphaned)
+    start = (page - 1) * page_size
+    end = start + page_size
+    items = orphaned[start:end]
+    
+    return {
+        "items": items,
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "total_pages": math.ceil(total / page_size) if total else 0,
+        "has_next": end < total,
+        "upload_grace_minutes": ORPHAN_UPLOAD_GRACE_SECONDS // 60,
     }
 
 
