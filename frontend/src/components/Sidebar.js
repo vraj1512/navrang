@@ -38,12 +38,13 @@ import {
   Share2,
   Zap,
   Camera,
+  Printer,
 } from 'lucide-react';
 
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
 // browser history continue to work even when a legacy route is no longer linked.
 export const navConfig = [
-  { label: 'Home', icon: LayoutDashboard, path: '/' },
+  { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
   {
     label: 'Billing',
     icon: Receipt,
@@ -90,6 +91,7 @@ export const navConfig = [
       { label: 'Stock Gallery', icon: Images, path: '/stock/gallery', module: 'inventory_read' },
       { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
       { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },
+      { label: 'Stock System Settings', icon: Printer, path: '/stock-system-settings', adminOnly: true },
     ],
   },
   {
