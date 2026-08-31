@@ -428,6 +428,9 @@ class StockItemUpdate(BaseModel):
     supplier_purity: Optional[float] = Field(None, ge=0, le=999)
     supplier_batch: Optional[str] = None
     po_number: Optional[str] = None
+    tag_print_intent: Optional[TagPrintIntent] = None
+    tag_workflow_required: Optional[bool] = None
+    tag_workflow_state: Optional[TagWorkflowState] = None
     batch_id: Optional[str] = None
     storage_location_name: Optional[str] = None
     notes: Optional[str] = None

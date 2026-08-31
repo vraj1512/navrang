@@ -937,6 +937,15 @@ function SingleStockEntry({ tagNumber }) {
                       ? 'Stick the printed tag on this product, then scan the attached tag.'
                       : 'Waiting for the printer to confirm the tag before attachment.'}
                 </div>
+                {isAdmin && isEdit && tagState !== 'attached_tallied' && (
+                  <button
+                    type="button"
+                    onClick={() => setF((current) => ({ ...current, tag_print_intent: 'existing_tag', tag_workflow_required: true, tag_workflow_state: 'tag_printed' }))}
+                    className="mt-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    Mark existing physical RFID as printed
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <Field label="Scanned EPC *">
