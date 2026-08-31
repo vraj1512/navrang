@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import {
   ShieldCheck, HardDrive, Activity, DownloadCloud, Users as UsersIcon,
-  Trash2, Database, ImageIcon, FileDown, Coins, Bell, ArrowLeft, Server
+  Trash2, Database, ImageIcon, FileDown, Coins, Bell, ArrowLeft, Server, Settings
 } from 'lucide-react';
 
 /**
@@ -68,6 +68,7 @@ export default function AdminControlPanel() {
 
   const tools = [
     { label: 'Users',          desc: 'Manage staff & permissions', icon: UsersIcon, path: '/users',           color: 'blue' },
+    { label: 'Stock Settings', desc: 'Print mode & tag counter',   icon: Settings,  path: '/stock-system-settings', color: 'violet' },
     { label: 'Trash',          desc: 'Soft-deleted records',       icon: Trash2,    path: '/trash',           color: 'slate' },
     { label: 'Data Management',desc: 'Bulk operations',            icon: Database,  path: '/data-management', color: 'amber' },
     { label: 'Purge',          desc: 'Settled supplier cleanup',   icon: Trash2,    path: '/purge',           color: 'red' },
@@ -79,6 +80,7 @@ export default function AdminControlPanel() {
 
   const colorMap = {
     blue:    'bg-blue-50 border-blue-200 text-blue-700',
+    violet:  'bg-violet-50 border-violet-200 text-violet-700',
     slate:   'bg-slate-50 border-slate-200 text-slate-700',
     amber:   'bg-amber-50 border-amber-200 text-amber-700',
     red:     'bg-red-50 border-red-200 text-red-700',
