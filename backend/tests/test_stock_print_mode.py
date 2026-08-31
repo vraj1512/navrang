@@ -79,7 +79,7 @@ def test_bulk_print_job_has_bridge_fields_and_syncs_stock(monkeypatch):
 def test_counter_reset_writes_allocator_sequence_value(monkeypatch):
     counters = SimpleNamespace(
         find_one=AsyncMock(return_value={"sequence_value": 100}),
-        update_one=AsyncMock(),
+        update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)),
     )
     stock_items = SimpleNamespace(find_one=AsyncMock(return_value={"tag_number": 14100}))
     audit = AsyncMock()

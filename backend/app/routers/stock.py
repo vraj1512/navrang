@@ -3201,15 +3201,24 @@ async def reset_tag_counter(
     old_counter = await database.db.counters.find_one({"_id": TAG_NUMBER_COUNTER_KEY})
     old_sequence = int((old_counter or {}).get("sequence_value", 0))
     old_value = old_sequence + NEW_STOCK_TAG_NUMBER_START
+    if new_value < old_value:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot move the tag counter backwards from {old_value} to {new_value}; this could reuse a live tag.",
+        )
     # The allocator increments sequence_value before adding its offset. Set the
     # preceding sequence so the next allocation returns exactly new_value.
     next_sequence = new_value - NEW_STOCK_TAG_NUMBER_START
 
-    await database.db.counters.update_one(
-        {"_id": TAG_NUMBER_COUNTER_KEY},
+    # Compare-and-set prevents a concurrent stock allocation from being
+    # overwritten by this reset after the safety checks have completed.
+    counter_update = await database.db.counters.update_one(
+        {"_id": TAG_NUMBER_COUNTER_KEY, "sequence_value": old_sequence},
         {"$set": {"sequence_value": next_sequence, "updated_at": now, "updated_by": current_user["username"]}},
-        upsert=True,
+        upsert=old_counter is None,
     )
+    if old_counter is not None and counter_update.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Tag counter changed while checking it; no reset was applied. Refresh and try again.")
 
     await create_audit_log(
         action="tag_counter_reset",
