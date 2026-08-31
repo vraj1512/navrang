@@ -50,6 +50,18 @@ def test_bulk_print_and_counter_reset_use_typed_json_payloads():
     assert stock.TagCounterResetRequest(new_value=14000).new_value == 14000
 
 
+def test_existing_tag_intent_skips_print_workflow(monkeypatch):
+    monkeypatch.setattr(stock, "get_ist_now_isoformat", lambda: "2026-08-31T18:00:00+05:30")
+    data = {"gross_weight_grams": 2.5, "huids": []}
+
+    stock._apply_tag_print_decision(data, "existing_tag", "vraj")
+
+    assert data["tag_print_intent"] == "existing_tag"
+    assert data["tag_print_reason"] == "existing_tag"
+    assert data["tag_workflow_required"] is True
+    assert data["tag_workflow_state"] == "tag_printed"
+
+
 def test_bulk_print_job_has_bridge_fields_and_syncs_stock(monkeypatch):
     settings = SimpleNamespace(find_one=AsyncMock(return_value=None))
     stock_items = SimpleNamespace(find_one=AsyncMock(return_value={"id": "14000", "tag_number": 14000, "rfid_epc": None}))

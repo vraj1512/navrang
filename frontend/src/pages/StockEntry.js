@@ -202,6 +202,7 @@ function SingleStockEntry({ tagNumber }) {
   const [printing, setPrinting] = useState(false);
   const [scannedEpc, setScannedEpc] = useState('');
   const [scannedTid, setScannedTid] = useState('');
+  const [existingRfidTag, setExistingRfidTag] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState('');
   const [suppliers, setSuppliers] = useState([]);
@@ -445,6 +446,7 @@ function SingleStockEntry({ tagNumber }) {
       ? null
       : Number(p.supplier_purity);
     p.batch_id = null;
+    if (!isEdit && existingRfidTag) p.tag_print_intent = 'existing_tag';
     if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
     const makingRate = Number(p.making_charge_rate || p.making_charges) || 0;
@@ -583,6 +585,11 @@ function SingleStockEntry({ tagNumber }) {
           }
         }
         if (isMunimImport) clearDraft({ suspend: true });
+        if (existingRfidTag) {
+          toast.success(`Imported as tag #${created.tag_number}. Scan the existing RFID tag to attach it.`);
+          navigate(`/stock/${created.tag_number}/edit`);
+          return;
+        }
         try {
           await post('/stock/print-queue', { tag_number: Number(created.tag_number) });
           toast.success(isMunimImport
@@ -845,6 +852,23 @@ function SingleStockEntry({ tagNumber }) {
           </div>
           </section>
 
+          {!isEdit && isMunimImport && (
+            <section className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={existingRfidTag}
+                  onChange={(event) => setExistingRfidTag(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-emerald-700"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-emerald-900">Existing RFID tag already attached and printed</span>
+                  <span className="mt-0.5 block text-xs text-emerald-800">Use this for recovered stock. The system will not print again; scan the physical tag after saving.</span>
+                </span>
+              </label>
+            </section>
+          )}
+
           <div className="text-xs font-semibold text-gray-400 pt-1">STATUS &amp; LOCATION</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Status">
@@ -889,7 +913,7 @@ function SingleStockEntry({ tagNumber }) {
               disabled={saving}
               className="flex items-center gap-1 bg-amber-600 text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50"
             >
-              <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Save & print tag')}
+              <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : (existingRfidTag ? 'Save & attach existing tag' : 'Save & print tag'))}
             </button>
             {isEdit && (
               <button
@@ -956,7 +980,7 @@ function SingleStockEntry({ tagNumber }) {
             disabled={saving}
             className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
-            <PackageCheck size={17} /> {saving ? 'Saving...' : (isEdit ? 'Save changes' : 'Save & print tag')}
+            <PackageCheck size={17} /> {saving ? 'Saving...' : (isEdit ? 'Save changes' : (existingRfidTag ? 'Save & attach existing tag' : 'Save & print tag'))}
           </button>
           {isEdit && (
             <button

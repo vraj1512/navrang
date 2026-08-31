@@ -684,9 +684,12 @@ def _apply_tag_print_decision(item_data: dict, requested_intent: Optional[str], 
         reason = recommendation_reason
     elif intent == "print_later":
         reason = "deferred"
+    elif intent == "existing_tag":
+        reason = "existing_tag"
     else:
         reason = "manual"
 
+    existing_tag = intent == "existing_tag"
     item_data.update({
         "tag_print_intent": intent,
         "tag_print_recommended": recommended,
@@ -696,7 +699,7 @@ def _apply_tag_print_decision(item_data: dict, requested_intent: Optional[str], 
         "tag_print_decided_at": get_ist_now_isoformat(),
         "tag_print_decided_by": actor,
         "tag_workflow_required": intent != "no_tag",
-        "tag_workflow_state": "product_added" if intent != "no_tag" else None,
+        "tag_workflow_state": "tag_printed" if existing_tag else ("product_added" if intent != "no_tag" else None),
     })
 
 
