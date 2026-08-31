@@ -304,7 +304,7 @@ export default function StockImport() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search HUID, old code, barcode, name"
+                  placeholder="Search HUID, old code, barcode, name, or weight (g)"
                   className="w-full rounded-xl border border-[#E7D9BE] bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
                 />
               </div>

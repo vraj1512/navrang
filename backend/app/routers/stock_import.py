@@ -267,6 +267,7 @@ async def import_queue(
     status: str = Query(STATUS_PENDING),
     search: str = Query(""),
     category: str = Query(""),
+    weight: Optional[float] = Query(None, ge=0, description="Gross weight in grams; matches within 0.001g"),
     limit: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_stock_import),
 ):
@@ -281,7 +282,15 @@ async def import_queue(
     if cat:
         query["category"] = cat
     term = (search or "").strip()
-    if term:
+    numeric_weight = weight if isinstance(weight, (int, float)) else None
+    if numeric_weight is None and term:
+        try:
+            numeric_weight = float(term)
+        except ValueError:
+            numeric_weight = None
+    if numeric_weight is not None:
+        query["gross_weight_grams"] = {"$gte": numeric_weight - 0.001, "$lte": numeric_weight + 0.001}
+    elif term:
         safe = term.replace("\\", "\\\\").replace("$", "").replace("{", "").replace("}", "")
         query["$or"] = [
             {"munim_ref": {"$regex": safe, "$options": "i"}},
