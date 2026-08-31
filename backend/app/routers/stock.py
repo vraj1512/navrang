@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
+from pydantic import BaseModel
 
 from app import database
 from app.utils.security import sanitize_mongodb_input
@@ -2984,9 +2985,13 @@ async def get_print_mode_setting(
     }
 
 
+class PrintModeUpdate(BaseModel):
+    enabled: bool
+
+
 @router.patch("/settings/print-mode")
 async def update_print_mode_setting(
-    enabled: bool,
+    payload: PrintModeUpdate,
     request: Request,
     current_user: dict = Depends(require_admin),
 ):
@@ -2994,6 +2999,7 @@ async def update_print_mode_setting(
     all tag print jobs from being created — useful when entering stock with
     pre-printed tags or during printer maintenance.
     """
+    enabled = payload.enabled
     now = get_ist_now_isoformat()
     await database.db.settings.update_one(
         {"key": "print_mode_enabled"},
