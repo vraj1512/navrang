@@ -44,6 +44,7 @@ from app.models.stock import (
     derive_huid_string,
 )
 from app.dependencies import (
+    require_admin,
     require_stock_create,
     require_stock_delete,
     require_stock_edit,
