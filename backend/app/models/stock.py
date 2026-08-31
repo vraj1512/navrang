@@ -52,8 +52,8 @@ TagWorkflowState = Literal[
     "attached_tallied",
 ]
 
-TagPrintIntent = Literal["print_now", "print_later", "no_tag"]
-TagPrintReason = Literal["under_2g", "has_huid", "manual", "deferred", "not_required"]
+TagPrintIntent = Literal["print_now", "print_later", "existing_tag", "no_tag"]
+TagPrintReason = Literal["under_2g", "has_huid", "manual", "deferred", "existing_tag", "not_required"]
 
 
 class StockAddon(BaseModel):
