@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Stock printing controls now work end to end', desc: 'Bulk print uses the correct printer queue, tag numbers are encoded correctly, and the tag counter now updates the number sequence that new stock actually uses.', commit: '7cc2a809' },
   { type: 'fix', title: 'Print mode toggle works again', desc: 'The stock settings switch now saves the enabled or disabled print mode correctly.', commit: '7aada109' },
   { type: 'fix', title: 'Invoice photos are protected from accidental removal', desc: 'An image is kept in storage while any other invoice still uses it, preventing one invoice cleanup from breaking another invoice photo.', commit: 'ba4cd3b1' },
   { type: 'feat', title: 'Preview and replace invoice photos', desc: 'Click an invoice item photo to open a larger preview, upload a replacement, or choose another existing product image.', commit: 'b6d5055c' },
