@@ -961,6 +961,52 @@ async def list_stock_photo_picker(
     }
 
 
+@router.get("/stock-photo-picker/preview/{r2_key:path}")
+async def preview_stock_photo_picker_image(
+    r2_key: str,
+    current_user: dict = Depends(require_stock_create),
+):
+    """
+    Presigned preview for a single unlinked R2 upload shown in the stock photo
+    picker.
+
+    The authenticated /api/images/{key} proxy only signs URLs for keys that
+    are registered in file_uploads or already referenced by a live record —
+    that is deliberate, so it can't be turned into a signing oracle for
+    arbitrary bucket contents. An orphaned upload is, by definition, neither,
+    so that proxy 404s on it and the picker's thumbnails never load.
+
+    This endpoint re-verifies the key is genuinely unreferenced (not just
+    trusting the list response) and not a protected system path before
+    presigning it, then redirects the same way /api/images/{key} does.
+    """
+    if _is_protected_r2_key(r2_key):
+        raise HTTPException(status_code=404, detail="Image not found")
+
+    referenced = await _collect_all_referenced_keys()
+    if r2_key in referenced:
+        raise HTTPException(status_code=404, detail="Image not found")
+
+    from app.utils.presigned_url_utils import get_presigned_url
+    from fastapi.responses import RedirectResponse
+
+    try:
+        presigned_url = get_presigned_url(r2_key, expiration_seconds=300)
+    except Exception as exc:
+        logging.error("Failed to generate presigned URL for %s: %s", r2_key, exc)
+        raise HTTPException(status_code=500, detail="Failed to generate access URL") from exc
+
+    return RedirectResponse(
+        url=presigned_url,
+        status_code=307,
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
 # ── Orphaned images scan ──────────────────────────────────────────────────────
 
 @router.get("/orphaned-images")

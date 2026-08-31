@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { get } from '../../utils/api';
-import { convertToApiUrl } from '../../utils/imageUtils';
+import { getImageKey } from '../../utils/imageUtils';
 
 /**
  * StockPhotoPickerModal — browse orphaned R2 uploads (newest first) and pick
@@ -131,7 +131,14 @@ export default function StockPhotoPickerModal({ open, onClose, onSelect, multipl
                     className={`group relative aspect-square overflow-hidden rounded-xl border-2 transition ${isSelected ? 'border-[#9B2C3D] ring-2 ring-[#9B2C3D]/30' : 'border-[#E7D9BE] hover:border-[#B58A3A]'}`}
                     title={item.key}
                   >
-                    <img src={convertToApiUrl(item.image_url)} alt={item.key} className="h-full w-full object-cover" loading="lazy" />
+                    <img 
+                      src={`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000'}/api/r2/stock-photo-picker/preview/${getImageKey(item.image_url)}`} 
+                      alt={item.key} 
+                      className="h-full w-full object-cover" 
+                      loading="lazy"
+                      crossOrigin="use-credentials"
+                      onError={(e) => { e.currentTarget.style.opacity = '0.3'; }}
+                    />
                     <div className="absolute inset-x-0 bottom-0 bg-black/60 px-1.5 py-1 text-left">
                       <span className="block truncate text-[9px] text-white">{new Date(item.last_modified).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                     </div>
