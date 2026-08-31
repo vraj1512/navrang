@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Saved stock photos load correctly', desc: 'Photos chosen from Browse uploads now remain attached and display on the stock item after saving.', commit: 'c9cfea58' },
   { type: 'fix', title: 'Uploaded stock photos show previews', desc: 'The Browse uploads gallery now loads photo previews the same way as the R2 image manager, including images stored in private R2 storage.', commit: 'dd9cc809' },
   { type: 'feat', title: 'Browse uploaded photos while adding stock', desc: 'The stock photo field now has a "Browse uploads" button that shows recent R2 uploads not yet linked to any item, newest first, so you can recover and attach photos from a bag scan or bulk upload.', commit: '1a8111fe' },
   { type: 'fix', title: 'Tag counter resets safely', desc: 'The tag counter now updates the sequence used for new stock and refuses unsafe backward or concurrent resets.', commit: 'ff61f657' },
