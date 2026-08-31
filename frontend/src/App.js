@@ -48,6 +48,7 @@ const OperationsHubDashboard = lazy(() => import("./pages/hubs/OperationsHubDash
 const AnalyticsHubDashboard = lazy(() => import("./pages/hubs/AnalyticsHubDashboard"));
 // AdminHub + SystemHub merged into the unified AdminControlPanel below
 const AdminControlPanel = lazy(() => import("./pages/AdminControlPanel"));
+const StockSystemSettings = lazy(() => import("./pages/StockSystemSettings"));
 
 const Module1Dashboard = lazy(() => import("./pages/Module1Dashboard"));
 const SupplierMaster = lazy(() => import("./pages/SupplierMaster"));
@@ -268,6 +269,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <AdminControlPanel />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock-system-settings"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <StockSystemSettings />
                           </ProtectedRoute>
                         }
                       />
