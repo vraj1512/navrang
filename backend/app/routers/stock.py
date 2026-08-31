@@ -2416,6 +2416,9 @@ async def update_stock_item(
     update_fields = update_data.model_dump(exclude_unset=True)
     if not update_fields:
         raise HTTPException(status_code=400, detail="No fields to update")
+    workflow_fields = {"tag_print_intent", "tag_workflow_required", "tag_workflow_state"}
+    if workflow_fields & update_fields.keys() and current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only an admin can mark an existing RFID tag as printed")
     if {"rfid_epc", "rfid_tid", "rfid_encoded_at"} & update_fields.keys():
         await create_audit_log(
             action="stock_update_blocked_rfid_field",
