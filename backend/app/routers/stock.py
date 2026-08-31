@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import database
 from app.utils.security import sanitize_mongodb_input
@@ -2989,6 +2989,16 @@ class PrintModeUpdate(BaseModel):
     enabled: bool
 
 
+class BulkPrintRequest(BaseModel):
+    tag_numbers: List[int] = Field(..., min_length=1, max_length=500)
+    force_reprint: bool = False
+    reason: Optional[str] = None
+
+
+class TagCounterResetRequest(BaseModel):
+    new_value: int
+
+
 @router.patch("/settings/print-mode")
 async def update_print_mode_setting(
     payload: PrintModeUpdate,
@@ -3031,9 +3041,7 @@ async def update_print_mode_setting(
 
 @router.post("/print-jobs/bulk")
 async def queue_rfid_print_jobs_bulk_from_existing(
-    tag_numbers: List[int],
-    force_reprint: bool = False,
-    reason: Optional[str] = None,
+    payload: BulkPrintRequest,
     request: Request = None,
     current_user: dict = Depends(require_stock_print),
 ):
@@ -3043,6 +3051,10 @@ async def queue_rfid_print_jobs_bulk_from_existing(
 
     Returns summary of queued, skipped, and failed items.
     """
+    tag_numbers = payload.tag_numbers
+    force_reprint = payload.force_reprint
+    reason = payload.reason
+
     if force_reprint and current_user.get("role") != "admin":
         raise HTTPException(
             status_code=403,
@@ -3087,13 +3099,17 @@ async def queue_rfid_print_jobs_bulk_from_existing(
         # Generate EPC
         epc = item.get("rfid_epc")
         if not epc:
-            epc = generate_nj_epc(tag_num)
+            epc = tag_number_to_epc(tag_num)
 
         tspl, _ = build_rfid_tspl(item)
 
         job = {
             "id": str(uuid.uuid4()),
+            "type": "stock_rfid_tag",
             "tag_number": tag_num,
+            "stock_item_id": str(item.get("id") or tag_num),
+            "printer": RFID_PRINTER_NAME,
+            "command_language": "TSPL",
             "tspl": tspl,
             "rfid_epc": epc,
             "tag_print_reason": reason or "bulk_print",
@@ -3109,12 +3125,14 @@ async def queue_rfid_print_jobs_bulk_from_existing(
             "error": None,
             "force_reprint": force_reprint,
             "reprint_reason": reason if force_reprint else None,
+            "resolves_unknown_job_id": None,
             "queue_group_id": group_id,
             "queue_sequence": seq,
         }
 
         try:
             await database.db.print_jobs.insert_one(dict(job))
+            await _sync_print_job_to_stock(job, current_user["username"])
             queued.append(tag_num)
         except Exception as e:
             failed.append({"tag_number": tag_num, "reason": str(e)})
@@ -3146,7 +3164,7 @@ async def queue_rfid_print_jobs_bulk_from_existing(
 
 @router.post("/settings/reset-tag-counter")
 async def reset_tag_counter(
-    new_value: int,
+    payload: TagCounterResetRequest,
     request: Request,
     current_user: dict = Depends(require_admin),
 ):
@@ -3158,6 +3176,7 @@ async def reset_tag_counter(
 
     Safety: checks highest tag_number in stock_items before allowing reset.
     """
+    new_value = payload.new_value
     if new_value < NEW_STOCK_TAG_NUMBER_START:
         raise HTTPException(
             status_code=400,
@@ -3166,7 +3185,7 @@ async def reset_tag_counter(
 
     # Safety check: new value must not collide with existing stock
     highest = await database.db.stock_items.find_one(
-        {},
+        {"deleted_at": None},
         {"tag_number": 1},
         sort=[("tag_number", -1)]
     )
@@ -3180,11 +3199,15 @@ async def reset_tag_counter(
 
     now = get_ist_now_isoformat()
     old_counter = await database.db.counters.find_one({"_id": TAG_NUMBER_COUNTER_KEY})
-    old_value = old_counter.get("value", 0) if old_counter else 0
+    old_sequence = int((old_counter or {}).get("sequence_value", 0))
+    old_value = old_sequence + NEW_STOCK_TAG_NUMBER_START
+    # The allocator increments sequence_value before adding its offset. Set the
+    # preceding sequence so the next allocation returns exactly new_value.
+    next_sequence = new_value - NEW_STOCK_TAG_NUMBER_START
 
     await database.db.counters.update_one(
         {"_id": TAG_NUMBER_COUNTER_KEY},
-        {"$set": {"value": new_value, "updated_at": now, "updated_by": current_user["username"]}},
+        {"$set": {"sequence_value": next_sequence, "updated_at": now, "updated_by": current_user["username"]}},
         upsert=True,
     )
 
