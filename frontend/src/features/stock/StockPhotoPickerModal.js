@@ -136,7 +136,6 @@ export default function StockPhotoPickerModal({ open, onClose, onSelect, multipl
                       alt={item.key} 
                       className="h-full w-full object-cover" 
                       loading="lazy"
-                      crossOrigin="use-credentials"
                       onError={(e) => { e.currentTarget.style.opacity = '0.3'; }}
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-black/60 px-1.5 py-1 text-left">
