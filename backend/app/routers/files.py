@@ -82,6 +82,30 @@ async def _is_referenced_by_invoice(image_key: str) -> bool:
     return linked is not None
 
 
+async def _is_referenced_by_stock_item(image_key: str) -> bool:
+    """Allow stock photos selected from the orphan picker after they are linked."""
+    stock_items = getattr(database.db, "stock_items", None)
+    if stock_items is None:
+        return False
+    references = [image_key, f"/api/images/{image_key}"]
+    if R2_PUBLIC_URL:
+        references.append(f"{R2_PUBLIC_URL.rstrip('/')}/{image_key}")
+    linked = await stock_items.find_one(
+        {
+            "$and": [
+                {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
+                {"$or": [
+                    {"image_urls": {"$in": references}},
+                    {"thumbnail_url": {"$in": references}},
+                    {"supplier_tag_image_url": {"$in": references}},
+                ]},
+            ]
+        },
+        {"_id": 1},
+    )
+    return linked is not None
+
+
 @router.post("/upload")
 @limiter.limit("20/minute")  # Max 20 uploads per minute
 async def upload_file(
@@ -324,6 +348,7 @@ async def serve_image(
             not upload
             and not await _is_referenced_by_jewellery_entry(image_key)
             and not await _is_referenced_by_invoice(image_key)
+            and not await _is_referenced_by_stock_item(image_key)
         ):
             raise HTTPException(status_code=404, detail="Image not found")
 
