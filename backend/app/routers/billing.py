@@ -8,6 +8,7 @@ from fastapi.responses import Response, HTMLResponse
 from typing import List, Optional
 import re
 import logging
+import os
 import math
 import copy
 import uuid
@@ -1951,6 +1952,9 @@ async def _invoice_image_referenced_elsewhere(image_key: str, invoice_id: str) -
     """Never remove an R2 object still used by another invoice."""
     invoices = database.db.invoices
     references = [image_key, f"/api/images/{image_key}"]
+    public_url = os.environ.get("R2_PUBLIC_URL", "").rstrip("/")
+    if public_url:
+        references.append(f"{public_url}/{image_key}")
     linked = await invoices.find_one({
         "id": {"$ne": invoice_id},
         "$or": [
