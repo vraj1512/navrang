@@ -1,13 +1,15 @@
 import React, { useRef, useState } from 'react';
 import imageCompression from 'browser-image-compression';
-import { Camera, ImagePlus, Loader2, RotateCw, X } from 'lucide-react';
+import { Camera, FolderOpen, ImagePlus, Loader2, RotateCw, X } from 'lucide-react';
 import { del, postFormData } from '../../utils/api';
 import { convertToApiUrl, getImageKey } from '../../utils/imageUtils';
 import { toast } from 'sonner';
+import StockPhotoPickerModal from './StockPhotoPickerModal';
 
 export default function StockImageField({ label, value, onChange, rotations = [], onRotationsChange, multiple = false, required = false, showOptional = false, invalid = false, deleteOnRemove = false, capture = false }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const urls = multiple ? (value || []) : (value ? [value] : []);
   const rotationAt = (index) => {
     const rotation = Number(rotations?.[index]);
@@ -87,6 +89,22 @@ export default function StockImageField({ label, value, onChange, rotations = []
     onRotationsChange(next);
   }
 
+  function handlePickerSelect(picked) {
+    const pickedUrls = Array.isArray(picked) ? picked : [picked];
+    if (multiple) {
+      const merged = [...urls, ...pickedUrls].slice(0, 5);
+      onChange(merged);
+      if (onRotationsChange) {
+        onRotationsChange(Array.from({ length: merged.length }, (_, index) => rotationAt(index)));
+      }
+      toast.success(pickedUrls.length > 1 ? `${pickedUrls.length} photos added` : 'Photo added');
+    } else {
+      onChange(pickedUrls[0]);
+      if (onRotationsChange) onRotationsChange([]);
+      toast.success('Photo added');
+    }
+  }
+
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -122,8 +140,26 @@ export default function StockImageField({ label, value, onChange, rotations = []
             <span className="text-[10px] font-semibold">{uploading ? 'Uploading' : 'Add photo'}</span>
           </button>
         )}
+        {(multiple || urls.length === 0) && (
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            disabled={uploading || (multiple && urls.length >= 5)}
+            className="flex h-20 min-w-20 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#B58A3A] bg-[#FFFDF8] px-3 text-[#7A5A24] transition hover:bg-[#F7EEDB] active:scale-[.98] disabled:opacity-50"
+          >
+            <FolderOpen size={19} />
+            <span className="text-[10px] font-semibold">Browse uploads</span>
+          </button>
+        )}
       </div>
       <input ref={inputRef} type="file" accept="image/*" capture={capture ? 'environment' : undefined} multiple={multiple} onChange={upload} className="sr-only" />
+      <StockPhotoPickerModal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={handlePickerSelect}
+        multiple={multiple}
+        maxSelectable={multiple ? Math.max(1, 5 - urls.length) : 1}
+      />
     </div>
   );
 }
