@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Keep existing stock visible after RFID updates', desc: 'Legacy stock records created by bulk RFID printing no longer cause the stock list to fail loading.', commit: '872245ff' },
   { type: 'feat', title: 'Search old stock by weight', desc: 'Choose a category such as TOPS, type a gross weight like 5.04, and find matching imported products quickly.', commit: '36e0f752' },
   { type: 'fix', title: 'Mark existing RFID tags from the stock item', desc: 'Admins can now mark an already-printed physical tag as ready directly on an existing stock item, without reprinting it.', commit: '03a826a2' },
   { type: 'fix', title: 'Recover already-printed RFID tags without reprinting', desc: 'Old stock import now has an existing-tag option. It skips the printer and lets the SEUIC scanner verify the physical RFID tag directly.', commit: '226ba603' },
