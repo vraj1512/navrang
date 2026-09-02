@@ -289,7 +289,11 @@ async def import_queue(
         except ValueError:
             numeric_weight = None
     if numeric_weight is not None:
-        query["gross_weight_grams"] = {"$gte": numeric_weight - 0.001, "$lte": numeric_weight + 0.001}
+        safe = term.replace("\\", "\\\\").replace("$", "").replace("{", "").replace("}", "")
+        query["$or"] = [
+            {"gross_weight_grams": {"$gte": numeric_weight - 0.001, "$lte": numeric_weight + 0.001}},
+            {"munim_barcode": {"$regex": safe, "$options": "i"}},
+        ]
     elif term:
         safe = term.replace("\\", "\\\\").replace("$", "").replace("{", "").replace("}", "")
         query["$or"] = [
