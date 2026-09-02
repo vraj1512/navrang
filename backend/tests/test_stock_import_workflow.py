@@ -248,6 +248,13 @@ def test_import_queue_search_includes_legacy_and_per_piece_huids(monkeypatch):
     assert {"huid": {"$regex": "FXKUCC", "$options": "i"}} in staging.query["$or"]
     assert {"huids.huid": {"$regex": "FXKUCC", "$options": "i"}} in staging.query["$or"]
 
+    asyncio.run(stock_import.import_queue(
+        status="pending", search="13060", category="TOPS", limit=50, current_user={}
+    ))
+    assert staging.query["category"] == "TOPS"
+    assert {"munim_barcode": {"$regex": "13060", "$options": "i"}} in staging.query["$or"]
+    assert any("gross_weight_grams" in clause for clause in staging.query["$or"])
+
 
 def test_munim_import_accepts_legacy_21k_purity(monkeypatch):
     staging = SimpleNamespace(find_one=AsyncMock(return_value=pending_import()))
