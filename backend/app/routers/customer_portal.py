@@ -31,7 +31,14 @@ import logging
 router = APIRouter(tags=["Customer Portal"])
 
 # Rate limiter for public endpoints
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 
 class TrackOrderRequest(BaseModel):

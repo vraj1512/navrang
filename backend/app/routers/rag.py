@@ -28,7 +28,14 @@ from app.models.user import UserRole
 from app.services import rag_service
 
 logger = logging.getLogger(__name__)
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter(prefix="/rag", tags=["RAG Search"])
 

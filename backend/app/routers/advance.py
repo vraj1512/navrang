@@ -35,6 +35,18 @@ router = APIRouter(tags=["Advances"])
 
 
 from app.utils.doc_utils import sanitize_doc
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 
 def _resolve_advance_firm(request: Request, body_firm: Optional[str]) -> str:
@@ -102,6 +114,8 @@ def _idempotent_advance_replay(advance: dict, expected_fingerprint: str) -> dict
 
 
 # ── Create Advance Entry ─────────────────────────────────────────────────────
+
+@limiter.limit("60/minute")
 
 @router.post("/advances")
 async def create_advance(
@@ -183,6 +197,8 @@ async def create_advance(
 
 # ── List Advances ────────────────────────────────────────────────────────────
 
+@limiter.limit("60/minute")
+
 @router.get("/advances")
 async def list_advances(
     customer_id: Optional[str] = Query(None),
@@ -222,6 +238,8 @@ async def list_advances(
 # ── Get Advances for a Customer ──────────────────────────────────────────────
 # IMPORTANT: This route MUST come BEFORE /advances/{id} to avoid route conflict
 
+@limiter.limit("60/minute")
+
 @router.get("/advances/customer/{customer_id}")
 async def get_customer_advances(
     customer_id: str,
@@ -253,6 +271,8 @@ async def get_customer_advances(
 
 # ── Get Single Advance ───────────────────────────────────────────────────────
 
+@limiter.limit("60/minute")
+
 @router.get("/advances/{advance_id}")
 async def get_advance(
     advance_id: str,
@@ -281,6 +301,8 @@ async def get_advance(
 
 
 # ── Use Advance Against Invoice ──────────────────────────────────────────────
+
+@limiter.limit("60/minute")
 
 @router.put("/advances/{advance_id}/use")
 async def use_advance(
@@ -498,6 +520,8 @@ async def use_advance(
 
 
 # ── Receipt PDF ──────────────────────────────────────────────────────────────
+
+@limiter.limit("60/minute")
 
 @router.get("/advances/{advance_id}/receipt")
 async def advance_receipt_pdf(

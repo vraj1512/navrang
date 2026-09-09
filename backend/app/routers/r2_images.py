@@ -43,7 +43,14 @@ router = APIRouter()
 
 # Rate limiter — same pattern as auth.py. Shared Redis storage if REDIS_URL is set;
 # falls back to in-memory (acceptable since these are admin-only endpoints).
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 ORPHAN_UPLOAD_GRACE_SECONDS = 60 * 60
 PROTECTED_R2_PREFIXES = ("backups/",)

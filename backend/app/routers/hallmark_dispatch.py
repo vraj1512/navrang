@@ -28,6 +28,18 @@ from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import register_huid_categories
 from app.utils.stock_purity import huid_touch_for_stock
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 
 router = APIRouter(prefix="/hallmark-dispatches", tags=["Hallmark Dispatch"])
@@ -223,6 +235,9 @@ async def _load_dispatch(dispatch_id: str, session=None) -> dict:
     return dispatch
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/centres")
 async def list_hallmark_centres(_: dict = Depends(require_stock_view)):
     return {"centres": DEFAULT_CENTRES}
@@ -250,6 +265,9 @@ def _candidate_query(payload: HallmarkCandidateRequest) -> dict:
             search_conditions.append({"tag_number": int(payload.search)})
         selectors.append({"$or": search_conditions})
     return {"deleted_at": None, "$or": selectors}
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/batches/{batch_id}/exclusion")
@@ -335,6 +353,9 @@ async def set_batch_hallmark_dispatch_exclusion(
     }
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/candidates")
 async def get_hallmark_candidates(
     payload: HallmarkCandidateRequest,
@@ -344,6 +365,9 @@ async def get_hallmark_candidates(
     if len(items) > 500:
         raise HTTPException(status_code=422, detail="Narrow the selection; one dispatch can contain at most 500 products")
     return _candidate_response(items, payload.batch_ids)
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("")
@@ -357,6 +381,9 @@ async def list_hallmark_dispatches(
         query["status"] = status
     rows = await database.db.hallmark_dispatches.find(query).sort("created_at", -1).limit(limit).to_list(limit)
     return {"dispatches": sanitize_doc(rows)}
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("", status_code=201)
@@ -526,6 +553,9 @@ async def _draft_items_from_payload(payload: HallmarkDispatchCreate, session) ->
     return snapshots, centres
 
 
+@limiter.limit("60/minute")
+
+
 @router.put("/{dispatch_id}")
 async def update_hallmark_dispatch_draft(
     dispatch_id: str,
@@ -574,6 +604,9 @@ async def update_hallmark_dispatch_draft(
         ip_address=request.client.host if request.client else "unknown",
     )
     return sanitize_doc(updated)
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/{dispatch_id}/send")
@@ -673,9 +706,15 @@ async def send_hallmark_dispatch(
     return sanitize_doc(updated)
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/{dispatch_id}")
 async def get_hallmark_dispatch(dispatch_id: str, _: dict = Depends(require_stock_view)):
     return sanitize_doc(await _load_dispatch(dispatch_id))
+
+
+@limiter.limit("60/minute")
 
 
 @router.delete("/{dispatch_id}")
@@ -747,6 +786,9 @@ async def delete_hallmark_dispatch(
         ip_address=request.client.host if request.client else "unknown",
     )
     return {"message": f"Dispatch {deleted['dispatch_number']} deleted"}
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/{dispatch_id}/returns")
@@ -964,6 +1006,9 @@ async def return_hallmark_items(
     return sanitize_doc(updated)
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/{dispatch_id}/pdf")
 async def download_hallmark_dispatch_pdf(dispatch_id: str, _: dict = Depends(require_stock_view)):
     dispatch = await _load_dispatch(dispatch_id)
@@ -973,6 +1018,9 @@ async def download_hallmark_dispatch_pdf(dispatch_id: str, _: dict = Depends(req
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={dispatch['dispatch_number']}.pdf"},
     )
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/{dispatch_id}/excel")

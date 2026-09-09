@@ -111,7 +111,7 @@ async def validate_authenticated_token(access_token: str) -> dict:
             detail="User account has been deactivated. Please contact admin.",
         )
 
-    session_token_hash = hash_string(access_token)[:16]
+    session_token_hash = hash_string(access_token)  # full SHA-256 hash
     db = get_database()
     session_record = await db.sessions.find_one(
         {"user_id": user.get("id"), "session_token": session_token_hash},

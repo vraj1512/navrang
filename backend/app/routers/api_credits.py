@@ -23,6 +23,18 @@ from app.config import Config
 from app.database import get_database
 from app.dependencies import require_role
 from app.models.user import UserRole
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 
 router = APIRouter(prefix="/api-credits", tags=["API Credits"])
@@ -463,6 +475,9 @@ async def _legacy_counts() -> dict[str, int]:
     return counts
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/summary")
 async def api_credit_summary(_: dict = Depends(require_role([UserRole.ADMIN]))):
     """Return provider status and record an explicit-refresh project delta."""
@@ -518,6 +533,9 @@ class ProjectBody(BaseModel):
     name: str
 
 
+@limiter.limit("60/minute")
+
+
 @router.put("/project")
 async def set_active_project(
     body: ProjectBody,
@@ -531,6 +549,9 @@ async def set_active_project(
     state["updated_at"] = _utc_now()
     await db[TRACKER_COLLECTION].replace_one({"_id": TRACKER_ID}, state, upsert=True)
     return _tracker_payload(state)
+
+
+@limiter.limit("60/minute")
 
 
 @router.delete("/legacy-data")

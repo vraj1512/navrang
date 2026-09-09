@@ -61,6 +61,7 @@ class Config:
 
     # ============ REDIS CACHING ============
     REDIS_URL: Optional[str] = os.getenv('REDIS_URL') or None  # Optional - caching disabled if not set
+    REDIS_PASSWORD: Optional[str] = os.getenv('REDIS_PASSWORD') or None
     CACHE_TTL: int = int(os.getenv('CACHE_TTL', '300'))
 
     # ============ JWT AUTHENTICATION ============
@@ -71,6 +72,9 @@ class Config:
     # SECURITY: JWT Algorithm Whitelist - only allow HMAC algorithms (not 'none' or asymmetric)
     ALLOWED_JWT_ALGORITHMS = ["HS256", "HS384", "HS512"]
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '480'))
+
+    # Separate Fernet key for stock-gallery share tokens. Must NOT be derived from JWT secret.
+    GALLERY_ENCRYPTION_KEY: str = os.getenv('GALLERY_ENCRYPTION_KEY', '')
 
     # ============ CLOUDFLARE R2 STORAGE ============
     R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')

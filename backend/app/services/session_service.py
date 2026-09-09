@@ -25,7 +25,7 @@ async def create_authenticated_session(
         user_id=user["id"],
         username=user["username"],
         full_name=user["full_name"],
-        session_token=hash_string(access_token)[:16],
+        session_token=hash_string(access_token),  # full SHA-256 hash
         user_agent=user_agent,
         device_type=device_info["device_type"],
         browser=device_info["browser"],

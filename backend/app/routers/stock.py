@@ -61,6 +61,18 @@ from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import register_huid_categories, stock_huid_categories
 from app.utils.stock_purity import canonical_pos_stock_purity, huid_touch_for_stock, pos_stock_purity_values_agree
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 try:
     from PIL import Image
@@ -836,6 +848,8 @@ async def _sync_print_job_to_stock(job: dict, actor: str) -> None:
 # BARCODE ENDPOINTS
 # ============================================================================
 
+@limiter.limit("60/minute")
+
 @router.get("/tag/next", response_model=TagNumberGenerateResponse)
 async def get_next_tag_number(
     request: Request,
@@ -855,6 +869,9 @@ async def get_next_tag_number(
     )
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/batch/next")
 async def get_next_batch_id(
     current_user: dict = Depends(require_stock_create),
@@ -868,6 +885,8 @@ async def get_next_batch_id(
 # ============================================================================
 # STOCK CRUD ENDPOINTS
 # ============================================================================
+
+@limiter.limit("60/minute")
 
 @router.post("", response_model=StockItem, status_code=201)
 async def create_stock_item(
@@ -979,6 +998,9 @@ async def create_stock_item(
     return stock_item
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/idempotency/{idempotency_key}", response_model=StockItem)
 async def get_stock_by_idempotency_key(
     idempotency_key: str,
@@ -999,6 +1021,7 @@ async def get_stock_by_idempotency_key(
 # IMPORTANT: stock_items are SHARED across all firms by owner decision.
 # firm_id filtering is intentionally absent from all stock read endpoints.
 # See CLAUDE.md "IE1 Multi-Firm Mode" section for architecture rationale.
+@limiter.limit("60/minute")
 @router.get("", response_model=StockListResponse)
 async def list_stock_items(
     request: Request,
@@ -1078,6 +1101,9 @@ async def list_stock_items(
         page_size=page_size,
         total_pages=total_pages
     )
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/filter-options")
@@ -1257,6 +1283,9 @@ def _build_stock_list_query(
     return query
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/summary", response_model=List[StockItemSummary])
 async def get_stock_summary(
     request: Request,
@@ -1272,6 +1301,9 @@ async def get_stock_summary(
     cursor = database.db.stock_items.find(query).sort("entry_date", -1).limit(limit)
     items = [StockItemSummary(**doc) async for doc in cursor]
     return items
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/batches/recent")
@@ -1327,6 +1359,9 @@ async def get_recent_stock_batches(
     ]
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/batches/{batch_id}", response_model=StockListResponse)
 async def get_stock_batch(
     batch_id: str,
@@ -1360,6 +1395,9 @@ async def get_stock_batch(
         total_pages=(total + page_size - 1) // page_size,
         batch=_public_mongo_document(batch) if batch else None,
     )
+
+
+@limiter.limit("60/minute")
 
 
 @router.put("/batches/{batch_id}")
@@ -1446,6 +1484,9 @@ async def update_stock_batch_receiving(
         ip_address=request.client.host if request.client else "unknown",
     )
     return batch_document
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/rfid/scan", response_model=RfidScanResponse)
@@ -1586,6 +1627,9 @@ async def scan_rfid_tags(
     }
 
 
+@limiter.limit("60/minute")
+
+
 @router.patch("/rfid/bulk")
 async def bulk_verify_and_save_rfid(
     payload: BulkRfidVerifyRequest,
@@ -1623,6 +1667,9 @@ async def bulk_verify_and_save_rfid(
                 "detail": str(exc.detail),
             })
     return {"verified": verified, "failed": failed}
+
+
+@limiter.limit("60/minute")
 
 
 @router.patch("/location/bulk")
@@ -1776,6 +1823,9 @@ async def assign_stock_storage_location_bulk(
         "assigned": assigned,
         "rejected": rejected,
     }
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/print-queue")
@@ -1936,6 +1986,9 @@ async def queue_rfid_print_job(
     return {"job": job, "already_queued": False}
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/print-queue/bulk")
 async def queue_rfid_print_jobs_bulk(
     payload: BulkPrintQueueRequest,
@@ -1971,6 +2024,9 @@ async def queue_rfid_print_jobs_bulk(
         finally:
             _PRINT_QUEUE_META.reset(token)
     return {"queued": queued, "failed": failed}
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/print-queue/next")
@@ -2071,6 +2127,9 @@ async def claim_next_rfid_print_job(
     raise HTTPException(status_code=503, detail="Too many stale RFID print jobs; retry")
 
 
+@limiter.limit("60/minute")
+
+
 @router.patch("/print-queue/{job_id}")
 async def update_rfid_print_job_status(
     job_id: str,
@@ -2133,6 +2192,9 @@ async def update_rfid_print_job_status(
     return {"job": _public_mongo_document(job)}
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/{tag_number}/tspl")
 async def get_label_tspl(
     tag_number: int,
@@ -2159,6 +2221,9 @@ async def get_label_tspl(
         "printer": "TSC TH340R",
         "verify_required": True,
     }
+
+
+@limiter.limit("60/minute")
 
 
 @router.patch("/{tag_number}/rfid", response_model=StockItem)
@@ -2332,6 +2397,9 @@ async def verify_and_save_rfid(
     return StockItem(**updated_item)
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/pos-search", response_model=List[StockItem])
 async def search_pos_ready_untagged_stock(
     q: str = Query(..., min_length=2, max_length=80),
@@ -2372,6 +2440,9 @@ async def search_pos_ready_untagged_stock(
     return [StockItem(**item) async for item in cursor]
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/pos/{tag_number}", response_model=StockItem)
 async def get_pos_ready_stock_item(
     tag_number: int,
@@ -2388,6 +2459,9 @@ async def get_pos_ready_stock_item(
     return StockItem(**item)
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -2399,6 +2473,9 @@ async def get_stock_item(
     if not item:
         raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
     return StockItem(**item)
+
+
+@limiter.limit("60/minute")
 
 
 @router.patch("/{tag_number}", response_model=StockItem)
@@ -2663,6 +2740,9 @@ async def update_stock_item(
     return StockItem(**updated_item)
 
 
+@limiter.limit("60/minute")
+
+
 @router.delete("/{tag_number}")
 async def delete_stock_item(
     tag_number: int,
@@ -2716,6 +2796,8 @@ async def delete_stock_item(
 # ============================================================================
 # STATUS MANAGEMENT
 # ============================================================================
+
+@limiter.limit("60/minute")
 
 @router.post("/{tag_number}/status")
 async def update_stock_status(
@@ -2783,6 +2865,8 @@ async def update_stock_status(
 # STATISTICS & REPORTS
 # ============================================================================
 
+@limiter.limit("60/minute")
+
 @router.get("/stats/summary")
 async def get_stock_stats(
     request: Request,
@@ -2848,6 +2932,9 @@ async def get_stock_stats(
     }
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/stats/by-location")
 async def get_stock_by_location(
     request: Request,
@@ -2869,6 +2956,9 @@ async def get_stock_by_location(
     ]
 
     return await database.db.stock_items.aggregate(pipeline).to_list(100)
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/needs-hallmarking")
@@ -2923,6 +3013,8 @@ async def get_needs_hallmarking(
 # LABEL/ZPL ENDPOINTS
 # ============================================================================
 
+@limiter.limit("60/minute")
+
 @router.get("/{tag_number}/zpl")
 async def get_label_zpl(
     tag_number: int,
@@ -2972,6 +3064,8 @@ async def get_label_zpl(
 # SYSTEM SETTINGS - PRINT MODE & TAG COUNTER
 # ============================================================================
 
+@limiter.limit("60/minute")
+
 @router.get("/settings/print-mode")
 async def get_print_mode_setting(
     current_user: dict = Depends(require_stock_view),
@@ -3003,6 +3097,9 @@ class BulkPrintRequest(BaseModel):
 
 class TagCounterResetRequest(BaseModel):
     new_value: int
+
+
+@limiter.limit("60/minute")
 
 
 @router.patch("/settings/print-mode")
@@ -3043,6 +3140,9 @@ async def update_print_mode_setting(
         "updated_by": current_user["username"],
         "updated_at": now,
     }
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/print-jobs/bulk")
@@ -3166,6 +3266,9 @@ async def queue_rfid_print_jobs_bulk_from_existing(
         "skipped_items": skipped,
         "failed_items": failed,
     }
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/settings/reset-tag-counter")

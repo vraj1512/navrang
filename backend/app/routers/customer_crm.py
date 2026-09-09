@@ -32,7 +32,14 @@ from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 
 
 router = APIRouter(prefix="/customer-crm", tags=["Customer CRM"])
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 
 SEGMENT_DEFINITIONS = {
