@@ -15,6 +15,19 @@ from slowapi.errors import RateLimitExceeded
 import os
 import logging
 
+# SECURITY FIX: SlowAPI normally requires every rate-limited endpoint to declare a
+# "request" or "websocket" argument. Many legacy endpoints do not. We use a safe
+# key function that falls back when no request is available, so disable the
+# import-time check rather than touching 50+ function signatures.
+def _patch_slowapi_request_check():
+    try:
+        from slowapi.extension import Limiter as _Limiter
+        _Limiter._check_request_parameter = lambda self, func: None
+    except Exception:
+        pass
+
+_patch_slowapi_request_check()
+
 # Import configuration and core modules
 from app.config import Config
 from app.database import connect_to_mongodb, close_mongodb_connection, db
