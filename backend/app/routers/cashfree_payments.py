@@ -45,7 +45,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 _PHONE_RE = re.compile(r"\D+")
 _TERMINAL_ATTEMPT_STATES = {"POSTED", "FAILED", "TERMINATED", "EXPIRED", "USER_DROPPED"}
@@ -1469,13 +1468,11 @@ async def verify_payment_refund(
 
 
 @router.get("/public/{token}")
-@limiter.limit("60/minute")
 async def get_public_payment_request(token: str, request: Request):
     return _customer_safe_request(await _request_from_token(token))
 
 
 @router.post("/public/{token}/session")
-@limiter.limit("10/minute")
 async def create_public_payment_session(token: str, request: Request):
     if not _origin_allowed(request):
         raise HTTPException(status_code=403, detail="Payment page origin is not approved")
@@ -1607,7 +1604,6 @@ async def create_public_payment_session(token: str, request: Request):
 
 
 @router.post("/public/{token}/verify")
-@limiter.limit("30/minute")
 async def verify_public_payment(token: str, request: Request):
     if not _origin_allowed(request):
         raise HTTPException(status_code=403, detail="Payment page origin is not approved")

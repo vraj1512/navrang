@@ -25,17 +25,7 @@ from app.config.seller import get_seller_config
 from app.utils.gst_state_codes import state_for_code, code_for_state, state_code_from_gstin
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 logger = logging.getLogger(__name__)
@@ -201,18 +191,12 @@ def _build_einvoice_payload(invoice: dict) -> dict:
 
 
 # ─── Endpoints ────────────────────────────────────────────────────────────────
-@limiter.limit("60/minute")
 @router.get("/seller-config")
 async def get_seller_details(_: dict = Depends(get_current_user)):
     """Return seller GST registration details — used by frontend."""
     s = get_seller_config()
     # Hide email if not set
     return {k: v for k, v in s.items() if v}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/invoices/{invoice_id}/json")
 async def generate_einvoice_json(
     invoice_id: str,
@@ -246,11 +230,6 @@ async def generate_einvoice_json(
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
     return payload
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/invoices/{invoice_id}/submit")
 async def save_irn_response(
     invoice_id: str,
@@ -292,11 +271,6 @@ async def save_irn_response(
         "ack_date": updated.get("ack_date"),
         "e_invoice_status": updated.get("e_invoice_status"),
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/invoices/{invoice_id}/cancel")
 async def mark_einvoice_cancelled(
     invoice_id: str,

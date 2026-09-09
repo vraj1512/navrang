@@ -26,7 +26,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 from app import database
 from app.utils.security import sanitize_mongodb_input
@@ -95,7 +94,6 @@ async def recalculate_user_balance(user_id: str):
 # ==================== CASH FLOW USERS CRUD ====================
 
 @router.post("/cash-flow/users")
-@limiter.limit("20/minute")
 async def create_cash_flow_user(
     request: Request,
     user_data: CashFlowUserCreate,
@@ -266,7 +264,6 @@ async def delete_cash_flow_user(
 # ==================== CASH FLOW ENTRIES ====================
 
 @router.post("/cash-flow/entries")
-@limiter.limit("50/minute")
 async def create_cash_flow_entry(
     request: Request,
     entry_data: CashFlowEntryCreate,

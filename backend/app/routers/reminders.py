@@ -28,13 +28,11 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
 
 @router.post("/payment-reminders", response_model=PaymentReminder)
-@limiter.limit("10/minute")
 async def create_payment_reminder(
     request: Request,
     reminder: PaymentReminderCreate,
@@ -206,7 +204,6 @@ async def mark_reminder_paid(
 
 
 @router.post("/payment-reminders/{reminder_id}/send")
-@limiter.limit("20/minute")
 async def send_payment_reminder(
     request: Request,
     reminder_id: str,

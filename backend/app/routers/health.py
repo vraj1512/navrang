@@ -12,25 +12,10 @@ from app.services.cache_service import redis_client
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.tasks.voucher_cleanup import cleanup_old_vouchers, get_voucher_cleanup_stats
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter()
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/health")
 async def health_check():
     """
@@ -67,11 +52,6 @@ async def health_check():
         # Redis failure doesn't mark system as degraded (it's optional)
     
     return status
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/health/detailed")
 async def detailed_health_check(_: dict = Depends(get_current_user)):
     """
@@ -167,11 +147,6 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
         }
     
     return detailed_status
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/health/version")
 async def version_check(_: dict = Depends(get_current_user)):
     """
@@ -199,11 +174,6 @@ async def version_check(_: dict = Depends(get_current_user)):
         "version": version,
         "timestamp": get_ist_now_isoformat()
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/ping")
 async def ping():
     """
@@ -211,11 +181,6 @@ async def ping():
     Returns immediately without any database calls
     """
     return {"pong": True, "timestamp": get_ist_now_isoformat()}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/system/voucher-cleanup/stats")
 async def voucher_cleanup_stats(_: dict = Depends(require_role([UserRole.ADMIN]))):
     """
@@ -223,11 +188,6 @@ async def voucher_cleanup_stats(_: dict = Depends(require_role([UserRole.ADMIN])
     Admin only - for monitoring storage usage.
     """
     return await get_voucher_cleanup_stats()
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/system/voucher-cleanup/run")
 async def run_voucher_cleanup(
     background_tasks: BackgroundTasks,
@@ -253,11 +213,6 @@ async def run_voucher_cleanup(
         "dry_run": dry_run,
         "timestamp": get_ist_now_isoformat()
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/system/health")
 async def system_health_metrics(_: dict = Depends(require_role([UserRole.ADMIN]))):
     """
@@ -297,11 +252,6 @@ async def system_health_metrics(_: dict = Depends(require_role([UserRole.ADMIN])
         logging.error(f"Error fetching system health: {e}")
 
     return result
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/system/backup")
 async def create_system_backup(
     _: dict = Depends(require_role([UserRole.ADMIN]))

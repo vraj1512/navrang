@@ -22,17 +22,7 @@ from app.dependencies import get_current_user
 from app.config import Config
 from app.permissions import assigned_permissions_for_user, effective_permissions_for_user, is_time_within_login_window
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -47,7 +37,6 @@ ENVIRONMENT = Config.ENVIRONMENT
 
 
 @router.post("/auth/login", response_model=LoginResponse)
-@limiter.limit("5/minute")  # Max 5 login attempts per minute
 async def login(request: Request, response: Response, user_data: UserLogin):
     """
     🔒 P1 FIX #5: Authenticate user and set httpOnly cookie (XSS protection)
@@ -267,7 +256,6 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     }
 
 @router.get("/auth/me", response_model=User)
-@limiter.limit("100/minute")  # 🚨 HIGH FIX #1: Add rate limiting to prevent abuse
 async def get_me(request: Request, current_user: dict = Depends(get_current_user)):
     """Get current user information"""
     assigned_permissions = assigned_permissions_for_user(current_user)
@@ -365,7 +353,6 @@ class FirmVerifyRequest(BaseModel):
 
 
 @router.post("/auth/verify-firm")
-@limiter.limit("20/minute")
 async def verify_firm_access(
     request: Request,
     body: FirmVerifyRequest,

@@ -45,7 +45,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter(tags=["Gold Rates"])
 
@@ -53,7 +52,6 @@ router = APIRouter(tags=["Gold Rates"])
 # ============== TODAY'S RATE ==============
 
 @router.get("/gold-rates/today", response_model=TodayRateResponse)
-@limiter.limit("60/minute")
 async def get_today_rate(
     request: Request,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
@@ -415,7 +413,6 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
 
 
 @router.get("/gold-rates/radhika/live")
-@limiter.limit("12/minute")
 async def get_radhika_live_rates(
     request: Request,
     _: dict = Depends(require_role([UserRole.ADMIN])),
@@ -427,7 +424,6 @@ async def get_radhika_live_rates(
 
 
 @router.post("/gold-rates/radhika/sync", response_model=GoldRate)
-@limiter.limit("6/minute")
 async def sync_radhika_live_rates(
     request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
@@ -602,7 +598,6 @@ async def update_gold_rate(
 # ============== RATE HISTORY ==============
 
 @router.get("/gold-rates/history")
-@limiter.limit("30/minute")
 async def get_rate_history(
     request: Request,
     days: int = Query(730, ge=1, le=730),

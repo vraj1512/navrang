@@ -14,17 +14,7 @@ from app.utils.image_utils import extract_r2_key_from_url
 from app.utils.audit import create_audit_log
 import logging
 import os
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter()
@@ -113,11 +103,6 @@ async def _calculate_supplier_balance(supplier_id: str) -> dict:
         "total_fine_pending": round(total_fine, 3),
         "total_cash_pending": round(total_cash, 2)
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/purge/eligible-suppliers")
 async def get_eligible_suppliers(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
@@ -165,11 +150,6 @@ async def get_eligible_suppliers(
         "suppliers": eligible_suppliers,
         "count": len(eligible_suppliers)
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/purge/supplier/{supplier_id}")
 async def purge_supplier(
     supplier_id: str,
@@ -359,11 +339,6 @@ async def purge_supplier(
     except Exception as e:
         logging.error(f"Error purging supplier {supplier_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to purge supplier data: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/verify/data-integrity")
 async def verify_data_integrity(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
@@ -561,11 +536,6 @@ async def verify_data_integrity(
     except Exception as e:
         logging.error(f"Error verifying data integrity: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to verify data integrity: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/purge/rejected-approvals")
 async def purge_rejected_approvals(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
@@ -718,11 +688,6 @@ _TRASH_COLLECTION_META = {
     "supplier_returns": ("Supplier Return", "supplier_name",  "id",             None),
     "bring_back_challans": ("Bring Back Challan", "challan_number", "supplier_name", None),
 }
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/trash")
 async def get_trash(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
@@ -785,11 +750,6 @@ async def get_trash(
         "total": len(items),
         "by_type": by_type,
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/trash/{collection}/{record_id}")
 async def permanent_delete_one(
     collection: str,
@@ -825,11 +785,6 @@ async def permanent_delete_one(
         raise HTTPException(status_code=409, detail="Record was restored or already removed. Refresh and try again.")
 
     return {"message": "Permanently deleted", "id": record_id, "collection": collection}
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/trash/{collection}/{record_id}/restore")
 async def restore_record(
     collection: str,
@@ -860,11 +815,6 @@ async def restore_record(
     await coll.update_one({"id": record_id}, {"$set": {"deleted_at": None}})
 
     return {"message": "Restored successfully", "id": record_id, "collection": collection}
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/trash/empty")
 async def empty_trash(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),

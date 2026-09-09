@@ -38,7 +38,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 class TrackOrderRequest(BaseModel):
@@ -96,7 +95,6 @@ def clean_phone_for_match(phone: str) -> list:
 
 
 @router.post("/customer-portal/track")
-@limiter.limit("10/minute")  # Rate limit: 10 requests per minute
 async def track_order(
     request: Request,
     track_request: TrackOrderRequest
@@ -158,7 +156,6 @@ class OrderDetailsRequest(BaseModel):
     customer_phone: str
 
 @router.post("/customer-portal/order")
-@limiter.limit("5/minute")  # SECURITY FIX #11: Tighten rate limit for token verification
 async def get_order_details_secure(
     request: Request,
     details_request: OrderDetailsRequest

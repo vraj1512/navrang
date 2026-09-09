@@ -28,13 +28,11 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
 
 @router.get("/ledger", response_model=List[LedgerSummary])
-@limiter.limit("30/minute")
 async def get_ledger(
     request: Request,
     current_user: dict = Depends(require_ledger_access),

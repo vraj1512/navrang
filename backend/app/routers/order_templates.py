@@ -31,27 +31,10 @@ from app.models.order_template import (
 from app.utils.datetime_utils import get_ist_now_isoformat
 import logging
 import re
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter(tags=["Order Templates"])
-
-
-
-@limiter.limit("60/minute")
-
-
-
 @router.post("/order-templates", status_code=201)
 async def create_template(
     request: CreateOrderTemplateRequest,
@@ -93,11 +76,6 @@ async def create_template(
     except Exception as e:
         logging.error(f"Error creating order template: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to create template: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/order-templates")
 async def list_templates(
     category: Optional[TemplateCategory] = None,
@@ -173,11 +151,6 @@ async def list_templates(
     except Exception as e:
         logging.error(f"Error listing templates: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to fetch templates: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/order-templates/{template_id}")
 async def get_template(
     template_id: str,
@@ -207,11 +180,6 @@ async def get_template(
     except Exception as e:
         logging.error(f"Error fetching template: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to fetch template: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.patch("/order-templates/{template_id}")
 async def update_template(
     template_id: str,
@@ -278,11 +246,6 @@ async def update_template(
     except Exception as e:
         logging.error(f"Error updating template: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to update template: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/order-templates/{template_id}")
 async def delete_template(
     template_id: str,
@@ -324,11 +287,6 @@ async def delete_template(
     except Exception as e:
         logging.error(f"Error deleting template: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to delete template: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/order-templates/{template_id}/use")
 async def increment_usage(
     template_id: str,

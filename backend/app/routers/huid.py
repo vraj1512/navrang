@@ -34,7 +34,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -115,7 +114,6 @@ def _normalized_category_key_expression() -> dict:
 
 
 @router.get("")
-@limiter.limit("120/minute")
 async def list_huid_entries(
     request: Request,
     page: int = 1,
@@ -160,7 +158,6 @@ async def list_huid_entries(
 
 
 @router.get("/groups")
-@limiter.limit("120/minute")
 async def list_huid_entry_groups(
     request: Request,
     page: int = Query(1, ge=1),
@@ -311,7 +308,6 @@ async def check_huid_exists(
 
 
 @router.post("", status_code=201)
-@limiter.limit("30/minute")
 async def create_huid_entry(
     request: Request,
     entry: HUIDEntryCreate,

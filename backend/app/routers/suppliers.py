@@ -16,23 +16,12 @@ from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_supplier_access
 from app.utils.security import sanitize_mongodb_input
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
 
 @router.post("/suppliers", response_model=Supplier)
-@limiter.limit("10/minute")  # P0-5: Rate limit supplier creation to prevent abuse
 async def create_supplier(
     request: Request,
     supplier: SupplierCreate,
@@ -93,7 +82,6 @@ async def get_suppliers(
     return result
 
 @router.put("/suppliers/{supplier_id}", response_model=Supplier)
-@limiter.limit("20/minute")
 async def update_supplier(
     request: Request,
     supplier_id: str,

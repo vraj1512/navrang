@@ -12,17 +12,7 @@ from app.models.session import UserSession, SessionCreate, SessionInfo
 from app.dependencies import get_current_user
 from app.utils.audit import create_audit_log
 from app.utils.security import hash_string, parse_user_agent, get_location_from_ip
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter()
@@ -54,11 +44,6 @@ def _current_session_token_hash(request: Request, cookie_token: Optional[str]) -
     # Login records sessions with the FIRST 16 chars of the SHA-256 hex digest.
     # Match that exactly — full-length comparison was always a miss.
     return hash_string(token)[:16]
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/sessions", response_model=UserSession)
 async def create_session(request: Request, session_data: SessionCreate, current_user: dict = Depends(get_current_user)):
     """
@@ -109,11 +94,6 @@ async def create_session(request: Request, session_data: SessionCreate, current_
     )
 
     return session
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/sessions", response_model=List[SessionInfo])
 async def get_all_sessions(
     request: Request,
@@ -170,11 +150,6 @@ async def get_all_sessions(
         result.append(session_info)
 
     return result
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/sessions/user/{user_id}", response_model=List[SessionInfo])
 async def get_user_sessions(
     user_id: str,
@@ -223,11 +198,6 @@ async def get_user_sessions(
         result.append(session_info)
 
     return result
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/sessions/{session_id}/revoke")
 async def revoke_session(
     session_id: str,
@@ -277,11 +247,6 @@ async def revoke_session(
     )
 
     return {"message": "Session revoked successfully", "session_id": session_id}
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/sessions/user/{user_id}/revoke-all")
 async def revoke_all_user_sessions(
     user_id: str,
@@ -346,11 +311,6 @@ async def revoke_all_user_sessions(
         "message": f"Revoked {result.modified_count} session(s)",
         "revoked_count": result.modified_count
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/sessions/update-activity")
 async def update_session_activity(
     request: Request,
@@ -379,11 +339,6 @@ async def update_session_activity(
     )
 
     return {"message": "Activity updated"}
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/sessions/cleanup-expired")
 async def cleanup_expired_sessions(current_user: dict = Depends(get_current_user)):
     """
@@ -428,11 +383,6 @@ async def cleanup_expired_sessions(current_user: dict = Depends(get_current_user
         "expired_marked": result.modified_count,
         "old_deleted": delete_result.deleted_count
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/sessions/stats/summary")
 async def get_session_stats(current_user: dict = Depends(get_current_user)):
     """

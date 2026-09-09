@@ -22,17 +22,7 @@ from app import database
 from app.config import Config
 from app.dependencies import get_current_user
 from app.utils.datetime_utils import get_ist_now_isoformat
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter()
@@ -51,21 +41,11 @@ class PushSubscriptionIn(BaseModel):
 class MarkReadIn(BaseModel):
     ids: Optional[List[str]] = None
     all: bool = False
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/push/vapid-public-key")
 async def get_vapid_public_key():
     """Public VAPID key for the browser's pushManager.subscribe(). Empty string
     if push is not configured — the frontend treats that as 'push disabled'."""
     return {"public_key": Config.VAPID_PUBLIC_KEY or ""}
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/push/subscribe")
 async def subscribe(sub: PushSubscriptionIn, current_user: dict = Depends(get_current_user)):
     """Upsert this device's subscription, keyed by endpoint (idempotent)."""
@@ -86,11 +66,6 @@ async def subscribe(sub: PushSubscriptionIn, current_user: dict = Depends(get_cu
     except Exception as e:
         logging.error(f"push subscribe failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to save subscription")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/push/unsubscribe")
 async def unsubscribe(sub: dict, current_user: dict = Depends(get_current_user)):
     endpoint = sub.get("endpoint")
@@ -104,11 +79,6 @@ async def unsubscribe(sub: dict, current_user: dict = Depends(get_current_user))
     except Exception as e:
         logging.warning(f"push unsubscribe failed: {e}")
     return {"ok": True}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/notifications/feed")
 async def get_feed(limit: int = 30, current_user: dict = Depends(get_current_user)):
     """This user's recent notifications, newest first."""
@@ -122,11 +92,6 @@ async def get_feed(limit: int = 30, current_user: dict = Depends(get_current_use
     except Exception as e:
         logging.error(f"notifications feed failed: {e}")
         return {"items": []}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/notifications/feed/unread-count")
 async def unread_count(current_user: dict = Depends(get_current_user)):
     user_id = current_user.get("id")
@@ -138,11 +103,6 @@ async def unread_count(current_user: dict = Depends(get_current_user)):
     except Exception as e:
         logging.warning(f"unread-count failed: {e}")
         return {"count": 0}
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/notifications/feed/mark-read")
 async def mark_read(payload: MarkReadIn, current_user: dict = Depends(get_current_user)):
     user_id = current_user.get("id")

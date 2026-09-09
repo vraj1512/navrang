@@ -24,17 +24,7 @@ from app.models.user import UserRole
 from app.utils.audit import create_audit_log
 from app.dependencies import require_installment_access
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -601,7 +591,6 @@ async def delete_installment_plan(
     return {"message": "Installment plan deleted successfully"}
 
 @router.post("/installment-payments", response_model=InstallmentPayment)
-@limiter.limit("30/minute")
 async def record_installment_payment(
     request: Request,
     payment: InstallmentPaymentCreate,

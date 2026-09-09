@@ -23,7 +23,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 class StockReportUnlock(BaseModel):
@@ -69,7 +68,6 @@ def _round_row(row: dict) -> dict:
 
 
 @router.post("/unlock")
-@limiter.limit("5/minute")
 async def unlock_stock_report(
     request: Request,
     body: StockReportUnlock,
