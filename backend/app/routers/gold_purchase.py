@@ -25,17 +25,7 @@ from app.models.gold_purchase import (
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 logger = logging.getLogger(__name__)
@@ -214,7 +204,6 @@ def _strip_id(doc: dict) -> dict:
 
 
 # ─── Preview (live calc, not saved) ───────────────────────────────────────────
-@limiter.limit("60/minute")
 @router.get("/preview")
 async def preview_period(
     start_invoice: Optional[int] = None,
@@ -237,7 +226,6 @@ async def preview_period(
 
 
 # ─── Periods CRUD ─────────────────────────────────────────────────────────────
-@limiter.limit("60/minute")
 @router.post("/periods")
 async def create_period(
     payload: ReconciliationPeriodCreate,
@@ -270,22 +258,12 @@ async def create_period(
         user=current_user,
     )
     return period.model_dump()
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/periods")
 async def list_periods(_: dict = Depends(require_role([UserRole.ADMIN]))):
     items = []
     async for doc in database.db.reconciliation_periods.find().sort("created_at", -1):
         items.append(_strip_id(doc))
     return {"periods": items}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/periods/{period_id}")
 async def get_period_detail(period_id: str, _: dict = Depends(require_role([UserRole.ADMIN]))):
     period = await database.db.reconciliation_periods.find_one({"id": period_id})
@@ -338,11 +316,6 @@ async def get_period_detail(period_id: str, _: dict = Depends(require_role([User
             "net_gst_payable": round(output_gst - input_gst_total, 2),
         },
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.patch("/periods/{period_id}")
 async def patch_period(
     period_id: str,
@@ -362,11 +335,6 @@ async def patch_period(
     if not result:
         raise HTTPException(404, "Period not found")
     return _strip_id(result)
-
-
-@limiter.limit("60/minute")
-
-
 @router.put("/periods/{period_id}")
 async def put_period(
     period_id: str,
@@ -375,11 +343,6 @@ async def put_period(
 ):
     """PUT alias for PATCH — frontend uses put() helper."""
     return await patch_period(period_id, patch, current_user)
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/periods/{period_id}/invoices")
 async def get_period_invoices(
     period_id: str,
@@ -412,11 +375,6 @@ async def get_period_invoices(
         })
     invoices.sort(key=lambda x: x.get("invoice_number") or "", reverse=True)
     return {"invoices": invoices}
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/periods/{period_id}/recompute")
 async def recompute_period(
     period_id: str,
@@ -446,11 +404,6 @@ async def recompute_period(
         user=current_user,
     )
     return {"snapshot": snap.model_dump()}
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/periods/{period_id}")
 async def delete_period(period_id: str, current_user: dict = Depends(require_role([UserRole.ADMIN]))):
     period = await database.db.reconciliation_periods.find_one({"id": period_id})
@@ -483,11 +436,6 @@ async def delete_period(period_id: str, current_user: dict = Depends(require_rol
 async def _insert_deposit_and_cash_flow(session, cash_flow_doc: dict, deposit_doc: dict):
     await database.db.cash_flow_entries.insert_one(cash_flow_doc, session=session)
     await database.db.cash_deposits.insert_one(deposit_doc, session=session)
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/periods/{period_id}/deposits")
 async def add_deposit(
     period_id: str,
@@ -551,11 +499,6 @@ async def add_deposit(
             detail="Deposit could not be recorded safely. No deposit or ledger entry was saved.",
         )
     return deposit_doc
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/periods/{period_id}/deposits/{deposit_id}")
 async def delete_deposit(
     period_id: str, deposit_id: str,
@@ -572,7 +515,6 @@ async def delete_deposit(
 
 
 # ─── Supplier Purchases ───────────────────────────────────────────────────────
-@limiter.limit("60/minute")
 @router.post("/supplier-purchases")
 async def add_supplier_purchase(
     payload: SupplierPurchaseCreate,
@@ -610,11 +552,6 @@ async def add_supplier_purchase(
     )
     await database.db.supplier_purchases.insert_one(purchase.model_dump())
     return purchase.model_dump()
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/supplier-purchases")
 async def list_supplier_purchases(
     period_id: Optional[str] = None,
@@ -635,11 +572,6 @@ async def list_supplier_purchases(
     async for doc in database.db.supplier_purchases.find(q).sort("invoice_date", -1):
         items.append(_strip_id(doc))
     return {"purchases": items}
-
-
-@limiter.limit("60/minute")
-
-
 @router.put("/supplier-purchases/{purchase_id}")
 async def update_supplier_purchase(
     purchase_id: str,
@@ -670,11 +602,6 @@ async def update_supplier_purchase(
     if not result:
         raise HTTPException(404, "Purchase not found")
     return _strip_id(result)
-
-
-@limiter.limit("60/minute")
-
-
 @router.delete("/supplier-purchases/{purchase_id}")
 async def delete_supplier_purchase(
     purchase_id: str,
@@ -711,7 +638,6 @@ async def delete_supplier_purchase(
 
 
 # ─── PDF Export (one-page summary for accountant) ─────────────────────────────
-@limiter.limit("60/minute")
 @router.get("/periods/{period_id}/pdf")
 async def export_period_pdf(period_id: str, _: dict = Depends(require_role([UserRole.ADMIN]))):
     """Generate a one-page PDF summary for the accountant."""

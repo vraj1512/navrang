@@ -50,7 +50,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 ORPHAN_UPLOAD_GRACE_SECONDS = 60 * 60
 PROTECTED_R2_PREFIXES = ("backups/",)
@@ -1017,7 +1016,6 @@ async def preview_stock_photo_picker_image(
 # ── Orphaned images scan ──────────────────────────────────────────────────────
 
 @router.get("/orphaned-images")
-@limiter.limit("1/minute")   # R2-SEC-002: expensive — full R2 bucket list + 5-collection DB walk
 async def list_orphaned_images(
     request: Request,          # required by slowapi rate limiter
     _: dict = Depends(require_role([UserRole.ADMIN])),
@@ -1053,7 +1051,6 @@ async def list_orphaned_images(
 
 
 @router.delete("/orphaned-images/{r2_key:path}")
-@limiter.limit("20/minute")   # R2-SEC-003: prevent rapid-fire scripted deletion
 async def delete_orphaned_image(
     request: Request,           # required by slowapi rate limiter
     r2_key: str,
@@ -1186,7 +1183,6 @@ async def _picker_invoice_images(firm_id: str) -> list:
 
 
 @router.get("/image-picker-gallery")
-@limiter.limit("60/minute")
 async def image_picker_gallery(
     request: Request,
     firm_id: Optional[str] = Query("NJ"),

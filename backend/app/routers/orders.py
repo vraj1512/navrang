@@ -29,7 +29,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 from app import database
 from app.models.order import (
@@ -499,7 +498,6 @@ async def create_order(
 
 
 @router.get("/orders/{order_id}", response_model=Order)
-@limiter.limit("100/minute")
 async def get_order(
     request: Request,
     order_id: str,
@@ -1636,7 +1634,6 @@ async def get_order_payments(
 
 
 @router.patch("/orders/{order_id}/status")
-@limiter.limit("30/minute")
 async def update_order_status(
     request: Request,
     order_id: str,
@@ -1963,7 +1960,6 @@ async def confirm_delivery(
 
 
 @router.get("/orders/analytics/sales-report")
-@limiter.limit("10/minute")
 async def get_sales_analytics(
     request: Request,
     start_date: Optional[str] = None,
@@ -2087,7 +2083,6 @@ async def get_sales_analytics(
 
 
 @router.get("/orders/analytics/pending-collections")
-@limiter.limit("10/minute")
 async def get_pending_collections(
     request: Request,
     firm_id: Optional[str] = Query("NJ"),

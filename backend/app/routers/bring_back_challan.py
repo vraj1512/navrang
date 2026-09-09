@@ -33,7 +33,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 router = APIRouter(prefix="/bring-back-challans", tags=["Bring Back Challan"])
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -68,7 +67,6 @@ def _firm_match_clause(firm_id: str) -> dict:
 # ── Create ────────────────────────────────────────────────────────────────────
 
 @router.post("", status_code=201)
-@limiter.limit("30/minute")
 async def create_bring_back_challan(
     request: Request,
     payload: BringBackChallanCreate,
@@ -308,7 +306,6 @@ async def delete_bring_back_challan(
 # ── PDF Download ──────────────────────────────────────────────────────────────
 
 @router.get("/{challan_id}/pdf")
-@limiter.limit("30/minute")
 async def download_bring_back_challan_pdf(
     request: Request,
     challan_id: str,

@@ -39,17 +39,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
 from app.utils.doc_utils import sanitize_doc
 import logging
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter(tags=["Inventory"])
@@ -276,11 +266,6 @@ async def update_balance(purity: str, quantity_change: float, session=None) -> d
         )
 
     return result
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/inventory/balance")
 async def get_inventory_balance(
     purity: Optional[str] = None,
@@ -323,11 +308,6 @@ async def get_inventory_balance(
     except Exception as e:
         logging.error(f"Error fetching inventory balance: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to fetch inventory balance")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/inventory/transactions")
 async def list_transactions(
     purity: Optional[str] = None,
@@ -359,11 +339,6 @@ async def list_transactions(
     except Exception as e:
         logging.error(f"Error listing transactions: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to list inventory transactions")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/inventory/transactions", status_code=201)
 async def create_transaction(
     request: CreateInventoryTransactionRequest,
@@ -474,11 +449,6 @@ async def create_transaction(
     except Exception as e:
         logging.error(f"Error creating transaction: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to create transaction: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/inventory/allocate-order")
 async def allocate_order(
     order_id: str,
@@ -791,11 +761,6 @@ async def _release_order_in_transaction(
         "message": "Inventory released successfully",
         "releases": sanitize_doc(releases)
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/inventory/release-order")
 async def release_order(
     order_id: str,
@@ -822,11 +787,6 @@ async def release_order(
     except Exception as e:
         logging.error(f"Error releasing inventory: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to release inventory: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/inventory/sync-rates")
 async def sync_gold_rates(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))

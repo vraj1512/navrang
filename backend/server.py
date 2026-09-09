@@ -14,19 +14,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import os
 import logging
-
-# SECURITY FIX: SlowAPI normally requires every rate-limited endpoint to declare a
-# "request" or "websocket" argument. Many legacy endpoints do not. We use a safe
-# key function that falls back when no request is available, so disable the
-# import-time check rather than touching 50+ function signatures.
-def _patch_slowapi_request_check():
-    try:
-        from slowapi.extension import Limiter as _Limiter
-        _Limiter._check_request_parameter = lambda self, func: None
-    except Exception:
-        pass
-
-_patch_slowapi_request_check()
+import time
 
 # Import configuration and core modules
 from app.config import Config
@@ -237,6 +225,32 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                         )
         return await call_next(request)
 
+# ============ SIMPLE RATE LIMIT MIDDLEWARE ============
+
+class SimpleRateLimitMiddleware(BaseHTTPMiddleware):
+    """Lightweight in-memory IP rate limiter to prevent abuse."""
+
+    def __init__(self, app, limit: int = 600, window_seconds: int = 60):
+        super().__init__(app)
+        self.limit = limit
+        self.window = window_seconds
+        self._hits: dict[str, list[float]] = {}
+
+    async def dispatch(self, request, call_next):
+        client_ip = request.client.host if request.client else "unknown"
+        now = time.time()
+        hits = self._hits.get(client_ip, [])
+        hits = [t for t in hits if now - t < self.window]
+        if len(hits) >= self.limit:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded. Try again later."},
+            )
+        hits.append(now)
+        self._hits[client_ip] = hits
+        return await call_next(request)
+
+
 # Middleware stack — Starlette adds these inside-out, so the LAST add_middleware
 # call becomes the outermost layer (first to see requests, last to see responses).
 # CORS must be outermost so it adds headers to ALL responses, including early-return
@@ -247,6 +261,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 # avoids wasting CPU compressing tiny responses.
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=512)
+app.add_middleware(SimpleRateLimitMiddleware, limit=600, window_seconds=60)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(IE1FirmAccessMiddleware)

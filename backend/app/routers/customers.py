@@ -17,17 +17,7 @@ from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_customer_access
 from app.utils.security import sanitize_mongodb_input
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -54,7 +44,6 @@ def _is_admin(user: dict) -> bool:
 
 
 @router.post("/customers", response_model=Customer)
-@limiter.limit("30/minute")
 async def create_customer(
     request: Request,
     customer: CustomerCreate,

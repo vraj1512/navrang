@@ -13,17 +13,7 @@ from typing import Optional
 import logging
 
 from app import database
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 from app.models.user import UserRole
 from app.dependencies import require_role
 from app.services.pdf_generator import generate_settlement_pdf
@@ -38,11 +28,6 @@ from app.services.export_service import (
 )
 
 router = APIRouter()
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/settlement/{settlement_id}/pdf")
 async def export_settlement_pdf(
     settlement_id: str,
@@ -121,11 +106,6 @@ async def export_settlement_pdf(
     except Exception as e:
         logging.error(f"PDF generation failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate PDF. Please contact support if this persists.")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/ledger/csv")
 async def export_ledger_to_csv(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
@@ -172,11 +152,6 @@ async def export_ledger_to_csv(
     except Exception as e:
         logging.error(f"CSV export failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to export CSV. Please contact support if this persists.")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/ledger/excel")
 async def export_ledger_to_excel(
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
@@ -222,11 +197,6 @@ async def export_ledger_to_excel(
     except Exception as e:
         logging.error(f"Excel export failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to export Excel. Please contact support if this persists.")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/customers/csv")
 async def export_customers_to_csv(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
@@ -278,11 +248,6 @@ async def export_customers_to_csv(
     except Exception as e:
         logging.error(f"Customer export failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to export customers. Please contact support if this persists.")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/settlements/csv")
 async def export_settlements_to_csv(
     supplier_id: str = None,
@@ -553,11 +518,6 @@ async def _build_invoice_zip(job_id: str, invoice_ids: list):
         try: _os.remove(_zip_path(job_id))
         except OSError: pass
         logging.error(f"Bulk ZIP job {job_id} failed: {e}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/exports/invoices/bulk-zip")
 async def start_bulk_invoice_zip(
     background_tasks: BackgroundTasks,
@@ -617,11 +577,6 @@ async def start_bulk_invoice_zip(
 
     background_tasks.add_task(_build_invoice_zip, job_id, invoice_ids)
     return {"job_id": job_id, "total": len(invoice_ids)}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/bulk-jobs/{job_id}")
 async def get_bulk_job_status(
     job_id: str,
@@ -633,11 +588,6 @@ async def get_bulk_job_status(
         raise HTTPException(404, "Job not found or expired (jobs expire after 1 hour)")
     return {"job_id": job_id, "status": job["status"], "progress": job["progress"],
             "total": job["total"], "error": job.get("error")}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/bulk-jobs/{job_id}/download")
 async def download_bulk_zip(
     job_id: str,
@@ -722,11 +672,6 @@ def _inv_payment_split(inv: dict) -> dict:
         "adv_cash": round(adv_cash, 2),
         "adv_bank": round(adv_bank, 2),
     }
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/exports/invoices/csv")
 async def export_invoices_csv(
     start_date:    Optional[str] = Query(None, description="YYYY-MM-DD"),

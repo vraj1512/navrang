@@ -23,13 +23,11 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
 
 @router.get("/reports/monthly-summary")
-@limiter.limit("5/minute")
 async def get_monthly_summary(
     request: Request,
     year: int = Query(..., description="Year (e.g., 2025)"),
@@ -127,7 +125,6 @@ async def get_monthly_summary(
 
 
 @router.get("/reports/supplier-activity")
-@limiter.limit("5/minute")
 async def get_supplier_activity_report(
     request: Request,
     supplier_id: str,
@@ -217,7 +214,6 @@ async def get_supplier_activity_report(
 
 
 @router.get("/reports/overdue-summary")
-@limiter.limit("5/minute")
 async def get_overdue_summary(
     request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
@@ -286,7 +282,6 @@ async def get_overdue_summary(
 
 
 @router.get("/reports/payment-collection")
-@limiter.limit("5/minute")
 async def get_payment_collection_report(
     request: Request,
     start_date: str,
@@ -364,7 +359,6 @@ async def get_payment_collection_report(
 
 
 @router.get("/reports/staff-invoice-report")
-@limiter.limit("60/minute")
 async def get_staff_invoice_report(
     request: Request,
     period: str = "month",  # "today" | "week" | "month" | "all"

@@ -22,17 +22,7 @@ from app.dependencies import get_current_user, require_role, require_settlement_
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -116,7 +106,6 @@ def _assert_settlement_idempotency_match(existing: dict, proposed: dict) -> None
 
 
 @router.post("/settlements", response_model=Union[Settlement, ApprovalResponse])
-@limiter.limit("30/minute")  # Rate limit settlements to prevent abuse
 async def create_settlement(
     request: Request,
     settlement: SettlementCreate,
@@ -303,7 +292,6 @@ async def create_settlement(
         raise HTTPException(status_code=500, detail="Failed to create settlement safely")
 
 @router.get("/settlements")
-@limiter.limit("60/minute")
 async def get_settlements(
     request: Request,
     page: int = 1,
@@ -331,7 +319,6 @@ async def get_settlements(
     return result
 
 @router.get("/settlements/supplier/{supplier_id}")
-@limiter.limit("60/minute")
 async def get_supplier_settlements(
     request: Request,
     supplier_id: str,

@@ -20,17 +20,7 @@ from app.services.r2_service import get_r2_client
 from app.utils.audit import create_audit_log
 import os
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -39,7 +29,6 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 
 @router.post("/jewellery-entries", response_model=Union[JewelleryEntry, ApprovalResponse])
-@limiter.limit("60/minute")  # P0-5: Rate limit jewellery entries (max 1 per second)
 async def create_jewellery_entry(
     request: Request,
     entry: JewelleryEntryCreate,

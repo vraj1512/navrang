@@ -25,13 +25,11 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
 
 @router.post("/supplier-returns", response_model=Union[SupplierReturn, ApprovalResponse])
-@limiter.limit("30/minute")
 async def create_supplier_return(
     request: Request,
     supplier_return: SupplierReturnCreate,

@@ -55,7 +55,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -167,7 +166,6 @@ def serialize_authentication_options(options):
 # ============================================================================
 
 @router.post("/auth/webauthn/register/options")
-@limiter.limit("10/minute")
 async def register_options(
     request: Request,
     current_user: dict = Depends(get_current_user)
@@ -238,7 +236,6 @@ async def register_options(
 
 
 @router.post("/auth/webauthn/register/complete")
-@limiter.limit("10/minute")
 async def register_complete(
     request: Request,
     verification: RegistrationVerification,
@@ -363,7 +360,6 @@ async def register_complete(
 # ============================================================================
 
 @router.post("/auth/webauthn/login/options")
-@limiter.limit("20/minute")
 async def login_options(request: Request, body: dict):
     """
     Generate WebAuthn authentication options for biometric login
@@ -558,7 +554,6 @@ async def login_options(request: Request, body: dict):
 
 
 @router.post("/auth/webauthn/login/complete", response_model=LoginResponse)
-@limiter.limit("20/minute")
 async def login_complete(
     request: Request,
     response: Response,

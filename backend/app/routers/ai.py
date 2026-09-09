@@ -22,17 +22,7 @@ from app.services.ai_vision_service import (
 from app.config.ai_config import ai_config
 from app.dependencies import require_role
 from app.models.user import UserRole
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 
@@ -40,9 +30,6 @@ router = APIRouter(prefix="/ai", tags=["AI Services"])
 
 
 # ==================== CONFIGURATION ====================
-
-@limiter.limit("60/minute")
-
 @router.get("/config")
 async def get_ai_config(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
@@ -64,9 +51,6 @@ async def get_ai_config(
 
 
 # ==================== VOICE TRANSCRIPTION ====================
-
-@limiter.limit("60/minute")
-
 @router.post("/voice/transcribe")
 async def transcribe_voice(
     audio: UploadFile = File(..., description="Audio file (mp3, wav, m4a, webm, ogg)"),
@@ -94,11 +78,6 @@ async def transcribe_voice(
     except Exception as e:
         logging.error(f"❌ Transcription error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/voice/extract-order")
 async def extract_order_from_voice(
     audio: UploadFile = File(..., description="Audio file with order details"),
@@ -153,9 +132,6 @@ async def extract_order_from_voice(
 
 
 # ==================== VISION / OCR ====================
-
-@limiter.limit("60/minute")
-
 @router.post("/vision/scan-order-form")
 async def scan_order_form_endpoint(
     image: UploadFile = File(..., description="Image of handwritten/printed order form"),
@@ -188,11 +164,6 @@ async def scan_order_form_endpoint(
     except Exception as e:
         logging.error(f"❌ Order form scan error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Order form scan failed: {str(e)}")
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/vision/detect-jewelry")
 async def detect_jewelry_endpoint(
     image: UploadFile = File(..., description="Photo of jewelry item"),
@@ -228,9 +199,6 @@ async def detect_jewelry_endpoint(
 
 
 # ==================== TEXT EXTRACTION (BONUS) ====================
-
-@limiter.limit("60/minute")
-
 @router.post("/vision/extract-text")
 async def extract_text_from_image(
     image: UploadFile = File(..., description="Image with text"),

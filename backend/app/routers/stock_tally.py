@@ -24,17 +24,7 @@ from app.models.stock_tally import (
 )
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 
@@ -351,11 +341,6 @@ def _blocking_completion_reasons(report: dict) -> list[str]:
         for read in report.get("unexpected_reads", [])
         if read.get("reason") in BLOCKING_COMPLETION_REASONS
     })
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("", response_model=StockTallyMutationResponse, status_code=201)
 async def create_stock_tally(
     payload: StockTallyCreateRequest,
@@ -459,11 +444,6 @@ async def create_stock_tally(
         ip_address=request.client.host if request.client else "unknown",
     )
     return {"session": build_tally_detail(document), "idempotent_replay": False}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("", response_model=StockTallyListResponse)
 async def list_stock_tallies(
     status: Optional[str] = Query(None, pattern="^(active|completed)$"),
@@ -497,11 +477,6 @@ async def list_stock_tallies(
     ).sort("created_at", -1).limit(limit)
     documents = [document async for document in cursor]
     return {"items": [_summary(document) for document in documents], "total": total}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/{tally_id}", response_model=StockTallyDetail)
 async def get_stock_tally(
     tally_id: str,
@@ -512,11 +487,6 @@ async def get_stock_tally(
     if not document:
         raise HTTPException(status_code=404, detail="Stock tally not found")
     return build_tally_detail(document)
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/{tally_id}/resume", response_model=StockTallyDetail)
 async def resume_stock_tally(
     tally_id: str,
@@ -530,11 +500,6 @@ async def resume_stock_tally(
     if document.get("status") != "active":
         raise HTTPException(status_code=409, detail="Completed stock tallies cannot be resumed")
     return build_tally_detail(document)
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/{tally_id}/scans", response_model=StockTallyMutationResponse)
 async def append_stock_tally_scan(
     tally_id: str,
@@ -827,11 +792,6 @@ async def append_stock_tally_scan(
         ip_address=request.client.host if request.client else "unknown",
     )
     return {"session": report, "idempotent_replay": False}
-
-
-@limiter.limit("60/minute")
-
-
 @router.post("/{tally_id}/complete", response_model=StockTallyMutationResponse)
 async def complete_stock_tally(
     tally_id: str,
@@ -892,11 +852,6 @@ async def complete_stock_tally(
         ip_address=request.client.host if request.client else "unknown",
     )
     return {"session": report, "idempotent_replay": False}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/{tally_id}/report", response_model=StockTallyDetail)
 async def get_stock_tally_report(
     tally_id: str,

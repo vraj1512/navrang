@@ -24,17 +24,7 @@ from app.services.r2_service import get_r2_client
 # R2 Configuration
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -277,7 +267,6 @@ async def get_pending_approvals(
     return result
 
 @router.post("/approvals/{approval_id}/approve")
-@limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
 async def approve_entry(
     request: Request,
     approval_id: str,
@@ -466,7 +455,6 @@ async def approve_entry(
         raise HTTPException(status_code=500, detail="Failed to approve entry. Please try again.")
 
 @router.post("/approvals/bulk-approve")
-@limiter.limit("30/minute")  # Rate limit bulk approvals
 async def bulk_approve_entries(
     request: Request,
     approval_ids: List[str],
@@ -675,7 +663,6 @@ async def bulk_approve_entries(
     }
 
 @router.post("/approvals/{approval_id}/edit-and-approve")
-@limiter.limit("60/minute")  # Rate limit approvals to prevent abuse
 async def edit_and_approve_entry(
     request: Request,
     approval_id: str,

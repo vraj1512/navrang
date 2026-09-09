@@ -21,17 +21,7 @@ from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.dependencies import require_customer_finance_access, require_role, verify_firm_access
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -212,7 +202,6 @@ async def _record_debit_payment_atomic(
 
 
 @router.post("/customer-debits", response_model=CustomerDebit)
-@limiter.limit("60/minute")  # P0-5: Rate limit financial transactions
 async def create_customer_debit(
     request: Request,
     debit: CustomerDebitCreate,
@@ -369,7 +358,6 @@ async def get_customer_debits(
     return result
 
 @router.post("/customer-debits/{debit_id}/payments", response_model=CustomerDebitPayment)
-@limiter.limit("30/minute")
 async def record_debit_payment(
     request: Request,
     debit_id: str,

@@ -35,7 +35,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter(prefix="/rag", tags=["RAG Search"])
 
@@ -65,7 +64,6 @@ class IndexDocRequest(BaseModel):
 # ── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.post("/ask", response_model=AskResponse)
-@limiter.limit("20/minute")
 async def ask_question(
     request: Request,
     body: AskRequest,
@@ -105,7 +103,6 @@ async def get_index_status(
 
 
 @router.get("/suggest")
-@limiter.limit("10/minute")
 async def suggest_questions(
     request: Request,
     firm_id: str = "NJ",
@@ -117,7 +114,6 @@ async def suggest_questions(
 
 
 @router.post("/reindex")
-@limiter.limit("2/minute")
 async def trigger_reindex(
     request: Request,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),

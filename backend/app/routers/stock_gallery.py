@@ -34,7 +34,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 MAX_SHARE_ITEMS = 200
 MAX_PREVIEW_ITEMS = 1000
@@ -983,7 +982,6 @@ async def _load_public_share(token: str) -> dict:
 
 
 @router.get("/public/{token}")
-@limiter.limit("60/minute")
 async def get_public_gallery(
     request: Request,
     response: Response,
@@ -1005,7 +1003,6 @@ async def get_public_gallery(
 
 
 @router.post("/public/{token}/unlock")
-@limiter.limit("10/minute")
 async def unlock_public_gallery(
     request: Request,
     response: Response,

@@ -33,7 +33,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 router = APIRouter(prefix="/challans", tags=["Delivery Challan"])
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -61,7 +60,6 @@ async def _next_challan_number(firm_id: str = "NJ") -> str:
 # ── Create ────────────────────────────────────────────────────────────────────
 
 @router.post("", status_code=201)
-@limiter.limit("30/minute")
 async def create_challan(
     request: Request,
     payload: DigitalChallanCreate,
@@ -268,7 +266,6 @@ async def delete_challan(
 # ── PDF Download (generates 3-copy PDF) ─────────────────────────────────────
 
 @router.get("/{challan_id}/pdf")
-@limiter.limit("30/minute")
 async def download_challan_pdf(
     request: Request,
     challan_id: str,

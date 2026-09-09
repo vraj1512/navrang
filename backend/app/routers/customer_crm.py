@@ -39,7 +39,6 @@ def _safe_remote_address(request=None):
     except Exception:
         return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 SEGMENT_DEFINITIONS = {
@@ -339,7 +338,6 @@ async def get_customer_crm_profile(
 
 
 @router.post("/customers/{customer_id}/interactions", response_model=CustomerInteraction)
-@limiter.limit("30/minute")
 async def create_customer_interaction(
     request: Request,
     customer_id: str,
@@ -421,7 +419,6 @@ async def list_customer_ai_proposals(
 
 
 @router.post("/customers/{customer_id}/ai-proposals", response_model=CustomerAIProposal)
-@limiter.limit("20/minute")
 async def create_customer_ai_proposal(
     request: Request,
     customer_id: str,

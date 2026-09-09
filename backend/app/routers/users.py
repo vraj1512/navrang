@@ -26,17 +26,7 @@ from app.permissions import (
     normalize_permission_ids,
 )
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 router = APIRouter()
 
@@ -135,7 +125,6 @@ async def get_user_from_db(username: str):
 
 
 @router.post("/users", response_model=User)
-@limiter.limit("3/hour")  # Strict rate limit: 3 user creations per hour to prevent abuse
 async def create_user(
     request: Request,
     user_data: UserCreate,
@@ -264,7 +253,6 @@ async def get_users(
     return result
 
 @router.delete("/users/{user_id}")
-@limiter.limit("10/hour")  # P0-5: Rate limit user deletion (destructive operation)
 async def delete_user(
     request: Request,
     user_id: str,
@@ -365,7 +353,6 @@ async def restore_user(
     return {"message": f"User '{user.get('username')}' restored successfully"}
 
 @router.put("/users/{user_id}/permissions")
-@limiter.limit("20/minute")  # 🚨 HIGH FIX #1: Rate limit permission updates
 async def update_user_permissions(
     request: Request,
     user_id: str,
@@ -584,7 +571,6 @@ async def get_user_activity(
     }
 
 @router.post("/users/change-password")
-@limiter.limit("5/hour")  # P0-5: Rate limit password changes to prevent brute force
 async def change_own_password(
     request: Request,
     password_data: PasswordChange,
@@ -649,7 +635,6 @@ async def change_own_password(
     return {"message": "Password changed successfully. Please log in again on other devices."}
 
 @router.post("/users/{user_id}/reset-password")
-@limiter.limit("5/hour")  # Rate limit admin password resets to prevent brute force
 async def admin_reset_user_password(
     request: Request,
     user_id: str,
@@ -715,7 +700,6 @@ async def admin_reset_user_password(
     }
 
 @router.post("/users/{user_id}/toggle-active")
-@limiter.limit("20/minute")  # Rate limit to prevent abuse
 async def toggle_user_active_status(
     request: Request,
     user_id: str,

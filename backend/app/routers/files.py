@@ -18,17 +18,7 @@ from app.services.r2_service import get_r2_client
 from app.utils.security import validate_image_file, generate_unique_filename
 from app.config import Config
 
-# Import rate limiter from main server
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 # R2 Configuration
 from botocore.exceptions import ClientError
@@ -114,7 +104,6 @@ async def _is_referenced_by_stock_item(image_key: str) -> bool:
 
 
 @router.post("/upload")
-@limiter.limit("20/minute")  # Max 20 uploads per minute
 async def upload_file(
     request: Request,
     file: UploadFile = File(...),

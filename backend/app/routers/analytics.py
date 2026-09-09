@@ -14,25 +14,10 @@ from app.dependencies import get_current_user, require_role, verify_firm_access,
 from app.models.user import UserRole
 from app.services.cache_service import get_cached, set_cached
 from app.utils.audit import create_audit_log
-# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
-from slowapi import Limiter
-from slowapi.util import get_remote_address
-def _safe_remote_address(request=None):
-    """Return client IP when a Request is available, otherwise a safe fallback."""
-    try:
-        return get_remote_address(request)
-    except Exception:
-        return "no-request"
 
-limiter = Limiter(key_func=_safe_remote_address)
 
 
 router = APIRouter()
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/dashboard-metrics")
 async def get_dashboard_metrics(
     request: Request,
@@ -218,11 +203,6 @@ async def get_dashboard_metrics(
     except Exception as e:
         logging.error(f"Error calculating dashboard metrics: {e}")
         raise HTTPException(status_code=500, detail="Failed to calculate dashboard metrics")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/sales-trend")
 async def get_sales_trend(
     period: str = "week",  # week, month, year
@@ -327,11 +307,6 @@ async def get_sales_trend(
     except Exception as e:
         logging.error(f"Error calculating sales trend: {e}")
         raise HTTPException(status_code=500, detail="Failed to calculate sales trend")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/top-suppliers")
 async def get_top_suppliers(
     limit: int = 5,
@@ -456,11 +431,6 @@ async def get_top_suppliers(
     except Exception as e:
         logging.error(f"Error calculating top suppliers: {e}")
         raise HTTPException(status_code=500, detail="Failed to calculate top suppliers")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/recent-activity")
 async def get_recent_activity(
     request: Request,
@@ -524,11 +494,6 @@ async def get_recent_activity(
     except Exception as e:
         logging.error(f"Error fetching recent activity: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch recent activity")
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/health-score")
 async def get_health_score(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
@@ -579,11 +544,6 @@ async def get_health_score(
     except Exception as e:
         logging.error(f"Error calculating health score: {e}")
         return cached or {"score": 85}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/pending-counts")
 async def get_pending_counts(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
@@ -632,11 +592,6 @@ async def get_pending_counts(
     except Exception as e:
         logging.error(f"Error fetching pending counts: {e}")
         return cached or {"orders": 0, "operations": 0, "finance": 0, "admin": 0}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/admin-metrics")
 async def get_admin_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN]))
@@ -670,11 +625,6 @@ async def get_admin_metrics(
     except Exception as e:
         logging.error(f"Error fetching admin metrics: {e}")
         return {"active_users": 0, "gold_rate": 0, "pending_approvals": 0, "system_health": 100, "gold_rate_change": 0}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/finance-metrics")
 async def get_finance_metrics(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
@@ -759,11 +709,6 @@ async def get_finance_metrics(
     except Exception as e:
         logging.error(f"Error fetching finance metrics: {e}")
         return cached or {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/operations-metrics")
 async def get_operations_metrics(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
@@ -825,11 +770,6 @@ async def get_operations_metrics(
     except Exception as e:
         logging.error(f"Error fetching operations metrics: {e}")
         return cached or {"pending_entries": 0, "today_production": 0, "inventory_level": 0, "supplier_balances": 0, "today_settlements": 0, "pending_returns": 0}
-
-
-@limiter.limit("60/minute")
-
-
 @router.get("/analytics/order-metrics")
 async def get_order_metrics(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
