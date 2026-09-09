@@ -6,7 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
-  { type: 'fix', title: 'Stop duplicate invoices when saving a bill', desc: 'If the network hiccups while creating a draft, the same bill is returned instead of making 10 copies. Also fixes the rare customer-contact collision that used to break the save.', commit: '194f138e' },
+  { type: 'fix', title: 'Stop duplicate invoices when saving a bill', desc: 'If the network hiccups while creating a draft, the same bill is returned instead of making 10 copies. Also fixes the rare customer-contact collision that used to break the save.', commit: '1fc8d342' },
   { type: 'shield', title: 'Security hardening pass completed', desc: 'Fixed XSS holes in invoices, delivery pages, and GST reports; added rate limits across sensitive API routes; moved session tokens to full hash; separated gallery encryption key; secured Redis with a password and removed MongoDB host port exposure.', commit: 'c77243f4' },
   { type: 'fix', title: 'Find old stock by barcode number', desc: 'Numeric searches such as 13060 now match imported barcodes while category buttons continue to narrow the results.', commit: '1d156369' },
   { type: 'fix', title: 'Keep existing stock visible after RFID updates', desc: 'Legacy stock records created by bulk RFID printing no longer cause the stock list to fail loading.', commit: '872245ff' },
