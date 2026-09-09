@@ -237,6 +237,7 @@ export default function POS() {
   const barcodeRef = useRef(null);
   // Stable idempotency key per checkout session — generated once on first finalize attempt,
   // reused on any retry within the same session, cleared after success or reset.
+  const draftKeyRef = useRef(null);
   const finalizeKeyRef = useRef(null);
   const [payments, setPayments] = useState([{ mode: 'Cash', reference: '', amount: '' }]);
   const [discountMode, setDiscountMode] = useState('amount');
@@ -625,7 +626,12 @@ export default function POS() {
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null, status: 'Draft',
         firm_id: currentFirmId,
+        idempotency_key: draftKeyRef.current,
       };
+      if (!draftKeyRef.current) {
+        draftKeyRef.current = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+      }
+      payload.idempotency_key = draftKeyRef.current;
       let invoiceId = resumeId;
       if (resumeId) {
         await put(`/invoices/${resumeId}`, payload);
@@ -644,6 +650,7 @@ export default function POS() {
         { headers: { 'Idempotency-Key': finalizeKeyRef.current } }
       );
       const f = fr.data || fr;
+      draftKeyRef.current = null; // clear so a brand-new bill gets a fresh draft key
       finalizeKeyRef.current = null; // clear so a brand-new bill gets a fresh key
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
     } catch (err) {
@@ -651,6 +658,7 @@ export default function POS() {
       if (isSecondFirmMode && invoiceId && detail.startsWith('Admin approval is required before IE1 can sell restricted HUID')) {
         try {
           const approval = await post(`/invoices/${invoiceId}/ie1-huid-sale-approval`, {});
+          draftKeyRef.current = null;
           finalizeKeyRef.current = null;
           toast.message((approval.data || approval).message || 'Sent to an admin for review');
         } catch (approvalError) {
@@ -703,12 +711,17 @@ export default function POS() {
         payment_due_date: paymentDueDate || null,
         payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
         balance_due: balanceDue, notes: notes || null,
+        idempotency_key: draftKeyRef.current,
         // NOTE: deliberately NOT sending status here. On a fresh bill POST /draft forces
         // "Draft" server-side; on resume the PUT would otherwise DEMOTE an existing
         // Estimate back to Draft — and if the /to-estimate call below then failed, the
         // invoice would be stuck as a Draft (the "Save as Estimate saved a draft" bug).
         firm_id: currentFirmId,
       };
+      if (!draftKeyRef.current) {
+        draftKeyRef.current = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+      }
+      payload.idempotency_key = draftKeyRef.current;
       let invoiceId = resumeId;
       if (resumeId) {
         await put(`/invoices/${resumeId}`, payload);
@@ -737,7 +750,7 @@ export default function POS() {
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
     window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
   };
-  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
+  const reset = () => { clearDraft(); draftKeyRef.current = null; finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setPaymentDueDate(''); setFinalInvoice(null); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
