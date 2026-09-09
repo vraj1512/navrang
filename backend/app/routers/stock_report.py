@@ -16,7 +16,14 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.security import create_access_token, decode_token, verify_password
 
 router = APIRouter(prefix="/stock-report", tags=["Stock Report"])
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 
 class StockReportUnlock(BaseModel):

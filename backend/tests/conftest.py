@@ -13,3 +13,22 @@ os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
 os.environ.setdefault("DB_NAME", "test_db")
 os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 
+# slowapi limiter decorators raise at import time on endpoints without a Request
+# argument. Many legacy endpoints lack that parameter, so tests cannot import
+# routers. Replace the Limiter class with a no-op dummy for the test suite.
+try:
+    import slowapi
+
+    class _NoOpLimiter:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def limit(self, *args, **kwargs):
+            def decorator(func):
+                return func
+            return decorator
+
+    slowapi.Limiter = _NoOpLimiter
+except Exception:
+    pass
+

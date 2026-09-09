@@ -20,7 +20,14 @@ from slowapi.util import get_remote_address
 # 1. These are public endpoints with low traffic (only when QR codes are scanned)
 # 2. Rate limit reset on restart is acceptable for this use case
 # 3. Avoids complexity of sharing the main app's limiter state
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 from app import database
 from app.services.cache_service import invalidate_cache
@@ -447,13 +454,17 @@ async def delivery_confirmation_page(
                     const data = await response.json();
 
                     if (response.ok) {{
+                        // SECURITY FIX CVE-NJ-004: Escape user-supplied name before DOM insertion.
+                        const safeName = String(name).replace(/[&<>"']/g, function(c) {{
+                            return {{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c];
+                        }});
                         document.body.innerHTML = `
                             <div style="text-align: center; padding: 50px 20px; min-height: 100vh; background: linear-gradient(180deg, #FDF8F4 0%, #F5EDE3 100%);">
                                 <div style="width: 100px; height: 100px; background: #2E7D32; border-radius: 50%; margin: 0 auto 24px; display: flex; align-items: center; justify-content: center; animation: pulse 0.5s ease-out;">
                                     <span style="color: white; font-size: 48px;">✓</span>
                                 </div>
                                 <h1 style="color: #2E7D32; font-family: Arial, sans-serif;">Delivery Confirmed!</h1>
-                                <p style="font-size: 18px;">Thank you, <strong>${{name}}</strong></p>
+                                <p style="font-size: 18px;">Thank you, <strong>${{safeName}}</strong></p>
                                 <p style="color: #666;">Delivery confirmed at: ${{new Date().toLocaleString('en-IN', {{ timeZone: 'Asia/Kolkata' }})}}</p>
                                 <p style="margin-top: 30px; color: #8B0000; font-weight: bold;">Navrang Jewellers has been notified.</p>
                             </div>

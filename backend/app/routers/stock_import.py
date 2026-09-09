@@ -13,6 +13,18 @@ from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.stock_purity import canonical_import_pos_stock_purity
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 router = APIRouter(prefix="/stock-import", tags=["Stock Import"])
 
@@ -220,6 +232,9 @@ async def _seed_rows(rows: List[SeedRow], request: Request, current_user: dict, 
     return {"inserted": inserted, "already_present": skipped}
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/seed")
 async def seed_import_queue(
     request: Request,
@@ -227,6 +242,9 @@ async def seed_import_queue(
     current_user: dict = Depends(require_stock_import),
 ):
     return await _seed_rows(body.rows, request, current_user, "manual")
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/seed-trial")
@@ -238,6 +256,9 @@ async def seed_trial_import_queue(
     return await _seed_rows(rows, request, current_user, "trial")
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/seed-remaining")
 async def seed_remaining_import_queue(
     request: Request,
@@ -245,6 +266,9 @@ async def seed_remaining_import_queue(
 ):
     rows = _load_seed_file(REMAINING_SEED_FILE)
     return await _seed_rows(rows, request, current_user, "remaining")
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/stats")
@@ -260,6 +284,9 @@ async def import_stats(current_user: dict = Depends(require_stock_import)):
         "skipped": skipped,
         "total": pending + imported + skipped,
     }
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/queue")
@@ -312,6 +339,9 @@ async def import_queue(
     return {"items": items, "count": len(items)}
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/categories")
 async def import_categories(
     status: str = Query(STATUS_PENDING),
@@ -330,6 +360,9 @@ async def import_categories(
     async for row in database.db.munim_import_staging.aggregate(pipeline):
         rows.append({"category": row.get("_id") or "Uncategorised", "count": row.get("count", 0)})
     return {"categories": rows}
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/catalog")
@@ -371,6 +404,9 @@ async def import_catalog(current_user: dict = Depends(require_stock_import)):
         return values
 
     return {"item_names": await grouped("item_name"), "categories": await grouped("category")}
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/catalog/apply")
@@ -450,6 +486,9 @@ async def apply_import_catalog(
     return {"staging_updates": staging_updates, "stock_updates": stock_updates}
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/{munim_ref}")
 async def get_import_piece(
     munim_ref: str,
@@ -462,6 +501,9 @@ async def get_import_piece(
     out = sanitize_doc(doc)
     out["prefill"] = _prefill(doc)
     return out
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/{munim_ref}/imported")
@@ -560,6 +602,9 @@ def _reconcile_linked_stock(doc: dict, stock: dict) -> dict:
     return update
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/{munim_ref}/link-existing")
 async def link_existing_stock_item(
     munim_ref: str,
@@ -622,6 +667,9 @@ async def link_existing_stock_item(
     return {"munim_ref": munim_ref, "new_tag_number": body.tag_number, "linked_existing": True}
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/{munim_ref}/skip")
 async def skip_import_piece(
     munim_ref: str,
@@ -651,6 +699,9 @@ async def skip_import_piece(
         ip_address=request.client.host if request.client else "unknown",
     )
     return {"munim_ref": munim_ref, "skipped": True}
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/{munim_ref}/reopen")

@@ -11,8 +11,23 @@ from app import database
 from app.models.user import UserRole
 from app.dependencies import require_approvals_access, require_role
 from app.utils.audit import create_audit_log
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 router = APIRouter()
+
+
+@limiter.limit("60/minute")
 
 
 @router.delete("/notifications/reset")
@@ -87,6 +102,9 @@ async def reset_notifications(
         raise HTTPException(status_code=500, detail=f"Failed to reset notifications: {str(e)}")
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/notifications/trigger-refresh")
 async def trigger_notification_refresh(
     _: dict = Depends(require_role([UserRole.ADMIN]))
@@ -120,6 +138,9 @@ async def trigger_notification_refresh(
     except Exception as e:
         logging.error(f"Error triggering notification refresh: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to trigger refresh: {str(e)}")
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/notifications")

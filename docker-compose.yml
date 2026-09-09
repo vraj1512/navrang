@@ -13,8 +13,7 @@ services:
     image: mongo:8.0
     container_name: nj-mongodb
     restart: always
-    ports:
-      - "127.0.0.1:27017:27017"
+    # SECURITY FIX: No host port mapping. Access is via the internal Docker network only.
     environment:
       MONGO_INITDB_ROOT_USERNAME: navratna_admin
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
@@ -54,14 +53,14 @@ services:
     image: redis:7-alpine
     container_name: nj-redis
     restart: always
-    ports:
-      - "127.0.0.1:6379:6379"
+    # SECURITY FIX: Redis no longer exposed on the host; password enforced.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}"]
     volumes:
       - redis-data:/data
     networks:
       - nj-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5

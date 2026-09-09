@@ -38,7 +38,14 @@ from app.utils.doc_utils import sanitize_doc
 
 
 router = APIRouter(prefix="/cashfree", tags=["Cashfree Payments"])
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 _PHONE_RE = re.compile(r"\D+")
 _TERMINAL_ATTEMPT_STATES = {"POSTED", "FAILED", "TERMINATED", "EXPIRED", "USER_DROPPED"}

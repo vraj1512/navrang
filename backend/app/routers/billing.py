@@ -643,10 +643,21 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     existing = await database.db.customers.find_one(search)
     if existing:
         safe_update = {k: v for k, v in update_fields.items() if v not in (None, "")}
-        if contact:
+        # Contact is identity: update it only when it genuinely changed. If the new
+        # number collides with another customer, swallow the duplicate-key error so
+        # the invoice save succeeds and the existing linked customer stays unchanged.
+        existing_contact = (existing.get("contact") or "").strip()
+        if contact and contact != existing_contact:
             safe_update["contact"] = contact
         if safe_update:
-            await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": safe_update})
+            try:
+                await database.db.customers.update_one({"_id": existing["_id"]}, {"$set": safe_update})
+            except Exception as _upsert_err:
+                from pymongo.errors import DuplicateKeyError as _DupKeyError
+                if not isinstance(_upsert_err, _DupKeyError):
+                    raise
+                # Revert contact in memory so callers see the still-linked customer.
+                safe_update.pop("contact", None)
         return selected_customer_id or str(existing.get("id") or existing.get("_id", ""))
     if selected_customer_id:
         # Keep the invoice and any allocated advance tied to the submitted ID.
@@ -666,8 +677,21 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
             "created_at": get_ist_now_isoformat(),
             **update_fields,
         }
-        await database.db.customers.insert_one(new_doc)
-        return new_doc["id"]
+        try:
+            await database.db.customers.insert_one(new_doc)
+            return new_doc["id"]
+        except Exception as _insert_err:
+            from pymongo.errors import DuplicateKeyError as _DupKeyError
+            if not isinstance(_insert_err, _DupKeyError):
+                raise
+            # Race: another request created the customer with this contact between
+            # our find and insert. Return the existing customer instead of failing.
+            race_existing = await database.db.customers.find_one(
+                {"contact": contact, "deleted_at": None} if contact else {"name": name, "deleted_at": None}
+            )
+            if race_existing:
+                return str(race_existing.get("id") or race_existing.get("_id", ""))
+            raise
 
 
 from app.utils.doc_utils import sanitize_doc
@@ -947,7 +971,16 @@ async def create_draft_invoice(
     invoice_data: InvoiceCreate,
     current_user: dict = Depends(require_billing_create)
 ):
-    """Create a new draft invoice"""
+    """Create a new draft invoice. Reusing an idempotency key returns the same draft."""
+    idempotency_key = (invoice_data.idempotency_key or "").strip()
+    if idempotency_key:
+        existing_draft = await database.db.invoices.find_one({
+            "idempotency_key": idempotency_key,
+            "deleted_at": None,
+        })
+        if existing_draft:
+            return sanitize_doc(existing_draft)
+
     # Build the full invoice from the create payload
     # Exclude 'status' from input — we force it to DRAFT server-side
     data = invoice_data.model_dump(exclude_none=False)

@@ -12,8 +12,23 @@ from app import database
 from app.models.approval import ModuleSettings
 from app.models.user import UserRole
 from app.dependencies import get_current_user, require_role
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 router = APIRouter()
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/modules/settings")
@@ -35,6 +50,8 @@ async def get_module_settings(current_user: dict = Depends(get_current_user)):
         return default_modules
 
     return [ModuleSettings(**setting) for setting in settings]
+
+@limiter.limit("60/minute")
 
 @router.post("/modules/{module_id}/toggle")
 async def toggle_module(

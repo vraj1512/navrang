@@ -13,6 +13,7 @@ Admin-only access enforced on all endpoints.
 import re
 import logging
 from typing import Optional
+from html import escape as html_escape
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app import database
 from app.dependencies import get_current_user, require_role
@@ -24,6 +25,18 @@ from app.models.gold_purchase import (
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.audit import create_audit_log
+# SECURITY FIX: per-router rate limiter to prevent brute-force / scraping
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
+
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/gold-purchase", tags=["Gold Purchase / Reconciliation"])
@@ -201,6 +214,7 @@ def _strip_id(doc: dict) -> dict:
 
 
 # ─── Preview (live calc, not saved) ───────────────────────────────────────────
+@limiter.limit("60/minute")
 @router.get("/preview")
 async def preview_period(
     start_invoice: Optional[int] = None,
@@ -223,6 +237,7 @@ async def preview_period(
 
 
 # ─── Periods CRUD ─────────────────────────────────────────────────────────────
+@limiter.limit("60/minute")
 @router.post("/periods")
 async def create_period(
     payload: ReconciliationPeriodCreate,
@@ -257,12 +272,18 @@ async def create_period(
     return period.model_dump()
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/periods")
 async def list_periods(_: dict = Depends(require_role([UserRole.ADMIN]))):
     items = []
     async for doc in database.db.reconciliation_periods.find().sort("created_at", -1):
         items.append(_strip_id(doc))
     return {"periods": items}
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/periods/{period_id}")
@@ -319,6 +340,9 @@ async def get_period_detail(period_id: str, _: dict = Depends(require_role([User
     }
 
 
+@limiter.limit("60/minute")
+
+
 @router.patch("/periods/{period_id}")
 async def patch_period(
     period_id: str,
@@ -340,6 +364,9 @@ async def patch_period(
     return _strip_id(result)
 
 
+@limiter.limit("60/minute")
+
+
 @router.put("/periods/{period_id}")
 async def put_period(
     period_id: str,
@@ -348,6 +375,9 @@ async def put_period(
 ):
     """PUT alias for PATCH — frontend uses put() helper."""
     return await patch_period(period_id, patch, current_user)
+
+
+@limiter.limit("60/minute")
 
 
 @router.get("/periods/{period_id}/invoices")
@@ -384,6 +414,9 @@ async def get_period_invoices(
     return {"invoices": invoices}
 
 
+@limiter.limit("60/minute")
+
+
 @router.post("/periods/{period_id}/recompute")
 async def recompute_period(
     period_id: str,
@@ -413,6 +446,9 @@ async def recompute_period(
         user=current_user,
     )
     return {"snapshot": snap.model_dump()}
+
+
+@limiter.limit("60/minute")
 
 
 @router.delete("/periods/{period_id}")
@@ -447,6 +483,9 @@ async def delete_period(period_id: str, current_user: dict = Depends(require_rol
 async def _insert_deposit_and_cash_flow(session, cash_flow_doc: dict, deposit_doc: dict):
     await database.db.cash_flow_entries.insert_one(cash_flow_doc, session=session)
     await database.db.cash_deposits.insert_one(deposit_doc, session=session)
+
+
+@limiter.limit("60/minute")
 
 
 @router.post("/periods/{period_id}/deposits")
@@ -514,6 +553,9 @@ async def add_deposit(
     return deposit_doc
 
 
+@limiter.limit("60/minute")
+
+
 @router.delete("/periods/{period_id}/deposits/{deposit_id}")
 async def delete_deposit(
     period_id: str, deposit_id: str,
@@ -530,6 +572,7 @@ async def delete_deposit(
 
 
 # ─── Supplier Purchases ───────────────────────────────────────────────────────
+@limiter.limit("60/minute")
 @router.post("/supplier-purchases")
 async def add_supplier_purchase(
     payload: SupplierPurchaseCreate,
@@ -569,6 +612,9 @@ async def add_supplier_purchase(
     return purchase.model_dump()
 
 
+@limiter.limit("60/minute")
+
+
 @router.get("/supplier-purchases")
 async def list_supplier_purchases(
     period_id: Optional[str] = None,
@@ -589,6 +635,9 @@ async def list_supplier_purchases(
     async for doc in database.db.supplier_purchases.find(q).sort("invoice_date", -1):
         items.append(_strip_id(doc))
     return {"purchases": items}
+
+
+@limiter.limit("60/minute")
 
 
 @router.put("/supplier-purchases/{purchase_id}")
@@ -621,6 +670,9 @@ async def update_supplier_purchase(
     if not result:
         raise HTTPException(404, "Purchase not found")
     return _strip_id(result)
+
+
+@limiter.limit("60/minute")
 
 
 @router.delete("/supplier-purchases/{purchase_id}")
@@ -659,6 +711,7 @@ async def delete_supplier_purchase(
 
 
 # ─── PDF Export (one-page summary for accountant) ─────────────────────────────
+@limiter.limit("60/minute")
 @router.get("/periods/{period_id}/pdf")
 async def export_period_pdf(period_id: str, _: dict = Depends(require_role([UserRole.ADMIN]))):
     """Generate a one-page PDF summary for the accountant."""
@@ -675,15 +728,19 @@ async def export_period_pdf(period_id: str, _: dict = Depends(require_role([User
         try: return f"₹{float(n or 0):,.2f}"
         except: return "₹0.00"
 
+    def esc(value):
+        """Escape user-controlled values for safe HTML insertion."""
+        return html_escape(str(value if value is not None else ''))
+
     deposits_rows = "".join([
-        f"<tr><td>{d.get('deposit_date','')}</td><td>{d.get('bank_account','—')}</td>"
-        f"<td>{d.get('reference','—')}</td><td style='text-align:right'>{fmt(d.get('amount'))}</td></tr>"
+        f"<tr><td>{esc(d.get('deposit_date',''))}</td><td>{esc(d.get('bank_account','—'))}</td>"
+        f"<td>{esc(d.get('reference','—'))}</td><td style='text-align:right'>{fmt(d.get('amount'))}</td></tr>"
         for d in deposits
     ]) or "<tr><td colspan='4' style='text-align:center;color:#999'>No deposits yet</td></tr>"
 
     purchase_rows = "".join([
-        f"<tr><td>{p.get('invoice_date','')}</td><td>{p.get('supplier_name','')}</td>"
-        f"<td>{p.get('invoice_number','—')}</td>"
+        f"<tr><td>{esc(p.get('invoice_date',''))}</td><td>{esc(p.get('supplier_name',''))}</td>"
+        f"<td>{esc(p.get('invoice_number','—'))}</td>"
         f"<td style='text-align:right'>{fmt(p.get('taxable_amount'))}</td>"
         f"<td style='text-align:right'>{fmt(p.get('total_gst'))}</td>"
         f"<td style='text-align:right'>{fmt(p.get('amount_paid'))}</td></tr>"
@@ -691,7 +748,7 @@ async def export_period_pdf(period_id: str, _: dict = Depends(require_role([User
     ]) or "<tr><td colspan='6' style='text-align:center;color:#999'>No purchases logged</td></tr>"
 
     html = f"""
-    <!DOCTYPE html><html><head><meta charset="UTF-8"><title>{period.get('name','Period')}</title>
+    <!DOCTYPE html><html><head><meta charset="UTF-8"><title>{esc(period.get('name','Period'))}</title>
     <style>
       @page {{ size: A4; margin: 18mm; }}
       body {{ font-family: -apple-system, sans-serif; color: #222; font-size: 11px; }}
@@ -706,11 +763,11 @@ async def export_period_pdf(period_id: str, _: dict = Depends(require_role([User
       .net {{ background: #fff7ed; padding: 12px; margin-top: 12px; border: 1px solid #fdba74; }}
       .net .big {{ font-size: 22px; font-weight: bold; color: #c2410c; }}
     </style></head><body>
-    <h1>{period.get('name','Reconciliation Period')}</h1>
+    <h1>{esc(period.get('name','Reconciliation Period'))}</h1>
     <p style="color:#666;margin:0">
-      {('Date: '+period.get('start_date','')+' to '+period.get('end_date','')) if period.get('start_date') else ''}
-      {('Invoices: #'+str(period.get('start_invoice',''))+' to #'+str(period.get('end_invoice',''))) if period.get('start_invoice') is not None else ''}
-      &nbsp;·&nbsp; {snap.get('invoice_count', 0)} invoices · Status: {period.get('status','open').upper()}
+      {('Date: '+esc(period.get('start_date',''))+' to '+esc(period.get('end_date',''))) if period.get('start_date') else ''}
+      {('Invoices: #'+esc(str(period.get('start_invoice','')))+' to #'+esc(str(period.get('end_invoice','')))) if period.get('start_invoice') is not None else ''}
+      &nbsp;·&nbsp; {snap.get('invoice_count', 0)} invoices · Status: {esc(period.get('status','open').upper())}
     </p>
 
     <h2>Sales Summary</h2>

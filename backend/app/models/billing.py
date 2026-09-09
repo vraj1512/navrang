@@ -177,6 +177,7 @@ class InvoiceCreate(BaseModel):
     payments: List[PaymentDetail] = []
     balance_due: float = 0.0  # Can be negative only if advance > grand_total (handled in finalize)
     advance_amount: float = Field(default=0.0, ge=0)  # BUG 5 FIX: must be >= 0
+    idempotency_key: Optional[str] = Field(None, max_length=255)  # Deduplicate network retries on draft creation
 
     notes: Optional[str] = None
     status: Optional[str] = None

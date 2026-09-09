@@ -27,7 +27,14 @@ from app.utils.security import sanitize_mongodb_input
 
 
 router = APIRouter(prefix="/stock-gallery", tags=["Stock Gallery"])
-limiter = Limiter(key_func=get_remote_address)
+def _safe_remote_address(request=None):
+    """Return client IP when a Request is available, otherwise a safe fallback."""
+    try:
+        return get_remote_address(request)
+    except Exception:
+        return "no-request"
+
+limiter = Limiter(key_func=_safe_remote_address)
 
 MAX_SHARE_ITEMS = 200
 MAX_PREVIEW_ITEMS = 1000
@@ -40,7 +47,9 @@ RULE_TYPES = {"item", "Fixed", "/g", "%"}
 
 
 def _fernet() -> Fernet:
-    key = base64.urlsafe_b64encode(hashlib.sha256(Config.JWT_SECRET_KEY.encode("utf-8")).digest())
+    # SECURITY FIX: Use a dedicated Fernet key for gallery tokens, not the JWT secret.
+    raw_key = Config.GALLERY_ENCRYPTION_KEY or Config.JWT_SECRET_KEY
+    key = base64.urlsafe_b64encode(hashlib.sha256(raw_key.encode("utf-8")).digest())
     return Fernet(key)
 
 

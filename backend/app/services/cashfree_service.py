@@ -79,7 +79,9 @@ def verify_webhook_signature(raw_body: bytes, timestamp: str, signature: str) ->
     except (TypeError, ValueError):
         return False
 
-    tolerance = max(0, int(Config.CASHFREE_WEBHOOK_TOLERANCE_SECONDS or 0))
+    # SECURITY FIX: Cap webhook tolerance to prevent replay of old signed events.
+    configured_tolerance = max(0, int(Config.CASHFREE_WEBHOOK_TOLERANCE_SECONDS or 0))
+    tolerance = min(configured_tolerance, 300)  # never allow more than 5 minutes
     if tolerance and abs(time.time() - timestamp_seconds) > tolerance:
         return False
 
