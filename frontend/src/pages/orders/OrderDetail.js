@@ -7,6 +7,7 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
+import imageCompression from 'browser-image-compression';
 import { get, getApiErrorMessage, post, put } from '../../utils/api';
 import apiClient from '../../utils/api';
 import OrderPipeline from '../../components/OrderPipeline';
@@ -279,11 +280,24 @@ const OrderDetail = () => {
   const handleDeliveryPhotoUpload = async (file) => {
     if (!file) return;
 
-    const loadingToastId = toast.loading("Uploading delivery photo...");
+    const loadingToastId = toast.loading("Compressing delivery photo...");
+
+    let compressed = file;
+    try {
+      compressed = await imageCompression(file, {
+        maxSizeMB: 1,
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+        quality: 0.85,
+        preserveExif: false,
+      });
+    } catch {
+      toast.loading("Compression failed, uploading original...", { id: loadingToastId });
+    }
 
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", new File([compressed], file.name, { type: file.type }));
 
       const response = await apiClient.post('/upload', formData, {
         headers: { "Content-Type": "multipart/form-data" }
