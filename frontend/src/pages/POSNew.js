@@ -540,6 +540,7 @@ export default function POSNew() {
   const [untaggedSearch, setUntaggedSearch] = useState('');
   const [untaggedResults, setUntaggedResults] = useState([]);
   const [untaggedSearching, setUntaggedSearching] = useState(false);
+  const draftKeyRef = useRef(null);
   const finalizeKeyRef = useRef(null);
   const [payments, setPayments] = useState([{ mode: 'Cash', reference: '', amount: '' }]);
   const [discountMode, setDiscountMode] = useState('amount');
@@ -1123,39 +1124,47 @@ export default function POSNew() {
     });
   });
 
-  const buildPayload = (withStatus) => ({
-    customer_id: selectedCustomerId || null,
-    customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
-    customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
-    customer_father_name: customerType === 'firm' ? (customer.name && customer.name !== customer.business_name ? customer.name : null) : (customer.father_name || null),
-    customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
-    customer_address: customer.address || null, customer_city: customer.city || null,
-    customer_state: customer.state || null, customer_village: customer.village || null,
-    customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
-    customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
-    customer_community: customer.community || null,
-    delivery_location: customer.delivery_location || 'Gujarat',
-    items: buildItems(),
-    subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
-    tax_details: isSecondFirmMode || taxMode === 'none'
-      ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 0, igst_amount: 0, total_tax: 0 }
-      : taxMode === 'igst'
-        ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
-        : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
-    customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
-    customer_business_name: customer.business_name || null,
-    is_b2b: isB2B,
-    place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || deliveryState,
-    place_of_supply_code: buyerStateCode,
-    grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
-    advance_payment_method: advance > 0 ? advanceMode : null,
-    advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
-    payment_due_date: paymentDueDate || null,
-    payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
-    balance_due: balanceDue, notes: notes || null,
-    firm_id: currentFirmId,
-    ...(withStatus ? { status: 'Draft' } : {}),
-  });
+  const buildPayload = (withStatus) => {
+    // Stable idempotency key per checkout/estimate session. Generated once on the first
+    // draft attempt and reused on retries so network failures cannot create duplicates.
+    if (!draftKeyRef.current) {
+      draftKeyRef.current = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+    }
+    return {
+      customer_id: selectedCustomerId || null,
+      customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
+      customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+      customer_father_name: customerType === 'firm' ? (customer.name && customer.name !== customer.business_name ? customer.name : null) : (customer.father_name || null),
+      customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
+      customer_address: customer.address || null, customer_city: customer.city || null,
+      customer_state: customer.state || null, customer_village: customer.village || null,
+      customer_pincode: customer.pincode || null, customer_aadhar: customer.aadhar || null,
+      customer_pan: customer.pan ? customer.pan.toUpperCase() : null,
+      customer_community: customer.community || null,
+      delivery_location: customer.delivery_location || 'Gujarat',
+      items: buildItems(),
+      subtotal, discount_percent: discountMode === 'percent' ? parseFloat(discountPct) || 0 : null, discount_amount: discount,
+      tax_details: isSecondFirmMode || taxMode === 'none'
+        ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 0, igst_amount: 0, total_tax: 0 }
+        : taxMode === 'igst'
+          ? { cgst_percent: 0, cgst_amount: 0, sgst_percent: 0, sgst_amount: 0, igst_percent: 3, igst_amount: igstT, total_tax: igstT }
+          : { cgst_percent: 1.5, cgst_amount: cgstT, sgst_percent: 1.5, sgst_amount: sgstT, igst_percent: 0, igst_amount: 0, total_tax: cgstT + sgstT },
+      customer_gstin: customer.gstin ? customer.gstin.toUpperCase() : null,
+      customer_business_name: customer.business_name || null,
+      is_b2b: isB2B,
+      place_of_supply: GSTIN_STATE_MAP[buyerStateCode] || deliveryState,
+      place_of_supply_code: buyerStateCode,
+      grand_total: grandTotal, round_off: roundOff, advance_amount: advance,
+      advance_payment_method: advance > 0 ? advanceMode : null,
+      advance_reference: advance > 0 && advanceRef.trim() ? advanceRef.trim() : null,
+      payment_due_date: paymentDueDate || null,
+      payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({ method: p.mode, reference_number: p.reference || null, amount: parseFloat(p.amount) })),
+      balance_due: balanceDue, notes: notes || null,
+      firm_id: currentFirmId,
+      idempotency_key: draftKeyRef.current,
+      ...(withStatus ? { status: 'Draft' } : {}),
+    };
+  };
 
   const buildCorrectionPayload = () => ({
     expected_updated_at: correctionInvoice?.updated_at || null,
@@ -1254,6 +1263,7 @@ export default function POSNew() {
         { headers: { 'Idempotency-Key': finalizeKeyRef.current } }
       );
       const f = fr.data || fr;
+      draftKeyRef.current = null;
       finalizeKeyRef.current = null;
       setFinalInvoice(f); setStep('done'); clearDraft(); toast.success(`Invoice ${f.invoice_number} created!`);
     } catch (err) {
@@ -1261,6 +1271,7 @@ export default function POSNew() {
       if (isSecondFirmMode && invoiceId && detail.startsWith('Admin approval is required before IE1 can sell restricted HUID')) {
         try {
           const approval = await post(`/invoices/${invoiceId}/ie1-huid-sale-approval`, {});
+          draftKeyRef.current = null;
           finalizeKeyRef.current = null;
           toast.message((approval.data || approval).message || 'Sent to an admin for review');
         } catch (approvalError) {
@@ -1317,7 +1328,7 @@ export default function POSNew() {
     if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
   };
-  const reset = () => { clearDraft(); finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
+  const reset = () => { clearDraft(); draftKeyRef.current = null; finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };

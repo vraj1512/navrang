@@ -326,5 +326,8 @@ class Invoice(BaseModel):
     # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ".
     firm_id: Optional[str] = "NJ"
 
+    # Deduplicate draft creation across network retries.
+    idempotency_key: Optional[str] = None
+
     class Config:
         extra = "ignore"
