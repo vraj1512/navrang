@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'feat', title: 'Stock remembers melting, wastage and rate per category', desc: 'When you pick a category, the app now auto-fills the melting, wastage and selling percentage you used last time for that category. A clear Gold / Silver switch now sits at the top of the form so you always know which metal you are adding. You can still change any value for a single item.', commit: 'pending' },
   { type: 'feat', title: 'Add silver stock from Jain Ornament', desc: 'Staff can now add silver items alongside gold. Silver uses its own tag numbers (starting at 11001), needs no hallmark, and asks for a selling percentage instead of gold purity. The system prints RFID tags for silver automatically.', commit: 'pending' },
   { type: 'fix', title: 'Keep the app reliably online during busy periods', desc: 'A technical traffic-safety update was rebuilt in a safer way, so the app starts reliably while still slowing abusive bursts of requests.', commit: 'c4660976' },
   { type: 'fix', title: 'Stop duplicate invoices when saving a bill', desc: 'If the network hiccups while creating a draft, the same bill is returned instead of making 10 copies. Also fixes the rare customer-contact collision that used to break the save.', commit: '1fc8d342' },

@@ -210,7 +210,7 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
 }
 
 // ── Item editor (right panel) ──────────────────────────────────────────────
-function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onRequestRemove, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
+function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, onCategoryBlur, onUpdateRow, onUpdatePieces, onAddAddon, onUpdateAddon, onRemoveAddon, onRequestRemove, onAttemptReview, reviewAttempted, canReview, imagesRequired, issues, huidCategories, huidCategoriesLoading, huidCategoriesError, huidManagerEntryIdsInUse }) {
   const net = computeNetWeight(row);
   const issueFields = new Set((issues || []).map((issue) => issue.field));
   const missing = (issues || []).map((issue) => issue.label);
@@ -251,21 +251,27 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
         {/* 1 · What is this item */}
         <section>
           <SectionHead n="1" title="What is this item?" />
+          <Field label="Metal" required>
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E7D9BE] bg-[#FBF8F1] p-1">
+              <button type="button" onClick={() => onUpdateRow('metal', 'Gold')}
+                className={`rounded-lg py-2 text-sm font-semibold transition ${!isSilverRow(row) ? 'bg-[#B58A3A] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
+                Gold
+              </button>
+              <button type="button" onClick={() => onUpdateRow('metal', 'Silver')}
+                className={`rounded-lg py-2 text-sm font-semibold transition ${isSilverRow(row) ? 'bg-[#8A929C] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
+                Silver
+              </button>
+            </div>
+          </Field>
           <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Item name" required>
               <input list="batch-item-names" className={Fh} aria-invalid={nameInvalid || undefined} placeholder="Ladies Ring" value={row.item_name} onChange={(e) => onUpdateRow('item_name', e.target.value)} />
             </Field>
             <Field label="Category" required>
-              <input list="batch-categories" className={Fh} aria-invalid={catInvalid || undefined} placeholder="Ring" value={row.category} onChange={(e) => onUpdateRow('category', e.target.value)} />
+              <input list="batch-categories" className={Fh} aria-invalid={catInvalid || undefined} placeholder="Ring" value={row.category} onChange={(e) => onUpdateRow('category', e.target.value)} onBlur={() => onCategoryBlur(row)} />
             </Field>
             <Field label="Subcategory">
               <input className={Fh} value={row.subcategory} onChange={(e) => onUpdateRow('subcategory', e.target.value)} placeholder="Ladies Ring" />
-            </Field>
-            <Field label="Metal" required>
-              <select className={selectF} value={row.metal || 'Gold'} onChange={(e) => onUpdateRow('metal', e.target.value)}>
-                <option value="Gold">Gold</option>
-                <option value="Silver">Silver</option>
-              </select>
             </Field>
             {isSilverRow(row) ? (
               <Field label="Selling purity %" required hint="e.g. 90 = 90% of chorsa rate">
@@ -325,7 +331,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
         {/* 3 · Weight & making */}
         <section>
           <SectionHead n="3" title={isSilverRow(row) ? 'Weight' : 'Weight & making'} />
-          <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-5">
             <Field label="Gross (g)" required>
               <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} aria-invalid={grossInvalid || undefined} placeholder="0.000" value={row.gross_weight_grams} onChange={(e) => onUpdateRow('gross_weight_grams', e.target.value)} />
             </Field>
@@ -334,6 +340,9 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
             </Field>
             <Field label="Packaging (g)">
               <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="0.000" value={row.packaging_weight_grams} onChange={(e) => onUpdateRow('packaging_weight_grams', e.target.value)} />
+            </Field>
+            <Field label="Melting ghat (g)">
+              <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="0.000" value={row.melting_ghat_grams} onChange={(e) => onUpdateRow('melting_ghat_grams', e.target.value)} />
             </Field>
             <div className="flex flex-col justify-between rounded-xl bg-[#5C0E1B] p-3 text-white shadow-[0_1px_2px_rgba(31,22,18,.04),0_8px_24px_-12px_rgba(31,22,18,.14)]">
               <span className="text-[.62rem] font-semibold uppercase tracking-widest text-[#D8BB7B]">Net weight</span>
@@ -595,6 +604,33 @@ export default function StockBatchEntry() {
   const changePurity = useCallback((sp) => {
     setRows((prev) => prev.map((r, i) => i === activeIndex ? applyPurityPreset(r, sp, supplier) : r));
   }, [activeIndex, supplier]);
+
+  const applyCategoryDefaults = useCallback(async (row) => {
+    const metal = row?.metal || 'Gold';
+    const category = String(row?.category || '').trim();
+    if (!category) return;
+    try {
+      const res = await get('/stock/category-defaults', { params: { metal, category } });
+      const def = res?.data?.default || res?.default || null;
+      if (!def) return;
+      setRows((prev) => prev.map((r, i) => {
+        if (i !== activeIndex) return r;
+        const next = { ...r };
+        if (def.melting_ghat_grams != null && !String(next.melting_ghat_grams || '').trim()) {
+          next.melting_ghat_grams = def.melting_ghat_grams;
+        }
+        if (def.wastage_percent != null && !String(next.wastage_percent || '').trim()) {
+          next.wastage_percent = def.wastage_percent;
+          next.wastage_auto_filled = false;
+        }
+        if (isSilverRow(next) && def.purity != null && def.purity !== '') {
+          next.purity = def.purity;
+          next.touch = def.purity;
+        }
+        return next;
+      }));
+    } catch { /* no default or network issue — keep current values */ }
+  }, [activeIndex]);
 
   const changeSupplier = useCallback((id) => {
     const s = suppliers.find((x) => String(x.id) === String(id));
@@ -907,6 +943,7 @@ export default function StockBatchEntry() {
                 supplier={supplier}
                 isAdmin={isAdmin}
                 onPurityChange={changePurity}
+                onCategoryBlur={applyCategoryDefaults}
                 onUpdateRow={updateRow}
                 onUpdatePieces={updatePieces}
                 onAddAddon={addAddon}
