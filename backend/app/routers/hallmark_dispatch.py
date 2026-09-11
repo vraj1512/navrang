@@ -52,6 +52,8 @@ def _has_filled_huid(item: dict) -> bool:
 def _base_candidate_reason(item: dict) -> Optional[str]:
     if item.get("deleted_at") is not None:
         return "deleted"
+    if item.get("metal") == "Silver":
+        return "silver"
     if item.get("hallmark_dispatch_excluded") is True:
         return "completed_before_module"
     if item.get("status") not in DISPATCHABLE_STATUSES:
