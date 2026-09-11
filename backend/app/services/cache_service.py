@@ -52,9 +52,10 @@ async def connect_redis():
     try:
         logging.info("🔄 Connecting to Redis...")
 
-        # SECURITY FIX: If REDIS_PASSWORD is set independently, inject it into the URL.
+        # SECURITY FIX: If REDIS_PASSWORD is set independently and the URL has no
+        # credentials yet (no "@" separator), inject the password into the URL.
         redis_url = Config.REDIS_URL
-        if Config.REDIS_PASSWORD and ":@" not in redis_url:
+        if Config.REDIS_PASSWORD and "@" not in redis_url:
             if redis_url.startswith("redis://"):
                 redis_url = redis_url.replace("redis://", f"redis://:{Config.REDIS_PASSWORD}@", 1)
             elif redis_url.startswith("rediss://"):
