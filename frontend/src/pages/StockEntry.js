@@ -267,6 +267,35 @@ function SingleStockEntry({ tagNumber }) {
     });
   };
 
+  const changeMetal = (value) => set('metal')({ target: { value } });
+
+  async function applyCategoryDefaults() {
+    const metal = f.metal || 'Gold';
+    const category = String(f.category || '').trim();
+    if (!category) return;
+    try {
+      const res = await get('/stock/category-defaults', { params: { metal, category } });
+      const def = res?.data?.default || res?.default || null;
+      if (!def) return;
+      setF((current) => {
+        if (String(current.category || '').trim() !== category || (current.metal || 'Gold') !== metal) return current;
+        const next = { ...current };
+        if (def.melting_ghat_grams != null && !String(next.melting_ghat_grams || '').trim()) {
+          next.melting_ghat_grams = def.melting_ghat_grams;
+        }
+        if (def.wastage_percent != null && !String(next.wastage_percent || '').trim()) {
+          next.wastage_percent = def.wastage_percent;
+          next.wastage_auto_filled = false;
+        }
+        if (isSilverRow(next) && def.purity != null && def.purity !== '') {
+          next.purity = def.purity;
+          next.touch = def.purity;
+        }
+        return next;
+      });
+    } catch { /* no default or network issue — keep current values */ }
+  }
+
   function applyPrefill(prefill) {
     const pieceCount = inferPhysicalPieceCount(prefill);
     const silver = isSilverRow(prefill);
@@ -801,16 +830,22 @@ function SingleStockEntry({ tagNumber }) {
         <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
           <section>
           <div className="mb-3 text-xs font-semibold text-gray-400">WHAT IS THIS ITEM?</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Field label="Metal *">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E7D9BE] bg-[#FBF8F1] p-1">
+              <button type="button" onClick={() => changeMetal('Gold')}
+                className={`rounded-lg py-2 text-sm font-semibold transition ${!isSilverRow(f) ? 'bg-[#B58A3A] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
+                Gold
+              </button>
+              <button type="button" onClick={() => changeMetal('Silver')}
+                className={`rounded-lg py-2 text-sm font-semibold transition ${isSilverRow(f) ? 'bg-[#8A929C] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
+                Silver
+              </button>
+            </div>
+          </Field>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
             <Field label="Item name *"><input className={inputCls} value={f.item_name} onChange={set('item_name')} placeholder="22K Necklace Set" /></Field>
-            <Field label="Category *"><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Necklace Set" /></Field>
+            <Field label="Category *"><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Necklace Set" onBlur={applyCategoryDefaults} /></Field>
             <Field label="Subcategory"><input className={inputCls} value={f.subcategory || ''} onChange={set('subcategory')} /></Field>
-            <Field label="Metal *">
-              <select className={inputCls} value={f.metal || 'Gold'} onChange={set('metal')}>
-                <option value="Gold">Gold</option>
-                <option value="Silver">Silver</option>
-              </select>
-            </Field>
             {isMunimImport ? (
               <Field label="Purity for POS *" className="md:col-span-2">
                 <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>

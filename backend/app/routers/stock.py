@@ -241,6 +241,41 @@ def generate_tag_data(tag_number: int) -> dict:
     }
 
 
+def _category_default_key(metal: str, category: str) -> str:
+    """Stable lookup key for a stock category default (metal + category)."""
+    return f"{str(metal or '').strip()}|{str(category or '').strip().lower()}"
+
+
+async def _upsert_stock_category_default(item_data: dict, current_user: dict) -> None:
+    """Remember the melting / wastage / purity values used for a category.
+
+    Silver and gold share category names, so the key includes the metal. Every
+    successful new-stock create refreshes the default that auto-fills the next
+    item of the same category. A later item can still be changed individually.
+    """
+    metal = str(item_data.get("metal") or "").strip()
+    category = str(item_data.get("category") or "").strip()
+    if not metal or not category:
+        return
+    doc = {
+        "metal": metal,
+        "category": category,
+        "melting_ghat_grams": float(item_data.get("melting_ghat_grams") or 0),
+        "wastage_percent": float(item_data.get("wastage_percent") or 0),
+        "purity": item_data.get("purity"),
+        "touch": item_data.get("touch"),
+        "supplier_purity": item_data.get("supplier_purity"),
+        "updated_at": get_ist_now_isoformat(),
+        "updated_by": current_user.get("username"),
+        "deleted_at": None,
+    }
+    await database.db.stock_category_defaults.replace_one(
+        {"_id": _category_default_key(metal, category)},
+        doc,
+        upsert=True,
+    )
+
+
 def tag_number_to_epc(tag_number: int) -> str:
     """Encode a tag number to the canonical 12-character ERP EPC."""
     if tag_number < 0 or tag_number > MAX_RFID_TAG_NUMBER:
@@ -905,6 +940,35 @@ async def get_next_batch_id(
     return {"batch_id": batch_id}
 
 
+@router.get("/category-defaults")
+async def get_stock_category_default(
+    metal: str = Query(..., description="Metal family (Gold | Silver)"),
+    category: str = Query(..., description="Category name"),
+    current_user: dict = Depends(require_stock_view),
+):
+    """Return the remembered melting / wastage / purity defaults for a category."""
+    metal_clean = str(metal or "").strip()
+    category_clean = str(category or "").strip()
+    if not metal_clean or not category_clean:
+        return {"default": None}
+    doc = await database.db.stock_category_defaults.find_one(
+        {"_id": _category_default_key(metal_clean, category_clean), "deleted_at": None}
+    )
+    if not doc:
+        return {"default": None}
+    return {
+        "default": {
+            "metal": doc.get("metal"),
+            "category": doc.get("category"),
+            "melting_ghat_grams": doc.get("melting_ghat_grams"),
+            "wastage_percent": doc.get("wastage_percent"),
+            "purity": doc.get("purity"),
+            "touch": doc.get("touch"),
+            "supplier_purity": doc.get("supplier_purity"),
+        }
+    }
+
+
 # ============================================================================
 # STOCK CRUD ENDPOINTS
 # ============================================================================
@@ -1013,6 +1077,9 @@ async def create_stock_item(
         },
         ip_address=request.client.host if request.client else "unknown"
     )
+
+    if not item_data.get("migration_source"):
+        await _upsert_stock_category_default(item_data, current_user)
 
     logging.info(f"Stock item created: tag {stock_item.tag_number} by {current_user['username']}")
     return stock_item
