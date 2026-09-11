@@ -13,7 +13,7 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
@@ -261,11 +261,26 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
             <Field label="Subcategory">
               <input className={Fh} value={row.subcategory} onChange={(e) => onUpdateRow('subcategory', e.target.value)} placeholder="Ladies Ring" />
             </Field>
-            <Field label="Supplier purity" optional hint="92 → 916 · 84 → 833 · 75 → 750">
-              <select className={selectF} value={row.supplier_purity} onChange={(e) => onPurityChange(e.target.value)}>
-                {PURITY_PRESETS.map((p) => <option key={p.supplierPurity} value={p.supplierPurity}>{p.label}</option>)}
+            <Field label="Metal" required>
+              <select className={selectF} value={row.metal || 'Gold'} onChange={(e) => onUpdateRow('metal', e.target.value)}>
+                <option value="Gold">Gold</option>
+                <option value="Silver">Silver</option>
               </select>
             </Field>
+            {isSilverRow(row) ? (
+              <Field label="Selling purity %" required hint="e.g. 90 = 90% of chorsa rate">
+                <div className="relative">
+                  <input type="number" min="1" max="100" step="0.01" className={Fh + ' pr-7'} value={row.purity} onChange={(e) => onUpdateRow('purity', e.target.value)} placeholder="90" />
+                  <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
+                </div>
+              </Field>
+            ) : (
+              <Field label="Supplier purity" optional hint="92 → 916 · 84 → 833 · 75 → 750">
+                <select className={selectF} value={row.supplier_purity} onChange={(e) => onPurityChange(e.target.value)}>
+                  {PURITY_PRESETS.map((p) => <option key={p.supplierPurity} value={p.supplierPurity}>{p.label}</option>)}
+                </select>
+              </Field>
+            )}
             <Field label="Wastage %" optional hint={supplier ? 'From this supplier' : 'Auto-fills after choosing a supplier'}>
               <div className="relative">
                 <input type="number" min="0" step="0.1" className={Fh + ' pr-7'} value={row.wastage_percent} onChange={(e) => onUpdateRow('wastage_percent', e.target.value)} placeholder="4" />
@@ -278,34 +293,38 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           </div>
         </section>
 
-        {/* 2 · Pieces & HUID */}
-        <PiecesHuidSection
-          pieceCount={row.piece_count}
-          huids={row.huids}
-          category={row.category}
-          itemName={row.item_name}
-          autoApplied={row.piece_count_auto !== false}
-          grossWeightGrams={row.gross_weight_grams}
-          purity={huidPurityForStockTouch(row.touch)}
-          huidCategories={huidCategories}
-          categoriesLoading={huidCategoriesLoading}
-          categoriesError={huidCategoriesError}
-          enableHuidManagerImport
-          huidManagerEntryIdsInUse={huidManagerEntryIdsInUse}
-          onChange={onUpdatePieces}
-        />
+        {!isSilverRow(row) && (
+          <>
+            {/* 2 · Pieces & HUID */}
+            <PiecesHuidSection
+              pieceCount={row.piece_count}
+              huids={row.huids}
+              category={row.category}
+              itemName={row.item_name}
+              autoApplied={row.piece_count_auto !== false}
+              grossWeightGrams={row.gross_weight_grams}
+              purity={huidPurityForStockTouch(row.touch)}
+              huidCategories={huidCategories}
+              categoriesLoading={huidCategoriesLoading}
+              categoriesError={huidCategoriesError}
+              enableHuidManagerImport
+              huidManagerEntryIdsInUse={huidManagerEntryIdsInUse}
+              onChange={onUpdatePieces}
+            />
 
-        {/* 2b · Hallmark status */}
-        <HallmarkStatusSection
-          hallmarkState={row.hallmark_state || 'stamped_no_huid'}
-          hasBisHallmark={!!row.has_bis_hallmark}
-          huids={row.huids}
-          onChange={onUpdatePieces}
-        />
+            {/* 2b · Hallmark status */}
+            <HallmarkStatusSection
+              hallmarkState={row.hallmark_state || 'stamped_no_huid'}
+              hasBisHallmark={!!row.has_bis_hallmark}
+              huids={row.huids}
+              onChange={onUpdatePieces}
+            />
+          </>
+        )}
 
         {/* 3 · Weight & making */}
         <section>
-          <SectionHead n="3" title="Weight & making" />
+          <SectionHead n="3" title={isSilverRow(row) ? 'Weight' : 'Weight & making'} />
           <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
             <Field label="Gross (g)" required>
               <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} aria-invalid={grossInvalid || undefined} placeholder="0.000" value={row.gross_weight_grams} onChange={(e) => onUpdateRow('gross_weight_grams', e.target.value)} />
@@ -321,22 +340,24 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               <span className="font-mono text-2xl font-semibold leading-none">{fmt(net)}<span className="ml-1 text-xs font-normal text-white/60">g</span></span>
             </div>
           </div>
-          <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-2xl">
-            <Field label="Making code" optional>
-              <input className={Fh + ' font-mono'} placeholder="AJ9.5" value={row.making_code} onChange={(e) => onUpdateRow('making_code', e.target.value)} />
-            </Field>
-            <Field label={row.making_charge_type === '/g' ? 'Making charge (Rs./g)' : row.making_charge_type === '%' ? 'Making charge (% of metal)' : 'Making charge (Rs. total)'} hint={row.making_charge_type === '/g' ? 'POS charges this rate on the rounded making weight.' : undefined}>
-              <div className="flex h-11 items-center gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3">
-                <span className="font-mono text-[#9A8674]">₹</span>
-                <input type="number" min="0" step="0.01" className="w-full bg-transparent text-sm font-mono outline-none" placeholder="0" value={row.making_charge_rate || row.making_charges} onChange={(e) => { onUpdateRow('making_charges', e.target.value); onUpdateRow('making_charge_rate', e.target.value); }} />
-              </div>
-            </Field>
-            {isAdmin && <Field label="Making method"><select className={selectF} value={row.making_charge_type} onChange={(e) => onUpdateRow('making_charge_type', e.target.value)}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
-          </div>
+          {!isSilverRow(row) && (
+            <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-2xl">
+              <Field label="Making code" optional>
+                <input className={Fh + ' font-mono'} placeholder="AJ9.5" value={row.making_code} onChange={(e) => onUpdateRow('making_code', e.target.value)} />
+              </Field>
+              <Field label={row.making_charge_type === '/g' ? 'Making charge (Rs./g)' : row.making_charge_type === '%' ? 'Making charge (% of metal)' : 'Making charge (Rs. total)'} hint={row.making_charge_type === '/g' ? 'POS charges this rate on the rounded making weight.' : undefined}>
+                <div className="flex h-11 items-center gap-2 rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] px-3">
+                  <span className="font-mono text-[#9A8674]">₹</span>
+                  <input type="number" min="0" step="0.01" className="w-full bg-transparent text-sm font-mono outline-none" placeholder="0" value={row.making_charge_rate || row.making_charges} onChange={(e) => { onUpdateRow('making_charges', e.target.value); onUpdateRow('making_charge_rate', e.target.value); }} />
+                </div>
+              </Field>
+              {isAdmin && <Field label="Making method"><select className={selectF} value={row.making_charge_type} onChange={(e) => onUpdateRow('making_charge_type', e.target.value)}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
+            </div>
+          )}
         </section>
 
         {/* 4 · Extra charges */}
-        <ExtraCharges row={row} onAddAddon={onAddAddon} onUpdateAddon={onUpdateAddon} onRemoveAddon={onRemoveAddon} />
+        {!isSilverRow(row) && <ExtraCharges row={row} onAddAddon={onAddAddon} onUpdateAddon={onUpdateAddon} onRemoveAddon={onRemoveAddon} />}
 
         {/* 5 · Photos */}
         <section>
@@ -517,6 +538,24 @@ export default function StockBatchEntry() {
   const updateRow = useCallback((key, value) => {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
+      if (key === 'metal') {
+        const next = makeBlankStockRow({ metal: value });
+        // Preserve common descriptive/weight fields the user already typed.
+        next.item_name = r.item_name;
+        next.category = r.category;
+        next.subcategory = r.subcategory;
+        next.size = r.size;
+        next.gross_weight_grams = r.gross_weight_grams;
+        next.less_weight_grams = r.less_weight_grams;
+        next.packaging_weight_grams = r.packaging_weight_grams;
+        next.melting_ghat_grams = r.melting_ghat_grams;
+        next.image_urls = r.image_urls;
+        next.image_rotations = r.image_rotations;
+        next.supplier_tag_image_url = r.supplier_tag_image_url;
+        next.notes = r.notes;
+        next.piece_count = inferPhysicalPieceCount(next);
+        return next;
+      }
       const next = {
         ...r,
         [key]: value,
@@ -525,7 +564,7 @@ export default function StockBatchEntry() {
       if (key === 'item_name' || key === 'category') {
         next.piece_count = inferPhysicalPieceCount(next);
       }
-      if (['item_name', 'category', 'gross_weight_grams'].includes(key)) {
+      if (['item_name', 'category', 'gross_weight_grams'].includes(key) && !isSilverRow(next)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
           grossWeightGrams: next.gross_weight_grams,
           category: next.category,
@@ -584,10 +623,11 @@ export default function StockBatchEntry() {
   }, [activeIndex]);
 
   const addItem = useCallback(() => {
-    const newRow = applySupplierWastage(makeBlankStockRow(), supplier, '92');
+    const base = makeBlankStockRow({ metal: activeRow?.metal || 'Gold' });
+    const newRow = isSilverRow(base) ? base : applySupplierWastage(base, supplier, '92');
     setRows((prev) => [...prev, newRow]);
     setActiveIndex(rows.length);
-  }, [rows.length, supplier]);
+  }, [rows.length, supplier, activeRow]);
 
   const requestRemoveItem = useCallback(() => {
     if (activeRow?.create_status === 'created') {
@@ -617,8 +657,9 @@ export default function StockBatchEntry() {
     });
 
     const clearedOnlyItem = result.rows.length === 0;
+    const clearedMetal = result.removed?.metal || 'Gold';
     const nextRows = clearedOnlyItem
-      ? [applySupplierWastage(makeBlankStockRow(), supplier, '92')]
+      ? [isSilverRow({ metal: clearedMetal }) ? makeBlankStockRow({ metal: clearedMetal }) : applySupplierWastage(makeBlankStockRow({ metal: clearedMetal }), supplier, '92')]
       : result.rows;
     setRows(nextRows);
     setActiveIndex(clearedOnlyItem ? 0 : result.activeIndex);

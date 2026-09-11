@@ -78,10 +78,13 @@ RFID_EPC_LENGTH = 12
 LEGACY_EPC_LENGTHS = (12, 24)
 
 # Tag number ranges (fixed — see CONTEXT.md):
-#   1001–13999 : Online Munim import stock (preserved from physical tags)
-#   14000+     : all new stock going forward
+#   1001–13999 : Online Munim import stock (preserved from physical tags) AND silver stock (11001+)
+#   14000+     : all new gold stock going forward
 # Counter key is global (not year-scoped) since tag numbers are globally unique.
 TAG_NUMBER_COUNTER_KEY = "tag_number_seq"
+SILVER_TAG_NUMBER_START = 11001
+SILVER_TAG_NUMBER_END = 13999
+SILVER_TAG_NUMBER_COUNTER_KEY = "silver_tag_number_seq"
 _PRINT_QUEUE_META: ContextVar[Optional[dict]] = ContextVar("stock_print_queue_meta", default=None)
 
 STAFF_SUPPLIER_PURITY_RULES = {
@@ -162,12 +165,30 @@ def _rollup_stock_addons(addons: list[dict]) -> dict:
     }
 
 
-async def get_next_tag_number_from_counter() -> int:
+async def get_next_tag_number_from_counter(metal: str = "Gold") -> int:
     """Get the next tag number for new stock using an atomic MongoDB counter.
 
-    Starts at 14000 (first new-stock tag number after import range).
+    Gold starts at 14000; silver has its own series starting at 11001.
     Uses MongoDB atomic $inc so concurrent requests never get the same number.
     """
+    metal_clean = str(metal or "").strip() or "Gold"
+    if metal_clean == "Silver":
+        counter_key = SILVER_TAG_NUMBER_COUNTER_KEY
+        start = SILVER_TAG_NUMBER_START
+        end = SILVER_TAG_NUMBER_END
+        offset = start - 1  # sequence 1 → 11001
+        counter = await database.db.counters.find_one_and_update(
+            {"_id": counter_key},
+            {"$inc": {"sequence_value": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        raw = counter["sequence_value"]
+        assigned = raw + offset
+        if assigned > end:
+            raise HTTPException(status_code=409, detail=f"Silver tag series exhausted (max {end})")
+        return assigned
+
     counter = await database.db.counters.find_one_and_update(
         {"_id": TAG_NUMBER_COUNTER_KEY},
         {"$inc": {"sequence_value": 1}},
@@ -179,8 +200,12 @@ async def get_next_tag_number_from_counter() -> int:
     return raw + 13999  # 1 → 14000, 2 → 14001, etc.
 
 
-async def peek_next_tag_number_from_counter() -> int:
+async def peek_next_tag_number_from_counter(metal: str = "Gold") -> int:
     """Read the likely next tag without consuming the global counter."""
+    metal_clean = str(metal or "").strip() or "Gold"
+    if metal_clean == "Silver":
+        counter = await database.db.counters.find_one({"_id": SILVER_TAG_NUMBER_COUNTER_KEY})
+        return int((counter or {}).get("sequence_value", 0)) + SILVER_TAG_NUMBER_START
     counter = await database.db.counters.find_one({"_id": TAG_NUMBER_COUNTER_KEY})
     return int((counter or {}).get("sequence_value", 0)) + 14000
 
@@ -586,7 +611,12 @@ async def _remember_stock_huid_categories(huids: list[object], current_user: dic
 
 
 def _validate_staff_supplier_terms(item_data: dict) -> None:
-    """Keep staff stock entry aligned with the supplier-accounting presets."""
+    """Keep staff stock entry aligned with the supplier-accounting presets.
+
+    Gold uses fixed karat presets; silver is percentage-based and skips preset validation.
+    """
+    if item_data.get("metal") != "Gold":
+        return
     supplier_purity = item_data.get("supplier_purity")
     if supplier_purity is None:
         return
@@ -670,8 +700,13 @@ def _apply_tag_print_decision(item_data: dict, requested_intent: Optional[str], 
     """Apply the receiving print rule without conflating save-only with no-tag stock."""
     has_huid = any(_clean_required_text(entry.get("huid")) for entry in (item_data.get("huids") or []))
     gross_weight = float(item_data.get("gross_weight_grams") or 0)
-    recommended = has_huid or gross_weight < DEFAULT_TAG_PRINT_THRESHOLD_GRAMS
-    recommendation_reason = "has_huid" if has_huid else "under_2g"
+    is_silver = item_data.get("metal") == "Silver"
+    if is_silver:
+        recommended = True
+        recommendation_reason = "silver"
+    else:
+        recommended = has_huid or gross_weight < DEFAULT_TAG_PRINT_THRESHOLD_GRAMS
+        recommendation_reason = "has_huid" if has_huid else "under_2g"
     intent = requested_intent or "print_now"
 
     if recommended and intent == "no_tag":
@@ -794,6 +829,11 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
         _clean_required_text(item.supplier_tag_image_url) or None
     )
     _apply_tag_print_decision(item_data, item.tag_print_intent, current_user["username"])
+    if item_data.get("metal") == "Silver":
+        # Silver is pre-sold by weight and never goes through the gold hallmarking trip.
+        item_data["status"] = StockStatus.IN_STOCK.value
+        item_data["hallmark_state"] = "not_hallmarked"
+        item_data["has_bis_hallmark"] = False
     return item_data
 
 
@@ -840,6 +880,7 @@ async def _sync_print_job_to_stock(job: dict, actor: str) -> None:
 @router.get("/tag/next", response_model=TagNumberGenerateResponse)
 async def get_next_tag_number(
     request: Request,
+    metal: Optional[str] = Query("Gold", description="Metal family to preview tag for"),
     current_user: dict = Depends(require_stock_view)
 ):
     """
@@ -847,7 +888,7 @@ async def get_next_tag_number(
     Useful for pre-checking before stock entry.
     The actual tag number is locked in atomically on POST /stock creation.
     """
-    tag_num = await peek_next_tag_number_from_counter()
+    tag_num = await peek_next_tag_number_from_counter(metal)
     tag_data = generate_tag_data(tag_num)
     return TagNumberGenerateResponse(
         tag_number=tag_data["tag_number"],
@@ -905,7 +946,7 @@ async def create_stock_item(
     # Assign tag number atomically — prevents duplicates under concurrent stock entry.
     # A retry can consume a counter value during a race, but the unique idempotency
     # index guarantees it cannot create a second stock record.
-    tag_num = await get_next_tag_number_from_counter()
+    tag_num = await get_next_tag_number_from_counter(item.metal)
     tag_data = generate_tag_data(tag_num)
 
     # Build full stock item.
@@ -2847,6 +2888,7 @@ async def get_needs_hallmarking(
     query: dict = {
         "deleted_at": None,
         "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+        "metal": "Gold",  # hallmarking workflow is gold-specific
     }
     if state:
         query["hallmark_state"] = state

@@ -68,8 +68,19 @@ export function makeBatchId() {
 
 export const MAX_PIECE_COUNT = 20;
 export const TAG_PRINT_THRESHOLD_GRAMS = 2;
+export const DEFAULT_SILVER_SELLING_PERCENT = '90';
+
+export function isSilverRow(row = {}) {
+  return String(row.metal || '').trim() === 'Silver';
+}
+
+export function isValidSilverPurityPercent(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 && n <= 100;
+}
 
 export function getTagPrintRecommendation(row = {}) {
+  if (isSilverRow(row)) return { recommended: true, reason: 'silver', label: 'Silver item' };
   const hasHuid = (row.huids || []).some((slot) => normalizeHuidCode(slot?.huid));
   const gross = Number(row.gross_weight_grams) || 0;
   if (hasHuid) return { recommended: true, reason: 'has_huid', label: 'Has HUID' };
@@ -219,22 +230,23 @@ export function cleanHuidsForPayload(huids, fallbackCategory = '') {
 }
 
 export function makeBlankStockRow(defaults = {}) {
-  const preset = PURITY_PRESETS[0];
+  const isSilver = String(defaults.metal || '').trim() === 'Silver';
+  const preset = isSilver ? null : PURITY_PRESETS[0];
   return {
     client_id: crypto.randomUUID(),
     idempotency_key: `stock:${crypto.randomUUID()}`,
     create_status: 'draft',
     created_tag_number: null,
     create_error: '',
-    print_selected: null,
+    print_selected: isSilver ? true : null,
     item_name: '',
     category: '',
     subcategory: '',
     metal: 'Gold',
     piece_count: 1,
-    purity: preset.purity,
-    touch: preset.touch,
-    supplier_purity: preset.supplierPurity,
+    purity: isSilver ? DEFAULT_SILVER_SELLING_PERCENT : preset.purity,
+    touch: isSilver ? DEFAULT_SILVER_SELLING_PERCENT : preset.touch,
+    supplier_purity: isSilver ? '' : preset.supplierPurity,
     wastage_percent: '',
     wastage_auto_filled: false,
     gross_weight_grams: '',
@@ -242,9 +254,9 @@ export function makeBlankStockRow(defaults = {}) {
     packaging_weight_grams: '',
     melting_ghat_grams: '',
     making_code: '',
-    making_charges: '',
-    making_charge_type: '/g',
-    making_charge_rate: '',
+    making_charges: isSilver ? '0' : '',
+    making_charge_type: isSilver ? 'Fixed' : '/g',
+    making_charge_rate: isSilver ? '0' : '',
     diamond_charges: '',
     rhodium_charges: '',
     hallmark_charges: '',
@@ -252,12 +264,12 @@ export function makeBlankStockRow(defaults = {}) {
     other_charges_desc: '',
     addons: [],
     huid: '',
-    huids: [makeHuidSlot()],
+    huids: isSilver ? [] : [makeHuidSlot()],
     piece_count_auto: true,
-    hallmark_state: 'stamped_no_huid',
+    hallmark_state: isSilver ? 'not_hallmarked' : 'stamped_no_huid',
     has_bis_hallmark: false,
     size: '',
-    status: 'pending_hallmark',
+    status: isSilver ? 'in_stock' : 'pending_hallmark',
     location: 'showroom',
     shelf: '',
     storage_location_name: '',
@@ -275,10 +287,11 @@ export function normalizeRestoredBatchRows(rows) {
     .filter((row) => row && typeof row === 'object' && !Array.isArray(row))
     .map((row) => {
       const pieceCount = inferPhysicalPieceCount(row);
+      const silver = String(row.metal || '').trim() === 'Silver';
       return {
         ...row,
         piece_count: pieceCount,
-        huids: syncHuidSlots(row.huids, pieceCount, { grossWeightGrams: row.gross_weight_grams, category: row.category }),
+        huids: silver ? [] : syncHuidSlots(row.huids, pieceCount, { grossWeightGrams: row.gross_weight_grams, category: row.category }),
         addons: (row.addons || []).map((addon) => addon.addon_type === 'Hallmark'
           ? { ...addon, quantity: pieceCount, rate: HALLMARK_RATE_PER_PIECE, amount: pieceCount * HALLMARK_RATE_PER_PIECE }
           : addon),
@@ -339,7 +352,7 @@ export function duplicateStockRow(row) {
     addons: (row.addons || []).map((addon) => ({ ...addon })),
     piece_count: row.piece_count || 1,
     piece_count_auto: row.piece_count_auto,
-    huids: resizeHuids([], row.piece_count || 1),
+    huids: isSilverRow(row) ? [] : resizeHuids([], row.piece_count || 1),
     status: row.status,
     location: row.location,
     shelf: row.shelf,
@@ -390,6 +403,7 @@ export function applySupplierWastage(row, supplier, supplierPurity = row.supplie
 }
 
 export function applyPurityPreset(row, supplierPurity, supplier) {
+  if (isSilverRow(row)) return { ...row, supplier_purity: supplierPurity };
   const preset = PURITY_PRESETS.find((option) => option.supplierPurity === supplierPurity);
   if (!preset) return { ...row, supplier_purity: supplierPurity };
   return applySupplierWastage({
@@ -402,6 +416,7 @@ export function applyPurityPreset(row, supplierPurity, supplier) {
 
 export function getStockRowIssues(row, { imagesRequired = false } = {}) {
   const issues = [];
+  const silver = isSilverRow(row);
   if (!String(row.item_name || '').trim()) {
     issues.push({ field: 'item_name', label: 'item name', message: 'Enter the item name' });
   }
@@ -419,6 +434,12 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
   }
   if (imagesRequired && !row.image_urls?.length) {
     issues.push({ field: 'image_urls', label: 'jewellery photo', message: 'Add a jewellery photo' });
+  }
+  if (silver) {
+    if (!isValidSilverPurityPercent(row.purity)) {
+      issues.push({ field: 'purity', label: 'selling purity %', message: 'Enter a selling percentage between 1 and 100' });
+    }
+    return issues;
   }
   const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
   const managerPurityMismatch = (row.huids || []).some((slot) => (
@@ -443,6 +464,7 @@ export function validateStockRow(row, options) {
 }
 
 export function buildStockPayload(row, batch, supplier) {
+  const silver = isSilverRow(row);
   const numberFields = [
     'gross_weight_grams', 'less_weight_grams', 'packaging_weight_grams',
     'melting_ghat_grams', 'making_charges', 'making_charge_rate',
@@ -471,14 +493,14 @@ export function buildStockPayload(row, batch, supplier) {
     ...rollup,
     addons,
     piece_count: pieceCount,
-    huids: cleanHuidsForPayload(row.huids, row.category),
-    huid_manager_entry_ids: huidManagerEntryIds(row.huids),
+    huids: silver ? [] : cleanHuidsForPayload(row.huids, row.category),
+    huid_manager_entry_ids: silver ? [] : huidManagerEntryIds(row.huids),
     batch_id: batch.batch_id,
     supplier_id: supplier?.id || null,
     supplier_name: supplier?.name || null,
     supplier_batch: batch.supplier_batch || null,
     po_number: batch.po_number || null,
-    supplier_purity: Number(row.supplier_purity),
+    supplier_purity: silver ? null : Number(row.supplier_purity),
     net_weight_grams: computeNetWeight(row),
     thumbnail_url: row.image_urls?.[0] || null,
     image_rotations: (row.image_rotations || []).slice(0, row.image_urls?.length || 0),
@@ -494,17 +516,23 @@ export function buildStockPayload(row, batch, supplier) {
   payload.making_charge_rate = makingRate;
   payload.making_charges = makingRate;
 
-  const cleanedHuids = payload.huids || [];
-  const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);
-  if (hasAnyHuid) {
-    payload.hallmark_state = 'huid_done';
-    payload.has_bis_hallmark = true;
-  } else if (row.hallmark_state === 'stamped_no_huid' || row.hallmark_state === 'huid_done') {
-    payload.hallmark_state = 'stamped_no_huid';
-    payload.has_bis_hallmark = Boolean(row.has_bis_hallmark);
-  } else {
-    payload.hallmark_state = row.hallmark_state || 'stamped_no_huid';
+  if (silver) {
+    payload.hallmark_state = 'not_hallmarked';
     payload.has_bis_hallmark = false;
+    payload.status = 'in_stock';
+  } else {
+    const cleanedHuids = payload.huids || [];
+    const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);
+    if (hasAnyHuid) {
+      payload.hallmark_state = 'huid_done';
+      payload.has_bis_hallmark = true;
+    } else if (row.hallmark_state === 'stamped_no_huid' || row.hallmark_state === 'huid_done') {
+      payload.hallmark_state = 'stamped_no_huid';
+      payload.has_bis_hallmark = Boolean(row.has_bis_hallmark);
+    } else {
+      payload.hallmark_state = row.hallmark_state || 'stamped_no_huid';
+      payload.has_bis_hallmark = false;
+    }
   }
 
   return payload;
@@ -524,7 +552,10 @@ export const DEFAULT_CATEGORIES = [
   'Ring', 'Necklace', 'Necklace Set', 'Bangle Set', 'Bangles', 'Bracelet',
   'Earrings', 'Mangalsutra', 'Chain', 'Pendant', 'Pendant Set', 'Maang Tikka',
   'Nose Ring', 'Toe Ring', 'Anklet', 'Payal', 'Kada', 'Haath Phool',
-  'Haar', 'Choker', 'Layered Set', 'Waist Belt', 'Other',
+  'Haar', 'Choker', 'Layered Set', 'Waist Belt',
+  'Silver Chain', 'Silver Kadli', 'Silver Payal', 'Silver Ring', 'Silver Bangle',
+  'Silver Bracelet', 'Silver Utensil', 'Silver Glass', 'Silver Bowl', 'Silver Thali',
+  'Silver Coin', 'Silver Bar', 'Chorsa', 'Mix Silver', 'Other',
 ];
 
 export const DEFAULT_ITEM_NAMES = [

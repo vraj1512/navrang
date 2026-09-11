@@ -9,7 +9,11 @@ import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
 import { useAuth } from '../contexts/AuthContext';
-import { PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload, hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow } from '../features/stock/stockBatchUtils';
+import {
+  DEFAULT_SILVER_SELLING_PERCENT, PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload,
+  hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow,
+  normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow,
+} from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
 import useAutoDraft from '../hooks/useAutoDraft';
@@ -28,7 +32,7 @@ function computeNet(f) {
 }
 
 const BLANK = {
-  item_name: '', category: '', subcategory: '', purity: '22K', touch: '916',
+  item_name: '', category: '', subcategory: '', metal: 'Gold', purity: '22K', touch: '916',
   gross_weight_grams: '', less_weight_grams: '', packaging_weight_grams: '', melting_ghat_grams: '',
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: '/g', making_charge_rate: '', wastage_percent: '', wastage_auto_filled: false,
@@ -213,6 +217,38 @@ function SingleStockEntry({ tagNumber }) {
   const set = (k) => (e) => {
     const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setF((prev) => {
+      if (k === 'metal') {
+        const next = {
+          ...BLANK,
+          metal: v,
+          item_name: prev.item_name,
+          category: prev.category,
+          subcategory: prev.subcategory,
+          size: prev.size,
+          gross_weight_grams: prev.gross_weight_grams,
+          less_weight_grams: prev.less_weight_grams,
+          packaging_weight_grams: prev.packaging_weight_grams,
+          melting_ghat_grams: prev.melting_ghat_grams,
+          image_urls: prev.image_urls,
+          image_rotations: prev.image_rotations,
+          supplier_tag_image_url: prev.supplier_tag_image_url,
+          notes: prev.notes,
+        };
+        if (isSilverRow(next)) {
+          next.purity = DEFAULT_SILVER_SELLING_PERCENT;
+          next.touch = DEFAULT_SILVER_SELLING_PERCENT;
+          next.supplier_purity = '';
+          next.huids = [];
+          next.hallmark_state = 'not_hallmarked';
+          next.has_bis_hallmark = false;
+          next.status = 'in_stock';
+          next.making_charges = '0';
+          next.making_charge_rate = '0';
+          next.making_charge_type = 'Fixed';
+        }
+        next.piece_count = inferPhysicalPieceCount(next);
+        return next;
+      }
       const next = {
         ...prev,
         [k]: v,
@@ -221,7 +257,7 @@ function SingleStockEntry({ tagNumber }) {
       if (['item_name', 'category'].includes(k)) {
         next.piece_count = inferPhysicalPieceCount(next);
       }
-      if (['item_name', 'category', 'gross_weight_grams'].includes(k)) {
+      if (['item_name', 'category', 'gross_weight_grams'].includes(k) && !isSilverRow(next)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
           grossWeightGrams: next.gross_weight_grams,
           category: next.category,
@@ -233,14 +269,16 @@ function SingleStockEntry({ tagNumber }) {
 
   function applyPrefill(prefill) {
     const pieceCount = inferPhysicalPieceCount(prefill);
-    const purityPreset = normalizePurityPreset(prefill);
-    setPurityImportIssue(purityPreset ? '' : (
+    const silver = isSilverRow(prefill);
+    const purityPreset = silver ? null : normalizePurityPreset(prefill);
+    setPurityImportIssue(silver || purityPreset ? '' : (
       prefill?.purity_import_issue
       || 'This old purity is not available in POS. Choose the correct POS purity before saving.'
     ));
     setF({
       ...BLANK,
       ...prefill,
+      metal: silver ? 'Silver' : (prefill?.metal || 'Gold'),
       addons: normalizeAddonsForForm(prefill),
       batch_id: undefined,
       supplier_id: '',
@@ -249,11 +287,14 @@ function SingleStockEntry({ tagNumber }) {
       supplier_tag_image_url: '',
       making_charge_type: prefill?.making_charge_type || 'Fixed',
       making_charge_rate: prefill?.making_charge_rate ?? prefill?.making_charges ?? '',
-      supplier_purity: purityPreset?.supplierPurity || '',
-      purity: purityPreset?.purity || '',
-      touch: purityPreset?.touch || '',
+      supplier_purity: silver ? '' : (purityPreset?.supplierPurity || ''),
+      purity: silver ? (prefill?.purity || DEFAULT_SILVER_SELLING_PERCENT) : (purityPreset?.purity || ''),
+      touch: silver ? (prefill?.touch || DEFAULT_SILVER_SELLING_PERCENT) : (purityPreset?.touch || ''),
+      hallmark_state: silver ? 'not_hallmarked' : prefill?.hallmark_state,
+      has_bis_hallmark: silver ? false : !!prefill?.has_bis_hallmark,
+      status: silver ? 'in_stock' : prefill?.status,
       piece_count: pieceCount,
-      huids: (isMunimImport ? prepareImportedHuidSlots : syncHuidSlots)(prefill?.huids, pieceCount, {
+      huids: silver ? [] : (isMunimImport ? prepareImportedHuidSlots : syncHuidSlots)(prefill?.huids, pieceCount, {
         grossWeightGrams: prefill?.gross_weight_grams,
         category: prefill?.category,
       }),
@@ -429,22 +470,31 @@ function SingleStockEntry({ tagNumber }) {
     delete p.storage_location_name;
     delete p.wastage_auto_filled;
     p.piece_count = pieceCount;
-    p.huids = cleanHuidsForPayload(f.huids, f.category);
-    // Keep Manager record IDs separate from the public HUID slot payload so the
-    // backend can atomically consume exactly the entries selected for this item.
-    p.huid_manager_entry_ids = huidManagerEntryIds(f.huids);
-    if (p.huids.some((slot) => slot.huid)) {
-      p.hallmark_state = 'huid_done';
-      p.has_bis_hallmark = true;
-    } else if (p.hallmark_state === 'stamped_no_huid' || p.hallmark_state === 'huid_done') {
-      p.hallmark_state = 'stamped_no_huid';
-      p.has_bis_hallmark = Boolean(f.has_bis_hallmark);
-    } else {
+    if (isSilverRow(f)) {
+      p.huids = [];
+      p.huid_manager_entry_ids = [];
+      p.hallmark_state = 'not_hallmarked';
       p.has_bis_hallmark = false;
+      p.status = 'in_stock';
+      p.supplier_purity = null;
+    } else {
+      p.huids = cleanHuidsForPayload(f.huids, f.category);
+      // Keep Manager record IDs separate from the public HUID slot payload so the
+      // backend can atomically consume exactly the entries selected for this item.
+      p.huid_manager_entry_ids = huidManagerEntryIds(f.huids);
+      if (p.huids.some((slot) => slot.huid)) {
+        p.hallmark_state = 'huid_done';
+        p.has_bis_hallmark = true;
+      } else if (p.hallmark_state === 'stamped_no_huid' || p.hallmark_state === 'huid_done') {
+        p.hallmark_state = 'stamped_no_huid';
+        p.has_bis_hallmark = Boolean(f.has_bis_hallmark);
+      } else {
+        p.has_bis_hallmark = false;
+      }
+      p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
+        ? null
+        : Number(p.supplier_purity);
     }
-    p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
-      ? null
-      : Number(p.supplier_purity);
     p.batch_id = null;
     if (!isEdit && existingRfidTag) p.tag_print_intent = 'existing_tag';
     if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
@@ -505,8 +555,15 @@ function SingleStockEntry({ tagNumber }) {
     if (!f.item_name.trim()) return 'Item name is required';
     if (!f.category.trim()) return 'Category is required';
     if (isMunimImport && !hasCanonicalPurityPreset(f)) return 'Choose a purity that is available in POS';
-    if (!isMunimImport && !f.purity.trim()) return 'Purity is required';
-    if (!isMunimImport && !f.touch.trim()) return 'Touch is required';
+    if (!isMunimImport && isSilverRow(f)) {
+      const sellingPercent = Number(f.purity);
+      if (!Number.isFinite(sellingPercent) || sellingPercent <= 0 || sellingPercent > 100) {
+        return 'Selling purity % must be between 1 and 100';
+      }
+    } else if (!isMunimImport) {
+      if (!f.purity.trim()) return 'Purity is required';
+      if (!f.touch.trim()) return 'Touch is required';
+    }
     if (!(Number(f.gross_weight_grams) > 0)) return 'Gross weight must be greater than 0';
     const stockError = validateStockRow(f, { imagesRequired });
     if (stockError) return stockError;
@@ -748,6 +805,12 @@ function SingleStockEntry({ tagNumber }) {
             <Field label="Item name *"><input className={inputCls} value={f.item_name} onChange={set('item_name')} placeholder="22K Necklace Set" /></Field>
             <Field label="Category *"><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Necklace Set" /></Field>
             <Field label="Subcategory"><input className={inputCls} value={f.subcategory || ''} onChange={set('subcategory')} /></Field>
+            <Field label="Metal *">
+              <select className={inputCls} value={f.metal || 'Gold'} onChange={set('metal')}>
+                <option value="Gold">Gold</option>
+                <option value="Silver">Silver</option>
+              </select>
+            </Field>
             {isMunimImport ? (
               <Field label="Purity for POS *" className="md:col-span-2">
                 <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
@@ -757,6 +820,10 @@ function SingleStockEntry({ tagNumber }) {
                   ))}
                 </select>
                 {purityImportIssue && <span className="mt-1.5 block text-xs font-medium text-[#9B2C3D]">{purityImportIssue}</span>}
+              </Field>
+            ) : isSilverRow(f) ? (
+              <Field label="Selling purity % *" hint="e.g. 90 = 90% of chorsa rate">
+                <input type="number" min="1" max="100" step="0.01" className={inputCls} value={f.purity} onChange={set('purity')} placeholder="90" />
               </Field>
             ) : (
               <>
@@ -779,39 +846,47 @@ function SingleStockEntry({ tagNumber }) {
           </div>
           <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
 
-          <div className="mt-4 text-[11px] font-semibold text-[#9A8674]">MAKING &amp; CHARGES (₹)</div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Field label="Making code"><input className={inputCls} value={f.making_code || ''} onChange={set('making_code')} placeholder="AJ9.5" /></Field>
-            <Field label={f.making_charge_type === '/g' ? 'Making (Rs./g)' : f.making_charge_type === '%' ? 'Making (% of metal)' : 'Making (Rs. total)'}>
-              <input type="number" min="0" step="0.01" className={inputCls} value={f.making_charge_rate || f.making_charges} onChange={(event) => setF((current) => ({ ...current, making_charge_rate: event.target.value, making_charges: event.target.value }))} />
-            </Field>
-            {isAdmin && <Field label="Making method"><select className={inputCls} value={f.making_charge_type} onChange={set('making_charge_type')}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
-            <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
-          </div>
-          <ExtraCharges addons={f.addons || []} lockAllocation={isMunimImport} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} onCalculateDiamond={calculateDiamondAllocation} />
+          {!isSilverRow(f) && (
+            <>
+              <div className="mt-4 text-[11px] font-semibold text-[#9A8674]">MAKING &amp; CHARGES (₹)</div>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <Field label="Making code"><input className={inputCls} value={f.making_code || ''} onChange={set('making_code')} placeholder="AJ9.5" /></Field>
+                <Field label={f.making_charge_type === '/g' ? 'Making (Rs./g)' : f.making_charge_type === '%' ? 'Making (% of metal)' : 'Making (Rs. total)'}>
+                  <input type="number" min="0" step="0.01" className={inputCls} value={f.making_charge_rate || f.making_charges} onChange={(event) => setF((current) => ({ ...current, making_charge_rate: event.target.value, making_charges: event.target.value }))} />
+                </Field>
+                {isAdmin && <Field label="Making method"><select className={inputCls} value={f.making_charge_type} onChange={set('making_charge_type')}><option value="/g">Per gram</option><option value="Fixed">Fixed total</option><option value="%">% of metal value</option></select></Field>}
+                <Field label="Supplier wastage %"><input type="number" step="0.1" className={inputCls} value={f.wastage_percent ?? ''} onChange={set('wastage_percent')} /></Field>
+              </div>
+              <ExtraCharges addons={f.addons || []} lockAllocation={isMunimImport} onAddAddon={addAddon} onUpdateAddon={updateAddon} onRemoveAddon={removeAddon} onCalculateDiamond={calculateDiamondAllocation} />
+            </>
+          )}
           </section>
 
-          <PiecesHuidSection
-            pieceCount={f.piece_count}
-            huids={f.huids}
-            category={f.category}
-            itemName={f.item_name}
-            autoApplied={false}
-            enableHuidManagerImport={!isEdit}
-            grossWeightGrams={f.gross_weight_grams}
-            purity={huidPurityForStockTouch(f.touch)}
-            huidCategories={huidCategories}
-            categoriesLoading={huidCategoriesLoading}
-            categoriesError={huidCategoriesError}
-            onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
-          />
+          {!isSilverRow(f) && (
+            <>
+              <PiecesHuidSection
+                pieceCount={f.piece_count}
+                huids={f.huids}
+                category={f.category}
+                itemName={f.item_name}
+                autoApplied={false}
+                enableHuidManagerImport={!isEdit}
+                grossWeightGrams={f.gross_weight_grams}
+                purity={huidPurityForStockTouch(f.touch)}
+                huidCategories={huidCategories}
+                categoriesLoading={huidCategoriesLoading}
+                categoriesError={huidCategoriesError}
+                onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
+              />
 
-          <HallmarkStatusSection
-            hallmarkState={f.hallmark_state || 'not_hallmarked'}
-            hasBisHallmark={!!f.has_bis_hallmark}
-            huids={f.huids}
-            onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
-          />
+              <HallmarkStatusSection
+                hallmarkState={f.hallmark_state || 'not_hallmarked'}
+                hasBisHallmark={!!f.has_bis_hallmark}
+                huids={f.huids}
+                onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
+              />
+            </>
+          )}
 
           <section>
           <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER</div>
@@ -822,7 +897,7 @@ function SingleStockEntry({ tagNumber }) {
                 {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
               </select>
             </Field>
-            {!isMunimImport && (
+            {!isMunimImport && !isSilverRow(f) && (
               <Field label="Supplier purity">
                 <select className={inputCls} value={String(f.supplier_purity ?? '')} onChange={chooseSupplierPurity}>
                   <option value="">Choose purity</option>
