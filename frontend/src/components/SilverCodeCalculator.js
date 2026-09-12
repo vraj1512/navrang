@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
-import { Card, Input, Button, Space, Typography, message, Divider } from 'antd';
-import { CopyOutlined, CalculatorOutlined } from '@ant-design/icons';
-import axios from 'axios';
-
-const { Title, Text } = Typography;
+import { Calculator, Copy } from 'lucide-react';
+import api from '../utils/api';
 
 const SilverCodeCalculator = () => {
   const [melting, setMelting] = useState('');
@@ -13,164 +10,181 @@ const SilverCodeCalculator = () => {
   const [decodeInput, setDecodeInput] = useState('');
   const [decodedMelting, setDecodedMelting] = useState(null);
   const [decodedTouch, setDecodedTouch] = useState(null);
+  
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   const handleEncode = async () => {
+    setError('');
+    setSuccess('');
+    
     if (!melting || !touch) {
-      message.error('Please enter both melting and touch values');
+      setError('Please enter both melting and touch values');
       return;
     }
 
     try {
-      const response = await axios.post('/api/stock/silver-code/encode', {
+      const response = await api.post('/api/stock/silver-code/encode', {
         melting: parseFloat(melting),
         touch: parseFloat(touch)
       });
       setEncodedCode(response.data.code);
-      message.success('Code generated successfully');
-    } catch (error) {
-      message.error(error.response?.data?.detail || 'Failed to generate code');
+      setSuccess('Code generated successfully');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to generate code');
     }
   };
 
   const handleDecode = async () => {
+    setError('');
+    setSuccess('');
+    
     if (!decodeInput) {
-      message.error('Please enter a code to decode');
+      setError('Please enter a code to decode');
       return;
     }
 
     try {
-      const response = await axios.post('/api/stock/silver-code/decode', {
+      const response = await api.post('/api/stock/silver-code/decode', {
         code: decodeInput.toUpperCase()
       });
       setDecodedMelting(response.data.melting);
       setDecodedTouch(response.data.touch);
-      message.success('Code decoded successfully');
-    } catch (error) {
-      message.error(error.response?.data?.detail || 'Failed to decode code');
+      setSuccess('Code decoded successfully');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to decode code');
     }
   };
 
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text);
-    message.success('Copied to clipboard');
+    setSuccess('Copied to clipboard');
+    setTimeout(() => setSuccess(''), 2000);
   };
 
   return (
-    <Card 
-      title={
-        <Space>
-          <CalculatorOutlined />
-          <span>Silver Tag Code Calculator</span>
-        </Space>
-      }
-      style={{ marginBottom: 16, maxWidth: 800 }}
-    >
-      <Space direction="vertical" style={{ width: '100%' }} size="large">
+    <div className="rounded-xl border border-[#E8DCC8] bg-white p-6 shadow-sm">
+      <div className="mb-4 flex items-center gap-2">
+        <Calculator className="h-5 w-5 text-[#8A929C]" />
+        <h3 className="text-lg font-semibold text-[#1F1612]">Silver Tag Code Calculator</h3>
+      </div>
+
+      {error && (
+        <div className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="mb-4 rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-800">
+          {success}
+        </div>
+      )}
+
+      <div className="space-y-6">
         {/* Encode Section */}
         <div>
-          <Title level={5}>Encode (Melting + Touch → Code)</Title>
-          <Space wrap>
-            <Input
-              placeholder="Melting (e.g., 60)"
-              type="number"
-              value={melting}
-              onChange={(e) => setMelting(e.target.value)}
-              style={{ width: 150 }}
-              addonAfter="%"
-            />
-            <Input
-              placeholder="Touch (e.g., 70)"
-              type="number"
-              value={touch}
-              onChange={(e) => setTouch(e.target.value)}
-              style={{ width: 150 }}
-              addonAfter="%"
-            />
-            <Button type="primary" onClick={handleEncode}>
+          <h4 className="mb-3 text-sm font-semibold text-[#5C4A3A]">Encode (Melting + Touch → Code)</h4>
+          <div className="flex flex-wrap gap-3">
+            <div className="relative">
+              <input
+                type="number"
+                placeholder="Melting (e.g., 60)"
+                value={melting}
+                onChange={(e) => setMelting(e.target.value)}
+                className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 pr-8 text-sm focus:border-[#8A929C] focus:outline-none focus:ring-1 focus:ring-[#8A929C]"
+              />
+              <span className="absolute right-3 top-2.5 text-sm text-[#9A8674]">%</span>
+            </div>
+            <div className="relative">
+              <input
+                type="number"
+                placeholder="Touch (e.g., 70)"
+                value={touch}
+                onChange={(e) => setTouch(e.target.value)}
+                className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 pr-8 text-sm focus:border-[#8A929C] focus:outline-none focus:ring-1 focus:ring-[#8A929C]"
+              />
+              <span className="absolute right-3 top-2.5 text-sm text-[#9A8674]">%</span>
+            </div>
+            <button
+              onClick={handleEncode}
+              className="rounded-lg bg-[#8A929C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A828C] transition"
+            >
               Generate Code
-            </Button>
-          </Space>
+            </button>
+          </div>
           {encodedCode && (
-            <div style={{ marginTop: 12, padding: 12, background: '#f0f2f5', borderRadius: 4 }}>
-              <Space>
-                <Text strong style={{ fontSize: 16 }}>Code:</Text>
-                <Text style={{ fontSize: 18, fontFamily: 'monospace', color: '#1890ff' }}>
-                  {encodedCode}
-                </Text>
-                <Button 
-                  size="small" 
-                  icon={<CopyOutlined />} 
-                  onClick={() => copyToClipboard(encodedCode)}
-                >
-                  Copy
-                </Button>
-              </Space>
+            <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#F5F1EA] p-3">
+              <span className="text-sm font-semibold text-[#5C4A3A]">Code:</span>
+              <span className="font-mono text-lg font-bold text-[#8A929C]">{encodedCode}</span>
+              <button
+                onClick={() => copyToClipboard(encodedCode)}
+                className="flex items-center gap-1 rounded-lg border border-[#D4C4B0] bg-white px-3 py-1 text-xs font-semibold text-[#5C4A3A] hover:bg-[#F5F1EA] transition"
+              >
+                <Copy className="h-3 w-3" />
+                Copy
+              </button>
             </div>
           )}
         </div>
 
-        <Divider />
+        <div className="border-t border-[#E8DCC8]"></div>
 
         {/* Decode Section */}
         <div>
-          <Title level={5}>Decode (Code → Melting + Touch)</Title>
-          <Space wrap>
-            <Input
+          <h4 className="mb-3 text-sm font-semibold text-[#5C4A3A]">Decode (Code → Melting + Touch)</h4>
+          <div className="flex flex-wrap gap-3">
+            <input
+              type="text"
               placeholder="Code (e.g., A70)"
               value={decodeInput}
               onChange={(e) => setDecodeInput(e.target.value.toUpperCase())}
-              style={{ width: 150, fontFamily: 'monospace' }}
               maxLength={10}
+              className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 font-mono text-sm focus:border-[#8A929C] focus:outline-none focus:ring-1 focus:ring-[#8A929C]"
             />
-            <Button type="primary" onClick={handleDecode}>
+            <button
+              onClick={handleDecode}
+              className="rounded-lg bg-[#8A929C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A828C] transition"
+            >
               Decode
-            </Button>
-          </Space>
+            </button>
+          </div>
           {decodedMelting !== null && decodedTouch !== null && (
-            <div style={{ marginTop: 12, padding: 12, background: '#f0f2f5', borderRadius: 4 }}>
-              <Space size="large">
-                <div>
-                  <Text strong>Melting: </Text>
-                  <Text style={{ fontSize: 16, color: '#52c41a' }}>{decodedMelting}%</Text>
-                </div>
-                <div>
-                  <Text strong>Touch: </Text>
-                  <Text style={{ fontSize: 16, color: '#52c41a' }}>{decodedTouch}%</Text>
-                </div>
-              </Space>
+            <div className="mt-3 flex items-center gap-6 rounded-lg bg-[#F5F1EA] p-3">
+              <div>
+                <span className="text-sm font-semibold text-[#5C4A3A]">Melting: </span>
+                <span className="text-lg font-bold text-green-700">{decodedMelting}%</span>
+              </div>
+              <div>
+                <span className="text-sm font-semibold text-[#5C4A3A]">Touch: </span>
+                <span className="text-lg font-bold text-green-700">{decodedTouch}%</span>
+              </div>
             </div>
           )}
         </div>
 
-        <Divider />
+        <div className="border-t border-[#E8DCC8]"></div>
 
         {/* Reference Table */}
         <div>
-          <Title level={5}>Melting Reference Table</Title>
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', 
-            gap: 8,
-            padding: 12,
-            background: '#fafafa',
-            borderRadius: 4
-          }}>
-            <Text><strong>A</strong> = 60%</Text>
-            <Text><strong>B</strong> = 65%</Text>
-            <Text><strong>C</strong> = 70%</Text>
-            <Text><strong>D</strong> = 75%</Text>
-            <Text><strong>E</strong> = 80%</Text>
-            <Text><strong>F</strong> = 85%</Text>
-            <Text><strong>G</strong> = 90%</Text>
-            <Text><strong>H</strong> = 95%</Text>
-            <Text><strong>I</strong> = 100%</Text>
+          <h4 className="mb-3 text-sm font-semibold text-[#5C4A3A]">Melting Reference Table</h4>
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#F9F7F4] p-4 sm:grid-cols-5">
+            <div className="text-sm"><strong className="text-[#8A929C]">A</strong> = 60%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">B</strong> = 65%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">C</strong> = 70%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">D</strong> = 75%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">E</strong> = 80%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">F</strong> = 85%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">G</strong> = 90%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">H</strong> = 95%</div>
+            <div className="text-sm"><strong className="text-[#8A929C]">I</strong> = 100%</div>
           </div>
-          <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+          <p className="mt-2 text-xs text-[#9A8674]">
             Example: A70 = Melting 60%, Touch 70%
-          </Text>
+          </p>
         </div>
-      </Space>
-    </Card>
+      </div>
+    </div>
   );
 };
 
