@@ -246,6 +246,7 @@ export function makeBlankStockRow(defaults = {}) {
     piece_count: 1,
     purity: isSilver ? DEFAULT_SILVER_SELLING_PERCENT : preset.purity,
     touch: isSilver ? DEFAULT_SILVER_SELLING_PERCENT : preset.touch,
+    melting: '',
     supplier_purity: isSilver ? '' : preset.supplierPurity,
     wastage_percent: '',
     wastage_auto_filled: false,
@@ -438,6 +439,12 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
   if (silver) {
     if (!isValidSilverPurityPercent(row.purity)) {
       issues.push({ field: 'purity', label: 'selling purity %', message: 'Enter a selling percentage between 1 and 100' });
+    }
+    if (!isValidSilverPurityPercent(row.touch)) {
+      issues.push({ field: 'touch', label: 'touch %', message: 'Enter a touch percentage between 1 and 100' });
+    }
+    if (!isValidSilverPurityPercent(row.melting)) {
+      issues.push({ field: 'melting', label: 'melting %', message: 'Enter a melting percentage between 1 and 100' });
     }
     return issues;
   }

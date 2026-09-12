@@ -590,6 +590,14 @@ function SingleStockEntry({ tagNumber }) {
       if (!Number.isFinite(sellingPercent) || sellingPercent <= 0 || sellingPercent > 100) {
         return 'Selling purity % must be between 1 and 100';
       }
+      const touchPercent = Number(f.touch);
+      if (!Number.isFinite(touchPercent) || touchPercent <= 0 || touchPercent > 100) {
+        return 'Touch % must be between 1 and 100';
+      }
+      const meltingPercent = Number(f.melting);
+      if (!Number.isFinite(meltingPercent) || meltingPercent <= 0 || meltingPercent > 100) {
+        return 'Melting % must be between 1 and 100';
+      }
     } else if (!isMunimImport) {
       if (!f.purity.trim()) return 'Purity is required';
       if (!f.touch.trim()) return 'Touch is required';
@@ -858,9 +866,17 @@ function SingleStockEntry({ tagNumber }) {
                 {purityImportIssue && <span className="mt-1.5 block text-xs font-medium text-[#9B2C3D]">{purityImportIssue}</span>}
               </Field>
             ) : isSilverRow(f) ? (
-              <Field label="Selling purity % *" hint="e.g. 90 = 90% of chorsa rate">
-                <input type="number" min="1" max="100" step="0.01" className={inputCls} value={f.purity} onChange={set('purity')} placeholder="90" />
-              </Field>
+              <>
+                <Field label="Selling purity % *" hint="e.g. 90 = 90% of chorsa rate">
+                  <input type="number" min="1" max="100" step="0.01" className={inputCls} value={f.purity} onChange={set('purity')} placeholder="90" />
+                </Field>
+                <Field label="Touch % *" hint="e.g. 70, 71, 80, 82">
+                  <input type="number" min="1" max="100" step="1" className={inputCls} value={f.touch} onChange={set('touch')} placeholder="70" />
+                </Field>
+                <Field label="Melting % *" hint="Purchase price basis (e.g. 60, 65, 70)">
+                  <input type="number" min="1" max="100" step="1" className={inputCls} value={f.melting} onChange={set('melting')} placeholder="60" />
+                </Field>
+              </>
             ) : (
               <>
                 <Field label="Purity *"><input className={inputCls} value={f.purity} onChange={set('purity')} placeholder="22K" /></Field>
@@ -1015,6 +1031,12 @@ function SingleStockEntry({ tagNumber }) {
                   </div>
                 </div>
               )}
+            </section>
+          )}
+
+          {isSilverRow(f) && (
+            <section className="pt-4">
+              <SilverCodeCalculator />
             </section>
           )}
 
