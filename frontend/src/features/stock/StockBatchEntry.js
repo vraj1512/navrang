@@ -274,12 +274,26 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               <input className={Fh} value={row.subcategory} onChange={(e) => onUpdateRow('subcategory', e.target.value)} placeholder="Ladies Ring" />
             </Field>
             {isSilverRow(row) ? (
-              <Field label="Selling purity %" required hint="e.g. 90 = 90% of chorsa rate">
-                <div className="relative">
-                  <input type="number" min="1" max="100" step="0.01" className={Fh + ' pr-7'} value={row.purity} onChange={(e) => onUpdateRow('purity', e.target.value)} placeholder="90" />
-                  <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
-                </div>
-              </Field>
+              <>
+                <Field label="Selling purity %" required hint="e.g. 90 = 90% of chorsa rate">
+                  <div className="relative">
+                    <input type="number" min="1" max="100" step="0.01" className={Fh + ' pr-7'} value={row.purity} onChange={(e) => onUpdateRow('purity', e.target.value)} placeholder="90" />
+                    <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
+                  </div>
+                </Field>
+                <Field label="Touch %" required hint="e.g. 70, 71, 80, 82">
+                  <div className="relative">
+                    <input type="number" min="1" max="100" step="1" className={Fh + ' pr-7'} value={row.touch} onChange={(e) => onUpdateRow('touch', e.target.value)} placeholder="70" />
+                    <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
+                  </div>
+                </Field>
+                <Field label="Melting %" required hint="Purchase price basis (e.g. 60, 65, 70)">
+                  <div className="relative">
+                    <input type="number" min="1" max="100" step="1" className={Fh + ' pr-7'} value={row.melting} onChange={(e) => onUpdateRow('melting', e.target.value)} placeholder="60" />
+                    <span className="absolute bottom-3 right-3 text-sm text-[#9A8674]">%</span>
+                  </div>
+                </Field>
+              </>
             ) : (
               <Field label="Supplier purity" optional hint="92 → 916 · 84 → 833 · 75 → 750">
                 <select className={selectF} value={row.supplier_purity} onChange={(e) => onPurityChange(e.target.value)}>
