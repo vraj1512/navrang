@@ -507,6 +507,7 @@ function SingleStockEntry({ tagNumber }) {
       p.has_bis_hallmark = false;
       p.status = 'in_stock';
       p.supplier_purity = null;
+      p.melting = Number(f.melting) || 0;
     } else {
       p.huids = cleanHuidsForPayload(f.huids, f.category);
       // Keep Manager record IDs separate from the public HUID slot payload so the
@@ -524,6 +525,7 @@ function SingleStockEntry({ tagNumber }) {
       p.supplier_purity = p.supplier_purity === '' || p.supplier_purity === null
         ? null
         : Number(p.supplier_purity);
+      p.melting = null;
     }
     p.batch_id = null;
     if (!isEdit && existingRfidTag) p.tag_print_intent = 'existing_tag';
