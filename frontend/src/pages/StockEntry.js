@@ -8,6 +8,7 @@ import StockBatchEntry from '../features/stock/StockBatchEntry';
 import StockImageField from '../features/stock/StockImageField';
 import PiecesHuidSection from '../features/stock/PiecesHuidSection';
 import HallmarkStatusSection from '../features/stock/HallmarkStatusSection';
+import SilverCodeCalculator from '../components/SilverCodeCalculator';
 import { useAuth } from '../contexts/AuthContext';
 import {
   DEFAULT_SILVER_SELLING_PERCENT, PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload,
@@ -32,7 +33,7 @@ function computeNet(f) {
 }
 
 const BLANK = {
-  item_name: '', category: '', subcategory: '', metal: 'Gold', purity: '22K', touch: '916',
+  item_name: '', category: '', subcategory: '', metal: 'Gold', purity: '22K', touch: '916', melting: '',
   gross_weight_grams: '', less_weight_grams: '', packaging_weight_grams: '', melting_ghat_grams: '',
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: '/g', making_charge_rate: '', wastage_percent: '', wastage_auto_filled: false,

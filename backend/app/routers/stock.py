@@ -97,6 +97,59 @@ STAFF_SUPPLIER_PURITY_RULES = {
 TAG_PRINT_RULE_VERSION = "gross-under-2-or-huid-v1"
 DEFAULT_TAG_PRINT_THRESHOLD_GRAMS = 2.0
 
+# Silver tag encoding system
+SILVER_MELTING_TO_LETTER = {
+    60: "A", 65: "B", 70: "C", 75: "D", 80: "E",
+    85: "F", 90: "G", 95: "H", 100: "I"
+}
+SILVER_LETTER_TO_MELTING = {v: k for k, v in SILVER_MELTING_TO_LETTER.items()}
+
+
+def encode_silver_code(melting: float, touch: float) -> str:
+    """Encode melting and touch into alpha-numeric code for silver tags.
+    
+    Examples:
+        melting=60, touch=70 → "A70"
+        melting=65, touch=71 → "B71"
+        melting=80, touch=82 → "E82"
+    """
+    melting_int = int(melting)
+    touch_int = int(touch)
+    
+    letter = SILVER_MELTING_TO_LETTER.get(melting_int)
+    if not letter:
+        # Fallback for unmapped values
+        letter = f"X{melting_int}"
+    
+    return f"{letter}{touch_int}"
+
+
+def decode_silver_code(code: str) -> tuple[float, float]:
+    """Decode alpha-numeric code back to melting and touch.
+    
+    Examples:
+        "A70" → (60.0, 70.0)
+        "B71" → (65.0, 71.0)
+        "E82" → (80.0, 82.0)
+    """
+    if not code or len(code) < 2:
+        return (0.0, 0.0)
+    
+    # Extract letter(s) and number
+    letter_part = ""
+    number_part = ""
+    
+    for char in code:
+        if char.isalpha():
+            letter_part += char
+        elif char.isdigit():
+            number_part += char
+    
+    melting = SILVER_LETTER_TO_MELTING.get(letter_part, 0)
+    touch = int(number_part) if number_part else 0
+    
+    return (float(melting), float(touch))
+
 
 HALLMARK_RATE_PER_PIECE = 45.0
 
@@ -424,6 +477,9 @@ def _rfid_info_lines(item: dict) -> list[tuple]:
 
     Firm is always NJ (stock lives in NJ); touch comes from the item so 22K/916,
     18K/750 etc. print correctly instead of a hardcoded value.
+    
+    For silver items, we use encoded alpha-numeric code instead of purity+touch.
+    For gold items, we keep the existing purity+touch format.
     """
     tag_number = int(item["tag_number"])
     item_name = sanitize_tspl_text(item.get("item_name"), 20)
@@ -431,11 +487,26 @@ def _rfid_info_lines(item: dict) -> list[tuple]:
     touch = sanitize_tspl_text(item.get("touch"), 8)
     gross_weight = float(item.get("gross_weight_grams") or 0)
     net_weight = float(item.get("net_weight_grams") or 0)
+    metal = (item.get("metal") or "").lower()
+    
+    # Check if this is a silver item
+    is_silver = metal == "silver"
+    
+    if is_silver:
+        # For silver: use encoded code
+        melting = float(item.get("melting", 0))
+        touch_val = float(item.get("touch", 0))
+        encoded = encode_silver_code(melting, touch_val)
+        line4 = f"{encoded} {tag_number}"
+    else:
+        # For gold: show purity+touch as before
+        line4 = f"{purity}{touch} {tag_number}"
+    
     return [
         ("3", item_name),
         ("3", f"GW:{gross_weight:.3f}g"),
         ("3", f"NW:{net_weight:.3f}g"),
-        ("3", f"{purity}{touch} {tag_number}"),
+        ("3", line4),
     ]
 
 
@@ -967,6 +1038,59 @@ async def get_stock_category_default(
             "supplier_purity": doc.get("supplier_purity"),
         }
     }
+
+
+# ============================================================================
+# SILVER CODE CALCULATOR ENDPOINTS
+# ============================================================================
+
+class SilverCodeEncodeRequest(BaseModel):
+    melting: float = Field(..., ge=0, le=100)
+    touch: float = Field(..., ge=0, le=100)
+
+
+class SilverCodeEncodeResponse(BaseModel):
+    code: str
+    melting: float
+    touch: float
+
+
+class SilverCodeDecodeRequest(BaseModel):
+    code: str = Field(..., min_length=2, max_length=10)
+
+
+class SilverCodeDecodeResponse(BaseModel):
+    code: str
+    melting: float
+    touch: float
+
+
+@router.post("/silver-code/encode", response_model=SilverCodeEncodeResponse)
+async def encode_silver_code_endpoint(
+    request: SilverCodeEncodeRequest,
+    current_user: dict = Depends(require_stock_view)
+):
+    """Encode melting and touch values into alpha-numeric code for silver tags."""
+    code = encode_silver_code(request.melting, request.touch)
+    return SilverCodeEncodeResponse(
+        code=code,
+        melting=request.melting,
+        touch=request.touch
+    )
+
+
+@router.post("/silver-code/decode", response_model=SilverCodeDecodeResponse)
+async def decode_silver_code_endpoint(
+    request: SilverCodeDecodeRequest,
+    current_user: dict = Depends(require_stock_view)
+):
+    """Decode alpha-numeric code back to melting and touch values."""
+    melting, touch = decode_silver_code(request.code)
+    return SilverCodeDecodeResponse(
+        code=request.code,
+        melting=melting,
+        touch=touch
+    )
 
 
 # ============================================================================
