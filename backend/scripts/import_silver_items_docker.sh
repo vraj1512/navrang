@@ -11,8 +11,6 @@ if [[ "$*" == *"--dry-run"* ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKEND_DIR="$(dirname "$SCRIPT_DIR")"
-PROJECT_DIR="$(dirname "$BACKEND_DIR")"
 
 echo "Running import inside Docker container..."
 echo "CSV: $CSV_FILE"
@@ -22,4 +20,5 @@ echo "Args: $DRY_RUN"
 docker cp "$SCRIPT_DIR/import_silver_items.py" nj-backend:/tmp/import_silver_items.py
 docker cp "$SCRIPT_DIR/$CSV_FILE" nj-backend:/tmp/$CSV_FILE
 
-docker exec -it nj-backend python3 /tmp/import_silver_items.py /tmp/$CSV_FILE $DRY_RUN
+# Run inside container with correct MongoDB container name
+docker exec -it -e MONGODB_URI="mongodb://nj-mongodb:27017" nj-backend python3 /tmp/import_silver_items.py /tmp/$CSV_FILE $DRY_RUN
