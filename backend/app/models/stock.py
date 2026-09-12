@@ -98,6 +98,7 @@ class StockItemBase(BaseModel):
     # Gold Details
     purity: str = Field(..., description="Gold purity e.g. '22K', '18K', '20K'")
     touch: str = Field(..., description="Touch/purity number e.g. '916', '833', '750'")
+    melting: Optional[float] = Field(None, ge=0, le=100, description="Melting percentage for silver items (purchase price basis)")
     gross_weight_grams: float = Field(..., ge=0, description="Total weight as shown on the scale (required)")
     less_weight_grams: float = Field(0.0, ge=0, description="Stones, diamonds, meenakari, fitting parts combined (optional)")
     packaging_weight_grams: float = Field(0.0, ge=0, description="Thread, box, fastener — non-piece materials (optional)")
