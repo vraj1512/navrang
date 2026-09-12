@@ -25,10 +25,11 @@ def encode_silver_code(melting: float, touch: float) -> str:
 
 
 async def import_silver_items(csv_path: str, dry_run: bool = False):
-    # Connect to MongoDB (use container name when running inside Docker)
-    mongo_uri = os.environ.get('MONGODB_URI', 'mongodb://nj-mongodb:27017')
+    # Connect to MongoDB using the same env vars as the backend app
+    mongo_uri = os.environ.get('MONGO_URL', 'mongodb://nj-mongodb:27017')
+    db_name = os.environ.get('DB_NAME', 'navrang_db')
     client = AsyncIOMotorClient(mongo_uri)
-    db = client.navrang
+    db = client[db_name]
     
     items_to_import = []
     errors = []
