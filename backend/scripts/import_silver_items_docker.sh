@@ -20,5 +20,6 @@ echo "Args: $DRY_RUN"
 docker cp "$SCRIPT_DIR/import_silver_items.py" nj-backend:/tmp/import_silver_items.py
 docker cp "$SCRIPT_DIR/$CSV_FILE" nj-backend:/tmp/$CSV_FILE
 
-# Run inside container with correct MongoDB container name
-docker exec -it -e MONGODB_URI="mongodb://nj-mongodb:27017" nj-backend python3 /tmp/import_silver_items.py /tmp/$CSV_FILE $DRY_RUN
+# Run inside container using the same environment as the backend app
+# This ensures MONGO_URL, DB_NAME and credentials are available
+docker exec -it nj-backend env python3 /tmp/import_silver_items.py /tmp/$CSV_FILE $DRY_RUN
