@@ -4,8 +4,12 @@
 import asyncio
 import csv
 import sys
+from datetime import datetime
+from pathlib import Path
 
-sys.path.insert(0, '/Users/vrajanandpara/documents/github/navrang/backend')
+# Add backend directory to path (works from anywhere)
+backend_dir = Path(__file__).parent.parent
+sys.path.insert(0, str(backend_dir))
 
 from app.database import connect_to_mongo, close_mongo_connection, db
 from app.routers.stock import encode_silver_code
@@ -106,5 +110,4 @@ if __name__ == "__main__":
         print("Usage: python import_silver_items.py <csv_file> [--dry-run]")
         sys.exit(1)
     
-    from datetime import datetime
     asyncio.run(import_silver_items(sys.argv[1], '--dry-run' in sys.argv))
