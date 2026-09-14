@@ -6,6 +6,7 @@ import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, Chevron
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'CA Pack download fixed', desc: 'Downloading the invoice pack for the CA failed with an internal error before any file was made. The pack now builds and downloads normally.', commit: 'pending' },
   { type: 'fix', title: 'Old stock import and single-item stock saving fixed', desc: 'Saving a product from the Old Stock Import screen (and any single-item stock entry) was rejected with a form error. The hidden leftover field is no longer sent, so imports go through cleanly.', commit: 'pending' },
   { type: 'fix', title: 'Background jobs and caching reconnected', desc: 'A wrong Redis password was stopping the scheduler from running its hourly jobs. The connection is corrected, so automatic cleanups and caching now work again.', commit: 'pending' },
   { type: 'feat', title: 'Stock remembers melting, wastage and rate per category', desc: 'When you pick a category, the app now auto-fills the melting, wastage and selling percentage you used last time for that category. A clear Gold / Silver switch now sits at the top of the form so you always know which metal you are adding. You can still change any value for a single item.', commit: 'pending' },
