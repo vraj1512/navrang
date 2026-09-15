@@ -2954,6 +2954,58 @@ def _stock_item_matches_invoice_line(stock_item: dict, line_item: dict) -> bool:
     return False
 
 
+@router.get("/link-invoice/invoices")
+async def search_linkable_invoices(
+    request: Request,
+    q: str = Query("", max_length=100, description="Search by invoice number or customer name; empty returns recent finalized invoices"),
+    firm_id: str = Query("NJ", description="Firm scope (NJ or IE1)"),
+    limit: int = Query(10, ge=1, le=25),
+    current_user: dict = Depends(require_admin),
+):
+    """
+    Admin-only: find finalized invoices that can be linked to a stock tag.
+
+    Returns a compact summary per invoice including its line items so the
+    admin can preview billed weights before linking.
+    """
+    verify_firm_access(firm_id, request)
+    query: dict = {
+        "status": "Finalized",
+        "deleted_at": None,
+        **firm_scope_filter(firm_id),
+    }
+    term = q.strip()
+    if term:
+        escaped = re.escape(term)
+        query["$or"] = [
+            {"invoice_number": {"$regex": escaped, "$options": "i"}},
+            {"customer_name": {"$regex": escaped, "$options": "i"}},
+        ]
+    cursor = database.db.invoices.find(query).sort("created_at", -1).limit(limit)
+    results = []
+    async for inv in cursor:
+        items = []
+        for line in (inv.get("items") or inv.get("line_items") or []):
+            items.append({
+                "description": line.get("description") or line.get("item_name") or "",
+                "qty": line.get("qty"),
+                "purity": line.get("purity"),
+                "gross_weight": line.get("gross_weight"),
+                "net_weight": line.get("net_weight"),
+                "is_unstock": bool(line.get("is_unstock", False)),
+            })
+        results.append({
+            "invoice_number": inv.get("invoice_number"),
+            "created_at": inv.get("created_at"),
+            "customer_name": inv.get("customer_name"),
+            "grand_total": inv.get("grand_total"),
+            "firm_id": inv.get("firm_id") or "NJ",
+            "item_count": len(items),
+            "items": items,
+        })
+    return {"items": results}
+
+
 @router.post("/{tag_number}/link-invoice", response_model=LinkInvoiceResponse)
 async def link_stock_to_invoice(
     tag_number: int,
