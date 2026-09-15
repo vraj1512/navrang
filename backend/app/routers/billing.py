@@ -26,6 +26,7 @@ from app.dependencies import (
     require_billing_view,
     require_role,
     require_admin_or_staff,
+    require_admin,
     verify_firm_access,
     firm_scope_filter,
 )
@@ -2131,6 +2132,68 @@ async def delete_invoice(
     except Exception as audit_error:
         logging.warning("Post-commit delete audit failed for invoice %s: %s", invoice_id, audit_error)
     return {"message": "Invoice deleted"}
+
+
+# ── Clear IE1 Bill (owner cleanup: permanent, no restores) ────────────────────
+
+@router.post("/invoices/{invoice_id}/ie1-clear")
+async def clear_ie1_invoice(
+    invoice_id: str,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Permanently clear a finalized IE1 bill (owner-only cleanup).
+
+    The sale was real — jewellery delivered, advance money consumed — so unlike
+    the regular delete, NOTHING is restored: stock items stay SOLD and advance
+    balances stay deducted. The invoice document is removed permanently.
+
+    NJ bills can never be cleared this way (GST requires keeping them).
+    """
+    existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if (existing.get("firm_id") or "NJ") != "IE1":
+        raise HTTPException(status_code=403, detail="Only IE1 bills can be cleared this way")
+    if existing.get("status") != InvoiceStatus.FINALIZED.value:
+        raise HTTPException(status_code=409, detail="Only finalized bills can be cleared")
+    if _has_verified_cashfree_payment(existing):
+        raise HTTPException(status_code=409, detail="A bill with a verified Cashfree payment cannot be cleared")
+
+    # Audit BEFORE the document disappears so the trace survives.
+    await create_audit_log(
+        action="ie1_bill_cleared",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "invoice_number": existing.get("invoice_number"),
+            "grand_total": existing.get("grand_total"),
+            "customer_name": existing.get("customer_name"),
+            "advance_amount": existing.get("advance_amount") or 0,
+            "advance_breakdown": existing.get("advance_breakdown") or [],
+            "stock_kept_sold": True,
+            "advances_kept_deducted": True,
+        },
+        firm_id="IE1",
+    )
+
+    result = await database.db.invoices.delete_one({
+        "id": invoice_id,
+        "firm_id": "IE1",
+        "status": InvoiceStatus.FINALIZED.value,
+    })
+    if result.deleted_count != 1:
+        raise HTTPException(status_code=409, detail="Bill changed while clearing — refresh and retry")
+
+    logging.warning(
+        "IE1 bill %s (Rs %s) PERMANENTLY CLEARED by %s — stock kept sold, advances kept deducted",
+        existing.get("invoice_number"), existing.get("grand_total"), current_user.get("username", "unknown"),
+    )
+    return {
+        "message": f"Bill {existing.get('invoice_number')} cleared permanently. Stock stays sold, advances stay deducted.",
+        "invoice_number": existing.get("invoice_number"),
+    }
 
 
 # ── Update Draft/Estimate Invoice ─────────────────────────────────────────────
