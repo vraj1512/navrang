@@ -13,6 +13,7 @@ import secrets
 import uuid
 import hashlib
 import json
+import math
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
@@ -54,6 +55,7 @@ from app.dependencies import (
     require_stock_status,
     require_stock_view,
     verify_firm_access,
+    firm_scope_filter,
 )
 from app.permissions import user_has_permission
 from app.utils.audit import create_audit_log
@@ -2902,6 +2904,208 @@ async def delete_stock_item(
 
     return {"message": f"Stock item {tag_number} deleted"}
 
+
+
+
+
+class LinkInvoiceRequest(BaseModel):
+    """Admin request to link a finalized invoice line item to a stock tag."""
+
+    invoice_number: str = Field(..., min_length=1, description="Invoice number of an existing finalized invoice (NJ or IE1)")
+    item_index: Optional[int] = Field(None, ge=0, description="Optional 0-based index of the invoice line item to link")
+    reason: Optional[str] = Field(None, max_length=500, description="Reason for weight difference / manual link")
+
+
+class LinkInvoiceResponse(BaseModel):
+    """Result of linking a stock item to an invoice."""
+
+    tag_number: int
+    invoice_number: str
+    status: str
+    stock_gross_weight_grams: Optional[float]
+    stock_net_weight_grams: Optional[float]
+    billed_gross_weight_grams: Optional[float]
+    billed_net_weight_grams: Optional[float]
+    message: str
+
+
+def _normalized_purity(value) -> str:
+    """Strip non-alphanumeric chars and normalize KT → K for comparison."""
+    normalized = re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+    return normalized.replace("KT", "K")
+
+
+def _stock_item_matches_invoice_line(stock_item: dict, line_item: dict) -> bool:
+    """Heuristic match between a stock item and an invoice line item."""
+    if _normalized_purity(stock_item.get("purity")) != _normalized_purity(line_item.get("purity")):
+        return False
+    stock_name = f"{stock_item.get('category', '')} {stock_item.get('item_name', '')}".lower()
+    line_name = str(line_item.get("description") or line_item.get("item_name") or "").lower()
+    if not line_name:
+        return False
+    stock_tokens = set(re.findall(r"[a-z0-9]+", stock_name))
+    line_tokens = set(re.findall(r"[a-z0-9]+", line_name))
+    shared = stock_tokens & line_tokens
+    significant = {"mangalsutra", "dokiyu", "ms", "gold", "silver", "chain", "ring", "tops", "butti", "bali"}
+    if shared & significant:
+        return True
+    if len(shared) >= 2:
+        return True
+    return False
+
+
+@router.post("/{tag_number}/link-invoice", response_model=LinkInvoiceResponse)
+async def link_stock_to_invoice(
+    tag_number: int,
+    payload: LinkInvoiceRequest,
+    request: Request,
+    firm_id: str = Query("NJ", description="Firm scope for invoice lookup (NJ or IE1)"),
+    current_user: dict = Depends(require_admin),
+):
+    """
+    Admin-only: link an in-stock item to an existing finalized invoice and mark it sold.
+
+    Use this when a part (e.g. gold hook) was removed after the customer decided
+    to buy, so the billed weight no longer matches the stock weight. The stock
+    item keeps BOTH weights:
+      - stock weight (gross_weight_grams / net_weight_grams) — original scale weight
+      - billed weight (billed_gross_weight_grams / billed_net_weight_grams) — weight on invoice
+
+    The invoice itself is NOT modified; only the stock record is updated so the
+    physical piece is correctly shown as sold and traceable to the invoice.
+    """
+    verify_firm_access(firm_id, request)
+    now = get_ist_now_isoformat()
+
+    stock_item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not stock_item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    if stock_item.get("status") != StockStatus.IN_STOCK.value:
+        raise HTTPException(status_code=409, detail=f"Stock item must be in_stock to link an invoice (current status: {stock_item.get('status')})")
+    if stock_item.get("invoice_id"):
+        raise HTTPException(status_code=409, detail=f"Stock item is already linked to invoice {stock_item.get('invoice_id')}")
+
+    invoice_query = {
+        "invoice_number": payload.invoice_number.strip(),
+        "status": "Finalized",
+        "deleted_at": None,
+        **firm_scope_filter(firm_id),
+    }
+    invoice = await database.db.invoices.find_one(invoice_query)
+    if not invoice:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Finalized invoice {payload.invoice_number} not found for firm {firm_id}",
+        )
+
+    line_items = invoice.get("items") or invoice.get("line_items") or []
+    if not line_items:
+        raise HTTPException(status_code=422, detail="Invoice has no line items")
+
+    selected_index: Optional[int] = None
+    if payload.item_index is not None:
+        if payload.item_index >= len(line_items):
+            raise HTTPException(status_code=422, detail=f"item_index {payload.item_index} is out of range (invoice has {len(line_items)} line items)")
+        selected_index = payload.item_index
+    else:
+        candidates = []
+        for idx, line in enumerate(line_items):
+            if line.get("is_unstock") and _stock_item_matches_invoice_line(stock_item, line):
+                candidates.append(idx)
+        if len(candidates) == 1:
+            selected_index = candidates[0]
+        elif len(candidates) > 1:
+            raise HTTPException(
+                status_code=422,
+                detail="Multiple unstock line items match this stock item. Please provide item_index.",
+            )
+        else:
+            any_match = [idx for idx, line in enumerate(line_items) if _stock_item_matches_invoice_line(stock_item, line)]
+            if len(any_match) == 1:
+                selected_index = any_match[0]
+            elif len(any_match) > 1:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Multiple line items match this stock item. Please provide item_index.",
+                )
+            else:
+                raise HTTPException(
+                    status_code=422,
+                    detail="No invoice line item matches this stock item by category/name/purity. Provide item_index to force a link.",
+                )
+
+    line_item = line_items[selected_index]
+
+    try:
+        billed_gross = float(line_item.get("gross_weight") or 0)
+        billed_net = float(line_item.get("net_weight") or 0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail="Selected invoice line item has invalid weight data") from exc
+
+    if billed_gross <= 0 or billed_net <= 0:
+        raise HTTPException(status_code=422, detail="Selected invoice line item must have positive gross and net weight")
+
+    update_fields = {
+        "status": StockStatus.SOLD.value,
+        "invoice_id": invoice["invoice_number"],
+        "invoice_date": invoice.get("created_at") or invoice.get("invoice_date") or now,
+        "customer_id": invoice.get("customer_id"),
+        "sale_price": float(invoice.get("grand_total") or 0) or None,
+        "billed_gross_weight_grams": round(billed_gross, 3),
+        "billed_net_weight_grams": round(billed_net, 3),
+        "weight_link_reason": payload.reason or "Admin linked stock tag to existing invoice",
+        "weight_linked_by": current_user["username"],
+        "weight_linked_at": now,
+        "last_modified": now,
+        "modified_by": current_user["username"],
+        "sold_at": now,
+    }
+
+    result = await database.db.stock_items.update_one(
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "status": StockStatus.IN_STOCK.value,
+            "invoice_id": None,
+        },
+        {"$set": update_fields},
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Stock item changed while linking — refresh and retry")
+
+    await create_audit_log(
+        action="stock_invoice_link",
+        resource_type="stock_item",
+        resource_id=str(tag_number),
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "invoice_number": invoice["invoice_number"],
+            "invoice_firm": invoice.get("firm_id") or "NJ",
+            "line_item_index": selected_index,
+            "line_item_description": line_item.get("description") or line_item.get("item_name"),
+            "stock_gross_weight_grams": stock_item.get("gross_weight_grams"),
+            "stock_net_weight_grams": stock_item.get("net_weight_grams"),
+            "billed_gross_weight_grams": round(billed_gross, 3),
+            "billed_net_weight_grams": round(billed_net, 3),
+            "reason": update_fields["weight_link_reason"],
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return LinkInvoiceResponse(
+        tag_number=tag_number,
+        invoice_number=invoice["invoice_number"],
+        status=StockStatus.SOLD.value,
+        stock_gross_weight_grams=stock_item.get("gross_weight_grams"),
+        stock_net_weight_grams=stock_item.get("net_weight_grams"),
+        billed_gross_weight_grams=round(billed_gross, 3),
+        billed_net_weight_grams=round(billed_net, 3),
+        message=f"Tag {tag_number} linked to invoice {invoice['invoice_number']} and marked sold.",
+    )
 
 # ============================================================================
 # STATUS MANAGEMENT
