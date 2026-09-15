@@ -108,11 +108,16 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const clearIe1 = async () => {
     if (busy) return;
     const label = invoice.invoice_number || invoice.id;
+    const advUsed = invoice.advance_amount || 0;
+    const advLine = advUsed > 0
+      ? `• The ₹${fmt(advUsed)} advance used on this bill stays deducted — that money becomes 0 and will NOT come back\n`
+      : `• No advance money was used on this bill\n`;
     if (!window.confirm(
       `PERMANENTLY CLEAR BILL ${label}?\n\n` +
+      `Customer: ${invoice.customer_name || '-'} · ₹${fmt(invoice.grand_total)}\n\n` +
       `• The bill document is deleted forever\n` +
+      advLine +
       `• Stock items stay SOLD\n` +
-      `• Advance money stays deducted\n` +
       `• This cannot be undone`
     )) return;
     if (!window.confirm('Final confirmation — clear this bill forever?')) return;
