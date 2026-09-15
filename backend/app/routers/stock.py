@@ -2954,6 +2954,69 @@ def _stock_item_matches_invoice_line(stock_item: dict, line_item: dict) -> bool:
     return False
 
 
+_HUID_TOUCH_TO_PURITY = {"916": "916", "833": "833", "750": "750"}
+_HUID_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
+
+
+async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, current_user: dict) -> list[str]:
+    """Add a linked sale's HUIDs to the HUID Manager library.
+
+    Mirrors billing._push_sold_huids_to_manager rules: fully additive,
+    idempotent and error-swallowed. Skips bis-July-2026 pieces (the BIS portal
+    holds the image, so those need separate admin review) and HUIDs that are
+    already present in the library.
+    """
+    pushed: list[str] = []
+    try:
+        now = get_ist_now_isoformat()
+        touch = str(stock_item.get("touch") or "").strip()
+        purity = _HUID_TOUCH_TO_PURITY.get(huid_touch_for_stock(touch))
+        category = str(stock_item.get("category") or "Uncategorised").strip() or "Uncategorised"
+        for piece in (stock_item.get("huids") or []):
+            code = str(piece.get("huid") or "").strip().upper()
+            if not code or not _HUID_CODE_RE.match(code):
+                continue
+            if piece.get("bis_july2026"):
+                continue
+            if purity is None:
+                continue
+            existing = await database.db.huid_entries.find_one(
+                {"huid": code, "deleted_at": None}
+            )
+            if existing:
+                continue
+            weight = float(piece.get("weight_grams") or 0) or float(stock_item.get("net_weight_grams") or 0)
+            piece_category = str(piece.get("category") or "").strip() or category
+            doc = {
+                "id": str(uuid.uuid4()),
+                "huid": code,
+                "weight_grams": round(weight, 3),
+                "purity": purity,
+                "category": piece_category[:100],
+                "centre": piece.get("centre") or None,
+                "issue_date": piece.get("issue_date") or now.split("T")[0],
+                "notes": f"Auto-added from linked sale {invoice_number}",
+                "created_by": current_user.get("username"),
+                "created_by_name": current_user.get("full_name"),
+                "created_at": now,
+                "updated_at": None,
+                "updated_by": None,
+                "deleted_at": None,
+                "deleted_by": None,
+            }
+            try:
+                await database.db.huid_entries.insert_one(doc)
+                pushed.append(code)
+            except Exception:
+                continue
+    except Exception as push_error:
+        logging.warning(
+            "HUID Manager push after linking tag %s to %s failed: %s",
+            stock_item.get("tag_number"), invoice_number, push_error,
+        )
+    return pushed
+
+
 @router.get("/link-invoice/invoices")
 async def search_linkable_invoices(
     request: Request,
@@ -3128,6 +3191,14 @@ async def link_stock_to_invoice(
     if result.modified_count != 1:
         raise HTTPException(status_code=409, detail="Stock item changed while linking — refresh and retry")
 
+    # Mirror finalize-time behaviour: on an IE1-style sale the piece's HUIDs
+    # flow into the HUID Manager library so they can be reused on future stock.
+    pushed_huids: list[str] = []
+    if (invoice.get("firm_id") or "NJ") == "IE1":
+        pushed_huids = await _push_linked_huids_to_manager(
+            stock_item, invoice["invoice_number"], current_user
+        )
+
     await create_audit_log(
         action="stock_invoice_link",
         resource_type="stock_item",
@@ -3144,6 +3215,7 @@ async def link_stock_to_invoice(
             "billed_gross_weight_grams": round(billed_gross, 3),
             "billed_net_weight_grams": round(billed_net, 3),
             "reason": update_fields["weight_link_reason"],
+            "huids_pushed_to_manager": pushed_huids,
         },
         ip_address=request.client.host if request.client else "unknown",
     )
