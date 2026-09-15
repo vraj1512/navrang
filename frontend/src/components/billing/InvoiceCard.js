@@ -4,7 +4,7 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
@@ -101,6 +101,28 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     setBusy(true);
     try { await del(`/invoices/${invoice.id}`); toast.success('Deleted'); onRefresh?.(); }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
+    finally { setBusy(false); }
+  };
+  // IE1 cleanup: permanently clear a finalized bill WITHOUT restoring anything.
+  // Stock stays SOLD, advance money stays deducted — the sale really happened.
+  const clearIe1 = async () => {
+    if (busy) return;
+    const label = invoice.invoice_number || invoice.id;
+    if (!window.confirm(
+      `PERMANENTLY CLEAR BILL ${label}?\n\n` +
+      `• The bill document is deleted forever\n` +
+      `• Stock items stay SOLD\n` +
+      `• Advance money stays deducted\n` +
+      `• This cannot be undone`
+    )) return;
+    if (!window.confirm('Final confirmation — clear this bill forever?')) return;
+    setBusy(true);
+    try {
+      const r = await apiClient.post(`/invoices/${invoice.id}/ie1-clear`);
+      toast.success((r.data || r).message || `Bill ${label} cleared permanently`);
+      onRefresh?.();
+    }
+    catch (e) { toast.error(e?.response?.data?.detail || 'Clear failed'); }
     finally { setBusy(false); }
   };
   const uploadItemImage = async (idx, file) => {
@@ -293,7 +315,12 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   }
                 }} />
               )}
-              {canDeleteFinalized && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
+              {/* IE1 finalized bills must NOT use regular Delete — it restores advances
+                  and re-opens stock. Admin gets the safe permanent Clear instead. */}
+              {canDeleteFinalized && (invoice.firm_id || 'NJ') !== 'IE1' && <Btn icon={Trash2} label="Delete" onClick={remove} color="red"/>}
+              {user?.role === 'admin' && (invoice.firm_id || 'NJ') === 'IE1' && invoice.status === 'Finalized' && (
+                <Btn icon={FileX} label="Clear" onClick={clearIe1} color="red" loading={busy}/>
+              )}
               {invoice.customer_id && <Btn icon={User} label="Customer" onClick={()=>navigate(`/customer/${invoice.customer_id}`)}/>}
               <Btn icon={Plus} label="New" onClick={()=>navigate('/pos')}/>
             </>}
