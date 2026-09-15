@@ -331,6 +331,13 @@ class StockItem(StockItemBase):
     customer_id: Optional[str] = Field(None, description="Customer reference")
     sale_price: Optional[float] = Field(None, description="Actual sale price")
 
+    # Admin invoice-link override (e.g. hook removed, weight changed after sale)
+    billed_gross_weight_grams: Optional[float] = Field(None, ge=0, description="Gross weight actually billed on the linked invoice (when different from stock weight)")
+    billed_net_weight_grams: Optional[float] = Field(None, ge=0, description="Net weight actually billed on the linked invoice (when different from stock weight)")
+    weight_link_reason: Optional[str] = Field(None, description="Reason for weight difference / manual invoice link")
+    weight_linked_by: Optional[str] = Field(None, description="Admin who linked this stock item to the invoice")
+    weight_linked_at: Optional[str] = Field(None, description="IST timestamp when the invoice link was created")
+
     # Audit
     entry_date: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
     entered_by: str = Field(..., description="User who entered this item")
@@ -438,6 +445,13 @@ class StockItemUpdate(BaseModel):
     rfid_epc: Optional[str] = None
     rfid_tid: Optional[str] = None
     rfid_encoded_at: Optional[str] = None
+
+    # Admin invoice-link override fields (update allowed only by admin link endpoint)
+    billed_gross_weight_grams: Optional[float] = Field(None, ge=0)
+    billed_net_weight_grams: Optional[float] = Field(None, ge=0)
+    weight_link_reason: Optional[str] = None
+    weight_linked_by: Optional[str] = None
+    weight_linked_at: Optional[str] = None
 
 
 class StockItemSummary(BaseModel):
