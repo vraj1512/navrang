@@ -2190,9 +2190,35 @@ async def clear_ie1_invoice(
         "IE1 bill %s (Rs %s) PERMANENTLY CLEARED by %s — stock kept sold, advances kept deducted",
         existing.get("invoice_number"), existing.get("grand_total"), current_user.get("username", "unknown"),
     )
+
+    # Report the exact advance effect so the owner sees the balance go to 0.
+    advance_status = []
+    for b in (existing.get("advance_breakdown") or []):
+        aid = str(b.get("advance_id") or "")
+        if not aid:
+            continue
+        a = await database.db.advances.find_one({"id": aid}, {"remaining_amount": 1, "used_amount": 1})
+        if a:
+            advance_status.append({
+                "advance_id": aid,
+                "used_on_bill": float(b.get("amount") or 0),
+                "remaining_after": a.get("remaining_amount"),
+                "used_after": a.get("used_amount"),
+            })
+
+    adv_amt = float(existing.get("advance_amount") or 0)
+    if adv_amt > 0:
+        message = (
+            f"Bill {existing.get('invoice_number')} cleared permanently. "
+            f"The Rs {adv_amt:,.0f} advance used stays deducted — that balance becomes 0 and will NOT come back. "
+            f"Stock stays sold."
+        )
+    else:
+        message = f"Bill {existing.get('invoice_number')} cleared permanently. No advance was used. Stock stays sold."
     return {
-        "message": f"Bill {existing.get('invoice_number')} cleared permanently. Stock stays sold, advances stay deducted.",
+        "message": message,
         "invoice_number": existing.get("invoice_number"),
+        "advance_status": advance_status,
     }
 
 
