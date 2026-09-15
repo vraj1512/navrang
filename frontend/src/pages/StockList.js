@@ -46,6 +46,13 @@ function fmtWeight(g) {
   return `${Number(g).toFixed(3)}g`;
 }
 
+function fmtDate(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 function tagWorkflowState(item) {
   if (item.tag_workflow_state) return item.tag_workflow_state;
   if (item.rfid_epc && item.rfid_tid) return 'attached_tallied';
@@ -136,6 +143,13 @@ export default function StockList() {
   const [linkItemIndex, setLinkItemIndex] = useState('');
   const [linkReason, setLinkReason] = useState('');
   const [linkSaving, setLinkSaving] = useState(false);
+  // Invoice finder dialog state
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findResults, setFindResults] = useState([]);
+  const [findLoading, setFindLoading] = useState(false);
+  const [findError, setFindError] = useState('');
+  const [previewNumber, setPreviewNumber] = useState(null);
 
   // filters
   const [search, setSearch] = useState('');
@@ -296,6 +310,63 @@ export default function StockList() {
       setLinkSaving(false);
     }
   }
+
+  async function searchLinkInvoices(term, firm) {
+    setFindLoading(true);
+    setFindError('');
+    try {
+      const params = new URLSearchParams();
+      params.set('firm_id', firm || linkFirmId);
+      if (term && term.trim()) params.set('q', term.trim());
+      const res = await get(`/stock/link-invoice/invoices?${params.toString()}`);
+      const data = res.data || res;
+      setFindResults(data.items || []);
+    } catch (e) {
+      setFindError(e?.response?.data?.detail || 'Could not search bills');
+      setFindResults([]);
+    } finally {
+      setFindLoading(false);
+    }
+  }
+
+  function openFindDialog() {
+    setFindOpen(true);
+    setFindQuery('');
+    setPreviewNumber(null);
+    setFindResults([]);
+  }
+
+  function togglePreview(invoiceNumber) {
+    setPreviewNumber((prev) => (prev === invoiceNumber ? null : invoiceNumber));
+  }
+
+  function applyInvoice(inv) {
+    setLinkInvoiceNumber(inv.invoice_number || '');
+    // Prefill the line index when exactly one manual (unstock) line matches this stock item
+    if (linkModal?.item) {
+      const stock = linkModal.item;
+      const norm = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace('KT', 'K');
+      const stockTokens = new Set(`${stock.category || ''} ${stock.item_name || ''}`.toLowerCase().match(/[a-z0-9]+/g) || []);
+      const significant = ['mangalsutra', 'dokiyu', 'ms', 'chain', 'ring', 'tops', 'butti', 'bali', 'necklace', 'pendant', 'kada', 'payal', 'bangle'];
+      const matches = [];
+      (inv.items || []).forEach((line, idx) => {
+        if (!line.is_unstock) return;
+        if (norm(line.purity) !== norm(stock.purity)) return;
+        const lineTokens = new Set(String(line.description || '').toLowerCase().match(/[a-z0-9]+/g) || []);
+        const shared = [...stockTokens].filter((t) => lineTokens.has(t));
+        if (shared.some((t) => significant.includes(t)) || shared.length >= 2) matches.push(idx);
+      });
+      setLinkItemIndex(matches.length === 1 ? String(matches[0]) : '');
+    }
+    setFindOpen(false);
+  }
+
+  // Debounced invoice search while the finder dialog is open
+  useEffect(() => {
+    if (!findOpen) return undefined;
+    const t = setTimeout(() => searchLinkInvoices(findQuery, linkFirmId), 300);
+    return () => clearTimeout(t);
+  }, [findQuery, findOpen, linkFirmId]);
 
   const activeFilterCount = [
     productFilter, categoryFilter, subcategoryFilter, sizeFilter, purityFilter, metalFilter, statusFilter,
@@ -614,11 +685,20 @@ export default function StockList() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Invoice number *</label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-medium text-gray-600">Invoice number *</label>
+                  <button
+                    type="button"
+                    onClick={openFindDialog}
+                    className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                  >
+                    <Search size={12} /> Find bills
+                  </button>
+                </div>
                 <input
                   value={linkInvoiceNumber}
                   onChange={(e) => setLinkInvoiceNumber(e.target.value)}
-                  placeholder="e.g. IE1/0251"
+                  placeholder="e.g. IE1/0251 — or tap Find bills"
                   className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm font-mono"
                   autoFocus
                 />
@@ -651,6 +731,102 @@ export default function StockList() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {findOpen && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => setFindOpen(false)}>
+          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-gray-100 p-4">
+              <h3 className="text-base font-semibold">Find finalized bill</h3>
+              <button type="button" onClick={() => setFindOpen(false)} className="rounded p-1 hover:bg-gray-100" aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="border-b border-gray-100 p-3">
+              <div className="flex items-center gap-1 rounded-lg border border-gray-300 px-2">
+                <Search size={16} className="text-gray-400" />
+                <input
+                  value={findQuery}
+                  onChange={(e) => setFindQuery(e.target.value)}
+                  placeholder="Search bill number or customer name…"
+                  className="w-full py-2 text-sm outline-none"
+                  autoFocus
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-gray-400">Finalized bills for {linkFirmId === 'IE1' ? 'IE1' : 'NJ'} · newest first</p>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2">
+              {findLoading ? (
+                <div className="py-8 text-center text-sm text-gray-400">Searching…</div>
+              ) : findError ? (
+                <div className="py-8 text-center text-sm text-red-600">{findError}</div>
+              ) : findResults.length === 0 ? (
+                <div className="py-8 text-center text-sm text-gray-400">No finalized bills found.</div>
+              ) : (
+                <div className="space-y-2">
+                  {findResults.map((inv) => (
+                    <div key={inv.invoice_number} className="rounded-lg border border-gray-200 p-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-semibold">{inv.invoice_number}</span>
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">{inv.firm_id}</span>
+                          </div>
+                          <div className="mt-0.5 text-xs text-gray-500">
+                            {inv.customer_name || 'Walk-in'} · {fmtDate(inv.created_at)} · ₹{Number(inv.grand_total || 0).toLocaleString('en-IN')} · {inv.item_count} item{inv.item_count === 1 ? '' : 's'}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => togglePreview(inv.invoice_number)}
+                            className="rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50"
+                          >
+                            {previewNumber === inv.invoice_number ? 'Hide' : 'Preview'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => applyInvoice(inv)}
+                            className="rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                          >
+                            Use
+                          </button>
+                        </div>
+                      </div>
+                      {previewNumber === inv.invoice_number && (
+                        <div className="mt-2 overflow-x-auto rounded-md bg-gray-50 p-2">
+                          <table className="w-full text-left text-[11px]">
+                            <thead>
+                              <tr className="text-gray-500">
+                                <th className="py-1 pr-2 font-medium">Item</th>
+                                <th className="py-1 pr-2 font-medium">Purity</th>
+                                <th className="py-1 pr-2 font-medium">GW</th>
+                                <th className="py-1 pr-2 font-medium">NW</th>
+                                <th className="py-1 font-medium">Type</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(inv.items || []).map((line, i) => (
+                                <tr key={i} className="border-t border-gray-200">
+                                  <td className="py-1 pr-2">{line.description || '-'}{line.qty > 1 ? ` ×${line.qty}` : ''}</td>
+                                  <td className="py-1 pr-2">{line.purity || '-'}</td>
+                                  <td className="py-1 pr-2">{fmtWeight(line.gross_weight)}</td>
+                                  <td className="py-1 pr-2">{fmtWeight(line.net_weight)}</td>
+                                  <td className="py-1">
+                                    {line.is_unstock
+                                      ? <span className="rounded bg-amber-100 px-1 py-0.5 font-semibold text-amber-800">Manual</span>
+                                      : <span className="text-gray-400">Stock</span>}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
