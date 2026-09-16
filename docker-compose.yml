@@ -89,6 +89,9 @@ services:
         condition: service_healthy
     volumes:
       - navrang-backups:/app/backups
+      # System Ops Portal (read-only): real backup state + host snapshots
+      - /var/backups/navrang:/host-ops/backups:ro
+      - /home/ubuntu/navrang/server_snapshots:/host-ops/server_snapshots:ro
     networks:
       - nj-network
     healthcheck:

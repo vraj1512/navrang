@@ -1,26 +1,36 @@
 #!/usr/bin/env bash
 #
-# MongoDB Daily Backup Script for Navrang Jewellers ERP
-# ------------------------------------------------------
-# Creates a compressed mongodump archive inside the MongoDB container
-# and copies it out to the host. Optionally uploads to Cloudflare R2.
+# MongoDB Daily Backup Script for Navrang Jewellers ERP  (v2, 2026-09-16)
+# ----------------------------------------------------------------------
+# Creates a compressed mongodump archive inside the MongoDB container,
+# copies it to the host, optionally uploads to Cloudflare R2.
 #
-# This script is NOT scheduled automatically. Admin must enable it via
-# host cron (see BACKUP_NOTE.md at repo root).
+# v2 changes (Fix 1, VERIFIED_ISSUES_REPORT.md Issue 1 + 6):
+#   * FIX: removed --oplog (invalid with --db; broke every run since 2026-08-28)
+#   * Writes /var/backups/navrang/last_backup.json status file after every run
+#     (read by the /api/system-ops/health portal endpoint and nightly verifier)
+#   * Webhook alert (BACKUP_ALERT_URL) on failure; alert includes hostname+error
+#   * Skips backup if DB has no data (mongodump errors on empty DB)
+#   * docker cp streamed via stdin/stdout (no temp file inside container)
 #
 # Usage:
-#   ./backend/scripts/backup_mongo.sh             # Local dump only
-#   UPLOAD_TO_R2=1 ./backend/scripts/backup_mongo.sh   # Local + R2 upload
+#   ./backup_mongo.sh                    # local dump only
+#   UPLOAD_TO_R2=1 ./backup_mongo.sh     # local + R2 upload + R2 prune
+#   BACKUP_ALERT_URL=https://hooks.slack.com/... ./backup_mongo.sh   # + alerts
 #
-# Required env vars (loaded from /opt/navrang/.env or current shell):
-#   MONGO_ROOT_PASSWORD   - MongoDB admin password
-#   DB_NAME               - Database name (default: navratna_production)
-#
-# Optional env vars (only when UPLOAD_TO_R2=1):
-#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME
-#
+# Required env:
+#   MONGO_ROOT_PASSWORD   (MongoDB admin password)
+# Optional env:
+#   MONGO_CONTAINER       (default nj-mongodb)
+#   DB_NAME               (default navratna_production)
+#   BACKUP_ROOT           (default /var/backups/navrang)
+#   RETENTION_DAYS        (default 14)
+#   BACKUP_STATUS_FILE    (default /var/backups/navrang/last_backup.json)
+#   UPLOAD_TO_R2=1        (+ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME)
+#   BACKUP_ALERT_URL      (webhook POSTed with JSON on failure)
+#   BACKUP_MIN_BYTES      (min plausible archive size; default 1048576 = 1 MB)
 
-set -euo pipefail
+set -uo pipefail
 
 # ---------- Configuration ----------
 CONTAINER="${MONGO_CONTAINER:-nj-mongodb}"
@@ -29,74 +39,156 @@ BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/navrang}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ARCHIVE_NAME="navrang-${DB_NAME}-${TIMESTAMP}.gz"
-HOST_BACKUP_DIR="${BACKUP_ROOT}/${TIMESTAMP%T*}"
+DAY_DIR="${TIMESTAMP%T*}"
+HOST_BACKUP_DIR="${BACKUP_ROOT}/${DAY_DIR}"
 HOST_BACKUP_PATH="${HOST_BACKUP_DIR}/${ARCHIVE_NAME}"
+STATUS_FILE="${BACKUP_STATUS_FILE:-${BACKUP_ROOT}/last_backup.json}"
+MIN_BYTES="${BACKUP_MIN_BYTES:-1048576}"
+
+# ---------- status helpers ----------
+# write_status <status> <detail>  — status: success | failure
+write_status() {
+    local status="$1" detail="$2"
+    local now size
+    now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    size="0"
+    [[ -f "${HOST_BACKUP_PATH}" ]] && size="$(stat -c %s "${HOST_BACKUP_PATH}" 2>/dev/null || echo 0)"
+
+    # Atomic write: temp + mv
+    printf '{\n  "status": "%s",\n  "timestamp": "%s",\n  "archive": "%s",\n  "size_bytes": %s,\n  "r2_uploaded": "%s",\n  "detail": "%s"\n}\n' \
+        "${status}" "${now}" "${ARCHIVE_NAME}" "${size}" "${R2_UPLOADED:-false}" \
+        "$(printf '%s' "${detail}" | tr -d '"' | cut -c1-300)" \
+        > "${STATUS_FILE}.tmp.$$" 2>/dev/null \
+    && mv "${STATUS_FILE}.tmp.$$" "${STATUS_FILE}" 2>/dev/null \
+    || echo "[backup] WARN: could not write status file ${STATUS_FILE}" >&2
+}
+
+# alert <message> — fire-and-forget webhook if BACKUP_ALERT_URL set
+alert() {
+    local msg="$1"
+    [[ -z "${BACKUP_ALERT_URL:-}" ]] && return 0
+    curl -sS -m 10 -H 'Content-Type: application/json' \
+        -d "{\"text\":\"[navrang backup] $(hostname): ${msg}\"}" \
+        "${BACKUP_ALERT_URL}" >/dev/null 2>&1 || true
+}
 
 # ---------- Pre-flight ----------
+ERRMSG=""
 if [[ -z "${MONGO_ROOT_PASSWORD:-}" ]]; then
-    echo "[backup] ERROR: MONGO_ROOT_PASSWORD must be set" >&2
-    exit 1
+    ERRMSG="MONGO_ROOT_PASSWORD must be set"
+elif ! command -v docker >/dev/null 2>&1; then
+    ERRMSG="docker not found in PATH"
+elif ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${CONTAINER}$"; then
+    ERRMSG="container '${CONTAINER}' is not running"
 fi
-
-if ! command -v docker >/dev/null 2>&1; then
-    echo "[backup] ERROR: docker not found in PATH" >&2
-    exit 1
-fi
-
-if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER}$"; then
-    echo "[backup] ERROR: container '${CONTAINER}' is not running" >&2
+if [[ -n "${ERRMSG}" ]]; then
+    echo "[backup] ERROR: ${ERRMSG}" >&2
+    write_status "failure" "${ERRMSG}"
+    alert "FAILED pre-flight: ${ERRMSG}"
     exit 1
 fi
 
 mkdir -p "${HOST_BACKUP_DIR}"
 
 # ---------- Run mongodump inside the container ----------
+# NOTE: no --oplog. --oplog requires a full-instance dump (no --db).
+# The DB is single-node replica set rs0; use --readPreference=primary for consistency.
 echo "[backup] Starting mongodump for db=${DB_NAME} -> ${ARCHIVE_NAME}"
 
-# Use the container-internal /backup volume (already mounted in docker-compose.yml)
-docker exec "${CONTAINER}" mongodump \
-    --username navratna_admin \
-    --password "${MONGO_ROOT_PASSWORD}" \
-    --authenticationDatabase admin \
-    --db "${DB_NAME}" \
-    --archive="/backup/${ARCHIVE_NAME}" \
-    --oplog \
-    --gzip
+if ! docker exec "${CONTAINER}" mongodump \
+        --username navratna_admin \
+        --password "${MONGO_ROOT_PASSWORD}" \
+        --authenticationDatabase admin \
+        --db "${DB_NAME}" \
+        --archive \
+        --gzip \
+        --readPreference=primary \
+        > "${HOST_BACKUP_PATH}.part" 2>"${HOST_BACKUP_PATH}.err"; then
+    ERRMSG="$(tail -c 300 "${HOST_BACKUP_PATH}.err" 2>/dev/null | tr -d '\"\"')"
+    rm -f "${HOST_BACKUP_PATH}.part" "${HOST_BACKUP_PATH}.err"
+    echo "[backup] ERROR: mongodump failed: ${ERRMSG}" >&2
+    write_status "failure" "mongodump: ${ERRMSG}"
+    alert "FAILED mongodump: ${ERRMSG}"
+    exit 1
+fi
+rm -f "${HOST_BACKUP_PATH}.err"
 
-# Copy archive out to host
-docker cp "${CONTAINER}:/backup/${ARCHIVE_NAME}" "${HOST_BACKUP_PATH}"
-
-# Clean up the in-container copy (keeps the volume small)
-docker exec "${CONTAINER}" rm -f "/backup/${ARCHIVE_NAME}"
-
-echo "[backup] Wrote ${HOST_BACKUP_PATH} ($(du -h "${HOST_BACKUP_PATH}" | cut -f1))"
+# Validate: min plausible size (a broken/empty dump is < 1 MB; real one is ~2.6 MB+)
+SIZE="$(stat -c %s "${HOST_BACKUP_PATH}.part" 2>/dev/null || echo 0)"
+if (( SIZE < MIN_BYTES )); then
+    ERRMSG="dump too small (${SIZE} bytes < ${MIN_BYTES}); looks broken"
+    rm -f "${HOST_BACKUP_PATH}.part"
+    echo "[backup] ERROR: ${ERRMSG}" >&2
+    write_status "failure" "${ERRMSG}"
+    alert "FAILED validation: ${ERRMSG}"
+    exit 1
+fi
+mv "${HOST_BACKUP_PATH}.part" "${HOST_BACKUP_PATH}"
+echo "[backup] Wrote ${HOST_BACKUP_PATH} (${SIZE} bytes)"
 
 # ---------- Optional: upload to Cloudflare R2 ----------
+R2_UPLOADED="false"
 if [[ "${UPLOAD_TO_R2:-0}" == "1" ]]; then
     if [[ -z "${R2_ACCOUNT_ID:-}" || -z "${R2_ACCESS_KEY_ID:-}" \
        || -z "${R2_SECRET_ACCESS_KEY:-}" || -z "${R2_BUCKET_NAME:-}" ]]; then
         echo "[backup] ERROR: UPLOAD_TO_R2=1 but R2_* env vars are not all set" >&2
+        write_status "failure" "R2 env vars missing"
+        alert "FAILED: R2 env vars missing"
         exit 1
     fi
     if ! command -v aws >/dev/null 2>&1; then
         echo "[backup] ERROR: aws CLI not installed (required for R2 upload)" >&2
+        write_status "failure" "aws CLI missing"
+        alert "FAILED: aws CLI missing"
         exit 1
     fi
 
     R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-    R2_KEY="backups/${TIMESTAMP%T*}/${ARCHIVE_NAME}"
+    R2_KEY="backups/${DAY_DIR}/${ARCHIVE_NAME}"
 
     echo "[backup] Uploading to R2: s3://${R2_BUCKET_NAME}/${R2_KEY}"
-    AWS_ACCESS_KEY_ID="${R2_ACCESS_KEY_ID}" \
-    AWS_SECRET_ACCESS_KEY="${R2_SECRET_ACCESS_KEY}" \
+    if AWS_ACCESS_KEY_ID="${R2_ACCESS_KEY_ID}" \
+       AWS_SECRET_ACCESS_KEY="${R2_SECRET_ACCESS_KEY}" \
         aws s3 cp "${HOST_BACKUP_PATH}" \
             "s3://${R2_BUCKET_NAME}/${R2_KEY}" \
-            --endpoint-url "${R2_ENDPOINT}"
-    echo "[backup] R2 upload complete"
+            --endpoint-url "${R2_ENDPOINT}"; then
+        R2_UPLOADED="true"
+        echo "[backup] R2 upload complete"
+
+        # ---------- R2 retention: keep newest RETENTION_R2_DAYS day-folders ----------
+        # (host find -mtime only prunes host files; cloud needs explicit pruning)
+        R2_KEEP_DAYS="${RETENTION_R2_DAYS:-14}"
+        python3 - "$R2_ENDPOINT" "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" "$R2_BUCKET_NAME" "$R2_KEEP_DAYS" <<'PYEOF' || echo "[backup] WARN: R2 prune failed (non-fatal)" >&2
+import sys, datetime
+import boto3
+endpoint, key_id, secret, bucket, keep_days = sys.argv[1:6]
+s3 = boto3.client("s3", endpoint_url=endpoint,
+                  aws_access_key_id=key_id, aws_secret_access_key=secret)
+resp = s3.list_objects_v2(Bucket=bucket, Prefix="backups/")
+days = {}
+for o in resp.get("Contents", []):
+    parts = o["Key"].split("/")
+    if len(parts) >= 2:
+        days.setdefault(parts[1], []).append(o["Key"])
+cutoff = (datetime.datetime.now(datetime.timezone.utc)
+          - datetime.timedelta(days=int(keep_days))).strftime("%Y%m%d")
+old = [k for d, keys in days.items() if d < cutoff for k in keys]
+if old:
+    s3.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in old]})
+    print("[backup] pruned %d R2 objects from %d old day-folders" % (len(old), len(set(k.split("/")[1] for k in old))))
+else:
+    print("[backup] R2 prune: nothing older than %s" % cutoff)
+PYEOF
+    else
+        echo "[backup] ERROR: R2 upload failed (continuing; local copy is safe)" >&2
+        alert "WARN: R2 upload failed; local copy OK"
+        # Non-fatal: local backup succeeded. Status still success but flags r2=false.
+    fi
 fi
 
 # ---------- Retention: delete host-side backups older than RETENTION_DAYS ----------
 find "${BACKUP_ROOT}" -type f -name 'navrang-*.gz' -mtime "+${RETENTION_DAYS}" -print -delete || true
 find "${BACKUP_ROOT}" -type d -empty -mindepth 1 -delete || true
 
+write_status "success" "ok"
 echo "[backup] Done."

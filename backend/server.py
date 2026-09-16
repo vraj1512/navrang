@@ -33,6 +33,7 @@ from app.routers import (
     users_router,
     approvals_router,
     modules_router,
+    system_ops_router,
     customers_router,
     customer_crm_router,
     ai_safety_router,
@@ -438,6 +439,9 @@ app.include_router(huid_router, prefix="/api/huid-entries", tags=["HUID"])
 
 # 💳 API credits — admin-only, read-only, no background polling
 app.include_router(api_credits_router, prefix="/api")
+
+# 🖥️ System Ops Portal — real server/backup telemetry for admins (Issue 1+6 fix)
+app.include_router(system_ops_router, prefix="/api/system-ops", tags=["System Ops"])
 
 # 🔍 RAG — AI natural-language search (admin-only, read-only)
 if _RAG_AVAILABLE and _rag_router is not None:
