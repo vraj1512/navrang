@@ -1,6 +1,15 @@
 # Navrang ERP — Verified Issues Report (ELI5)
 **Date:** 2026-09-16 | **Method:** Read-only. Live VPS inspected via SSH + MongoDB queries. Nothing was edited on the server or in the code.
 
+> ### ✅ STATUS UPDATE (Sep 16, later same day): Issues 1 & 6 are FIXED
+> - `backup_mongo.sh` v2 deployed (no `--oplog`, status file, webhook alerts, size validation, R2 prune)
+> - Today's backup **succeeded**: 2.9 MB, gzip integrity PASS, uploaded to R2, `last_backup.json` written
+> - **Restore drill on TODAY's backup: 29,490 documents restored, 0 failures**
+> - All backups dated ≤ Sep 15 deleted per owner instruction (host dirs, Docker volume, R2 folders). Exactly ONE backup now exists everywhere: today's, proven restorable.
+> - Snapshot collector cron (5 min) installed → feeds new **System Ops Portal** (`/system-ops`, admin sidebar)
+> - `/api/system-ops/*` endpoints report REAL backup health (Issue 6 fixed — no more hardcoded success)
+> - BONUS fix discovered during deploy: unknown-username login returned **500** due to a malformed 54-char dummy bcrypt hash in `auth.py`; now fixed to a clean 401.
+
 **Your data today (verified live):**
 - 255 invoices, ₹3,82,47,360 lifetime sales (excl. cancelled), oldest Apr 28 2026, newest today 18:17
 - 872 stock items, ~4.7 kg live gold on shelves
