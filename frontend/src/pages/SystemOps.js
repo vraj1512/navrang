@@ -74,6 +74,41 @@ function BackupBanner({ backup }) {
   );
 }
 
+function ConsistencyBanner({ consistency }) {
+  const healthy = consistency?.healthy;
+  const style = healthy === true
+    ? { icon: CheckCircle2, cls: 'text-green-700 bg-green-50 border-green-200', label: 'BOOKS CONSISTENT' }
+    : healthy === false
+      ? { icon: AlertTriangle, cls: 'text-red-700 bg-red-50 border-red-200', label: 'BOOK ORPHANS FOUND' }
+      : { icon: HelpCircle, cls: 'text-slate-600 bg-slate-50 border-slate-200', label: 'CONSISTENCY UNKNOWN' };
+  const Icon = style.icon;
+  return (
+    <div className={`rounded-xl border p-4 flex items-start gap-3 ${style.cls}`}>
+      <Icon size={20} className="mt-0.5 shrink-0" />
+      <div className="text-sm">
+        <b>{style.label}</b> · {consistency?.message || 'No consistency check data yet.'}
+        <div className="mt-1 opacity-80">
+          Last check: <b>{fmtIst(consistency?.checked_at)}</b>
+          {consistency?.orphan_count > 0 && (
+            <ul className="mt-2 font-mono text-xs space-y-0.5">
+              {(consistency.orphans || []).slice(0, 10).map((o, i) => (
+                <li key={i}>tag {o.tag_number} → {o.invoice_id} (sold {fmtIst(o.sold_at)})</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {healthy === false && (
+          <div className="mt-2 text-xs opacity-80">
+            Sold stock items pointing at invoices that do not exist. IE1-cleared bills are
+            exempt (stock stays sold by design). Each orphan needs an owner decision:
+            un-sell the item or recreate the invoice from the audit trail.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StatCard({ icon: Icon, label, value, sub }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -90,6 +125,7 @@ export default function SystemOps() {
   const [snapshot, setSnapshot] = useState(null);
   const [summary, setSummary] = useState(null);
   const [cron, setCron] = useState(null);
+  const [consistency, setConsistency] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastFetched, setLastFetched] = useState(null);
@@ -107,6 +143,12 @@ export default function SystemOps() {
         setCron(c);
       } catch (e) {
         setCron(null); // cron sidecar optional
+      }
+      try {
+        const cons = await get('/system-ops/consistency');
+        setConsistency(cons);
+      } catch (e) {
+        setConsistency(null); // consistency check hasn't run yet
       }
       setLastFetched(new Date());
     } catch (e) {
@@ -161,6 +203,9 @@ export default function SystemOps() {
 
       {/* REAL backup health banner — this is the one that used to lie (Issue 6) */}
       {summary?.backup && <BackupBanner backup={summary.backup} />}
+
+      {/* Book consistency — sold stock must trace to a live invoice (Issue 3) */}
+      {consistency && <ConsistencyBanner consistency={consistency} />}
 
       {/* Quick stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
