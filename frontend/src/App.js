@@ -63,6 +63,7 @@ const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments"));
 const JewelleryCard = lazy(() => import("./pages/JewelleryCard"));
 const NotificationCenter = lazy(() => import("./pages/NotificationCenter"));
 const DataManagement = lazy(() => import("./pages/DataManagement"));
+const SystemOps = lazy(() => import("./pages/SystemOps"));
 const R2ImageManager = lazy(() => import("./pages/R2ImageManager"));
 const StockGallery = lazy(() => import("./pages/StockGallery"));
 const PublicStockGallery = lazy(() => import("./pages/PublicStockGallery"));
@@ -406,6 +407,16 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <DataManagement />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* System Ops Portal - Admin Only: real server/backup telemetry */}
+                      <Route
+                        path="/system-ops"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <SystemOps />
                           </ProtectedRoute>
                         }
                       />

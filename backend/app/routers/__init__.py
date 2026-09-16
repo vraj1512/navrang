@@ -91,7 +91,11 @@ from .rag import router as rag_router
 # 💳 API credits — read-only provider balance/usage viewer
 from .api_credits import router as api_credits_router
 
+# 🖥️ System Ops — real server/backup telemetry (admin portal)
+from .system_ops import router as system_ops_router
+
 __all__ = [
+    "system_ops_router",
     "core_router",
     "auth_router",
     "users_router",
