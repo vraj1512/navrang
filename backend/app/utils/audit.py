@@ -19,7 +19,8 @@ async def create_audit_log(
     user: Optional[dict] = None,
     details: Optional[dict] = None,
     ip_address: Optional[str] = None,
-    firm_id: str = "NJ"
+    firm_id: str = "NJ",
+    session=None,
 ):
     """
     Create an audit log entry for security and compliance tracking
@@ -32,6 +33,9 @@ async def create_audit_log(
         details: Additional details about the action
         ip_address: IP address of the request
         firm_id: Firm context for multi-firm support ("NJ" or "IE1", defaults to "NJ")
+        session: Optional MongoDB ClientSession. When provided the audit insert
+            joins the caller's transaction, so the audit entry commits or
+            rolls back together with the business writes it describes.
 
     Example:
         await create_audit_log(
@@ -61,7 +65,7 @@ async def create_audit_log(
         }
 
         # Insert into audit_logs collection
-        await db.audit_logs.insert_one(audit_entry)
+        await db.audit_logs.insert_one(audit_entry, session=session)
         logging.debug(f"Audit log created: {action} for user {audit_entry['username']}")
 
         # Also log critical actions to application logs

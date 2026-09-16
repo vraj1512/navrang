@@ -526,3 +526,93 @@ async def cleanup_old_vouchers():
                     job_name, result['deleted_count'], len(result.get('errors', [])))
     except Exception as exc:
         logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
+
+
+# ============== BOOK CONSISTENCY CHECK (Issue 3) ==============
+# Detects financial-book orphans: stock items marked sold with an
+# invoice_id that no longer exists (e.g. tag 14153 -> IE1/0191, created
+# by a non-atomic clear in the old IE1 flow). The count should ALWAYS
+# be zero; any non-zero result is written to a status collection the
+# System Ops portal can read, and logged loudly.
+
+async def find_sold_stock_orphans() -> dict:
+    """Return {'count': N, 'orphans': [...]} for sold stock with missing invoices."""
+    sold_items_cursor = database.db.stock_items.find(
+        {
+            "status": "sold",
+            "deleted_at": None,
+            "invoice_id": {"$nin": [None, ""]},
+            "invoice_id": {"$exists": True},
+        },
+        {"tag_number": 1, "invoice_id": 1, "sold_at": 1, "category": 1, "item_name": 1},
+    )
+
+    orphans = []
+    async for item in sold_items_cursor:
+        inv_num = item.get("invoice_id")
+        if not inv_num:
+            continue
+        # IE1-cleared bills are legitimately deleted; those stock items keep
+        # pointing at a gone invoice BY DESIGN (stock stays sold). Skip them
+        # only if an audit trail confirms the clear.
+        cleared = await database.db.audit_logs.find_one(
+            {
+                "action": "ie1_bill_cleared",
+                "details.invoice_number": inv_num,
+            },
+            {"_id": 1},
+        )
+        if cleared:
+            continue
+        invoice_exists = await database.db.invoices.find_one(
+            {"invoice_number": inv_num, "deleted_at": None}, {"_id": 1}
+        )
+        if not invoice_exists:
+            orphans.append({
+                "tag_number": item.get("tag_number"),
+                "invoice_id": inv_num,
+                "sold_at": item.get("sold_at"),
+                "category": item.get("category"),
+                "item_name": item.get("item_name"),
+            })
+
+    return {"count": len(orphans), "orphans": orphans}
+
+
+@with_job_lock("book_consistency_check", ttl=300)
+async def run_book_consistency_check():
+    """Nightly: sold-stock-with-no-invoice must be zero. Results go to system_consistency_checks."""
+    job_name = "book_consistency_check"
+    logging.info("[AUDIT:START] Job=%s", job_name)
+
+    try:
+        result = await find_sold_stock_orphans()
+
+        status_doc = {
+            "id": str(uuid.uuid4()),
+            "checked_at": get_ist_now_isoformat(),
+            "check": "sold_stock_orphans",
+            "healthy": result["count"] == 0,
+            "orphan_count": result["count"],
+            "orphans": result["orphans"][:100],  # cap stored detail
+            "message": (
+                "All sold stock items trace to a live invoice."
+                if result["count"] == 0
+                else f"{result['count']} sold stock item(s) point at invoices that do not exist."
+            ),
+        }
+        await database.db.system_consistency_checks.insert_one(status_doc)
+
+        if result["count"] > 0:
+            logging.error(
+                "[CONSISTENCY] %s orphans found: %s",
+                result["count"],
+                [o["tag_number"] for o in result["orphans"][:10]],
+            )
+
+        logging.info(
+            "[AUDIT:END] Job=%s orphan_count=%s",
+            job_name, result["count"],
+        )
+    except Exception as exc:
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)

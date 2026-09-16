@@ -18,6 +18,7 @@ from app.scheduler.jobs import (
     process_order_reminders,
     cleanup_old_cache,
     cleanup_delivered_entries,
+    run_book_consistency_check,
 )
 from app.services.scheduled_reminders import (
     send_delivery_reminders,
@@ -138,6 +139,14 @@ async def setup_scheduler() -> AsyncIOScheduler:
         send_overdue_delivery_alerts,
         CronTrigger(hour=11, minute=0, timezone='Asia/Kolkata'),
         id="whatsapp_overdue_alerts",
+        replace_existing=True
+    )
+
+    # Nightly book consistency: sold stock must trace to a live invoice (Issue 3)
+    scheduler.add_job(
+        run_book_consistency_check,
+        CronTrigger(hour=3, minute=30, timezone='Asia/Kolkata'),
+        id="book_consistency_check",
         replace_existing=True
     )
 
