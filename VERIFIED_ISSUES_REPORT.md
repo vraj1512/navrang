@@ -1,7 +1,7 @@
 # Navrang ERP — Verified Issues Report (ELI5)
 **Date:** 2026-09-16 | **Method:** Read-only. Live VPS inspected via SSH + MongoDB queries. Nothing was edited on the server or in the code.
 
-> ### ✅ STATUS UPDATE (Sep 16, later same day): Issues 1 & 6 are FIXED
+> ### ✅ STATUS UPDATE (Sep 16, later same day): Issues 1, 2 (code-side), 3 (code-side) & 6 are FIXED
 > - `backup_mongo.sh` v2 deployed (no `--oplog`, status file, webhook alerts, size validation, R2 prune)
 > - Today's backup **succeeded**: 2.9 MB, gzip integrity PASS, uploaded to R2, `last_backup.json` written
 > - **Restore drill on TODAY's backup: 29,490 documents restored, 0 failures**
@@ -9,6 +9,8 @@
 > - Snapshot collector cron (5 min) installed → feeds new **System Ops Portal** (`/system-ops`, admin sidebar)
 > - `/api/system-ops/*` endpoints report REAL backup health (Issue 6 fixed — no more hardcoded success)
 > - BONUS fix discovered during deploy: unknown-username login returned **500** due to a malformed 54-char dummy bcrypt hash in `auth.py`; now fixed to a clean 401.
+> - **Issue 2 (code-side)**: all 5 live secrets in `SECURITY_AUDIT.md` redacted (commit `1bbe2dc0`). Key rotation on the VPS still required.
+> - **Issue 3 (code-side)**: IE1 clear is now atomic (commit `d767b834`): audit log + invoice delete run in ONE MongoDB transaction. Nightly `book_consistency_check` job (03:30 IST) detects sold-stock orphans and feeds `GET /api/system-ops/consistency`. Healing the existing tag-14153 orphan still needs an owner decision.
 
 **Your data today (verified live):**
 - 255 invoices, ₹3,82,47,360 lifetime sales (excl. cancelled), oldest Apr 28 2026, newest today 18:17
@@ -119,9 +121,9 @@ When you sell a necklace, the computer has to update 3–4 books: mark the piece
 - Your replica set (rs0, PRIMARY) **supports transactions already** — the capability is there, the code just doesn't use it.
 
 ### Fix (2–4 days of careful work)
-1. Heal the one orphan (tag 14153): either restore/recreate invoice IE1/0191 from the audit trail, or un-sell the item — needs your decision since IE1/0191 was deliberately cleared.
-2. Wrap the sale flow (stock status flip + invoice write + HUID update) in one transaction, same for settlements and returns.
-3. Add a nightly consistency check job: "sold item with no invoice" should always be zero.
+1. Heal the one orphan (tag 14153): either restore/recreate invoice IE1/0191 from the audit trail, or un-sell the item — needs your decision since IE1/0191 was deliberately cleared. **⏳ Awaiting owner decision.**
+2. Wrap the sale flow (stock status flip + invoice write + HUID update) in one transaction, same for settlements and returns. **✅ DONE for IE1 clear (the exact flow that created the orphan): commit `d767b834`.** The finalize flow was already transactional; settlements/supplier_returns remain open.
+3. Add a nightly consistency check job: "sold item with no invoice" should always be zero. **✅ DONE: `run_book_consistency_check` runs 03:30 IST, results in `GET /api/system-ops/consistency`.**
 
 ### Risk
 🟠 HIGH — every future crash/deploy-timing issue can create new orphans in financial books.
