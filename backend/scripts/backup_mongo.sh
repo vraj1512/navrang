@@ -157,8 +157,10 @@ if [[ "${UPLOAD_TO_R2:-0}" == "1" ]]; then
 
         # ---------- R2 retention: keep newest RETENTION_R2_DAYS day-folders ----------
         # (host find -mtime only prunes host files; cloud needs explicit pruning)
+        # NOTE: runs inside the backend container — it has boto3; host python3 may not.
         R2_KEEP_DAYS="${RETENTION_R2_DAYS:-14}"
-        python3 - "$R2_ENDPOINT" "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" "$R2_BUCKET_NAME" "$R2_KEEP_DAYS" <<'PYEOF' || echo "[backup] WARN: R2 prune failed (non-fatal)" >&2
+        APP_CONTAINER="${APP_CONTAINER:-nj-backend}"
+        docker exec "${APP_CONTAINER}" python3 - "$R2_ENDPOINT" "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" "$R2_BUCKET_NAME" "$R2_KEEP_DAYS" <<'PYEOF' || echo "[backup] WARN: R2 prune failed (non-fatal)" >&2
 import sys, datetime
 import boto3
 endpoint, key_id, secret, bucket, keep_days = sys.argv[1:6]
