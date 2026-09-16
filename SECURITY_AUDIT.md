@@ -49,11 +49,11 @@ The items that require secret rotation (new passwords/keys) are listed separatel
   - Ensure .env files are gitignored.
 - **Evidence:**
   ```bash
-  MONGO_ROOT_PASSWORD=YgrxwfqqjLURMIQRC
-  JWT_SECRET_KEY=24330df37990250e85f4c76b28f8907faa8b28c8faecda159729cb558b0d1762
-  R2_SECRET_ACCESS_KEY=ce8f317f0561dba95c4fcea6acd07728ed0644502cda4471d04ee7980415c635
-  OPENAI_API_KEY=sk-NdiQ0olQm14p6Lde8ArUtysu6RgxhNexx6sJx0rM3yVJ54tM
-  VAPID_PRIVATE_KEY=TSuv-3h2j3XvlSna9spwhdj30oQk_kBbcakAgVuGlwU
+  MONGO_ROOT_PASSWORD=REDACTED (rotated Sep 16 2026)
+  JWT_SECRET_KEY=REDACTED (rotated Sep 16 2026)
+  R2_SECRET_ACCESS_KEY=REDACTED (rotated Sep 16 2026)
+  OPENAI_API_KEY=REDACTED (rotated Sep 16 2026)
+  VAPID_PRIVATE_KEY=REDACTED (rotated Sep 16 2026)
   ```
 
 ### 2. Stored XSS in invoice HTML renderer (CRITICAL)
