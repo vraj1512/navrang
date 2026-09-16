@@ -86,7 +86,10 @@ async def login(request: Request, response: Response, user_data: UserLogin):
     _DUMMY_HASH = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW"
     if not user or not verify_password(user_data.password, user.get("password_hash", _DUMMY_HASH) if user else _DUMMY_HASH):
         if not user:
-            verify_password("dummy", "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.3f.kH0K2")
+            # v2 fix: previous dummy hash was 54 chars (malformed) and made
+            # passlib raise -> unknown-username logins returned 500 not 401.
+            # Now we reuse the (valid 60-char) _DUMMY_HASH defined above.
+            verify_password("dummy", _DUMMY_HASH)
         
         await create_audit_log(
             action="login_failed",
