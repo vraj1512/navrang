@@ -179,3 +179,25 @@ async def system_ops_disk(_: dict = Depends(require_role([UserRole.ADMIN]))):
     if snap is None:
         raise HTTPException(status_code=404, detail="No server snapshot found.")
     return {"collected_at": snap.get("collected_at"), "filesystems": snap.get("disk", []), "memory": snap.get("memory"), "load_1m": snap.get("load_1m"), "uptime_seconds": snap.get("uptime_seconds")}
+
+
+@router.get("/consistency")
+async def system_ops_consistency(_: dict = Depends(require_role([UserRole.ADMIN]))):
+    """Book-consistency results from the nightly scheduler job (Issue 3).
+
+    Reads the newest system_consistency_checks document written by
+    run_book_consistency_check. healthy=true means every sold stock item
+    traces to a live invoice (or an audit-confirmed IE1 clear).
+    """
+    from app import database
+
+    latest = await database.db.system_consistency_checks.find_one(
+        sort=[("checked_at", -1)]
+    )
+    if latest is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No consistency check has run yet (nightly job at 03:30 IST).",
+        )
+    latest.pop("_id", None)
+    return latest

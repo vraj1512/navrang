@@ -2136,21 +2136,23 @@ async def delete_invoice(
 
 # ── Clear IE1 Bill (owner cleanup: permanent, no restores) ────────────────────
 
-@router.post("/invoices/{invoice_id}/ie1-clear")
-async def clear_ie1_invoice(
+async def _clear_ie1_invoice_in_transaction(
     invoice_id: str,
+    current_user: dict,
     request: Request,
-    current_user: dict = Depends(require_admin),
-):
-    """Permanently clear a finalized IE1 bill (owner-only cleanup).
+    *,
+    session,
+) -> dict:
+    """Atomically clear a finalized IE1 bill: audit log + permanent delete together.
 
-    The sale was real — jewellery delivered, advance money consumed — so unlike
-    the regular delete, NOTHING is restored: stock items stay SOLD and advance
-    balances stay deducted. The invoice document is removed permanently.
-
-    NJ bills can never be cleared this way (GST requires keeping them).
+    Issue 3 fix: previously the audit log write and the invoice delete were two
+    separate operations. A crash between them left a half-cleared bill (or an
+    audit trail referencing a delete that never happened). The transaction
+    guarantees both happen or neither does.
     """
-    existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    existing = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": None}, session=session
+    )
     if not existing:
         raise HTTPException(status_code=404, detail="Invoice not found")
     if (existing.get("firm_id") or "NJ") != "IE1":
@@ -2160,7 +2162,7 @@ async def clear_ie1_invoice(
     if _has_verified_cashfree_payment(existing):
         raise HTTPException(status_code=409, detail="A bill with a verified Cashfree payment cannot be cleared")
 
-    # Audit BEFORE the document disappears so the trace survives.
+    # Audit INSIDE the transaction so the trace and the delete commit together.
     await create_audit_log(
         action="ie1_bill_cleared",
         resource_type="invoice",
@@ -2176,15 +2178,59 @@ async def clear_ie1_invoice(
             "advances_kept_deducted": True,
         },
         firm_id="IE1",
+        session=session,
+        ip_address=request.client.host if request.client else "unknown",
     )
 
-    result = await database.db.invoices.delete_one({
-        "id": invoice_id,
-        "firm_id": "IE1",
-        "status": InvoiceStatus.FINALIZED.value,
-    })
+    result = await database.db.invoices.delete_one(
+        {
+            "id": invoice_id,
+            "firm_id": "IE1",
+            "status": InvoiceStatus.FINALIZED.value,
+        },
+        session=session,
+    )
     if result.deleted_count != 1:
         raise HTTPException(status_code=409, detail="Bill changed while clearing — refresh and retry")
+    return existing
+
+
+@router.post("/invoices/{invoice_id}/ie1-clear")
+async def clear_ie1_invoice(
+    invoice_id: str,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Permanently clear a finalized IE1 bill (owner-only cleanup).
+
+    The sale was real — jewellery delivered, advance money consumed — so unlike
+    the regular delete, NOTHING is restored: stock items stay SOLD and advance
+    balances stay deducted. The invoice document is removed permanently.
+
+    NJ bills can never be cleared this way (GST requires keeping them).
+
+    The audit log + delete run inside ONE MongoDB transaction (Issue 3 fix):
+    either both happen or neither does.
+    """
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="IE1 clear transaction is unavailable")
+
+    try:
+        async with await client.start_session() as session:
+            existing = await session.with_transaction(
+                lambda active_session: _clear_ie1_invoice_in_transaction(
+                    invoice_id,
+                    current_user,
+                    request,
+                    session=active_session,
+                )
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("IE1 clear transaction failed for %s", invoice_id)
+        raise HTTPException(status_code=500, detail="Bill clear failed — nothing was changed, safe to retry") from exc
 
     logging.warning(
         "IE1 bill %s (Rs %s) PERMANENTLY CLEARED by %s — stock kept sold, advances kept deducted",
