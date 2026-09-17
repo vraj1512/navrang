@@ -26,8 +26,9 @@ from app.utils.money_utils import money_round
 
 def test_money_round_half_up_not_bankers():
     # Python's round(2.675, 2) == 2.67 (banker's + float wobble). Money must be 2.68.
-    assert money_round(2.675) == 2.68
-    assert money_round("7318.499") == 7318.50
+    # money_round returns Decimal — compare through float().
+    assert float(money_round(2.675)) == 2.68
+    assert float(money_round("7318.499")) == 7318.50
 
 
 def test_billing_round_money_matches_shared_rule():

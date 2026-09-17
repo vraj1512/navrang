@@ -548,9 +548,25 @@ async def find_sold_stock_orphans() -> dict:
     )
 
     orphans = []
+    # Invoice references come in two dialects: the finalize flow stores the
+    # internal id on stock_items, the admin link-invoice feature stores the
+    # human-readable number. Build both lookup sets once (Issue 3 checker fix).
+    valid_invoice_ids = set()
+    valid_invoice_numbers = set()
+    async for inv in database.db.invoices.find(
+        {"deleted_at": None}, {"id": 1, "invoice_number": 1}
+    ):
+        if inv.get("id"):
+            valid_invoice_ids.add(str(inv["id"]))
+        if inv.get("invoice_number"):
+            valid_invoice_numbers.add(str(inv["invoice_number"]))
+
     async for item in sold_items_cursor:
         inv_num = item.get("invoice_id")
         if not inv_num:
+            continue
+        ref = str(inv_num)
+        if ref in valid_invoice_ids or ref in valid_invoice_numbers:
             continue
         # IE1-cleared bills are legitimately deleted; those stock items keep
         # pointing at a gone invoice BY DESIGN (stock stays sold). Skip them
@@ -558,23 +574,19 @@ async def find_sold_stock_orphans() -> dict:
         cleared = await database.db.audit_logs.find_one(
             {
                 "action": "ie1_bill_cleared",
-                "details.invoice_number": inv_num,
+                "details.invoice_number": ref,
             },
             {"_id": 1},
         )
         if cleared:
             continue
-        invoice_exists = await database.db.invoices.find_one(
-            {"invoice_number": inv_num, "deleted_at": None}, {"_id": 1}
-        )
-        if not invoice_exists:
-            orphans.append({
-                "tag_number": item.get("tag_number"),
-                "invoice_id": inv_num,
-                "sold_at": item.get("sold_at"),
-                "category": item.get("category"),
-                "item_name": item.get("item_name"),
-            })
+        orphans.append({
+            "tag_number": item.get("tag_number"),
+            "invoice_id": inv_num,
+            "sold_at": item.get("sold_at"),
+            "category": item.get("category"),
+            "item_name": item.get("item_name"),
+        })
 
     return {"count": len(orphans), "orphans": orphans}
 
