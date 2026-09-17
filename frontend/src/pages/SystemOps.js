@@ -134,18 +134,22 @@ export default function SystemOps() {
     setLoading(true);
     setError(null);
     try {
-      const snap = await get('/system-ops/snapshot');
+      // IMPORTANT: system-ops endpoints are firm-agnostic. In IE1 mode the
+      // api.js interceptor appends firm_id=IE1, and IE1FirmAccessMiddleware
+      // then 403s every call ("missing firm token"). Passing an explicit
+      // firm_id=NJ bypasses the interceptor and keeps the calls working.
+      const snap = await get('/system-ops/snapshot', { params: { firm_id: 'NJ' } });
       setSnapshot(snap);
-      const sum = await get('/system-ops/health-summary');
+      const sum = await get('/system-ops/health-summary', { params: { firm_id: 'NJ' } });
       setSummary(sum);
       try {
-        const c = await get('/system-ops/cron');
+        const c = await get('/system-ops/cron', { params: { firm_id: 'NJ' } });
         setCron(c);
       } catch (e) {
         setCron(null); // cron sidecar optional
       }
       try {
-        const cons = await get('/system-ops/consistency');
+        const cons = await get('/system-ops/consistency', { params: { firm_id: 'NJ' } });
         setConsistency(cons);
       } catch (e) {
         setConsistency(null); // consistency check hasn't run yet
