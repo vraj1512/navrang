@@ -32,13 +32,21 @@ async def main(apply: bool):
 
     # Every invoice id that exists, hard or soft-deleted.
     invoice_ids = set()
-    async for inv in db.invoices.find({}, {"id": 1}):
+    invoice_numbers = set()
+    async for inv in db.invoices.find({}, {"id": 1, "invoice_number": 1}):
         invoice_ids.add(str(inv.get("id")))
+        if inv.get("invoice_number"):
+            invoice_numbers.add(str(inv.get("invoice_number")))
 
     orphans = []
     async for tag in db.stock_items.find({"status": "sold", "invoice_id": {"$ne": None}}):
-        inv_id = str(tag.get("invoice_id"))
-        if inv_id and inv_id not in invoice_ids:
+        ref = str(tag.get("invoice_id"))
+        # stock references arrive in TWO dialects: the finalize flow stores the
+        # internal id, the admin link-invoice feature stores the human number.
+        # A tag is only an orphan if NEITHER matches any invoice.
+        if ref and (ref in invoice_ids or ref in invoice_numbers):
+            continue
+        if ref:
             orphans.append(tag)
 
     print(f"Scanned stock_items: sold tags pointing at missing invoices -> {len(orphans)}")
