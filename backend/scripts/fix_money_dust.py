@@ -16,11 +16,11 @@ SAFETY
 - Every change is written to audit_logs (action=system_money_cleanup).
 """
 import asyncio
+import os
 import sys
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-sys.path.insert(0, "/app/app/..")  # allow running from repo root or container
-sys.path.insert(0, "/app")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import database  # noqa: E402
 
@@ -145,6 +145,7 @@ async def audit(entries):
 
 
 async def main(apply: bool):
+    await database.connect_to_database()
     db = database.db
     total_fixed = 0
 
@@ -180,6 +181,7 @@ async def main(apply: bool):
 
     print(f"\n{'APPLIED' if apply else 'DRY RUN'}: {total_fixed} dirty value(s) "
           f"{'fixed' if apply else 'would be fixed'}. Run again with --apply to write.")
+    await database.close_database_connection()
 
 
 if __name__ == "__main__":

@@ -18,15 +18,16 @@ NEVER run this without checking its output first — releasing a tag whose
 invoice merely has a different id format would wrongly re-shelve sold gold.
 """
 import asyncio
+import os
 import sys
 
-sys.path.insert(0, "/app")
-sys.path.insert(0, "/app/app/..")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import database  # noqa: E402
 
 
 async def main(apply: bool):
+    await database.connect_to_database()
     db = database.db
 
     # Every invoice id that exists, hard or soft-deleted.
@@ -93,6 +94,7 @@ async def main(apply: bool):
         print(f"  ✅ released tag {tag['id']} back to in_stock")
 
     print("Heal complete. Verify in System Ops portal: consistency should now be green.")
+    await database.close_database_connection()
 
 
 if __name__ == "__main__":
