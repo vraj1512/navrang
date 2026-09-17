@@ -63,13 +63,41 @@ write_status() {
     || echo "[backup] WARN: could not write status file ${STATUS_FILE}" >&2
 }
 
-# alert <message> — fire-and-forget webhook if BACKUP_ALERT_URL set
+# alert <message> — fire-and-forget notification.
+# Two channels (either or both):
+#   BACKUP_ALERT_URL   — generic JSON webhook {"text": "..."} (Slack-compatible)
+#   TELEGRAM_BOT_TOKEN — Telegram bot token; TELEGRAM_CHAT_ID optional:
+#                        when omitted, the first chat that messaged the bot is used.
 alert() {
     local msg="$1"
-    [[ -z "${BACKUP_ALERT_URL:-}" ]] && return 0
-    curl -sS -m 10 -H 'Content-Type: application/json' \
-        -d "{\"text\":\"[navrang backup] $(hostname): ${msg}\"}" \
-        "${BACKUP_ALERT_URL}" >/dev/null 2>&1 || true
+    if [[ -n "${BACKUP_ALERT_URL:-}" ]]; then
+        curl -sS -m 10 -H 'Content-Type: application/json' \
+            -d "{\"text\":\"[navrang backup] $(hostname): ${msg}\"}" \
+            "${BACKUP_ALERT_URL}" >/dev/null 2>&1 || true
+    fi
+    if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
+        local chat_id="${TELEGRAM_CHAT_ID:-}"
+        if [[ -z "${chat_id}" ]]; then
+            # Auto-discover: first chat that has messaged the bot
+            chat_id="$(curl -sS -m 10 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates" \
+                | python3 -c 'import json,sys
+try:
+    r = json.load(sys.stdin).get("result", [])
+    for u in reversed(r):
+        c = (u.get("message") or u.get("edited_message") or {}).get("chat", {})
+        if c.get("id"):
+            print(c["id"]); break
+except Exception:
+    pass' 2>/dev/null)"
+        fi
+        if [[ -n "${chat_id}" ]]; then
+            curl -sS -m 10 -H 'Content-Type: application/json' \
+                -d "{\"chat_id\": \"${chat_id}\", \"text\": \"[navrang backup] $(hostname): ${msg}\"}" \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null 2>&1 || true
+        fi
+    fi
+    [[ -z "${BACKUP_ALERT_URL:-}" && -z "${TELEGRAM_BOT_TOKEN:-}" ]] && return 0
+    return 0
 }
 
 # ---------- Pre-flight ----------
