@@ -402,8 +402,15 @@ def _make_return():
         supplier_id="sup-1",
         supplier_name="Ramesh Jewellers",
         entry_id="entry-1",
+        entry_date="2026-09-01",
         item_index=0,
+        purity=91.6,
+        gross_weight=10.5,
+        net_weight=10.0,
+        fine_metal_returned=9.5,
         return_reason="faulty",
+        insurance_value=1000.0,
+        courier="DTDC",
     )
 
 
