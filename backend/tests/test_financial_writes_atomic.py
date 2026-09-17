@@ -256,6 +256,9 @@ def _make_settlement(amount=52300.0):
 def settlements_env(monkeypatch):
     store = FakeStore()
     install(store, settlements_router)
+    store.data["suppliers"] = {
+        "sup-1": {"id": "sup-1", "name": "Ramesh Jewellers", "deleted_at": None}
+    }
     monkeypatch.setattr(settlements_router, "verify_firm_access", lambda firm, request: firm)
     monkeypatch.setattr(settlements_router, "invalidate_cache", _noop_cache)
     monkeypatch.setattr(settlements_router, "get_r2_client", lambda: None)
@@ -366,7 +369,7 @@ def test_settlement_money_never_stores_float_dust(settlements_env):
     created = _create(store, amount=52300.005)
 
     doc = store.data["settlements"][created.id]
-    assert doc["amount"] == 52300.01  # Decimal HALF_UP, not float dust
+    assert float(doc["amount"]) == 52300.01  # Decimal HALF_UP, not float dust
 
 
 # ───────────────────────── supplier return tests ─────────────────────────
@@ -378,6 +381,9 @@ STAFF = {"id": "u2", "username": "Staff1", "role": "admin", "requires_approval":
 def returns_env(monkeypatch):
     store = FakeStore()
     install(store, returns_router)
+    store.data["suppliers"] = {
+        "sup-1": {"id": "sup-1", "name": "Ramesh Jewellers", "deleted_at": None}
+    }
     monkeypatch.setattr(returns_router, "verify_firm_access", lambda firm, request: firm)
     monkeypatch.setattr(returns_router, "invalidate_cache", _noop_cache)
     store.data["jewellery_entries"] = {
