@@ -145,7 +145,7 @@ async def audit(entries):
 
 
 async def main(apply: bool):
-    await database.connect_to_database()
+    await database.connect_to_mongodb()
     db = database.db
     total_fixed = 0
 
@@ -181,7 +181,7 @@ async def main(apply: bool):
 
     print(f"\n{'APPLIED' if apply else 'DRY RUN'}: {total_fixed} dirty value(s) "
           f"{'fixed' if apply else 'would be fixed'}. Run again with --apply to write.")
-    await database.close_database_connection()
+    await database.close_mongodb_connection()
 
 
 if __name__ == "__main__":
