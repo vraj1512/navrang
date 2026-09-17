@@ -27,7 +27,7 @@ from app import database  # noqa: E402
 
 
 async def main(apply: bool):
-    await database.connect_to_database()
+    await database.connect_to_mongodb()
     db = database.db
 
     # Every invoice id that exists, hard or soft-deleted.
@@ -94,7 +94,7 @@ async def main(apply: bool):
         print(f"  ✅ released tag {tag['id']} back to in_stock")
 
     print("Heal complete. Verify in System Ops portal: consistency should now be green.")
-    await database.close_database_connection()
+    await database.close_mongodb_connection()
 
 
 if __name__ == "__main__":
