@@ -119,14 +119,13 @@ def test_settlement_validator_quantizes_wobbly_input():
 
 
 def test_order_totals_quantity_never_creates_dust():
-    from app.models.order import OrderItemCreate
-    item = OrderItemCreate(
+    from app.models.order import OrderItem
+    item = OrderItem(
         description="Test bangle",
         purity="22K",
         estimated_weight_grams=5.25,
         quantity=3,
         locked_gold_rate=7200.0,
-        making_charge_type="per_gram",
         making_rate_per_gram=850.0,
     )
     assert round(item.gold_value, 2) == item.gold_value
