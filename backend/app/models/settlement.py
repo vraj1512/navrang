@@ -55,8 +55,11 @@ class Settlement(BaseModel):
         if v is None or v == '':
             return None
         try:
-            return float(v)
-        except (ValueError, TypeError):
+            # Issue 4: quantize through Decimal so an incoming float like
+            # 52300.000000001 collapses to a clean 2dp paise value.
+            from decimal import Decimal, ROUND_HALF_UP
+            return float(Decimal(str(v)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        except (ValueError, TypeError, ArithmeticError):
             raise ValueError(f"Invalid numeric value: {v}")
 
     @validator('amount')
@@ -86,8 +89,10 @@ class SettlementCreate(BaseModel):
         if v is None or v == '':
             return None
         try:
-            return float(v)
-        except (ValueError, TypeError):
+            # Issue 4: exact paise via Decimal (matches Settlement.coerce_to_float)
+            from decimal import Decimal, ROUND_HALF_UP
+            return float(Decimal(str(v)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        except (ValueError, TypeError, ArithmeticError):
             raise ValueError(f"Invalid numeric value: {v}")
 
     @validator('amount')

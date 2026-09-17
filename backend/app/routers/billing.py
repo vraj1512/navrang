@@ -11,6 +11,7 @@ import logging
 import os
 import math
 import copy
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import uuid
 import hashlib
 import json
@@ -41,7 +42,7 @@ from app.models.billing import (
     InvoiceStatus,
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
-from app.utils.money_utils import calculate_making_weight
+from app.utils.money_utils import calculate_making_weight, money_round, to_decimal
 from app.utils.stock_purity import huid_touch_for_stock
 
 # ── Module-level base64 image cache ─────────────────────────────────────────
@@ -265,23 +266,46 @@ def _validate_invoice_stock_lines(items: list[dict]) -> None:
 
 
 def _money(value, field: str, *, minimum: float = 0.0) -> float:
+    """Validate one money-ish input and return it as a plain float.
+
+    Parsing goes through Decimal(str(x)) so the value the user typed is the
+    value we get — float('185118.72164') style binary drift can never enter
+    the pipeline at the door (Issue 4).
+    """
     try:
-        amount = float(value or 0)
-    except (TypeError, ValueError, OverflowError) as exc:
+        amount = Decimal(str(value or 0))
+    except (InvalidOperation, TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"{field} must be a valid amount") from exc
-    if not math.isfinite(amount) or amount < minimum:
+    if not amount.is_finite() or amount < Decimal(str(minimum)):
         raise HTTPException(status_code=422, detail=f"{field} must be finite and at least {minimum}")
-    return amount
+    return float(amount)
 
 
 def _round_money(value: float) -> float:
-    return round(value + 0.0, 2)
+    """Single rounding rule for every rupee amount: Decimal HALF-UP to paise.
+
+    Replaces Python's round() (banker's rounding: round(2.675, 2) == 2.67)
+    that produced float dust like INV/0044's 185118.72164.
+    """
+    return float(money_round(value))
+
+
+def _round_money_3(value: float) -> float:
+    """Decimal HALF-UP to 3dp — for gram weights stored alongside money."""
+    return float(to_decimal(value).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
 
 
 def _round_half_up(value: float) -> float:
-    if value < 0:
+    """Round the invoice grand total to the WHOLE rupee, half-up, via Decimal.
+
+    The old float version (math.floor(value + 0.5)) mis-rounded at .5 edges
+    because value + 0.5 is itself a wobbly float (0.5 + 4.85 == 5.35 is fine,
+    but 0.5 + 2.675 arrives as 3.1749999...). Decimal(str(x)) removes the wobble.
+    """
+    amount = to_decimal(value)
+    if amount < 0:
         raise HTTPException(status_code=422, detail="Invoice total cannot be negative")
-    return float(math.floor(value + 0.5))
+    return float(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def _invoice_firm_filter(firm_id: str) -> dict:
@@ -473,13 +497,13 @@ def _recalculate_invoice_money(
 
         item.update({
             "description": description,
-            "gross_weight": round(gross_weight, 3),
-            "less_weight": round(less_weight, 3),
-            "net_weight": round(net_weight, 3),
+            "gross_weight": _round_money_3(gross_weight),
+            "less_weight": _round_money_3(less_weight),
+            "net_weight": _round_money_3(net_weight),
             "metal_rate": _round_money(rate),
             "metal_value": _round_money(metal_value),
             "ghat_type": ghat_type,
-            "ghat_value": round(ghat_value, 3) if ghat_type == "weight" else _round_money(ghat_value),
+            "ghat_value": _round_money_3(ghat_value) if ghat_type == "weight" else _round_money(ghat_value),
             "ghat_amount": _round_money(ghat_amount),
             "making_charge_type": making_type,
             "making_charge_rate": _round_money(making_rate),

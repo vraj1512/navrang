@@ -77,6 +77,19 @@ async def generate_voucher_number() -> str:
     return f"NJ/{date_code}/{sequence_number:03d}"
 
 
+def _normalize_settlement_money(data: dict) -> dict:
+    """Issue 4: force every money field to exact paise before persisting.
+
+    Settlements were verified clean in the audit — this keeps them clean.
+    money_round is Decimal HALF-UP, so no float dust can be stored.
+    """
+    from app.utils.money_utils import money_round
+    for field in ("amount", "cash_paid", "insurance_value", "rate_per_gram"):
+        if data.get(field) is not None:
+            data[field] = float(money_round(data[field]))
+    return data
+
+
 def _settlement_idempotency_fingerprint(data: dict) -> tuple:
     settlement_type = data.get("settlement_type")
     if hasattr(settlement_type, "value"):
@@ -182,6 +195,7 @@ async def create_settlement(
             approval_data = settlement_obj.model_dump()
             approval_data["firm_id"] = verified_firm_id
             approval_data["idempotency_key"] = normalized_key
+            approval_data = _normalize_settlement_money(approval_data)
             approval = PendingApproval(
                 firm_id=verified_firm_id,
                 type="settlement",
@@ -231,12 +245,33 @@ async def create_settlement(
         settlement_dict["created_by"] = current_user["username"]
         settlement_dict["created_by_name"] = current_user["full_name"]
         settlement_dict["idempotency_key"] = normalized_key
+        settlement_dict = _normalize_settlement_money(settlement_dict)
 
         try:
             async with await client.start_session() as session:
-                async with session.start_transaction():
+                async def _create_in_transaction(active_session):
                     logging.info(f"Creating settlement {settlement_obj.id} in transaction")
-                    await database.db.settlements.insert_one(settlement_dict, session=session)
+                    await database.db.settlements.insert_one(settlement_dict, session=active_session)
+                    # AUDIT LOG rides the SAME transaction (Issue 3): the voucher and
+                    # its audit entry commit together or neither happens.
+                    from app.utils.audit import create_audit_log
+                    await create_audit_log(
+                        action="settlement_created",
+                        resource_type="settlement",
+                        resource_id=settlement_obj.id,
+                        user=current_user,
+                        details={
+                            "voucher_number": settlement_obj.voucher_number,
+                            "supplier_id": settlement_obj.supplier_id,
+                            "supplier_name": settlement_obj.supplier_name,
+                            "settlement_type": settlement_obj.settlement_type.value if hasattr(settlement_obj.settlement_type, 'value') else str(settlement_obj.settlement_type),
+                            "amount": float(settlement_obj.amount),
+                            "rate_per_gram": settlement_obj.rate_per_gram,
+                            "cash_paid": settlement_obj.cash_paid,
+                        },
+                        session=active_session,
+                    )
+                await session.with_transaction(_create_in_transaction)
         except DuplicateKeyError:
             existing = await database.db.settlements.find_one({
                 "created_by": creator,
@@ -257,27 +292,6 @@ async def create_settlement(
         # Note: Cache invalidation happens after DB commit for safety
         await invalidate_cache(f"ledger:supplier:{settlement_obj.supplier_id}")
         await invalidate_cache("ledger:*")  # Also invalidate general ledger cache
-
-        # AUDIT LOG for settlement creation (financial data — must be tracked)
-        try:
-            from app.utils.audit import create_audit_log
-            await create_audit_log(
-                action="settlement_created",
-                resource_type="settlement",
-                resource_id=settlement_obj.id,
-                user=current_user,
-                details={
-                    "voucher_number": settlement_obj.voucher_number,
-                    "supplier_id": settlement_obj.supplier_id,
-                    "supplier_name": settlement_obj.supplier_name,
-                    "settlement_type": settlement_obj.settlement_type.value if hasattr(settlement_obj.settlement_type, 'value') else str(settlement_obj.settlement_type),
-                    "amount": float(settlement_obj.amount),
-                    "rate_per_gram": settlement_obj.rate_per_gram,
-                    "cash_paid": settlement_obj.cash_paid,
-                }
-            )
-        except Exception as audit_err:
-            logging.warning(f"Failed to write audit log for settlement {settlement_obj.id}: {audit_err}")
 
         logging.info(f"Settlement {settlement_obj.id} created successfully")
         return settlement_obj
@@ -437,42 +451,64 @@ async def update_settlement(
 
         # CRITICAL FIX #60: Handle settlements without updated_at field (created before this feature)
         # Use $or to match either: updated_at exists and matches, OR no updated_at and created_at matches
-        update_result = await database.db.settlements.find_one_and_update(
-            {
-                "id": settlement_id,
-                "$or": [
-                    {"updated_at": old_updated_at},  # Settlement has been updated before
-                    {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
-                ]
-            },
-            {"$set": update_data},
-            return_document=True
-        )
-
-        if not update_result:
+        # Issue 3: the financial edit + its audit entry now run in ONE transaction —
+        # either both commit or neither does.
+        client = database.get_mongo_client()
+        if client is None:
             raise HTTPException(
-                status_code=409,
-                detail="Settlement was modified by another user. Please refresh and try again."
+                status_code=503,
+                detail="Settlement update transaction is unavailable. Nothing was changed.",
             )
-
-        # 🚨 HIGH FIX #4: Audit log for settlement modification (financial data)
         from app.utils.audit import create_audit_log
-        await create_audit_log(
-            action="settlement_updated",
-            resource_type="settlement",
-            resource_id=settlement_id,
-            user=current_user,
-            details={
-                "settlement_number": settlement_obj.id,
-                "old_amount": old_amount,
-                "new_amount": new_amount,
-                "amount_change_percent": round(amount_change_percent, 2),
-                "supplier_id": settlement_obj.supplier_id,
-                "modified_by": current_user.get("username"),
-                "modification_count": modification_count,
-                "requires_reapproval": requires_reapproval
-            }
-        )
+
+        async def _update_in_transaction(active_session):
+            tx_update_result = await database.db.settlements.find_one_and_update(
+                {
+                    "id": settlement_id,
+                    "$or": [
+                        {"updated_at": old_updated_at},  # Settlement has been updated before
+                        {"updated_at": {"$exists": False}, "created_at": old_updated_at}  # Never updated
+                    ]
+                },
+                {"$set": update_data},
+                return_document=True,
+                session=active_session,
+            )
+            if not tx_update_result:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Settlement was modified by another user. Please refresh and try again."
+                )
+            await create_audit_log(
+                action="settlement_updated",
+                resource_type="settlement",
+                resource_id=settlement_id,
+                user=current_user,
+                details={
+                    "settlement_number": settlement_obj.id,
+                    "old_amount": old_amount,
+                    "new_amount": new_amount,
+                    "amount_change_percent": round(amount_change_percent, 2),
+                    "supplier_id": settlement_obj.supplier_id,
+                    "modified_by": current_user.get("username"),
+                    "modification_count": modification_count,
+                    "requires_reapproval": requires_reapproval
+                },
+                session=active_session,
+            )
+            return tx_update_result
+
+        try:
+            async with await client.start_session() as session:
+                update_result = await session.with_transaction(_update_in_transaction)
+        except HTTPException:
+            raise
+        except Exception:
+            logging.exception("Settlement update transaction failed for %s", settlement_id)
+            raise HTTPException(
+                status_code=503,
+                detail="Settlement update failed — nothing was changed, safe to retry.",
+            )
 
         # CRITICAL FIX #24: Invalidate cache for old AND new suppliers
         # (settlement might have changed suppliers or amounts)
@@ -510,46 +546,60 @@ async def delete_settlement(
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
-    # BUG A FIX: Soft-delete instead of hard delete — financial records must NEVER be permanently removed.
-    # SECURITY FIX #62 (atomic): Soft-delete only if not locked — single atomic operation
-    # eliminates the TOCTOU race where a settlement could be locked between the
-    # is_locked check above and the update call below.
-    soft_delete_result = await database.db.settlements.update_one(
-        {
-            "id": settlement_id,
-            "is_locked": {"$ne": True}
-        },
-        {
-            "$set": {
-                "deleted_at": get_ist_now_isoformat(),
-                "deleted_by": current_user.get("username")
-            }
-        }
-    )
-    if soft_delete_result.matched_count == 0:
-        # Either already soft-deleted by a concurrent request, or was locked between
-        # the initial find_one and this soft-delete.
-        still_exists = await database.db.settlements.find_one({"id": settlement_id})
-        if still_exists and still_exists.get("is_locked"):
-            raise HTTPException(
-                status_code=409,
-                detail="Settlement was locked by another user. Refresh and try again."
-            )
-        raise HTTPException(status_code=404, detail="Settlement not found")
-
-    # AUDIT LOG for settlement deletion
+    # Issue 3: soft-delete + audit log run in ONE transaction — the books and
+    # the audit trail can never disagree about whether this voucher existed.
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Settlement delete transaction is unavailable. Nothing was changed.",
+        )
     from app.utils.audit import create_audit_log
-    await create_audit_log(
-        action="settlement_deleted",
-        resource_type="settlement",
-        resource_id=settlement_id,
-        user=current_user,
-        details={
-            "settlement_number": settlement.get("id"),
-            "supplier_id": settlement.get("supplier_id"),
-            "amount": settlement.get("amount")  # BUG C FIX: field is "amount", not "total_amount"
-        }
-    )
+
+    async def _delete_in_transaction(active_session):
+        tx_result = await database.db.settlements.update_one(
+            {
+                "id": settlement_id,
+                "is_locked": {"$ne": True},
+                "deleted_at": None,
+            },
+            {
+                "$set": {
+                    "deleted_at": get_ist_now_isoformat(),
+                    "deleted_by": current_user.get("username")
+                }
+            },
+            session=active_session,
+        )
+        if tx_result.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Settlement was locked, already deleted, or changed. Refresh and try again.")
+        await create_audit_log(
+            action="settlement_deleted",
+            resource_type="settlement",
+            resource_id=settlement_id,
+            user=current_user,
+            details={
+                "settlement_number": settlement.get("id"),
+                "supplier_id": settlement.get("supplier_id"),
+                "amount": settlement.get("amount")  # BUG C FIX: field is "amount", not "total_amount"
+            },
+            session=active_session,
+        )
+        return tx_result
+
+    try:
+        async with await client.start_session() as session:
+            soft_delete_result = await session.with_transaction(_delete_in_transaction)
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception("Settlement delete transaction failed for %s", settlement_id)
+        raise HTTPException(
+            status_code=503,
+            detail="Settlement delete failed — nothing was changed, safe to retry.",
+        )
+    if soft_delete_result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Settlement not found")
 
     # Delete images from R2 storage (best effort - don't fail if image deletion fails)
     images_deleted = 0

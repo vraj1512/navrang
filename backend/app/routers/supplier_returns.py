@@ -147,20 +147,17 @@ async def create_supplier_return(
         return_dict = return_obj.dict()
         return_dict["created_by"] = current_user["username"]
         return_dict["created_by_name"] = current_user["full_name"]
-        try:
-            await database.db.supplier_returns.insert_one(return_dict)
-        except DuplicateKeyError:
+
+        # Issue 3: the return record + its audit entry commit together or not at all.
+        client = database.get_mongo_client()
+        if client is None:
             raise HTTPException(
-                status_code=409,
-                detail="This item has already been returned. Refresh the page to see the existing return.",
+                status_code=503,
+                detail="Supplier return transaction is unavailable. No return was recorded.",
             )
 
-        # 🚨 CRITICAL FIX: Invalidate BOTH supplier-specific AND global ledger cache
-        await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
-        await invalidate_cache("ledger:*")  # ✅ FIX: Invalidate global ledger too
-
-        # AUDIT LOG for supplier return creation (gold weight returned must be tracked)
-        try:
+        async def _create_return_in_transaction(active_session):
+            await database.db.supplier_returns.insert_one(return_dict, session=active_session)
             from app.utils.audit import create_audit_log
             await create_audit_log(
                 action="supplier_return_created",
@@ -176,10 +173,30 @@ async def create_supplier_return(
                     "gross_weight": float(getattr(return_obj, 'gross_weight', 0) or 0),
                     "net_weight": float(getattr(return_obj, 'net_weight', 0) or 0),
                     "return_reason": str(getattr(return_obj, 'return_reason', '')),
-                }
+                },
+                session=active_session,
             )
-        except Exception as audit_err:
-            logging.warning(f"Failed to write audit log for supplier return {return_obj.id}: {audit_err}")
+
+        try:
+            async with await client.start_session() as session:
+                await session.with_transaction(_create_return_in_transaction)
+        except DuplicateKeyError:
+            raise HTTPException(
+                status_code=409,
+                detail="This item has already been returned. Refresh the page to see the existing return.",
+            )
+        except HTTPException:
+            raise
+        except Exception:
+            logging.exception("Supplier return transaction failed for entry %s", return_obj.entry_id)
+            raise HTTPException(
+                status_code=503,
+                detail="Supplier return could not be recorded safely. Nothing was changed, safe to retry.",
+            )
+
+        # 🚨 CRITICAL FIX: Invalidate BOTH supplier-specific AND global ledger cache
+        await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
+        await invalidate_cache("ledger:*")  # ✅ FIX: Invalidate global ledger too
 
         return return_obj
 
@@ -314,20 +331,26 @@ async def update_supplier_return(
         if update_data.acknowledged_by_supplier:
             update_dict["acknowledged_at"] = get_ist_now_isoformat()
 
-        result = await database.db.supplier_returns.update_one(
-            {"id": return_id, "deleted_at": None},
-            {"$set": update_dict}
-        )
-
-        if result.modified_count == 0:
-            raise HTTPException(status_code=404, detail="Supplier return not found or no changes made")
-
         # Invalidate cache (both supplier-specific AND global ledger)
         await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
         await invalidate_cache("ledger:*")
 
-        # AUDIT LOG for supplier return update
-        try:
+        # Issue 3: status change + audit log are one atomic unit.
+        client = database.get_mongo_client()
+        if client is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Supplier return update transaction is unavailable. Nothing was changed.",
+            )
+
+        async def _update_return_in_transaction(active_session):
+            tx_result = await database.db.supplier_returns.update_one(
+                {"id": return_id, "deleted_at": None},
+                {"$set": update_dict},
+                session=active_session,
+            )
+            if tx_result.modified_count == 0:
+                raise HTTPException(status_code=404, detail="Supplier return not found or no changes made")
             from app.utils.audit import create_audit_log
             await create_audit_log(
                 action="supplier_return_updated",
@@ -337,10 +360,22 @@ async def update_supplier_return(
                 details={
                     "supplier_id": supplier_return.get('supplier_id'),
                     "fields_changed": list(update_dict.keys()),
-                }
+                },
+                session=active_session,
             )
-        except Exception as audit_err:
-            logging.warning(f"Failed to write audit log for supplier return update {return_id}: {audit_err}")
+            return tx_result
+
+        try:
+            async with await client.start_session() as session:
+                result = await session.with_transaction(_update_return_in_transaction)
+        except HTTPException:
+            raise
+        except Exception:
+            logging.exception("Supplier return update transaction failed for %s", return_id)
+            raise HTTPException(
+                status_code=503,
+                detail="Supplier return update failed — nothing was changed, safe to retry.",
+            )
 
         updated_return = await database.db.supplier_returns.find_one({"id": return_id, "deleted_at": None})
         return sanitize_doc(updated_return)
@@ -374,27 +409,28 @@ async def delete_supplier_return(
         if supplier_return.get('deleted_at'):
             raise HTTPException(status_code=400, detail="Supplier return already deleted")
 
-        # Soft delete: Set deleted_at timestamp
-        result = await database.db.supplier_returns.update_one(
-            {"id": return_id, "deleted_at": None},
-            {"$set": {
-                "deleted_at": get_ist_now_isoformat(),
-                "deleted_by": current_user["username"]
-            }}
-        )
-
-        if result.modified_count == 0:
+        # Issue 3: soft-delete + audit log commit together.
+        client = database.get_mongo_client()
+        if client is None:
             raise HTTPException(
-                status_code=409,
-                detail="Supplier return changed or was already deleted. Refresh and try again.",
+                status_code=503,
+                detail="Supplier return delete transaction is unavailable. Nothing was changed.",
             )
 
-        # 🚨 CRITICAL: Invalidate cache so ledger recalculates without this return
-        await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
-        await invalidate_cache("ledger:*")
-
-        # AUDIT LOG for soft-delete (must track who removed gold-return records)
-        try:
+        async def _delete_return_in_transaction(active_session):
+            tx_result = await database.db.supplier_returns.update_one(
+                {"id": return_id, "deleted_at": None},
+                {"$set": {
+                    "deleted_at": get_ist_now_isoformat(),
+                    "deleted_by": current_user["username"]
+                }},
+                session=active_session,
+            )
+            if tx_result.modified_count == 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Supplier return changed or was already deleted. Refresh and try again.",
+                )
             from app.utils.audit import create_audit_log
             await create_audit_log(
                 action="supplier_return_deleted",
@@ -406,10 +442,26 @@ async def delete_supplier_return(
                     "entry_id": supplier_return.get('entry_id'),
                     "item_index": supplier_return.get('item_index'),
                     "fine_metal_returned": supplier_return.get('fine_metal_returned'),
-                }
+                },
+                session=active_session,
             )
-        except Exception as audit_err:
-            logging.warning(f"Failed to write audit log for supplier return deletion {return_id}: {audit_err}")
+            return tx_result
+
+        try:
+            async with await client.start_session() as session:
+                result = await session.with_transaction(_delete_return_in_transaction)
+        except HTTPException:
+            raise
+        except Exception:
+            logging.exception("Supplier return delete transaction failed for %s", return_id)
+            raise HTTPException(
+                status_code=503,
+                detail="Supplier return delete failed — nothing was changed, safe to retry.",
+            )
+
+        # 🚨 CRITICAL: Invalidate cache so ledger recalculates without this return
+        await invalidate_cache(f"ledger:supplier:{supplier_return['supplier_id']}")
+        await invalidate_cache("ledger:*")
 
         return {"message": "Supplier return deleted successfully (soft delete)"}
     except HTTPException:
