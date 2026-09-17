@@ -285,9 +285,11 @@ def test_settlement_create_record_and_audit_share_one_transaction(settlements_en
     audits = [d for d in store.data.get("audit_logs", {}).values() if d["action"] == "settlement_created"]
     assert len(audits) == 1
     assert audits[0]["resource_id"] == result.id
-    # record insert and audit insert both saw the SAME live session
-    assert len(store.mutation_sessions) == 3  # counter + settlement + audit
-    assert all(s is not None for s in store.mutation_sessions)
+    # 3 mutations total: voucher counter (atomic standalone, BEFORE the txn —
+    # by design, it only burns a number if we roll back), then settlement and
+    # audit inserts which MUST share the transaction session.
+    assert len(store.mutation_sessions) == 3
+    assert all(s is not None for s in store.mutation_sessions[-2:])
 
 
 def test_settlement_create_audit_failure_rolls_back_voucher(settlements_env):

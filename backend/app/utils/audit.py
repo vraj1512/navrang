@@ -73,5 +73,11 @@ async def create_audit_log(
             logging.warning(f"🔔 AUDIT: {action} on {resource_type} by {audit_entry['username']}")
 
     except Exception as e:
+        if session is not None:
+            # Transactional callers (financial writes) explicitly joined a Mongo
+            # transaction. A lost audit entry for a money operation IS data loss
+            # — the books would show a change with no trace of who made it.
+            # Re-raise so the surrounding transaction rolls back everything.
+            raise
         # Never fail the main operation due to audit logging error
         logging.error(f"Failed to create audit log for {action}: {str(e)}", exc_info=True)
