@@ -270,14 +270,16 @@ class OrderItem(BaseModel):
         # Store billable weight (for transparency)
         values['billable_making_weight'] = float(totals['billable_making_weight'])
         
-        # Apply quantity multiplier
+        # Apply quantity multiplier — Issue 4: re-quantize after multiplying so
+        # qty can never reintroduce float dust (e.g. 42475.00 * 3 stored wobbly)
+        from app.utils.money_utils import money_round
         qty = to_decimal(quantity)
-        values['gold_value'] = float(totals['gold_value'] * qty)
-        values['making_charges'] = float(totals['making_charges'] * qty)
-        values['stone_charges'] = float(totals['stone_charges'] * qty)
-        values['hallmark_charges'] = float(totals['hallmark_charges'] * qty)
-        values['other_charges'] = float(totals['other_charges'] * qty)
-        values['item_total'] = float(totals['total'] * qty)
+        values['gold_value'] = float(money_round(totals['gold_value'] * qty))
+        values['making_charges'] = float(money_round(totals['making_charges'] * qty))
+        values['stone_charges'] = float(money_round(totals['stone_charges'] * qty))
+        values['hallmark_charges'] = float(money_round(totals['hallmark_charges'] * qty))
+        values['other_charges'] = float(money_round(totals['other_charges'] * qty))
+        values['item_total'] = float(money_round(totals['total'] * qty))
 
         return values
 
