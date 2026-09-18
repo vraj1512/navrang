@@ -270,6 +270,13 @@ def seed(store):
             "p1": {"id": "p1", "type": "settlement", "data": {"supplier_id": "sup-ameza"}, "status": "pending"},
             "p2": {"id": "p2", "type": "settlement", "data": {"supplier_id": "sup-other"}, "status": "pending"},
         },
+        "stock_items": {
+            "tag-live": {
+                "id": "tag-live", "tag_number": 15001, "supplier_id": "sup-other",
+                "image_urls": ["uploads/jewellery/ameza1.jpg"],  # shared photo!
+                "thumbnail_url": None, "supplier_tag_image_url": None,
+            },
+        },
         "audit_logs": {},
     }
 
@@ -351,6 +358,19 @@ def test_vouchers_and_jewellery_originals_deleted_gallery_is_home(env):
                      "supplier-galleries/sup-ameza/ameza3.jpg",
                      "supplier-galleries/sup-ameza/ameza-damaged.jpg"):
         assert copy_key in r2.objects
+
+
+def test_original_referenced_by_live_stock_never_deleted(env):
+    """OWNER GUARANTEE: if a live stock tag's photo IS the supplier image,
+    the original file must survive — that tag link must never break."""
+    store, r2 = env
+    seed(store)  # tag-live references uploads/jewellery/ameza1.jpg
+    run_purge(store, r2)
+    # the shared original stays
+    assert "uploads/jewellery/ameza1.jpg" in r2.objects
+    assert "uploads/jewellery/ameza1.jpg" not in r2.deletes
+    # its gallery copy still exists too (belt and braces)
+    assert "supplier-galleries/sup-ameza/ameza1.jpg" in r2.objects
 
 
 def test_original_kept_if_gallery_copy_unverified(env):
