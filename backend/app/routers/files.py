@@ -2,12 +2,15 @@
 File Upload API Routes
 Cloudflare R2 storage management for images
 """
-from fastapi import APIRouter, Depends, HTTPException, Request, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, File, UploadFile, Query
+from fastapi.responses import RedirectResponse
 from datetime import datetime, timezone
+import asyncio
 import hashlib
 import logging
 import re
 import os
+from typing import Optional
 from urllib.parse import unquote  # P0 FIX: For URL-decoding image_key
 
 # Import dependencies from app/
@@ -834,3 +837,74 @@ async def get_signed_urls_batch(
             status_code=500,
             detail=f"Failed to generate signed URLs: {str(e)}"
         )
+
+
+# ── Supplier Gallery (purge survivors) ────────────────────────────────────────
+# Jewellery images saved by the supplier hard-purge live under
+# supplier-galleries/{supplier_id}/{filename}. The generic /images/{image_key}
+# proxy cannot match keys containing slashes, so this dedicated route handles
+# the whole subtree. Admin-only listing; image serving needs any login.
+
+
+@router.get("/supplier-gallery")
+async def list_supplier_galleries(
+    supplier_id: Optional[str] = Query(None, description="Filter to one supplier"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """List supplier gallery folders/files from R2. Admin-only."""
+    try:
+        client = get_r2_client()
+        bucket = Config.R2_BUCKET_NAME
+        prefix = f"supplier-galleries/{supplier_id}/" if supplier_id else "supplier-galleries/"
+
+        def _paginate() -> list:
+            result = []
+            paginator = client.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+                for obj in page.get("Contents", []):
+                    key = obj["Key"]
+                    if key.endswith("/"):
+                        continue
+                    rest = key[len("supplier-galleries/"):]
+                    parts = rest.split("/", 1)
+                    result.append({
+                        "key": key,
+                        "supplier_id": parts[0] if parts else "",
+                        "filename": parts[1] if len(parts) > 1 else rest,
+                        "size": obj["Size"],
+                        "last_modified": obj["LastModified"].isoformat(),
+                    })
+            return result
+
+        files = await asyncio.to_thread(_paginate)
+        return {"files": files, "count": len(files)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error listing supplier galleries: {e}")
+        raise HTTPException(status_code=500, detail="Failed to list gallery")
+
+
+@router.get("/images/supplier-galleries/{image_path:path}")
+async def serve_gallery_image(
+    image_path: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """Serve one gallery image through the same presigned-redirect flow as
+    /api/images/{key}. Requires login."""
+    key = f"supplier-galleries/{image_path}"
+    if ".." in key or key != key.strip():
+        raise HTTPException(status_code=400, detail="Invalid image key")
+    try:
+        client = get_r2_client()
+        url = client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": Config.R2_BUCKET_NAME, "Key": key},
+            ExpiresIn=900,
+        )
+        return RedirectResponse(url=url, status_code=307)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error serving gallery image {key}: {e}")
+        raise HTTPException(status_code=404, detail="Gallery image not found")
