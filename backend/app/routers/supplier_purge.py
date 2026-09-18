@@ -143,10 +143,10 @@ async def _collect_supplier_data(supplier_id: str) -> dict:
         for url in (ret.get("return_images") or []):
             jewellery_image_urls.append(url)
 
-    # Stock tags purchased from this supplier (kept — stock is live inventory,
-    # but reported so the owner sees what remains referencing the supplier).
+    # Stock tags purchased from this supplier (kept — stock is live inventory
+    # and KEEPS ITS OWN images, which stay referenced by the stock documents).
     stock_count = await database.db.stock_items.count_documents(
-        {"supplier_id": supplier_id, "deleted_at": {"$ne": None}}
+        {"supplier_id": supplier_id}
     )
 
     return {
@@ -251,6 +251,7 @@ async def purge_preview(
             "gallery_folder": f"{GALLERY_PREFIX}/{supplier_id}/",
             "audit_logs": "kept forever (with new supplier_purged entries)",
             "stock_items": data["stock_items_still_referencing"],
+            "stock_images": "untouched — live stock items keep referencing their own photos",
         },
         "warning": (
             "Hard delete is permanent. The gallery folder is the ONLY surviving "
@@ -370,7 +371,11 @@ async def hard_purge_supplier(
             detail=f"Purge failed inside the transaction — NOTHING was deleted (archive + gallery copies already saved; they are harmless leftovers). Safe to retry: {str(exc)[:200]}",
         )
 
-    # ── 3. Delete voucher images/PDFs from R2 (jewellery images NOT deleted) ──
+    # ── 3. Delete voucher images/PDFs from R2, plus the ORIGINAL jewellery
+    # files (their permanent copies now live in the gallery folder; deleting
+    # the originals prevents orphan-sweeper false positives and duplicate storage).
+    # Stock items' own image_urls / supplier_tag_image_url are NEVER touched —
+    # live stock documents keep referencing them.
     r2_deleted = 0
     r2_failed = []
     for kind, url in data["r2_voucher_urls"]:
@@ -383,6 +388,23 @@ async def hard_purge_supplier(
             r2_deleted += 1
         except Exception as exc:
             r2_failed.append(f"{key}: {str(exc)[:80]}")
+
+    gallery_ok_keys = {r["key"] for r in gallery_results if r.get("ok")}
+    source_to_delete = sorted({extract_r2_key_from_url(u) for u in unique_images})
+    jewellery_sources_deleted = 0
+    for src_key in source_to_delete:
+        if not _safe_r2_key(src_key):
+            continue
+        # Belt-and-braces: only delete the original if its gallery copy exists.
+        expected_copy = _gallery_key_for(supplier_id, src_key)
+        if expected_copy not in gallery_ok_keys:
+            r2_failed.append(f"kept original {src_key} (gallery copy unverified)")
+            continue
+        try:
+            await asyncio.to_thread(r2_client.delete_object, Bucket=R2_BUCKET_NAME, Key=src_key)
+            jewellery_sources_deleted += 1
+        except Exception as exc:
+            r2_failed.append(f"{src_key}: {str(exc)[:80]}")
 
     # ── 4. Cache invalidation + summary audit entry (best-effort) ──
     await invalidate_cache(f"ledger:supplier:{supplier_id}")
@@ -408,6 +430,7 @@ async def hard_purge_supplier(
         "gallery_prefix": f"{GALLERY_PREFIX}/{supplier_id}/",
         "deleted": deleted_counts,
         "gallery_images": len(unique_images),
+        "jewellery_originals_deleted": jewellery_sources_deleted,
         "r2_voucher_files_deleted": r2_deleted,
         "r2_voucher_files_failed": len(r2_failed),
         "r2_failures": r2_failed[:10],

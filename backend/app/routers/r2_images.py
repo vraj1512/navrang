@@ -52,7 +52,7 @@ def _safe_remote_address(request=None):
 
 
 ORPHAN_UPLOAD_GRACE_SECONDS = 60 * 60
-PROTECTED_R2_PREFIXES = ("backups/",)
+PROTECTED_R2_PREFIXES = ("backups/", "supplier-galleries/", "supplier-purge-archives/")
 
 # ── Firm helpers ───────────────────────────────────────────────────────────────
 
