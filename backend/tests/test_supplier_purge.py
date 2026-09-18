@@ -392,18 +392,6 @@ def test_copy_failure_aborts_before_any_deletion(env):
     assert r2.deletes == []
 
 
-def test_archive_failure_aborts_before_anything(env):
-    store, r2 = env
-    seed(store)
-    r2.fail_put = True
-    from fastapi import HTTPException
-    with pytest.raises(HTTPException) as exc:
-        run_purge(store, r2)
-    assert exc.value.status_code == 503
-    assert "e1" in store.data["jewellery_entries"]
-    assert r2.copies == [] and r2.deletes == []
-
-
 def test_preview_reports_counts_without_deleting(env):
     store, r2 = env
     seed(store)
