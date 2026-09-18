@@ -151,18 +151,14 @@ const SupplierPurge = () => {
                   returns, pending approvals. <strong>NOT undoable.</strong>
                 </p>
                 <p>
-                  Before deleting, the system automatically: (1) saves a JSON
-                  archive of everything to{" "}
-                  <code className="text-xs bg-black/5 px-1 rounded">
-                    supplier-purge-archives/
-                  </code>{" "}
-                  in cloud storage, (2) copies every jewellery photo to the
-                  permanent{" "}
+                  Before deleting, the system automatically copies every
+                  jewellery photo to the permanent{" "}
                   <code className="text-xs bg-black/5 px-1 rounded">
                     supplier-galleries/
                   </code>{" "}
-                  folder, (3) only then deletes — and voucher images/PDFs are
-                  removed from cloud storage as requested.
+                  folder in cloud storage — <strong>images only, nothing else</strong>{" "}
+                  survives. Then everything is deleted: ledger records from the
+                  database, voucher images/PDFs from cloud storage.
                 </p>
               </div>
             </div>
@@ -257,14 +253,15 @@ const SupplierPurge = () => {
                   <div className="grid sm:grid-cols-2 gap-3 text-sm">
                     <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
                       <div className="flex items-center gap-2 font-semibold text-blue-900">
-                        <Archive className="w-4 h-4" /> Archive (permanent)
+                        <Archive className="w-4 h-4" /> Gallery (only survivor)
                       </div>
                       <p className="text-blue-800 mt-1">
-                        Full JSON record of every entry/settlement/return saved
-                        to{" "}
+                        {preview.r2.jewellery_images_to_copy_to_gallery}{" "}
+                        jewellery photo(s) copied to{" "}
                         <span className="font-mono text-xs">
-                          {preview.kept.purge_archive_json}
-                        </span>
+                          {preview.kept.gallery_folder}
+                        </span>{" "}
+                        — nothing else is saved
                       </p>
                     </div>
                     <div className="p-3 bg-green-50 rounded-lg border border-green-200">
@@ -360,8 +357,8 @@ const SupplierPurge = () => {
                 This will <strong>permanently delete</strong> {preview.hard_delete.jewellery_entries}{" "}
                 entries, {preview.hard_delete.settlements} settlements,{" "}
                 {preview.hard_delete.supplier_returns} returns for{" "}
-                <strong>{preview.supplier.name}</strong>. The archive JSON and
-                gallery photos are the only survivors.
+                <strong>{preview.supplier.name}</strong>. Only the jewellery
+                photos survive in the gallery folder.
               </p>
               <p className="text-sm font-semibold text-red-700">
                 Are you absolutely sure? This cannot be undone.
@@ -409,12 +406,6 @@ const SupplierPurge = () => {
                       saved to{" "}
                       <span className="font-mono text-xs">
                         {result.gallery_prefix}
-                      </span>
-                    </div>
-                    <div>
-                      <strong>Archive:</strong>{" "}
-                      <span className="font-mono text-xs">
-                        {result.archive_key}
                       </span>
                     </div>
                     <div>
