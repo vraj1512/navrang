@@ -60,6 +60,18 @@ def _safe_r2_key(key: str) -> bool:
     return bool(key) and ".." not in key and not key.startswith("/")
 
 
+def _to_r2_key(url: str) -> str:
+    """Normalize ANY stored image reference to a bare R2 object key.
+
+    Handles: bare keys, full https URLs, and the app's /api/images/{key}
+    proxy format (which extract_r2_key_from_url does NOT strip).
+    """
+    raw = (url or "").strip()
+    if raw.startswith("/api/images/"):
+        return raw[len("/api/images/"):]
+    return extract_r2_key_from_url(raw)
+
+
 def _gallery_key_for(supplier_id: str, source_key: str) -> str:
     """supplier-galleries/{supplier_id}/{filename} — collisions get a suffix."""
     filename = source_key.rsplit("/", 1)[-1]
@@ -68,7 +80,7 @@ def _gallery_key_for(supplier_id: str, source_key: str) -> str:
 
 async def _copy_to_gallery(r2_client, supplier_id: str, url: str) -> dict:
     """Copy one image (by URL or bare key) into the supplier gallery folder."""
-    source_key = extract_r2_key_from_url(url or "")
+    source_key = _to_r2_key(url)
     if not _safe_r2_key(source_key):
         return {"url": url, "ok": False, "reason": "invalid key"}
     target_key = _gallery_key_for(supplier_id, source_key)
@@ -438,7 +450,7 @@ async def hard_purge_supplier(
             r2_failed.append(f"{key}: {str(exc)[:80]}")
 
     gallery_ok_keys = {r["key"] for r in gallery_results if r.get("ok")}
-    source_to_delete = sorted({extract_r2_key_from_url(u) for u in unique_images})
+    source_to_delete = sorted({_to_r2_key(u) for u in unique_images})
     jewellery_sources_deleted = 0
     jewellery_sources_kept = []
     for src_key in source_to_delete:
