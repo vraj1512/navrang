@@ -332,15 +332,45 @@ def test_gallery_copies_all_jewellery_images(env):
     assert "uploads/jewellery/ameza1.jpg" in r2.objects
 
 
-def test_vouchers_deleted_but_jewellery_kept(env):
+def test_vouchers_and_jewellery_originals_deleted_gallery_is_home(env):
+    """Vouchers gone; jewellery originals deleted ONLY after their gallery
+    copy is verified — the gallery becomes the single home (no orphans,
+    no duplicates)."""
     store, r2 = env
     seed(store)
     run_purge(store, r2)
     assert "uploads/vouchers/e1-v1.jpg" in r2.deletes
     assert "uploads/settlement-vouchers/s1.jpg" in r2.deletes
-    for keep in ("uploads/jewellery/ameza1.jpg", "uploads/jewellery/ameza2.jpg",
-                 "uploads/jewellery/ameza3.jpg", "uploads/jewellery/ameza-damaged.jpg"):
-        assert keep in r2.objects and keep not in r2.deletes
+    # originals deleted...
+    for src in ("uploads/jewellery/ameza1.jpg", "uploads/jewellery/ameza2.jpg",
+                "uploads/jewellery/ameza3.jpg", "uploads/jewellery/ameza-damaged.jpg"):
+        assert src in r2.deletes
+    # ...but gallery copies exist
+    for copy_key in ("supplier-galleries/sup-ameza/ameza1.jpg",
+                     "supplier-galleries/sup-ameza/ameza2.jpg",
+                     "supplier-galleries/sup-ameza/ameza3.jpg",
+                     "supplier-galleries/sup-ameza/ameza-damaged.jpg"):
+        assert copy_key in r2.objects
+
+
+def test_original_kept_if_gallery_copy_unverified(env):
+    """If a gallery copy silently failed, its original must NOT be deleted."""
+    store, r2 = env
+    seed(store)
+    # ameza2.jpg exists in seed store R2 but we make its copy fail
+    r2.fail_copy_for.add("uploads/jewellery/ameza2.jpg")
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        run_purge(store, r2)
+    # purge aborted -> nothing deleted at all
+    assert r2.deletes == []
+
+
+def test_sweeper_never_touches_supplier_galleries():
+    from app.routers.r2_images import _is_protected_r2_key
+    assert _is_protected_r2_key("supplier-galleries/sup-ameza/ameza1.jpg")
+    assert _is_protected_r2_key("supplier-purge-archives/x/y.json")
+    assert not _is_protected_r2_key("uploads/jewellery/whatever.jpg")
 
 
 def test_ledger_hard_deleted_and_shared_entry_rebalanced(env):
