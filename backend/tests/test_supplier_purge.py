@@ -50,6 +50,15 @@ def _match(doc, query):
                 elif op == "$exists":
                     if (key in doc) != bool(val):
                         return False
+                elif op == "$elemMatch":
+                    if not isinstance(actual, list) or not any(
+                        _match(item, val) for item in actual
+                    ):
+                        return False
+                elif op == "$regex":
+                    import re as _re
+                    if _re.search(str(val), str(actual or "")) is None:
+                        return False
                 else:
                     return False
         else:
