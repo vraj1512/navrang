@@ -94,6 +94,53 @@ def _entry_has_supplier(entry: dict, supplier_id: str) -> bool:
     return bool(_entry_supplier_items(entry, supplier_id))
 
 
+async def _source_still_referenced_elsewhere(supplier_id: str, src_key: str) -> Optional[str]:
+    """Return WHO else references this image key (None if nobody).
+
+    The purge deletes the supplier's entries, so the only references that
+    matter are OUTSIDE them: live stock tags (image_urls, thumbnail,
+    supplier tag photo), non-deleted invoices, and other suppliers' items
+    inside shared entries. If any exists, the original file must stay so
+    that reference never breaks — the gallery copy is additional.
+    """
+    import re as _re
+    pattern = _re.escape(src_key)
+
+    stock_hit = await database.db.stock_items.find_one({
+        "$or": [
+            {"image_urls": {"$elemMatch": {"$regex": pattern}}},
+            {"thumbnail_url": {"$regex": pattern}},
+            {"supplier_tag_image_url": {"$regex": pattern}},
+        ]
+    }, {"_id": 1})
+    if stock_hit:
+        return "stock_item"
+
+    inv_hit = await database.db.invoices.find_one({
+        "deleted_at": None,
+        "$or": [
+            {"items.item_images": {"$elemMatch": {"$regex": pattern}}},
+            {"items.item_image": {"$regex": pattern}},
+        ],
+    }, {"_id": 1})
+    if inv_hit:
+        return "invoice"
+
+    other_entry_hit = await database.db.jewellery_entries.find_one({
+        "items": {"$elemMatch": {
+            "supplier_id": {"$ne": supplier_id},
+            "$or": [
+                {"jewellery_image": {"$regex": pattern}},
+                {"jewellery_images": {"$elemMatch": {"$regex": pattern}}},
+            ],
+        }},
+    }, {"_id": 1})
+    if other_entry_hit:
+        return "other_supplier_entry"
+
+    return None
+
+
 # ────────────────────────── preview ──────────────────────────
 
 
@@ -392,13 +439,21 @@ async def hard_purge_supplier(
     gallery_ok_keys = {r["key"] for r in gallery_results if r.get("ok")}
     source_to_delete = sorted({extract_r2_key_from_url(u) for u in unique_images})
     jewellery_sources_deleted = 0
+    jewellery_sources_kept = []
     for src_key in source_to_delete:
         if not _safe_r2_key(src_key):
             continue
-        # Belt-and-braces: only delete the original if its gallery copy exists.
+        # Belt-and-braces 1: only delete the original if its gallery copy exists.
         expected_copy = _gallery_key_for(supplier_id, src_key)
         if expected_copy not in gallery_ok_keys:
             r2_failed.append(f"kept original {src_key} (gallery copy unverified)")
+            continue
+        # Belt-and-braces 2: keep the original if a LIVE stock tag, invoice,
+        # or another supplier's item still references it — that link must
+        # never break (owner requirement: no orphaned tag images).
+        referenced_by = await _source_still_referenced_elsewhere(supplier_id, src_key)
+        if referenced_by:
+            jewellery_sources_kept.append(f"{src_key} ({referenced_by})")
             continue
         try:
             await asyncio.to_thread(r2_client.delete_object, Bucket=R2_BUCKET_NAME, Key=src_key)
@@ -431,6 +486,7 @@ async def hard_purge_supplier(
         "deleted": deleted_counts,
         "gallery_images": len(unique_images),
         "jewellery_originals_deleted": jewellery_sources_deleted,
+        "jewellery_originals_kept_referenced": jewellery_sources_kept,
         "r2_voucher_files_deleted": r2_deleted,
         "r2_voucher_files_failed": len(r2_failed),
         "r2_failures": r2_failed[:10],
