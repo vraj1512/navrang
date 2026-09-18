@@ -349,6 +349,24 @@ def test_wrong_passcode_aborts(env):
     assert r2.deletes == []
 
 
+def test_api_images_proxy_urls_are_supported(env):
+    """Real Ameza case: entries store /api/images/{key} proxy paths, not
+    bare keys or https URLs. The purge must handle all three dialects."""
+    store, r2 = env
+    seed(store)
+    store.data["jewellery_entries"]["e3"] = {
+        "id": "e3",
+        "items": [{
+            "supplier_id": "sup-ameza", "description": "proxy-format item",
+            "jewellery_image": "/api/images/20260212_154929_proxy.jpg",
+        }],
+    }
+    r2.objects["20260212_154929_proxy.jpg"] = b"x"
+    result = run_purge(store, r2)
+    assert "supplier-galleries/sup-ameza/20260212_154929_proxy.jpg" in r2.objects
+    assert "20260212_154929_proxy.jpg" in r2.deletes
+
+
 def test_no_archive_json_is_written(env):
     """Owner decision: nothing survives except jewellery images."""
     store, r2 = env
