@@ -142,6 +142,7 @@ export const navConfig = [
       { label: 'Image Storage', icon: Images, path: '/r2-images', adminOnly: true },
       { label: 'Trash', icon: Trash2, path: '/trash', adminOnly: true },
       { label: 'Supplier Purge', icon: Trash2, path: '/supplier-purge', adminOnly: true },
+      { label: 'Supplier Gallery', icon: Images, path: '/supplier-gallery', adminOnly: true },
       { label: 'Settings', icon: Settings, path: '/settings' },
       { label: 'Updates', icon: Bell, path: '/updates' },
     ],
