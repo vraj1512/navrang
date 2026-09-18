@@ -218,6 +218,9 @@ class FakeDb:
     def __getattr__(self, name):
         return FakeCollection(self._store, name)
 
+    def __getitem__(self, name):
+        return FakeCollection(self._store, name)
+
 
 async def _noop(*_a, **_k):
     return None
