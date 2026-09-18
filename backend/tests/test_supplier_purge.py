@@ -6,7 +6,7 @@ Pins the owner's exact requirements (Sep 18 revision):
   3. Ledger docs hard-deleted in ONE transaction — shared entries keep other
      suppliers' items (rebalanced), only this supplier's rows vanish
   4. Voucher images/PDFs deleted from R2; jewellery images NOT deleted
-  5. Wrong confirmation name = nothing happens
+  5. Wrong/missing passcode = nothing happens; passcode forces zero balance
 """
 import asyncio
 import copy
@@ -290,21 +290,21 @@ def env(monkeypatch):
     return store, r2
 
 
-def run_purge(store, r2, name="Ameza Jewels"):
+def run_purge(store, r2, passcode="758632"):
     return asyncio.run(sp.hard_purge_supplier(
-        "sup-ameza", request=REQUEST, confirm_name=name, current_user=ADMIN,
+        "sup-ameza", request=REQUEST, passcode=passcode, current_user=ADMIN,
     ))
 
 
 # ─────────────────────────── tests ───────────────────────────
 
-def test_wrong_confirm_name_aborts(env):
+def test_wrong_passcode_aborts(env):
     store, r2 = env
     seed(store)
     from fastapi import HTTPException
     with pytest.raises(HTTPException) as exc:
-        run_purge(store, r2, name="wrong name")
-    assert exc.value.status_code == 400
+        run_purge(store, r2, passcode="wrong-pass")
+    assert exc.value.status_code == 403
     assert "jewellery_entries" in store.data and "e1" in store.data["jewellery_entries"]
     assert r2.deletes == []
 
@@ -390,6 +390,16 @@ def test_copy_failure_aborts_before_any_deletion(env):
     assert "e1" in store.data["jewellery_entries"]
     assert "s1" in store.data["settlements"]
     assert r2.deletes == []
+
+
+def test_force_purge_works_with_nonzero_balance(env):
+    """The whole point of the passcode: force 0g/₹0 even when owed/overpaid."""
+    store, r2 = env
+    seed(store)
+    store.data["settlements"]["s1"]["amount"] = 5000.0  # big outstanding
+    result = run_purge(store, r2)
+    assert store.data["settlements"] == {"s2": store.data["settlements"]["s2"]}
+    assert result["deleted"]["settlements"] == 1
 
 
 def test_preview_reports_counts_without_deleting(env):

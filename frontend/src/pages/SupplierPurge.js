@@ -41,6 +41,7 @@ const SupplierPurge = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [confirmName, setConfirmName] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [finalConfirmOpen, setFinalConfirmOpen] = useState(false);
   const [dataLoading, setDataLoading] = useState(true);
 
@@ -80,21 +81,19 @@ const SupplierPurge = () => {
     })();
   }, [supplierId]);
 
-  const nameMatches =
-    preview &&
-    confirmName.trim().toLowerCase() ===
-      (preview.supplier?.name || "").trim().toLowerCase();
+  const passcodeOk = passcode.trim().length >= 4;
 
   const handleFinalPurge = async () => {
     setLoading(true);
     try {
       const response = await del(
-        `/suppliers/${supplierId}/hard-purge?confirm_name=${encodeURIComponent(confirmName.trim())}`
+        `/suppliers/${supplierId}/hard-purge?passcode=${encodeURIComponent(passcode.trim())}`
       );
       setResult(response.data);
-      toast.success(`${preview.supplier.name} hard-purged. Ledger is now zero.`);
+      toast.success(`${preview.supplier.name} hard-purged. Ledger is now 0g / ₹0.`);
       setPreview(null);
       setConfirmName("");
+      setPasscode("");
       setFinalConfirmOpen(false);
       setSupplierId("");
     } catch (error) {
@@ -130,7 +129,7 @@ const SupplierPurge = () => {
                 Supplier Hard Purge
               </h1>
               <p className="text-red-100 mt-1 text-sm sm:text-base">
-                Archive → Gallery copy → Hard delete. Balance becomes zero.
+                Force zero → gallery images saved → everything else deleted forever.
               </p>
             </div>
           </div>
@@ -310,25 +309,38 @@ const SupplierPurge = () => {
                   {/* Step 3: typed confirmation */}
                   <div className="border-t pt-4 space-y-3">
                     <h3 className="font-bold text-gray-900">
-                      Step 3 — Type the supplier name to unlock the button
+                      Step 3 — Enter the purge passcode to unlock the button
                     </h3>
                     <input
-                      type="text"
-                      value={confirmName}
-                      onChange={(e) => setConfirmName(e.target.value)}
-                      placeholder={preview.supplier.name}
+                      type="password"
+                      inputMode="numeric"
+                      value={passcode}
+                      onChange={(e) => setPasscode(e.target.value)}
+                      placeholder="Purge passcode"
                       disabled={loading}
                       className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200"
                     />
+                    {preview.balance_if_purged_now &&
+                      (preview.balance_if_purged_now.total_fine_pending !== 0 ||
+                        preview.balance_if_purged_now.total_cash_pending !== 0) && (
+                        <div className="p-3 bg-orange-50 border border-orange-300 rounded-lg text-sm text-orange-900">
+                          <strong>Force mode:</strong> current balance is{" "}
+                          {preview.balance_if_purged_now.total_fine_pending}g / ₹
+                          {preview.balance_if_purged_now.total_cash_pending}.
+                          The passcode forces the purge anyway — final values
+                          become 0g / ₹0 (anything owed or overpaid disappears
+                          with the ledger).
+                        </div>
+                      )}
                     <Button
                       onClick={startConfirm}
-                      disabled={!nameMatches || loading}
+                      disabled={!passcodeOk || loading}
                       className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold py-3 shadow-lg"
                     >
                       <Trash2 className="w-5 h-5 mr-2" />
                       {loading
                         ? "Purging..."
-                        : `Hard Purge ${preview.supplier.name} Forever`}
+                        : `Force Purge ${preview.supplier.name} Forever`}
                     </Button>
                   </div>
                 </div>
@@ -357,8 +369,9 @@ const SupplierPurge = () => {
                 This will <strong>permanently delete</strong> {preview.hard_delete.jewellery_entries}{" "}
                 entries, {preview.hard_delete.settlements} settlements,{" "}
                 {preview.hard_delete.supplier_returns} returns for{" "}
-                <strong>{preview.supplier.name}</strong>. Only the jewellery
-                photos survive in the gallery folder.
+                <strong>{preview.supplier.name}</strong> and force the ledger to{" "}
+                <strong>0g / ₹0</strong>. Only the jewellery photos survive in
+                the gallery folder.
               </p>
               <p className="text-sm font-semibold text-red-700">
                 Are you absolutely sure? This cannot be undone.
