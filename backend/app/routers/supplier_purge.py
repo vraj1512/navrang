@@ -350,9 +350,9 @@ async def hard_purge_supplier(
                 deleted_counts["shared_entries_rebalanced"] += 1
 
         for coll in SUPPLIER_ID_COLLECTIONS:
-            name = "settlements" if coll == "settlements" else "supplier_returns"
+            result_key = "settlements" if coll == "settlements" else "returns"
             result = await database.db[coll].delete_many({"supplier_id": supplier_id}, session=session)
-            deleted_counts[name] += result.deleted_count
+            deleted_counts[result_key] += result.deleted_count
 
         # Pending approvals for this supplier (all three shapes).
         for approval in data["pending_approvals"]:
