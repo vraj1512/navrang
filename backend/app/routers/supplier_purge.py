@@ -18,10 +18,15 @@ jewellery/item images. No JSON archive, no settlement records, no vouchers.
      d. The supplier's balance is now zero by construction — the books are gone.
      e. Audit: supplier_purged_details (inside txn, atomic with the deletion).
 
-Admin-only. Two-step UI (preview then confirm). Hard delete is NOT undoable
-except through the archive JSON + gallery folder, which are permanent.
+Admin-only. FORCE mode: regardless of the current balance, everything is
+deleted and the supplier's ledger values become 0g / ₹0 by construction
+(e.g. a negative balance like -14.675g "excess paid" disappears with the ledger).
+
+Two-step UI (preview then passcode-gated confirm). Hard delete is NOT undoable;
+the only survivor is the jewellery-images gallery folder.
 """
 import asyncio
+import hmac
 import logging
 import os
 import re
@@ -39,6 +44,8 @@ from app.utils.audit import create_audit_log
 router = APIRouter()
 
 R2_BUCKET_NAME = os.environ.get("R2_BUCKET_NAME")
+# Owner-set passcode for the force purge. Checked SERVER-SIDE only; never logged.
+PURGE_PASSCODE = os.environ.get("SUPPLIER_PURGE_PASSCODE", "758632")
 GALLERY_PREFIX = "supplier-galleries"
 
 # Collections whose documents reference the supplier by id.
@@ -259,19 +266,18 @@ async def purge_preview(
 async def hard_purge_supplier(
     supplier_id: str,
     request: Request,
-    confirm_name: str = Query(..., min_length=1, max_length=200),
+    passcode: str = Query(..., min_length=4, max_length=64),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
-    """Two-step guarded hard purge. Requires the supplier's exact name."""
+    """FORCE hard purge: deletes the whole ledger regardless of balance;
+    final values 0g/₹0. Gated by the owner's purge passcode."""
+    if not hmac.compare_digest((passcode or "").strip(), PURGE_PASSCODE):
+        logging.warning("Force purge rejected: bad passcode for supplier %s", supplier_id)
+        raise HTTPException(status_code=403, detail="Invalid purge passcode")
+
     supplier = await database.db.suppliers.find_one({"id": supplier_id})
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found")
-
-    if (confirm_name or "").strip().lower() != (supplier.get("name") or "").strip().lower():
-        raise HTTPException(
-            status_code=400,
-            detail=f'Type the supplier name exactly ("{supplier.get("name")}") to confirm the hard purge.',
-        )
 
     data = await _collect_supplier_data(supplier_id)
     r2_client = get_r2_client()
