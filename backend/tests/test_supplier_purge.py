@@ -328,8 +328,8 @@ def test_gallery_copies_all_jewellery_images(env):
         "supplier-galleries/sup-ameza/ameza2.jpg",
         "supplier-galleries/sup-ameza/ameza3.jpg",
     ]
-    # originals NOT deleted
-    assert "uploads/jewellery/ameza1.jpg" in r2.objects
+    # gallery copies exist (originals are deleted after verified copy —
+    # gallery is the single home; see test_vouchers_and_jewellery_originals...)
 
 
 def test_vouchers_and_jewellery_originals_deleted_gallery_is_home(env):
