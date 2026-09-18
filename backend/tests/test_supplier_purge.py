@@ -1,7 +1,7 @@
 """Supplier Hard Purge — the most dangerous button in the app, under test.
 
-Pins the owner's exact requirements:
-  1. Everything is archived to R2 BEFORE any deletion (refuses otherwise)
+Pins the owner's exact requirements (Sep 18 revision):
+  1. NO JSON archive — only jewellery/item images survive
   2. Jewellery images are COPIED to supplier-galleries/{id}/ (kept, not moved)
   3. Ledger docs hard-deleted in ONE transaction — shared entries keep other
      suppliers' items (rebalanced), only this supplier's rows vanish
@@ -309,18 +309,12 @@ def test_wrong_confirm_name_aborts(env):
     assert r2.deletes == []
 
 
-def test_archive_uploaded_before_deletion(env):
+def test_no_archive_json_is_written(env):
+    """Owner decision: nothing survives except jewellery images."""
     store, r2 = env
     seed(store)
-    result = run_purge(store, r2)
-    assert len(r2.puts) == 1
-    assert r2.puts[0].startswith("supplier-purge-archives/sup-ameza/")
-    assert r2.puts[0] == result["archive_key"]
-    import json as _json
-    archive = _json.loads(r2.objects[result["archive_key"]])
-    assert len(archive["jewellery_entries"]) == 2
-    assert len(archive["settlements"]) == 1
-    assert archive["final_balance"]["total_fine_pending"] is not None
+    run_purge(store, r2)
+    assert r2.puts == [], "no JSON archive may be uploaded"
 
 
 def test_gallery_copies_all_jewellery_images(env):
@@ -380,7 +374,8 @@ def test_purge_details_audit_inside_transaction(env):
     audits = store.data["audit_logs"]
     details = [a for a in audits.values() if a["action"] == "supplier_purged_details"]
     assert len(details) == 1
-    assert details[0]["details"]["archive_key"].startswith("supplier-purge-archives/sup-ameza/")
+    assert details[0]["details"]["gallery_prefix"] == "supplier-galleries/sup-ameza/"
+    assert "archive_key" not in details[0]["details"]
 
 
 def test_copy_failure_aborts_before_any_deletion(env):

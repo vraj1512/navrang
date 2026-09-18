@@ -1,35 +1,31 @@
 """
 Supplier Hard Purge — reset a supplier's ledger to zero, forever.
 
-Owner-visible behavior (for supplier e.g. "Ameza Jewels"):
+Owner decision (Sep 18): the ONLY thing that survives a purge is the
+jewellery/item images. No JSON archive, no settlement records, no vouchers.
+
   1. PREVIEW endpoint shows exactly what will happen BEFORE anything is touched.
   2. On purge:
-     a. A permanent JSON archive of EVERYTHING being deleted is uploaded to R2
-        under supplier-purge-archives/{supplier_id}/{timestamp}.json — the
-        business record of the settlement survives even though the ledgers reset.
-     b. Every jewellery image of the supplier is COPIED (not moved) to
+     a. Every jewellery image of the supplier is COPIED (not moved) to
         supplier-galleries/{supplier_id}/... — a permanent per-supplier gallery
-        folder in R2. The images also stay in their existing locations.
-     c. All ledger documents are HARD-deleted inside ONE MongoDB transaction:
+        folder in R2. Any copy failure aborts the whole purge (nothing deleted).
+     b. All ledger documents are HARD-deleted inside ONE MongoDB transaction:
         jewellery entries (supplier items only — other suppliers' items inside a
         shared entry are RE-EMBEDDED into a clean entry so nobody else's ledger
         is touched), settlements, supplier returns, related pending approvals.
-     d. Every voucher image/PDF and the entries' voucher images are DELETED
-        from R2 (jewellery images are NOT deleted — they live on in the gallery).
-     e. The supplier's balance is now zero by construction — the books are gone.
-     f. Audit: supplier_purged (before txn, re-runs on failure) and
-        supplier_purged_details (inside txn, atomic with the deletion).
+     c. Every voucher image/PDF is DELETED from R2 (jewellery images are NOT
+        deleted — they live on in the gallery folder).
+     d. The supplier's balance is now zero by construction — the books are gone.
+     e. Audit: supplier_purged_details (inside txn, atomic with the deletion).
 
 Admin-only. Two-step UI (preview then confirm). Hard delete is NOT undoable
 except through the archive JSON + gallery folder, which are permanent.
 """
 import asyncio
-import json
 import logging
 import os
 import re
 from datetime import datetime, timezone
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
@@ -43,7 +39,6 @@ from app.utils.audit import create_audit_log
 router = APIRouter()
 
 R2_BUCKET_NAME = os.environ.get("R2_BUCKET_NAME")
-ARCHIVE_PREFIX = "supplier-purge-archives"
 GALLERY_PREFIX = "supplier-galleries"
 
 # Collections whose documents reference the supplier by id.
@@ -246,14 +241,13 @@ async def purge_preview(
             "jewellery_images_to_copy_to_gallery": len(set(data["jewellery_image_urls"])),
         },
         "kept": {
-            "audit_logs": "kept forever (with new supplier_purged entries)",
-            "purge_archive_json": f"{ARCHIVE_PREFIX}/{supplier_id}/<timestamp>.json",
             "gallery_folder": f"{GALLERY_PREFIX}/{supplier_id}/",
+            "audit_logs": "kept forever (with new supplier_purged entries)",
             "stock_items": data["stock_items_still_referencing"],
         },
         "warning": (
-            "Hard delete is permanent. The JSON archive and the gallery folder are "
-            "the only surviving records. Balances become 0 by construction."
+            "Hard delete is permanent. The gallery folder is the ONLY surviving "
+            "record (images only). Balances become 0 by construction."
         ),
     }
 
@@ -282,33 +276,7 @@ async def hard_purge_supplier(
     data = await _collect_supplier_data(supplier_id)
     r2_client = get_r2_client()
 
-    # ── 1. Permanently archive everything being deleted (before any deletion) ──
-    now = datetime.now(timezone.utc)
-    stamp = now.strftime("%Y%m%dT%H%M%SZ")
-    archive_doc = {
-        "purged_at": now.isoformat(),
-        "purged_by": current_user.get("username"),
-        "supplier": {"id": supplier_id, "name": supplier.get("name"), "contact": supplier.get("contact")},
-        "final_balance": _balance_from_docs(supplier_id, data),
-        "jewellery_entries": data["entries"],
-        "settlements": data["settlements"],
-        "supplier_returns": data["returns"],
-        "pending_approvals": data["pending_approvals"],
-        "jewellery_image_keys_copied_to_gallery": sorted({extract_r2_key_from_url(u) for u in data["jewellery_image_urls"]}),
-    }
-    archive_key = f"{ARCHIVE_PREFIX}/{supplier_id}/{stamp}.json"
-    archive_bytes = json.dumps(archive_doc, default=str).encode("utf-8")
-    try:
-        await asyncio.to_thread(
-            r2_client.put_object,
-            Bucket=R2_BUCKET_NAME, Key=archive_key, Body=archive_bytes,
-            ContentType="application/json",
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Refusing to purge: could not write the safety archive to R2 ({exc}). Nothing was deleted.")
-    logging.info("Purge archive written: %s (%d bytes)", archive_key, len(archive_bytes))
-
-    # ── 2. Copy every jewellery image into the permanent gallery folder ──
+    # ── 1. Copy every jewellery image into the permanent gallery folder ──
     gallery_results = []
     unique_images = sorted(set(data["jewellery_image_urls"]))
     if unique_images:
@@ -324,8 +292,10 @@ async def hard_purge_supplier(
                 detail=f"Refusing to purge: only {copied}/{len(unique_images)} jewellery images copied to the gallery. Nothing was deleted. First failures: {failed}",
             )
 
-    # ── 3. ONE transaction: re-embed shared entries, hard-delete everything ──
+    # ── 2. ONE transaction: re-embed shared entries, hard-delete everything ──
     deleted_counts = {"entries": 0, "shared_entries_rebalanced": 0, "settlements": 0, "returns": 0, "approvals": 0}
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
     async def _txn(session):
         for entry in data["entries"]:
@@ -370,7 +340,6 @@ async def hard_purge_supplier(
             "user_role": current_user.get("role"),
             "details": {
                 "supplier_name": supplier.get("name"),
-                "archive_key": archive_key,
                 "gallery_prefix": f"{GALLERY_PREFIX}/{supplier_id}/",
                 **deleted_counts,
                 "jewellery_images_archived": len(unique_images),
@@ -395,7 +364,7 @@ async def hard_purge_supplier(
             detail=f"Purge failed inside the transaction — NOTHING was deleted (archive + gallery copies already saved; they are harmless leftovers). Safe to retry: {str(exc)[:200]}",
         )
 
-    # ── 4. Delete voucher images/PDFs from R2 (jewellery images NOT deleted) ──
+    # ── 3. Delete voucher images/PDFs from R2 (jewellery images NOT deleted) ──
     r2_deleted = 0
     r2_failed = []
     for kind, url in data["r2_voucher_urls"]:
@@ -409,7 +378,7 @@ async def hard_purge_supplier(
         except Exception as exc:
             r2_failed.append(f"{key}: {str(exc)[:80]}")
 
-    # ── 5. Cache invalidation + summary audit entry (best-effort) ──
+    # ── 4. Cache invalidation + summary audit entry (best-effort) ──
     await invalidate_cache(f"ledger:supplier:{supplier_id}")
     await invalidate_cache("ledger:*")
     try:
@@ -420,7 +389,6 @@ async def hard_purge_supplier(
             user=current_user,
             details={
                 "supplier_name": supplier.get("name"),
-                "archive_key": archive_key,
                 **deleted_counts,
                 "r2_voucher_deleted": r2_deleted,
                 "r2_voucher_failed": len(r2_failed),
@@ -430,8 +398,7 @@ async def hard_purge_supplier(
         logging.warning("Post-purge summary audit log failed (details entry is inside the transaction and is authoritative)")
 
     return {
-        "message": f"{supplier.get('name')} hard-purged. Ledger is now zero. Archive: {archive_key}",
-        "archive_key": archive_key,
+        "message": f"{supplier.get('name')} hard-purged. Ledger is now zero. Gallery: {GALLERY_PREFIX}/{supplier_id}/",
         "gallery_prefix": f"{GALLERY_PREFIX}/{supplier_id}/",
         "deleted": deleted_counts,
         "gallery_images": len(unique_images),
