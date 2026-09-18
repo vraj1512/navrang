@@ -51,9 +51,33 @@ def _match(doc, query):
                     if (key in doc) != bool(val):
                         return False
                 elif op == "$elemMatch":
-                    if not isinstance(actual, list) or not any(
-                        _match(item, val) for item in actual
-                    ):
+                    if not isinstance(actual, list):
+                        return False
+                    matched = False
+                    for item in actual:
+                        if isinstance(item, dict):
+                            if _match(item, val):
+                                matched = True
+                                break
+                        else:
+                            ok = True
+                            for sub_op, sub_val in val.items():
+                                if sub_op == "$regex":
+                                    import re as _re2
+                                    if _re2.search(str(sub_val), str(item)) is None:
+                                        ok = False
+                                        break
+                                elif sub_op == "$eq":
+                                    if item != sub_val:
+                                        ok = False
+                                        break
+                                else:
+                                    ok = False
+                                    break
+                            if ok:
+                                matched = True
+                                break
+                    if not matched:
                         return False
                 elif op == "$regex":
                     import re as _re
