@@ -381,10 +381,12 @@ def test_vouchers_and_jewellery_originals_deleted_gallery_is_home(env):
     run_purge(store, r2)
     assert "uploads/vouchers/e1-v1.jpg" in r2.deletes
     assert "uploads/settlement-vouchers/s1.jpg" in r2.deletes
-    # originals deleted...
-    for src in ("uploads/jewellery/ameza1.jpg", "uploads/jewellery/ameza2.jpg",
+    # originals deleted (ameza1.jpg EXCLUDED — the live stock tag tag-live
+    # references it, so the reference-check keeps it; see the dedicated test)
+    for src in ("uploads/jewellery/ameza2.jpg",
                 "uploads/jewellery/ameza3.jpg", "uploads/jewellery/ameza-damaged.jpg"):
         assert src in r2.deletes
+    assert "uploads/jewellery/ameza1.jpg" not in r2.deletes
     # ...but gallery copies exist
     for copy_key in ("supplier-galleries/sup-ameza/ameza1.jpg",
                      "supplier-galleries/sup-ameza/ameza2.jpg",
