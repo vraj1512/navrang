@@ -27,6 +27,7 @@ from .health import router as health_router
 from .exports import router as exports_router
 from .reports import router as reports_router
 from .purge import router as purge_router
+from .supplier_purge import router as supplier_purge_router
 
 # 📦 ORDER MANAGEMENT SYSTEM
 from .gold_rates import router as gold_rates_router
@@ -120,6 +121,7 @@ __all__ = [
     "exports_router",
     "reports_router",
     "purge_router",
+    "supplier_purge_router",
     # ORDER MANAGEMENT
     "gold_rates_router",
     "orders_router",

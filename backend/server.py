@@ -53,6 +53,7 @@ from app.routers import (
     exports_router,
     reports_router,
     purge_router,
+    supplier_purge_router,
     # 📦 ORDER MANAGEMENT SYSTEM
     gold_rates_router,
     orders_router,
@@ -379,6 +380,7 @@ app.include_router(health_router, prefix="/api")
 app.include_router(exports_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
 app.include_router(purge_router, prefix="/api")
+app.include_router(supplier_purge_router, prefix="/api")
 
 # 📦 ORDER MANAGEMENT SYSTEM
 app.include_router(gold_rates_router, prefix="/api")

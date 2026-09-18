@@ -58,6 +58,7 @@ const MasterLedgerAnalytics = lazy(() => import("./pages/MasterLedgerAnalytics")
 const SettlementForm = lazy(() => import("./pages/SettlementForm"));
 const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
 const PurgeModule = lazy(() => import("./pages/PurgeModule"));
+const SupplierPurge = lazy(() => import("./pages/SupplierPurge"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments"));
 const JewelleryCard = lazy(() => import("./pages/JewelleryCard"));
@@ -357,6 +358,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
                             <PurgeModule />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/supplier-purge"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <SupplierPurge />
                           </ProtectedRoute>
                         }
                       />
