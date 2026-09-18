@@ -40,6 +40,7 @@ import {
   Zap,
   Camera,
   Printer,
+  LayoutGrid,
 } from 'lucide-react';
 
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
@@ -135,14 +136,16 @@ export const navConfig = [
     icon: ShieldCheck,
     children: [
       { label: 'Admin Control', icon: ShieldCheck, path: '/admin', adminOnly: true },
+      { label: 'Command Center', icon: LayoutGrid, path: '/command-center', adminOnly: true },
+      { label: 'System Ops', icon: ServerCog, path: '/system-ops', adminOnly: true },
+      { label: 'Data Management', icon: Settings, path: '/data-management', adminOnly: true },
+      { label: 'Image Storage', icon: Images, path: '/r2-images', adminOnly: true },
+      { label: 'Supplier Gallery', icon: Images, path: '/supplier-gallery', adminOnly: true },
+      { label: 'Supplier Purge', icon: Trash2, path: '/supplier-purge', adminOnly: true },
+      { label: 'Purge (Zero-Balance)', icon: Trash2, path: '/purge', adminOnly: true },
+      { label: 'Trash', icon: Trash2, path: '/trash', adminOnly: true },
       { label: 'AI Safety', icon: ShieldCheck, path: '/ai-safety', module: 'audit_logs_view' },
       { label: 'API Credits', icon: Zap, path: '/api-credits', adminOnly: true },
-      { label: 'Data Management', icon: Settings, path: '/data-management', adminOnly: true },
-      { label: 'System Ops', icon: ServerCog, path: '/system-ops', adminOnly: true },
-      { label: 'Image Storage', icon: Images, path: '/r2-images', adminOnly: true },
-      { label: 'Trash', icon: Trash2, path: '/trash', adminOnly: true },
-      { label: 'Supplier Purge', icon: Trash2, path: '/supplier-purge', adminOnly: true },
-      { label: 'Supplier Gallery', icon: Images, path: '/supplier-gallery', adminOnly: true },
       { label: 'Settings', icon: Settings, path: '/settings' },
       { label: 'Updates', icon: Bell, path: '/updates' },
     ],

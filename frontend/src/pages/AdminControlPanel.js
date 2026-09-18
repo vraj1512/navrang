@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import {
   ShieldCheck, HardDrive, Activity, DownloadCloud, Users as UsersIcon,
-  Trash2, Database, ImageIcon, FileDown, Coins, Bell, ArrowLeft, Server, Settings
+  Trash2, Database, ImageIcon, FileDown, Coins, Bell, ArrowLeft, Server, Settings, Zap
 } from 'lucide-react';
 
 /**
@@ -67,15 +67,20 @@ export default function AdminControlPanel() {
   };
 
   const tools = [
-    { label: 'Users',          desc: 'Manage staff & permissions', icon: UsersIcon, path: '/users',           color: 'blue' },
-    { label: 'Stock Settings', desc: 'Print mode & tag counter',   icon: Settings,  path: '/stock-system-settings', color: 'violet' },
-    { label: 'Trash',          desc: 'Soft-deleted records',       icon: Trash2,    path: '/trash',           color: 'slate' },
-    { label: 'Data Management',desc: 'Bulk operations',            icon: Database,  path: '/data-management', color: 'amber' },
-    { label: 'Purge',          desc: 'Settled supplier cleanup',   icon: Trash2,    path: '/purge',           color: 'red' },
-    { label: 'R2 Images',      desc: 'Asset manager',              icon: ImageIcon, path: '/r2-images',       color: 'slate' },
-    { label: 'Export Center',  desc: 'CSV / PDF reports',          icon: FileDown,  path: '/export-center',   color: 'emerald' },
-    { label: 'Gold Rates',     desc: 'Daily rate configuration',   icon: Coins,     path: '/gold-rates',      color: 'amber' },
-    { label: 'Notifications',  desc: 'Approvals & alerts',         icon: Bell,      path: '/notifications',   color: 'blue' },
+    { label: 'Users',             desc: 'Manage staff & permissions', icon: UsersIcon, path: '/users',           color: 'blue' },
+    { label: 'Gold Rates',        desc: 'Daily rate configuration',   icon: Coins,     path: '/gold-rates',      color: 'amber' },
+    { label: 'Notifications',     desc: 'Approvals & alerts',         icon: Bell,      path: '/notifications',   color: 'blue' },
+    { label: 'System Ops',        desc: 'Server health & backups',    icon: Activity,  path: '/system-ops',      color: 'emerald' },
+    { label: 'Export Center',     desc: 'CSV / PDF reports',          icon: FileDown,  path: '/export-center',   color: 'emerald' },
+    { label: 'Data Management',   desc: 'Bulk operations',            icon: Database,  path: '/data-management', color: 'amber' },
+    { label: 'Stock Settings',    desc: 'Print mode & tag counter',   icon: Settings,  path: '/stock-system-settings', color: 'violet' },
+    { label: 'R2 Images',         desc: 'Asset manager',              icon: ImageIcon, path: '/r2-images',       color: 'slate' },
+    { label: 'Supplier Gallery',  desc: 'Purged supplier images',     icon: ImageIcon, path: '/supplier-gallery', color: 'slate' },
+    { label: 'Supplier Purge',    desc: 'Hard reset a supplier',      icon: Trash2,    path: '/supplier-purge',  color: 'red' },
+    { label: 'Purge (Zero-Balance)', desc: 'Settled supplier cleanup', icon: Trash2,    path: '/purge',           color: 'red' },
+    { label: 'Trash',             desc: 'Soft-deleted records',       icon: Trash2,    path: '/trash',           color: 'slate' },
+    { label: 'AI Safety',         desc: 'AI guardrails & audit',      icon: ShieldCheck, path: '/ai-safety',   color: 'blue' },
+    { label: 'API Credits',       desc: 'Usage & billing',            icon: Zap,       path: '/api-credits',     color: 'amber' },
   ];
 
   const colorMap = {
