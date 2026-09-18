@@ -235,7 +235,7 @@ const Dashboard = () => {
     { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins,  description: 'Suppliers, inventory, settlements',  color: 'from-purple-500 to-purple-600',   tone: 'text-purple-600 dark:text-purple-400',   bgTone: 'bg-purple-50 dark:bg-purple-900/20' },
     { label: 'Analytics Hub',  path: '/analytics/hub-dashboard',  icon: BarChart3,  description: 'Reports, insights, predictions',     color: 'from-cyan-500 to-cyan-600',       tone: 'text-cyan-600 dark:text-cyan-400',       bgTone: 'bg-cyan-50 dark:bg-cyan-900/20' },
     { label: 'Command Center', path: '/command-center',           icon: LayoutGrid, description: 'Live KPIs, activity, watchlist', color: 'from-emerald-500 to-emerald-600', tone: 'text-emerald-600 dark:text-emerald-400', bgTone: 'bg-emerald-50 dark:bg-emerald-900/20', adminOnly: true },
-    { label: 'Admin Panel',    path: '/admin',                    icon: Bell,       description: 'Users, system, backup, tools',       color: 'from-indigo-500 to-indigo-600',   tone: 'text-indigo-600 dark:text-indigo-400',   bgTone: 'bg-indigo-50 dark:bg-indigo-900/20', adminOnly: true },
+    { label: 'Admin Control', path: '/admin',                    icon: ShieldCheck, description: 'Users, system, backup, tools',       color: 'from-indigo-500 to-indigo-600',   tone: 'text-indigo-600 dark:text-indigo-400',   bgTone: 'bg-indigo-50 dark:bg-indigo-900/20', adminOnly: true },
   ];
   const hubDashboards = hubDashboardsAll.filter(h => isVisible(h.path) && (!h.adminOnly || isAdmin()));
 
@@ -276,15 +276,22 @@ const Dashboard = () => {
   const allModules = allModulesAll.filter(m => isVisible(m.path));
 
   const adminModulesAll = isAdmin() ? [
-    { label: 'Notifications (Approvals)', path: '/notifications',    icon: Bell,        color: 'text-red-600' },
+    { label: 'Admin Control',             path: '/admin',            icon: ShieldCheck, color: 'text-emerald-600' },
+    { label: 'Command Center',            path: '/command-center',   icon: LayoutGrid,  color: 'text-green-600' },
+    { label: 'System Ops',                path: '/system-ops',       icon: ServerCog,   color: 'text-slate-600' },
     { label: 'Users',                     path: '/users',            icon: Users,       color: 'text-indigo-600' },
+    { label: 'Notifications (Approvals)', path: '/notifications',    icon: Bell,        color: 'text-red-600' },
     { label: 'Gold Rates',                path: '/gold-rates',       icon: IndianRupee, color: 'text-amber-600' },
     { label: 'Supplier Returns',          path: '/supplier-returns', icon: ArrowLeft,   color: 'text-rose-600' },
     { label: 'Export Center',             path: '/export-center',    icon: Download,    color: 'text-cyan-600' },
     { label: 'Data Management',           path: '/data-management',  icon: Database,    color: 'text-gray-600' },
-    { label: 'Trash / Recycle Bin',       path: '/trash',            icon: Trash2,      color: 'text-red-600' },
-    { label: 'Purge Module',              path: '/purge',            icon: Trash2,      color: 'text-red-700' },
-    { label: 'R2 Images',                 path: '/r2-images',        icon: Image,       color: 'text-violet-600' },
+    { label: 'Image Storage',             path: '/r2-images',        icon: Image,       color: 'text-violet-600' },
+    { label: 'Supplier Gallery',          path: '/supplier-gallery', icon: Image,       color: 'text-teal-600' },
+    { label: 'Supplier Purge',            path: '/supplier-purge',   icon: Trash2,      color: 'text-red-700' },
+    { label: 'Purge (Zero-Balance)',      path: '/purge',            icon: Trash2,      color: 'text-red-600' },
+    { label: 'Trash / Recycle Bin',       path: '/trash',            icon: Trash2,      color: 'text-red-500' },
+    { label: 'AI Safety',                 path: '/ai-safety',        icon: ShieldCheck, color: 'text-purple-600' },
+    { label: 'API Credits',               path: '/api-credits',      icon: Zap,         color: 'text-yellow-600' },
     { label: 'Updates / Changelog',       path: '/updates',          icon: Sparkles,    color: 'text-emerald-600' },
   ] : [];
   const adminModules = adminModulesAll.filter(m => isVisible(m.path));
