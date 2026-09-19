@@ -15,7 +15,8 @@ os.environ["DB_NAME"] = "test_db"
 # Add backend directory to path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.models.jewellery import JewelleryItem
+from app.models.jewellery import JewelleryItem, JewelleryEntryCreate
+from app.config import Config
 
 def test_jewellery_item_validation_malicious_fine_payable():
     """Test that JewelleryItem rejects fine_payable that doesn't match the formula"""
@@ -52,6 +53,89 @@ def test_jewellery_item_validation_correct_calculation():
 
     item = JewelleryItem(**payload)
     assert item.fine_payable == 92.0
+
+# ────────────────────────── Voucher Policy Tests ──────────────────────────
+
+def test_jewellery_entry_create_owner_can_skip_voucher():
+    """Test that owner can create entries without any voucher images"""
+    # Mock owner user
+    owner_user = {"username": Config.OWNER_USERNAME}
+    
+    # Entry with NO vouchers at all (owner privilege)
+    entry_data = JewelleryEntryCreate(
+        items=[{
+            "supplier_id": "test_supplier",
+            "supplier_name": "Test Supplier",
+            "purity": 92.0,
+            "gross_weight": 100.0,
+            "net_weight": 100.0,
+            "wastage_percent": 0.0,
+            "ghat_weight": 0.0,
+            "fine_payable": 92.0,
+            "extra_charges": 0.0
+        }],
+        voucher_images=[],  # Explicitly empty
+        notes="Owner entry without voucher"
+    )
+    
+    # Should NOT raise validation error
+    from app.routers.jewellery import _validate_voucher_policy
+    _validate_voucher_policy(entry_data, owner_user)  # Should pass silently
+
+def test_jewellery_entry_create_non_owner_requires_voucher():
+    """Test that non-owner users must upload at least one voucher"""
+    # Mock regular user
+    regular_user = {"username": "some_other_user"}
+    
+    # Entry with NO vouchers at all
+    entry_data = JewelleryEntryCreate(
+        items=[{
+            "supplier_id": "test_supplier",
+            "supplier_name": "Test Supplier",
+            "purity": 92.0,
+            "gross_weight": 100.0,
+            "net_weight": 100.0,
+            "wastage_percent": 0.0,
+            "ghat_weight": 0.0,
+            "fine_payable": 92.0,
+            "extra_charges": 0.0
+        }],
+        voucher_images=[],  # Empty
+        notes="Regular user trying to skip voucher"
+    )
+    
+    # Should raise HTTPException
+    from app.routers.jewellery import _validate_voucher_policy
+    import pytest
+    with pytest.raises(Exception) as exc_info:
+        _validate_voucher_policy(entry_data, regular_user)
+    assert "voucher image is required" in str(exc_info.value)
+
+def test_jewellery_entry_create_non_owner_with_voucher_passes():
+    """Test that non-owner users with voucher images are accepted"""
+    # Mock regular user
+    regular_user = {"username": "some_other_user"}
+    
+    # Entry WITH voucher
+    entry_data = JewelleryEntryCreate(
+        items=[{
+            "supplier_id": "test_supplier",
+            "supplier_name": "Test Supplier",
+            "purity": 92.0,
+            "gross_weight": 100.0,
+            "net_weight": 100.0,
+            "wastage_percent": 0.0,
+            "ghat_weight": 0.0,
+            "fine_payable": 92.0,
+            "extra_charges": 0.0
+        }],
+        voucher_images=["https://example.com/voucher.jpg"],  # Has voucher
+        notes="Regular user with voucher"
+    )
+    
+    # Should NOT raise validation error
+    from app.routers.jewellery import _validate_voucher_policy
+    _validate_voucher_policy(entry_data, regular_user)  # Should pass silently
 
 def test_jewellery_item_validation_with_wastage():
     """Test calculation with wastage"""

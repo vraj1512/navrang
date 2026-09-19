@@ -141,12 +141,13 @@ class JewelleryEntry(BaseModel):
     @field_validator('voucher_images', mode='before')
     @classmethod
     def validate_voucher_images_field(cls, v):
-        """Validate voucher_images is a list with 1-10 items"""
+        """Validate voucher_images is a list with at most 10 items (may be empty).
+
+        Owner-created entries can legitimately have no voucher at all.
+        """
         if v is not None:
             if not isinstance(v, list):
                 raise ValueError('voucher_images must be a list')
-            if len(v) == 0:
-                raise ValueError('voucher_images cannot be empty')
             if len(v) > 10:
                 raise ValueError('Maximum 10 voucher images allowed')
         return v
@@ -166,7 +167,9 @@ class JewelleryEntryCreate(BaseModel):
     """Jewellery entry creation model"""
     # 🚨 P1 FIX: Add max length to prevent DoS via huge item arrays
     items: List[JewelleryItem] = Field(..., min_items=1, max_items=100)
-    # Support both single and multiple voucher images
+    # Support both single and multiple voucher images. Voucher REQUIRED-ness is
+    # enforced in the router (who can skip vouchers is a policy of the caller,
+    # not of the payload shape) — see routers/jewellery.py _validate_voucher_policy.
     voucher_image: Optional[str] = None  # Backward compatibility
     voucher_images: Optional[List[str]] = None  # New: Multiple voucher pages
     notes: Optional[str] = None
@@ -176,27 +179,26 @@ class JewelleryEntryCreate(BaseModel):
     @field_validator('voucher_images', mode='before')
     @classmethod
     def validate_voucher_images_field(cls, v):
-        """Validate voucher_images is a list with 1-10 items"""
+        """Validate voucher_images is a list with at most 10 items (may be empty).
+
+        The owner (vrajanandpara) may create entries WITHOUT any voucher, so an
+        empty/missing voucher_images is a legitimate stored state. Shape rules
+        (must be a list, max 10) stay in the model; the voucher-REQUIRED rule
+        lives in the router where the caller's identity is known
+        (see routers/jewellery.py _validate_voucher_policy).
+        """
         if v is not None:
             if not isinstance(v, list):
                 raise ValueError('voucher_images must be a list')
-            if len(v) == 0:
-                raise ValueError('At least one voucher image is required')
             if len(v) > 10:
                 raise ValueError('Maximum 10 voucher images allowed')
         return v
 
     @model_validator(mode='after')
-    def validate_at_least_one_voucher(self):
-        """Ensure at least one voucher image is provided"""
-        # Convert single voucher_image to voucher_images list
+    def normalize_voucher_images(self):
+        """Convert single voucher_image to voucher_images list for backward compatibility"""
         if self.voucher_images is None and self.voucher_image:
             self.voucher_images = [self.voucher_image]
-
-        # Ensure at least one voucher exists
-        if not self.voucher_images and not self.voucher_image:
-            raise ValueError('At least one voucher image is required (voucher_image or voucher_images)')
-
         return self
 
     @field_validator('entry_date')
