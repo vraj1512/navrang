@@ -230,31 +230,28 @@ def generate_presigned_url(object_key: str, expires_in: int = 3600) -> str:
 def extract_r2_key_from_url(file_url: str) -> str:
     """
     Extract R2 object key from full R2 URL
-    
+
+    DELEGATES to the canonical parser in app.utils.image_utils, which handles
+    every dialect actually present in the DB (bare keys, images.nj.zexus.co
+    public URLs, /api/images/ proxy paths, r2.dev / cloudflarestorage URLs).
+    The previous local implementation only knew r2.dev-style URLs and returned
+    full URLs UNCHANGED for anything else — which made R2 CopyObject fail with
+    NoSuchKey during supplier purge (Maangalya, Sep 2026).
+
     Args:
-        file_url: Full R2 URL (e.g., "https://pub-xxx.r2.dev/uploads/design.jpg")
-    
+        file_url: Full R2 URL (e.g., "https://images.nj.zexus.co/file.jpg"
+                  or "https://pub-xxx.r2.dev/uploads/design.jpg")
+
     Returns:
-        str: Object key (e.g., "uploads/design.jpg")
-    
-    Example:
-        key = extract_r2_key_from_url("https://pub-xxx.r2.dev/uploads/order123/design.jpg")
-        # Returns: "uploads/order123/design.jpg"
+        str: Object key (e.g., "file.jpg"); falls back to the input string
+             if nothing can be extracted (never raises).
     """
-    # Handle already extracted keys (no URL)
-    if not file_url.startswith('http'):
-        return file_url
-    
-    # Extract key from URL
-    # URL format: https://pub-xxx.r2.dev/path/to/file.jpg
-    parts = file_url.split('.r2.dev/')
-    if len(parts) < 2:
-        parts = file_url.split('.r2.cloudflarestorage.com/')
-        if len(parts) < 2:
-            logging.warning(f"Could not parse R2 URL: {file_url}")
-            return file_url  # Return as-is if parsing fails
-    
-    return parts[1]
+    from app.utils.image_utils import extract_r2_key_from_url as _robust_extract
+    try:
+        key = _robust_extract(file_url)
+    except Exception:
+        key = None
+    return key or (file_url or "")
 
 
 async def list_r2_objects() -> list[dict]:

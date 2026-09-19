@@ -174,3 +174,21 @@ def test_jewellery_item_validation_999_purity():
 
     item = JewelleryItem(**payload)
     assert item.fine_payable == 100.5
+
+# ────────────────────────── R2 key parser regression ──────────────────────────
+
+def test_r2_key_parser_handles_legacy_public_urls():
+    """Regression: weak parser returned FULL URL for images.nj.zexus.co links,
+    making purge CopyObject fail with NoSuchKey (Maangalya, Sep 2026)."""
+    from app.services.r2_service import extract_r2_key_from_url as weak
+    from app.utils.image_utils import extract_r2_key_from_url as robust
+
+    cases = {
+        "https://images.nj.zexus.co/20251223_064610_f1caf69a.jpg": "20251223_064610_f1caf69a.jpg",
+        "/api/images/20251231_130720_20fa7abc.jpg": "20251231_130720_20fa7abc.jpg",
+        "20251231_130720_20fa7abc.jpg": "20251231_130720_20fa7abc.jpg",
+        "https://pub-abc.r2.dev/uploads/design.jpg": "design.jpg",
+    }
+    for url, expected in cases.items():
+        assert weak(url) == expected, f"weak parser failed for {url}"
+        assert robust(url) == expected, f"robust parser failed for {url}"
