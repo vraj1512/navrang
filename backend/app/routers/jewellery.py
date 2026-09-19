@@ -10,6 +10,7 @@ from app.utils.image_utils import extract_r2_key_from_url  # 🚨 P0 FIX: Proper
 
 # Import dependencies from app/
 from app import database
+from app.config import Config
 from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
@@ -28,6 +29,29 @@ router = APIRouter()
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 
+def _validate_voucher_policy(entry: JewelleryEntryCreate, current_user: dict) -> None:
+    """Enforce voucher requirement policy: owner (Config.OWNER_USERNAME) may skip,
+    everyone else must upload at least one voucher image.
+    
+    This check lives in the router because it's a policy of the CALLER, not of
+    the payload shape — the JewelleryEntryCreate model allows empty vouchers
+    (they're stored legitimately for owner entries), but the business rule that
+    non-owner users must upload is enforced here.
+    """
+    # Owner gets a free pass
+    if current_user.get("username") == Config.OWNER_USERNAME:
+        return
+        
+    # Everyone else must upload at least one voucher
+    has_single = bool(entry.voucher_image)
+    has_multi = bool(entry.voucher_images and len(entry.voucher_images) > 0)
+    if not (has_single or has_multi):
+        raise HTTPException(
+            status_code=400,
+            detail="At least one voucher image is required. Upload a voucher or contact admin."
+        )
+
+
 @router.post("/jewellery-entries", response_model=Union[JewelleryEntry, ApprovalResponse])
 async def create_jewellery_entry(
     request: Request,
@@ -35,6 +59,9 @@ async def create_jewellery_entry(
     current_user: dict = Depends(require_jewellery_access),
     firm_id: str = Query("NJ", description="Verified firm context")
 ):
+    # 🚨 ENFORCE VOUCHER POLICY: owner may skip, others must upload
+    _validate_voucher_policy(entry, current_user)
+    
     try:
         firm_id = firm_id if isinstance(firm_id, str) else "NJ"
         verified_firm_id = verify_firm_access(firm_id, request)
@@ -208,6 +235,9 @@ async def update_jewellery_entry(
     request: Request = None,
     firm_id: str = Query("NJ", description="Verified firm context")
 ):
+    # 🚨 ENFORCE VOUCHER POLICY: owner may skip, others must upload
+    _validate_voucher_policy(entry, current_user)
+    
     try:
         firm_id = firm_id if isinstance(firm_id, str) else "NJ"
         verified_firm_id = verify_firm_access(firm_id, request) if request else "NJ"

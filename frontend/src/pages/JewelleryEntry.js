@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 import apiClient from "../utils/api";
 import { API } from "../App";
 import { Button } from "../components/ui/button";
@@ -552,8 +553,9 @@ const JewelleryEntry = () => {
         }
         return true;
 
-      case 3:
-        if (!voucherImages || voucherImages.length === 0) {
+      case (canSkipVoucher ? 3 : 4): // Review step number changes based on voucher visibility
+        // Owner can skip voucher entirely
+        if (!canSkipVoucher && (!voucherImages || voucherImages.length === 0)) {
           toast.error("At least one voucher image is required");
           return false;
         }
@@ -657,7 +659,7 @@ const JewelleryEntry = () => {
             jewellery_images: item.jewellery_images // Multi-image support
           };
         }),
-        voucher_images: voucherImages, // Multi-voucher support
+        voucher_images: canSkipVoucher ? (voucherImages || []) : voucherImages, // Owner may send empty array
         notes: notes,
         status: "pending"
       };
@@ -702,12 +704,15 @@ const JewelleryEntry = () => {
     }
   };
 
+  const { user } = useAuth();
+  const canSkipVoucher = user?.username === 'vrajanandpara';
+
   // Progress steps configuration
   const steps = [
     { number: 1, title: "Supplier", icon: Package },
     { number: 2, title: "Items", icon: ImageIcon },
-    { number: 3, title: "Voucher", icon: FileText },
-    { number: 4, title: "Review", icon: Eye }
+    ...(canSkipVoucher ? [] : [{ number: 3, title: "Voucher", icon: FileText }]),
+    { number: (canSkipVoucher ? 3 : 4), title: "Review", icon: Eye }
   ];
 
   return (
@@ -1118,9 +1123,11 @@ const JewelleryEntry = () => {
                   {/* Voucher Summary */}
                   <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
                     <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">
-                      Voucher Images ({voucherPreviews.length} page{voucherPreviews.length !== 1 ? 's' : ''})
+                      {canSkipVoucher && voucherPreviews.length === 0 
+                        ? "No Voucher Uploaded" 
+                        : `Voucher Images (${voucherPreviews.length} page${voucherPreviews.length !== 1 ? 's' : ''})`}
                     </h3>
-                    {voucherPreviews.length > 0 && (
+                    {voucherPreviews.length > 0 ? (
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                         {voucherPreviews.map((preview, index) => (
                           <div key={index} className="relative">
@@ -1135,6 +1142,16 @@ const JewelleryEntry = () => {
                           </div>
                         ))}
                       </div>
+                    ) : (
+                      canSkipVoucher ? (
+                        <div className="text-gray-500 dark:text-gray-400 italic py-4">
+                          Entry created without voucher (owner privilege)
+                        </div>
+                      ) : (
+                        <div className="text-red-500 dark:text-red-400 py-4">
+                          No voucher images uploaded
+                        </div>
+                      )
                     )}
                   </Card>
 

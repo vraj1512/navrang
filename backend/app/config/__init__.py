@@ -88,6 +88,11 @@ class Config:
     # Default: 84 hours (3.5 days) - allows time for admin approval while keeping storage low
     VOUCHER_RETENTION_HOURS: int = int(os.getenv('VOUCHER_RETENTION_HOURS', '84'))
 
+    # ============ VOUCHER POLICY (owner exemption) ============
+    # This user may create jewellery entries WITHOUT uploading a voucher.
+    # Everyone else must attach at least one voucher image. Change via env var.
+    OWNER_USERNAME: str = os.getenv('OWNER_USERNAME', 'vrajanandpara')
+
     # ============ ONESIGNAL PUSH NOTIFICATIONS ============
     ONESIGNAL_APP_ID: Optional[str] = os.getenv('ONESIGNAL_APP_ID')
     ONESIGNAL_REST_API_KEY: Optional[str] = os.getenv('ONESIGNAL_REST_API_KEY')
