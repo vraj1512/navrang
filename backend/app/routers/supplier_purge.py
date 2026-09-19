@@ -38,7 +38,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app import database
 from app.models.user import UserRole
 from app.dependencies import require_role
-from app.services.r2_service import get_r2_client, extract_r2_key_from_url
+from app.services.r2_service import get_r2_client
+from app.utils.image_utils import extract_r2_key_from_url  # robust parser: handles images.nj.zexus.co, /api/images/, bare keys
 from app.services.cache_service import invalidate_cache
 from app.utils.audit import create_audit_log
 
