@@ -553,9 +553,11 @@ const JewelleryEntry = () => {
         }
         return true;
 
-      case (canSkipVoucher ? 3 : 4): // Review step number changes based on voucher visibility
-        // Owner can skip voucher entirely
-        if (!canSkipVoucher && (!voucherImages || voucherImages.length === 0)) {
+      case 3: // Voucher step (owner skips this step entirely)
+        if (canSkipVoucher) {
+          return true;
+        }
+        if (!voucherImages || voucherImages.length === 0) {
           toast.error("At least one voucher image is required");
           return false;
         }
@@ -568,12 +570,14 @@ const JewelleryEntry = () => {
 
   const nextStep = () => {
     if (validateStep(currentStep)) {
-      setCurrentStep(prev => Math.min(prev + 1, 4));
+      // Owner has no voucher step: Items (2) jumps straight to Review (4)
+      setCurrentStep(prev => (canSkipVoucher && prev === 2 ? 4 : Math.min(prev + 1, 4)));
     }
   };
 
   const prevStep = () => {
-    setCurrentStep(prev => Math.max(prev - 1, 1));
+    // Owner has no voucher step: Review (4) goes back to Items (2)
+    setCurrentStep(prev => (canSkipVoucher && prev === 4 ? 2 : Math.max(prev - 1, 1)));
   };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -613,11 +617,13 @@ const JewelleryEntry = () => {
     // Set notes with item breakdown
     setNotes(`Bulk Entry - ${bulkData.totalPieces} pieces total\n\n${bulkData.description}`);
 
-    // Move to voucher step
-    setCurrentStep(3);
+    // Move to voucher step (owner skips straight to review)
+    setCurrentStep(canSkipVoucher ? 4 : 3);
 
     toast.success(`Bulk entry created! ${bulkData.totalPieces} pieces combined into one entry.`);
-    toast.info('Next: Upload voucher image to complete the entry');
+    if (!canSkipVoucher) {
+      toast.info('Next: Upload voucher image to complete the entry');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -665,7 +671,11 @@ const JewelleryEntry = () => {
       };
 
       await apiClient.post('/jewellery-entries', entryData);
-      toast.success(`✅ Jewellery entry created successfully with ${voucherImages.length} voucher page(s)!`);
+      toast.success(
+        voucherImages.length > 0
+          ? `✅ Jewellery entry created successfully with ${voucherImages.length} voucher page(s)!`
+          : "✅ Jewellery entry created successfully (no voucher)"
+      );
 
       // Clear draft from localStorage
       clearDraft();
@@ -707,12 +717,12 @@ const JewelleryEntry = () => {
   const { user } = useAuth();
   const canSkipVoucher = user?.username === 'vrajanandpara';
 
-  // Progress steps configuration
+  // Progress steps configuration (owner: no voucher step, numbers match internal step state)
   const steps = [
     { number: 1, title: "Supplier", icon: Package },
     { number: 2, title: "Items", icon: ImageIcon },
     ...(canSkipVoucher ? [] : [{ number: 3, title: "Voucher", icon: FileText }]),
-    { number: (canSkipVoucher ? 3 : 4), title: "Review", icon: Eye }
+    { number: 4, title: "Review", icon: Eye }
   ];
 
   return (
