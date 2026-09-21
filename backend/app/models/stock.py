@@ -42,6 +42,8 @@ class StockLocation(str, Enum):
     OTHER = "other"
 
 
+TagPrintIntent = Literal["print_now", "print_later", "existing_tag", "no_tag"]
+TagPrintReason = Literal["under_2g", "has_huid", "manual", "deferred", "existing_tag", "bulk_print", "not_required"]
 TagWorkflowState = Literal[
     "product_added",
     "print_queued",
@@ -50,10 +52,8 @@ TagWorkflowState = Literal[
     "print_failed",
     "print_unknown",
     "attached_tallied",
+    "allow_no_tag_sale",
 ]
-
-TagPrintIntent = Literal["print_now", "print_later", "existing_tag", "no_tag"]
-TagPrintReason = Literal["under_2g", "has_huid", "manual", "deferred", "existing_tag", "bulk_print", "not_required"]
 
 
 class StockAddon(BaseModel):
@@ -306,7 +306,7 @@ class StockItem(StockItemBase):
     # Independent operational workflow. This must not be mixed with the jewellery
     # lifecycle status above (hallmark, in-stock, sold, and so on).
     tag_workflow_required: bool = Field(False, description="Whether this item must complete the RFID tag workflow before it is ready")
-    tag_workflow_state: Optional[TagWorkflowState] = Field(None, description="Current product-to-physical-tag workflow stage")
+    tag_workflow_state: Optional[TagWorkflowState] = Field(None, description="Current product-to-physical-tag workflow stage. 'allow_no_tag_sale' means an admin explicitly allowed POS sales without the RFID tag attached.")
     tag_print_intent: TagPrintIntent = Field("print_now", description="Operator decision for physical tag handling")
     tag_print_recommended: bool = Field(False, description="Whether the receiving rule recommends printing this tag")
     tag_print_reason: TagPrintReason = Field("manual", description="Reason for the current print decision")
@@ -315,6 +315,8 @@ class StockItem(StockItemBase):
     tag_print_decided_at: Optional[str] = None
     tag_print_decided_by: Optional[str] = None
     tag_print_job_id: Optional[str] = Field(None, description="Most recent RFID print job")
+    tag_no_tag_sale_allowed_at: Optional[str] = Field(None, description="When an admin allowed POS sale without the RFID tag attached")
+    tag_no_tag_sale_allowed_by: Optional[str] = Field(None, description="Admin who allowed POS sale without the RFID tag attached")
     tag_printed_at: Optional[str] = Field(None, description="Printer-confirmed tag completion time")
     tag_verified_at: Optional[str] = Field(None, description="Time the attached tag was physically scanned and verified")
 
@@ -439,6 +441,7 @@ class StockItemUpdate(BaseModel):
     tag_print_intent: Optional[TagPrintIntent] = None
     tag_workflow_required: Optional[bool] = None
     tag_workflow_state: Optional[TagWorkflowState] = None
+    tag_no_tag_sale_allowed: Optional[bool] = Field(None, description="Admin convenience flag: when true, sets workflow to allow_no_tag_sale so the piece can be sold in POS before its tag is attached. Admin-only.")
     batch_id: Optional[str] = None
     storage_location_name: Optional[str] = None
     notes: Optional[str] = None

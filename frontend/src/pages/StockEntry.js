@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, Calculator, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, X } from 'lucide-react';
+import { AlertTriangle, Calculator, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, Tags, X } from 'lucide-react';
 import { get, getApiErrorMessage, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -164,6 +164,7 @@ const WORKFLOW_COPY = {
   print_queued: { label: 'Print queued', detail: 'Waiting for the tag printer', tone: 'text-blue-800 bg-blue-50 border-blue-200' },
   printing: { label: 'Printing tag', detail: 'Printer is writing the RFID chip', tone: 'text-blue-800 bg-blue-50 border-blue-200' },
   tag_printed: { label: 'Tag printed', detail: 'Attach it to the product, then scan it', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
+  allow_no_tag_sale: { label: 'Selling without tag (admin allowed)', detail: 'Admin allowed POS sales while the tag is pending. Attach the tag when you find it.', tone: 'text-emerald-800 bg-emerald-50 border-emerald-200' },
   print_failed: { label: 'Print failed', detail: 'Product is saved. Print the tag again.', tone: 'text-red-800 bg-red-50 border-red-200' },
   print_unknown: { label: 'Print uncertain', detail: 'Inspect the printer before reprinting', tone: 'text-red-800 bg-red-50 border-red-200' },
   attached_tallied: { label: 'Tag attached and tallied', detail: 'Product and RFID chip are linked', tone: 'text-green-800 bg-green-50 border-green-200' },
@@ -804,6 +805,7 @@ function SingleStockEntry({ tagNumber }) {
   const tagState = workflowState(f);
   const workflow = WORKFLOW_COPY[tagState] || WORKFLOW_COPY.product_added;
   const canVerifyAttachedTag = tagState === 'tag_printed'
+    || tagState === 'allow_no_tag_sale'
     || (!f.tag_workflow_required && !f.rfid_epc);
 
   return (
@@ -828,7 +830,7 @@ function SingleStockEntry({ tagNumber }) {
                 <div className="font-semibold text-sm">{workflow.label}</div>
                 <div className="text-xs mt-0.5">{workflow.detail}</div>
               </div>
-              {tagState === 'attached_tallied' ? <CheckCircle2 size={20} /> : (tagState.includes('failed') || tagState.includes('unknown')) ? <AlertTriangle size={20} /> : <Tag size={20} />}
+              {tagState === 'attached_tallied' ? <CheckCircle2 size={20} /> : (tagState.includes('failed') || tagState.includes('unknown')) ? <AlertTriangle size={20} /> : tagState === 'allow_no_tag_sale' ? <Tags size={20} /> : <Tag size={20} />}
             </div>
             <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
               <div className="flex items-center gap-1.5 font-medium"><PackageCheck size={15} /> Product added</div>
