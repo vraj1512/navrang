@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { compute21KRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2,
@@ -314,7 +315,7 @@ export default function POS() {
   // Auto-fill metal rate when purity changes (if gold rates available)
   useEffect(() => {
     if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': compute21KRate(goldRates.rate_24k), '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) {
       setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
@@ -1094,7 +1095,7 @@ export default function POS() {
                 <button onClick={() => {
                   const lastPurity = items.length > 0 ? items[items.length - 1].purity : EMPTY_ITEM.purity;
                   const lastRate = items.length > 0 ? String(items[items.length - 1].metal_rate || '') : '';
-                  const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
+                  const purityMap = goldRates ? { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': compute21KRate(goldRates.rate_24k), '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k } : {};
                   const defaultRate = purityMap[lastPurity] ? String(purityMap[lastPurity]) : lastRate;
                   const defGhat = customerDefaultGhat[lastPurity] || {};
                   setEditing({ ...EMPTY_ITEM, purity: lastPurity, metal_rate: defaultRate, ghat_type: defGhat.type || null, ghat_value: defGhat.value ? String(defGhat.value) : '' });

@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field, validator
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+from app.utils.gold_rates import gold_21k_rate_rounded
 
 
 class GoldRate(BaseModel):
@@ -170,7 +171,7 @@ class TodayRateResponse(BaseModel):
         elif purity in ['22K', '22', '916']:
             return self.rate_22k
         elif purity in ['21K', '21', '875', '87.5']:
-            return round(self.rate_24k * 0.875, 2)
+            return float(gold_21k_rate_rounded(self.rate_24k))
         elif purity in ['20K', '20', '833'] and self.rate_20k is not None:
             return self.rate_20k
         elif purity in ['18K', '18', '750'] and self.rate_18k:

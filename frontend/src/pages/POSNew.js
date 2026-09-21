@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { compute21KRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
@@ -738,7 +739,7 @@ export default function POSNew() {
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
     if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': Math.round(Number(goldRates.rate_24k) * 0.875 * 100) / 100, '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': compute21KRate(goldRates.rate_24k), '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
   }, [editing.purity, goldRates]); // eslint-disable-line

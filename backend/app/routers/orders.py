@@ -44,6 +44,7 @@ from app.models.user import UserRole
 from app.dependencies import get_current_user, require_role, require_order_access, verify_firm_access, firm_scope_filter
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
+from app.utils.gold_rates import GOLD_21K_FACTOR
 from app.utils.doc_utils import sanitize_doc
 from app.utils.pagination import paginate_results
 from app.services.r2_service import delete_files_from_r2
@@ -203,7 +204,9 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
         '22K': rate["rate_22k"] / rate_24k if rate["rate_22k"] else 0.916,
         '18K': 0.75,
         '14K': 0.585,
-        '21K': 0.875,
+        # Exact 21/24 factor from the shared helper (rounded-rate-derived
+        # factor would distort the result by up to half a paisa).
+        '21K': float(GOLD_21K_FACTOR),
     }
 
     return round(rate_24k * multipliers.get(normalized, 0.916), 2)

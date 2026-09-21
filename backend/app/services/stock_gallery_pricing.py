@@ -3,6 +3,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
+from app.utils.gold_rates import GOLD_21K_FACTOR
 from app.utils.money_utils import calculate_making_weight, money_round, to_decimal
 
 
@@ -46,7 +47,7 @@ def rate_for_purity(rate_doc: Optional[dict], purity: str) -> Optional[Decimal]:
         else:
             return None
     value = (
-        money_round(to_decimal(rate_doc["rate_24k"]) * Decimal("0.875"))
+        money_round(to_decimal(rate_doc["rate_24k"]) * GOLD_21K_FACTOR)
         if field == "derived_21k" and rate_doc.get("rate_24k") is not None
         else rate_doc.get(field)
     )

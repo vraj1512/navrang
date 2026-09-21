@@ -2,6 +2,7 @@ import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, Calculator, CheckCircle2, ChevronLeft, ChevronRight, Gem, History, MapPin, PackageCheck, Plus, Printer, ScanLine, Tag, Tags, X } from 'lucide-react';
 import { get, getApiErrorMessage, post, patch } from '../utils/api';
+import { compute21KRate } from '../utils/goldRates';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import StockBatchEntry from '../features/stock/StockBatchEntry';
@@ -562,7 +563,7 @@ function SingleStockEntry({ tagNumber }) {
     const weight = Number(f.less_weight_grams) || 0;
     const purityKey = String(f.purity || '22K').toLowerCase().replace(/[^0-9]/g, '');
     const rate = purityKey === '21'
-      ? Math.round((Number(goldRates?.rate_24k) || 0) * 0.875 * 100) / 100
+      ? compute21KRate(goldRates?.rate_24k)
       : Number(goldRates?.[`rate_${purityKey}k`]) || Number(goldRates?.rate_22k) || 0;
     if (!(weight > 0) || !(rate > 0)) {
       toast.error('Enter less weight and make sure today’s gold rate is available');
