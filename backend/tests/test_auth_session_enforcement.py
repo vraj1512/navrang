@@ -58,7 +58,7 @@ def test_untracked_cookie_token_is_rejected(monkeypatch):
 def test_active_server_session_is_required_and_accepted(monkeypatch):
     token = _token()
     session = {
-        "session_token": hash_string(token)[:16],
+        "session_token": hash_string(token),
         "is_active": True,
         "revoked": False,
         "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=20)).isoformat(),
@@ -72,7 +72,7 @@ def test_active_server_session_is_required_and_accepted(monkeypatch):
     assert user["id"] == "user-1"
     assert database.sessions.find_one.await_args.args[0] == {
         "user_id": "user-1",
-        "session_token": hash_string(token)[:16],
+        "session_token": hash_string(token),
     }
 
 

@@ -215,7 +215,7 @@ def test_monthly_report_passes_request_to_rate_limited_ledger(monkeypatch):
     ledger_mock = AsyncMock(return_value=[])
     monkeypatch.setattr(ledger, "get_ledger", ledger_mock)
 
-    result = asyncio.run(reports.get_monthly_summary.__wrapped__(
+    result = asyncio.run(reports.get_monthly_summary(
         request=request,
         year=2026,
         month=8,
