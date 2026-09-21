@@ -3,7 +3,7 @@
     "code-review-graph": {
       "command": "/Users/vrajanandpara/.local/bin/code-review-graph",
       "args": ["serve"],
-      "cwd": "/Users/vrajanandpara/Documents/GitHub/navrang",
+      "cwd": "/Users/vrajanandpara/Downloads/navrang",
       "type": "stdio"
     }
   }
