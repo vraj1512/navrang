@@ -50,7 +50,25 @@ async def health_check():
         logging.warning(f"Redis health check failed: {e}")
         status["services"]["redis"] = "unhealthy"
         # Redis failure doesn't mark system as degraded (it's optional)
-    
+
+    # Scheduler freshness (review #6): surface job heartbeats so an uptime
+    # monitor pinging /health sees a dead scheduler worker without auth.
+    # "unknown" (no Redis / fresh deploy) does NOT degrade the API status.
+    try:
+        from app.scheduler.heartbeat import build_scheduler_health
+
+        scheduler_health = await build_scheduler_health(redis_client)
+        status["services"]["scheduler"] = scheduler_health.get("status", "unknown")
+        status["scheduler"] = {
+            "status": scheduler_health.get("status", "unknown"),
+            "stale_jobs": scheduler_health.get("stale_jobs", []),
+        }
+        if scheduler_health.get("status") == "stale":
+            status["status"] = "degraded"
+    except Exception as e:
+        logging.warning(f"Scheduler health check failed: {e}")
+        status["services"]["scheduler"] = "unknown"
+
     return status
 @router.get("/health/detailed")
 async def detailed_health_check(_: dict = Depends(get_current_user)):
