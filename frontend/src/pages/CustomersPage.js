@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Search, Plus, ChevronLeft, MapPin, Phone, Pencil, Check, X, ChevronDown, ChevronUp } from 'lucide-react';
-import { get, put } from '../utils/api';
+import { Search, Plus, ChevronLeft, MapPin, Phone, Pencil, Check, X, ChevronDown, ChevronUp, UserPlus } from 'lucide-react';
+import { get, put, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
@@ -156,6 +156,7 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [repairing, setRepairing] = useState(false);
 
   const fetchCustomers = async () => {
     try {
@@ -174,6 +175,33 @@ export default function CustomersPage() {
   };
 
   useEffect(() => { fetchCustomers(); }, []);
+
+  // One-shot repair: some finalized invoices were saved without a customer
+  // record (or their record was later deleted), so those names never appear
+  // in the directory even though the bills exist. This scans all finalized
+  // invoices and creates/links customer rows for them. Read-only for every
+  // invoice that already has a valid customer.
+  const handleRepairMissing = async () => {
+    if (repairing) return;
+    if (!window.confirm('Scan every finalized bill and add any missing customers to the directory?\n\nExisting customers are never changed or duplicated. Only missing ones are created.')) return;
+    setRepairing(true);
+    try {
+      const res = await post('/invoices/backfill-customers');
+      const data = res.data || res;
+      const parts = [];
+      if (data.customers_created) parts.push(`${data.customers_created} customer(s) added`);
+      if (data.invoices_linked_to_existing) parts.push(`${data.invoices_linked_to_existing} bill(s) re-linked`);
+      if (data.dangling_ids_fixed) parts.push(`${data.dangling_ids_fixed} broken link(s) fixed`);
+      toast.success(parts.length ? `Done: ${parts.join(', ')}` : 'All customers already linked — nothing to fix');
+      if ((data.customers_created || 0) + (data.invoices_linked_to_existing || 0) + (data.dangling_ids_fixed || 0) > 0) {
+        fetchCustomers();
+      }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || e?.sanitizedMessage || 'Could not run repair');
+    } finally {
+      setRepairing(false);
+    }
+  };
 
   const filtered = customers.filter(c =>
     (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -213,6 +241,11 @@ export default function CustomersPage() {
           <div className="font-bold text-gray-900 text-xl">Customers</div>
           <div className="text-sm text-gray-500">{customers.length} customers · tap Edit to update details</div>
         </div>
+        <button onClick={handleRepairMissing} disabled={repairing}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
+          title="Adds any customer who appears on finalized bills but is missing from the directory">
+          <UserPlus size={14} /> {repairing ? 'Scanning…' : 'Add missing customers'}
+        </button>
       </div>
 
       <div className="px-4 md:px-8 py-4 pb-24 md:pb-8">
