@@ -172,7 +172,14 @@ async def setup_scheduler() -> AsyncIOScheduler:
 
 
 async def main():
-    logging.basicConfig(level=logging.INFO)
+    # NOTE: app module imports (sentry, config) run at import time and may
+    # pre-configure the root logger, which makes logging.basicConfig a no-op
+    # and silently hides every INFO line in `docker logs`. Force the level so
+    # "Scheduler started" and watchdog lines are always visible.
+    logging.basicConfig(level=logging.INFO, force=True)
+    root = logging.getLogger()
+    if root.level > logging.INFO:
+        root.setLevel(logging.INFO)
     logging.info("Starting scheduler worker")
 
     await connect_to_mongodb()
