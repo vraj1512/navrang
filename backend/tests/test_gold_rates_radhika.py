@@ -410,7 +410,7 @@ def test_manual_sync_skips_when_five_minute_worker_holds_lock(monkeypatch):
     monkeypatch.setattr(gold_rates, "sync_radhika_rates", sync)
 
     with pytest.raises(gold_rates.HTTPException) as raised:
-        asyncio.run(gold_rates.sync_radhika_live_rates.__wrapped__(
+        asyncio.run(gold_rates.sync_radhika_live_rates(
             request=None,
             current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
         ))

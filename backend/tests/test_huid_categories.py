@@ -71,7 +71,6 @@ def test_huid_list_supports_manager_search_centre_weight_and_sort_filters(monkey
         "page_size": 20,
         "total_pages": 0,
     })
-    monkeypatch.setattr(huid.limiter, "enabled", False)
     monkeypatch.setattr(huid, "paginate_results", paginate)
     monkeypatch.setattr(huid.database, "db", SimpleNamespace(huid_entries=object()))
 
@@ -127,7 +126,6 @@ def test_huid_group_list_applies_filters_before_grouping_and_returns_complete_gr
             }]
 
     aggregate = MagicMock(return_value=AggregateCursor())
-    monkeypatch.setattr(huid.limiter, "enabled", False)
     monkeypatch.setattr(huid.database, "db", SimpleNamespace(
         huid_entries=SimpleNamespace(aggregate=aggregate),
     ))

@@ -275,29 +275,29 @@ def seed(store):
                 "id": "e1",
                 "items": [
                     {"supplier_id": "sup-ameza", "description": "chain",
-                     "jewellery_image": "uploads/jewellery/ameza1.jpg",
-                     "jewellery_images": ["uploads/jewellery/ameza1.jpg", "uploads/jewellery/ameza2.jpg"]},
+                     "jewellery_image": "ameza1.jpg",
+                     "jewellery_images": ["ameza1.jpg", "ameza2.jpg"]},
                 ],
-                "voucher_images": ["uploads/vouchers/e1-v1.jpg"],
+                "voucher_images": ["e1-v1.jpg"],
             },
             "e2": {
                 "id": "e2",
                 "items": [
                     {"supplier_id": "sup-ameza", "description": "ring",
-                     "jewellery_image": "uploads/jewellery/ameza3.jpg"},
+                     "jewellery_image": "ameza3.jpg"},
                     {"supplier_id": "sup-other", "description": "necklace",
-                     "jewellery_image": "uploads/jewellery/other1.jpg"},
+                     "jewellery_image": "other1.jpg"},
                 ],
             },
         },
         "settlements": {
             "s1": {"id": "s1", "supplier_id": "sup-ameza", "amount": 79.45,
-                   "voucher_image": "uploads/settlement-vouchers/s1.jpg"},
+                   "voucher_image": "s1.jpg"},
             "s2": {"id": "s2", "supplier_id": "sup-other", "amount": 100},
         },
         "supplier_returns": {
             "r1": {"id": "r1", "supplier_id": "sup-ameza", "fine_metal_returned": 1.2,
-                   "return_images": ["uploads/jewellery/ameza-damaged.jpg"]},
+                   "return_images": ["ameza-damaged.jpg"]},
         },
         "pending_approvals": {
             "p1": {"id": "p1", "type": "settlement", "data": {"supplier_id": "sup-ameza"}, "status": "pending"},
@@ -306,7 +306,7 @@ def seed(store):
         "stock_items": {
             "tag-live": {
                 "id": "tag-live", "tag_number": 15001, "supplier_id": "sup-other",
-                "image_urls": ["uploads/jewellery/ameza1.jpg"],  # shared photo!
+                "image_urls": ["ameza1.jpg"],  # shared photo!
                 "thumbnail_url": None, "supplier_tag_image_url": None,
             },
         },
@@ -319,9 +319,9 @@ def env(monkeypatch):
     store = FakeStore()
     r2 = FakeR2(
         existing_keys=[
-            "uploads/jewellery/ameza1.jpg", "uploads/jewellery/ameza2.jpg",
-            "uploads/jewellery/ameza3.jpg", "uploads/jewellery/ameza-damaged.jpg",
-            "uploads/vouchers/e1-v1.jpg", "uploads/settlement-vouchers/s1.jpg",
+            "ameza1.jpg", "ameza2.jpg",
+            "ameza3.jpg", "ameza-damaged.jpg",
+            "e1-v1.jpg", "s1.jpg",
         ]
     )
     install(store, r2)
@@ -397,14 +397,14 @@ def test_vouchers_and_jewellery_originals_deleted_gallery_is_home(env):
     store, r2 = env
     seed(store)
     run_purge(store, r2)
-    assert "uploads/vouchers/e1-v1.jpg" in r2.deletes
-    assert "uploads/settlement-vouchers/s1.jpg" in r2.deletes
+    assert "e1-v1.jpg" in r2.deletes
+    assert "s1.jpg" in r2.deletes
     # originals deleted (ameza1.jpg EXCLUDED — the live stock tag tag-live
     # references it, so the reference-check keeps it; see the dedicated test)
-    for src in ("uploads/jewellery/ameza2.jpg",
-                "uploads/jewellery/ameza3.jpg", "uploads/jewellery/ameza-damaged.jpg"):
+    for src in ("ameza2.jpg",
+                "ameza3.jpg", "ameza-damaged.jpg"):
         assert src in r2.deletes
-    assert "uploads/jewellery/ameza1.jpg" not in r2.deletes
+    assert "ameza1.jpg" not in r2.deletes
     # ...but gallery copies exist
     for copy_key in ("supplier-galleries/sup-ameza/ameza1.jpg",
                      "supplier-galleries/sup-ameza/ameza2.jpg",
@@ -417,11 +417,11 @@ def test_original_referenced_by_live_stock_never_deleted(env):
     """OWNER GUARANTEE: if a live stock tag's photo IS the supplier image,
     the original file must survive — that tag link must never break."""
     store, r2 = env
-    seed(store)  # tag-live references uploads/jewellery/ameza1.jpg
+    seed(store)  # tag-live references ameza1.jpg
     run_purge(store, r2)
     # the shared original stays
-    assert "uploads/jewellery/ameza1.jpg" in r2.objects
-    assert "uploads/jewellery/ameza1.jpg" not in r2.deletes
+    assert "ameza1.jpg" in r2.objects
+    assert "ameza1.jpg" not in r2.deletes
     # its gallery copy still exists too (belt and braces)
     assert "supplier-galleries/sup-ameza/ameza1.jpg" in r2.objects
 
@@ -431,7 +431,7 @@ def test_original_kept_if_gallery_copy_unverified(env):
     store, r2 = env
     seed(store)
     # ameza2.jpg exists in seed store R2 but we make its copy fail
-    r2.fail_copy_for.add("uploads/jewellery/ameza2.jpg")
+    r2.fail_copy_for.add("ameza2.jpg")
     from fastapi import HTTPException
     with pytest.raises(HTTPException):
         run_purge(store, r2)
@@ -443,7 +443,7 @@ def test_sweeper_never_touches_supplier_galleries():
     from app.routers.r2_images import _is_protected_r2_key
     assert _is_protected_r2_key("supplier-galleries/sup-ameza/ameza1.jpg")
     assert _is_protected_r2_key("supplier-purge-archives/x/y.json")
-    assert not _is_protected_r2_key("uploads/jewellery/whatever.jpg")
+    assert not _is_protected_r2_key("whatever.jpg")
 
 
 def test_ledger_hard_deleted_and_shared_entry_rebalanced(env):
@@ -484,7 +484,7 @@ def test_purge_details_audit_inside_transaction(env):
 def test_copy_failure_aborts_before_any_deletion(env):
     store, r2 = env
     seed(store)
-    r2.fail_copy_for.add("uploads/jewellery/ameza3.jpg")
+    r2.fail_copy_for.add("ameza3.jpg")
     from fastapi import HTTPException
     with pytest.raises(HTTPException) as exc:
         run_purge(store, r2)

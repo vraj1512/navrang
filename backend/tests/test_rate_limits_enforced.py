@@ -7,6 +7,8 @@ drive the FastAPI app enough to verify the decorators fire and return 429.
 
 Uses TestClient (sync) against the real app factory in server.py.
 """
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,9 +24,49 @@ slowapi.Limiter = _RealLimiter
 
 @pytest.fixture(scope="module")
 def client():
-    from server import app
-    with TestClient(app) as c:
-        yield c
+    # Keep the lifespan hermetic: the real startup event would create a real
+    # Motor client bound to this test's event loop (which is torn down when
+    # TestClient exits). That dead global then poisons every later test that
+    # touches database.client (e.g. stock_tally transactions). Stub out all
+    # external connections; rate-limit tests only need routing + limiter.
+    import server
+    import app.database as database
+    import app.services.cache_service as cache_service
+
+    from unittest.mock import AsyncMock, MagicMock
+    from types import SimpleNamespace
+
+    async def _noop_replica_check():
+        return None
+
+    # auth.py reads database.db at request time; give it a fake db whose
+    # users.find_one returns None so login attempts fail with a clean 401
+    # instead of 500 on a None db.
+    from unittest.mock import MagicMock
+
+    fake_db = SimpleNamespace(
+        users=SimpleNamespace(find_one=AsyncMock(return_value=None)),
+        firm_access_codes=SimpleNamespace(find_one=AsyncMock(return_value=None)),
+    )
+
+    import app.database as app_database_module
+
+    with pytest.MonkeyPatch.context() as mp:
+        # server.py imports these at module top level, so the names live in
+        # the server namespace — patch there, not in their origin modules.
+        mp.setattr(server, "connect_to_mongodb", AsyncMock(return_value=None))
+        mp.setattr(server, "close_mongodb_connection", AsyncMock(return_value=None))
+        mp.setattr(server, "connect_redis", AsyncMock(return_value=None))
+        mp.setattr(server, "close_redis", AsyncMock(return_value=None))
+        mp.setattr(server, "_verify_mongodb_replica_set", _noop_replica_check)
+        # create_database_indexes / init_default_users are imported inside
+        # startup_event at call time, so patching the origin module works.
+        mp.setattr(database, "create_database_indexes", AsyncMock(return_value=None))
+        mp.setattr(database, "init_default_users", AsyncMock(return_value=None))
+        # auth.py does `from app import database` and touches database.db per request
+        mp.setattr(app_database_module, "db", fake_db)
+        with TestClient(server.app) as c:
+            yield c
 
 
 def _login_attempts(client, n, username="ratelimit_probe", password="wrong"):
