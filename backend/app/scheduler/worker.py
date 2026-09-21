@@ -20,6 +20,10 @@ from app.scheduler.jobs import (
     cleanup_delivered_entries,
     run_book_consistency_check,
 )
+from app.scheduler.heartbeat import (
+    attach_listeners,
+    run_watchdog,
+)
 from app.services.scheduled_reminders import (
     send_delivery_reminders,
     send_payment_reminders,
@@ -149,6 +153,20 @@ async def setup_scheduler() -> AsyncIOScheduler:
         id="book_consistency_check",
         replace_existing=True
     )
+
+    # Watchdog (review #6): every 15 minutes, verify all jobs' heartbeats are
+    # fresh and alert admins when one is overdue. The watchdog records its
+    # own heartbeat, so a dead worker also becomes visible (via /api/health)
+    # instead of the whole scheduler failing silently.
+    scheduler.add_job(
+        run_watchdog,
+        "interval",
+        minutes=15,
+        kwargs={"redis": cache_service.redis_client},
+        id="scheduler_watchdog",
+        replace_existing=True,
+    )
+    attach_listeners(scheduler, lambda: cache_service.redis_client)
 
     return scheduler
 
