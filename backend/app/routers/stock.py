@@ -799,7 +799,7 @@ def _stock_item_pos_unavailable_reason(item: dict) -> Optional[str]:
         return "This stock tag is not marked In Stock"
     # Imported/legacy stock predates the RFID workflow flag and remains POS-compatible.
     # Every newly-created stock item sets the flag and must finish attachment verification.
-    if item.get("tag_workflow_required") and item.get("tag_workflow_state") != "attached_tallied":
+    if item.get("tag_workflow_required") and item.get("tag_workflow_state") not in ("attached_tallied", "allow_no_tag_sale"):
         return "Attach and verify this RFID tag before using it in POS"
     return None
 
@@ -970,6 +970,10 @@ async def _sync_print_job_to_stock(job: dict, actor: str) -> None:
         "tag_print_job_id": job["id"],
         "last_modified": now,
         "modified_by": actor,
+        # A tag is being printed, so any earlier admin no-tag-sale override is
+        # no longer active.
+        "tag_no_tag_sale_allowed_at": None,
+        "tag_no_tag_sale_allowed_by": None,
     }
     unset_fields = {"tag_verified_at": ""}
     if job.get("status") == "printed":
@@ -2415,7 +2419,7 @@ async def verify_and_save_rfid(
         )
 
     if item.get("tag_workflow_required"):
-        if item.get("tag_workflow_state") != "tag_printed":
+        if item.get("tag_workflow_state") not in ("tag_printed", "allow_no_tag_sale"):
             raise HTTPException(
                 status_code=409,
                 detail="Wait for the printer to confirm the tag, then attach it to the product before scanning",
@@ -2467,6 +2471,10 @@ async def verify_and_save_rfid(
         "modified_by": current_user["username"],
     }
     update_fields["rfid_tid"] = tid
+    # A physical tag is now attached, so any earlier admin no-tag-sale override
+    # is moot. Clear it so the audit trail reflects only live overrides.
+    update_fields["tag_no_tag_sale_allowed_at"] = None
+    update_fields["tag_no_tag_sale_allowed_by"] = None
 
     # Auto-advance status to in_stock when RFID is verified and the item already has
     # a BIS hallmark stamp (stamped_no_huid or huid_done). Items still pending their
@@ -2584,6 +2592,61 @@ async def get_pos_ready_stock_item(
     if unavailable_reason:
         raise HTTPException(status_code=409, detail=unavailable_reason)
     return StockItem(**item)
+
+
+@router.post("/{tag_number}/no-tag-sale", response_model=StockItem)
+async def allow_no_tag_sale(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Admin override: sell this piece in POS without attaching an RFID tag.
+
+    Marks the item's workflow as allow_no_tag_sale so staff can bill it in NJ
+    or IE1 while the physical tag is still pending. The override is
+    audit-logged and cleared automatically the moment the tag is attached,
+    reprinted, or queued for printing.
+    """
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only an admin can allow a POS sale without the RFID tag")
+    item = await database.db.stock_items.find_one({"tag_number": tag_number})
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    if item.get("deleted_at"):
+        raise HTTPException(status_code=409, detail="Deleted stock cannot be sold")
+    if item.get("invoice_id") or item.get("status") == StockStatus.SOLD.value:
+        raise HTTPException(status_code=409, detail="This stock tag is already sold or invoiced")
+    if item.get("tag_workflow_state") == "attached_tallied":
+        raise HTTPException(status_code=409, detail="This product already has its RFID tag attached; no override needed")
+    now = get_ist_now_isoformat()
+    updated = await database.db.stock_items.find_one_and_update(
+        {"tag_number": tag_number},
+        {"$set": {
+            "tag_workflow_state": "allow_no_tag_sale",
+            "tag_workflow_required": True,
+            "tag_no_tag_sale_allowed_at": now,
+            "tag_no_tag_sale_allowed_by": current_user["username"],
+            "last_modified": now,
+            "modified_by": current_user["username"],
+        }},
+        return_document=ReturnDocument.AFTER,
+    )
+    await create_audit_log(
+        action="stock_allow_no_tag_sale",
+        resource_type="stock_item",
+        resource_id=str(tag_number),
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "item_name": item.get("item_name"),
+            "previous_state": item.get("tag_workflow_state"),
+            "reason": "Admin allowed POS sale while the RFID tag is still pending",
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return StockItem(**updated)
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -2613,6 +2676,42 @@ async def update_stock_item(
     workflow_fields = {"tag_print_intent", "tag_workflow_required", "tag_workflow_state"}
     if workflow_fields & update_fields.keys() and current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Only an admin can mark an existing RFID tag as printed")
+    if "tag_no_tag_sale_allowed" in update_fields:
+        allowed = update_fields.get("tag_no_tag_sale_allowed")
+        if not isinstance(allowed, bool) or current_user.get("role") != "admin":
+            await create_audit_log(
+                action="stock_update_blocked_no_tag_sale",
+                resource_type="stock_item",
+                resource_id=str(tag_number),
+                user=current_user,
+                details={
+                    "tag_number": tag_number,
+                    "attempted_value": allowed,
+                    "reason": "Only an admin can allow or revoke a POS sale without the RFID tag",
+                },
+                ip_address=request.client.host if request.client else "unknown",
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="Only an admin can allow or revoke a POS sale without the RFID tag",
+            )
+        update_fields.pop("tag_no_tag_sale_allowed")
+        if allowed:
+            if item.get("tag_workflow_state") == "attached_tallied":
+                raise HTTPException(status_code=409, detail="This product already has its RFID tag attached; no override needed")
+            update_fields.update({
+                "tag_workflow_state": "allow_no_tag_sale",
+                "tag_workflow_required": True,
+                "tag_no_tag_sale_allowed_at": get_ist_now_isoformat(),
+                "tag_no_tag_sale_allowed_by": current_user["username"],
+            })
+        else:
+            if item.get("tag_workflow_state") == "allow_no_tag_sale":
+                update_fields.update({
+                    "tag_workflow_state": "tag_printed",
+                    "tag_no_tag_sale_allowed_at": None,
+                    "tag_no_tag_sale_allowed_by": None,
+                })
     if {"rfid_epc", "rfid_tid", "rfid_encoded_at"} & update_fields.keys():
         await create_audit_log(
             action="stock_update_blocked_rfid_field",
@@ -3345,6 +3444,7 @@ async def get_stock_stats(
         "$or": [
             {"tag_workflow_required": {"$ne": True}},
             {"tag_workflow_state": "attached_tallied"},
+            {"tag_workflow_state": "allow_no_tag_sale"},
         ],
     })
     tag_pending_items = await database.db.stock_items.count_documents({

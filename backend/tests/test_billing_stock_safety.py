@@ -131,7 +131,7 @@ def test_invoice_stock_claim_requires_ready_verified_tag(monkeypatch):
     assert query["deleted_at"] is None
     assert query["status"] == "in_stock"
     assert query["invoice_id"] is None
-    assert {condition.get("tag_workflow_state") for condition in query["$or"]} == {None, "attached_tallied"}
+    assert {condition.get("tag_workflow_state") for condition in query["$or"]} == {None, "attached_tallied", "allow_no_tag_sale"}
     assert stock_items.update_one.await_args.kwargs["session"] is session
 
 

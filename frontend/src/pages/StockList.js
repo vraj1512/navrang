@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Filter, ImageOff, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Filter, ImageOff, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -69,6 +69,7 @@ const TAG_WORKFLOW = {
   print_queued: { label: 'Tag queued for printing', className: 'text-blue-700', Icon: Printer },
   printing: { label: 'Printer is writing the tag', className: 'text-blue-700', Icon: Printer },
   tag_printed: { label: 'Tag printed. Attach and scan it.', className: 'text-amber-800', Icon: ScanLine },
+  allow_no_tag_sale: { label: 'Selling in POS without tag (admin allowed)', className: 'text-emerald-700', Icon: Tags },
   print_failed: { label: 'Tag print failed', className: 'text-red-700', Icon: AlertTriangle },
   print_unknown: { label: 'Printer result uncertain', className: 'text-red-700', Icon: AlertTriangle },
   attached_tallied: { label: 'Tag attached and tallied', className: 'text-green-700', Icon: CheckCircle2 },
@@ -136,6 +137,7 @@ export default function StockList() {
   const [printingTags, setPrintingTags] = useState(() => new Set());
   const [recentBatches, setRecentBatches] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
+  const [noTagBusy, setNoTagBusy] = useState(() => new Set());
   // Admin invoice-link modal state
   const [linkModal, setLinkModal] = useState(null); // { item } when open
   const [linkInvoiceNumber, setLinkInvoiceNumber] = useState('');
@@ -275,6 +277,24 @@ export default function StockList() {
       load();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Delete failed');
+    }
+  }
+
+  async function allowNoTagSale(tagNumber) {
+    if (!window.confirm(`Allow tag ${tagNumber} to be sold in POS without its RFID tag? Staff can bill it in NJ or IE1 until the tag is attached.`)) return;
+    setNoTagBusy((current) => new Set(current).add(tagNumber));
+    try {
+      await post(`/stock/${tagNumber}/no-tag-sale`);
+      toast.success(`Tag ${tagNumber} can now be sold in POS without its tag`);
+      load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not allow no-tag sale');
+    } finally {
+      setNoTagBusy((current) => {
+        const next = new Set(current);
+        next.delete(tagNumber);
+        return next;
+      });
     }
   }
 
@@ -610,6 +630,17 @@ export default function StockList() {
                       {canEditStock && tagState === 'tag_printed' && (
                         <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-amber-50 text-amber-700" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
                           <ScanLine size={16} />
+                        </button>
+                      )}
+                      {isAdmin && tagState === 'tag_printed' && it.status === 'in_stock' && !it.invoice_id && (
+                        <button
+                          onClick={() => allowNoTagSale(it.tag_number)}
+                          disabled={noTagBusy.has(it.tag_number)}
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-emerald-50 text-emerald-700 disabled:opacity-40"
+                          title="Sell in POS without tag (admin)"
+                          aria-label={`Allow selling tag ${it.tag_number} in POS without its RFID tag`}
+                        >
+                          <Tags size={16} />
                         </button>
                       )}
                       {canEditStock && (

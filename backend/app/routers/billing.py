@@ -3960,10 +3960,13 @@ async def _claim_invoice_stock_items_in_session(
                 "status": "in_stock",
                 "invoice_id": None,
                 # Legacy/imported stock has no required-workflow flag. New stock always
-                # sets it and must be attached_tallied before finalization can claim it.
+                # sets it and must be attached_tallied before finalization can claim it —
+                # unless an admin explicitly allowed a no-tag sale (allow_no_tag_sale),
+                # e.g. imported old stock being sold while its RFID tag is still pending.
                 "$or": [
                     {"tag_workflow_required": {"$ne": True}},
                     {"tag_workflow_state": "attached_tallied"},
+                    {"tag_workflow_state": "allow_no_tag_sale"},
                 ],
             },
             {"$set": {

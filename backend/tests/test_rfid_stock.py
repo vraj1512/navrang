@@ -1487,6 +1487,8 @@ def test_verify_uses_atomic_eligibility_filter_and_exact_epc(monkeypatch):
         "last_modified",
         "modified_by",
         "rfid_tid",
+        "tag_no_tag_sale_allowed_at",
+        "tag_no_tag_sale_allowed_by",
     }
     audit.assert_awaited_once()
     proof_filter = proofs.find_one_and_update.await_args.args[0]
@@ -1881,3 +1883,139 @@ def test_bulk_print_assigns_one_stable_queue_group_in_sequence(monkeypatch):
     assert len({entry["group_id"] for entry in metadata}) == 1
     assert len({entry["created_at"] for entry in metadata}) == 1
     assert [entry["sequence"] for entry in metadata] == [1, 2, 3]
+
+
+# ---------------------------------------------------------------------------
+# Admin no-tag-sale override (allow_no_tag_sale workflow state)
+# ---------------------------------------------------------------------------
+
+def test_allow_no_tag_sale_sets_state_and_audit_logs(monkeypatch):
+    item = stock_item(14001, status="in_stock", tag_workflow_required=True, tag_workflow_state="tag_printed")
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        find_one_and_update=AsyncMock(return_value={**item, "tag_workflow_state": "allow_no_tag_sale"}),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    audit = AsyncMock()
+    monkeypatch.setattr(stock, "create_audit_log", audit)
+
+    result = asyncio.run(stock.allow_no_tag_sale(
+        14001,
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+
+    assert result.tag_workflow_state == "allow_no_tag_sale"
+    write = collection.find_one_and_update.await_args.args[1]["$set"]
+    assert write["tag_workflow_state"] == "allow_no_tag_sale"
+    assert write["tag_workflow_required"] is True
+    assert write["tag_no_tag_sale_allowed_by"] == "vraj"
+    assert audit.await_args.kwargs["action"] == "stock_allow_no_tag_sale"
+
+
+def test_allow_no_tag_sale_rejects_non_admin(monkeypatch):
+    item = stock_item(14001, status="in_stock", tag_workflow_required=True, tag_workflow_state="tag_printed")
+    collection = SimpleNamespace(find_one=AsyncMock(return_value=item), find_one_and_update=AsyncMock())
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.allow_no_tag_sale(
+            14001,
+            request=SimpleNamespace(client=None),
+            current_user={"id": "u1", "username": "staff", "role": "staff"},
+        ))
+
+    assert exc_info.value.status_code == 403
+    collection.find_one_and_update.assert_not_awaited()
+
+
+def test_allow_no_tag_sale_rejects_sold_item(monkeypatch):
+    item = stock_item(14001, status="sold", invoice_id="INV-1")
+    collection = SimpleNamespace(find_one=AsyncMock(return_value=item), find_one_and_update=AsyncMock())
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.allow_no_tag_sale(
+            14001,
+            request=SimpleNamespace(client=None),
+            current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+        ))
+
+    assert exc_info.value.status_code == 409
+    collection.find_one_and_update.assert_not_awaited()
+
+
+def test_pos_unavailable_reason_allows_override_but_blocks_pending(monkeypatch):
+    pending = stock_item(14001, status="in_stock", tag_workflow_required=True, tag_workflow_state="tag_printed")
+    override = stock_item(14002, status="in_stock", tag_workflow_required=True, tag_workflow_state="allow_no_tag_sale")
+    attached = stock_item(14003, status="in_stock", tag_workflow_required=True, tag_workflow_state="attached_tallied")
+
+    assert stock._stock_item_pos_unavailable_reason(pending) is not None
+    assert stock._stock_item_pos_unavailable_reason(override) is None
+    assert stock._stock_item_pos_unavailable_reason(attached) is None
+
+
+def test_stock_update_staff_cannot_set_no_tag_sale_flag(monkeypatch):
+    item = stock_item(14001, status="in_stock", tag_workflow_required=True, tag_workflow_state="tag_printed")
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        find_one_and_update=AsyncMock(),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    with pytest.raises(stock.HTTPException) as exc_info:
+        asyncio.run(stock.update_stock_item(
+            14001,
+            StockItemUpdate(tag_no_tag_sale_allowed=True),
+            request=SimpleNamespace(client=None),
+            current_user={"id": "u1", "username": "staff", "role": "staff"},
+        ))
+
+    assert exc_info.value.status_code == 403
+    collection.find_one_and_update.assert_not_awaited()
+
+
+def test_stock_update_admin_can_revoke_no_tag_sale(monkeypatch):
+    item = stock_item(14001, status="in_stock", tag_workflow_required=True, tag_workflow_state="allow_no_tag_sale")
+
+    async def apply_update(_filter, update):
+        item.update(update["$set"])
+        return SimpleNamespace(modified_count=1)
+
+    collection = SimpleNamespace(
+        find_one=AsyncMock(side_effect=lambda *_args, **_kwargs: item),
+        update_one=AsyncMock(side_effect=apply_update),
+    )
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace(stock_items=collection))
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    asyncio.run(stock.update_stock_item(
+        14001,
+        StockItemUpdate(tag_no_tag_sale_allowed=False),
+        request=SimpleNamespace(client=None),
+        current_user={"id": "admin-1", "username": "vraj", "role": "admin"},
+    ))
+    assert item["tag_workflow_state"] == "tag_printed"
+    assert item["tag_no_tag_sale_allowed_at"] is None
+    assert item["tag_no_tag_sale_allowed_by"] is None
+
+
+def test_print_queue_sync_clears_no_tag_sale_override():
+    job = {"id": "job-1", "tag_number": 14001, "status": "queued", "tag_print_reason": "manual"}
+    writes = {}
+
+    class FakeCollection:
+        async def update_one(self, _filter, update):
+            writes.update(update)
+
+    original = stock.database.db
+    stock.database.db = SimpleNamespace(stock_items=FakeCollection())
+    try:
+        asyncio.run(stock._sync_print_job_to_stock(job, "vraj"))
+    finally:
+        stock.database.db = original
+
+    assert writes["$set"]["tag_workflow_state"] == "print_queued"
+    assert "tag_no_tag_sale_allowed_at" in writes["$set"]
+    assert writes["$set"]["tag_no_tag_sale_allowed_at"] is None
