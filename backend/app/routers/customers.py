@@ -106,7 +106,13 @@ async def get_customers(
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_customer_access)
 ):
-    """Get all customers with pagination and optional search"""
+    """Get all customers with pagination and optional search.
+
+    The directory loads all customers at once and filters client-side, so the
+    page_size cap here is raised to 2000 — the hardcoded 100 in the shared
+    paginator silently truncated the directory at 100 rows (Ramiz Chandi,
+    Sep 2026: alphabetically #198 with live bills, invisible in search).
+    """
     
     # SECURITY FIX #15: Audit log for sensitive customer data access
     await create_audit_log(
@@ -154,7 +160,8 @@ async def get_customers(
         page=page,
         page_size=page_size,
         sort_by="name",
-        sort_order=1  # Ascending for names
+        sort_order=1,  # Ascending for names
+        max_page_size=2000  # directory fetches all rows; default cap of 100 truncated it
     )
 
     customers_out = [Customer(**c).dict() for c in result["items"]]

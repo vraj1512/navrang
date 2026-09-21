@@ -164,9 +164,21 @@ export default function CustomersPage() {
       // Customers are shared across firms — always load with firm_id=NJ so the
       // IE1FirmAccessMiddleware never triggers and no X-Firm-Token is required.
       // Injecting firm_id=NJ here overrides the axios interceptor's auto-inject.
-      const res = await get('/customers', { params: { firm_id: 'NJ', page_size: 500 } });
-      const data = res.data || res;
-      setCustomers(data.customers || (Array.isArray(data) ? data : []));
+      // Fetch page by page until exhausted — a fixed page_size once silently
+      // truncated the directory (Ramiz Chandi, alphabetically #198, was
+      // invisible whenever the server capped the response).
+      const all = [];
+      let currentPage = 1;
+      let totalPages = 1;
+      do {
+        const res = await get('/customers', { params: { firm_id: 'NJ', page: currentPage, page_size: 500 } });
+        const data = res.data || res;
+        const batch = data.customers || (Array.isArray(data) ? data : []);
+        all.push(...batch);
+        totalPages = data.total_pages || 1;
+        currentPage += 1;
+      } while (currentPage <= totalPages);
+      setCustomers(all);
     } catch {
       toast.error('Failed to load customers');
     } finally {

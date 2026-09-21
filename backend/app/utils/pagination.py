@@ -16,7 +16,8 @@ async def paginate_results(
     page_size: int = 50,
     sort_by: str = "created_at",
     sort_order: int = -1,  # -1 for descending, 1 for ascending
-    allowed_sort_fields: list = None  # Whitelist for sort_by validation
+    allowed_sort_fields: list = None,  # Whitelist for sort_by validation
+    max_page_size: int = 100  # Per-endpoint override for bulk-fetch pages
 ) -> dict:
     """
     Paginate MongoDB query results
@@ -55,7 +56,7 @@ async def paginate_results(
         sort_by = "created_at"
 
     # Validate and limit page_size
-    page_size = min(max(1, page_size), 100)  # Between 1 and 100
+    page_size = min(max(1, page_size), max_page_size)  # Between 1 and endpoint's cap
     page = max(1, page)  # At least page 1
 
     # Calculate skip
