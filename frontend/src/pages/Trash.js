@@ -13,6 +13,12 @@ const TYPE_COLORS = {
   Invoice: 'bg-purple-100 text-purple-700',
   User: 'bg-red-100 text-red-700',
   'Bring Back Challan': 'bg-indigo-100 text-indigo-700',
+  'Stock Item': 'bg-emerald-100 text-emerald-700',
+  'Jewellery Entry': 'bg-yellow-100 text-yellow-700',
+  'HUID Entry': 'bg-teal-100 text-teal-700',
+  Settlement: 'bg-orange-100 text-orange-700',
+  'Cash Deposit': 'bg-green-100 text-green-700',
+  'Installment Plan': 'bg-pink-100 text-pink-700',
   default: 'bg-gray-100 text-gray-600',
 };
 
@@ -145,9 +151,15 @@ export default function Trash() {
                     <span className="font-bold text-gray-900 text-sm truncate">{item.label}</span>
                   </div>
                   {item.sub_label && <div className="text-xs text-gray-500">{item.sub_label}</div>}
+                  {item.where?.length > 0 && (
+                    <div className="text-[10px] text-gray-500 mt-0.5">
+                      📍 {item.where.join(' · ')}
+                    </div>
+                  )}
                   {item.deleted_at && (
                     <div className="text-[10px] text-red-400 mt-0.5">
-                      Deleted {new Date(item.deleted_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      Deleted {new Date(item.deleted_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {item.deleted_by && <> by <b>{item.deleted_by}</b></>}
                     </div>
                   )}
                 </div>
