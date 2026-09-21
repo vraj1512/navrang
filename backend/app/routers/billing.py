@@ -2645,7 +2645,11 @@ async def _correct_finalized_invoice_in_transaction(
         if correction.items is not None
         else copy.deepcopy(existing.get("items") or [])
     )
-    _validate_invoice_stock_lines(proposed_items)
+    # Validate only when the request supplies new items. Stored items on legacy
+    # invoices (finalized before the Jul-2026 stock hardening) legitimately
+    # carry is_unstock=False with no barcode and must pass through untouched.
+    if correction.items is not None:
+        _validate_invoice_stock_lines(proposed_items)
     if firm_id == "IE1":
         old_restricted = {
             item["barcode"]
@@ -3924,7 +3928,18 @@ async def swap_invoice_numbers(
 # ── Finalize Invoice ──────────────────────────────────────────────────────────
 
 def _invoice_stock_barcodes(items: list[dict]) -> list[str]:
-    _validate_invoice_stock_lines(items)
+    """Read tracked barcodes from invoice items. Pure lookup — no validation.
+
+    This used to call _validate_invoice_stock_lines as a hidden side effect,
+    which bricked corrections and splits of every invoice finalized before the
+    Jul-2026 stock hardening: their stored items legitimately carry
+    is_unstock=False with no barcode, so reading old items raised 422
+    ("must be explicitly marked off-book or include a stock tag").
+
+    Callers that accept NEW user-supplied items must validate explicitly with
+    _validate_invoice_stock_lines first (draft create, invoice update,
+    correction, and finalization all already do).
+    """
     barcodes = []
     seen = set()
     for item in items:
