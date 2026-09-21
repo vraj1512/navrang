@@ -565,6 +565,7 @@ def test_stock_create_registers_huid_categories_after_saving(monkeypatch):
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(
         stock_items=stock_items,
         huid_categories=huid_categories,
+        stock_category_defaults=SimpleNamespace(replace_one=AsyncMock()),
     ))
     monkeypatch.setattr(stock, "get_next_tag_number_from_counter", AsyncMock(return_value=14002))
     monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
@@ -642,6 +643,7 @@ def test_stock_create_hard_deletes_selected_huid_manager_entry_after_insert(monk
         stock_items=stock_items,
         huid_entries=huid_entries,
         huid_categories=huid_categories,
+        stock_category_defaults=SimpleNamespace(replace_one=AsyncMock()),
     ))
     monkeypatch.setattr(stock.database, "client", SimpleNamespace(
         start_session=AsyncMock(return_value=transaction_session),
