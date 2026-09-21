@@ -2725,6 +2725,17 @@ async def update_stock_item(
                     "tag_no_tag_sale_allowed_at": None,
                     "tag_no_tag_sale_allowed_by": None,
                 })
+            else:
+                # Nothing to revoke (already cleared by attach/print). Report the
+                # live state instead of a silent success that only bumps
+                # last_modified.
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"No no-tag-sale override is active on tag {tag_number} "
+                        f"(current state: {item.get('tag_workflow_state')})"
+                    ),
+                )
     if {"rfid_epc", "rfid_tid", "rfid_encoded_at"} & update_fields.keys():
         await create_audit_log(
             action="stock_update_blocked_rfid_field",
@@ -3463,7 +3474,7 @@ async def get_stock_stats(
     tag_pending_items = await database.db.stock_items.count_documents({
         "deleted_at": None,
         "tag_workflow_required": True,
-        "tag_workflow_state": {"$ne": "attached_tallied"},
+        "tag_workflow_state": {"$nin": ["attached_tallied", "allow_no_tag_sale"]},
     })
     total_weight = sum(s.get("total_weight", 0) for s in status_stats if s["_id"] == StockStatus.IN_STOCK.value)
 
