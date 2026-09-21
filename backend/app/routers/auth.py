@@ -21,6 +21,7 @@ from app.utils.audit import create_audit_log
 from app.dependencies import get_current_user
 from app.config import Config
 from app.permissions import assigned_permissions_for_user, effective_permissions_for_user, is_time_within_login_window
+from app.utils.rate_limiter import limiter
 
 
 
@@ -37,6 +38,8 @@ ENVIRONMENT = Config.ENVIRONMENT
 
 
 @router.post("/auth/login", response_model=LoginResponse)
+# 🔒 Brute-force brake: 5 attempts/min/IP (was: unlimited).
+@limiter.limit("5/minute")
 async def login(request: Request, response: Response, user_data: UserLogin):
     """
     🔒 P1 FIX #5: Authenticate user and set httpOnly cookie (XSS protection)
@@ -356,6 +359,8 @@ class FirmVerifyRequest(BaseModel):
 
 
 @router.post("/auth/verify-firm")
+# 🔒 6-digit passcode brute-force from a logged-in session is otherwise ~1M tries.
+@limiter.limit("3/minute")
 async def verify_firm_access(
     request: Request,
     body: FirmVerifyRequest,
