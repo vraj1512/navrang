@@ -5,7 +5,7 @@ Used by both the /invoices/{id}/html endpoint and the bulk ZIP export.
 import os
 import re
 import base64
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 # Karat → fineness map for the buy-back purity declaration (matches billing.py).
 _KARAT_FINENESS = {24: 999, 22: 916, 21: 875, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
@@ -288,7 +288,11 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
     }
 
     template_file = "v1_ie1.html" if invoice.get("firm_id") == "IE1" else "v1_editorial.html"
-    env = Environment(loader=FileSystemLoader(_TEMPLATE_DIR))
+    # 🔒 SECURITY (Sep 21 review #1): autoescape ON — same rule as billing.py.
+    env = Environment(
+        loader=FileSystemLoader(_TEMPLATE_DIR),
+        autoescape=select_autoescape(enabled_extensions=("html",), default_for_string=False),
+    )
     return env.get_template(template_file).render(**ctx)
 
 

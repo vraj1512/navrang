@@ -5660,7 +5660,15 @@ async def get_invoice_html(
     ctx["bis_logo_b64"]     = _get_logo_b64("bis-logo.png")
     ctx["stamp_b64"]        = _get_logo_b64("stamp-authority.png")
 
-    env = Environment(loader=FileSystemLoader(template_dir))
+    # 🔒 SECURITY (Sep 21 review #1): autoescape ON for .html templates.
+    # select_autoescape escapes {{ var }} output in HTML templates, so customer
+    # names, addresses, notes, item descriptions and addon labels can no longer
+    # inject scripts into the printable invoice page. Templates intentionally
+    # passing pre-built HTML would need "|safe" — none do today (verified).
+    env = Environment(
+        loader=FileSystemLoader(template_dir),
+        autoescape=select_autoescape(enabled_extensions=("html",), default_for_string=False),
+    )
     template = env.get_template(template_file)
     html_content = template.render(**ctx)
 
