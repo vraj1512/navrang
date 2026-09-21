@@ -26,6 +26,7 @@ from app.models.user import UserRole
 from app.dependencies import require_role
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
+from app.utils.gold_rates import gold_21k_rate_rounded
 from app.services.cache_service import invalidate_cache
 from app.services import cache_service
 from app.services.radhika_rate_service import (
@@ -730,7 +731,7 @@ async def get_rate_for_purity(
     elif normalized == "14K":
         final_rate = rate_14k if rate_14k else round(rate_24k * 0.585, 2)
     elif normalized == "21K":
-        final_rate = round(rate_24k * 0.875, 2)
+        final_rate = float(gold_21k_rate_rounded(rate_24k))
     elif normalized == "20K":
         final_rate = rate_20k if rate_20k else round(rate_24k * 0.89, 2)
     else:

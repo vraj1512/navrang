@@ -1,3 +1,4 @@
+import { compute21KRate } from './goldRates';
 const RATE_FIELDS = {
   '24K': 'rate_24k',
   '22K': 'rate_22k',
@@ -70,7 +71,7 @@ export function stockToPosFields(stock, scannedTag, goldRates) {
   const purity = stock.purity || '22K';
   const rateField = RATE_FIELDS[purity];
   const liveRate = purity === '21K' && goldRates?.rate_24k != null
-    ? Math.round(num(goldRates.rate_24k) * 0.875 * 100) / 100
+    ? compute21KRate(goldRates.rate_24k)
     : rateField && goldRates ? goldRates[rateField] : null;
   const newMakingRate = num(stock.making_charge_rate);
   const makingRate = newMakingRate > 0 ? newMakingRate : num(stock.making_charges);
