@@ -509,12 +509,14 @@ REACT_APP_PANIC_CODE=NAVRANG2026
 
 - **MongoDB**: Replica set `rs0` on Oracle VPS — transactions available
 - **WebAuthn TTL**: 10 minutes for challenge expiry
-- **Remember-Me**: 30-day encrypted cookie (`remember_me_token`), AES-256
-- **Backup**: Script at `backend/scripts/backup_mongo.sh`, playbook at `BACKUP_NOTE.md`. **Cron not yet enabled — must be set up before final stock module handover.**
-- **CSRF middleware**: Fires on POST/PUT/PATCH/DELETE when `access_token` cookie is present. Exempt paths: `/api/auth/login`, `/api/auth/webauthn`, `/api/delivery/`, `/api/cashfree/webhook`
+- **Remember-Me**: 30-day encrypted cookie (`remember_me_token`), AES-256. Access token itself stays 8h (JWT 480min default); the 30-day cookie enables auto-login, it does not extend the JWT.
+- **Backup**: Nightly at 20:30 UTC via root crontab (`backup_mongo.sh`, no `--oplog` with `--db`), uploads to R2, writes `/var/backups/navrang/last_backup.json`, Telegram alert on failure, snapshot collector cron every 5 min. Restore drill passed Sep 16 (29,490 docs, 0 failures). Status visible at `/system-ops`. **VERIFIED WORKING Sep 20, 2026.**
+- **CSRF middleware**: Fires on POST/PUT/PATCH/DELETE when `access_token` cookie is present. Exempt paths: `/api/auth/login`, `/api/auth/webauthn` (Cashfree webhook and delivery are public paths handled by the auth middleware allowlist instead)
 - **Barcode format**: `NAV-26-XXXXXXXX` (8-digit padded sequential per year); `barcode_short` = `26XXXXXXXX`
 - **Invoice series**: NJ: `NJ/1/INV/XXXX` (4-digit padded). IE1: `IE1/XXXX`. Counter in `counters` collection per firm.
 - **CORS order CRITICAL**: `CORSMiddleware` MUST be the LAST `add_middleware` call (outermost layer). Early-return 403s from IE1/CSRF middleware need CORS headers to reach the browser.
+- **Gunicorn**: 4 Uvicorn workers. Consequence: the in-memory `SimpleRateLimitMiddleware` is per-worker (4× its nominal limit) and the token blacklist Redis fallback is per-worker. The `slowapi` Limiter is wired in `server.py` but has NO `@limiter.limit` decorators anywhere — endpoint-level rate limits documented in docstrings (e.g. verify-firm "3/minute") are NOT actually enforced (known gap, Sep 21 review).
+- **Jinja invoice templates render with autoescape OFF** (`Environment(loader=...)` at billing.py ~line 5660). Until fixed, treat all invoice-template user fields as untrusted HTML (known gap, Sep 21 review).
 
 ---
 
@@ -573,11 +575,36 @@ After every commit, add entries to `frontend/src/pages/Updates.js` → `UPDATES`
 
 | Issue | Recommended Fix | Impact |
 |---|---|---|
-| Cashfree campaign ends 2026-08-31 | Renegotiate or switch to standard rates | Current cashback/discount terms expire |
-| Backup cron not running | Enable in crontab (see BACKUP_NOTE.md) | **Critical before stock module handover** |
+| ~~Backup cron not running~~ | ✅ RESOLVED Sep 2026 — nightly 20:30 UTC cron live, R2 upload, Telegram alerts, restore drill passed | — |
+| ~~Cashfree campaign ends 2026-08-31~~ | Renegotiate or switch to standard rates | Current cashback/discount terms expired; confirm active terms |
 | Hub dashboards visible to staff with module flags | Change to admin-only | Staff using `/finance/hub-dashboard` would lose access |
 | Audit log collection not write-protected at DB level | Create MongoDB write-only user for `audit_logs` | Requires DBA action on Oracle VPS |
 | Stock gallery encryption key not in `.env.example` | Document GALLERY_ENCRYPTION_KEY generation | New deploys will fail without it |
+| Invoice-template XSS (autoescape off) — Sep 21 review #1 | Add `autoescape=True` to Jinja env in billing.py | Staff-session script execution via invoice text fields |
+| Rate limits not enforced (no @limiter.limit) — Sep 21 review #2 | Add decorators on login/verify-firm/webauthn + SlowAPIMiddleware | Password & IE1 passcode brute force |
+| Approvals not transactional — Sep 21 review #4 | Wrap insert + approval flip in with_transaction | Stuck approved-no-settlement states |
+| Scheduler containers have no healthcheck — Sep 21 review #6 | Lock-age heartbeat + alert | Silent job outages (recurred once via Redis password) |
+| 0.875 (21K) multiplier duplicated 5+ places — Sep 21 review #7 | Central purity-rate helper | Cross-module price drift |
+| Invoice INV/0044 grand_total float dust (185118.72164) | One-time scrub + shared money path in cashfree | Book precision |
+| 12 pending Dependabot PRs | Review + merge batch after tests | Security patches accumulating |
+| Known dirty-data orphan: sold-stock tag 14153 | Heal after owner decision (see VERIFIED_ISSUES_REPORT.md) | Book consistency |
+
+---
+
+## Sep 21, 2026 Architecture Review — Key Findings
+
+Full report in session panel. Ranked problems (do NOT fix without owner approval):
+
+1. **CRITICAL — Invoice HTML XSS**: Jinja `Environment()` at `billing.py:5660` has no autoescape; only 1 of 58 template interpolations is escaped. One-line fix.
+2. **CRITICAL — Rate limiting decorative**: slowapi Limiter configured but zero `@limiter.limit` decorators; SimpleRateLimitMiddleware is per-worker ×4. Login and verify-firm brute-forceable.
+3. **CRITICAL — No staging**: deploys go straight to production; Aug 28 incident (documented in docker-compose.yml) nearly destroyed the data volume during a rebuild.
+4. **HIGH — Approvals race**: `approve_entry` flips to approved BEFORE inserting the settlement outside any transaction; manual rollback can fail (approvals.py:269, :457).
+5. **HIGH — God files**: billing.py 5,818 lines with no service layer; extract incrementally behind existing tests.
+6. **HIGH — Scheduler SPOF**: no healthcheck on scheduler/radhika-rates containers; Redis-unavailable jobs skip silently.
+7. **HIGH — 0.875 21K multiplier** hand-copied in POSNew.js:741, stockToPosItem.js:73, orders.py:206, gold_rates.py:733, gold_rate.py:173, stock_gallery_pricing.py:49.
+8. **MEDIUM — Float money + dirty INV/0044**; cashfree still has independent rounding paths.
+
+Verified-healthy as of Sep 21: backups, transactions on all major money paths, session enforcement, IE1 server-side verification, delivery XSS fix, print-bridge pull model, all 6 containers healthy.
 
 ---
 
