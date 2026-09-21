@@ -2619,8 +2619,16 @@ async def allow_no_tag_sale(
     if item.get("tag_workflow_state") == "attached_tallied":
         raise HTTPException(status_code=409, detail="This product already has its RFID tag attached; no override needed")
     now = get_ist_now_isoformat()
+    # Atomic re-check at write time: an invoice claim or tag attachment that
+    # lands between validation and this write must win over the override.
     updated = await database.db.stock_items.find_one_and_update(
-        {"tag_number": tag_number},
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+            "tag_workflow_state": {"$ne": "attached_tallied"},
+        },
         {"$set": {
             "tag_workflow_state": "allow_no_tag_sale",
             "tag_workflow_required": True,
@@ -2631,6 +2639,11 @@ async def allow_no_tag_sale(
         }},
         return_document=ReturnDocument.AFTER,
     )
+    if not updated:
+        raise HTTPException(
+            status_code=409,
+            detail="Stock item changed while allowing the sale — refresh and retry",
+        )
     await create_audit_log(
         action="stock_allow_no_tag_sale",
         resource_type="stock_item",
