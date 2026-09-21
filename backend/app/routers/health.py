@@ -8,7 +8,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 
 from app import database
-from app.services.cache_service import redis_client
+from app.services import cache_service
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.tasks.voucher_cleanup import cleanup_old_vouchers, get_voucher_cleanup_stats
@@ -41,8 +41,8 @@ async def health_check():
     
     # Check Redis connection (optional service)
     try:
-        if redis_client:
-            await redis_client.ping()
+        if cache_service.redis_client:
+            await cache_service.redis_client.ping()
             status["services"]["redis"] = "healthy"
         else:
             status["services"]["redis"] = "disabled"
@@ -57,7 +57,7 @@ async def health_check():
     try:
         from app.scheduler.heartbeat import build_scheduler_health
 
-        scheduler_health = await build_scheduler_health(redis_client)
+        scheduler_health = await build_scheduler_health(cache_service.redis_client)
         status["services"]["scheduler"] = scheduler_health.get("status", "unknown")
         status["scheduler"] = {
             "status": scheduler_health.get("status", "unknown"),
@@ -126,10 +126,10 @@ async def detailed_health_check(_: dict = Depends(get_current_user)):
     
     # Redis detailed check
     try:
-        if redis_client:
-            await redis_client.ping()
+        if cache_service.redis_client:
+            await cache_service.redis_client.ping()
             # Get cache stats if available
-            info = await redis_client.info('stats')
+            info = await cache_service.redis_client.info('stats')
             detailed_status["services"]["redis"] = {
                 "status": "healthy",
                 "total_commands_processed": info.get('total_commands_processed', 0)
