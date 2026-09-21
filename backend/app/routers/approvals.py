@@ -4,6 +4,7 @@ Entry approval workflow for staff submissions
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.transactions import TransactionUnavailable, run_in_transaction
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
@@ -118,21 +119,90 @@ def cleanup_rejected_approval_images(approval_data: dict):
     return {"deleted": deleted_count, "failed": failed_count}
 
 
-async def _materialize_supplier_return_approval(approval: dict) -> tuple[dict, bool]:
-    """Create an approved supplier return once; return (document, replayed)."""
+async def _insert_settlement_from_approval(approval: dict, approval_id: str, session) -> None:
+    """Validate and insert the settlement carried by an approval.
+
+    Extracted from approve_entry so the same code runs inside the approval
+    transaction (session != None) and, when transactions are unavailable,
+    as the standalone non-atomic path (session=None). Raises on invalid
+    data; the caller's transaction (if any) rolls the status flip back.
+    """
+    data = approval["data"]
+    settlement_id = data.get("id", "NO_ID")
+    logging.info(
+        f"Inserting settlement from approval {approval_id}, settlement_id={settlement_id}"
+    )
+
+    if not data.get("supplier_id") or not data.get("supplier_name"):
+        logging.error(f"❌ Settlement {settlement_id} missing supplier_id or supplier_name!")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
+        )
+
+    settlement_data = data.copy()
+    # Preserve who submitted this settlement for audit trail
+    settlement_data["created_by"] = approval.get("submitted_by")
+    settlement_data["created_by_name"] = approval.get("submitted_by_name")
+
+    await database.db.settlements.insert_one(settlement_data, session=session)
+    logging.info(f"✅ Inserted settlement {settlement_id} (approval {approval_id})")
+
+    # Invalidate ledger cache
+    await invalidate_cache(f"ledger:supplier:{data['supplier_id']}")
+    await invalidate_cache("ledger:*")
+
+
+async def _insert_jewellery_entry_from_approval(approval: dict, session) -> dict:
+    """Normalize and insert the jewellery entry carried by an approval.
+
+    Returns the normalized document. Runs inside the approval transaction
+    when one is active (session != None).
+    """
+    from app.models.jewellery import JewelleryEntry
+
+    entry_data = approval["data"].copy()
+    entry_data["status"] = "approved"  # Set status to approved when admin approves
+
+    # Preserve who submitted this entry for audit trail
+    entry_data["created_by"] = approval.get("submitted_by")
+    entry_data["created_by_name"] = approval.get("submitted_by_name")
+
+    # Process through Pydantic model to run validators and normalization
+    # (ensures normalize_voucher_images validator runs)
+    entry_obj = JewelleryEntry(**entry_data)
+    normalized_data = entry_obj.dict()
+
+    await database.db.jewellery_entries.insert_one(normalized_data, session=session)
+
+    # Invalidate ledger cache for affected suppliers
+    supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
+    for supplier_id in supplier_ids:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+    await invalidate_cache("ledger:*")
+    return normalized_data
+
+
+async def _materialize_supplier_return_approval(approval: dict, session=None) -> tuple[dict, bool]:
+    """Create an approved supplier return once; return (document, replayed).
+
+    When called inside an approval transaction, `session` must be threaded
+    into every query/insert so all reads and writes commit (or abort)
+    together with the pending-approval status flip.
+    """
     from app.models.supplier_return import SupplierReturn
 
     return_obj = SupplierReturn(**approval["data"])
     supplier = await database.db.suppliers.find_one({
         "id": return_obj.supplier_id,
         "deleted_at": None,
-    })
+    }, session=session)
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier no longer exists")
     if supplier.get("name") != return_obj.supplier_name:
         raise HTTPException(status_code=400, detail="Supplier name no longer matches")
 
-    entry = await database.db.jewellery_entries.find_one({"id": return_obj.entry_id})
+    entry = await database.db.jewellery_entries.find_one({"id": return_obj.entry_id}, session=session)
     if not entry:
         raise HTTPException(status_code=404, detail="Jewellery entry no longer exists")
     if return_obj.item_index >= len(entry.get("items", [])):
@@ -145,7 +215,7 @@ async def _materialize_supplier_return_approval(approval: dict) -> tuple[dict, b
         "item_index": return_obj.item_index,
         "deleted_at": None,
     }
-    existing = await database.db.supplier_returns.find_one(identity)
+    existing = await database.db.supplier_returns.find_one(identity, session=session)
     if existing:
         await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
         await invalidate_cache("ledger:*")
@@ -155,9 +225,9 @@ async def _materialize_supplier_return_approval(approval: dict) -> tuple[dict, b
     return_data["created_by"] = approval.get("submitted_by")
     return_data["created_by_name"] = approval.get("submitted_by_name")
     try:
-        await database.db.supplier_returns.insert_one(return_data)
+        await database.db.supplier_returns.insert_one(return_data, session=session)
     except DuplicateKeyError:
-        existing = await database.db.supplier_returns.find_one(identity)
+        existing = await database.db.supplier_returns.find_one(identity, session=session)
         if not existing:
             raise
         await invalidate_cache(f"ledger:supplier:{return_obj.supplier_id}")
@@ -303,119 +373,54 @@ async def approve_entry(
                             detail="Invalid approval data: missing supplier_id or supplier_name in items"
                         )
 
-        # Now that data is valid, mark as approved atomically
-        # CRITICAL FIX #21: Use atomic update with status check to ensure only one approval succeeds
-        update_result = await database.db.pending_approvals.find_one_and_update(
-            {
-                "id": approval_id,
-                "status": "pending"  # Only update if still pending
-            },
-            {
-                "$set": {
-                    "status": "approved",
-                    "reviewed_by": current_user["username"],
-                    "reviewed_at": get_ist_now_isoformat()
-                }
-            },
-            return_document=True
-        )
-
-        if not update_result:
-            # Already approved or rejected by another admin
-            raise HTTPException(
-                status_code=409,
-                detail="Approval has already been processed. Refresh to see current status."
-            )
-
-        # Now insert the entry (approval is already marked, data is validated)
-        if approval["type"] == "jewellery_entry":
-            # CRITICAL FIX: Run data through JewelleryEntry model to ensure normalization
-            # This ensures normalize_voucher_images validator runs (converts voucher_image -> voucher_images)
-            from app.models.jewellery import JewelleryEntry
-
-            entry_data = approval["data"].copy()
-            entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
-
-            # CRITICAL: Preserve who submitted this entry for audit trail
-            entry_data["created_by"] = approval.get("submitted_by")
-            entry_data["created_by_name"] = approval.get("submitted_by_name")
-
-            # Process through Pydantic model to run validators and normalization
-            entry_obj = JewelleryEntry(**entry_data)
-            normalized_data = entry_obj.dict()
-
-            await database.db.jewellery_entries.insert_one(normalized_data)
-
-            # Invalidate ledger cache for affected suppliers
-            supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
-            for supplier_id in supplier_ids:
-                await invalidate_cache(f"ledger:supplier:{supplier_id}")
-            await invalidate_cache("ledger:*")
-
-        elif approval["type"] == "settlement":
-            settlement_id = approval["data"].get("id", "NO_ID")
-            logging.info(f"🔄 Regular approve: Inserting settlement from approval {approval_id}, settlement_id={settlement_id}")
-            logging.info(f"Settlement data fields: {list(approval['data'].keys())}")
-            logging.info(f"Settlement supplier_id={approval['data'].get('supplier_id')}, supplier_name={approval['data'].get('supplier_name')}")
-
-            # Validate settlement has supplier fields
-            if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
-                logging.error(f"❌ Settlement {settlement_id} missing supplier_id or supplier_name!")
-                # Rollback: Mark as pending again
-                await database.db.pending_approvals.update_one(
-                    {"id": approval_id},
-                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-                )
+        # Transactional approval (review #3): the status flip and the
+        # materializing insert happen inside ONE transaction, so a crash or
+        # error between the two can no longer leave an approval marked
+        # approved with no settlement/entry behind it. The insert work runs
+        # first inside the transaction; the status flip is the final write and
+        # acts as the guard against double-approval. If the flip races
+        # (another admin won), with_transaction aborts and the insert rolls
+        # back with it.
+        async def _apply_approval(session):
+            if approval["type"] == "jewellery_entry":
+                await _insert_jewellery_entry_from_approval(approval, session)
+            elif approval["type"] == "settlement":
+                await _insert_settlement_from_approval(approval, approval_id, session)
+            elif approval["type"] == "supplier_return":
+                await _materialize_supplier_return_approval(approval, session)
+            elif approval["type"] == "ie1_huid_sale":
+                pass  # approval only; bill conversion happens separately
+            else:
                 raise HTTPException(
                     status_code=400,
-                    detail="Invalid approval data: missing supplier_id or supplier_name in settlement"
+                    detail=f"Unknown approval type: {approval['type']}"
                 )
 
-            # Add to settlements collection (settlements don't have status field, so no need to update)
-            settlement_data = approval["data"].copy()
-            # CRITICAL: Preserve who submitted this settlement for audit trail
-            settlement_data["created_by"] = approval.get("submitted_by")
-            settlement_data["created_by_name"] = approval.get("submitted_by_name")
-
-            try:
-                await database.db.settlements.insert_one(settlement_data)
-                logging.info(f"✅ Successfully inserted settlement {settlement_id} into settlements collection")
-
-                # Verify it was inserted
-                verify = await database.db.settlements.find_one({"id": settlement_id})
-                if verify:
-                    logging.info(f"✅ Verified: Settlement {settlement_id} exists in database")
-                else:
-                    logging.error(f"❌ CRITICAL: Settlement {settlement_id} NOT found after insert!")
-            except Exception as insert_error:
-                logging.error(f"❌ CRITICAL: Failed to insert settlement {settlement_id}: {str(insert_error)}")
-                logging.error(f"Settlement data: {settlement_data}")
-                # Rollback: Mark as pending again
-                await database.db.pending_approvals.update_one(
-                    {"id": approval_id},
-                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-                )
+            update_result = await database.db.pending_approvals.find_one_and_update(
+                {
+                    "id": approval_id,
+                    "status": "pending"  # Only update if still pending
+                },
+                {
+                    "$set": {
+                        "status": "approved",
+                        "reviewed_by": current_user["username"],
+                        "reviewed_at": get_ist_now_isoformat()
+                    }
+                },
+                session=session,
+                return_document=True
+            )
+            if not update_result:
+                # Already approved or rejected by another admin. Raising inside
+                # the transaction aborts it, rolling back the insert above.
                 raise HTTPException(
-                    status_code=500,
-                    detail=f"Failed to insert settlement: {str(insert_error)}"
+                    status_code=409,
+                    detail="Approval has already been processed. Refresh to see current status."
                 )
+            return update_result
 
-            # Invalidate ledger cache
-            await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
-            await invalidate_cache("ledger:*")
-
-        elif approval["type"] == "supplier_return":
-            try:
-                await _materialize_supplier_return_approval(approval)
-            except Exception:
-                await database.db.pending_approvals.update_one(
-                    {"id": approval_id, "status": "approved"},
-                    {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}},
-                )
-                raise
-
-        elif approval["type"] == "ie1_huid_sale":
-            pass
+        await run_in_transaction(_apply_approval)
 
         # AUDIT LOG
         await create_audit_log(
@@ -510,124 +515,73 @@ async def bulk_approve_entries(
                 })
                 continue
 
-            # Atomically mark as approved with status check (TOCTOU fix)
-            update_result = await database.db.pending_approvals.find_one_and_update(
-                {
-                    "id": approval_id,
-                    "status": "pending"
-                },
-                {
-                    "$set": {
-                        "status": "approved",
-                        "reviewed_by": current_user["username"],
-                        "reviewed_at": get_ist_now_isoformat()
-                    }
-                },
-                return_document=True
-            )
+            # Transactional per-item approval (review #3): insert + status
+            # flip commit together or not at all, same as approve_entry.
+            async def _apply_bulk_one(session):
+                if approval["type"] == "jewellery_entry":
+                    await _insert_jewellery_entry_from_approval(approval, session)
+                elif approval["type"] == "settlement":
+                    await _insert_settlement_from_approval(approval, approval_id, session)
+                elif approval["type"] == "supplier_return":
+                    await _materialize_supplier_return_approval(approval, session)
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Unknown approval type: {approval['type']}"
+                    )
 
-            if not update_result:
+                update_result = await database.db.pending_approvals.find_one_and_update(
+                    {
+                        "id": approval_id,
+                        "status": "pending"
+                    },
+                    {
+                        "$set": {
+                            "status": "approved",
+                            "reviewed_by": current_user["username"],
+                            "reviewed_at": get_ist_now_isoformat()
+                        }
+                    },
+                    session=session,
+                    return_document=True
+                )
+                if not update_result:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Approval has already been processed"
+                    )
+                return update_result
+
+            try:
+                await run_in_transaction(_apply_bulk_one)
+            except HTTPException as http_exc:
                 results["failed"].append({
                     "id": approval_id,
-                    "reason": "Already processed"
+                    "reason": http_exc.detail,
+                })
+                continue
+            except Exception as e:
+                logging.error(f"Error bulk approving {approval_id}: {str(e)}")
+                results["failed"].append({
+                    "id": approval_id,
+                    "reason": "Processing error"
                 })
                 continue
 
-            # Process based on type
             if approval["type"] == "jewellery_entry":
-                # Validate items
-                if "items" in approval["data"]:
-                    valid = True
-                    for item in approval["data"]["items"]:
-                        if not item.get("supplier_id") or not item.get("supplier_name"):
-                            valid = False
-                            break
-
-                    if not valid:
-                        # Rollback
-                        await database.db.pending_approvals.update_one(
-                            {"id": approval_id},
-                            {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-                        )
-                        results["failed"].append({
-                            "id": approval_id,
-                            "reason": "Invalid data: missing supplier info"
-                        })
-                        continue
-
-                # CRITICAL FIX: Run data through JewelleryEntry model to ensure normalization
-                from app.models.jewellery import JewelleryEntry
-
-                entry_data = approval["data"].copy()
-                entry_data["status"] = "approved"
-
-                # CRITICAL: Preserve who submitted this entry for audit trail
-                entry_data["created_by"] = approval.get("submitted_by")
-                entry_data["created_by_name"] = approval.get("submitted_by_name")
-
-                # Process through Pydantic model to run validators and normalization
-                entry_obj = JewelleryEntry(**entry_data)
-                normalized_data = entry_obj.dict()
-
-                await database.db.jewellery_entries.insert_one(normalized_data)
-
-                # Invalidate cache
-                supplier_ids = set(item["supplier_id"] for item in approval["data"]["items"])
-                for supplier_id in supplier_ids:
-                    await invalidate_cache(f"ledger:supplier:{supplier_id}")
-
                 results["successful"].append({
                     "id": approval_id,
                     "type": "jewellery_entry"
                 })
-
             elif approval["type"] == "settlement":
-                # Validate settlement
-                if not approval["data"].get("supplier_id") or not approval["data"].get("supplier_name"):
-                    # Rollback
-                    await database.db.pending_approvals.update_one(
-                        {"id": approval_id},
-                        {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-                    )
-                    results["failed"].append({
-                        "id": approval_id,
-                        "reason": "Invalid data: missing supplier info"
-                    })
-                    continue
-
-                # Insert settlement
-                settlement_data = approval["data"].copy()
-                # CRITICAL: Preserve who submitted this settlement for audit trail
-                settlement_data["created_by"] = approval.get("submitted_by")
-                settlement_data["created_by_name"] = approval.get("submitted_by_name")
-                await database.db.settlements.insert_one(settlement_data)
-
-                # Invalidate cache
-                await invalidate_cache(f"ledger:supplier:{approval['data']['supplier_id']}")
-
                 results["successful"].append({
                     "id": approval_id,
                     "type": "settlement"
                 })
-
             elif approval["type"] == "supplier_return":
-                try:
-                    await _materialize_supplier_return_approval(approval)
-                except Exception:
-                    await database.db.pending_approvals.update_one(
-                        {"id": approval_id, "status": "approved"},
-                        {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}},
-                    )
-                    raise
                 results["successful"].append({
                     "id": approval_id,
                     "type": "supplier_return",
-                })
-
-            else:
-                results["failed"].append({
-                    "id": approval_id,
-                    "reason": f"Unknown type: {approval['type']}"
                 })
 
         except Exception as e:
@@ -690,37 +644,12 @@ async def edit_and_approve_entry(
             detail="Cannot approve your own request. Another admin must approve this entry."
         )
 
-    # CRITICAL FIX #21: Use atomic find_one_and_update to prevent race conditions
-    # Mark as approved FIRST atomically (same pattern as regular approve endpoint)
-    approval = await database.db.pending_approvals.find_one_and_update(
-        {
-            "id": approval_id,
-            "status": "pending"  # Only update if still pending
-        },
-        {
-            "$set": {
-                "status": "approved",
-                "reviewed_by": current_user["username"],
-                "reviewed_at": get_ist_now_isoformat()
-            }
-        },
-        return_document=True
-    )
-
-    if not approval:
-        # Already approved or rejected by another admin, or doesn't exist
-        existing = await database.db.pending_approvals.find_one({"id": approval_id})
-        if not existing:
-            raise HTTPException(status_code=404, detail="Approval not found")
-        else:
-            raise HTTPException(
-                status_code=409,
-                detail="Approval has already been processed. Refresh to see current status."
-            )
-
-    # Merge updated fields into existing data
-    # This allows partial updates (only send changed fields)
-    entry_data = approval["data"].copy()
+    # Merge updated fields into existing data BEFORE any write. This is pure
+    # computation; nothing is persisted until the transaction below commits.
+    # (Review #3: previously the status flip happened first and manual
+    # rollbacks tried to undo inserts; now the flip is the last write inside
+    # a single transaction instead.)
+    entry_data = original_approval["data"].copy()
 
     # Special handling for items array - preserve supplier_id and supplier_name
     if "items" in updated_data and "items" in entry_data:
@@ -773,67 +702,28 @@ async def edit_and_approve_entry(
 
     # Preserve critical fields - use .get() to handle missing fields safely
     # Keep original ID if it exists
-    if "id" in approval["data"]:
-        entry_data["id"] = approval["data"]["id"]
+    if "id" in original_approval["data"]:
+        entry_data["id"] = original_approval["data"]["id"]
 
     # Set created_by from submitted_by (approval metadata), not from data
-    entry_data["created_by"] = approval["submitted_by"]
-    entry_data["created_by_name"] = approval.get("submitted_by_name")
+    entry_data["created_by"] = original_approval["submitted_by"]
+    entry_data["created_by_name"] = original_approval.get("submitted_by_name")
 
     # Keep original timestamp if it exists, otherwise create new one
-    if "created_at" in approval["data"]:
-        entry_data["created_at"] = approval["data"]["created_at"]
+    if "created_at" in original_approval["data"]:
+        entry_data["created_at"] = original_approval["data"]["created_at"]
     else:
-        entry_data["created_at"] = approval["submitted_at"]
+        entry_data["created_at"] = original_approval["submitted_at"]
 
     # Add edit tracking
     entry_data["edited_by"] = current_user["username"]
     entry_data["edited_at"] = get_ist_now_isoformat()
     entry_data["was_edited_before_approval"] = True
-    entry_data["status"] = "approved"  # CRITICAL: Set status to approved when admin approves
+    entry_data["status"] = "approved"
 
-    # Process the approved entry with updated data
-    if approval["type"] == "jewellery_entry":
-        # CRITICAL FIX: Run data through JewelleryEntry model to ensure normalization
-        from app.models.jewellery import JewelleryEntry
-
-        try:
-            # Process through Pydantic model to run validators and normalization
-            entry_obj = JewelleryEntry(**entry_data)
-            normalized_data = entry_obj.dict()
-
-            # CRITICAL: Log entry data before insert to debug disappearing entries
-            logging.info(f"Inserting jewellery entry from approval {approval_id}")
-            logging.info(f"Entry has {len(normalized_data.get('items', []))} items")
-
-            insert_result = await database.db.jewellery_entries.insert_one(normalized_data)
-            logging.info(f"Successfully inserted entry with ID: {normalized_data.get('id', 'NO_ID')}")
-        except Exception as insert_error:
-            logging.error(f"CRITICAL: Failed to insert jewellery entry: {str(insert_error)}")
-            logging.error(f"Entry data keys: {list(entry_data.keys())}")
-            # Rollback approval status
-            await database.db.pending_approvals.update_one(
-                {"id": approval_id},
-                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-            )
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to save entry to database: {str(insert_error)}"
-            )
-
-        # CRITICAL FIX #24: Invalidate ledger cache for affected suppliers
-        supplier_ids = set(item["supplier_id"] for item in normalized_data["items"])
-        for supplier_id in supplier_ids:
-            await invalidate_cache(f"ledger:supplier:{supplier_id}")
-        await invalidate_cache("ledger:*")
-
-    elif approval["type"] == "settlement":
+    if original_approval["type"] == "settlement":
+        # Validate settlement shape before any write (raises 400 on bad data)
         from app.models.approval import SettlementData
-        settlement_id = entry_data.get("id", "NO_ID")
-        logging.info(f"Inserting settlement from approval {approval_id}, settlement_id={settlement_id}")
-        logging.info(f"Settlement data fields: {list(entry_data.keys())}")
-        logging.info(f"Settlement supplier_id={entry_data.get('supplier_id')}, supplier_name={entry_data.get('supplier_name')}")
-
         try:
             SettlementData(
                 supplier_id=entry_data.get("supplier_id", ""),
@@ -848,66 +738,77 @@ async def edit_and_approve_entry(
             )
         except Exception as validation_error:
             logging.error(f"Settlement validation failed: {validation_error}")
-            await database.db.pending_approvals.update_one(
-                {"id": approval_id},
-                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-            )
             raise HTTPException(
                 status_code=400,
                 detail=f"Invalid settlement data: {str(validation_error)}"
             )
 
-        entry_data["created_by"] = approval["submitted_by"]
-        entry_data["created_by_name"] = approval.get("submitted_by_name")
+    # Transactional edit-and-approve (review #3): insert + status flip +
+    # edited-data persist commit together or not at all.
+    async def _apply_edit_approval(session):
+        if original_approval["type"] == "jewellery_entry":
+            from app.models.jewellery import JewelleryEntry
+            entry_obj = JewelleryEntry(**entry_data)
+            normalized_data = entry_obj.dict()
+            logging.info(f"Inserting jewellery entry from approval {approval_id} (edit-and-approve)")
+            await database.db.jewellery_entries.insert_one(normalized_data, session=session)
 
-        try:
-            await database.db.settlements.insert_one(entry_data)
-            logging.info(f"✅ Successfully inserted settlement {settlement_id} into settlements collection")
+            supplier_ids = set(item["supplier_id"] for item in normalized_data["items"])
+            for supplier_id in supplier_ids:
+                await invalidate_cache(f"ledger:supplier:{supplier_id}")
+            await invalidate_cache("ledger:*")
 
-            # Verify it was inserted
-            verify = await database.db.settlements.find_one({"id": settlement_id})
-            if verify:
-                logging.info(f"✅ Verified: Settlement {settlement_id} exists in database")
-            else:
-                logging.error(f"❌ CRITICAL: Settlement {settlement_id} NOT found after insert!")
-        except Exception as insert_error:
-            logging.error(f"CRITICAL: Failed to insert settlement {settlement_id}: {str(insert_error)}")
-            # Rollback approval status
-            await database.db.pending_approvals.update_one(
-                {"id": approval_id},
-                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}}
-            )
+        elif original_approval["type"] == "settlement":
+            await database.db.settlements.insert_one(entry_data.copy(), session=session)
+            await invalidate_cache(f"ledger:supplier:{entry_data['supplier_id']}")
+            await invalidate_cache("ledger:*")
+
+        elif original_approval["type"] == "supplier_return":
+            edited_approval = {**original_approval, "data": entry_data}
+            await _materialize_supplier_return_approval(edited_approval, session)
+
+        # Atomic status flip with pending check; losing a race aborts the
+        # whole transaction (insert included).
+        approval = await database.db.pending_approvals.find_one_and_update(
+            {
+                "id": approval_id,
+                "status": "pending"  # Only update if still pending
+            },
+            {
+                "$set": {
+                    "status": "approved",
+                    "reviewed_by": current_user["username"],
+                    "reviewed_at": get_ist_now_isoformat()
+                }
+            },
+            session=session,
+            return_document=True
+        )
+
+        if not approval:
+            # Already approved or rejected by another admin, or deleted
+            existing = await database.db.pending_approvals.find_one({"id": approval_id}, session=session)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Approval not found")
             raise HTTPException(
-                status_code=500,
-                detail=f"Failed to save settlement to database: {str(insert_error)}"
+                status_code=409,
+                detail="Approval has already been processed. Refresh to see current status."
             )
 
-        # CRITICAL FIX #24: Invalidate ledger cache for settlement supplier
-        await invalidate_cache(f"ledger:supplier:{entry_data['supplier_id']}")
-        await invalidate_cache("ledger:*")
+        # Save the edited data in the same transaction
+        await database.db.pending_approvals.update_one(
+            {"id": approval_id},
+            {
+                "$set": {
+                    "data": entry_data,  # Save edited data
+                    "was_edited": True
+                }
+            },
+            session=session,
+        )
+        return approval
 
-    elif approval["type"] == "supplier_return":
-        entry_data["status"] = approval["data"].get("status", "pending")
-        edited_approval = {**approval, "data": entry_data}
-        try:
-            await _materialize_supplier_return_approval(edited_approval)
-        except Exception:
-            await database.db.pending_approvals.update_one(
-                {"id": approval_id, "status": "approved"},
-                {"$set": {"status": "pending", "reviewed_by": None, "reviewed_at": None}},
-            )
-            raise
-
-    # Save the updated data (status/reviewed_by/reviewed_at already set atomically above)
-    await database.db.pending_approvals.update_one(
-        {"id": approval_id},
-        {
-            "$set": {
-                "data": entry_data,  # Save edited data
-                "was_edited": True
-            }
-        }
-    )
+    await run_in_transaction(_apply_edit_approval)
 
     # AUDIT LOG
     await create_audit_log(
