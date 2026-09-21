@@ -313,7 +313,7 @@ async def download_bring_back_challan_pdf(
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
 ):
     """Generate and download the bring back challan PDF with NJ stamp and QR code."""
-    from app.services.pdf_generator import generate_bring_back_challan_pdf, generate_delivery_token
+    from app.services.pdf_generator import generate_bring_back_challan_pdf, generate_delivery_token, delivery_token_expiry_iso
     from app.config import Config
 
     firm_id = verify_firm_access(firm_id or "NJ", request)
@@ -349,6 +349,7 @@ async def download_bring_back_challan_pdf(
             {"$set": {
                 "delivery_token": new_token,
                 "delivery_status": "pending",
+                "token_expiry": delivery_token_expiry_iso(),
                 "pdf_generated_at": get_ist_now_isoformat(),
                 "updated_at": get_ist_now_isoformat(),
             }},

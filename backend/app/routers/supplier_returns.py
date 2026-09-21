@@ -650,11 +650,13 @@ async def generate_return_pdf(
 
         # Save delivery token to database if not already saved
         if not supplier_return.get('delivery_token'):
+            from app.services.pdf_generator import delivery_token_expiry_iso
             await database.db.supplier_returns.update_one(
                 {"id": return_id},
                 {"$set": {
                     "delivery_token": delivery_token,
                     "delivery_status": "pending",
+                    "token_expiry": delivery_token_expiry_iso(),
                     "voucher_generated_at": get_ist_now_isoformat()
                 }}
             )

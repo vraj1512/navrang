@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from app.utils.datetime_utils import get_ist_now_isoformat
 from html import escape as html_escape
 import logging
+import os
 import secrets
 
 
@@ -101,6 +102,43 @@ def generate_delivery_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+# Review finding #9: delivery tokens used to live forever. A photographed or
+# leaked QR link stayed valid indefinitely. New tokens now carry an expiry
+# (default 90 days, config overrides); validation below enforces it ONLY when
+# the field exists, so tokens already printed on paper vouchers keep working.
+DELIVERY_TOKEN_TTL_DAYS = int(os.getenv("DELIVERY_TOKEN_TTL_DAYS", "90"))
+
+
+def delivery_token_expiry_iso() -> str:
+    """Expiry timestamp (IST ISO) for a token issued now."""
+    from datetime import datetime, timedelta
+    from app.utils.datetime_utils import get_ist_now
+
+    return (get_ist_now() + timedelta(days=DELIVERY_TOKEN_TTL_DAYS)).isoformat()
+
+
+def _token_expired(voucher: dict) -> bool:
+    """True only when the voucher carries a token_expiry that has passed.
+
+    Legacy tokens (no field) never expire - backward compatible with every
+    QR code already printed and stuck on parcels.
+    """
+    from datetime import datetime
+    from app.utils.datetime_utils import get_ist_now
+
+    raw = voucher.get("token_expiry")
+    if not raw:
+        return False
+    try:
+        expiry = datetime.fromisoformat(raw)
+        now = get_ist_now()
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=now.tzinfo)
+        return expiry <= now
+    except (TypeError, ValueError):
+        return False
+
+
 async def get_voucher_by_token(voucher_type: str, token: str):
     """
     Get voucher details by delivery token.
@@ -131,6 +169,15 @@ async def get_voucher_by_token(voucher_type: str, token: str):
             "$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}],
         })
     else:
+        return None, None
+
+    if voucher and _token_expired(voucher):
+        # Token carried an expiry that has passed (new-style tokens only;
+        # legacy tokens without token_expiry never reach this branch).
+        logging.warning(
+            "Expired delivery token used for %s (voucher id=%s)",
+            voucher_type, voucher.get("id"),
+        )
         return None, None
 
     return voucher, collection
@@ -674,6 +721,7 @@ async def create_manual_settlement_delivery(
         "courier": courier,
         "delivery_status": "pending",
         "delivery_token": delivery_token,
+        "token_expiry": delivery_token_expiry_iso(),
         "voucher_generated_at": now,
         "notes": notes,
         "created_at": now,
@@ -733,6 +781,7 @@ async def create_manual_return_delivery(
         "courier": courier,
         "delivery_status": "pending",
         "delivery_token": delivery_token,
+        "token_expiry": delivery_token_expiry_iso(),
         "voucher_generated_at": now,
         "notes": notes,
         "created_at": now,
