@@ -18,6 +18,7 @@ const FLOW = {
   print_unknown: { label: 'Check printer', className: 'bg-red-50 text-red-800', Icon: CircleAlert },
   attached_tallied: { label: 'Attached and scanned', className: 'bg-emerald-50 text-emerald-800', Icon: CheckCircle2 },
   no_tag: { label: 'No physical tag', className: 'bg-stone-100 text-stone-700', Icon: Tags },
+  allow_no_tag_sale: { label: 'Selling without tag (admin)', className: 'bg-emerald-50 text-emerald-800', Icon: Tags },
 };
 
 function workflow(item) {
