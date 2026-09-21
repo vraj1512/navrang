@@ -47,6 +47,7 @@ from app.config import Config
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from app.utils.rate_limiter import limiter
 
 def _safe_remote_address(request=None):
     """Return client IP when a Request is available, otherwise a safe fallback."""
@@ -360,6 +361,7 @@ async def register_complete(
 # ============================================================================
 
 @router.post("/auth/webauthn/login/options")
+@limiter.limit("10/minute")
 async def login_options(request: Request, body: dict):
     """
     Generate WebAuthn authentication options for biometric login
@@ -554,6 +556,7 @@ async def login_options(request: Request, body: dict):
 
 
 @router.post("/auth/webauthn/login/complete", response_model=LoginResponse)
+@limiter.limit("5/minute")
 async def login_complete(
     request: Request,
     response: Response,

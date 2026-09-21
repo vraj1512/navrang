@@ -9,7 +9,8 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
+from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import os
@@ -329,6 +330,14 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # Redis is recommended for production (supports multiple server instances)
 # Falls back to in-memory for single-server deployments (acceptable for low traffic)
+
+# 🔒 RATE LIMITING: prevents DoS and brute force attacks.
+# Sep 21 review #2: the limiter previously had NO endpoint decorators, so
+# docstring-claimed limits (login 5/min, verify-firm 3/min) were never enforced.
+# Sensitive endpoints import this same shared instance and decorate themselves;
+# SlowAPIMiddleware enforces per-endpoint limits on decorated routes.
+from app.utils.rate_limiter import limiter as shared_limiter, rate_limit_exceeded_handler
+
 redis_url = Config.REDIS_URL
 if redis_url:
     logging.info(f"✅ Rate limiter: Using Redis storage ({redis_url[:20]}...)")
@@ -339,16 +348,11 @@ else:
     else:
         logging.info("Rate limiter: Using in-memory storage (development mode)")
 
-limiter = Limiter(
-    key_func=get_remote_address,
-    # Global default per-IP (per-endpoint @limiter.limit decorators override this).
-    # 600/min = 10 req/s sustained — comfortably above any real-user pattern but
-    # tight enough to slow down aggressive scrapers and credential-stuffing bots.
-    default_limits=["600/minute"],
-    storage_uri=redis_url,  # Redis storage if available, else in-memory
-)
+limiter = shared_limiter
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+logging.info("✅ Rate limiter active: login 5/min, verify-firm 3/min, webauthn 5-10/min, default 600/min (Redis-backed when REDIS_URL set)")
 
 # ============ INCLUDE ALL ROUTERS ============
 
