@@ -202,6 +202,21 @@ def generate_delivery_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def delivery_token_expiry_iso() -> str:
+    """Expiry (IST ISO) for a token issued now.
+
+    Review #9: delivery tokens previously never expired. Mirrors
+    app/routers/delivery.py DELIVERY_TOKEN_TTL_DAYS (kept in sync).
+    """
+    import os
+    from datetime import timedelta
+
+    from app.utils.datetime_utils import get_ist_now
+
+    ttl_days = int(os.getenv("DELIVERY_TOKEN_TTL_DAYS", "90"))
+    return (get_ist_now() + timedelta(days=ttl_days)).isoformat()
+
+
 def generate_qr_code_image(url: str, size: int = 150) -> io.BytesIO:
     """
     Generate a QR code image for the given URL.

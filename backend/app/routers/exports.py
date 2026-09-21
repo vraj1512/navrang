@@ -85,11 +85,13 @@ async def export_settlement_pdf(
 
         # Save delivery token to database if not already saved (only for approved settlements)
         if not is_pending and not settlement.get('delivery_token'):
+            from app.services.pdf_generator import delivery_token_expiry_iso
             await database.db.settlements.update_one(
                 {"id": settlement_id},
                 {"$set": {
                     "delivery_token": delivery_token,
                     "delivery_status": "pending",
+                    "token_expiry": delivery_token_expiry_iso(),
                     "voucher_generated_at": datetime.now().isoformat()
                 }}
             )

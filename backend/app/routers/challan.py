@@ -292,7 +292,7 @@ async def download_challan_pdf(
     # Atomic: if two parallel PDF requests race, only the first write succeeds;
     # the second falls back to reading the now-set token. Prevents two PDFs
     # being issued with different tokens that don't match the persisted one.
-    from app.services.pdf_generator import generate_delivery_token
+    from app.services.pdf_generator import generate_delivery_token, delivery_token_expiry_iso
     delivery_token = doc.get("delivery_token")
     if not delivery_token:
         new_token = generate_delivery_token()
@@ -309,6 +309,7 @@ async def download_challan_pdf(
             {"$set": {
                 "delivery_token": new_token,
                 "delivery_status": "pending",
+                "token_expiry": delivery_token_expiry_iso(),
                 "updated_at": get_ist_now_isoformat(),
             }},
             return_document=True,
