@@ -5,7 +5,7 @@ Root endpoint and health check
 from fastapi import APIRouter, HTTPException
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
-from app.services.cache_service import redis_client
+from app.services import cache_service
 import logging
 
 from app import database
@@ -31,12 +31,15 @@ async def health_check():
     # routers/health.py's richer version, so surface scheduler staleness here
     # too - uptime monitors pinging /health should see a dead scheduler worker
     # without auth. "unknown" (no Redis / fresh deploy) never degrades status.
+    # NOTE: read redis_client as a module ATTRIBUTE at request time; a
+    # `from ... import redis_client` binding would still hold the startup-era
+    # None because connect_redis() reassigns the module attribute later.
     scheduler_status = "unknown"
     stale_jobs = []
     try:
         from app.scheduler.heartbeat import build_scheduler_health
 
-        report = await build_scheduler_health(redis_client)
+        report = await build_scheduler_health(cache_service.redis_client)
         scheduler_status = report.get("status", "unknown")
         stale_jobs = report.get("stale_jobs", [])
     except Exception as e:
