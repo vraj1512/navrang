@@ -77,7 +77,9 @@ const CustomerDebits = () => {
     setRemindersLoading(true);
     try {
       const data = await get(`/payment-reminders?page_size=100&firm_id=${currentFirmId}${statusFilter !== 'all' ? `&status=${statusFilter}` : ''}`);
-      setReminders(data.items || []);
+      // apiCall returns the axios response: body is in .data. The old page
+      // read data.items directly and silently rendered an empty list.
+      setReminders(data.data?.items || data.items || []);
     } catch {
       toast.error('Failed to load reminders');
     } finally {
@@ -479,9 +481,9 @@ const CustomerDebits = () => {
                 className="pl-9"
               />
             </div>
-            {activeTab === 'debits' && (
+            {(activeTab === 'debits' || activeTab === 'reminders') && (
               <div className="flex gap-1.5 flex-wrap">
-                {['all', 'pending', 'partial', 'overdue', 'paid'].map(s => (
+                {(activeTab === 'reminders' ? ['all', 'pending', 'sent', 'paid', 'cancelled'] : ['all', 'pending', 'partial', 'overdue', 'paid']).map(s => (
                   <Button
                     key={s} size="sm"
                     variant={statusFilter === s ? 'default' : 'outline'}
