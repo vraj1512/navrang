@@ -29,7 +29,7 @@ class Settlement(BaseModel):
     cash_paid: Optional[float] = Field(None, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
     voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
-    voucher_images: Optional[List[str]] = None  # Multiple voucher/receipt images (up to 20)
+    voucher_images: List[str] = Field(default_factory=list)  # Multiple voucher/receipt images (up to 20)
     voucher_pdf_url: Optional[str] = Field(None, max_length=1000)  # Generated A4 voucher PDF
     voucher_generated_at: Optional[str] = None  # Timestamp when voucher was generated
     insurance_value: Optional[float] = Field(None, le=100_000_000)  # Insurance value for shipment
@@ -97,7 +97,7 @@ class SettlementCreate(BaseModel):
     cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
     voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
-    voucher_images: Optional[List[str]] = None  # Multiple voucher/receipt images (up to 20)
+    voucher_images: List[str] = Field(default_factory=list)  # Multiple voucher/receipt images (up to 20)
     voucher_pdf_url: Optional[str] = Field(None, max_length=1000)  # Generated A4 voucher PDF
     voucher_generated_at: Optional[str] = None  # Timestamp when voucher was generated
     insurance_value: Optional[float] = Field(None, gt=0, le=100_000_000)  # Insurance value for shipment
