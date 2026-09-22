@@ -441,24 +441,27 @@ const TimelineEntry = ({
         <div className="flex items-center justify-between flex-wrap gap-3">
           {/* Image & Voucher Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Jewellery Images */}
-            {!isSettlement && entry.items?.map((item, idx) => (
-              item.jewellery_image && (
+            {/* Jewellery Images — render ALL attached photos per item
+                (jewellery_images[] list, falling back to legacy single
+                jewellery_image for old entries) */}
+            {!isSettlement && entry.items?.map((item, idx) => {
+              const itemImages = (item.jewellery_images?.length ? item.jewellery_images : (item.jewellery_image ? [item.jewellery_image] : []));
+              return itemImages.map((img, imgIdx) => (
                 <Button
-                  key={`img-${idx}`}
+                  key={`img-${idx}-${imgIdx}`}
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
-                    const imgUrl = convertToApiUrl(item.jewellery_image);
-                    onViewImage && onViewImage(imgUrl, `Item ${idx + 1}`);
+                    const imgUrl = convertToApiUrl(img);
+                    onViewImage && onViewImage(imgUrl, itemImages.length > 1 ? `Item ${idx + 1} · Photo ${imgIdx + 1}` : `Item ${idx + 1}`);
                   }}
                   className="bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <ImageIcon className="w-3 h-3 mr-1" />
-                  Item {idx + 1}
+                  {itemImages.length > 1 ? `Item ${idx + 1}·${imgIdx + 1}` : `Item ${idx + 1}`}
                 </Button>
-              )
-            ))}
+              ));
+            })}
 
             {/* Voucher Images */}
             {!isSettlement && entry.voucher_images?.length > 0 ? (
@@ -667,20 +670,21 @@ const TimelineEntry = ({
                     )}
                   </div>
                 </div>
-                {item.jewellery_image && (
+                {(item.jewellery_images?.length ? item.jewellery_images : (item.jewellery_image ? [item.jewellery_image] : [])).map((img, imgIdx, arr) => (
                   <Button
+                    key={`detail-img-${imgIdx}`}
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = convertToApiUrl(item.jewellery_image);
-                      onViewImage && onViewImage(imgUrl, `${item.item_description || `Item ${idx + 1}`}`);
+                      const imgUrl = convertToApiUrl(img);
+                      onViewImage && onViewImage(imgUrl, arr.length > 1 ? `${item.item_description || `Item ${idx + 1}`} · Photo ${imgIdx + 1}` : (item.item_description || `Item ${idx + 1}`));
                     }}
-                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold"
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold mr-2"
                   >
                     <ImageIcon className="w-4 h-4 mr-2" />
-                    View Image
+                    {arr.length > 1 ? `Photo ${imgIdx + 1}` : 'View Image'}
                   </Button>
-                )}
+                ))}
               </div>
 
               {/* Main Weight & Purity Grid */}
