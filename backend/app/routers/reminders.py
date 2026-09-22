@@ -24,10 +24,14 @@ from slowapi.util import get_remote_address
 
 
 def _resolve_firm(request: Request) -> str:
-    """Resolve firm context the same way as the IE1 middleware: explicit
-    query param, else default NJ. Request is validated by verify_firm_access
-    when firm_id=IE1."""
-    return request.query_params.get("firm_id", "NJ") or "NJ"
+    """Resolve firm context exactly like advance.py: query param wins, NJ is
+    the default, IE1 requires a valid short-lived X-Firm-Token (verified via
+    verify_firm_access)."""
+    from app.dependencies import verify_firm_access
+    firm_id = request.query_params.get("firm_id", "NJ") or "NJ"
+    if firm_id not in ("NJ", "IE1"):
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    return verify_firm_access(firm_id, request)
 def _safe_remote_address(request=None):
     """Return client IP when a Request is available, otherwise a safe fallback."""
     try:

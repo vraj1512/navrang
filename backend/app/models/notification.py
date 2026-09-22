@@ -22,6 +22,10 @@ class PaymentReminder(BaseModel):
     status: str = "pending"  # "pending", "sent", "paid", "skipped"
     whatsapp_sent: bool = False
     push_sent: bool = False
+    # Multi-firm support: "NJ" (default) or "IE1". Missing = treated as "NJ"
+    # by the firm-filtered list endpoints. Scheduler-created reminders also
+    # carry this (installments are customer-scoped but reminders are per-firm).
+    firm_id: Optional[str] = "NJ"
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
 
     class Config:

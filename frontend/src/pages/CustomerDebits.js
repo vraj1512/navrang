@@ -8,7 +8,7 @@ import { Label } from '../components/ui/label';
 import {
   ArrowLeft, CreditCard, Plus, DollarSign, Calendar,
   CheckCircle2, AlertCircle, Search, FileText, ExternalLink,
-  Clock, X, ChevronDown
+  Clock, X, ChevronDown, Bell
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post, put } from '../utils/api';
