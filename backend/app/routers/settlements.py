@@ -20,6 +20,7 @@ from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import get_current_user, require_role, require_settlement_access, verify_firm_access, firm_scope_filter
 from app.services.cache_service import invalidate_cache
+from app.utils.audit import create_audit_log
 from app.services.r2_service import get_r2_client
 
 
