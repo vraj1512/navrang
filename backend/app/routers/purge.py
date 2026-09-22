@@ -784,6 +784,7 @@ async def get_trash(
 async def permanent_delete_one(
     collection: str,
     record_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -813,6 +814,22 @@ async def permanent_delete_one(
     result = await coll.delete_one(query)
     if result.deleted_count == 0:
         raise HTTPException(status_code=409, detail="Record was restored or already removed. Refresh and try again.")
+
+    # Audit every permanent delete: soft-deleted records are recoverable from
+    # backups, but ONLY if we know they were removed. The Sep-22 incident
+    # (30 records hard-deleted with zero trace) happened because this had
+    # no logging at all.
+    try:
+        await create_audit_log(
+            action="trash_permanent_delete",
+            resource_type=collection,
+            resource_id=record_id,
+            user=current_user,
+            details={"collection": collection, "record": record},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    except Exception as audit_error:
+        logging.warning("Trash permanent-delete audit failed for %s/%s: %s", collection, record_id, audit_error)
 
     return {"message": "Permanently deleted", "id": record_id, "collection": collection}
 @router.post("/trash/{collection}/{record_id}/restore")
