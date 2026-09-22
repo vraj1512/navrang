@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronLeft, Search, RefreshCw, Trash2, RotateCcw } from 'lucide-react';
+import { ChevronLeft, Search, RefreshCw, Trash2, RotateCcw, AlertTriangle, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import AppLayout from '../components/AppLayout';
@@ -31,6 +31,9 @@ export default function Trash() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
+  const [showEmptyModal, setShowEmptyModal] = useState(false);
+  const [emptyConfirmText, setEmptyConfirmText] = useState('');
+  const [emptying, setEmptying] = useState(false);
 
   const fetchTrash = useCallback(async () => {
     try {
@@ -67,6 +70,23 @@ export default function Trash() {
     } catch { toast.error('Failed to delete'); }
   };
 
+  const handleEmptyAll = async () => {
+    if (emptyConfirmText !== 'DELETE' || emptying) return;
+    setEmptying(true);
+    try {
+      const res = await del(`/trash/empty?firm_id=${currentFirmId}`);
+      const data = res.data || res;
+      toast.success(`Trash emptied — ${data.total ?? 0} records permanently deleted`);
+      setShowEmptyModal(false);
+      setEmptyConfirmText('');
+      fetchTrash();
+    } catch {
+      toast.error('Failed to empty trash');
+    } finally {
+      setEmptying(false);
+    }
+  };
+
   const filterTabs = ['All', ...Object.keys(byType)];
   const filtered = items.filter(item => {
     const matchesSearch = !search.trim() || (item.label || '').toLowerCase().includes(search.toLowerCase()) || (item.sub_label || '').toLowerCase().includes(search.toLowerCase());
@@ -82,18 +102,29 @@ export default function Trash() {
           <ChevronLeft size={18} />
         </button>
         <span className="font-bold text-gray-900">Trash</span>
-        <button onClick={fetchTrash} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
-          <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
-        </button>
-      </div>
-
-      {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
-        <div>
-          <h1 className="font-bold text-gray-900 text-xl">Trash</h1>
-          <p className="text-sm text-gray-500">{total} soft-deleted records</p>
+        <div className="flex items-center gap-2">
+          {total > 0 && (
+            <button onClick={() => { setEmptyConfirmText(''); setShowEmptyModal(true); }} className="flex items-center gap-1 bg-red-50 text-red-600 text-xs font-semibold px-2.5 py-1.5 rounded-xl">
+              <Trash2 size={13} /> Empty All
+            </button>
+          )}
+          <button onClick={fetchTrash} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
+            <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
       </div>
+
+        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+          <div>
+            <h1 className="font-bold text-gray-900 text-xl">Trash</h1>
+            <p className="text-sm text-gray-500">{total} soft-deleted records</p>
+          </div>
+          {total > 0 && (
+            <button onClick={() => { setEmptyConfirmText(''); setShowEmptyModal(true); }} className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-xl">
+              <Trash2 size={15} /> Empty All ({total})
+            </button>
+          )}
+        </div>
 
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
         {/* Search */}
@@ -176,6 +207,50 @@ export default function Trash() {
           ))}
         </div>
       </div>
+
+      {/* Empty All confirmation modal */}
+      {showEmptyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !emptying && setShowEmptyModal(false)}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5 text-red-600" />
+                </div>
+                <h2 className="font-bold text-gray-900 text-lg">Empty entire trash?</h2>
+              </div>
+              <button onClick={() => setShowEmptyModal(false)} disabled={emptying} className="text-gray-400 hover:text-gray-600">
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-sm text-gray-600 mb-1">
+              This will <b>permanently delete all {total} records</b> in the trash across every type — invoices, settlements, stock, everything.
+            </p>
+            <p className="text-xs text-red-500 font-medium mb-4">They cannot be restored after this. Recovery would require a server backup.</p>
+            <label className="text-xs font-medium text-gray-700 block mb-1.5">Type DELETE to confirm</label>
+            <input
+              autoFocus
+              value={emptyConfirmText}
+              onChange={e => setEmptyConfirmText(e.target.value)}
+              placeholder="DELETE"
+              className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-red-400 mb-4"
+              disabled={emptying}
+            />
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowEmptyModal(false)} disabled={emptying} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Cancel
+              </button>
+              <button
+                onClick={handleEmptyAll}
+                disabled={emptyConfirmText !== 'DELETE' || emptying}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {emptying ? 'Deleting...' : `Permanently delete ${total} records`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <BottomNavigation />
     </AppLayout>

@@ -524,20 +524,25 @@ const TimelineEntry = ({
               </div>
             ) : null}
 
-            {/* Settlement Voucher/PDF */}
-            {isSettlement && entry.voucher_image && (
-              <Button
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const imgUrl = convertToApiUrl(entry.voucher_image);
-                  onViewImage && onViewImage(imgUrl, 'Settlement Voucher');
-                }}
-                className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
-              >
-                <FileText className="w-3 h-3 mr-1" />
-                Voucher
-              </Button>
+            {/* Settlement Voucher/PDF — supports multiple voucher images
+                (new settlements store voucher_images[]; older ones only
+                voucher_image, so fall back to it) */}
+            {isSettlement && (entry.voucher_images?.length > 0 || entry.voucher_image) && (
+              (entry.voucher_images?.length > 0 ? entry.voucher_images : [entry.voucher_image]).map((img, idx, arr) => (
+                <Button
+                  key={`settlement-voucher-${idx}`}
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(img);
+                    onViewImage && onViewImage(imgUrl, arr.length > 1 ? `Settlement Voucher ${idx + 1}` : 'Settlement Voucher');
+                  }}
+                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                >
+                  <FileText className="w-3 h-3 mr-1" />
+                  {arr.length > 1 ? `Voucher ${idx + 1}` : 'Voucher'}
+                </Button>
+              ))
             )}
             {isSettlement && (
               <Button
