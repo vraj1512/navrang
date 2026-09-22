@@ -372,6 +372,7 @@ const LedgerView = () => {
 
   // ── Attach images to an existing ledger record (vouchers / jewellery photos) ──
   const [attachTarget, setAttachTarget] = useState(null);   // { id, kind, label }
+  const [attachField, setAttachField] = useState('voucher_images'); // entry attach target: voucher_images | jewellery_images
   const [attachFiles, setAttachFiles] = useState([]);       // File[] pending upload
   const [attaching, setAttaching] = useState(false);
   const attachInputRef = React.useRef(null);
@@ -382,6 +383,7 @@ const LedgerView = () => {
       return;
     }
     setAttachFiles([]);
+    setAttachField('voucher_images');
     setAttachTarget({
       id: entry.id,
       kind,
@@ -420,7 +422,7 @@ const LedgerView = () => {
       if (attachTarget.kind === 'settlement') {
         await apiClient.post(`/settlements/${attachTarget.id}/voucher-images`, uploaded);
       } else {
-        await apiClient.post(`/jewellery-entries/${attachTarget.id}/attach-images?field=voucher_images`, uploaded);
+        await apiClient.post(`/jewellery-entries/${attachTarget.id}/attach-images?field=${attachField}`, uploaded);
       }
 
       toast.success(`✅ ${uploaded.length} image${uploaded.length > 1 ? 's' : ''} attached!`, { id: loadingToastId });
@@ -1533,6 +1535,34 @@ const LedgerView = () => {
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Uploading for <b>{attachTarget?.label}</b>. Photos are compressed automatically before upload.
           </p>
+          {attachTarget?.kind === 'entry' && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAttachField('voucher_images')}
+                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${
+                  attachField === 'voucher_images'
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                    : 'border-gray-200 text-gray-600 hover:border-indigo-300'
+                }`}
+              >
+                Voucher images
+                <span className="block text-xs font-normal text-gray-500 mt-0.5">Entry-level receipt pages</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAttachField('jewellery_images')}
+                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${
+                  attachField === 'jewellery_images'
+                    ? 'border-purple-600 bg-purple-50 text-purple-700'
+                    : 'border-gray-200 text-gray-600 hover:border-purple-300'
+                }`}
+              >
+                Jewellery photos
+                <span className="block text-xs font-normal text-gray-500 mt-0.5">Attach to every item</span>
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => attachInputRef.current?.click()}
