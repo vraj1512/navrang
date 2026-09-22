@@ -254,6 +254,9 @@ async def create_payment_reminders():
                 "reminder_type": "installment",
                 "status": "pending",
                 "retry_count": 0,
+                # Firm context from the plan so IE1 reminders show in the IE1
+                # dues list (missing/None is treated as NJ by the firm filter).
+                "firm_id": plan.get("firm_id") or "NJ",
                 "created_at": get_ist_now_isoformat()
             }
 
