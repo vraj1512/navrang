@@ -13,7 +13,8 @@ import {
   Calendar,
   Scale,
   HandCoins,
-  User
+  User,
+  ImagePlus
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 
@@ -39,6 +40,7 @@ const TimelineEntry = ({
   onDelete,
   onDownloadPDF,
   onViewImage,
+  onAttachImages,
   backendUrl
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -53,6 +55,7 @@ const TimelineEntry = ({
   const isSettlement = type === 'settlement';
   const isSupplierReturn = type === 'return';
   const isPending = entry.status === 'pending';
+  const canAttachImages = Boolean(onAttachImages) && !entry.isPendingApproval && !isPending;
 
   // Generate short ID from full ID
   const getShortId = () => {
@@ -592,6 +595,20 @@ const TimelineEntry = ({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2">
+            {canAttachImages && (
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAttachImages && onAttachImages(entry, isSettlement ? 'settlement' : 'entry');
+                }}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-4 py-2 font-semibold"
+                title="Upload voucher or jewellery photos onto this record"
+              >
+                <ImagePlus className="w-4 h-4 mr-1" />
+                {isSettlement ? 'Voucher' : 'Photos'}
+              </Button>
+            )}
             {!isPending && !isSupplierReturn && (
               <Button
                 size="sm"

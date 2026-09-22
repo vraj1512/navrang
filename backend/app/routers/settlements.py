@@ -2,10 +2,10 @@
 Settlements API Routes
 Supplier settlement tracking and ledger management
 """
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Body
 from datetime import date
 from app.utils.datetime_utils import get_ist_now_isoformat
-from typing import Union
+from typing import List, Union
 import logging
 import os
 import re
@@ -422,6 +422,15 @@ async def update_settlement(
                            "delivery_token", "delivery_status", "delivered_at",
                            "delivery_confirmed_by"):
             update_data.pop(_protected, None)
+        # Voucher images: SettlementCreate defaults voucher_images to [] and
+        # voucher_image to None when the caller doesn't send them. Only
+        # overwrite when the client explicitly supplies values — otherwise
+        # every edit from a client that doesn't carry voucher state would
+        # silently wipe the stored vouchers.
+        if not settlement_obj.voucher_images:
+            update_data.pop('voucher_images', None)
+        if settlement_obj.voucher_image is None:
+            update_data.pop('voucher_image', None)
         new_updated_at = get_ist_now_isoformat()
         update_data['updated_at'] = new_updated_at
 
@@ -534,6 +543,67 @@ async def update_settlement(
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Failed to update settlement: {str(e)}")
+
+
+@router.post("/settlements/{settlement_id}/voucher-images")
+async def attach_settlement_voucher_images(
+    settlement_id: str,
+    request: Request,
+    image_urls: List[str] = Body(..., description="Uploaded voucher image URLs to append (max 20 total)"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """
+    Attach uploaded voucher/receipt image(s) to an EXISTING settlement.
+
+    Used from the Ledger: the entry is made first (often by staff), the admin
+    then photographs the physical voucher and attaches it after the fact.
+    Appends to voucher_images[], mirrors into legacy voucher_image when empty.
+    """
+    if not isinstance(image_urls, list) or not image_urls:
+        raise HTTPException(status_code=400, detail="image_urls must be a non-empty list")
+
+    result = await database.db.settlements.find_one({"id": settlement_id, "deleted_at": None})
+    if not result:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    existing = result.get("voucher_images") or []
+    if result.get("voucher_image") and result.get("voucher_image") not in existing:
+        existing = existing + [result["voucher_image"]]
+
+    cleaned = []
+    for u in image_urls:
+        if not isinstance(u, str) or not u.strip():
+            raise HTTPException(status_code=400, detail="image_urls must contain URL strings")
+        cleaned.append(u.strip())
+    if len(existing) + len(cleaned) > 20:
+        raise HTTPException(status_code=400, detail=f"Maximum 20 voucher images per settlement (currently {len(existing)})")
+
+    new_list = existing + cleaned
+    update_fields = {
+        "voucher_images": new_list,
+        "voucher_image": result.get("voucher_image") or new_list[0],
+        "updated_at": get_ist_now_isoformat(),
+        "last_modified_by": current_user["username"],
+        "last_modified_at": get_ist_now_isoformat(),
+    }
+    await database.db.settlements.update_one({"id": settlement_id}, {"$set": update_fields})
+
+    try:
+        await create_audit_log(
+            action="settlement_vouchers_attached",
+            resource_type="settlement",
+            resource_id=settlement_id,
+            user=current_user,
+            details={"attached": cleaned, "total_vouchers": len(new_list)},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    except Exception as audit_error:
+        logging.warning("Settlement voucher-attach audit failed for %s: %s", settlement_id, audit_error)
+
+    await invalidate_cache(f"ledger:supplier:{result.get('supplier_id')}")
+    await invalidate_cache("ledger:*")
+    return {"message": f"Attached {len(cleaned)} voucher image(s)", "voucher_images": new_list}
+
 
 @router.delete("/settlements/{settlement_id}")
 async def delete_settlement(

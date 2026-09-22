@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import apiClient from "../utils/api";
 import { API } from "../App";
 import { convertToApiUrl } from "../utils/imageUtils";
+import imageCompression from "browser-image-compression";
 import { Card } from "../components/ui/card";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
@@ -23,7 +24,9 @@ import {
   TrendingDown,
   HandCoins,
   Scale,
-  Calculator
+  Calculator,
+  Upload,
+  X
 } from 'lucide-react';
 
 // 🎨 NEW: Smart Ledger Components
@@ -365,6 +368,71 @@ const LedgerView = () => {
       return;
     }
     setEditingEntry(entry);
+  };
+
+  // ── Attach images to an existing ledger record (vouchers / jewellery photos) ──
+  const [attachTarget, setAttachTarget] = useState(null);   // { id, kind, label }
+  const [attachFiles, setAttachFiles] = useState([]);       // File[] pending upload
+  const [attaching, setAttaching] = useState(false);
+  const attachInputRef = React.useRef(null);
+
+  const openAttachDialog = (entry, kind) => {
+    if (kind === 'settlement' && entry.isPendingApproval) {
+      toast.error("This settlement is pending approval. Attach vouchers after it is approved.");
+      return;
+    }
+    setAttachFiles([]);
+    setAttachTarget({
+      id: entry.id,
+      kind,
+      label: entry.supplier_name || entry.supplier || 'record',
+    });
+  };
+
+  const handleAttachUpload = async () => {
+    if (!attachTarget || !attachFiles.length || attaching) return;
+    setAttaching(true);
+    const uploaded = [];
+    const loadingToastId = toast.loading(`Compressing ${attachFiles.length} image${attachFiles.length > 1 ? 's' : ''}...`);
+    try {
+      for (let i = 0; i < attachFiles.length; i++) {
+        toast.loading(`Uploading image ${i + 1} of ${attachFiles.length}...`, { id: loadingToastId });
+        // Compress client-side before upload: raw camera photos are 3-8MB and
+        // crawl on shop Wi-Fi. Server compresses again as defense in depth.
+        let file = attachFiles[i];
+        try {
+          file = await imageCompression(file, {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+            quality: 0.85,
+            preserveExif: false,
+          });
+        } catch (compErr) {
+          console.warn('Attach compression failed, using original:', compErr);
+        }
+        const formData = new FormData();
+        formData.append('file', new File([file], attachFiles[i].name, { type: file.type || 'image/jpeg', lastModified: Date.now() }));
+        const res = await apiClient.post('/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+        uploaded.push(res.data.url);
+      }
+
+      if (attachTarget.kind === 'settlement') {
+        await apiClient.post(`/settlements/${attachTarget.id}/voucher-images`, uploaded);
+      } else {
+        await apiClient.post(`/jewellery-entries/${attachTarget.id}/attach-images?field=voucher_images`, uploaded);
+      }
+
+      toast.success(`✅ ${uploaded.length} image${uploaded.length > 1 ? 's' : ''} attached!`, { id: loadingToastId });
+      setAttachTarget(null);
+      setAttachFiles([]);
+      await fetchSupplierDetails(selectedSupplierId);
+    } catch (error) {
+      const errorMsg = error.response?.data?.detail || error.message || 'Unknown error';
+      toast.error(`Failed to attach images: ${errorMsg}`, { id: loadingToastId });
+    } finally {
+      setAttaching(false);
+    }
   };
 
   // Auto-calculate fine payable when weights/purity/wastage changes
@@ -880,6 +948,7 @@ const LedgerView = () => {
                         onDelete={handleDeleteEntry}
                         onDownloadPDF={downloadSettlementPDF}
                         onViewImage={viewImage}
+                        onAttachImages={openAttachDialog}
                         backendUrl={BACKEND_URL}
                       />
                     </div>
@@ -911,6 +980,7 @@ const LedgerView = () => {
                         onDelete={handleDeleteSettlement}
                         onDownloadPDF={downloadSettlementPDF}
                         onViewImage={viewImage}
+                        onAttachImages={openAttachDialog}
                         backendUrl={BACKEND_URL}
                       />
                     </div>
@@ -1449,6 +1519,69 @@ const LedgerView = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Attach Images dialog (ledger records: jewellery entries + settlements) */}
+      <Dialog open={Boolean(attachTarget)} onOpenChange={(open) => { if (!open && !attaching) { setAttachTarget(null); setAttachFiles([]); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {attachTarget?.kind === 'settlement' ? 'Attach Voucher Images' : 'Attach Voucher / Jewellery Images'}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Uploading for <b>{attachTarget?.label}</b>. Photos are compressed automatically before upload.
+          </p>
+          <button
+            type="button"
+            onClick={() => attachInputRef.current?.click()}
+            disabled={attaching}
+            className="w-full flex flex-col items-center justify-center py-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl hover:border-indigo-500 transition-all"
+          >
+            <Upload className="w-10 h-10 text-gray-400 mb-2" />
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Click to select images</span>
+            <span className="text-xs text-gray-500 mt-1">JPG, PNG, WebP — select multiple</span>
+          </button>
+          <input
+            ref={attachInputRef}
+            type="file"
+            accept="image/jpeg,image/jpg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              setAttachFiles(Array.from(e.target.files || []));
+              e.target.value = '';
+            }}
+          />
+          {attachFiles.length > 0 && (
+            <div className="grid grid-cols-4 gap-2">
+              {attachFiles.map((f, idx) => (
+                <div key={`${f.name}-${idx}`} className="relative">
+                  <img src={URL.createObjectURL(f)} alt={f.name} className="w-full h-16 object-cover rounded-lg border border-gray-200" />
+                  <button
+                    type="button"
+                    onClick={() => setAttachFiles(prev => prev.filter((_, i) => i !== idx))}
+                    className="absolute -top-1.5 -right-1.5 bg-red-600 text-white p-0.5 rounded-full"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={attaching} onClick={() => { setAttachTarget(null); setAttachFiles([]); }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAttachUpload}
+              disabled={!attachFiles.length || attaching}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {attaching ? 'Uploading...' : `Attach ${attachFiles.length || ''} image${attachFiles.length === 1 ? '' : 's'}`}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
