@@ -81,7 +81,6 @@ export default function AdvanceMoney() {
 
   const handleSubmit = async () => {
     if (!form.customer_name.trim()) return toast.error('Customer name required');
-    if (!form.customer_id) return toast.error('Select an existing customer');
     if (!form.amount || parseFloat(form.amount) <= 0) return toast.error('Amount must be > 0');
 
     if (!createAdvanceKeyRef.current) {
@@ -90,7 +89,9 @@ export default function AdvanceMoney() {
     setSubmitting(true);
     try {
       await post('/advances', {
-        customer_id: form.customer_id,
+        // customer_id empty => backend resolves-or-creates a walk-in customer
+        // from the name + optional phone (new-customer support)
+        customer_id: form.customer_id || undefined,
         customer_name: form.customer_name.trim(),
         customer_phone: form.customer_phone.trim() || undefined,
         amount: parseFloat(form.amount),
@@ -456,10 +457,16 @@ export default function AdvanceMoney() {
                     ))}
                   </div>
                 )}
-                {form.customer_id && (
+                {form.customer_id ? (
                   <div className="mt-1 flex items-center gap-2">
                     <span className="text-xs text-emerald-600 font-semibold">✓ Existing customer linked</span>
                     <button onClick={() => setForm({ ...form, customer_id: '', customer_phone: '' })} className="text-xs text-gray-400 hover:text-gray-600">Clear</button>
+                  </div>
+                ) : (
+                  <div className="mt-1.5 flex items-start gap-2 bg-emerald-50 border border-emerald-100 rounded-lg px-2.5 py-2">
+                    <span className="text-[11px] text-emerald-700 leading-snug">
+                      <b>New customer?</b> Just type the name above and leave it unlinked — the customer record is created automatically with this advance.
+                    </span>
                   </div>
                 )}
               </div>

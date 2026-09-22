@@ -19,7 +19,7 @@
  * register() call in src/utils/notifications.js, then redeploy frontend.
  */
 
-const CACHE_NAME = 'navrang-static-v1';
+const CACHE_NAME = 'navrang-static-v2';  // v2: purges stale caches from devices that held the old SW
 
 self.addEventListener('install', () => {
   // Activate this worker as soon as it finishes installing.
