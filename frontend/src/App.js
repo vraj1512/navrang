@@ -91,7 +91,6 @@ const TrackOrder = lazy(() => import("./pages/TrackOrder"));
 
 // 💳 Customer Finance
 const CustomerDebits = lazy(() => import("./pages/CustomerDebits"));
-const PaymentReminders = lazy(() => import("./pages/PaymentReminders"));
 
 
 
@@ -615,8 +614,9 @@ function App() {
                       <Route
                         path="/payment-reminders"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['installments']}>
-                            <PaymentReminders />
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['installments', 'customers']}>
+                            {/* Reminders merged into the unified Dues hub */}
+                            <Navigate to="/customer-debits" replace />
                           </ProtectedRoute>
                         }
                       />

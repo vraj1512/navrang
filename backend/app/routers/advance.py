@@ -114,14 +114,50 @@ async def create_advance(
 
     Supports optional `idempotency_key` to prevent duplicate inserts on network
     retry. Reusing a key with different advance details is rejected.
+
+    NEW CUSTOMER SUPPORT: when `customer_id` is omitted, the customer is
+    resolved-or-created from `customer_name` + optional `customer_phone`.
+    If the phone matches an existing customer, that customer is reused;
+    otherwise a minimal customer record is created first.
     """
     firm_id = _resolve_advance_firm(request, data.firm_id)
     customer_id = (data.customer_id or "").strip()
     if not customer_id:
-        raise HTTPException(
-            status_code=400,
-            detail="Select an existing customer before recording advance money",
-        )
+        # ── NEW-CUSTOMER FLOW ──
+        # Resolve by phone when provided (prevents duplicates); otherwise
+        # create a fresh walk-in customer from the name alone.
+        customer_name = data.customer_name.strip()
+        if not customer_name:
+            raise HTTPException(status_code=400, detail="Customer name is required")
+        phone = (data.customer_phone or "").strip()
+        existing = None
+        if phone:
+            import re as _re
+            sanitized = _re.sub(r'[^\d+]', '', phone)
+            if not _re.match(r'^\+?[1-9]\d{6,14}$', sanitized):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid phone number format. Use e.g. +919876543210 or 10 digits"
+                )
+            existing = await database.db.customers.find_one({"contact": sanitized, "deleted_at": None})
+        if existing:
+            customer_id = existing["id"]
+        else:
+            from app.models.customer import Customer
+            new_customer = Customer(name=customer_name, contact=(phone and _re.sub(r'[^\d+]', '', phone)) or None)
+            cust_dict = new_customer.dict()
+            await database.db.customers.insert_one(cust_dict)
+            customer_id = new_customer.id
+            try:
+                await create_audit_log(
+                    action="create",
+                    resource_type="customer",
+                    resource_id=customer_id,
+                    user=current_user,
+                    details={"source": "advance_money_walkin", "customer_name": customer_name},
+                )
+            except Exception as audit_err:
+                logging.warning("Walk-in customer audit failed: %s", audit_err)
     if not data.customer_name.strip():
         raise HTTPException(status_code=400, detail="Customer name is required")
     amount = round(float(data.amount), 2)

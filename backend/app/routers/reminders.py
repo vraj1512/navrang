@@ -8,7 +8,7 @@ from typing import Optional
 import logging
 
 from app import database
-from app.models.notification import PaymentReminder, PaymentReminderCreate
+from app.models.notification import PaymentReminder, PaymentReminderCreate, reminder_display_amount
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
@@ -21,6 +21,13 @@ from app.services.whatsapp_service import (
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+
+
+def _resolve_firm(request: Request) -> str:
+    """Resolve firm context the same way as the IE1 middleware: explicit
+    query param, else default NJ. Request is validated by verify_firm_access
+    when firm_id=IE1."""
+    return request.query_params.get("firm_id", "NJ") or "NJ"
 def _safe_remote_address(request=None):
     """Return client IP when a Request is available, otherwise a safe fallback."""
     try:
@@ -52,7 +59,8 @@ async def create_payment_reminder(
         amount=reminder.amount,
         reminder_type=reminder.reminder_type,
         status="pending",
-        retry_count=0
+        retry_count=0,
+        firm_id=_resolve_firm(request),
     )
 
     await database.db.payment_reminders.insert_one(reminder_obj.dict())
@@ -88,6 +96,11 @@ async def get_pending_reminders(
 
     # Transform to PaymentReminder models
     result["items"] = [PaymentReminder(**reminder).dict() for reminder in result["items"]]
+    # Scheduler docs store the payable amount in `amount_due` (amount=None).
+    # Fill `amount` from the fallback so every row renders a value client-side.
+    for item in result["items"]:
+        if item.get("amount") is None:
+            item["amount"] = reminder_display_amount(item)
     return result
 
 @router.get("/payment-reminders/due-today")
@@ -194,13 +207,49 @@ async def mark_reminder_paid(
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Mark reminder as paid"""
+    reminder = await database.db.payment_reminders.find_one({"id": reminder_id})
+    if not reminder:
+        raise HTTPException(status_code=404, detail="Reminder not found")
     result = await database.db.payment_reminders.update_one(
         {"id": reminder_id},
         {"$set": {"status": "paid"}}
     )
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Reminder not found")
+
+    # If this reminder is tied to an installment schedule, mark the schedule
+    # paid too — otherwise the plan still shows it pending and the scheduler
+    # re-creates a fresh reminder for the same due amount tomorrow.
+    schedule_id = reminder.get("schedule_id")
+    if schedule_id:
+        await database.db.installment_schedules.update_one(
+            {"id": schedule_id, "status": {"$in": ["pending", "overdue", "partial"]}},
+            {"$set": {"status": "paid", "paid_at": get_ist_now_isoformat()}},
+        )
+
     return {"message": "Reminder marked as paid"}
+
+
+@router.put("/payment-reminders/{reminder_id}/cancel")
+async def cancel_reminder(
+    reminder_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+):
+    """Cancel a reminder (no longer relevant — customer paid outside the app,
+    plan deleted, entered by mistake, etc.). Cancelled reminders never send."""
+    result = await database.db.payment_reminders.update_one(
+        {"id": reminder_id, "status": {"$in": ["pending", "sent", "failed"]}},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": get_ist_now_isoformat(),
+        }}
+    )
+    if result.modified_count == 0:
+        existing = await database.db.payment_reminders.find_one({"id": reminder_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Reminder not found")
+        return {"message": "Reminder was already resolved", "status": existing.get("status")}
+    return {"message": "Reminder cancelled"}
 
 
 @router.post("/payment-reminders/{reminder_id}/send")
