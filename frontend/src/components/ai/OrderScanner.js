@@ -54,10 +54,26 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
     reader.onload = (e) => setPreviewImage(e.target.result);
     reader.readAsDataURL(file);
 
+    // Compress before upload: camera photos are 3-8MB and slow to send on
+    // shop Wi-Fi; the AI only needs a readable 1600px image.
+    let uploadFile = file;
+    try {
+      const { default: imageCompression } = await import('browser-image-compression');
+      uploadFile = await imageCompression(file, {
+        maxSizeMB: 1,
+        maxWidthOrHeight: 1600,
+        useWebWorker: true,
+        quality: 0.85,
+        preserveExif: false,
+      });
+    } catch (err) {
+      console.warn('Scan image compression failed, sending original:', err);
+    }
+
     setScanningForm(true);
 
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('image', uploadFile);
 
     try {
       const response = await apiClient.post('/ai/vision/scan-order-form', formData, {

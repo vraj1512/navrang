@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field, validator
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -29,6 +29,7 @@ class Settlement(BaseModel):
     cash_paid: Optional[float] = Field(None, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
     voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
+    voucher_images: Optional[List[str]] = None  # Multiple voucher/receipt images (up to 20)
     voucher_pdf_url: Optional[str] = Field(None, max_length=1000)  # Generated A4 voucher PDF
     voucher_generated_at: Optional[str] = None  # Timestamp when voucher was generated
     insurance_value: Optional[float] = Field(None, le=100_000_000)  # Insurance value for shipment
@@ -68,6 +69,23 @@ class Settlement(BaseModel):
             raise ValueError('Amount cannot be negative')
         return v
 
+    @validator('voucher_images', pre=True)
+    def normalize_voucher_images(cls, v):
+        # Accept None, a single URL string, or a list; store as a clean list.
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v] if v else []
+        if isinstance(v, (list, tuple)):
+            out = []
+            for item in v:
+                if isinstance(item, str) and item.strip():
+                    out.append(item.strip())
+                elif item is not None and not isinstance(item, str):
+                    raise ValueError('voucher_images must be a list of URL strings')
+            return out[:20]
+        raise ValueError('voucher_images must be a list of URL strings')
+
 
 class SettlementCreate(BaseModel):
     """Settlement creation model"""
@@ -79,6 +97,7 @@ class SettlementCreate(BaseModel):
     cash_paid: Optional[float] = Field(None, ge=0, le=100_000_000)
     notes: Optional[str] = Field(None, max_length=1000)
     voucher_image: Optional[str] = Field(None, max_length=1000)  # Optional settlement receipt/voucher
+    voucher_images: Optional[List[str]] = None  # Multiple voucher/receipt images (up to 20)
     voucher_pdf_url: Optional[str] = Field(None, max_length=1000)  # Generated A4 voucher PDF
     voucher_generated_at: Optional[str] = None  # Timestamp when voucher was generated
     insurance_value: Optional[float] = Field(None, gt=0, le=100_000_000)  # Insurance value for shipment
@@ -100,6 +119,23 @@ class SettlementCreate(BaseModel):
         if v < 0:
             raise ValueError('Amount cannot be negative')
         return v
+
+    @validator('voucher_images', pre=True)
+    def normalize_voucher_images(cls, v):
+        # Same normalization as Settlement: accept str / list, clean, cap at 20
+        if v is None:
+            return []
+        if isinstance(v, str):
+            return [v] if v else []
+        if isinstance(v, (list, tuple)):
+            out = []
+            for item in v:
+                if isinstance(item, str) and item.strip():
+                    out.append(item.strip())
+                elif item is not None and not isinstance(item, str):
+                    raise ValueError('voucher_images must be a list of URL strings')
+            return out[:20]
+        raise ValueError('voucher_images must be a list of URL strings')
 
 
 class LedgerSummary(BaseModel):
