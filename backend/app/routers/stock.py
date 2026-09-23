@@ -3488,9 +3488,9 @@ class StockSetLinkRequest(BaseModel):
 
     tag_numbers: List[int] = Field(
         ...,
-        min_length=2,
+        min_length=1,
         max_length=10,
-        description="Tag numbers to combine, including the tag in the URL path",
+        description="Additional tag numbers to combine; the URL path tag is always included. At least 2 distinct tags are required overall.",
     )
     note: Optional[str] = Field(None, max_length=100, description="Optional label e.g. 'Half set + tops'")
 
@@ -3575,10 +3575,23 @@ async def link_stock_set(
     set_group_id = existing_ids.pop() if existing_ids else _generate_set_group_id(all_tags)
     note = (payload.note or "").strip()[:100] or None
 
-    # Read fresh member lists per tag so a concurrent set change is not clobbered
-    # by a stale local copy; the final list is identical for every member.
+    # Collect every member already recorded under this group id (when extending
+    # an existing set) plus the newly requested tags, so the stored member list
+    # is a merge rather than a replacement.
+    existing_member_tags: set[int] = set(all_tags)
+    if set_group_id:
+        async for doc in database.db.stock_items.find(
+            {"set_group_id": set_group_id, "deleted_at": None}, {"tag_number": 1}
+        ):
+            try:
+                existing_member_tags.add(int(doc.get("tag_number")))
+            except (TypeError, ValueError):
+                continue
+    member_tags = sorted(existing_member_tags)
+    if len(member_tags) > 10:
+        raise HTTPException(status_code=400, detail="A set can combine at most 10 tags")
+
     now = get_ist_now_isoformat()
-    member_tags = sorted(all_tags)
     updated = 0
     for tag in member_tags:
         result = await database.db.stock_items.update_one(

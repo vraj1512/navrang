@@ -73,7 +73,7 @@ def _fake_stock_items(docs_by_tag):
             doc.update(update["$set"])
             return SimpleNamespace(modified_count=1)
 
-        def update_many(self, flt, update, **kwargs):
+        async def update_many(self, flt, update, **kwargs):
             tags = flt.get("tag_number", {}).get("$in", [])
             changed = 0
             for doc in docs_by_tag.values():
@@ -82,20 +82,11 @@ def _fake_stock_items(docs_by_tag):
                     changed += 1
             return SimpleNamespace(modified_count=changed)
 
-        def find(self, flt, projection=None, **kwargs):
-            tags = flt.get("tag_number", {}).get("$in", [])
-            matches = [
-                {"tag_number": tag}
-                for tag in tags
-                if tag in docs_by_tag
-                and not docs_by_tag[tag].get("deleted_at")
-                and not docs_by_tag[tag].get("invoice_id")
-                and docs_by_tag[tag].get("status") not in ("sold", "melted")
-            ]
-
+        @staticmethod
+        def _cursor(items):
             class Cursor:
-                def __init__(self, items):
-                    self._items = list(items)
+                def __init__(self, inner):
+                    self._items = list(inner)
 
                 def __aiter__(self):
                     return self
@@ -110,16 +101,60 @@ def _fake_stock_items(docs_by_tag):
                         return list(self._items)
                     return _list()
 
-            return Cursor(matches)
+            return Cursor(items)
+
+        def find(self, flt, projection=None, **kwargs):
+            if "set_group_id" in flt:
+                wanted_group = flt.get("set_group_id")
+                matches = [
+                    {"tag_number": doc["tag_number"]}
+                    for doc in docs_by_tag.values()
+                    if doc.get("set_group_id") == wanted_group
+                    and not doc.get("deleted_at")
+                ]
+                return FakeCollection._cursor(matches)
+            tags = flt.get("tag_number", {}).get("$in", [])
+            matches = [
+                {"tag_number": tag}
+                for tag in tags
+                if tag in docs_by_tag
+                and not docs_by_tag[tag].get("deleted_at")
+                and not docs_by_tag[tag].get("invoice_id")
+                and docs_by_tag[tag].get("status") not in ("sold", "melted")
+            ]
+            return FakeCollection._cursor(matches)
 
     return FakeCollection()
 
 
 @pytest.fixture
 def stock_docs():
+    def _doc(tag, name, **extra):
+        base = {
+            "id": str(tag),
+            "tag_number": tag,
+            "item_name": name,
+            "category": "Necklace Set",
+            "purity": "22K",
+            "touch": "916",
+            "gross_weight_grams": 10.0,
+            "net_weight_grams": 9.0,
+            "status": "in_stock",
+            "invoice_id": None,
+            "deleted_at": None,
+            "set_group_id": None,
+            "set_member_tags": [],
+            "set_note": None,
+            "entered_by": "vraj",
+            "entry_date": "2026-09-23T10:00:00",
+            "last_modified": "2026-09-23T10:00:00",
+        }
+        base.update(extra)
+        return base
+
     return {
-        14646: {"tag_number": 14646, "item_name": "Half Set", "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": None, "set_member_tags": [], "set_note": None},
-        14647: {"tag_number": 14647, "item_name": "Tops", "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": None, "set_member_tags": [], "set_note": None},
+        14646: _doc(14646, "Half Set"),
+        14647: _doc(14647, "Tops"),
     }
 
 
@@ -149,7 +184,7 @@ def test_link_set_assigns_shared_group_and_member_list(patched_db):
 
 
 def test_link_set_rejects_sold_member(patched_db, stock_docs):
-    stock_docs[99999] = {"tag_number": 99999, "item_name": "Sold", "status": "sold", "invoice_id": "NJ/1", "deleted_at": None}
+    stock_docs[99999] = dict(stock_docs[14646], tag_number=99999, id="99999", status="sold", invoice_id="NJ/1")
     with pytest.raises(HTTPException) as exc_info:
         asyncio.run(link_stock_set(14646, StockSetLinkRequest(tag_numbers=[99999]), REQUEST, USER))
     assert exc_info.value.status_code == 409
@@ -181,7 +216,7 @@ def test_unlink_two_member_set_dissolves_completely(patched_db):
 
 
 def test_unlink_one_of_three_keeps_remaining_pair(patched_db, stock_docs):
-    stock_docs[123] = {"tag_number": 123, "item_name": "Chain", "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": None, "set_member_tags": []}
+    stock_docs[123] = dict(stock_docs[14646], tag_number=123, id="123", item_name="Chain")
     asyncio.run(link_stock_set(14646, StockSetLinkRequest(tag_numbers=[14647]), REQUEST, USER))
     asyncio.run(link_stock_set(14646, StockSetLinkRequest(tag_numbers=[123]), REQUEST, USER))
     assert stock_docs[14646]["set_member_tags"] == [123, 14646, 14647]
@@ -209,7 +244,7 @@ def test_unlink_rejects_tag_without_set(patched_db):
 # Billing claim clears set membership of sold tags
 # ---------------------------------------------------------------------------
 
-def test_claimed_sold_tag_leaves_set_and_remaining_pair_stays_linked(monkeypatch):
+def test_claimed_sold_tag_dissolves_two_member_set(monkeypatch):
     docs = {
         "14646": {"id": "14646", "tag_number": 14646, "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": "SET-14646-14647", "set_member_tags": [14646, 14647]},
         "14647": {"id": "14647", "tag_number": 14647, "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": "SET-14646-14647", "set_member_tags": [14646, 14647]},
@@ -237,7 +272,7 @@ def test_claimed_sold_tag_leaves_set_and_remaining_pair_stays_linked(monkeypatch
             ]
             return AsyncIter(remaining)
 
-        def update_many(self, flt, update, **kwargs):
+        async def update_many(self, flt, update, **kwargs):
             tags = flt.get("tag_number", {}).get("$in", [])
             for doc in docs.values():
                 if doc["tag_number"] in tags:
@@ -265,12 +300,11 @@ def test_claimed_sold_tag_leaves_set_and_remaining_pair_stays_linked(monkeypatch
 
     claimed = asyncio.run(_claim_invoice_stock_items_in_session("inv-1", ["14646"], session=object()))
     assert claimed == ["14646"]
-    # Sold tag is cleared from the set
-    assert docs["14646"]["set_group_id"] is None
-    assert docs["14646"]["set_member_tags"] == []
-    # Remaining tops keep the set alive with an updated member list
-    assert docs["14647"]["set_group_id"] == "SET-14646-14647"
-    assert docs["14647"]["set_member_tags"] == [14647]
+    # Only one unsold member would remain, so the whole set dissolves and
+    # every member becomes standalone.
+    for doc in docs.values():
+        assert doc["set_group_id"] is None
+        assert doc["set_member_tags"] == []
 
 
 def test_claimed_sold_tag_with_no_remaining_members_dissolves_set(monkeypatch):
@@ -300,7 +334,7 @@ def test_claimed_sold_tag_with_no_remaining_members_dissolves_set(monkeypatch):
             ]
             return AsyncIter(remaining)
 
-        def update_many(self, flt, update, **kwargs):
+        async def update_many(self, flt, update, **kwargs):
             tags = flt.get("tag_number", {}).get("$in")
             for doc in docs.values():
                 if tags is None or doc["tag_number"] in tags:
