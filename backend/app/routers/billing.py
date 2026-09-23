@@ -1445,6 +1445,7 @@ async def _restore_one_advance_in_session(
                 "status": "Active",
                 "updated_at": get_ist_now_isoformat(),
             },
+            "$unset": {"archived_at": ""},
         },
         session=session,
     )
@@ -1626,7 +1627,7 @@ async def _allocate_invoice_advances_in_session(
         if float(updated.get("remaining_amount", 0) or 0) <= 0.005:
             await database.db.advances.update_one(
                 {"id": advance["id"]},
-                {"$set": {"status": "Used", "updated_at": get_ist_now_isoformat()}},
+                {"$set": {"status": "Used", "archived_at": get_ist_now_isoformat()}},
                 session=session,
             )
         breakdown.append({"advance_id": advance["id"], "amount": deduct})
@@ -4424,7 +4425,7 @@ async def _finalize_invoice_in_transaction(
             if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
                 await database.db.advances.update_one(
                     {"id": advance["id"]},
-                    {"$set": {"status": "Used"}},
+                    {"$set": {"status": "Used", "archived_at": get_ist_now_isoformat()}},
                     session=session,
                 )
             advance_breakdown.append({"advance_id": advance["id"], "amount": deduct})

@@ -224,14 +224,22 @@ async def list_advances(
     customer_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     firm_id: Optional[str] = Query("NJ"),
+    include_archived: bool = Query(False, description="Include advances fully consumed by finalized bills"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_customer_finance_access),
 ):
-    """List all advances, optionally filtered by customer_id, status, or firm_id"""
+    """List all advances, optionally filtered by customer_id, status, or firm_id.
+
+    Advances fully consumed by a finalized bill are archived (hidden) by
+    default — they still exist and are restored automatically if that bill is
+    ever cancelled. Pass include_archived=true for the archive view.
+    """
     conditions: list = [
         {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
     ]
+    if not include_archived:
+        conditions.append({"archived_at": {"$exists": False}})
     if customer_id:
         conditions.append({"customer_id": customer_id})
     if status:
@@ -279,7 +287,7 @@ async def get_customer_advances(
                 {"firm_id": {"$exists": False}},
             ]
         }
-    query = {"customer_id": customer_id, **firm_filter}
+    query = {"customer_id": customer_id, "archived_at": {"$exists": False}, **firm_filter}
     results = []
     async for doc in database.db.advances.find(query).sort("created_at", -1).limit(200):
         results.append(sanitize_doc(doc))
@@ -502,7 +510,10 @@ async def use_advance(
         if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
             await database.db.advances.update_one(
                 {"id": advance_id, "remaining_amount": {"$lte": 0}},
-                {"$set": {"status": AdvanceStatus.USED.value}},
+                {"$set": {
+                    "status": AdvanceStatus.USED.value,
+                    "archived_at": get_ist_now_isoformat(),
+                }},
                 session=session,
             )
             updated_advance["status"] = AdvanceStatus.USED.value
