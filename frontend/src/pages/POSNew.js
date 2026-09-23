@@ -979,6 +979,21 @@ export default function POSNew() {
       return false;
     }
     setItems(previous => [...previous, candidate]);
+    // Set hint: when this tag belongs to a stock set (e.g. half set + tops),
+    // remind staff which partner tags are part of the combination.
+    const partnerTags = (stockItem.set_member_tags || [])
+      .map(Number)
+      .filter(t => t && t !== Number(stockItem.tag_number));
+    if (stockItem.set_group_id && partnerTags.length > 0) {
+      const inBill = new Set([...items.map(x => String(x.barcode || x.item_id || '')), String(stockItem.tag_number)]);
+      const missing = partnerTags.filter(t => !inBill.has(String(t)));
+      const membersText = partnerTags.map(t => `#${t}`).join(' + ');
+      if (missing.length === 0) {
+        toast.success(`Full set on this bill: ${membersText}`, { duration: 6000 });
+      } else {
+        toast.message(`Part of set ${membersText}${stockItem.set_note ? ` (${stockItem.set_note})` : ''}. Not yet on bill: ${missing.map(t => `#${t}`).join(', ')}`, { duration: 8000 });
+      }
+    }
     setScanMsg({ ok: true, text: label });
     toast.success(label);
     return true;

@@ -162,6 +162,25 @@ class StockItemBase(BaseModel):
     # Additional Info
     notes: Optional[str] = Field(None, description="Any additional notes")
 
+    # Set / combination grouping (e.g. half set + tops sold together or separately)
+    set_group_id: Optional[str] = Field(
+        None,
+        max_length=60,
+        description=(
+            "Shared identifier linking pieces that form one sellable set "
+            "(e.g. half set 14646 + tops 14647). None when the piece is standalone."
+        ),
+    )
+    set_member_tags: List[int] = Field(
+        default_factory=list,
+        description="All tag numbers in the set, including this item's own tag. Empty when standalone.",
+    )
+    set_note: Optional[str] = Field(
+        None,
+        max_length=100,
+        description="Optional human label for the set, e.g. 'Half set + tops'",
+    )
+
 
 HUID_CODE_PATTERN = __import__("re").compile(r"^[A-Z0-9]{6}$")
 
@@ -445,6 +464,9 @@ class StockItemUpdate(BaseModel):
     batch_id: Optional[str] = None
     storage_location_name: Optional[str] = None
     notes: Optional[str] = None
+    set_group_id: Optional[str] = Field(None, max_length=60)
+    set_member_tags: Optional[List[int]] = None
+    set_note: Optional[str] = Field(None, max_length=100)
     rfid_epc: Optional[str] = None
     rfid_tid: Optional[str] = None
     rfid_encoded_at: Optional[str] = None
