@@ -263,6 +263,8 @@ A second hidden firm running parallel data series (separate invoice numbers, ord
 
 **IMPORTANT — Cashfree payments are NJ-only.** The cashfree router explicitly rejects `firm_id=IE1` requests. Do not attempt to add IE1 Cashfree support.
 
+**IMPORTANT — `CASHFREE_UI_ENABLED` is a build-time frontend switch (root `.env`, compose passes it as `REACT_APP_CASHFREE_ENABLED`).** With `false`, webpack dead-code-eliminates every Cashfree button from the bundle — the app builds fine but the feature is invisible (bit us 2026-09-23; strings missing from chunks was the tell). The AiSensy "Send on WhatsApp" button additionally requires `AISENSY_ENABLED=true` + `AISENSY_API_KEY` at runtime (backend returns 503 with guidance until configured; button hides itself via the `whatsapp_enabled` flag).
+
 **Advances are deliberately CROSS-FIRM (owner decision).** An advance may be used in either firm's billing. Customer-360 shows ALL of a customer's advances regardless of firm. Do NOT add `firm_id` filter to advance reads — it breaks the owner's workflow.
 
 ### Permission System (two layers)
@@ -479,6 +481,18 @@ CASHFREE_CLIENT_ID=...
 CASHFREE_CLIENT_SECRET=...
 CASHFREE_WEBHOOK_SECRET=...
 CASHFREE_ENV=PROD   # or TEST
+CASHFREE_UI_ENABLED=true   # MUST be true for Cashfree buttons to exist in the frontend build.
+                           # false triggers webpack dead-code elimination: ALL Cashfree UI
+                           # (panel button, finalize prompt) silently vanishes from the bundle.
+                           # REACT_APP_CASHFREE_ENABLED is injected from this var at build time.
+
+# AiSensy WhatsApp (payment link delivery, NJ invoices). Full setup guide in backend/.env.example.
+AISENSY_ENABLED=true          # flip on only AFTER the API key below is set
+AISENSY_API_KEY=...           # from AiSensy dashboard > Manage > API Key
+AISENSY_PAYMENT_LINK_CAMPAIGN=navrang_invoice_payment_link   # name of the Live API campaign
+# Template param order used by the ERP: [payment link, invoice number, amount].
+# Template wording that matches: "Navrang Jewellers: Pay {{1}} for invoice {{2}} securely here: {{3}}"
+AISENSY_SENDER_NAME=Navrang Jewellers
 
 # Stock Gallery encryption (Fernet key)
 GALLERY_ENCRYPTION_KEY=...   # base64 Fernet key
