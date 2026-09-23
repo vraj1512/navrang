@@ -38,7 +38,7 @@ from app.services.cashfree_service import (
     webhook_event_hash,
 )
 from app.utils.audit import create_audit_log
-from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+from app.utils.datetime_utils import ensure_ist_aware, get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 
 
@@ -104,9 +104,14 @@ def _parse_iso(value: Optional[str]) -> Optional[datetime]:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return None
+    # Legacy/manual documents can carry naive timestamps; comparing them with
+    # the IST-aware clock raises TypeError and 500s the public payment page.
+    # Localize naive values to IST (app convention) so expiry checks degrade
+    # gracefully instead of crashing.
+    return ensure_ist_aware(parsed) if parsed.tzinfo is None else parsed
 
 
 def _is_expired(document: dict) -> bool:
