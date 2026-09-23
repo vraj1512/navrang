@@ -655,6 +655,11 @@ export default function StockList() {
                     </div>
                     <div className="text-xs text-gray-500 mt-0.5">
                       {it.category} · {it.purity} · net {fmtWeight(it.net_weight_grams)}
+                      {Number(it.og_net_weight_grams) > 0 && (
+                        <span className="ml-1.5 inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800" title="OG weight: actual metal weight without bed/stones (internal only)">
+                          OG {fmtWeight(it.og_net_weight_grams)}
+                        </span>
+                      )}
                       {it.huid ? ` · HUID ${it.huid}` : ''}
                       {it.location ? ` · ${it.location}` : ''}
                       {it.shelf ? ` (${it.shelf})` : ''}

@@ -254,6 +254,8 @@ export function makeBlankStockRow(defaults = {}) {
     less_weight_grams: '',
     packaging_weight_grams: '',
     melting_ghat_grams: '',
+    use_og_weight: false,
+    og_net_weight_grams: '',
     making_code: '',
     making_charges: isSilver ? '0' : '',
     making_charge_type: isSilver ? 'Fixed' : '/g',
@@ -341,6 +343,8 @@ export function duplicateStockRow(row) {
     less_weight_grams: row.less_weight_grams,
     packaging_weight_grams: row.packaging_weight_grams,
     melting_ghat_grams: row.melting_ghat_grams,
+    use_og_weight: Boolean(row.use_og_weight || Number(row.og_net_weight_grams) > 0),
+    og_net_weight_grams: row.og_net_weight_grams,
     making_code: row.making_code,
     making_charges: row.making_charges,
     making_charge_type: row.making_charge_type,
@@ -495,6 +499,7 @@ export function buildStockPayload(row, batch, supplier) {
     }];
   });
   const rollup = rollUpAddonCharges(addons);
+  const ogEntered = row.use_og_weight && String(row.og_net_weight_grams ?? '').trim() !== '';
   const payload = {
     ...row,
     ...rollup,
@@ -509,6 +514,7 @@ export function buildStockPayload(row, batch, supplier) {
     po_number: batch.po_number || null,
     supplier_purity: silver ? null : Number(row.supplier_purity),
     net_weight_grams: computeNetWeight(row),
+    og_net_weight_grams: ogEntered ? Number(row.og_net_weight_grams) : null,
     thumbnail_url: row.image_urls?.[0] || null,
     image_rotations: (row.image_rotations || []).slice(0, row.image_urls?.length || 0),
     tag_print_intent: getTagPrintDecision(row).intent,
@@ -516,7 +522,7 @@ export function buildStockPayload(row, batch, supplier) {
   [
     'client_id', 'idempotency_key', 'create_status', 'created_tag_number',
     'create_error', 'piece_count_auto', 'wastage_auto_filled',
-    'print_selected',
+    'print_selected', 'use_og_weight',
   ].forEach((key) => delete payload[key]);
   numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
   const makingRate = Number(payload.making_charge_rate || payload.making_charges) || 0;

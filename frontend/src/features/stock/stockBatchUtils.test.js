@@ -3,7 +3,7 @@ import {
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
   makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
-  removeBatchDraftRow,
+  removeBatchDraftRow, duplicateStockRow,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 
@@ -474,4 +474,43 @@ test('includes piece count and cleaned HUIDs in the payload', () => {
   expect(payload.huids[0].category).toBe('Ring');
   expect(payload.huid_manager_entry_ids).toEqual(['manager-7']);
   expect(payload.piece_count_auto).toBeUndefined();
+});
+
+test('OG weight: included when toggled on and filled, cleared otherwise', () => {
+  const batch = { batch_id: 'NJ-TEST', supplier_batch: '', po_number: '' };
+  const supplier = { id: 's1', name: 'X' };
+  // duplicateStockRow → makeBlankStockRow needs crypto.randomUUID, unavailable in jsdom
+  const realCrypto = global.crypto;
+  if (!global.crypto?.randomUUID) {
+    global.crypto = { randomUUID: () => 'test-uuid' };
+  }
+
+  // Toggled on with a value → sent through as a number
+  const withOg = buildStockPayload(
+    { ...completeRow, use_og_weight: true, og_net_weight_grams: '16.410' },
+    batch, supplier,
+  );
+  expect(withOg.og_net_weight_grams).toBe(16.41);
+  expect(withOg.use_og_weight).toBeUndefined();
+  // Selling NW untouched
+  expect(withOg.net_weight_grams).toBe(computeNetWeight(completeRow));
+
+  // Toggle off → explicitly cleared to null (unsets a previously saved OG)
+  const withoutOg = buildStockPayload(
+    { ...completeRow, use_og_weight: false, og_net_weight_grams: '16.410' },
+    batch, supplier,
+  );
+  expect(withoutOg.og_net_weight_grams).toBeNull();
+
+  // Toggle on but empty → also cleared
+  const emptyOg = buildStockPayload(
+    { ...completeRow, use_og_weight: true, og_net_weight_grams: '' },
+    batch, supplier,
+  );
+  expect(emptyOg.og_net_weight_grams).toBeNull();
+
+  // Duplicating a row with OG carries the toggle and value forward
+  const dup = duplicateStockRow({ ...completeRow, use_og_weight: true, og_net_weight_grams: '16.410' });
+  expect(dup.use_og_weight).toBe(true);
+  expect(dup.og_net_weight_grams).toBe('16.410');
 });
