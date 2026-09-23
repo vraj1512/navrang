@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, BarChart3, CheckCircle2, Copy, CreditCard, ExternalLink,
-  IndianRupee, Loader2, LockKeyhole, QrCode, RefreshCw, RotateCcw, Share2,
+  IndianRupee, Loader2, LockKeyhole, MessageCircle, QrCode, RefreshCw, RotateCcw, Share2,
   ShieldCheck, Smartphone, XCircle,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -112,6 +112,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
   const [refundsEnabled, setRefundsEnabled] = useState(false);
   const [releasePolicy, setReleasePolicy] = useState('settled');
   const [campaignTracker, setCampaignTracker] = useState(null);
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
   const latest = requests[0] || null;
   const active = useMemo(() => requests.find((row) => row.status === 'ACTIVE') || null, [requests]);
   const pendingPost = useMemo(
@@ -130,6 +131,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
       setRefundsEnabled(Boolean(data.refunds_enabled));
       setReleasePolicy(data.release_policy || 'settled');
       setCampaignTracker(data.campaign_tracker || null);
+      setWhatsappEnabled(Boolean(data.whatsapp_enabled));
     } catch (error) {
       toast.error(error?.sanitizedMessage || 'Could not load online payment requests');
     } finally {
@@ -249,6 +251,29 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
     }
   }
 
+  async function sendWhatsApp(row) {
+    setBusy(true);
+    try {
+      const response = await post(`/cashfree/requests/${row.id}/send-whatsapp`, {});
+      const data = response.data || response;
+      toast.success('Payment link sent on WhatsApp', {
+        description: data?.message_preview || `Sent to ${invoice.customer_name || 'customer'}`,
+      });
+      await load();
+    } catch (error) {
+      const detail = error?.response?.data?.detail;
+      if (error?.response?.status === 503) {
+        toast.warning('WhatsApp sending is not switched on yet', {
+          description: 'Use the Share button below to send the link manually, or ask for the AiSensy setup to be completed.',
+        });
+      } else {
+        toast.error(detail || 'Could not send on WhatsApp');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function share(row) {
     const text = `Navrang Jewellers\nInvoice ${invoice.invoice_number}\nPay ${money(row.requested_amount)} securely: ${row.public_url}`;
     if (navigator.share) {
@@ -301,6 +326,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
               <p className="mt-3 text-2xl font-semibold text-[#5C0E1B]">{money(active.requested_amount)}</p>
               <p className="mt-1 text-xs text-[#7A685C]">Awaiting payment on the approved Navrang Jewellers website.</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
+                {whatsappEnabled && <button onClick={() => sendWhatsApp(active)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#128C7E] text-sm font-semibold text-white disabled:opacity-50"><MessageCircle size={16} />Send on WhatsApp</button>}
                 <button onClick={() => share(active)} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white"><Share2 size={16} />Share</button>
                 <button onClick={() => window.open(active.public_url, '_blank', 'noopener,noreferrer')} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] text-sm font-semibold text-[#5C4A3F]"><ExternalLink size={16} />Open</button>
                 <button onClick={() => copy(active)} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] text-sm font-semibold text-[#5C4A3F]"><Copy size={16} />Copy</button>

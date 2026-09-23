@@ -20,6 +20,11 @@ from app import database
 from app.config import Config
 from app.dependencies import require_billing_finalize, require_billing_view, require_role
 from app.models.user import UserRole
+from app.services.aisensy_service import (
+    AiSensyError,
+    aisensy_configured,
+    send_payment_link,
+)
 from app.services.cashfree_service import (
     CashfreeAPIError,
     CashfreeClient,
@@ -1213,7 +1218,89 @@ async def list_invoice_payment_requests(
         "payment_posting_enabled": Config.CASHFREE_PAYMENT_POSTING_ENABLED,
         "refunds_enabled": Config.CASHFREE_REFUNDS_ENABLED,
         "release_policy": Config.CASHFREE_RELEASE_POLICY,
+        "whatsapp_enabled": aisensy_configured(),
         "campaign_tracker": campaign_tracker,
+    }
+
+
+@router.post("/requests/{request_id}/send-whatsapp")
+async def send_request_whatsapp(
+    request_id: str,
+    request: Request,
+    current_user: dict = Depends(require_billing_finalize),
+):
+    """Send the active payment link to the customer's WhatsApp via AiSensy.
+
+    Only ACTIVE requests can be delivered (a cancelled/expired/paid request has
+    nothing left to pay). Re-sending is allowed so a staff member can retry a
+    message the customer says they never received.
+    """
+    doc = await database.db.cashfree_payment_requests.find_one({
+        "id": request_id,
+        "firm_id": "NJ",
+    })
+    if not doc:
+        raise HTTPException(status_code=404, detail="Payment request not found")
+    if doc.get("status") != "ACTIVE":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only an active payment request can be sent (current status: {doc.get('status')})",
+        )
+
+    phone = _normalize_phone(doc.get("customer_phone"))
+    if not phone:
+        raise HTTPException(
+            status_code=400,
+            detail="This request has no valid 10-digit customer phone to message",
+        )
+
+    token = decrypt_public_token(doc.get("token_ciphertext", ""))
+    if not token:
+        raise HTTPException(status_code=409, detail="Payment link for this request is unavailable")
+    public_url = _public_url(token)
+
+    try:
+        result = await send_payment_link(
+            destination=phone,
+            user_name=str(doc.get("customer_name") or ""),
+            invoice_number=str(doc.get("invoice_number") or ""),
+            amount=doc.get("requested_amount"),
+            public_url=public_url,
+        )
+    except AiSensyError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    now_iso = get_ist_now_isoformat()
+    await database.db.cashfree_payment_requests.update_one(
+        {"id": request_id},
+        {
+            "$set": {
+                "whatsapp_last_sent_at": now_iso,
+                "whatsapp_last_sent_by": str(current_user.get("id") or current_user.get("_id") or ""),
+            },
+            "$inc": {"whatsapp_send_count": 1},
+        },
+    )
+    await create_audit_log(
+        action="cashfree_whatsapp_sent",
+        resource_type="cashfree_payment_request",
+        resource_id=request_id,
+        user=current_user,
+        details={
+            "invoice_id": doc.get("invoice_id"),
+            "invoice_number": doc.get("invoice_number"),
+            "amount": doc.get("requested_amount"),
+            "destination_phone_suffix": f"***{phone[-4:]}",
+            "provider": "aisensy",
+        },
+        ip_address=request.client.host if request.client else None,
+        firm_id="NJ",
+    )
+    return {
+        "sent": True,
+        "message_preview": result["message_preview"],
+        "sent_at": now_iso,
+        "public_url": public_url,
     }
 
 
