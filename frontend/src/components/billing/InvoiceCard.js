@@ -4,11 +4,12 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
 import CashfreeCollectionSheet from './CashfreeCollectionSheet';
+import SplitCollectionModal from './SplitCollectionModal';
 import InvoiceSplitModal from './InvoiceSplitModal';
 import {
   canAdminEditFinalizedInvoice,
@@ -46,6 +47,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [pickerItemIdx, setPickerItemIdx] = useState(null);
   const [previewItemIdx, setPreviewItemIdx] = useState(null);
   const [showCashfree, setShowCashfree] = useState(false);
+  const [showSplitCollect, setShowSplitCollect] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
 
   useEffect(() => {
@@ -260,6 +262,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
               {canEditFinalized && !splitBlockReason && (invoice.items_count || detail?.items?.length || 0) > 1 && <Btn icon={Scissors} label="Split" onClick={openSplit} color="amber"/>}
               {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Cashfree'} onClick={() => setShowCashfree(true)} color="amber"/>}
+              {/* Split pay: record cash/UPI parts, then a secure link for the rest */}
+              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={Wallet} label="Split Pay" onClick={() => setShowSplitCollect(true)} color="blue"/>}
               {invoice.customer_gstin && user?.role === 'admin' && (
                 <Btn icon={ReceiptIcon}
                   label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
@@ -632,6 +636,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           onClose={() => setShowCashfree(false)}
           onUpdated={() => { setDetail(null); onRefresh?.(); }}
           admin={user?.role === 'admin'}
+        />
+      )}
+      {showSplitCollect && (
+        <SplitCollectionModal
+          invoice={detail || invoice}
+          onClose={() => setShowSplitCollect(false)}
+          onUpdated={() => { setDetail(null); onRefresh?.(); }}
+          onOpenCashfree={() => setShowCashfree(true)}
         />
       )}
       {showSplit && detail && (
