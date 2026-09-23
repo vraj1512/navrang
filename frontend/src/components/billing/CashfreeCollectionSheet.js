@@ -29,9 +29,9 @@ const statusLabel = (status) => ({
 const percent = (value) => `${Number(value || 0).toFixed(1)}%`;
 
 
-function CampaignTracker({ tracker }) {
+function CampaignTracker({ tracker, title = 'Cashfree campaign tracker' }) {
   if (!tracker) return null;
-  const hasActivity = Number(tracker.transaction_count || 0) > 0;
+  const hasActivity = Number(tracker.transaction_count || 0) > 0 || Boolean(tracker.dashboard_reported);
   const risk = tracker.monthly_cap_exceeded
     || tracker.rm_credit_card_review_required
     || (hasActivity && !tracker.official_upi_minimum_met);
@@ -57,7 +57,7 @@ function CampaignTracker({ tracker }) {
         <div className="flex min-w-0 gap-2.5">
           <BarChart3 size={19} className={`mt-0.5 shrink-0 ${risk ? 'text-red-700' : 'text-[#7A5B22]'}`} />
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#241813]">Cashfree campaign tracker</p>
+            <p className="text-sm font-bold text-[#241813]">{title}</p>
             <p className="mt-0.5 text-[11px] leading-4 text-[#7A685C]">{tracker.month} · {tracker.transaction_count} verified transaction{tracker.transaction_count === 1 ? '' : 's'}</p>
           </div>
         </div>
@@ -112,6 +112,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
   const [refundsEnabled, setRefundsEnabled] = useState(false);
   const [releasePolicy, setReleasePolicy] = useState('settled');
   const [campaignTracker, setCampaignTracker] = useState(null);
+  const [reportedTracker, setReportedTracker] = useState(null);
   const [whatsappEnabled, setWhatsappEnabled] = useState(false);
   const latest = requests[0] || null;
   const active = useMemo(() => requests.find((row) => row.status === 'ACTIVE') || null, [requests]);
@@ -131,6 +132,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
       setRefundsEnabled(Boolean(data.refunds_enabled));
       setReleasePolicy(data.release_policy || 'settled');
       setCampaignTracker(data.campaign_tracker || null);
+      setReportedTracker(data.reported_month_tracker || null);
       setWhatsappEnabled(Boolean(data.whatsapp_enabled));
     } catch (error) {
       toast.error(error?.sanitizedMessage || 'Could not load online payment requests');
@@ -312,6 +314,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
           {!cashfreeEnabled && <section className="flex items-center gap-2 border border-[#D9CEBE] bg-[#FFFDF8] p-3 text-xs font-semibold text-[#5C4A3F]"><LockKeyhole size={15} />Cashfree collection is disabled until the approved payment website and sandbox checks are complete.</section>}
 
           {admin && <CampaignTracker tracker={campaignTracker} />}
+      {admin && reportedTracker && <CampaignTracker tracker={reportedTracker} title={`Cashfree tracker · ${reportedTracker.month || 'prior month'} (dashboard-reported)`} />}
 
           {cashfreeEnabled && !active && !pendingPost && Number(invoice.balance_due || 0) > 0.5 && (
             <section>

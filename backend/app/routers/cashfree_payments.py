@@ -279,6 +279,9 @@ def _cashfree_campaign_tracker(payments: list[dict], *, now: Optional[datetime] 
         payment_id = str(payment.get("cf_payment_id") or "").strip()
         if not payment_id or payment_id in seen_payment_ids:
             continue
+        # Refunded money is netted out of campaign GTV by Cashfree; mirror that.
+        if payment.get("status") in {"REFUNDED", "PARTIALLY_REFUNDED"}:
+            continue
         paid_at = _parse_iso(payment.get("payment_time")) or _parse_iso(payment.get("gateway_verified_at"))
         if not paid_at:
             continue
@@ -358,6 +361,56 @@ def _cashfree_campaign_tracker(payments: list[dict], *, now: Optional[datetime] 
             "and written Cashfree confirmation control final campaign eligibility."
         ),
     }
+
+
+async def _merge_dashboard_report(tracker: dict, month_key: str) -> dict:
+    """Fold an owner-reported Dashboard GTV record (e.g. months processed before
+    this ERP went live) into the tracker so the panel shows the true month."""
+    if not tracker:
+        return tracker
+    report = await database.db.cashfree_gtv_reports.find_one({"month": month_key})
+    if not report:
+        return tracker
+    merged = dict(tracker)
+    upi = Decimal(str(merged.get("upi_gtv") or 0)) + Decimal(str(report.get("upi_gtv") or 0))
+    card = Decimal(str(merged.get("credit_card_gtv") or 0)) + Decimal(str(report.get("credit_card_gtv") or 0))
+    other = Decimal(str(merged.get("other_gtv") or 0)) + Decimal(str(report.get("other_gtv") or 0))
+    total = upi + card + other
+
+    def share(part: Decimal) -> float:
+        return float((part / total * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_DOWN)) if total > 0 else 0.0
+
+    non_upi = card + other
+    merged.update({
+        "total_gtv": float(total),
+        "upi_gtv": float(upi),
+        "credit_card_gtv": float(card),
+        "other_gtv": float(other),
+        "non_upi_gtv": float(non_upi),
+        "upi_share": share(upi),
+        "credit_card_share": share(card),
+        "non_upi_share": share(non_upi),
+        "remaining_to_account_review": float(max(_CAMPAIGN_ACCOUNT_REVIEW_GTV - total, Decimal("0.00"))),
+        "remaining_free_gtv": float(max(_CAMPAIGN_MONTHLY_GTV_CAP - total, Decimal("0.00"))),
+        "account_review_progress": min(round(float(total / _CAMPAIGN_ACCOUNT_REVIEW_GTV * Decimal("100")), 2), 100.0),
+        "monthly_cap_progress": min(round(float(total / _CAMPAIGN_MONTHLY_GTV_CAP * Decimal("100")), 2), 100.0),
+        "checkpoint_reached": total >= _CAMPAIGN_ACCOUNT_REVIEW_GTV,
+        "official_upi_minimum_met": total == 0 or (upi / total * Decimal("100")) >= _CAMPAIGN_MIN_UPI_SHARE,
+        "rm_credit_card_review_required": total >= _CAMPAIGN_ACCOUNT_REVIEW_GTV and (card / total * Decimal("100")) >= _CAMPAIGN_RM_CREDIT_CARD_REVIEW_SHARE,
+        "monthly_cap_exceeded": total > _CAMPAIGN_MONTHLY_GTV_CAP,
+        "dashboard_reported": {
+            "upi_gtv": float(report.get("upi_gtv") or 0),
+            "credit_card_gtv": float(report.get("credit_card_gtv") or 0),
+            "note": report.get("note"),
+            "updated_by": report.get("updated_by"),
+            "updated_at": report.get("updated_at"),
+        },
+        "source_note": (
+            f"Includes owner-reported Cashfree Dashboard totals for {tracker.get('month')}. "
+            "Cashfree Dashboard and written Cashfree confirmation control final campaign eligibility."
+        ),
+    })
+    return merged
 
 
 def _settlement_proof(
@@ -1201,6 +1254,7 @@ async def list_invoice_payment_requests(
             "public_url": _public_url(token) if token else None,
         })
     campaign_tracker = None
+    reported_month_tracker = None
     if current_user.get("role") == UserRole.ADMIN.value:
         now = get_ist_now()
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -1208,15 +1262,33 @@ async def list_invoice_payment_requests(
             next_month = month_start.replace(year=now.year + 1, month=1)
         else:
             next_month = month_start.replace(month=now.month + 1)
-        campaign_payments = await database.db.cashfree_payment_requests.find({
-            "firm_id": "NJ",
-            "cf_payment_id": {"$type": "string", "$gt": ""},
-            "gateway_verified_at": {
-                "$gte": month_start.isoformat(),
-                "$lt": next_month.isoformat(),
-            },
-        }).sort("gateway_verified_at", -1).to_list(5000)
-        campaign_tracker = _cashfree_campaign_tracker(campaign_payments, now=now)
+
+        async def month_rows(start_dt, end_dt):
+            return await database.db.cashfree_payment_requests.find({
+                "firm_id": "NJ",
+                "cf_payment_id": {"$type": "string", "$gt": ""},
+                "gateway_verified_at": {
+                    "$gte": start_dt.isoformat(),
+                    "$lt": end_dt.isoformat(),
+                },
+            }).sort("gateway_verified_at", -1).to_list(5000)
+
+        campaign_tracker = _cashfree_campaign_tracker(await month_rows(month_start, next_month), now=now)
+        current_month_key = month_start.strftime("%Y-%m")
+        campaign_tracker = await _merge_dashboard_report(campaign_tracker, current_month_key)
+        # Owner-reported months processed before this ERP went live (e.g. August).
+        latest_report = await database.db.cashfree_gtv_reports.find_one(
+            {"month": {"$ne": current_month_key}}, sort=[("month", -1)]
+        )
+        if latest_report:
+            year, mon = (int(part) for part in str(latest_report["month"]).split("-"))
+            rep_start = now.replace(year=year, month=mon, day=1, hour=0, minute=0, second=0, microsecond=0)
+            if mon == 12:
+                rep_next = rep_start.replace(year=year + 1, month=1)
+            else:
+                rep_next = rep_start.replace(month=mon + 1)
+            reported_month_tracker = _cashfree_campaign_tracker(await month_rows(rep_start, rep_next), now=now)
+            reported_month_tracker = await _merge_dashboard_report(reported_month_tracker, latest_report["month"])
     return {
         "requests": result,
         "cashfree_enabled": Config.CASHFREE_ENABLED,
@@ -1225,6 +1297,7 @@ async def list_invoice_payment_requests(
         "release_policy": Config.CASHFREE_RELEASE_POLICY,
         "whatsapp_enabled": aisensy_configured(),
         "campaign_tracker": campaign_tracker,
+        "reported_month_tracker": reported_month_tracker,
     }
 
 
