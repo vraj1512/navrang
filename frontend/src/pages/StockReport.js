@@ -26,8 +26,8 @@ function groupRows(rows, key) {
 }
 
 function downloadCsv(rows) {
-  const headers = ['Tag', 'Item', 'Category', 'Subcategory', 'Purity', 'Touch', 'Status', 'Pieces', 'Gross grams', 'Less grams', 'Packaging grams', 'Ghat grams', 'Net grams', 'Fine grams', 'Batch', 'Supplier', 'Location', 'Shelf', 'Storage box', 'BIS Hallmark'];
-  const values = rows.map((row) => [row.tag_number, row.item_name, row.category, row.subcategory, row.purity, row.touch, row.status, row.piece_count, row.gross_weight_grams, row.less_weight_grams, row.packaging_weight_grams, row.melting_ghat_grams, row.net_weight_grams, row.fine_weight_grams, row.batch_id, row.supplier_name, row.location, row.shelf, row.storage_location_name, row.has_bis_hallmark ? 'Yes' : 'No']);
+  const headers = ['Tag', 'Item', 'Category', 'Subcategory', 'Purity', 'Touch', 'Status', 'Pieces', 'Gross grams', 'Less grams', 'Packaging grams', 'Ghat grams', 'Net grams', 'OG grams', 'Fine grams', 'Batch', 'Supplier', 'Location', 'Shelf', 'Storage box', 'BIS Hallmark'];
+  const values = rows.map((row) => [row.tag_number, row.item_name, row.category, row.subcategory, row.purity, row.touch, row.status, row.piece_count, row.gross_weight_grams, row.less_weight_grams, row.packaging_weight_grams, row.melting_ghat_grams, row.net_weight_grams, row.og_net_weight_grams != null && Number(row.og_net_weight_grams) > 0 ? row.og_net_weight_grams : '', row.fine_weight_grams, row.batch_id, row.supplier_name, row.location, row.shelf, row.storage_location_name, row.has_bis_hallmark ? 'Yes' : 'No']);
   const csv = [headers, ...values].map((line) => line.map((value) => { const text = String(value ?? ''); return /[",\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text; }).join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a'); link.href = url; link.download = 'navrang-gold-stock-report.csv'; link.click(); URL.revokeObjectURL(url);

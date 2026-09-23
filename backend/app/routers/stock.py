@@ -2811,6 +2811,7 @@ async def update_stock_item(
         "item_name", "category", "subcategory", "metal", "piece_count",
         "purity", "touch", "gross_weight_grams", "less_weight_grams",
         "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams",
+        "og_net_weight_grams",
         "making_code", "huid", "huids", "has_bis_hallmark", "size",
         "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
         "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",

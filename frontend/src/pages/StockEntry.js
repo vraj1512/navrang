@@ -36,6 +36,7 @@ function computeNet(f) {
 const BLANK = {
   item_name: '', category: '', subcategory: '', metal: 'Gold', purity: '22K', touch: '916', melting: '',
   gross_weight_grams: '', less_weight_grams: '', packaging_weight_grams: '', melting_ghat_grams: '',
+  use_og_weight: false, og_net_weight_grams: '',
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: '/g', making_charge_rate: '', wastage_percent: '', wastage_auto_filled: false,
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
@@ -232,6 +233,8 @@ function SingleStockEntry({ tagNumber }) {
           less_weight_grams: prev.less_weight_grams,
           packaging_weight_grams: prev.packaging_weight_grams,
           melting_ghat_grams: prev.melting_ghat_grams,
+          use_og_weight: prev.use_og_weight || Number(prev.og_net_weight_grams) > 0,
+          og_net_weight_grams: prev.og_net_weight_grams,
           image_urls: prev.image_urls,
           image_rotations: prev.image_rotations,
           supplier_tag_image_url: prev.supplier_tag_image_url,
@@ -377,6 +380,8 @@ function SingleStockEntry({ tagNumber }) {
             ...item,
             addons: normalizeAddonsForForm(item),
             piece_count: pieceCount,
+            use_og_weight: Number(item.og_net_weight_grams) > 0,
+            og_net_weight_grams: item.og_net_weight_grams ?? '',
             huids: syncHuidSlots(item.huids, pieceCount, {
               grossWeightGrams: item.gross_weight_grams,
               category: item.category,
@@ -496,6 +501,11 @@ function SingleStockEntry({ tagNumber }) {
       };
     });
     const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(f) };
+    // OG weight is informational only: send it when toggled on and filled, otherwise clear it.
+    p.og_net_weight_grams = f.use_og_weight && String(f.og_net_weight_grams ?? '').trim() !== ''
+      ? Number(f.og_net_weight_grams)
+      : null;
+    delete p.use_og_weight;
     delete p.rfid_epc;
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
@@ -902,6 +912,24 @@ function SingleStockEntry({ tagNumber }) {
             <Field label="Melting ghat"><input type="number" step="0.001" className={inputCls} value={f.melting_ghat_grams} onChange={set('melting_ghat_grams')} /></Field>
           </div>
           <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
+
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-[#5C4A3F]">
+            <input
+              type="checkbox"
+              checked={!!f.use_og_weight}
+              onChange={(e) => set('use_og_weight')({ target: { type: 'checkbox', checked: e.target.checked } })}
+              className="h-4 w-4 accent-[#5C0E1B]"
+            />
+            <span className="font-medium">Save OG weight</span>
+            <span className="text-xs text-gray-500">(actual metal weight without bed — for your hisab, not used on tags or bills)</span>
+          </label>
+          {f.use_og_weight && (
+            <div className="mt-2 max-w-xs">
+              <Field label="OG Net weight (g)" hint="True weight without bed/stones, e.g. 16.410">
+                <input type="number" min="0" step="0.001" className={inputCls} value={f.og_net_weight_grams || ''} onChange={set('og_net_weight_grams')} />
+              </Field>
+            </div>
+          )}
 
           {!isSilverRow(f) && (
             <>

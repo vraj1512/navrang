@@ -104,6 +104,16 @@ class StockItemBase(BaseModel):
     packaging_weight_grams: float = Field(0.0, ge=0, description="Thread, box, fastener — non-piece materials (optional)")
     melting_ghat_grams: float = Field(0.0, ge=0, description="Gold dust/powder lost during casting, charged by some suppliers (optional)")
     net_weight_grams: float = Field(0.0, ge=0, description="Auto-calculated: gross - less - packaging - melting_ghat. Pure gold weight.")
+    og_net_weight_grams: Optional[float] = Field(
+        None,
+        ge=0,
+        description=(
+            "OG (original) net weight: the true metal weight without bed/stones, kept for "
+            "internal records when a supplier's stated NW differs (e.g. antique purchases). "
+            "Informational only — selling NW, tags, POS and invoices never use this value. "
+            "None means not recorded."
+        ),
+    )
 
     # Making Charges (fixed shop decisions — locked at stock entry)
     # Gold rate is NOT stored here. It is fetched live at POS (today's rate).
@@ -291,6 +301,9 @@ class StockItemCreate(StockItemBase):
         if net_weight <= 0:
             raise ValueError("Net weight must be greater than zero after deductions")
         self.net_weight_grams = net_weight
+        # Zero is never a meaningful OG weight; treat it as "not recorded".
+        if self.og_net_weight_grams is not None and self.og_net_weight_grams <= 0:
+            self.og_net_weight_grams = None
         self.huids = normalize_stock_huids(self.huids)
         self.image_rotations = normalize_stock_image_rotations(self.image_rotations, len(self.image_urls))
         derived = derive_huid_string(self.huids, self.huid)
@@ -429,6 +442,7 @@ class StockItemUpdate(BaseModel):
     packaging_weight_grams: Optional[float] = Field(None, ge=0)
     melting_ghat_grams: Optional[float] = Field(None, ge=0)
     net_weight_grams: Optional[float] = Field(None, ge=0)
+    og_net_weight_grams: Optional[float] = Field(None, ge=0, description="OG net weight (true metal weight without bed/stones) for internal records; informational only")
     making_code: Optional[str] = None
     making_charges: Optional[float] = Field(None, ge=0)
     making_charge_type: Optional[Literal["Fixed", "/g", "%"]] = None

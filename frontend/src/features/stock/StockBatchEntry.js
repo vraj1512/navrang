@@ -363,6 +363,23 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               <span className="font-mono text-2xl font-semibold leading-none">{fmt(net)}<span className="ml-1 text-xs font-normal text-white/60">g</span></span>
             </div>
           </div>
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-[.8rem] text-[#5C4A3F]">
+            <input
+              type="checkbox"
+              checked={!!row.use_og_weight}
+              onChange={(e) => onUpdateRow('use_og_weight', e.target.checked)}
+              className="h-4 w-4 accent-[#5C0E1B]"
+            />
+            <span className="font-medium">Save OG weight</span>
+            <span className="text-[#9A8674]">(actual metal weight without bed — for your hisab, not used on tags or bills)</span>
+          </label>
+          {row.use_og_weight && (
+            <div className="mt-2 max-w-xs">
+              <Field label="OG Net weight (g)" hint="True weight without bed/stones, e.g. 16.410">
+                <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="0.000" value={row.og_net_weight_grams} onChange={(e) => onUpdateRow('og_net_weight_grams', e.target.value)} />
+              </Field>
+            </div>
+          )}
           {!isSilverRow(row) && (
             <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-2xl">
               <Field label="Making code" optional>
@@ -572,6 +589,8 @@ export default function StockBatchEntry() {
         next.less_weight_grams = r.less_weight_grams;
         next.packaging_weight_grams = r.packaging_weight_grams;
         next.melting_ghat_grams = r.melting_ghat_grams;
+        next.use_og_weight = r.use_og_weight || Number(r.og_net_weight_grams) > 0;
+        next.og_net_weight_grams = r.og_net_weight_grams;
         next.image_urls = r.image_urls;
         next.image_rotations = r.image_rotations;
         next.supplier_tag_image_url = r.supplier_tag_image_url;
