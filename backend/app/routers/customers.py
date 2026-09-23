@@ -696,7 +696,7 @@ async def get_customer_360(
     # NOT firm-scoped on purpose: advances are usable across both firms (decided
     # at billing time), so Customer-360 shows the customer's full advance picture.
     advances = []
-    async for doc in database.db.advances.find({"customer_id": customer_id}).sort("created_at", -1).limit(200):
+    async for doc in database.db.advances.find({"customer_id": customer_id, "archived_at": {"$exists": False}}).sort("created_at", -1).limit(200):
         advances.append({
             "id": doc.get("id", ""),
             "amount": doc.get("amount", 0),

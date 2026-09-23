@@ -9,7 +9,7 @@ import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
 
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
-const STATUS_TABS = ['Active', 'Used', 'All'];
+const STATUS_TABS = ['Active', 'Used', 'All', 'Archive'];
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
 const newIdempotencyKey = prefix => (
   globalThis.crypto?.randomUUID
@@ -47,6 +47,7 @@ export default function AdvanceMoney() {
   const useAdvanceKeyRef = useRef(null);
 
   const statusFilter = activeTab === 0 ? 'Active' : activeTab === 1 ? 'Used' : '';
+  const archiveTab = activeTab === 3;
   const reqIdRef = useRef(0);
 
   const fetchAdvances = useCallback(async () => {
@@ -55,6 +56,7 @@ export default function AdvanceMoney() {
       setLoading(true);
       let url = '/advances';
       if (statusFilter) url += `?status=${statusFilter}`;
+      if (archiveTab) url += `${statusFilter ? '&' : '?'}include_archived=true&status=Used`;
       const res = await get(url);
       const data = res.data || res;
       if (myReqId !== reqIdRef.current) return;
@@ -189,7 +191,8 @@ export default function AdvanceMoney() {
   const allTotal = advances.reduce((s, a) => s + (a.amount || 0), 0);
 
   // Filter by search
-  const filtered = advances.filter(a => {
+  const visibleAdvances = archiveTab ? advances.filter(a => a.archived_at) : advances;
+  const filtered = visibleAdvances.filter(a => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (a.customer_name || '').toLowerCase().includes(q) || (a.notes || '').toLowerCase().includes(q);
@@ -311,7 +314,7 @@ export default function AdvanceMoney() {
                   adv.status === 'Active' ? 'bg-emerald-100 text-emerald-700' :
                   adv.status === 'Used' ? 'bg-blue-100 text-blue-600' :
                   'bg-gray-100 text-gray-600'
-                }`}>{adv.status}</span>
+                }`}>{adv.status}{adv.archived_at ? ' · archived' : ''}</span>
                 {adv.used_in_invoices?.length > 0 && (
                   <span className="text-[10px] text-gray-400">Used in {adv.used_in_invoices.length} invoice{adv.used_in_invoices.length !== 1 ? 's' : ''}</span>
                 )}
