@@ -1,0 +1,147 @@
+"""AiSensy WhatsApp campaign API client for payment-link delivery.
+
+AiSensy exposes a single campaign endpoint (see
+https://wiki.aisensy.com/en/articles/11501889-api-reference-docs):
+
+    POST https://backend.aisensy.com/campaign/t1/api/v2
+    {
+      "apiKey": "...",
+      "campaignName": "...",
+      "destination": "+919876543210",
+      "userName": "Ramesh",
+      "templateParams": ["https://...", "INV-123", "1000"],
+      "tags": ["cashfree-payment-link"],
+      "attributes": {...}
+    }
+
+The endpoint returns HTTP 200 with a plain body on success. Templates are
+approved inside the AiSensy dashboard (owner's job during onboarding); this
+client fills `templateParams` as [payment link, invoice number, amount], which
+matches the recommended template wording stored in the .env.example comment.
+"""
+
+from __future__ import annotations
+
+import logging
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any
+
+import httpx
+
+from app.config import Config
+
+
+class AiSensyError(Exception):
+    """Raised when a WhatsApp send cannot be completed."""
+
+    def __init__(self, message: str, status_code: int = 502):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def aisensy_configured() -> bool:
+    """True only when an API key is set and the channel is switched on."""
+    return bool(Config.AISENSY_ENABLED and Config.AISENSY_API_KEY)
+
+
+def money(value: Any) -> str:
+    try:
+        amount = Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        amount = Decimal("0.00")
+    if amount == amount.to_integral_value():
+        return f"₹{amount:,.0f}"
+    return f"₹{amount:,.2f}"
+
+
+def build_payment_link_text(
+    *,
+    customer_name: str,
+    invoice_number: str,
+    amount: Any,
+    public_url: str,
+) -> str:
+    """Human-readable preview of the message the customer will receive.
+
+    Keep this in sync with the approved WhatsApp template wording; the preview
+    is shown to staff in the app and stored in the audit trail.
+    """
+    return (
+        f"{Config.AISENSY_SENDER_NAME}\n"
+        f"Hello {customer_name}, please pay {money(amount)} for invoice "
+        f"{invoice_number} securely here: {public_url}"
+    )
+
+
+def _normalize_destination(phone: str) -> str:
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    if digits.startswith("91") and len(digits) == 12:
+        digits = digits[2:]
+    return f"+91{digits}"
+
+
+async def send_payment_link(
+    *,
+    destination: str,
+    user_name: str,
+    invoice_number: str,
+    amount: Any,
+    public_url: str,
+) -> dict:
+    """Send the approved utility template via the AiSensy campaign API.
+
+    Returns dict with keys: sent (bool), status (int), provider_ref (str|None),
+    message_preview (str). Raises AiSensyError on any failure.
+    """
+    if not aisensy_configured():
+        raise AiSensyError(
+            "WhatsApp sending is not configured yet. Add AISENSY_ENABLED=true and "
+            "AISENSY_API_KEY to the backend environment after AiSensy onboarding.",
+            status_code=503,
+        )
+
+    preview = build_payment_link_text(
+        customer_name=user_name or "Customer",
+        invoice_number=str(invoice_number or ""),
+        amount=amount,
+        public_url=public_url,
+    )
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": Config.AISENSY_PAYMENT_LINK_CAMPAIGN,
+        "destination": _normalize_destination(destination),
+        "userName": user_name or "Customer",
+        "source": "navrang-erp",
+        "templateParams": [public_url, str(invoice_number or ""), money(amount)],
+        "tags": ["cashfree-payment-link"],
+        "attributes": {
+            "last_payment_link": public_url,
+            "last_payment_link_invoice": str(invoice_number or ""),
+            "last_payment_link_amount": money(amount),
+        },
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0)) as client:
+            response = await client.post(Config.AISENSY_BASE_URL, json=payload)
+    except httpx.HTTPError as exc:
+        raise AiSensyError(f"Could not reach AiSensy: {exc}", status_code=502) from exc
+
+    body_text = (response.text or "").strip()
+    if response.status_code != 200:
+        logging.getLogger(__name__).warning(
+            "AiSensy send failed status=%s body=%s", response.status_code, body_text[:200]
+        )
+        raise AiSensyError(
+            f"AiSensy rejected the message (HTTP {response.status_code}). "
+            "Check the campaign name, template approval, and API key.",
+            status_code=502,
+        )
+
+    return {
+        "sent": True,
+        "status": 200,
+        "provider_ref": body_text[:200] or None,
+        "message_preview": preview,
+    }

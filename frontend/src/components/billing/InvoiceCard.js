@@ -64,6 +64,22 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       const idempKey = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString();
       await apiClient.put(`/invoices/${invoice.id}/finalize`, {}, { headers: { 'Idempotency-Key': idempKey } });
       toast.success('Finalized!'); onRefresh?.();
+      // One-tap online collection: right after an NJ invoice is finalized with a
+      // balance, offer to mint a Cashfree payment link (customer pays on
+      // navrangjewellers.co.in; link shareable to WhatsApp). Skipped silently for
+      // IE1, walk-ins without a saved customer+phone, or zero-balance invoices.
+      if (CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && invoice.customer_id && Number(invoice.balance_due || 0) > 0.5) {
+        const phone = String(invoice.customer_whatsapp || invoice.customer_phone || '').replace(/\D/g, '');
+        if (phone.length === 10 || phone.length === 12) {
+          setTimeout(() => {
+            if (window.confirm(`Create a secure payment link for ₹${Number(invoice.balance_due).toLocaleString('en-IN')} so ${invoice.customer_name || 'the customer'} can pay online (WhatsApp · UPI · card)?`)) {
+              apiClient.post(`/cashfree/invoices/${invoice.id}/requests`, { amount: Number(invoice.balance_due), expires_in_hours: 168 })
+                .then(() => { toast.success('Payment link created — share it from the Cashfree panel'); setShowCashfree(true); })
+                .catch((err) => toast.error(err?.response?.data?.detail || 'Could not create payment link'));
+            }
+          }, 400);
+        }
+      }
     }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
   };
