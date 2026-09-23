@@ -4000,6 +4000,45 @@ async def _claim_invoice_stock_items_in_session(
                 ),
             )
         claimed.append(barcode)
+    # Sold tags leave any stock set they belonged to. When fewer than two unsold
+    # pieces remain, dissolve the set so stale "sold together" hints never show.
+    set_groups: dict[str, list[int]] = {}
+    for barcode in claimed:
+        doc = await database.db.stock_items.find_one(
+            {"id": barcode}, {"set_group_id": 1, "set_member_tags": 1}, session=session,
+        )
+        if doc and doc.get("set_group_id"):
+            group_id = str(doc["set_group_id"])
+            members = set(set_groups.get(group_id, [])) | {int(barcode)}
+            members.update(int(t) for t in (doc.get("set_member_tags") or []))
+            set_groups[group_id] = sorted(members)
+    for group_id, member_tags in set_groups.items():
+        remaining = await database.db.stock_items.find({
+            "tag_number": {"$in": member_tags},
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": ["sold", "melted"]},
+        }, {"tag_number": 1}, session=session).to_list(len(member_tags) or 1)
+        remaining_tags = sorted(int(doc["tag_number"]) for doc in remaining)
+        sold_out_tags = sorted(set(member_tags) - set(remaining_tags))
+        if sold_out_tags:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": sold_out_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+                session=session,
+            )
+        if len(remaining_tags) >= 2:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": remaining_tags}, "deleted_at": None},
+                {"$set": {"set_member_tags": remaining_tags}},
+                session=session,
+            )
+        else:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": member_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+                session=session,
+            )
     return claimed
 
 

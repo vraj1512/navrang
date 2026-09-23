@@ -1259,6 +1259,7 @@ async def list_stock_items(
     min_net_weight: Optional[float] = Query(None, ge=0, description="Minimum net weight in grams"),
     max_net_weight: Optional[float] = Query(None, ge=0, description="Maximum net weight in grams"),
     search: Optional[str] = Query(None, description="Search in product, category, HUID, supplier, or tag"),
+    set_group_id: Optional[str] = Query(None, max_length=60, description="Filter to one set / combination group"),
     current_user: dict = Depends(require_stock_view),
     firm_id: Optional[str] = Query(None, description="Firm whose sold tags may be viewed"),
 ):
@@ -1285,6 +1286,7 @@ async def list_stock_items(
         min_net_weight=min_net_weight,
         max_net_weight=max_net_weight,
         search=search,
+        set_group_id=set_group_id,
     )
 
     # Stock is shared, but sold tags belong to the invoice firm. Keep each firm's
@@ -1402,9 +1404,12 @@ def _build_stock_list_query(
     min_net_weight: Optional[float] = None,
     max_net_weight: Optional[float] = None,
     search: Optional[str] = None,
+    set_group_id: Optional[str] = None,
 ) -> dict:
     """Build the paginated stock query in one place for API and regression tests."""
     query: dict = {"deleted_at": None}
+    if set_group_id:
+        query["set_group_id"] = set_group_id
     exact_fields = {
         "item_name": product,
         "category": category,
@@ -3017,6 +3022,33 @@ async def delete_stock_item(
             detail="Stock item changed while deleting. Refresh and try again.",
         )
 
+    # A deleted member leaves its set. Dissolve the set when fewer than two
+    # live unsold members remain, mirroring the sold-tag behavior.
+    deleted_set_group = item.get("set_group_id")
+    deleted_member_tags = [int(t) for t in (item.get("set_member_tags") or [])]
+    if deleted_set_group and deleted_member_tags:
+        await database.db.stock_items.update_one(
+            {"tag_number": tag_number},
+            {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+        )
+        live_members = await database.db.stock_items.find({
+            "tag_number": {"$in": deleted_member_tags},
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": ["sold", "melted"]},
+        }, {"tag_number": 1}).to_list(len(deleted_member_tags))
+        live_tags = sorted(int(doc["tag_number"]) for doc in live_members)
+        if len(live_tags) >= 2:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": live_tags}, "deleted_at": None},
+                {"$set": {"set_member_tags": live_tags}},
+            )
+        else:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": deleted_member_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+            )
+
     await create_audit_log(
         action="stock_delete",
         resource_type="stock_item",
@@ -3314,6 +3346,34 @@ async def link_stock_to_invoice(
     if result.modified_count != 1:
         raise HTTPException(status_code=409, detail="Stock item changed while linking — refresh and retry")
 
+    # The sold tag leaves any stock set it belonged to (mirrors POS finalize).
+    _set_group_id = stock_item.get("set_group_id")
+    _set_member_tags = [int(t) for t in (stock_item.get("set_member_tags") or [])]
+    if _set_group_id and _set_member_tags:
+        _remaining_docs = await database.db.stock_items.find({
+            "tag_number": {"$in": _set_member_tags},
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": ["sold", "melted"]},
+        }, {"tag_number": 1}).to_list(len(_set_member_tags))
+        _remaining_tags = sorted(int(doc["tag_number"]) for doc in _remaining_docs)
+        _sold_out_tags = sorted(set(_set_member_tags) - set(_remaining_tags))
+        if _sold_out_tags:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": _sold_out_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+            )
+        if len(_remaining_tags) >= 2:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": _remaining_tags}, "deleted_at": None},
+                {"$set": {"set_member_tags": _remaining_tags}},
+            )
+        else:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": _set_member_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+            )
+
     # Mirror finalize-time behaviour: on an IE1-style sale the piece's HUIDs
     # flow into the HUID Manager library so they can be reused on future stock.
     pushed_huids: list[str] = []
@@ -3417,6 +3477,239 @@ async def update_stock_status(
     )
 
     return {"message": f"Tag {tag_number}: status {old_status} → {new_status.value}"}
+
+
+# ============================================================================
+# SET / COMBINATION GROUPING (e.g. half set + tops sold together or separately)
+# ============================================================================
+
+class StockSetLinkRequest(BaseModel):
+    """Link two or more stock tags into one sellable set."""
+
+    tag_numbers: List[int] = Field(
+        ...,
+        min_length=2,
+        max_length=10,
+        description="Tag numbers to combine, including the tag in the URL path",
+    )
+    note: Optional[str] = Field(None, max_length=100, description="Optional label e.g. 'Half set + tops'")
+
+
+class StockSetUnlinkRequest(BaseModel):
+    """Remove the whole set link or just one member."""
+
+    tag_number: Optional[int] = Field(
+        None,
+        description="Remove only this tag from the set. Omit to dissolve the whole set.",
+    )
+
+
+class StockSetInfo(BaseModel):
+    """One set with its member items."""
+
+    set_group_id: str
+    note: Optional[str] = None
+    members: List[StockItem]
+
+
+def _generate_set_group_id(tag_numbers: List[int]) -> str:
+    """Deterministic, readable group id from sorted member tags, e.g. 'SET-14646-14647'."""
+    return "SET-" + "-".join(str(t) for t in sorted(tag_numbers))
+
+
+def _stock_set_atomic_write_filter(tag_number: int) -> dict:
+    return {
+        "tag_number": tag_number,
+        "deleted_at": None,
+        "invoice_id": None,
+        "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+    }
+
+
+@router.post("/{tag_number}/set-link", response_model=StockSetInfo)
+async def link_stock_set(
+    tag_number: int,
+    payload: StockSetLinkRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Combine stock tags into one set (e.g. half set + tops).
+
+    Every member gets the same set_group_id and the full member tag list, so
+    stock, POS, and reports can show the combination. Members stay sellable
+    separately; the set link is informational and never blocks billing.
+    """
+    all_tags = list({int(t) for t in payload.tag_numbers} | {int(tag_number)})
+    if len(all_tags) < 2:
+        raise HTTPException(status_code=400, detail="Pick at least 2 different tags to combine")
+    if len(all_tags) > 10:
+        raise HTTPException(status_code=400, detail="A set can combine at most 10 tags")
+
+    for tag in all_tags:
+        item = await database.db.stock_items.find_one({
+            "tag_number": tag,
+            "deleted_at": None,
+        })
+        if not item:
+            raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag}")
+        if item.get("invoice_id") or item.get("status") == StockStatus.SOLD.value:
+            raise HTTPException(status_code=409, detail=f"Tag {tag} is already sold and cannot join a set")
+
+    # Reject re-linking a tag that is already in a *different* set, so staff must
+    # unlink first instead of silently splitting an existing combination.
+    existing_ids = {
+        item.get("set_group_id")
+        for tag in all_tags
+        for item in [await database.db.stock_items.find_one({
+            "tag_number": tag,
+            "deleted_at": None,
+        }, {"set_group_id": 1})]
+        if item and item.get("set_group_id")
+    }
+    if len(existing_ids) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Some of these tags already belong to different sets. Unlink them first.",
+        )
+
+    set_group_id = existing_ids.pop() if existing_ids else _generate_set_group_id(all_tags)
+    note = (payload.note or "").strip()[:100] or None
+
+    # Read fresh member lists per tag so a concurrent set change is not clobbered
+    # by a stale local copy; the final list is identical for every member.
+    now = get_ist_now_isoformat()
+    member_tags = sorted(all_tags)
+    updated = 0
+    for tag in member_tags:
+        result = await database.db.stock_items.update_one(
+            _stock_set_atomic_write_filter(tag),
+            {"$set": {
+                "set_group_id": set_group_id,
+                "set_member_tags": member_tags,
+                "set_note": note,
+                "last_modified": now,
+                "modified_by": current_user["username"],
+            }},
+        )
+        updated += result.modified_count
+    if updated != len(member_tags):
+        raise HTTPException(
+            status_code=409,
+            detail="A member changed state (sold/deleted) while linking. Refresh and retry.",
+        )
+
+    members = []
+    for tag in member_tags:
+        doc = await database.db.stock_items.find_one({"tag_number": tag, "deleted_at": None})
+        if doc:
+            members.append(StockItem(**doc))
+    members.sort(key=lambda m: m.tag_number)
+
+    await create_audit_log(
+        action="stock_set_link",
+        resource_type="stock_item",
+        user=current_user,
+        details={
+            "set_group_id": set_group_id,
+            "member_tags": member_tags,
+            "note": note,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return StockSetInfo(set_group_id=set_group_id, note=note, members=members)
+
+
+@router.post("/{tag_number}/set-unlink")
+async def unlink_stock_set(
+    tag_number: int,
+    payload: StockSetUnlinkRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Remove one tag from its set, or dissolve the whole set when no tag is given."""
+    anchor = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not anchor:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    set_group_id = anchor.get("set_group_id")
+    if not set_group_id:
+        raise HTTPException(status_code=409, detail=f"Tag {tag_number} is not part of a set")
+
+    member_tags = [int(t) for t in (anchor.get("set_member_tags") or [])] or [tag_number]
+    if payload.tag_number is not None:
+        if int(payload.tag_number) not in member_tags:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Tag {payload.tag_number} is not a member of set {set_group_id}",
+            )
+        remaining_tags = sorted(t for t in member_tags if t != int(payload.tag_number))
+    else:
+        remaining_tags = []
+
+    now = get_ist_now_isoformat()
+    # Dissolve the whole set when fewer than 2 members would remain — a one-piece
+    # "set" is meaningless and would linger as noise in the stock list.
+    targets_to_clear = member_tags if len(remaining_tags) < 2 else [int(payload.tag_number)]
+    for tag in targets_to_clear:
+        await database.db.stock_items.update_one(
+            {"tag_number": tag},
+            {"$set": {
+                "set_group_id": None,
+                "set_member_tags": [],
+                "set_note": None,
+                "last_modified": now,
+                "modified_by": current_user["username"],
+            }},
+        )
+    if len(remaining_tags) >= 2:
+        await database.db.stock_items.update_many(
+            {"tag_number": {"$in": remaining_tags}, "deleted_at": None},
+            {"$set": {
+                "set_member_tags": remaining_tags,
+                "last_modified": now,
+                "modified_by": current_user["username"],
+            }},
+        )
+
+    await create_audit_log(
+        action="stock_set_unlink",
+        resource_type="stock_item",
+        user=current_user,
+        details={
+            "set_group_id": set_group_id,
+            "removed_tag": payload.tag_number if payload.tag_number is not None else None,
+            "remaining_tags": remaining_tags,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    if len(remaining_tags) >= 2:
+        return {"message": f"Tag {payload.tag_number} removed from set {set_group_id}", "remaining_tags": remaining_tags}
+    return {"message": f"Set {set_group_id} dissolved", "remaining_tags": []}
+
+
+@router.get("/sets/{set_group_id}", response_model=StockSetInfo)
+async def get_stock_set(
+    set_group_id: str,
+    current_user: dict = Depends(require_stock_view),
+):
+    """Return every live item that carries this set group id."""
+    del current_user
+    docs = await database.db.stock_items.find({
+        "set_group_id": set_group_id,
+        "deleted_at": None,
+    }).sort("tag_number", 1).to_list(50)
+    if not docs:
+        raise HTTPException(status_code=404, detail=f"Set not found: {set_group_id}")
+    members = [StockItem(**doc) for doc in docs]
+    return StockSetInfo(
+        set_group_id=set_group_id,
+        note=next((m.set_note for m in members if m.set_note), None),
+        members=members,
+    )
 
 
 # ============================================================================

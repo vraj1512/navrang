@@ -669,6 +669,11 @@ async def create_database_indexes():
         await safe_create_index(db.stock_items, "batch_id", name="idx_stock_items_batch_id")
         await safe_create_index(
             db.stock_items,
+            "set_group_id",
+            name="idx_stock_items_set_group_id",
+        )
+        await safe_create_index(
+            db.stock_items,
             [("batch_id", 1), ("tag_number", 1)],
             name="idx_stock_items_batch_tag_number",
         )
