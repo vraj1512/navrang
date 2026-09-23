@@ -365,3 +365,73 @@ def test_claimed_sold_tag_with_no_remaining_members_dissolves_set(monkeypatch):
     for doc in docs.values():
         assert doc["set_group_id"] is None
         assert doc["set_member_tags"] == []
+
+
+def _billing_fake_stock(docs, remaining_filter_includes_sold=True):
+    """Fake stock collection for billing claim tests: both members start in stock."""
+
+    class AsyncIter:
+        def __init__(self, items):
+            self._items = list(items)
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if not self._items:
+                raise StopAsyncIteration
+            return self._items.pop(0)
+
+        def to_list(self, n):
+            async def _list():
+                return self._items
+            return _list()
+
+    class FakeStock:
+        async def find_one(self, flt, projection=None, **kwargs):
+            doc = docs.get(flt.get("id"))
+            return dict(doc) if doc else None
+
+        async def update_one(self, flt, update, **kwargs):
+            doc = docs.get(flt.get("id"))
+            if doc and update["$set"].get("status") == "sold":
+                doc.update(update["$set"])
+                return SimpleNamespace(modified_count=1)
+            return SimpleNamespace(modified_count=1)
+
+        def find(self, flt, projection=None, **kwargs):
+            tags = flt.get("tag_number", {}).get("$in", [])
+            remaining = [
+                {"tag_number": doc["tag_number"]}
+                for doc in docs.values()
+                if doc["tag_number"] in tags and doc["status"] != "sold" and doc["invoice_id"] is None
+            ]
+            return AsyncIter(remaining)
+
+        async def update_many(self, flt, update, **kwargs):
+            tags = flt.get("tag_number", {}).get("$in")
+            for doc in docs.values():
+                if tags is None or doc["tag_number"] in tags:
+                    doc.update(update["$set"])
+            return SimpleNamespace(modified_count=2)
+
+    return FakeStock()
+
+
+def test_claiming_both_members_in_one_bill_clears_set_cleanly(monkeypatch):
+    """Acceptance: half set + tops sold together on one bill; set dissolves, both standalone-sold."""
+    docs = {
+        "14646": {"id": "14646", "tag_number": 14646, "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": "SET-14646-14647", "set_member_tags": [14646, 14647]},
+        "14647": {"id": "14647", "tag_number": 14647, "status": "in_stock", "invoice_id": None, "deleted_at": None, "set_group_id": "SET-14646-14647", "set_member_tags": [14646, 14647]},
+    }
+    monkeypatch.setattr(database, "db", SimpleNamespace(stock_items=_billing_fake_stock(docs)))
+
+    claimed = asyncio.run(_claim_invoice_stock_items_in_session("inv-1", ["14646", "14647"], session=object()))
+    assert claimed == ["14646", "14647"]
+    for doc in docs.values():
+        assert doc["status"] == "sold"
+        assert doc["invoice_id"] == "inv-1"
+        # Set dissolved; no lingering group metadata on either sold piece
+        assert doc["set_group_id"] is None
+        assert doc["set_member_tags"] == []
+        assert doc["set_note"] is None
