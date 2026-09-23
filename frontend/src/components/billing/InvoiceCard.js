@@ -4,7 +4,7 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
@@ -48,6 +48,9 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [previewItemIdx, setPreviewItemIdx] = useState(null);
   const [showCashfree, setShowCashfree] = useState(false);
   const [showSplitCollect, setShowSplitCollect] = useState(false);
+  const [showDueDate, setShowDueDate] = useState(false);
+  const [dueDateDraft, setDueDateDraft] = useState('');
+  const [dueDateBusy, setDueDateBusy] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
 
   useEffect(() => {
@@ -112,6 +115,30 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       toast.success(`Converted! ${(r.data||r).invoice_number}`); onRefresh?.();
     }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
+  };
+  // Payment due date: lightweight promise-date for reminders. Never touches money.
+  const saveDueDate = async (clear = false) => {
+    if (dueDateBusy) return;
+    const value = clear ? null : (dueDateDraft || null);
+    setDueDateBusy(true);
+    try {
+      // Fresh copy of the invoice for a conflict-free expected_updated_at.
+      const r = await get(`/invoices/${invoice.id}`);
+      const fresh = r.data || r;
+      const idempKey = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      await apiClient.patch(`/invoices/${invoice.id}/payment-due-date`, {
+        expected_updated_at: fresh.updated_at,
+        payment_due_date: value,
+      }, { headers: { 'Idempotency-Key': idempKey } });
+      toast.success(value ? `Due date set: ${new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Due date removed');
+      setShowDueDate(false);
+      setDetail(null);
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save due date');
+    } finally {
+      setDueDateBusy(false);
+    }
   };
   const remove = async () => {
     if (busy) return;
@@ -261,7 +288,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
               {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
               {canEditFinalized && !splitBlockReason && (invoice.items_count || detail?.items?.length || 0) > 1 && <Btn icon={Scissors} label="Split" onClick={openSplit} color="amber"/>}
-              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Cashfree'} onClick={() => setShowCashfree(true)} color="amber"/>}
+              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Collect Online'} onClick={() => setShowCashfree(true)} color="amber"/>}
+              {canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={CalendarClock} label={invoice.payment_due_date ? `Due ${new Date(invoice.payment_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Date'} onClick={() => { setDueDateDraft(invoice.payment_due_date ? String(invoice.payment_due_date).slice(0, 10) : ''); setShowDueDate(true); }} color="slate"/>}
               {/* Split pay: record cash/UPI parts, then a secure link for the rest */}
               {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={Wallet} label="Split Pay" onClick={() => setShowSplitCollect(true)} color="blue"/>}
               {invoice.customer_gstin && user?.role === 'admin' && (
@@ -645,6 +673,29 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           onUpdated={() => { setDetail(null); onRefresh?.(); }}
           onOpenCashfree={() => setShowCashfree(true)}
         />
+      )}
+      {showDueDate && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setShowDueDate(false)}>
+          <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">Payment due date</h3>
+              <p className="text-[11px] text-slate-500">{invoice.invoice_number} · reminder date for the pending amount</p>
+            </div>
+            <input
+              type="date"
+              value={dueDateDraft}
+              onChange={(e) => setDueDateDraft(e.target.value)}
+              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-amber-400"
+            />
+            <div className="mt-4 flex gap-2">
+              {invoice.payment_due_date && (
+                <button onClick={() => saveDueDate(true)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-red-200 text-xs font-semibold text-red-600 disabled:opacity-50">Remove</button>
+              )}
+              <button onClick={() => setShowDueDate(false)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+              <button onClick={() => saveDueDate(false)} disabled={dueDateBusy || !dueDateDraft} className="h-10 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white disabled:opacity-50">Save</button>
+            </div>
+          </div>
+        </div>
       )}
       {showSplit && detail && (
         <InvoiceSplitModal

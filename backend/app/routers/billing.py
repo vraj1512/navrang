@@ -5880,3 +5880,119 @@ async def generate_certificate(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
+
+class InvoicePaymentDueDateUpdate(BaseModel):
+    """Set the promised payment date on a finalized invoice (no money changes)."""
+    expected_updated_at: str = Field(..., min_length=1)
+    payment_due_date: Optional[str] = Field(None, description="ISO date YYYY-MM-DD, or null to clear")
+
+
+@router.patch("/invoices/{invoice_id}/payment-due-date")
+async def update_invoice_payment_due_date(
+    invoice_id: str,
+    body: InvoicePaymentDueDateUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_billing_view),
+):
+    """Update only payment_due_date on a finalized invoice, atomically.
+
+    Permission is billing.edit_finalized because this rewrites a finalized
+    document (a revision is recorded). Money fields are untouched by design:
+    this is a reminder-scheduling field, not a payment.
+    """
+    if not user_has_permission(current_user, "billing.edit_finalized"):
+        raise HTTPException(status_code=403, detail="Finalized invoice correction permission is required")
+    firm_id = verify_firm_access((firm_id or "NJ").strip(), request)
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+
+    date_value = (body.payment_due_date or "").strip() or None
+    if date_value is not None:
+        from datetime import date as _date
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_value):
+            raise HTTPException(status_code=422, detail="Date must be in YYYY-MM-DD format")
+        try:
+            _date.fromisoformat(date_value)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Date is not a valid calendar date") from exc
+
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice safety transaction is unavailable")
+    idempotency_key = (request.headers.get("Idempotency-Key") or "").strip()
+    try:
+        async with await client.start_session() as session:
+            async def apply(active):
+                existing = await database.db.invoices.find_one(
+                    {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+                    session=active,
+                )
+                if not existing:
+                    raise HTTPException(status_code=404, detail="Finalized invoice not found")
+                if (existing.get("firm_id") or "NJ") != firm_id:
+                    raise HTTPException(status_code=404, detail="Invoice not found")
+                if existing.get("updated_at") != body.expected_updated_at:
+                    raise HTTPException(status_code=409, detail="Invoice changed after you opened it. Refresh and try again.")
+                now = get_ist_now_isoformat()
+                updated = await database.db.invoices.find_one_and_update(
+                    {
+                        "id": invoice_id,
+                        "deleted_at": None,
+                        "status": InvoiceStatus.FINALIZED.value,
+                        "updated_at": existing.get("updated_at"),
+                    },
+                    {"$set": {
+                        "payment_due_date": date_value,
+                        "revision": int(existing.get("revision", 0) or 0) + 1,
+                        "updated_at": now,
+                    }},
+                    return_document=True,
+                    session=active,
+                )
+                if not updated:
+                    raise HTTPException(status_code=409, detail="Invoice changed while saving. Try again.")
+                if idempotency_key:
+                    from pymongo.errors import DuplicateKeyError as _DupKeyError
+                    try:
+                        await database.db.invoice_revisions.insert_one({
+                            "id": str(uuid.uuid4()),
+                            "invoice_id": invoice_id,
+                            "operation": "payment_due_date_update",
+                            "idempotency_key": idempotency_key,
+                            "request_fingerprint": _invoice_operation_fingerprint({
+                                "payment_due_date": date_value,
+                            }),
+                            "before": {"payment_due_date": existing.get("payment_due_date")},
+                            "after": {"payment_due_date": date_value},
+                            "performed_by": str(current_user.get("id", current_user.get("_id", ""))),
+                            "created_at": now,
+                        }, session=active)
+                    except _DupKeyError:
+                        pass
+                return updated
+
+            updated = await session.with_transaction(apply)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Payment due date update failed for invoice %s", invoice_id)
+        raise HTTPException(status_code=500, detail="Date update failed safely; nothing was changed") from exc
+
+    try:
+        await create_audit_log(
+            action="update_payment_due_date",
+            resource_type="invoice",
+            resource_id=invoice_id,
+            user=current_user,
+            firm_id=firm_id,
+            details={
+                "invoice_number": updated.get("invoice_number"),
+                "payment_due_date": date_value,
+            },
+        )
+    except Exception as audit_error:
+        logging.warning("Post-commit due-date audit failed for %s: %s", invoice_id, audit_error)
+
+    return sanitize_doc(updated)
