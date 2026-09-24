@@ -229,11 +229,12 @@ async def list_advances(
     page_size: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_customer_finance_access),
 ):
-    """List all advances, optionally filtered by customer_id, status, or firm_id.
+    """List all advances, optionally filtered by customer_id or status.
 
-    Advances fully consumed by a finalized bill are archived (hidden) by
-    default — they still exist and are restored automatically if that bill is
-    ever cancelled. Pass include_archived=true for the archive view.
+    FIRM-AGNOSTIC on purpose (owner decision): advances are cross-firm money,
+    and filtering this list by the currently active firm made fresh advances
+    vanish whenever the owner toggled NJ↔IE1. Each record carries firm_id so
+    the UI can label it. Single-advance reads keep firm checks for security.
     """
     conditions: list = [
         {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
@@ -244,15 +245,6 @@ async def list_advances(
         conditions.append({"customer_id": customer_id})
     if status:
         conditions.append({"status": status})
-    # Firm filter: NJ includes legacy records with no firm_id
-    if firm_id and firm_id != "NJ":
-        conditions.append({"firm_id": firm_id})
-    else:
-        conditions.append({"$or": [
-            {"firm_id": "NJ"},
-            {"firm_id": None},
-            {"firm_id": {"$exists": False}},
-        ]})
     query: dict = {"$and": conditions}
 
     skip = (page - 1) * page_size
