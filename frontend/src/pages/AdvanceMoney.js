@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
-import { get, post, put, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { get, post, put, del, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
@@ -24,6 +25,8 @@ const remainingForAdvance = advance => {
 export default function AdvanceMoney() {
   const navigate = useNavigate();
   const { currentFirmId } = useSecondFirm();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [advances, setAdvances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
@@ -183,6 +186,31 @@ export default function AdvanceMoney() {
     window.open(`${process.env.REACT_APP_BACKEND_URL}/api/advances/${adv.id}/receipt${q}`, '_blank');
   };
 
+  // PERMANENT delete (admin only): typed code embeds the amount so a huge
+  // advance cannot be wiped by reflex. Server audits every deletion.
+  const permanentDelete = async (adv) => {
+    const remaining = remainingForAdvance(adv);
+    const code = `DELETE ${Math.round(remaining)}`;
+    const typed = window.prompt(
+      `PERMANENTLY DELETE this advance?\n\n`
+      + `Customer: ${adv.customer_name}\n`
+      + `Amount: ₹${(adv.amount || 0).toLocaleString('en-IN')} (remaining ₹${remaining.toLocaleString('en-IN')})\n\n`
+      + `This CANNOT be undone. The record is removed from the database.\n`
+      + `Type exactly: ${code}`,
+    );
+    if (typed === null) return;
+    if (typed.trim() !== code) { toast.error('Confirmation code did not match. Nothing was deleted.'); return; }
+    try {
+      const fid = getApiFirmId();
+      const q = (fid && fid !== 'NJ') ? `?firm_id=${fid}` : '';
+      await del(`/advances/${adv.id}/permanent${q}`);
+      toast.success(`Advance for ${adv.customer_name} permanently deleted`);
+      fetchAdvances();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Delete failed; the advance is untouched');
+    }
+  };
+
   // KPIs
   const activeTotal = advances.filter(a => a.status === 'Active').reduce((s, a) => s + remainingForAdvance(a), 0);
   const usedTotal = advances.filter(a => a.status === 'Used').reduce((s, a) => s + (a.amount || 0), 0);
@@ -324,6 +352,11 @@ export default function AdvanceMoney() {
                 {adv.status === 'Active' && (
                   <button onClick={() => handleUse(adv)} className="flex items-center gap-1.5 border border-amber-400 text-amber-700 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-amber-50">
                     <ArrowDownCircle size={12} /> Use
+                  </button>
+                )}
+                {isAdmin && (
+                  <button onClick={() => permanentDelete(adv)} className="flex items-center gap-1.5 border border-red-200 text-red-600 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-red-50">
+                    <X size={12} /> Delete
                   </button>
                 )}
                 <button onClick={() => openReceipt(adv)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-slate-200">
