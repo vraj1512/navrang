@@ -508,15 +508,14 @@ async def use_advance(
             )
 
         if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
-            await database.db.advances.update_one(
+            # Owner policy: fully consumed advances are purged immediately.
+            # Bill cancellation can still restore the money (auto-recreate).
+            await database.db.advances.delete_one(
                 {"id": advance_id, "remaining_amount": {"$lte": 0}},
-                {"$set": {
-                    "status": AdvanceStatus.USED.value,
-                    "archived_at": get_ist_now_isoformat(),
-                }},
                 session=session,
             )
             updated_advance["status"] = AdvanceStatus.USED.value
+            updated_advance["purged"] = True
         return updated_advance, False
 
     async with await client.start_session() as session:
