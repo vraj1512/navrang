@@ -30,6 +30,7 @@ import {
   netInvoicePayment,
   resolveCorrectionCreatedAt,
 } from '../utils/invoiceCorrectionCalculations';
+import { HALLMARK_RATE_PER_PIECE } from '../features/stock/posAddons';
 
 /*
  * POSNew — modern-luxe POS (Navrang Jewellers). Visual redesign only.
@@ -61,7 +62,7 @@ const ADDON_TYPES = [
   { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
-  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45 },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0 },
 ];
 const ADDON_QUICK = ['Diamond', 'Kundan', 'Hallmark'];

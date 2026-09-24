@@ -150,7 +150,7 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
                 {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" disabled={allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
                 {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
                 <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark'} className={inputCls + ' px-2 font-mono font-semibold disabled:bg-gray-100 disabled:text-gray-500'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
-                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title="Split value 70% Diamond and 30% Rhodium; add Hallmark at ₹45 per piece"><Calculator size={15} /> Calculate</button>}
+                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title={`Split value 70% Diamond and 30% Rhodium; add Hallmark at ₹${HALLMARK_RATE_PER_PIECE} per piece`}><Calculator size={15} /> Calculate</button>}
                 <button type="button" onClick={() => onRemoveAddon(index)} aria-label={`Remove ${addon.label || addon.addon_type} charge`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={17} strokeWidth={2.2} /></button>
               </div>
             );
@@ -592,7 +592,7 @@ function SingleStockEntry({ tagNumber }) {
       });
       return { ...current, addons: next };
     });
-    toast.success(`₹${metalValue.toLocaleString('en-IN')} split 70/30; Hallmark ₹${allocation.Hallmark} at ₹45 per piece`);
+    toast.success(`₹${metalValue.toLocaleString('en-IN')} split 70/30; Hallmark ₹${allocation.Hallmark} at ₹${HALLMARK_RATE_PER_PIECE} per piece`);
   }
 
   function validate() {
