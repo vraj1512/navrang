@@ -312,6 +312,7 @@ export default function AdvanceMoney() {
                   adv.status === 'Used' ? 'bg-blue-100 text-blue-600' :
                   'bg-gray-100 text-gray-600'
                 }`}>{adv.status}</span>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${adv.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>{adv.firm_id === 'IE1' ? 'IE1' : 'NJ'}</span>
                 {adv.used_in_invoices?.length > 0 && (
                   <span className="text-[10px] text-gray-400">Used in {adv.used_in_invoices.length} invoice{adv.used_in_invoices.length !== 1 ? 's' : ''}</span>
                 )}
