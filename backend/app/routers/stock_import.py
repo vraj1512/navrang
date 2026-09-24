@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app import database
 from app.dependencies import require_stock_import
+from app.routers.stock import HALLMARK_RATE_PER_PIECE
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
@@ -520,8 +521,8 @@ def _reconcile_linked_stock(doc: dict, stock: dict) -> dict:
             "label": str(addon.get("label") or "Hallmark").strip() or "Hallmark",
             "quantity": piece_count,
             "weight": 0.0,
-            "rate": 45.0,
-            "amount": piece_count * 45.0,
+            "rate": HALLMARK_RATE_PER_PIECE,
+            "amount": piece_count * HALLMARK_RATE_PER_PIECE,
         })
         hallmark_added = True
 
@@ -531,14 +532,14 @@ def _reconcile_linked_stock(doc: dict, stock: dict) -> dict:
             "label": "Hallmark",
             "quantity": piece_count,
             "weight": 0.0,
-            "rate": 45.0,
-            "amount": piece_count * 45.0,
+            "rate": HALLMARK_RATE_PER_PIECE,
+            "amount": piece_count * HALLMARK_RATE_PER_PIECE,
         })
         hallmark_added = True
 
     update = {"piece_count": piece_count}
     if hallmark_added:
-        update.update({"addons": addons, "hallmark_charges": piece_count * 45.0})
+        update.update({"addons": addons, "hallmark_charges": piece_count * HALLMARK_RATE_PER_PIECE})
     return update
 @router.post("/{munim_ref}/link-existing")
 async def link_existing_stock_item(

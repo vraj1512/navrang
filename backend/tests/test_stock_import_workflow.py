@@ -61,17 +61,17 @@ def test_linked_stock_reconciliation_repairs_two_piece_hallmark():
         },
         {
             "piece_count": 1,
-            "hallmark_charges": 45,
-            "addons": [{"addon_type": "Hallmark", "quantity": 1, "rate": 45, "amount": 45}],
+            "hallmark_charges": 75,
+            "addons": [{"addon_type": "Hallmark", "quantity": 1, "rate": 75, "amount": 75}],
         },
     )
     assert update["piece_count"] == 2
-    assert update["hallmark_charges"] == 90.0
+    assert update["hallmark_charges"] == 150.0
     assert update["addons"][0]["quantity"] == 2
-    assert update["addons"][0]["amount"] == 90.0
+    assert update["addons"][0]["amount"] == 150.0
 
 
-def test_hallmark_addons_are_deduplicated_and_fixed_at_45_per_piece():
+def test_hallmark_addons_are_deduplicated_and_fixed_at_75_per_piece():
     addons = stock._canonicalize_stock_addons([
         {"addon_type": "Hallmark", "quantity": 1, "rate": 500, "amount": 500},
         {"addon_type": "Diamond", "quantity": 1, "rate": 100, "amount": 100},
@@ -84,10 +84,10 @@ def test_hallmark_addons_are_deduplicated_and_fixed_at_45_per_piece():
         "label": "Hallmark",
         "quantity": 3,
         "weight": 0.0,
-        "rate": 45.0,
-        "amount": 135.0,
+        "rate": 75.0,
+        "amount": 225.0,
     }]
-    assert stock._rollup_stock_addons(addons)["hallmark_charges"] == 135.0
+    assert stock._rollup_stock_addons(addons)["hallmark_charges"] == 225.0
 
 
 def test_pending_munim_import_allows_staff_to_save_before_photos(monkeypatch):

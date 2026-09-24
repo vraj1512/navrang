@@ -153,11 +153,12 @@ def decode_silver_code(code: str) -> tuple[float, float]:
     return (float(melting), float(touch))
 
 
-HALLMARK_RATE_PER_PIECE = 45.0
+# BIS hallmarking charge per physical piece (revised government rate, 2026).
+HALLMARK_RATE_PER_PIECE = 75.0
 
 
 def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dict]:
-    """Enforce one statutory Hallmark row at INR 45 per physical piece."""
+    """Enforce one statutory Hallmark row at INR 75 per physical piece."""
     quantity = max(1, int(piece_count or 1))
     normalized = []
     hallmark_added = False

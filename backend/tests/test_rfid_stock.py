@@ -314,7 +314,7 @@ def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
             addons=[
                 {"addon_type": "Diamond", "label": "Diamond", "quantity": 2, "weight": 0.2, "rate": 500, "amount": 1000},
                 {"addon_type": "Rhodium", "label": "Rhodium", "quantity": 1, "weight": 0, "rate": 0, "amount": 250},
-                {"addon_type": "Hallmark", "label": "BIS hallmark", "quantity": 1, "weight": 0, "rate": 45, "amount": 45},
+                {"addon_type": "Hallmark", "label": "BIS hallmark", "quantity": 1, "weight": 0, "rate": 75, "amount": 75},
                 {"addon_type": "Kundan", "label": "Kundan work", "quantity": 1, "weight": 0, "rate": 0, "amount": 300},
                 {"addon_type": "Special Labour", "label": "Jali setting", "quantity": 1, "weight": 0, "rate": 0, "amount": 125},
             ],
@@ -324,7 +324,7 @@ def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
 
     assert prepared["diamond_charges"] == 1000.0
     assert prepared["rhodium_charges"] == 250.0
-    assert prepared["hallmark_charges"] == 45.0
+    assert prepared["hallmark_charges"] == 75.0
     assert prepared["other_charges"] == 425.0
     assert prepared["other_charges_desc"] == "Kundan work:300, Jali setting:125"
     assert len(prepared["addons"]) == 5
@@ -336,7 +336,7 @@ def test_stock_addon_update_refreshes_totals_and_legacy_patch_preserves_them(mon
         status="in_stock",
         diamond_charges=100,
         rhodium_charges=20,
-        hallmark_charges=45,
+        hallmark_charges=75,
         other_charges=80,
         other_charges_desc="Polish:80",
     )

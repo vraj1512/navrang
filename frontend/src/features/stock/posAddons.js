@@ -1,4 +1,5 @@
-export const HALLMARK_RATE_PER_PIECE = 45;
+// BIS hallmarking charge per physical piece (revised government rate, 2026).
+export const HALLMARK_RATE_PER_PIECE = 75;
 
 export const ADDON_TYPES = [
   { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
@@ -12,7 +13,7 @@ export const ADDON_TYPES = [
   { type: 'Oxidise + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
-  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-orange-50 text-orange-600' },
   { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-amber-50 text-amber-700' },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
