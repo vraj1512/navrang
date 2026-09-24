@@ -47,8 +47,8 @@ def build_update(doc: dict) -> dict | None:
         if (
             isinstance(row, dict)
             and str(row.get("addon_type") or "").strip() == "Hallmark"
-            and abs(float(row.get("rate") or 0) - OLD_RATE) < 1e-9
-            and abs(float(row.get("amount") or 0) - int(row.get("quantity") or 0) * OLD_RATE) < 1e-9
+            and abs(float(row.get("rate") or 0) - OLD_RATE) < 0.005
+            and abs(float(row.get("amount") or 0) - int(row.get("quantity") or 0) * OLD_RATE) < 0.005
         ):
             row = {**row, "rate": NEW_RATE, "amount": int(row.get("quantity") or 0) * NEW_RATE}
             changed = True
