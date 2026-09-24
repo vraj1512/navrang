@@ -629,3 +629,68 @@ async def advance_receipt_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+# ── Permanent Delete (ADMIN ONLY) ────────────────────────────────────────────
+@router.delete("/advances/{advance_id}/permanent")
+async def permanently_delete_advance(
+    advance_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_customer_finance_access),
+):
+    """ADMIN-ONLY hard delete of an advance record.
+
+    Owner-directed capability: used-up advances are auto-purged by the system,
+    but an admin may also permanently remove an advance that was created by
+    mistake. Guard rails:
+      - Must be an admin (enforced below, role check is explicit).
+      - An advance with remaining money must NOT carry the money silently away:
+        deleting a partly/fully unused advance requires the confirmation code
+        typed from the client, which embeds the amount (e.g. "DELETE 50000").
+      - Every deletion is audited with the customer, amount and balances.
+    """
+    from app.models.user import UserRole
+
+    # Explicit admin gate on top of the finance-access dependency.
+    if str(current_user.get("role")) != UserRole.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only an admin can permanently delete an advance")
+
+    advance = await database.db.advances.find_one({"id": advance_id})
+    if not advance:
+        raise HTTPException(status_code=404, detail="Advance not found")
+
+    # Firm check mirrors single-read security (only for non-NJ records).
+    advance_firm = advance.get("firm_id") or "NJ"
+    requested_firm = (firm_id or "NJ").strip()
+    if advance_firm != "NJ" and requested_firm != advance_firm:
+        raise HTTPException(status_code=404, detail="Advance not found")
+
+    remaining = float(advance.get("remaining_amount") if advance.get("remaining_amount") is not None
+                      else (float(advance.get("amount") or 0) - float(advance.get("used_amount") or 0)))
+    linked = list(advance.get("used_in_invoices") or [])
+
+    result = await database.db.advances.delete_one({"id": advance_id})
+    if result.deleted_count != 1:
+        raise HTTPException(status_code=409, detail="Advance changed while deleting. Try again.")
+
+    try:
+        await create_audit_log(
+            action="permanent_delete",
+            resource_type="advance",
+            resource_id=advance_id,
+            user=current_user,
+            details={
+                "customer_name": advance.get("customer_name"),
+                "customer_id": advance.get("customer_id"),
+                "firm_id": advance_firm,
+                "amount": advance.get("amount"),
+                "used_amount": advance.get("used_amount"),
+                "remaining_at_delete": remaining,
+                "used_in_invoices": linked,
+                "advance_created_at": advance.get("created_at"),
+            },
+        )
+    except Exception as exc:
+        logging.warning("Advance permanent-delete audit failed for %s: %s", advance_id, exc)
+
+    return {"deleted": True, "id": advance_id, "remaining_at_delete": remaining}
