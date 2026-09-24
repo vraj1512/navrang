@@ -1406,14 +1406,59 @@ async def _restore_one_advance_in_session(
     *,
     session,
 ) -> None:
-    advance = await database.db.advances.find_one(
-        {"id": advance_id, "used_in_invoices": invoice_id},
-        session=session,
-    )
-    if not advance:
+    advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+    if not advance or invoice_id not in list(advance.get("used_in_invoices") or []):
+        # Owner policy: advances fully consumed by a finalized bill are purged.
+        # When such a bill is cancelled, return the money by recreating the
+        # advance (or topping up a previously recreated one) so cancellation
+        # never breaks and no customer money is lost.
+        from pymongo.errors import DuplicateKeyError as _DupKeyError
+        if not advance:
+            recreated = {
+                "id": advance_id,
+                "customer_id": invoice.get("customer_id") if invoice else None,
+                "customer_name": (invoice or {}).get("customer_name"),
+                "firm_id": (invoice or {}).get("firm_id") or "NJ",
+                "amount": restore_amount,
+                "used_amount": 0.0,
+                "remaining_amount": restore_amount,
+                "status": "Active",
+                "payment_method": "Unknown",
+                "notes": "Auto-recreated during bill cancellation; original advance was purged after full use",
+                "recreated_for_invoices": [invoice_id],
+                "created_at": get_ist_now_isoformat(),
+                "updated_at": get_ist_now_isoformat(),
+                "used_in_invoices": [],
+                "usage_records": [],
+            }
+            try:
+                await database.db.advances.insert_one(recreated, session=session)
+                return
+            except _DupKeyError:
+                advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+                if not advance:
+                    raise
+        # Advance exists (recreated earlier) but this invoice is not linked:
+        # top it up with this bill's restore amount.
+        topup = await database.db.advances.find_one_and_update(
+            {"id": advance_id, "used_in_invoices": {"$ne": invoice_id}},
+            {
+                "$inc": {"amount": restore_amount, "remaining_amount": restore_amount},
+                "$addToSet": {"recreated_for_invoices": invoice_id},
+                "$set": {
+                    "status": "Active",
+                    "updated_at": get_ist_now_isoformat(),
+                },
+                "$unset": {"archived_at": ""},
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
+        if topup:
+            return
         raise HTTPException(
             status_code=409,
-            detail=f"Advance {advance_id} is no longer linked to this invoice",
+            detail=f"Advance {advance_id} changed while restoring this invoice",
         )
     remaining_after, used_after = _advance_restore_values(advance, restore_amount)
     balance_match: dict = {
@@ -1625,9 +1670,9 @@ async def _allocate_invoice_advances_in_session(
         if not updated:
             continue
         if float(updated.get("remaining_amount", 0) or 0) <= 0.005:
-            await database.db.advances.update_one(
-                {"id": advance["id"]},
-                {"$set": {"status": "Used", "archived_at": get_ist_now_isoformat()}},
+            # Owner policy: fully consumed advances are purged immediately.
+            await database.db.advances.delete_one(
+                {"id": advance["id"], "remaining_amount": {"$lte": 0.005}},
                 session=session,
             )
         breakdown.append({"advance_id": advance["id"], "amount": deduct})
@@ -4423,9 +4468,9 @@ async def _finalize_invoice_in_transaction(
             if not updated_advance:
                 continue
             if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
-                await database.db.advances.update_one(
-                    {"id": advance["id"]},
-                    {"$set": {"status": "Used", "archived_at": get_ist_now_isoformat()}},
+                # Owner policy: fully consumed advances are purged immediately.
+                await database.db.advances.delete_one(
+                    {"id": advance["id"], "remaining_amount": {"$lte": 0}},
                     session=session,
                 )
             advance_breakdown.append({"advance_id": advance["id"], "amount": deduct})
