@@ -1996,6 +1996,7 @@ async def _delete_finalized_invoice_in_transaction(
     invoice_id: str,
     firm_id: str,
     current_user: dict,
+    restore_stock: bool,
     *,
     session,
 ) -> dict:
@@ -2030,14 +2031,30 @@ async def _delete_finalized_invoice_in_transaction(
                 detail="Resolve the Cashfree payment request before cancelling this invoice.",
             )
 
-    await _restore_invoice_stock_in_session(invoice, session=session)
-    await _restore_invoice_advances_in_session(invoice, session=session)
+    if restore_stock:
+        await _restore_invoice_stock_in_session(invoice, session=session)
+        await _restore_invoice_advances_in_session(invoice, session=session)
     for linked_id in invoice.get("connected_bills", []):
         await database.db.invoices.update_one(
             {"id": linked_id},
             {"$pull": {"connected_bills": invoice_id}},
             session=session,
         )
+
+    # Audit log
+    await create_audit_log(
+        action="delete",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "invoice_number": invoice.get("invoice_number"),
+            "grand_total": invoice.get("grand_total"),
+            "customer_name": invoice.get("customer_name"),
+            "stock_restored": restore_stock,
+            "advance_amount": invoice.get("advance_amount") or 0,
+        }
+    )
 
     result = await database.db.invoices.update_one(
         {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
@@ -2077,6 +2094,7 @@ async def delete_invoice(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
+    restore_stock: bool = Query(True, description="Return stock to in_stock status (false keeps it sold)"),
     current_user: dict = Depends(require_billing_view)
 ):
     """Delete invoice with full cleanup.
@@ -2084,6 +2102,10 @@ async def delete_invoice(
     BUG 7 FIX: Staff can only delete DRAFT/ESTIMATE invoices.
     Deleting a FINALIZED invoice (with sequential number, stock marked sold,
     advances deducted) is a significant financial action — admin-only.
+    
+    restore_stock parameter:
+    - true (default): Returns stock to in_stock and restores advances
+    - false: Keeps stock as sold, only marks invoice as cancelled
     """
     existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
     if not existing:
@@ -2139,6 +2161,7 @@ async def delete_invoice(
                         invoice_id,
                         firm_id,
                         current_user,
+                        restore_stock,
                         session=active_session,
                     )
                 )
@@ -5106,6 +5129,216 @@ async def connect_bills(
         {"$addToSet": {"connected_bills": invoice_id}}
     )
     return {"message": f"Connected {inv1.get('invoice_number', invoice_id)} ↔ {inv2.get('invoice_number', target_id)}"}
+
+
+
+
+async def _restore_deleted_invoice_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    restore_stock_as_sold: bool,
+    current_user: dict,
+    *,
+    session,
+) -> dict:
+    """Restore a soft-deleted invoice and optionally re-mark stock as sold."""
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    
+    invoice = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": {"$ne": None}, "status": InvoiceStatus.CANCELLED.value},
+        session=session,
+    )
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Deleted invoice not found")
+    
+    invoice_firm = invoice.get("firm_id") or "NJ"
+    if (firm_id == "IE1" and invoice_firm != "IE1") or (firm_id != "IE1" and invoice_firm == "IE1"):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    # Verify stock can be re-sold if requested
+    if restore_stock_as_sold:
+        for item in invoice.get("items", []):
+            if not item.get("barcode") or item.get("is_unstock", False):
+                continue
+            stock = await database.db.stock_items.find_one(
+                {"id": str(item["barcode"]), "deleted_at": None},
+                session=session
+            )
+            if not stock:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Stock tag {item['barcode']} no longer exists"
+                )
+            if stock.get("status") not in ["in_stock", "pending_hallmark"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Stock tag {item['barcode']} is {stock.get('status')}, cannot be marked as sold"
+                )
+            # Check if already sold in another invoice
+            if stock.get("invoice_id") and stock.get("invoice_id") != invoice_id:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Stock tag {item['barcode']} is already sold in another invoice"
+                )
+    
+    # Verify advances can be re-deducted
+    for entry in invoice.get("advance_breakdown", []):
+        advance_id = entry.get("advance_id")
+        amount_to_deduct = float(entry.get("amount", 0))
+        if amount_to_deduct <= 0:
+            continue
+        
+        advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+        if not advance:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Advance {advance_id} no longer exists, cannot restore invoice"
+            )
+        
+        remaining = float(advance.get("remaining_amount", 0))
+        if remaining < amount_to_deduct:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Advance {advance_id} only has ₹{remaining:.2f} remaining, need ₹{amount_to_deduct:.2f}"
+            )
+    
+    # Restore the invoice
+    result = await database.db.invoices.update_one(
+        {"id": invoice_id, "deleted_at": {"$ne": None}},
+        {
+            "$unset": {"deleted_at": "", "deleted_by_username": ""},
+            "$set": {
+                "status": InvoiceStatus.FINALIZED.value,
+                "updated_at": get_ist_now_isoformat(),
+            }
+        },
+        session=session,
+    )
+    
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Invoice changed while being restored")
+    
+    # Re-mark stock as sold if requested
+    if restore_stock_as_sold:
+        for item in invoice.get("items", []):
+            if not item.get("barcode") or item.get("is_unstock", False):
+                continue
+            
+            await database.db.stock_items.update_one(
+                {"id": str(item["barcode"]), "deleted_at": None},
+                {
+                    "$set": {
+                        "status": "sold",
+                        "invoice_id": invoice_id,
+                        "sold_at": invoice.get("finalized_at") or get_ist_now_isoformat(),
+                        "last_modified": get_ist_now_isoformat(),
+                    }
+                },
+                session=session,
+            )
+    
+    # Re-deduct advances
+    for entry in invoice.get("advance_breakdown", []):
+        advance_id = entry.get("advance_id")
+        amount_to_deduct = float(entry.get("amount", 0))
+        if amount_to_deduct <= 0:
+            continue
+        
+        advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+        old_remaining = float(advance.get("remaining_amount", 0))
+        old_used = float(advance.get("used_amount", 0))
+        
+        new_remaining = old_remaining - amount_to_deduct
+        new_used = old_used + amount_to_deduct
+        
+        used_in = list(advance.get("used_in_invoices") or [])
+        if invoice_id not in used_in:
+            used_in.append(invoice_id)
+        
+        await database.db.advances.update_one(
+            {"id": advance_id},
+            {
+                "$set": {
+                    "remaining_amount": new_remaining,
+                    "used_amount": new_used,
+                    "used_in_invoices": used_in,
+                    "updated_at": get_ist_now_isoformat(),
+                }
+            },
+            session=session,
+        )
+    
+    # Audit log
+    await create_audit_log(
+        action="restore",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "invoice_number": invoice.get("invoice_number"),
+            "grand_total": invoice.get("grand_total"),
+            "customer_name": invoice.get("customer_name"),
+            "stock_restored_as_sold": restore_stock_as_sold,
+            "advance_amount": invoice.get("advance_amount") or 0,
+        }
+    )
+    
+    return await database.db.invoices.find_one({"id": invoice_id}, session=session)
+
+
+@router.post("/invoices/{invoice_id}/restore")
+async def restore_deleted_invoice(
+    invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    restore_stock_as_sold: bool = Query(True, description="Re-mark stock items as sold"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """
+    Restore a soft-deleted invoice.
+    
+    Admin-only. Restores the invoice to finalized status and:
+    - If restore_stock_as_sold=true: re-marks stock as sold (default)
+    - If restore_stock_as_sold=false: leaves stock as in_stock
+    - Always re-deducts advances
+    
+    Fails if:
+    - Stock is already sold in another invoice
+    - Advances don't have enough balance
+    - Stock items were deleted
+    """
+    firm_id = (firm_id or "NJ").strip()
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    
+    firm_id = verify_firm_access(firm_id, request)
+    
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice restore transaction is unavailable")
+    
+    try:
+        async with await client.start_session() as session:
+            restored = await session.with_transaction(
+                lambda active_session: _restore_deleted_invoice_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    restore_stock_as_sold,
+                    current_user,
+                    session=active_session,
+                )
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Invoice restore transaction failed for %s", invoice_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Restore failed safely; no changes were made. Please try again.",
+        ) from exc
+    
+    return sanitize_doc(restored)
 
 
 @router.delete("/invoices/{invoice_id}/connect/{target_id}")
