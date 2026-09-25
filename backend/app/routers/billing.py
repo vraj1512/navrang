@@ -1404,6 +1404,7 @@ async def _restore_one_advance_in_session(
     invoice_id: str,
     restore_amount: float,
     *,
+    invoice: dict,
     session,
 ) -> None:
     advance = await database.db.advances.find_one({"id": advance_id}, session=session)
@@ -1538,6 +1539,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
                 advance_id,
                 invoice_id,
                 restore_amount,
+                invoice=invoice,
                 session=session,
             )
         return
@@ -1566,6 +1568,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
         advance_id,
         invoice_id,
         legacy_amount,
+        invoice=invoice,
         session=session,
     )
 
