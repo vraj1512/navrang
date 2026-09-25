@@ -198,6 +198,31 @@ async def get_stock_report(
         }
         detail["fine_weight_grams"] = detail["net_weight_grams"] * touch / 1000.0
         item_details.append(_round_row(detail))
+    
+    # Data quality warnings for CA compliance
+    warnings = []
+    missing_supplier = await database.db.stock_items.count_documents({
+        **active_match,
+        "$or": [{"supplier_name": {"$exists": False}}, {"supplier_name": None}, {"supplier_name": ""}]
+    })
+    if missing_supplier > 0:
+        warnings.append({
+            "type": "missing_supplier",
+            "count": missing_supplier,
+            "message": f"{missing_supplier} items missing supplier name"
+        })
+    
+    missing_batch = await database.db.stock_items.count_documents({
+        **active_match,
+        "$or": [{"batch_id": {"$exists": False}}, {"batch_id": None}, {"batch_id": ""}]
+    })
+    if missing_batch > 0:
+        warnings.append({
+            "type": "missing_batch",
+            "count": missing_batch,
+            "message": f"{missing_batch} items missing batch ID"
+        })
+    
     return {
         "generated_at": get_ist_now_isoformat(),
         "scope": "current_gold_stock_excluding_sold_and_melted",
@@ -205,4 +230,5 @@ async def get_stock_report(
         "by_purity": [_round_row(value) for value in purity_totals.values()],
         "details": rows,
         "item_details": item_details,
+        "data_quality_warnings": warnings,
     }
