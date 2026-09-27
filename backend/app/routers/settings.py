@@ -98,10 +98,12 @@ async def get_ai_provider(current_user: dict = Depends(require_admin)):
 
     base_url = stored.get("base_url") or (Config.OPENAI_BASE_URL or "")
     model = stored.get("model") or Config.OPENAI_RAG_FAST_MODEL
+    embedding_model = stored.get("embedding_model") or ""
     api_key = stored.get("api_key") or (Config.OPENAI_API_KEY or "")
     return {
         "base_url": base_url,
         "model": model,
+        "embedding_model": embedding_model,
         "api_key_masked": _mask_secret(api_key),
         "api_key_set": bool(api_key),
         "source": "settings" if stored.get("api_key") else ("env" if Config.OPENAI_API_KEY else "none"),
@@ -112,6 +114,7 @@ async def get_ai_provider(current_user: dict = Depends(require_admin)):
 class AIProviderUpdate(BaseModel):
     base_url: Optional[str] = Field(None, max_length=300)
     model: Optional[str] = Field(None, max_length=200)
+    embedding_model: Optional[str] = Field(None, max_length=200)
     api_key: Optional[str] = Field(None, max_length=400)
 
 
@@ -126,6 +129,8 @@ async def set_ai_provider(
         stored["base_url"] = _normalize_base_url(body.base_url)
     if body.model is not None:
         stored["model"] = body.model.strip()
+    if body.embedding_model is not None:
+        stored["embedding_model"] = body.embedding_model.strip()
     if body.api_key is not None:
         stored["api_key"] = body.api_key.strip()
     stored["updated_by"] = current_user.get("username")

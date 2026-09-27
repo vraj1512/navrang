@@ -23,6 +23,7 @@ export default function AIProviderSettings() {
   const [apiKey, setApiKey] = useState('');
   const [keyMasked, setKeyMasked] = useState('');
   const [model, setModel] = useState('');
+  const [embeddingModel, setEmbeddingModel] = useState('');
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
@@ -37,6 +38,7 @@ export default function AIProviderSettings() {
       const data = res.data || res;
       setBaseUrl(data.base_url || '');
       setModel(data.model || '');
+      setEmbeddingModel(data.embedding_model || '');
       setKeyMasked(data.api_key_masked || '');
       setConfigured(Boolean(data.configured));
       setSource(data.source || 'none');
@@ -55,6 +57,7 @@ export default function AIProviderSettings() {
       const res = await put('/settings/ai-provider', {
         base_url: baseUrl,
         model,
+        embedding_model: embeddingModel,
         // Only send the key when the admin typed a new one
         ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
       });
@@ -179,6 +182,24 @@ export default function AIProviderSettings() {
                 </select>
               ) : (
                 <input className={inputCls} value={model} onChange={(e) => setModel(e.target.value)} placeholder="Click 'Fetch models' or type a model id" />
+              )}
+            </label>
+
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-gray-600">
+                Embedding model <span className="font-normal text-gray-400">(optional — for semantic search)</span>
+              </span>
+              <input
+                className={inputCls}
+                value={embeddingModel}
+                onChange={(e) => setEmbeddingModel(e.target.value)}
+                placeholder="e.g. perplexity-embed-v1-0.6b"
+                list="ai-embedding-options"
+              />
+              {models.length > 0 && (
+                <datalist id="ai-embedding-options">
+                  {models.filter((m) => /embed/i.test(m.id)).map((m) => <option key={m.id} value={m.id} />)}
+                </datalist>
               )}
             </label>
 
