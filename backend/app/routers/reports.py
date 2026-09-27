@@ -83,9 +83,15 @@ async def get_monthly_summary(
         ledger = await get_ledger(request, current_user, verified_firm_id)
         logging.info(f"Retrieved ledger with {len(ledger)} suppliers")
 
-        # FIX: Correct field names from LedgerSummary model
-        total_fine_outstanding = sum(item.total_fine_pending for item in ledger)
-        total_cash_outstanding = sum(item.total_cash_pending for item in ledger)
+        # FIX: Handle both dict (cached) and Pydantic model (fresh) from ledger
+        total_fine_outstanding = sum(
+            item.get('total_fine_pending', 0) if isinstance(item, dict) else item.total_fine_pending 
+            for item in ledger
+        )
+        total_cash_outstanding = sum(
+            item.get('total_cash_pending', 0) if isinstance(item, dict) else item.total_cash_pending 
+            for item in ledger
+        )
         
         # Top 5 suppliers by settlement volume
         top_suppliers_pipeline = [
