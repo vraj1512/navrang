@@ -269,7 +269,10 @@ async def _model_normalize_query(query: str) -> str:
     if not _GUJARATI_RE.search(query):
         return query
     deterministic = _deterministic_gujarati_normalize(query)
-    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED or not Config.OPENAI_API_KEY:
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED:
+        return deterministic
+    from app.services.ai_provider_service import effective_provider
+    if not (await effective_provider()).get("configured"):
         return deterministic
     key = hashlib.sha256(query.encode('utf-8')).hexdigest()
     cached = _QUERY_NORMALIZE_CACHE.get(key)
@@ -1544,7 +1547,10 @@ def _retrieval_is_weak(chunks: list, intent: dict) -> bool:
 
 
 async def _model_rewrite_for_retrieval(query: str) -> str:
-    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED or not Config.OPENAI_API_KEY:
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED:
+        return query
+    from app.services.ai_provider_service import effective_provider
+    if not (await effective_provider()).get("configured"):
         return query
     try:
         rewritten = await asyncio.wait_for(
@@ -1670,9 +1676,15 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
     Returns {answer, sources, chunk_count, model}.
     Model routing: Terra for aggregation/detail queries, Luna for simple lookups.
     """
-    if not Config.OPENAI_API_KEY:
+    # Configuration check: honour the UI-saved provider first, then .env. The
+    # old env-only check blocked AI search for owners who configured everything
+    # from Settings without setting env vars.
+    from app.services.ai_provider_service import effective_provider
+
+    provider = await effective_provider()
+    if not provider.get("configured"):
         return {
-            "answer": "AI search not configured. Set OPENAI_API_KEY in .env.",
+            "answer": "AI search is not configured. Open Settings → AI Assistant and set the API URL, key and model.",
             "sources": [], "chunk_count": 0, "model": "none",
         }
 
@@ -1686,17 +1698,15 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
 
     prompt = _build_prompt(query, chunks, intent.get("normalized_query"))
 
-    # Smart model routing: complex detail/range queries use Terra, while simple
-    # lookups can use Luna for lower latency and cost.
     is_complex = bool(
         intent.get("aggregation")
         or intent.get("multiple_invoices")
         or len(chunks) > 8
     )
-    if use_fast_model and not is_complex:
-        model = Config.OPENAI_RAG_FAST_MODEL
-    else:
-        model = Config.OPENAI_RAG_MODEL
+    # The model is whatever the owner selected in Settings (falls back to env).
+    model = provider.get("model") or (
+        Config.OPENAI_RAG_FAST_MODEL if use_fast_model and not is_complex else Config.OPENAI_RAG_MODEL
+    )
 
     max_tok = 8192 if is_complex else 2048
 
