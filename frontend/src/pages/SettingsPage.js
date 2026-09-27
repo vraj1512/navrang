@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Edit3, AlertTriangle, Info, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import AIProviderSettings from '../components/AIProviderSettings';
 import { useAuth } from '../contexts/AuthContext';
 import { pushSupported, ensurePushSubscription } from '../utils/push';
 
@@ -196,6 +197,7 @@ export default function SettingsPage() {
         <SettingsSection title="Billing" rows={BILLING_SETTINGS} navigate={navigate} />
         <SettingsSection title="Rates" rows={isAdmin ? RATE_SETTINGS : RATE_SETTINGS.filter((row) => !row.path)} navigate={navigate} />
         {isAdmin && <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />}
+        {isAdmin && <AIProviderSettings />}
 
         {/* Danger zone */}
         <div className="mb-6">

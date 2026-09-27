@@ -279,7 +279,6 @@ async def _model_normalize_query(query: str) -> str:
     try:
         text = await asyncio.wait_for(
             _openai_text(
-                model=Config.OPENAI_RAG_FAST_MODEL,
                 max_output_tokens=120,
                 reasoning_effort="none",
                 instructions=(
@@ -545,43 +544,69 @@ _COLLECTION_CONFIG: dict = {
 }
 
 # ---------------------------------------------------------------------------
-# OpenAI client (lazy-init, optional OpenAI-compatible base URL)
-# ---------------------------------------------------------------------------
-_openai_client = None
+# OpenAI-compatible client (lazy-init). Credentials come from the UI-saved
+# provider settings first, then environment variables. Works with ANY
+# OpenAI-compatible endpoint (NousResearch, OpenAI, Groq, vLLM, ...).
+_openai_clients: dict = {}
 
-def _get_openai():
-    global _openai_client
-    if _openai_client is None:
+
+async def _get_openai():
+    """Return an AsyncOpenAI client for the effective provider (cached)."""
+    from app.services.ai_provider_service import effective_provider
+
+    provider = await effective_provider()
+    cache_key = (provider["api_key"], provider["base_url"])
+    client = _openai_clients.get(cache_key)
+    if client is None:
         from openai import AsyncOpenAI
-        kwargs = {"api_key": Config.OPENAI_API_KEY}
-        if Config.OPENAI_COMPATIBLE_BASE_URL_ENABLED and Config.OPENAI_BASE_URL:
-            kwargs["base_url"] = Config.OPENAI_BASE_URL
-        elif Config.OPENAI_BASE_URL:
-            logger.warning(
-                "Ignoring OPENAI_BASE_URL because OPENAI_COMPATIBLE_BASE_URL_ENABLED is false"
-            )
-        _openai_client = AsyncOpenAI(**kwargs)
-    return _openai_client
+
+        kwargs = {"api_key": provider["api_key"]}
+        if provider["base_url"]:
+            kwargs["base_url"] = provider["base_url"]
+        client = AsyncOpenAI(**kwargs)
+        _openai_clients.clear()
+        _openai_clients[cache_key] = client
+    return client
+
+
+async def _effective_model(model: Optional[str] = None) -> str:
+    """Resolve the model to use: explicit arg > saved provider setting > env."""
+    from app.services.ai_provider_service import effective_provider
+
+    if model:
+        return model
+    provider = await effective_provider()
+    return provider.get("model") or Config.OPENAI_RAG_FAST_MODEL
 
 
 async def _openai_text(
     *,
-    model: str,
+    model: Optional[str] = None,
     instructions: str,
     prompt: str,
     max_output_tokens: int,
     reasoning_effort: str = "none",
 ) -> str:
-    """Generate one text response through OpenAI's Responses API."""
-    response = await _get_openai().responses.create(
-        model=model,
-        instructions=instructions,
-        input=prompt,
-        max_output_tokens=max_output_tokens,
-        reasoning={"effort": reasoning_effort},
-        store=False,
+    """Generate one text response via the OpenAI-compatible chat completions API.
+
+    Chat completions (not the Responses API) is the portable choice: every
+    OpenAI-compatible provider implements it, while /responses is OpenAI-only.
+    """
+    client = await _get_openai()
+    resolved_model = await _effective_model(model)
+    messages = []
+    if instructions:
+        messages.append({"role": "system", "content": instructions})
+    messages.append({"role": "user", "content": prompt})
+    response = await client.chat.completions.create(
+        model=resolved_model,
+        messages=messages,
+        max_tokens=max_output_tokens,
     )
-    return (response.output_text or "").strip()
+    choices = getattr(response, "choices", None) or []
+    if not choices:
+        return ""
+    return (choices[0].message.content or "").strip()
 
 # ---------------------------------------------------------------------------
 # Index a single document — stores tokenized text in MongoDB
@@ -860,7 +885,6 @@ async def _hyde_bm25(query: str, firm_id: str, top_k: int) -> list:
         return []
     try:
         hypo_text = await _openai_text(
-            model=Config.OPENAI_RAG_FAST_MODEL,
             max_output_tokens=150,
             reasoning_effort="none",
             instructions="Generate one hypothetical invoice metadata line for retrieval. Output only that line.",
@@ -1525,7 +1549,6 @@ async def _model_rewrite_for_retrieval(query: str) -> str:
     try:
         rewritten = await asyncio.wait_for(
             _openai_text(
-                model=Config.OPENAI_RAG_FAST_MODEL,
                 max_output_tokens=180,
                 reasoning_effort="none",
                 instructions=(
@@ -1679,7 +1702,6 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
 
     try:
         raw_text = await _openai_text(
-            model=model,
             instructions=_SYSTEM_PROMPT,
             prompt=prompt,
             max_output_tokens=max_tok,
@@ -1774,7 +1796,6 @@ async def generate_suggestions(firm_id: str = "NJ") -> list:
         )
 
         raw = await _openai_text(
-            model=Config.OPENAI_RAG_FAST_MODEL,
             max_output_tokens=300,
             reasoning_effort="none",
             instructions="Return only the requested JSON array, with no markdown or explanation.",
