@@ -34,7 +34,7 @@ router = APIRouter()
 
 @router.get("/ledger", response_model=List[LedgerSummary])
 async def get_ledger(
-    request: Optional[Request] = None,
+    request: Request,
     current_user: dict = Depends(require_ledger_access),
     firm_id: str = Query("NJ", description="Verified firm context")
 ):
@@ -45,10 +45,7 @@ async def get_ledger(
     """
 
     firm_id = firm_id if isinstance(firm_id, str) else "NJ"
-    # Internal callers (ledger CSV/Excel export, purge audit, monthly report)
-    # pass request=None. The IE1 token check is skipped only for those; every
-    # such caller is admin-gated at its own route. HTTP callers stay verified.
-    verified_firm_id = verify_firm_access(firm_id, request) if request is not None else firm_id
+    verified_firm_id = verify_firm_access(firm_id, request)
     firm_filter = firm_scope_filter(verified_firm_id)
 
     # SECURITY FIX #15: Audit log for sensitive financial data access
@@ -57,7 +54,7 @@ async def get_ledger(
         resource_type="ledger",
         user=current_user,
         details={"scope": "all_suppliers"},
-        ip_address=request.client.host if (request is not None and request.client) else None
+        ip_address=request.client.host if request.client else None
     )
 
     # CRITICAL FIX #34: Add caching to main ledger endpoint (same as supplier-specific)
