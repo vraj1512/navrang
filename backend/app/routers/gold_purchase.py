@@ -652,7 +652,7 @@ async def export_period_pdf(period_id: str, _: dict = Depends(require_role([User
 
     def fmt(n):
         try: return f"₹{float(n or 0):,.2f}"
-        except: return "₹0.00"
+        except (TypeError, ValueError): return "₹0.00"
 
     def esc(value):
         """Escape user-controlled values for safe HTML insertion."""
