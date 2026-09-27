@@ -1294,8 +1294,19 @@ async def list_stock_items(
     # sold history separate while leaving unsold inventory visible to both firms.
     if isinstance(firm_id, str) and firm_id:
         scoped_firm = verify_firm_access(firm_id.strip(), request)
-        sold_invoice_ids = [doc["id"] async for doc in database.db.invoices.find({"firm_id": scoped_firm}, {"id": 1})]
-        query = {"$and": [query, {"$or": [{"invoice_id": None}, {"invoice_id": {"$exists": False}}, {"invoice_id": {"$in": sold_invoice_ids}}]}]}
+        # Sold tags reference their invoice in TWO dialects: the finalize flow
+        # stores the internal UUID, while the admin "link existing invoice"
+        # (and IE1-clear) flows store the human-readable invoice number. Accept
+        # both, otherwise sold items linked by number stay invisible in the list.
+        sold_refs: list[str] = []
+        async for doc in database.db.invoices.find(
+            {"firm_id": scoped_firm}, {"id": 1, "invoice_number": 1}
+        ):
+            if doc.get("id"):
+                sold_refs.append(str(doc["id"]))
+            if doc.get("invoice_number"):
+                sold_refs.append(str(doc["invoice_number"]))
+        query = {"$and": [query, {"$or": [{"invoice_id": None}, {"invoice_id": {"$exists": False}}, {"invoice_id": {"$in": sold_refs}}]}]}
 
     # Get total count
     total = await database.db.stock_items.count_documents(query)
