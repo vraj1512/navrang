@@ -1637,7 +1637,7 @@ FORMATTING RULES FOR LIST/DETAIL QUERIES:
 12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0.
 13. For cash/bank payment questions, show cash_received, bank_received, and payment_class for every invoice, then total the cash and bank columns separately."""
 
-def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None) -> str:
+def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None, totals_block: str = "") -> str:
     context_text = ""
     for i, chunk in enumerate(chunks, 1):
         coll = chunk.get("collection", "")
@@ -1664,7 +1664,49 @@ def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = No
     normalized_line = ""
     if normalized_query and normalized_query != query:
         normalized_line = f"Search-normalized question used for retrieval: {normalized_query}\n"
-    return f"Context records:\n{context_text}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
+    totals_section = f"\n{totals_block}\n" if totals_block else ""
+    return f"Context records:\n{context_text}{totals_section}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
+
+
+async def _live_totals_block(firm_id: str = "NJ") -> str:
+    """Exact live counts from the database.
+
+    The assistant only sees the top-N retrieved chunks, so 'how many / total'
+    questions used to answer from those few records (e.g. "8 customers").
+    This block gives the model the true system totals to answer counts with.
+    """
+    try:
+        db = get_database()
+        if db is None:
+            return ""
+        base = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+        customers = await db.customers.count_documents(base)
+        suppliers = await db.suppliers.count_documents(base)
+        invoices = await db.invoices.count_documents({**base, "status": {"$ne": "Cancelled"}})
+        finalized = await db.invoices.count_documents({**base, "status": "Finalized"})
+        entries = await db.jewellery_entries.count_documents(base)
+        settlements = await db.settlements.count_documents(base)
+        advances = await db.advances.count_documents({"status": "Active"})
+        stock_available = await db.stock_items.count_documents(
+            {**base, "status": {"$nin": ["sold", "melted"]}}
+        )
+        stock_sold = await db.stock_items.count_documents({**base, "status": "sold"})
+        return (
+            "--- [SYSTEM TOTALS: exact live counts from the database] ---\n"
+            f"Total customers: {customers}\n"
+            f"Total suppliers: {suppliers}\n"
+            f"Total invoices (excluding cancelled): {invoices} (finalized: {finalized})\n"
+            f"Total jewellery entries: {entries}\n"
+            f"Total settlements: {settlements}\n"
+            f"Active customer advances: {advances}\n"
+            f"Stock items currently available: {stock_available}\n"
+            f"Stock items sold: {stock_sold}\n"
+            "When the question asks how many / total / count, answer from these exact "
+            "system totals, not from the small sample of context records."
+        )
+    except Exception as exc:
+        logger.warning("Live totals block failed: %s", exc)
+        return ""
 
 # ---------------------------------------------------------------------------
 # Main: ask(query) → answer string
@@ -1696,7 +1738,8 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
             "sources": [], "chunk_count": 0, "model": "none",
         }
 
-    prompt = _build_prompt(query, chunks, intent.get("normalized_query"))
+    totals_block = await _live_totals_block(firm_id)
+    prompt = _build_prompt(query, chunks, intent.get("normalized_query"), totals_block=totals_block)
 
     is_complex = bool(
         intent.get("aggregation")
