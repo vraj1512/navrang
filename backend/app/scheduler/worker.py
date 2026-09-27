@@ -19,6 +19,7 @@ from app.scheduler.jobs import (
     cleanup_old_cache,
     cleanup_delivered_entries,
     run_book_consistency_check,
+    refresh_rag_index,
 )
 from app.scheduler.heartbeat import (
     attach_listeners,
@@ -152,6 +153,16 @@ async def setup_scheduler() -> AsyncIOScheduler:
         CronTrigger(hour=3, minute=30, timezone='Asia/Kolkata'),
         id="book_consistency_check",
         replace_existing=True
+    )
+
+    # Auto-reindex the AI search index every 4 hours so the assistant always
+    # answers from current data (a full rebuild of ~1k docs takes seconds).
+    scheduler.add_job(
+        refresh_rag_index,
+        "interval",
+        hours=4,
+        id="refresh_rag_index",
+        replace_existing=True,
     )
 
     # Watchdog (review #6): every 15 minutes, verify all jobs' heartbeats are
