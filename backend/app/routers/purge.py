@@ -341,6 +341,7 @@ async def purge_supplier(
         raise HTTPException(status_code=500, detail=f"Failed to purge supplier data: {str(e)}")
 @router.get("/verify/data-integrity")
 async def verify_data_integrity(
+    firm_id: str = Query("NJ", description="Firm scope for the ledger comparison"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -483,9 +484,15 @@ async def verify_data_integrity(
         # 4. Check for ledger discrepancies (compare DB counts with ledger API)
         from app.routers.ledger import get_ledger
         try:
-            ledger = await get_ledger(current_user)
+            ledger = await get_ledger(None, current_user, firm_id)
 
             for ledger_entry in ledger:
+                # get_ledger returns Pydantic models on a cache miss but plain
+                # dicts on a cache hit - normalise so both work here.
+                if not isinstance(ledger_entry, dict):
+                    ledger_entry = (
+                        ledger_entry.dict() if hasattr(ledger_entry, "dict") else dict(vars(ledger_entry))
+                    )
                 supplier_id = ledger_entry['supplier_id']
 
                 # Count actual entries in DB for this supplier
