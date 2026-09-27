@@ -4,7 +4,7 @@ Data Export API Routes
 PHASE 4 & 5: PDF generation and CSV/Excel exports
 Supports streaming for large datasets to prevent OOM.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Request
 from fastapi.responses import Response, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from datetime import datetime
@@ -111,6 +111,7 @@ async def export_settlement_pdf(
         raise HTTPException(status_code=500, detail="Failed to generate PDF. Please contact support if this persists.")
 @router.get("/exports/ledger/csv")
 async def export_ledger_to_csv(
+    request: Request,
     firm_id: str = Query("NJ", description="Firm scope for the ledger"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -124,7 +125,7 @@ async def export_ledger_to_csv(
         from app.routers.ledger import get_ledger
 
         # Get ledger summaries
-        ledger_items = await get_ledger(None, current_user, firm_id)
+        ledger_items = await get_ledger(request, current_user, firm_id)
 
         # Convert Pydantic models to dicts with proper field names
         ledger_data = []
@@ -158,6 +159,7 @@ async def export_ledger_to_csv(
         raise HTTPException(status_code=500, detail="Failed to export CSV. Please contact support if this persists.")
 @router.get("/exports/ledger/excel")
 async def export_ledger_to_excel(
+    request: Request,
     firm_id: str = Query("NJ", description="Firm scope for the ledger"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -170,7 +172,7 @@ async def export_ledger_to_excel(
         from app.routers.ledger import get_ledger
 
         # Get ledger summaries
-        ledger_items = await get_ledger(None, current_user, firm_id)
+        ledger_items = await get_ledger(request, current_user, firm_id)
 
         # Convert Pydantic models to dicts with proper field names
         ledger_data = []
