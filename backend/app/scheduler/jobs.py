@@ -663,3 +663,26 @@ async def refresh_rag_index():
     except Exception as exc:
         logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
         return {}
+
+
+
+@with_job_lock("radhika_market_snapshot", ttl=180)
+async def radhika_market_snapshot_job():
+    """Snapshot Radhika's full market table into `radhika_snapshots` (one doc per day).
+
+    Never raises: a Radhika outage must not disturb the scheduler.
+    """
+    job_name = "radhika_market_snapshot"
+    try:
+        from app.services.radhika_market_service import snapshot_radhika
+
+        snapshot = await snapshot_radhika(database.db) or {}
+        items = snapshot.get("items") or {}
+        logging.info(
+            "[AUDIT:END] Job=%s date=%s items=%s fetch_count=%s",
+            job_name, snapshot.get("date"), len(items), snapshot.get("fetch_count"),
+        )
+        return {"date": snapshot.get("date"), "item_count": len(items)}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
+        return {}

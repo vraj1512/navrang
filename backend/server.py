@@ -57,6 +57,7 @@ from app.routers import (
     supplier_purge_router,
     # 📦 ORDER MANAGEMENT SYSTEM
     gold_rates_router,
+    radhika_market_router,
     orders_router,
     order_templates_router,  # Phase 16
     inventory_router,  # Phase 17
@@ -389,6 +390,7 @@ app.include_router(supplier_purge_router, prefix="/api")
 
 # 📦 ORDER MANAGEMENT SYSTEM
 app.include_router(gold_rates_router, prefix="/api")
+app.include_router(radhika_market_router, prefix="/api")  # Radhika market data
 app.include_router(orders_router, prefix="/api")
 app.include_router(order_templates_router, prefix="/api")  # Phase 16: Order Templates
 app.include_router(inventory_router, prefix="/api")  # Phase 17: Inventory Integration

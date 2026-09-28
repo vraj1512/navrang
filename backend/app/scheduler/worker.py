@@ -20,6 +20,7 @@ from app.scheduler.jobs import (
     cleanup_delivered_entries,
     run_book_consistency_check,
     refresh_rag_index,
+    radhika_market_snapshot_job,
 )
 from app.scheduler.heartbeat import (
     attach_listeners,
@@ -163,6 +164,14 @@ async def setup_scheduler() -> AsyncIOScheduler:
         hours=4,
         id="refresh_rag_index",
         replace_existing=True,
+    )
+
+    # Radhika market data snapshot - every 15 min during market hours
+    scheduler.add_job(
+        radhika_market_snapshot_job,
+        CronTrigger(hour="9-23", minute="*/15", timezone="Asia/Kolkata"),
+        id="radhika_market_snapshot",
+        replace_existing=True
     )
 
     # Watchdog (review #6): every 15 minutes, verify all jobs' heartbeats are
