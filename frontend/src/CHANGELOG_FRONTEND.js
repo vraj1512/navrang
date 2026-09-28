@@ -187,6 +187,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v1.6.0',
+    date: '2026-09-28',
+    title: 'AI Search Answers Even When There Is Nothing to Show',
+    changes: [
+      {
+        emoji: '🤖',
+        what: 'AI Search no longer gives up silently',
+        eli5: 'Before, if you asked "Aaj ke finalized bills kaun se hain?" and no bill was finalised that day, the app said "Koi relevant records nahi mila. Please check manually." — and never actually asked the AI. It now answers properly: "Aaj koi bill finalize nahi hua", and tells you the latest bill instead. Like a shop assistant who says "no sales today, but yesterday\'s last bill was number 116" instead of shrugging.',
+      },
+      {
+        emoji: '🧮',
+        what: 'AI knows today\'s numbers',
+        eli5: 'The assistant is now told exactly how many bills were made today and how many were finalised today, straight from the books — so "aaj" questions get a real number, not a guess.',
+      },
+      {
+        emoji: '🔤',
+        what: 'All embedding models now appear in Settings',
+        eli5: 'The AI Assistant settings list was hiding most of the "embedding" models (the ones that help search understand meaning) because their names did not contain the word "embed" — models like baai/bge-m3, gte and e5 were invisible. They all show up now (about 34 of them), so you can pick the one you actually wanted.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
