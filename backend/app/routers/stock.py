@@ -3163,6 +3163,35 @@ _HUID_TOUCH_TO_PURITY = {"916": "916", "833": "833", "750": "750"}
 _HUID_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
 
 
+async def _clear_huid_codes_from_stock(stock_item: dict, codes: set) -> list[str]:
+    """Mirror of billing._clear_huid_codes_from_stock for the link-sale path.
+
+    A HUID handed to the Manager must leave the piece so the same code is never
+    both offered for import and sitting on a sold tag.
+    """
+    if not codes or not stock_item:
+        return []
+    removed: list[str] = []
+    new_pieces: list = []
+    for piece in (stock_item.get("huids") or []):
+        code = str(piece.get("huid") or "").strip().upper()
+        if code and code in codes:
+            removed.append(code)
+            new_pieces.append({**piece, "huid": "", "issue_date": None, "centre": None,
+                               "category": None, "bis_july2026": False})
+        else:
+            new_pieces.append(piece)
+    if not removed:
+        return []
+    summary = ",".join(p["huid"] for p in new_pieces if p.get("huid")) or None
+    released = list(dict.fromkeys([*(stock_item.get("released_huids") or []), *removed]))
+    await database.db.stock_items.update_one(
+        {"id": stock_item.get("id")},
+        {"$set": {"huids": new_pieces, "huid": summary, "released_huids": released}},
+    )
+    return removed
+
+
 async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, current_user: dict) -> list[str]:
     """Add a linked sale's HUIDs to the HUID Manager library.
 
@@ -3214,6 +3243,9 @@ async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, c
                 pushed.append(code)
             except Exception:
                 continue
+        # The HUID now lives in the Manager, so take it off the piece.
+        if pushed:
+            await _clear_huid_codes_from_stock(stock_item, set(pushed))
     except Exception as push_error:
         logging.warning(
             "HUID Manager push after linking tag %s to %s failed: %s",
