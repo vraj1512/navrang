@@ -307,6 +307,12 @@ export default function BusinessInsights() {
                     {!search.stock?.length && <li className="text-gray-500">None</li>}
                   </ul>
                 </Card>
+                <Card title={`Suppliers (${search.suppliers?.length || 0})`}>
+                  <ul className="space-y-1.5 text-sm">
+                    {(search.suppliers || []).map((s, i) => <li key={i} className="border-b border-gray-100 pb-1"><span className="font-medium">{s.name}</span> <span className="text-gray-500">{s.contact}</span></li>)}
+                    {!search.suppliers?.length && <li className="text-gray-500">None</li>}
+                  </ul>
+                </Card>
               </div>
             )}
           </>
