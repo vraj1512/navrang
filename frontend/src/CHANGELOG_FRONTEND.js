@@ -209,6 +209,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v1.7.0',
+    date: '2026-09-28',
+    title: 'HUID Manager Import in Stock Items Now Works Properly',
+    changes: [
+      {
+        emoji: '🔁',
+        what: 'A HUID you already imported can no longer be picked again',
+        eli5: 'Say a piece set has 3 pieces. You imported HUID ABC123 into piece 1, then opened Find HUID again for piece 2 \u2014 ABC123 was still being offered. If you picked it a second time, the one HUID ended up on two pieces and saving failed, so the HUID was never moved out of the HUID Manager and came back again and again. Now once a HUID is imported, it shows as already used and cannot be chosen twice.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Only HUIDs matching the item purity are offered',
+        eli5: 'A 22K stock item can only be given a 916 (22K) HUID. Before, you could switch the filter and pick a HUID of the wrong purity \u2014 which the system can never accept, so the whole bill failed at the last step with a confusing message. Now the purity is fixed to the item, so only valid HUIDs can be picked.',
+      },
+      {
+        emoji: '💬',
+        what: 'Clear messages when an imported HUID detail does not match',
+        eli5: 'Earlier, if something did not match, the message was \u201cHUID changed in HUID Manager. Reopen the search\u201d \u2014 which tells you nothing. Now it says exactly what is different, for example \u201cweight is 2.673g in HUID Manager but 2.7g on this piece\u201d, and tells you to either match it or press Clear import and type the HUID by hand.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
