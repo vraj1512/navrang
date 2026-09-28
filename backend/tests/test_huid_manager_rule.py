@@ -121,7 +121,9 @@ def test_cancelled_sale_pulls_the_huid_back_from_the_manager(db):
 
     assert restored == ["LYI3NH"]
     assert huid_entries.codes() == []                       # left the Manager
-    assert stock_items.docs["14820"]["huid"] == "LYI3NH"    # back on the piece
+    # ...and is back on the piece it came from (the other two were never released).
+    assert [p["huid"] for p in stock_items.docs["14820"]["huids"]] == ["LYI3NH", "YQ2TEY", "T15K59"]
+    assert stock_items.docs["14820"]["huid"] == "LYI3NH,YQ2TEY,T15K59"
     assert "released_huids" not in stock_items.docs["14820"]
 
 
