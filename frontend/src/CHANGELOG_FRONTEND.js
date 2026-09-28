@@ -231,6 +231,28 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v1.8.0',
+    date: '2026-09-28',
+    title: 'Choose What Happens to Stock When You Cancel a Bill',
+    changes: [
+      {
+        emoji: '\u2753',
+        what: 'Deleting a bill made from stock items now asks you first',
+        eli5: 'When a bill used real tagged pieces, deleting it now shows a question with two clear choices: "Delete bill + put pieces back in stock" or "Delete bill + keep pieces sold". Before, it silently always put the pieces back in stock \u2014 even when the sale really happened and the goods never came back, which wrongly put them up for sale again. It also lists the affected tag numbers so you can see exactly which pieces are involved.',
+      },
+      {
+        emoji: '\uD83D\uDCE4',
+        what: 'Send a piece\u2019s HUIDs to the HUID Manager on demand',
+        eli5: 'A pendant set that came back from a cancelled bill still held its HUID numbers. There is now a way to send those HUIDs into the HUID Manager library so they can be used again on other stock. IE1 sales already did this automatically; now you can do it yourself when you need to.',
+      },
+      {
+        emoji: '\u26A0\uFE0F',
+        what: 'Warns when the same HUID sits on two pieces',
+        eli5: 'A HUID number belongs to exactly one physical piece. When sending HUIDs to the Manager, the system now tells you if any of those numbers are already used on another tag, so two pieces cannot quietly share one HUID.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
