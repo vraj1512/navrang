@@ -1350,6 +1350,15 @@ async def _restore_invoice_stock_in_session(invoice: dict, *, session) -> None:
                 status_code=409,
                 detail=f"Stock tag {item['barcode']} is no longer linked to this invoice",
             )
+        # The piece is back in the shop, so pull the HUIDs it released to the
+        # HUID Manager back onto it (unless another product already used them).
+        restored_stock = await database.db.stock_items.find_one(
+            {"id": str(item["barcode"])},
+            {"id": 1, "huids": 1, "released_huids": 1},
+            session=session,
+        )
+        if restored_stock:
+            await _pull_released_huids_back(restored_stock, session=session)
 
 
 def _advance_restore_values(advance: dict, restore_amount: float) -> tuple[float, float]:
@@ -4293,9 +4302,81 @@ _HUID_TOUCH_TO_PURITY = {"916": "916", "833": "833", "750": "750"}
 _HUID_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
 
 
-async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None:
-    """Copy each sold piece's HUID into the HUID Manager library on an IE1 sale.
+async def _clear_huid_codes_from_stock(stock: dict, codes: set, *, session=None) -> list:
+    """Take already-released HUID codes off a stock item's pieces.
 
+    Owner rule: a HUID lives in exactly one place. Once it is handed to the
+    HUID Manager it must leave the piece, otherwise the same HUID sits on a sold
+    product AND is offered for import - a duplicate. The codes are remembered in
+    released_huids so a cancelled sale can pull them back.
+    """
+    if not codes or not stock:
+        return []
+    removed: list = []
+    new_pieces: list = []
+    for piece in (stock.get("huids") or []):
+        code = str(piece.get("huid") or "").strip().upper()
+        if code and code in codes:
+            removed.append(code)
+            new_pieces.append({**piece, "huid": "", "issue_date": None, "centre": None,
+                               "category": None, "bis_july2026": False})
+        else:
+            new_pieces.append(piece)
+    if not removed:
+        return []
+    summary = ",".join(p["huid"] for p in new_pieces if p.get("huid")) or None
+    released = list(dict.fromkeys([*(stock.get("released_huids") or []), *removed]))
+    await database.db.stock_items.update_one(
+        {"id": stock.get("id")},
+        {"$set": {"huids": new_pieces, "huid": summary, "released_huids": released}},
+        session=session,
+    )
+    return removed
+
+
+async def _pull_released_huids_back(stock: dict, *, session=None) -> list:
+    """On a cancelled sale, bring a piece's released HUIDs back from the Manager.
+
+    A code that is no longer in the Manager has already been used by another
+    product; it is deliberately left there so one HUID never ends up on two
+    pieces.
+    """
+    codes = [str(c).strip().upper() for c in (stock.get("released_huids") or []) if c]
+    if not codes:
+        return []
+    restored: list = []
+    for code in codes:
+        entry = await database.db.huid_entries.find_one(
+            {"huid": code, "deleted_at": None}, {"id": 1}, session=session
+        )
+        if not entry:
+            continue
+        await database.db.huid_entries.delete_one({"id": entry["id"]}, session=session)
+        restored.append(code)
+    pieces = list(stock.get("huids") or [])
+    pool = list(restored)
+    for index, piece in enumerate(pieces):
+        if pool and not str(piece.get("huid") or "").strip():
+            pieces[index] = {**piece, "huid": pool.pop(0)}
+    summary = ",".join(p["huid"] for p in pieces if p.get("huid")) or None
+    if restored:
+        await database.db.stock_items.update_one(
+            {"id": stock.get("id")},
+            {"$set": {"huids": pieces, "huid": summary}, "$unset": {"released_huids": ""}},
+            session=session,
+        )
+    else:
+        await database.db.stock_items.update_one(
+            {"id": stock.get("id")}, {"$unset": {"released_huids": ""}}, session=session
+        )
+    return restored
+
+
+async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None:
+    """Move each sold piece's HUID into the HUID Manager library on an IE1 sale.
+
+    Owner rule: on an IE1 sale the piece's HUID goes to the HUID Manager so
+    another product can use it, and it leaves the piece - never in two places.
     Fully additive and error-swallowed: never touches financial fields, never
     raises, and is idempotent (a HUID already in the library is left untouched).
     NJ sales are skipped because the HUID already prints on the NJ invoice.
@@ -4311,6 +4392,7 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
             stock = await database.db.stock_items.find_one({"id": barcode})
             if not stock:
                 continue
+            pushed_for_stock: list = []
             touch = str(stock.get("touch") or "").strip()
             purity = _HUID_TOUCH_TO_PURITY.get(huid_touch_for_stock(touch))
             category = str(stock.get("category") or "Uncategorised").strip() or "Uncategorised"
@@ -4348,8 +4430,12 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
                 }
                 try:
                     await database.db.huid_entries.insert_one(doc)
+                    pushed_for_stock.append(code)
                 except Exception:
                     continue
+            # The HUID now lives in the Manager, so take it off the piece.
+            if pushed_for_stock:
+                await _clear_huid_codes_from_stock(stock, set(pushed_for_stock))
     except Exception as huid_error:
         logging.warning(
             "HUID Manager push after sale of invoice %s failed: %s",
