@@ -106,6 +106,15 @@ export default function AIProviderSettings() {
     ? models.filter((m) => m.id.toLowerCase().includes(filter.trim().toLowerCase()))
     : models;
 
+  // Embedding families that do NOT contain the word "embed" in their name:
+  // BGE, GTE, E5, Nomic, mxbai, Jina, Voyage, LaBSE... The old plain /embed/
+  // test hid baai/bge-m3, baai/bge-large-en-v1.5, thenlper/gte-large,
+  // intfloat/e5-large-v2 and friends from the embedding picker even though the
+  // provider returns them. Rerankers are a different job, so they are excluded.
+  const EMBEDDING_RE = /(embed|bge|gte|nomic|mxbai|jina|voyage|labse|instructor|sentence|(^|[\/_-])e5([\/_-]|$))/i;
+  const isEmbeddingModel = (id) => EMBEDDING_RE.test(id) && !/rerank/i.test(id);
+  const embeddingOptions = models.filter((m) => isEmbeddingModel(m.id));
+
   return (
     <div className="mb-6">
       <div className="px-4 py-2 text-xs font-bold text-gray-500 tracking-wider uppercase flex items-center gap-1.5">
@@ -187,18 +196,20 @@ export default function AIProviderSettings() {
 
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-gray-600">
-                Embedding model <span className="font-normal text-gray-400">(optional — for semantic search)</span>
+                Embedding model <span className="font-normal text-gray-400">
+                  (optional — for semantic search{embeddingOptions.length > 0 ? ` — ${embeddingOptions.length} found` : ''})
+                </span>
               </span>
               <input
                 className={inputCls}
                 value={embeddingModel}
                 onChange={(e) => setEmbeddingModel(e.target.value)}
-                placeholder="e.g. perplexity-embed-v1-0.6b"
+                placeholder="e.g. baai/bge-m3"
                 list="ai-embedding-options"
               />
-              {models.length > 0 && (
+              {embeddingOptions.length > 0 && (
                 <datalist id="ai-embedding-options">
-                  {models.filter((m) => /embed/i.test(m.id)).map((m) => <option key={m.id} value={m.id} />)}
+                  {embeddingOptions.map((m) => <option key={m.id} value={m.id} />)}
                 </datalist>
               )}
             </label>
