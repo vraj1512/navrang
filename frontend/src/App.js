@@ -111,6 +111,7 @@ const CustomersPage = lazy(() => import("./pages/CustomersPage"));
 const CustomerSegmentsPage = lazy(() => import("./pages/CustomerSegmentsPage"));
 const GoldRatesPage = lazy(() => import('./pages/GoldRatesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const BusinessInsights = lazy(() => import('./pages/BusinessInsights'));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 const ApiCredits = lazy(() => import("./pages/ApiCredits"));
 const AISafetyPage = lazy(() => import("./pages/AISafetyPage"));
@@ -959,6 +960,16 @@ function App() {
                         element={
                           <ProtectedRoute>
                             <SettingsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Business Insights: health, ageing, duplicates, audit, search */}
+                      <Route
+                        path="/insights"
+                        element={
+                          <ProtectedRoute>
+                            <BusinessInsights />
                           </ProtectedRoute>
                         }
                       />
