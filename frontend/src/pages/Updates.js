@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Sparkles, Bug, Shield, Wrench, Package, Zap, Search, ChevronDown, ChevronUp } from 'lucide-react';
+import CHANGELOG from '../CHANGELOG_FRONTEND';
 
 // ─── Changelog Data (generated from git history) ─────────────────────────────
 // Each entry explained like a 5-year-old would understand
@@ -893,6 +894,8 @@ export default function Updates() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
+  const releaseNotes = React.useMemo(() => [...CHANGELOG].reverse(), []);
+  const latestVersion = releaseNotes[0]?.version;
 
   const toggleDay = (date) => setExpanded(p => ({ ...p, [date]: !p[date] }));
 
@@ -947,6 +950,34 @@ export default function Updates() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Versioned What's New (plain-English, newest first with LATEST tag) */}
+        <div className="space-y-3">
+          {releaseNotes.map((entry) => {
+            const isLatest = entry.version === latestVersion;
+            return (
+              <div key={entry.version} className={`rounded-2xl bg-white p-4 shadow-sm ${isLatest ? 'border-2 border-emerald-400' : 'border border-slate-100'}`}>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isLatest ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{entry.version}</span>
+                  {isLatest && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">LATEST</span>}
+                  <span className="ml-auto text-xs text-slate-400">{entry.date}</span>
+                </div>
+                <div className="mb-3 text-sm font-bold text-slate-900">{entry.title}</div>
+                <ul className="space-y-2.5">
+                  {entry.changes.map((c, i) => (
+                    <li key={i} className="flex gap-2.5">
+                      <span className="text-lg leading-6">{c.emoji}</span>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-slate-800">{c.what}</div>
+                        <div className="text-[12px] leading-5 text-slate-500">{c.eli5}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
 
         {/* Timeline */}

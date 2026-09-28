@@ -1,0 +1,192 @@
+// Navrang Jewellers — versioned, plain-English changelog.
+// Structure mirrors the Gattuwala ERP "What's New" tab:
+//   { version, date, title, changes: [{ emoji, what, eli5 }] }
+// `eli5` = explain like I'm 5 — no jargon, real-life comparison.
+// Newest entries go at the bottom; the Updates page reverses them for display.
+
+const CHANGELOG = [
+  {
+    version: 'v1.0.0',
+    date: '2026-08-01',
+    title: 'The ERP Takes Shape',
+    changes: [
+      {
+        emoji: '🧾',
+        what: 'Billing and POS',
+        eli5: 'The counter where you make bills. Pick items, add gold rate, print the bill — like a super-fast calculator that remembers everything.',
+      },
+      {
+        emoji: '📦',
+        what: 'Stock with RFID tags',
+        eli5: 'Every piece of jewellery gets a tag number, like a roll number in school. You can find any piece by its number.',
+      },
+      {
+        emoji: '🔁',
+        what: 'Challans and delivery',
+        eli5: 'When gold goes out to a karigar and comes back, both trips are written down — so nothing is ever "lost in transit".',
+      },
+      {
+        emoji: '👥',
+        what: 'Customers, suppliers and advances',
+        eli5: 'One address book for everyone. If a customer pays money in advance, we remember it — like a shop deposit box with their name on it.',
+      },
+    ],
+  },
+  {
+    version: 'v1.1.0',
+    date: '2026-09-10',
+    title: 'Owner Tools and Cashfree',
+    changes: [
+      {
+        emoji: '💳',
+        what: 'Online payment links (Cashfree)',
+        eli5: 'Your customer gets a secure link and pays by UPI or card. The money comes to your account — like a card machine that works over WhatsApp.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Money is only marked paid when it truly is',
+        eli5: 'A screen or a screenshot can never mark a bill paid. Only after the money actually reaches your bank (with a bank reference) does an admin post it. Like not handing over gold until the cash is physically in the drawer.',
+      },
+      {
+        emoji: '📊',
+        what: 'Gold stock study for your CA',
+        eli5: 'A printable page showing exactly how much gold you hold, split by purity, with net and fine weight — the sheet you hand to your accountant.',
+      },
+      {
+        emoji: '✨',
+        what: 'AI search (ask your data questions)',
+        eli5: 'You type a question in plain language — "how many customers do I have?" — and the computer answers from your own records.',
+      },
+    ],
+  },
+  {
+    version: 'v1.2.0',
+    date: '2026-09-25',
+    title: 'Advances, Print Charges and Cleanups',
+    changes: [
+      {
+        emoji: '🗑️',
+        what: 'Used-up advances disappear',
+        eli5: 'When a customer\'s advance money is fully used by a bill, that empty entry vanishes from the list — like tearing up a used-up coupon instead of keeping the torn bits in your drawer.',
+      },
+      {
+        emoji: '✅',
+        what: 'Advance money always comes back if a bill is cancelled',
+        eli5: 'If you cancel that bill later, the system automatically re-creates the advance with the exact money returned. Nothing is ever lost.',
+      },
+      {
+        emoji: '🧮',
+        what: 'Advances visible in both firms',
+        eli5: 'You used to miss an advance if you were looking at the other shop\'s screen. Now every advance shows in one list with an NJ/IE1 tag.',
+      },
+      {
+        emoji: '🖨️',
+        what: 'BIS hallmark charge updated to ₹75',
+        eli5: 'The government raised the hallmark fee, so the app now charges the new rate automatically.',
+      },
+    ],
+  },
+  {
+    version: 'v1.3.0',
+    date: '2026-09-27',
+    title: 'Bug Hunt: Things That Were Quietly Broken',
+    changes: [
+      {
+        emoji: '🔍',
+        what: 'Sold items now appear when you search them',
+        eli5: 'Some sold pieces were invisible in the Stock list because the app wrote down their bill in two different ways. It now understands both — like a clerk who can read both the bill number and the account number.',
+      },
+      {
+        emoji: '📥',
+        what: 'Ledger export (CSV / Excel) fixed',
+        eli5: 'The download button for your supplier ledger used to fail every single time. It works now.',
+      },
+      {
+        emoji: '📆',
+        what: 'Monthly CA report fixed',
+        eli5: 'The monthly summary used to work once and then crash. It now runs reliably every time you open it.',
+      },
+      {
+        emoji: '🧹',
+        what: 'October 2025 test junk removed',
+        eli5: 'Fake test records from when the app was being built were sitting in your books. Removed — but I checked carefully first and kept 4 real records that were mixed in with them.',
+      },
+    ],
+  },
+  {
+    version: 'v1.4.0',
+    date: '2026-09-28',
+    title: 'AI Search Actually Works Now',
+    changes: [
+      {
+        emoji: '🧠',
+        what: 'AI search memory refreshed',
+        eli5: 'The AI was answering from a half-empty notebook — it could only see 154 of your 285 customers. I refilled the notebook with everything, and set it to refill itself automatically every 4 hours.',
+      },
+      {
+        emoji: '🔢',
+        what: 'Count questions give the true number',
+        eli5: 'Ask "how many customers?" and it now answers "285" instead of counting the few papers it happened to be holding.',
+      },
+      {
+        emoji: '🔌',
+        what: 'Use any AI provider you like',
+        eli5: 'Settings → AI Assistant. Type your AI service web address and key, press "Fetch models" to see the full list (hundreds), pick one, press Test. No technician needed.',
+      },
+      {
+        emoji: '🤖',
+        what: 'Right model name shown',
+        eli5: 'The app used to claim it was using a model it wasn\'t. Now it tells you the truth about which brain is answering.',
+      },
+    ],
+  },
+  {
+    version: 'v1.5.0',
+    date: '2026-09-28',
+    title: 'Business Insights — Eight New Owner Screens',
+    changes: [
+      {
+        emoji: '🩺',
+        what: 'Data Health',
+        eli5: 'A health check-up for your books: are any sold pieces pointing at bills that no longer exist? Is the AI index fresh? Green ticks mean all good.',
+      },
+      {
+        emoji: '⏳',
+        what: 'Stock Ageing and Dead Stock',
+        eli5: 'Shows how long each unsold piece has been sitting. Anything older than 90 days is listed as "dead stock" — like a shopkeeper noticing which items have been on the shelf since last Diwali.',
+      },
+      {
+        emoji: '👯',
+        what: 'Duplicate Bill Detector',
+        eli5: 'Flags when the same customer was billed the same amount twice within a few days — a safety net against accidentally charging someone twice.',
+      },
+      {
+        emoji: '🏭',
+        what: 'Supplier Activity',
+        eli5: 'Which supplier sent how much, how much has been settled, and when they last sent something. One table instead of hunting through papers.',
+      },
+      {
+        emoji: '💵',
+        what: 'Cash Check',
+        eli5: 'Shows how much cash you collected by each payment method and how much was deposited — like counting the drawer at closing time.',
+      },
+      {
+        emoji: '📜',
+        what: 'Activity Log',
+        eli5: 'Who did what and when — a visitor book for the whole system.',
+      },
+      {
+        emoji: '🔎',
+        what: 'Quick Search',
+        eli5: 'One search box for customers, suppliers, bills and stock tags. Type a name or number and everything related appears at once.',
+      },
+      {
+        emoji: '📋',
+        what: 'This What\'s New tab',
+        eli5: 'Every update written in plain language, newest first with a LATEST tag — so you always know what changed and why it matters.',
+      },
+    ],
+  },
+];
+
+export default CHANGELOG;

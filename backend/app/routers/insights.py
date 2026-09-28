@@ -65,13 +65,20 @@ async def data_health(current_user: dict = Depends(require_role([UserRole.ADMIN]
     """Surface the nightly consistency checks plus live integrity counts."""
     out: dict = {"generated_at": get_ist_now_isoformat(), "checks": [], "counts": {}}
     try:
-        async for doc in database.db.system_consistency_checks.find({}).sort("checked_at", -1).limit(20):
-            out["checks"].append({
-                "check": doc.get("check"),
+        # Only the LATEST result per check matters - a historical failure that has
+        # since been fixed must not keep the dashboard red.
+        latest: dict = {}
+        async for doc in database.db.system_consistency_checks.find({}).sort("checked_at", -1).limit(200):
+            name = doc.get("check")
+            if name in latest:
+                continue
+            latest[name] = {
+                "check": name,
                 "checked_at": doc.get("checked_at"),
                 "healthy": bool(doc.get("healthy")),
                 "message": doc.get("message") or doc.get("orphan_count"),
-            })
+            }
+        out["checks"] = list(latest.values())
     except Exception as exc:
         logging.warning("data-health checks failed: %s", exc)
 
@@ -328,10 +335,13 @@ async def global_search(
     import re as _re
     term = _re.escape(q.strip())
     rx = {"$regex": term, "$options": "i"}
-    out: dict = {"query": q, "customers": [], "invoices": [], "stock": []}
+    out: dict = {"query": q, "customers": [], "invoices": [], "stock": [], "suppliers": []}
 
     async for c in database.db.customers.find({**_NOT_DELETED, "$or": [{"name": rx}, {"contact": rx}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
         out["customers"].append({"id": c.get("id"), "name": c.get("name"), "contact": c.get("contact")})
+
+    async for s in database.db.suppliers.find({**_NOT_DELETED, "$or": [{"name": rx}, {"contact": rx}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
+        out["suppliers"].append({"id": s.get("id"), "name": s.get("name"), "contact": s.get("contact")})
 
     async for i in database.db.invoices.find({**_NOT_DELETED, "$or": [{"invoice_number": rx}, {"customer_name": rx}]}, {"id": 1, "invoice_number": 1, "customer_name": 1, "grand_total": 1, "status": 1}).limit(limit):
         out["invoices"].append({
