@@ -79,6 +79,7 @@ from .einvoice import router as einvoice_router
 
 # ⚙️ APP SETTINGS
 from .settings import router as settings_router
+from .insights import router as insights_router
 
 # 🖼️ R2 IMAGE GALLERY
 from .r2_images import router as r2_images_router
@@ -157,6 +158,7 @@ __all__ = [
     "bring_back_challan_router",
     # APP SETTINGS
     "settings_router",
+    "insights_router",
     # R2 IMAGE GALLERY
     "r2_images_router",
     # HUID MANAGER
