@@ -961,6 +961,7 @@ function SingleStockEntry({ tagNumber }) {
                 huidCategories={huidCategories}
                 categoriesLoading={huidCategoriesLoading}
                 categoriesError={huidCategoriesError}
+                huidManagerEntryIdsInUse={huidManagerEntryIds(f.huids)}
                 onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
               />
 
