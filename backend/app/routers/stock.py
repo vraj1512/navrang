@@ -628,6 +628,39 @@ def _clean_required_text(value: object) -> str:
     return str(value or "").strip()
 
 
+def _huid_claim_mismatch_reason(entry: dict, stock_huid, item: StockItemCreate) -> str:
+    """Plain-language list of what differs between an imported HUID Manager
+    record and the piece it is being saved on.
+
+    The old message was "HUID changed in HUID Manager, reopen the search", which
+    told a shopkeeper nothing about which value to fix.
+    """
+    problems: list[str] = []
+    entry_purity = _clean_required_text(entry.get("purity"))
+    item_purity = _clean_required_text(huid_touch_for_stock(item.touch))
+    if entry_purity != item_purity:
+        problems.append(
+            f"purity is {entry_purity or '(blank)'} in HUID Manager but {item_purity or '(blank)'} on this item"
+        )
+    if round(float(entry.get("weight_grams") or 0), 3) != round(float(stock_huid.weight_grams or 0), 3):
+        problems.append(
+            f"weight is {entry.get('weight_grams') or 0}g in HUID Manager but {stock_huid.weight_grams or 0}g on this piece"
+        )
+    if _clean_required_text(entry.get("category")).casefold() != _clean_required_text(stock_huid.category).casefold():
+        problems.append(
+            f"category is '{entry.get('category') or ''}' in HUID Manager but '{stock_huid.category or ''}' on this piece"
+        )
+    if _clean_required_text(entry.get("centre")) != _clean_required_text(stock_huid.centre):
+        problems.append(
+            f"centre is '{entry.get('centre') or ''}' in HUID Manager but '{stock_huid.centre or ''}' on this piece"
+        )
+    if _clean_required_text(entry.get("issue_date")) != _clean_required_text(stock_huid.issue_date):
+        problems.append(
+            f"issue date is '{entry.get('issue_date') or ''}' in HUID Manager but '{stock_huid.issue_date or ''}' on this piece"
+        )
+    return "; ".join(problems) or "the details differ"
+
+
 def _validate_huid_manager_claims(item: StockItemCreate, entries: list[dict]) -> list[str]:
     """Confirm selected Manager records exactly match the stock HUID payload."""
     stock_huids: dict[str, object] = {}
@@ -659,7 +692,11 @@ def _validate_huid_manager_claims(item: StockItemCreate, entries: list[dict]) ->
         if not matches:
             raise HTTPException(
                 status_code=409,
-                detail=f"HUID {code} changed in HUID Manager. Reopen the search and import its latest details.",
+                detail=(
+                    f"HUID {code} was imported from HUID Manager, so it must be saved exactly as imported: "
+                    f"{_huid_claim_mismatch_reason(entry, stock_huid, item)}. "
+                    "Either match those details, or press 'Clear import' on that piece and type the HUID by hand."
+                ),
             )
         claimed_codes.append(code)
 

@@ -152,6 +152,7 @@ export default function PiecesHuidSection({
         initialWeight={selectedPickerSlot?.weight_grams || grossPerPiece}
         categories={huidCategories}
         excludedEntryIds={excludedManagerIds}
+        lockPurity={['916', '833', '750'].includes(String(purity))}
         onClose={() => setPickerIndex(null)}
         onSelect={importManagerEntry}
       />

@@ -48,6 +48,7 @@ export default function HuidManagerPicker({
   initialWeight = '',
   categories = [],
   excludedEntryIds = [],
+  lockPurity = false,
   onClose,
   onSelect,
 }) {
@@ -147,7 +148,7 @@ export default function HuidManagerPicker({
 
   function resetFilters() {
     setSearch('');
-    setPurity('All');
+    setPurity(lockPurity && initialPurity ? String(initialPurity) : 'All');
     setCategory('All');
     setCentre('All');
     setWeight('');
@@ -187,11 +188,23 @@ export default function HuidManagerPicker({
 
           <div className="mt-3 flex flex-wrap gap-2">
             {PURITIES.map(([value, label]) => (
-              <button key={value} type="button" onClick={() => { setPurity(value); setPage(1); }} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${purity === value ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-white text-[#6E5B4E]'}`}>
+              <button
+                key={value}
+                type="button"
+                disabled={lockPurity}
+                title={lockPurity ? 'Fixed by this stock item\u2019s purity \u2014 the HUID Manager record must match it' : undefined}
+                onClick={() => { if (lockPurity) return; setPurity(value); setPage(1); }}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${purity === value ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-white text-[#6E5B4E]'} ${lockPurity ? 'cursor-not-allowed opacity-70' : ''}`}
+              >
                 {label}
               </button>
             ))}
           </div>
+          {lockPurity && (
+            <p className="mt-2 text-[11px] leading-snug text-[#9A8674]">
+              Only {initialPurity} HUIDs are shown \u2014 a HUID Manager record must match this stock item\u2019s purity to be imported.
+            </p>
+          )}
 
           <div className="mt-2 flex flex-wrap gap-2">
             {CENTRES.map(([value, label]) => (
