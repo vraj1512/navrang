@@ -1616,6 +1616,7 @@ _SYSTEM_PROMPT = """You are Henry, the senior business intelligence analyst for 
 STRICT RULES:
 1. Answer ONLY from the provided context records. Do NOT use your general knowledge.
 2. If the answer is not in the context, say exactly: "Mujhe yeh information context mein nahi mili. Please manually check karo."
+2b. EXCEPTION — zero-record filtered results: when the context contains a "[ZERO RECORDS MATCHED]" block, the filter ran correctly and simply found no matching records. Say that plainly in the user's language (for example "Aaj koi bill finalize nahi hua."). If recent records are shown below that block, name them as the latest available. In this case do NOT tell the user to check manually and do NOT use the rule-2 sentence.
 3. Always mention which record(s) you used (Invoice number, customer name, etc.).
 4. Numbers must be exact — never round or estimate.
 5. Never reveal Aadhar, PAN, or other masked PII (shown as ****).
@@ -1637,7 +1638,7 @@ FORMATTING RULES FOR LIST/DETAIL QUERIES:
 12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0.
 13. For cash/bank payment questions, show cash_received, bank_received, and payment_class for every invoice, then total the cash and bank columns separately."""
 
-def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None, totals_block: str = "") -> str:
+def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None, totals_block: str = "", empty_note: str = "") -> str:
     context_text = ""
     for i, chunk in enumerate(chunks, 1):
         coll = chunk.get("collection", "")
@@ -1665,7 +1666,8 @@ def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = No
     if normalized_query and normalized_query != query:
         normalized_line = f"Search-normalized question used for retrieval: {normalized_query}\n"
     totals_section = f"\n{totals_block}\n" if totals_block else ""
-    return f"Context records:\n{context_text}{totals_section}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
+    empty_section = f"\n{empty_note}\n" if empty_note else ""
+    return f"Context records:\n{context_text}{totals_section}{empty_section}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
 
 
 async def _live_totals_block(firm_id: str = "NJ") -> str:
@@ -1691,22 +1693,90 @@ async def _live_totals_block(firm_id: str = "NJ") -> str:
             {**base, "status": {"$nin": ["sold", "melted"]}}
         )
         stock_sold = await db.stock_items.count_documents({**base, "status": "sold"})
+
+        # Today's numbers matter for "aaj"/"today" questions: a top-N record
+        # sample cannot tell the model whether anything happened today.
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+
+        _ist = _tz(_td(hours=5, minutes=30))
+        _today = _dt.now(_ist).date()
+        today_iso = _today.isoformat()
+        tomorrow_iso = (_today + _td(days=1)).isoformat()
+        today_range = {"$gte": today_iso, "$lt": tomorrow_iso}
+        invoices_today = await db.invoices.count_documents({**base, "created_at": today_range})
+        finalized_today = await db.invoices.count_documents(
+            {**base, "status": "Finalized", "created_at": today_range}
+        )
         return (
             "--- [SYSTEM TOTALS: exact live counts from the database] ---\n"
+            f"Today's date (IST): {today_iso}\n"
             f"Total customers: {customers}\n"
             f"Total suppliers: {suppliers}\n"
             f"Total invoices (excluding cancelled): {invoices} (finalized: {finalized})\n"
+            f"Invoices created today ({today_iso}): {invoices_today}\n"
+            f"Invoices finalized today ({today_iso}): {finalized_today}\n"
             f"Total jewellery entries: {entries}\n"
             f"Total settlements: {settlements}\n"
             f"Active customer advances: {advances}\n"
             f"Stock items currently available: {stock_available}\n"
             f"Stock items sold: {stock_sold}\n"
             "When the question asks how many / total / count, answer from these exact "
-            "system totals, not from the small sample of context records."
+            "system totals, not from the small sample of context records. For 'aaj'/'today' "
+            "questions use the 'created today' and 'finalized today' lines above."
         )
     except Exception as exc:
         logger.warning("Live totals block failed: %s", exc)
         return ""
+
+
+def _empty_result_note(intent: dict) -> str:
+    """Explain a zero-record structured result to the model in plain words.
+
+    A filtered query that matches nothing is a real answer ("aaj koi bill
+    finalize nahi hua"), not a retrieval failure. Without this note the model
+    saw only empty context and fell back to "please check manually".
+    """
+    bits = []
+    if intent.get("collection"):
+        bits.append(f"collection={intent['collection']}")
+    if intent.get("status"):
+        bits.append(f"status={intent['status']}")
+    if intent.get("date_from") or intent.get("date_to"):
+        bits.append(f"date range {intent.get('date_from')} .. {intent.get('date_to')}")
+    if intent.get("customer_name"):
+        bits.append(f"customer~{intent['customer_name']}")
+    if intent.get("balance_due"):
+        bits.append("balance_due>0")
+    filt = ", ".join(bits) if bits else "the parsed filter"
+    return (
+        "--- [ZERO RECORDS MATCHED] ---\n"
+        f"The precise database query for this question ({filt}) returned NO records.\n"
+        "The filter ran correctly; there is simply no matching record. State that "
+        "plainly in the user's language. Any records listed above are the most recent "
+        "matching records WITHOUT the date filter, given only as latest context. "
+        "Do not tell the user to check manually."
+    )
+
+
+async def _recent_context_chunks(intent: dict, firm_id: str, limit: int = 5) -> list:
+    """Most recent records matching the intent, ignoring any date filter.
+
+    Used when an exact date-bounded query returns nothing, so the model can say
+    "none today; the latest were ..." instead of dead-ending.
+    """
+    relaxed = dict(intent)
+    relaxed["date_from"] = None
+    relaxed["date_to"] = None
+    relaxed["aggregation"] = False
+    relaxed["structured"] = True
+    if not relaxed.get("sort"):
+        relaxed["sort"] = ("created_at", -1)
+    try:
+        return await _structured_search(relaxed, firm_id, limit)
+    except Exception as exc:
+        logger.warning("Recent-context fallback failed: %s", exc)
+        return []
+
 
 # ---------------------------------------------------------------------------
 # Main: ask(query) → answer string
@@ -1732,14 +1802,21 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
 
     chunks, intent = await search(query, firm_id=firm_id, top_k=8)
 
+    # NEVER dead-end on empty retrieval. For a filtered question ("aaj ke
+    # finalized bills?") an empty result IS the answer, and the model must be
+    # the one to say so. Previously this returned "Koi relevant records nahi
+    # mila" and never called the model at all. Now: fall back to the most recent
+    # matching records for context and tell the model the filter matched zero.
+    empty_note = ""
     if not chunks:
-        return {
-            "answer": "Koi relevant records nahi mila. Please check manually.",
-            "sources": [], "chunk_count": 0, "model": "none",
-        }
+        chunks = await _recent_context_chunks(intent, firm_id)
+        empty_note = _empty_result_note(intent)
 
     totals_block = await _live_totals_block(firm_id)
-    prompt = _build_prompt(query, chunks, intent.get("normalized_query"), totals_block=totals_block)
+    prompt = _build_prompt(
+        query, chunks, intent.get("normalized_query"),
+        totals_block=totals_block, empty_note=empty_note,
+    )
 
     is_complex = bool(
         intent.get("aggregation")
@@ -1779,7 +1856,8 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
     except Exception as e:
         logger.error(f"RAG OpenAI call error: {e}")
         return {
-            "answer": "OpenAI service error. Please try again.",
+            "answer": "AI model call failed. Please try again; if it keeps failing, "
+                      "check Settings → AI Assistant (API URL, key and model).",
             "sources": [], "chunk_count": len(chunks), "model": model,
         }
 
