@@ -1262,6 +1262,7 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
                 "source_id": doc.get("id") or str(doc.get("_id", "")),
                 "metadata": {"collection": "invoices", "id": doc.get("id"),
                              "label": doc.get("invoice_number") or "Draft",
+                             "created_at": doc.get("created_at"),
                              "firm_id": doc.get("firm_id") or "NJ"},
                 "score": 1.0,
             })
@@ -1666,8 +1667,10 @@ def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = No
     if normalized_query and normalized_query != query:
         normalized_line = f"Search-normalized question used for retrieval: {normalized_query}\n"
     totals_section = f"\n{totals_block}\n" if totals_block else ""
-    empty_section = f"\n{empty_note}\n" if empty_note else ""
-    return f"Context records:\n{context_text}{totals_section}{empty_section}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
+    # An empty-result note goes FIRST so even a small model reads it before the
+    # records, instead of skimming to the rule-2 fallback.
+    empty_section = f"{empty_note}\n\n" if empty_note else ""
+    return f"{empty_section}Context records:\n{context_text}{totals_section}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
 
 
 async def _live_totals_block(firm_id: str = "NJ") -> str:
@@ -1751,10 +1754,13 @@ def _empty_result_note(intent: dict) -> str:
     return (
         "--- [ZERO RECORDS MATCHED] ---\n"
         f"The precise database query for this question ({filt}) returned NO records.\n"
-        "The filter ran correctly; there is simply no matching record. State that "
-        "plainly in the user's language. Any records listed above are the most recent "
-        "matching records WITHOUT the date filter, given only as latest context. "
-        "Do not tell the user to check manually."
+        "ANSWER INSTRUCTION: begin your answer by stating plainly, in the user's "
+        "language, that no matching record was found for this filter (for example "
+        "\"Aaj koi bill finalize nahi hua.\"). Do NOT reply with \"Mujhe yeh "
+        "information context mein nahi mili\" and do NOT tell the user to check "
+        "manually. Any records listed above are the most recent matching records "
+        "WITHOUT the date filter, given only as latest context; mention them as the "
+        "latest available if useful."
     )
 
 
@@ -1776,6 +1782,66 @@ async def _recent_context_chunks(intent: dict, firm_id: str, limit: int = 5) -> 
     except Exception as exc:
         logger.warning("Recent-context fallback failed: %s", exc)
         return []
+
+
+# Phrases a model uses when it gives up. Only consulted when the filter itself
+# matched nothing, so a legitimate rule-2 answer elsewhere is unaffected.
+_DEADEND_MARKERS = (
+    "manually check",
+    "context mein nahi mili",
+    "not available in the context",
+    "please check manually",
+)
+
+
+def _deterministic_empty_answer(intent: dict, chunks: list) -> str:
+    """Factual answer for a filtered query that matched nothing.
+
+    The owner chooses the model in Settings and may pick a small one that
+    ignores the [ZERO RECORDS MATCHED] instruction and replies with the rule-2
+    dead-end. This guarantees a useful answer regardless of model quality.
+    """
+    coll = intent.get("collection") or "invoices"
+    status = intent.get("status")
+    df, dt = intent.get("date_from"), intent.get("date_to")
+    today_iso = _today_iso()
+
+    period = ""
+    if df or dt:
+        if df and df <= today_iso and (not dt or dt > today_iso):
+            period = f"Aaj ({today_iso})"
+        else:
+            period = f"{(df or '')[:10]} se {(dt or '')[:10]} ke beech"
+
+    if coll == "invoices" and status == "Finalized":
+        core = "koi bill finalize nahi hua"
+    elif coll == "invoices":
+        core = "koi bill nahi mila"
+    elif status:
+        core = f"koi {status} {coll} nahi mila"
+    else:
+        core = f"koi matching {coll} record nahi mila"
+
+    if period:
+        msg = f"{period} {core}."
+    else:
+        msg = core[0].upper() + core[1:] + "."
+
+    latest = ""
+    for c in chunks:
+        meta = c.get("metadata") or {}
+        label = meta.get("label")
+        if not label:
+            continue
+        when = (meta.get("created_at") or "")[:10]
+        what = "finalized bill" if (coll == "invoices" and status == "Finalized") else coll
+        latest = f" Sabse recent {what}: {label}"
+        if when:
+            latest += f" ({when})"
+        latest += "."
+        break
+
+    return (msg + latest).strip()
 
 
 # ---------------------------------------------------------------------------
@@ -1853,6 +1919,14 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
         # NEVER let stripping blank out the answer: if cleaning removed
         # everything, fall back to the raw text rather than showing nothing.
         answer_text = cleaned or raw_text or "Mujhe yeh information context mein nahi mili. Please manually check karo."
+
+        # The filter matched zero records and the model still gave up (small
+        # models often ignore the instruction): answer deterministically from
+        # the filter itself rather than showing a dead-end.
+        if empty_note:
+            if not answer_text.strip() or any(m in answer_text.lower() for m in _DEADEND_MARKERS):
+                answer_text = _deterministic_empty_answer(intent, chunks)
+                logger.info("RAG zero-record: used deterministic answer")
     except Exception as e:
         logger.error(f"RAG OpenAI call error: {e}")
         return {
