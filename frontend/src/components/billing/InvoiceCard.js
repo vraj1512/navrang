@@ -52,6 +52,9 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [dueDateDraft, setDueDateDraft] = useState('');
   const [dueDateBusy, setDueDateBusy] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
+  // Invoice delete: when the bill was made from stock items the admin chooses
+  // whether those pieces go back to stock or stay sold.
+  const [deleteChoice, setDeleteChoice] = useState(null);
 
   useEffect(() => {
     if (open && !detail) {
@@ -142,11 +145,48 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   };
   const remove = async () => {
     if (busy) return;
-    if (!window.confirm('Delete? Cannot undo.')) return;
     setBusy(true);
-    try { await del(`/invoices/${invoice.id}`); toast.success('Deleted'); onRefresh?.(); }
-    catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
-    finally { setBusy(false); }
+    try {
+      // Need the line items to know whether real stock is attached. The list
+      // card may only carry a summary, so fetch the invoice when unsure.
+      let full = invoice;
+      if (!Array.isArray(invoice.items)) {
+        try {
+          const r = await get(`/invoices/${invoice.id}`);
+          full = r.data || r;
+        } catch { /* fall back to the card's own copy */ }
+      }
+      const stockItems = (full.items || []).filter((it) => !it.is_unstock && (it.barcode || it.item_id));
+      if (stockItems.length > 0) {
+        setDeleteChoice({ items: stockItems });
+        return;
+      }
+      if (!window.confirm('Delete? Cannot undo.')) return;
+      await del(`/invoices/${invoice.id}`);
+      toast.success('Deleted');
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  // restoreStock = true  -> products go back to stock
+  // restoreStock = false -> products stay sold
+  const confirmDelete = async (restoreStock) => {
+    setDeleteChoice(null);
+    setBusy(true);
+    try {
+      await del(`/invoices/${invoice.id}?restore_stock=${restoreStock ? 'true' : 'false'}`);
+      toast.success(restoreStock
+        ? 'Invoice deleted \u00b7 products back in stock'
+        : 'Invoice deleted \u00b7 products stay sold');
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed');
+    } finally {
+      setBusy(false);
+    }
   };
   // IE1 cleanup: permanently clear a finalized bill WITHOUT restoring anything.
   // Stock stays SOLD, advance money stays deducted — the sale really happened.
@@ -707,6 +747,65 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             onRefresh?.();
           }}
         />
+      )}
+      {deleteChoice && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setDeleteChoice(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-start gap-2">
+              <Trash2 size={18} className="mt-0.5 shrink-0 text-red-600" />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Delete {invoice.invoice_number || 'this bill'}?
+                </h3>
+                <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                  This bill was made from stock items. Choose what happens to the pieces.
+                </p>
+              </div>
+            </div>
+
+            <ul className="my-3 max-h-40 overflow-y-auto rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">
+              {deleteChoice.items.map((it, i) => (
+                <li key={`${it.barcode || it.item_id || i}`} className="flex justify-between gap-2 py-0.5">
+                  <span className="truncate">{it.description || it.item_name || 'Item'}</span>
+                  <span className="shrink-0 font-mono text-slate-500">tag {it.barcode || it.item_id}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => confirmDelete(true)}
+                disabled={busy}
+                className="w-full rounded-xl bg-emerald-600 px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Delete bill + put pieces back in stock
+                <span className="mt-0.5 block text-[10px] font-normal text-white/80">
+                  They become available to sell again.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmDelete(false)}
+                disabled={busy}
+                className="w-full rounded-xl bg-red-600 px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Delete bill + keep pieces sold
+                <span className="mt-0.5 block text-[10px] font-normal text-white/80">
+                  Use when the sale really happened and the goods did not come back.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteChoice(null)}
+                disabled={busy}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
