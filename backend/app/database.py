@@ -365,6 +365,9 @@ async def create_database_indexes():
         await safe_create_index(db.gold_rates, "rate_date", unique=True, name="idx_gold_rates_rate_date")
         await safe_create_index(db.gold_rates, [("rate_date", -1)], name="idx_gold_rates_rate_date_desc")
 
+        # Radhika market snapshots collection
+        await safe_create_index(db.radhika_snapshots, "date", unique=True, name="idx_radhika_snapshots_date")
+        await safe_create_index(db.radhika_snapshots, [("date", -1)], name="idx_radhika_snapshots_date_desc")
         # 🚨 P0 FIX: Bulk WhatsApp campaigns collection indexes
         await safe_create_index(db.bulk_whatsapp_campaigns, "id", unique=True, name="idx_bulk_campaigns_id")
         await safe_create_index(db.bulk_whatsapp_campaigns, "status", name="idx_bulk_campaigns_status")
