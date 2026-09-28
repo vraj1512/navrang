@@ -3222,6 +3222,90 @@ async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, c
     return pushed
 
 
+@router.post("/{tag_number}/huids/to-manager")
+async def push_stock_huids_to_manager(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Admin: copy a stock item's per-piece HUIDs into the HUID Manager library.
+
+    Sold IE1 items do this automatically at sale and link time. This lets an
+    admin do it on demand - for example when a piece came back from a cancelled
+    bill, or when HUIDs were typed in by hand and should be reusable on other
+    stock.
+
+    Additive and idempotent: HUIDs already in the library are left untouched,
+    and pieces issued on/after 1 July 2026 are skipped (the BIS portal keeps
+    their image, so they need admin review before an IE1 sale).
+    """
+    stock_item = await database.db.stock_items.find_one(
+        {"tag_number": tag_number, "deleted_at": None}
+    )
+    if not stock_item:
+        raise HTTPException(status_code=404, detail="Stock item not found")
+
+    codes = [
+        str(piece.get("huid") or "").strip().upper()
+        for piece in (stock_item.get("huids") or [])
+    ]
+    codes = [code for code in codes if code]
+    if not codes:
+        raise HTTPException(status_code=400, detail="This stock item has no HUID code to send")
+
+    source = stock_item.get("huid_source_invoice") or f"tag {tag_number}"
+    pushed = await _push_linked_huids_to_manager(stock_item, source, current_user)
+
+    # Explain the outcome per code, and warn when the same HUID already sits on
+    # another stock item (a HUID belongs to exactly one physical piece).
+    already: list[str] = []
+    skipped_bis: list[str] = []
+    for code in codes:
+        if code in pushed:
+            continue
+        if await database.db.huid_entries.find_one({"huid": code, "deleted_at": None}):
+            already.append(code)
+        else:
+            skipped_bis.append(code)
+
+    other_holders: dict[str, list[int]] = {}
+    for code in codes:
+        holders: list[int] = []
+        async for other in database.db.stock_items.find(
+            {
+                "huid": {"$regex": rf"(^|,\s*){re.escape(code)}\s*(,|$)", "$options": "i"},
+                "tag_number": {"$ne": tag_number},
+                "deleted_at": None,
+            },
+            {"tag_number": 1},
+        ):
+            holders.append(int(other["tag_number"]))
+        if holders:
+            other_holders[code] = sorted(holders)
+
+    await create_audit_log(
+        action="huid_manager_push",
+        resource_type="stock_item",
+        resource_id=str(tag_number),
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "pushed": pushed,
+            "already_in_manager": already,
+            "skipped_bis_july2026": skipped_bis,
+            "also_on_other_tags": other_holders,
+        },
+    )
+
+    return {
+        "tag_number": tag_number,
+        "pushed": pushed,
+        "already_in_manager": already,
+        "skipped_bis_july2026": skipped_bis,
+        "also_on_other_tags": other_holders,
+    }
+
+
 @router.get("/link-invoice/invoices")
 async def search_linkable_invoices(
     request: Request,
