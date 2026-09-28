@@ -1351,14 +1351,23 @@ async def _restore_invoice_stock_in_session(invoice: dict, *, session) -> None:
                 detail=f"Stock tag {item['barcode']} is no longer linked to this invoice",
             )
         # The piece is back in the shop, so pull the HUIDs it released to the
-        # HUID Manager back onto it (unless another product already used them).
-        restored_stock = await database.db.stock_items.find_one(
-            {"id": str(item["barcode"])},
-            {"id": 1, "huids": 1, "released_huids": 1},
-            session=session,
-        )
-        if restored_stock:
-            await _pull_released_huids_back(restored_stock, session=session)
+        # HUID Manager back onto it. This is data tidiness, not money or stock
+        # safety, so it must never break the restore transaction: skip it when
+        # there is nothing to pull and log any failure instead of raising.
+        try:
+            restored_stock = await database.db.stock_items.find_one(
+                {"id": str(item["barcode"])},
+                {"id": 1, "huids": 1, "released_huids": 1},
+                session=session,
+            )
+            if restored_stock and restored_stock.get("released_huids"):
+                await _pull_released_huids_back(restored_stock, session=session)
+        except Exception as huid_restore_error:
+            logging.warning(
+                "HUID Manager pull-back after restoring tag %s failed: %s",
+                item.get("barcode"),
+                huid_restore_error,
+            )
 
 
 def _advance_restore_values(advance: dict, restore_amount: float) -> tuple[float, float]:
