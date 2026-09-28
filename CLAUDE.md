@@ -11,7 +11,7 @@ Normal mode. Caveman compression is OFF for this project.
 
 **ALL code changes MUST follow this exact sequence:**
 
-1. **Make changes locally** on Mac (in `/Users/vrajanandpara/Documents/GitHub/navrang`)
+1. **Make changes locally** on Mac (repo root; e.g. `/Users/vrajanandpara/Downloads/navrang`)
 2. **Validate** — run `ast.parse` on any `.py` file, brace-balance check on any `.js` file
 3. **Commit locally** — `git commit -m "..."`
 4. **User pushes to GitHub** — `git push` (Claude cannot push; safety hook blocks it)
@@ -28,6 +28,11 @@ Normal mode. Caveman compression is OFF for this project.
    # Both changed:
    docker compose build --no-cache && docker compose up -d
    ```
+   **Always follow a backend rebuild with `docker compose up -d` (no `--no-cache` needed).**
+   `backend`, `scheduler` and `radhika-rates` share the single image `navrang-backend`, so a
+   backend-only code change does NOT reach the background jobs unless the scheduler containers
+   are recreated too. `up -d` recreates every service whose image changed — always let it run
+   over all services so the scheduler keeps image parity with the API.
 7. **Verify** — `docker compose logs --tail=50 backend` to confirm no startup errors
 
 **VPS SSH access:** `ssh -i ~/Downloads/ssh-key-2026-03-22.key ubuntu@140.245.215.236`
@@ -55,6 +60,8 @@ Normal mode. Caveman compression is OFF for this project.
 - [ ] Was `ast.parse` run on every modified `.py` file?
 - [ ] Was brace balance checked on every modified `.js` file?
 - [ ] If the change spans both backend AND frontend, did review agents check the integration points?
+- [ ] If a new router/module was added, is it exported in `app/routers/__init__.py` AND included in `server.py`? (missing include = app fails to boot)
+- [ ] If backend code changed, will the scheduler be recreated (`docker compose up -d`) so jobs use the new code?
 
 ### Data loss red flags — NEVER do these without explicit user confirmation:
 - `delete_many` without a very specific filter (especially without `delivery_token` AND `is_manual_delivery: True` guards on settlements/supplier_returns)
@@ -83,7 +90,7 @@ Normal mode. Caveman compression is OFF for this project.
 cd ~/navrang && git pull && docker compose build --no-cache && docker compose up -d
 ```
 
-For backend-only or frontend-only changes, build just that service:
+For backend-only or frontend-only changes, build just that service (always finish with `up -d` for image parity across backend/scheduler/radhika-rates):
 ```bash
 docker compose build --no-cache backend && docker compose up -d
 docker compose build --no-cache frontend && docker compose up -d
@@ -139,6 +146,8 @@ app/
     cache_service.py              # Redis get/set/invalidate with key sanitization
     cashfree_service.py           # Cashfree PG client + webhook sig verify + token encrypt/decrypt
     stock_gallery_pricing.py      # Pricing profile snapshot + estimate calculator for gallery shares
+    ai_provider_service.py        # effective_provider() — DB-first AI credentials (settings > env)
+    rag_service.py                # Natural-language search index + answer synthesis (BM25 + LLM)
   scheduler/                      # Background jobs (separate worker process)
                                   # cleanup_delivered_entries: hourly, deletes manual delivery stubs only
   middleware/
@@ -158,15 +167,18 @@ app/
 ```
 
 ### All registered routers (backend)
+Every router must be imported in `app/routers/__init__.py`, listed in its `__all__`, and included
+in `server.py` via `app.include_router(...)`. Missing either step is an `ImportError`/boot failure.
 ```
 auth, users, approvals, modules, customers, customer_crm, ai_safety
 installments, debits, reminders, notifications, push, suppliers, files
 jewellery, settlements, supplier_returns, ledger, analytics, health
-exports, reports, purge, gold_rates, orders, order_templates, inventory
-customer_portal, ai, webauthn, delivery, sessions, stock, stock_gallery
+exports, reports, purge, supplier_purge, gold_rates, orders, order_templates, inventory
+customer_portal, ai, webauthn, delivery, sessions, stock, stock_report, stock_gallery
 stock_tally, stock_import, cash_flow, billing, cashfree_payments, ai_agent
-advance, gold_purchase, einvoice, challan, settings, r2_images
-huid_entries, api_credits, rag (optional, only if rag deps installed)
+advance, gold_purchase, einvoice, challan, bring_back_challan, settings
+insights, r2_images, huid_entries, api_credits, system_ops
+rag (OPTIONAL — only imported/included if rag deps are installed; guarded by _RAG_AVAILABLE)
 ```
 
 ### Frontend (`frontend/src/`)
@@ -201,6 +213,9 @@ pages/
   AISafetyPage.js                 # Read-only AI safety policy status + decision event log (admin)
   CustomerSegmentsPage.js         # Customer CRM segments + AI-proposed interaction actions
   ApiCredits.js                   # AI provider credit usage dashboard (admin only)
+  BusinessInsights.js             # Owner analytics hub (/insights): data-health, stock-ageing,
+                                  # duplicate-invoices, supplier-performance, cash-reconciliation,
+                                  # global-search, audit-log (admin only)
   GoldInventory.js                # Gold inventory balance + transaction ledger
   GoldPurchase.js                 # Reconciliation periods + cash deposits + supplier purchases
   CommandCenter.js                # Admin command center
@@ -251,7 +266,9 @@ A second hidden firm running parallel data series (separate invoice numbers, ord
 4. On match: `setApiFirmId('IE1')` + `setApiFirmToken(FIRM_HASH)` — axios interceptor auto-includes both on every request
 5. localStorage flag `_ie1` persists the active state across reloads
 
-**Backend gate:** `IE1FirmAccessMiddleware` (in `server.py`) intercepts `?firm_id=IE1` requests.
+**Backend gate:** `IE1FirmAccessMiddleware` (in `server.py`) intercepts `?firm_id=IE1` requests. It
+requires a matching `X-Firm-Token` header whenever `IE1_FIRM_HASH` is configured. Empty/unset
+`IE1_FIRM_HASH` means IE1 is allowed without a token check (dev only — never leave it unset in prod).
 
 **Data scoping:**
 - **Firm-scoped** (have `firm_id` field): `invoices`, `orders`, `advances`, `customer_debits`, `cash_flow_entries`
@@ -424,6 +441,100 @@ Redis cache via `cache_service.py`. Always invalidate `"ledger:*"` after any set
 
 ---
 
+## AI / RAG Assistant
+
+Natural-language search + answer synthesis over live ERP data (admin-only, read-only).
+
+**Credentials resolve DB-first via `app/services/ai_provider_service.effective_provider()`.** Saved
+UI settings (`db.settings` key `ai_provider`) take precedence over env vars, so the owner can switch
+provider/model without a redeploy. It returns `{'api_key', 'base_url', 'model', 'source', 'configured'}`
+with a 30s in-process cache. Call `invalidate_ai_provider_cache()` after writing provider settings.
+
+- **NEVER gate an AI feature on `Config.OPENAI_API_KEY` alone** — the key may be set only in the DB
+  settings. Check the `configured` flag (or the effective provider) instead.
+- The LLM call goes through **`client.chat.completions.create(...)`** (`_openai_text` in
+  `rag_service.py`) because every OpenAI-compatible provider implements it. Do NOT switch to the
+  `/responses` API — that is OpenAI-only and breaks alternate providers.
+- `base_url` is normalised to an `/v1` root (`_normalize_base_url` handles bare hosts and full
+  endpoint URLs).
+- A scheduler job **`refresh_rag_index`** rebuilds the index (`rag_service.run_initial_index(force=True)`)
+  **every 4 hours** so answers are grounded in current data instead of a stale snapshot.
+- The answer prompt includes a live **`--- [SYSTEM TOTALS: exact live counts from the database] ---`**
+  block (`_live_totals_block`) so count questions ("how many customers") answer from truth, not from
+  the small retrieved sample.
+- The `rag` router is OPTIONAL: `server.py` guards its import with `_RAG_AVAILABLE` and only includes
+  it if the rag deps import cleanly. Do not make it a hard import.
+
+---
+
+## Business Insights (Owner Analytics)
+
+`backend/app/routers/insights.py` (prefix `/api/insights`, admin-only, **read-only — never mutates
+business data**) backs the `/insights` page `frontend/src/pages/BusinessInsights.js`.
+
+| Endpoint | Purpose |
+|---|---|
+| `/api/insights/data-health` | consistency checks + orphan counts + AI index status |
+| `/api/insights/stock-ageing` | age buckets (0-30 / 31-90 / 91-180 / 180+) for unsold stock |
+| `/api/insights/duplicate-invoices` | possible double billing (same customer + amount + day) |
+| `/api/insights/supplier-performance` | pending fine/cash + settlement activity per supplier |
+| `/api/insights/cash-reconciliation` | collections by payment method vs recorded deposits |
+| `/api/insights/global-search` | one box across customers, invoices and stock tags |
+| `/api/insights/audit-log` | recent who-did-what activity |
+
+The module also implements a `dead-stock` helper. Keep these endpoints strictly read-only and keep
+`_NOT_DELETED` / firm scoping consistent when adding queries.
+
+---
+
+## Known Bug Classes — DO NOT REINTRODUCE
+
+These are real production incidents/footguns. Each rule is a hard "do not" unless a reviewed change
+explicitly supersedes it.
+
+### 1. `get_ledger(request, current_user, firm_id)` contract
+Defined in `app/routers/ledger.py`. It is a route handler reused as a function by other routers.
+- **Internal callers MUST pass a real `Request` object as the first positional arg** (exports
+  `exports.py` CSV/Excel, `purge.py` data-integrity, `reports.py`). `verify_firm_access()` and
+  `request.client` are used inside; passing `None` breaks firm verification and audit IP logging.
+- **Return type is unstable:** it returns a list of Pydantic `LedgerSummary` models on a cache MISS
+  and plain `dict`s on a cache HIT (the fresh result is cached as `.dict()`). Consumers MUST handle
+  both — use an `isinstance(item, dict)` branch (see `exports.py` / `purge.py` / `reports.py`).
+  Never assume `.get()` or attribute access only.
+- **Never annotate a FastAPI endpoint parameter as `Optional[Request]`** (e.g. `request: Optional[Request] = None`).
+  FastAPI cannot treat `Request` as a body/query param and the app fails to boot. `Optional[Request]`
+  is only acceptable on an internal *helper* function (e.g. `_audit_access_denied` in `dependencies.py`).
+  Route handlers must declare `request: Request`.
+
+### 2. `stock_items.invoice_id` carries TWO dialects
+The column is an untyped string holding either:
+- the invoice **UUID** (written by the finalize flow), or
+- the human-readable **invoice number** (written by the admin "link existing invoice" and IE1-clear flows).
+
+Any filter or lookup on `invoice_id` must accept **both**. Examples to copy:
+- Stock list firm scoping (`stock.py` ~line 1301): builds `sold_refs` from both `id` and `invoice_number`.
+- Nightly orphan checker (`find_sold_stock_orphans` in `scheduler/jobs.py`): builds `valid_invoice_ids`
+  **and** `valid_invoice_numbers` sets, and skips items whose audit trail shows `ie1_bill_cleared`
+  (IE1-cleared bills are legitimately deleted by design — stock stays sold).
+Filtering on only one dialect makes sold items vanish or produces false orphan alarms.
+
+### 3. Invoice status values are Capitalized enum values
+`InvoiceStatus` (`models/billing.py`): `"Draft"`, `"Estimate"`, `"Finalized"`, `"Cancelled"`.
+Queries, updates, status checks and UI filters must use these exact Capitalized strings (prefer
+`InvoiceStatus.FINALIZED.value`). Never write `"draft"`, `"finalized"`, `"cancelled"` lowercase —
+they silently fail every match. (`"Finalizing"` is a transient lock value used during finalize.)
+
+### 4. AI credentials are DB-first (see AI / RAG section)
+Never gate AI features on `Config.OPENAI_API_KEY` alone; use `effective_provider()`. Never replace
+`chat.completions` with the OpenAI-only `/responses` API.
+
+### 5. New routers must be registered twice
+Import + `__all__` in `app/routers/__init__.py` AND `app.include_router(...)` in `server.py`.
+Missing either is an `ImportError` at boot (the whole API goes down). Optional/dep-guarded routers
+(e.g. `rag`) must follow the `server.py` guarded-import pattern.
+
+---
+
 ## Trash / Soft-Delete Module
 
 Admin-only `/trash` page at `frontend/src/pages/Trash.js`, backed by `backend/app/routers/purge.py`.
@@ -505,6 +616,9 @@ GALLERY_ENCRYPTION_KEY=...   # base64 Fernet key
 OPENAI_API_KEY=...
 OPENAI_BASE_URL=...
 OPENAI_COMPATIBLE_BASE_URL_ENABLED=true
+OPENAI_RAG_FAST_MODEL=...    # default gpt-5.5
+OPENAI_RAG_MODEL=...
+RAG_ENABLED=true             # compose default true
 
 # API Credits tracker
 API_CREDITS_BASE_URL=...   # provider root for usage polling
@@ -519,7 +633,10 @@ SENTRY_DSN=...
 REACT_APP_BACKEND_URL=https://api.nj.zexus.co
 REACT_APP_SECOND_FIRM_HASH=<same hex as IE1_FIRM_HASH>
 REACT_APP_PANIC_CODE=NAVRANG2026
+REACT_APP_CASHFREE_ENABLED=<injected from CASHFREE_UI_ENABLED at build time>
 ```
+
+**Never print, log, commit, or echo secret values.** Refer to keys by name only.
 
 ---
 
@@ -533,6 +650,10 @@ REACT_APP_PANIC_CODE=NAVRANG2026
 - **Barcode format**: `NAV-26-XXXXXXXX` (8-digit padded sequential per year); `barcode_short` = `26XXXXXXXX`
 - **Invoice series**: NJ: `NJ/1/INV/XXXX` (4-digit padded). IE1: `IE1/XXXX`. Counter in `counters` collection per firm.
 - **CORS order CRITICAL**: `CORSMiddleware` MUST be the LAST `add_middleware` call (outermost layer). Early-return 403s from IE1/CSRF middleware need CORS headers to reach the browser.
+- **Docker image parity CRITICAL**: `backend`, `scheduler` and `radhika-rates` all run the single
+  image `navrang-backend` (see `docker-compose.yml`). Any backend code change must be followed by
+  `docker compose up -d` so the two worker containers are recreated with the new image, otherwise
+  the API and its background jobs run different code.
 - **Gunicorn**: 4 Uvicorn workers. Consequence: the in-memory `SimpleRateLimitMiddleware` is per-worker (4× its nominal limit) and the token blacklist Redis fallback is per-worker. The `slowapi` Limiter is wired in `server.py` but has NO `@limiter.limit` decorators anywhere — endpoint-level rate limits documented in docstrings (e.g. verify-firm "3/minute") are NOT actually enforced (known gap, Sep 21 review).
 - **Jinja invoice templates render with autoescape OFF** (`Environment(loader=...)` at billing.py ~line 5660). Until fixed, treat all invoice-template user fields as untrusted HTML (known gap, Sep 21 review).
 
@@ -575,7 +696,10 @@ After every commit, add entries to `frontend/src/pages/Updates.js` → `UPDATES`
 - **HUID Manager** — BIS hallmark HUID registry with category management
 - **Customer CRM Segments** — staff interaction log, AI-proposed actions with safety review, customer segmentation
 - **AI Safety Service** — deterministic policy ledger that evaluates + records every assisted ERP action; read-only status/events via `/api/ai-safety`
+- **AI / RAG Assistant** — DB-first provider resolution, 4-hourly index refresh, live system totals
 - **API Credits** — AI provider credit usage tracker (admin only)
+- **Business Insights** — read-only owner analytics (`/insights`)
+- **System Ops** — real server/backup telemetry for admins (`/api/system-ops`)
 - **Challans** — CGST Rule 55 delivery challans with delivery token + QR
 - **Gold Inventory** — balance tracking, transaction ledger
 - **Gold Purchase / Reconciliation** — period reconciliation, cash deposits, supplier purchases
