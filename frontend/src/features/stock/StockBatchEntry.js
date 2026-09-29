@@ -13,7 +13,7 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isCopperCoreRow, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
   makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
@@ -313,7 +313,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           </div>
         </section>
 
-        {!isSilverRow(row) && (
+        {!isSilverRow(row) && !isCopperCoreRow(row) && (
           <>
             {/* 2 · Pieces & HUID */}
             <PiecesHuidSection
@@ -340,6 +340,11 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               onChange={onUpdatePieces}
             />
           </>
+        )}
+        {!isSilverRow(row) && isCopperCoreRow(row) && (
+          <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+            Copper Core bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
+          </div>
         )}
 
         {/* 3 · Weight & making */}
@@ -675,15 +680,25 @@ export default function StockBatchEntry() {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
       if (type === 'Hallmark' && (r.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return r;
-      return { ...r, addons: [...(r.addons || []), makeAddon(type, r.piece_count)] };
+      const addons = [...(r.addons || []), makeAddon(type, r.piece_count)];
+      return {
+        ...r,
+        addons,
+        ...(isCopperCoreRow({ addons }) ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
     }));
   }, [activeIndex]);
 
   const updateAddon = useCallback((idx, field, value) => {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
-      const addons = r.addons.map((a, ai) => ai === idx ? recalcAddon({ ...a, [field]: value }) : a);
-      return { ...r, addons };
+      const addons = r.addons.map((a, ai) => ai === idx ? recalcAddon(a, field, value) : a);
+      const copperCore = isCopperCoreRow({ addons });
+      return {
+        ...r,
+        addons,
+        ...(copperCore ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
     }));
   }, [activeIndex]);
 

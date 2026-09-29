@@ -67,6 +67,10 @@ class StockAddon(BaseModel):
     amount: float = Field(0.0, ge=0)
 
 
+def copper_core_weight(addons: List[StockAddon]) -> float:
+    return sum(addon.weight for addon in addons if str(addon.addon_type).strip().lower() == "copper core")
+
+
 class StockHuid(BaseModel):
     """One physical piece's Hallmark Unique ID and its hallmarking details.
 
@@ -295,7 +299,8 @@ class StockItemCreate(StockItemBase):
             self.gross_weight_grams
             - self.less_weight_grams
             - self.packaging_weight_grams
-            - self.melting_ghat_grams,
+            - self.melting_ghat_grams
+            - copper_core_weight(self.addons),
             4,
         )
         if net_weight <= 0:
@@ -305,6 +310,11 @@ class StockItemCreate(StockItemBase):
         if self.og_net_weight_grams is not None and self.og_net_weight_grams <= 0:
             self.og_net_weight_grams = None
         self.huids = normalize_stock_huids(self.huids)
+        if copper_core_weight(self.addons) > 0:
+            self.huids = []
+            self.huid = None
+            self.hallmark_state = "stamped_no_huid"
+            self.has_bis_hallmark = False
         self.image_rotations = normalize_stock_image_rotations(self.image_rotations, len(self.image_urls))
         derived = derive_huid_string(self.huids, self.huid)
         if derived:

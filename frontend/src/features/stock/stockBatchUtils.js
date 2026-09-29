@@ -1,4 +1,14 @@
-import { HALLMARK_RATE_PER_PIECE, rollUpAddonCharges } from './posAddons';
+import { HALLMARK_RATE_PER_PIECE, canonicalAddonType, rollUpAddonCharges } from './posAddons';
+
+export function isCopperCoreRow(row = {}) {
+  return (row.addons || []).some((addon) => canonicalAddonType(addon?.addon_type) === 'Copper Core');
+}
+
+export function copperCoreWeight(row = {}) {
+  return (row.addons || []).reduce((total, addon) => (
+    canonicalAddonType(addon?.addon_type) === 'Copper Core' ? total + (Number(addon.weight) || 0) : total
+  ), 0);
+}
 
 export function calculateOldStockChargeAllocation(weight, rate, pieceCount = 1) {
   const numericWeight = Number(weight) || 0;
@@ -372,7 +382,8 @@ export function computeNetWeight(row) {
   return Math.max(0, Number((n(row.gross_weight_grams)
     - n(row.less_weight_grams)
     - n(row.packaging_weight_grams)
-    - n(row.melting_ghat_grams)).toFixed(3)));
+    - n(row.melting_ghat_grams)
+    - copperCoreWeight(row)).toFixed(3)));
 }
 
 function wastageKeys(purity) {
@@ -452,6 +463,7 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
     }
     return issues;
   }
+  if (isCopperCoreRow(row)) return issues;
   const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
   const managerPurityMismatch = (row.huids || []).some((slot) => (
     slot?._huid_manager_entry_id
@@ -490,7 +502,7 @@ export function buildStockPayload(row, batch, supplier) {
     if (isHallmark) hallmarkAdded = true;
     const quantity = isHallmark ? pieceCount : (parseInt(addon.quantity, 10) || 0);
     return [{
-      addon_type: addon.addon_type,
+      addon_type: canonicalAddonType(addon.addon_type),
       label: addon.label || addon.addon_type,
       quantity,
       weight: Number(addon.weight) || 0,
@@ -505,8 +517,8 @@ export function buildStockPayload(row, batch, supplier) {
     ...rollup,
     addons,
     piece_count: pieceCount,
-    huids: silver ? [] : cleanHuidsForPayload(row.huids, row.category),
-    huid_manager_entry_ids: silver ? [] : huidManagerEntryIds(row.huids),
+    huids: silver || isCopperCoreRow(row) ? [] : cleanHuidsForPayload(row.huids, row.category),
+    huid_manager_entry_ids: silver || isCopperCoreRow(row) ? [] : huidManagerEntryIds(row.huids),
     batch_id: batch.batch_id,
     supplier_id: supplier?.id || null,
     supplier_name: supplier?.name || null,
@@ -533,6 +545,9 @@ export function buildStockPayload(row, batch, supplier) {
     payload.hallmark_state = 'not_hallmarked';
     payload.has_bis_hallmark = false;
     payload.status = 'in_stock';
+  } else if (isCopperCoreRow(row)) {
+    payload.hallmark_state = 'stamped_no_huid';
+    payload.has_bis_hallmark = false;
   } else {
     const cleanedHuids = payload.huids || [];
     const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);

@@ -3,16 +3,17 @@ export const HALLMARK_RATE_PER_PIECE = 75;
 
 export const ADDON_TYPES = [
   { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
-  { type: 'Swaroski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
+  { type: 'Swarovski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
   { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
   { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
   { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-sky-50 text-sky-700' },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
   { type: 'Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Oxidise + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
+  { type: 'Oxidized', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
+  { type: 'Oxidized + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
+  { type: 'Copper Core', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-orange-50 text-orange-700' },
   { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-orange-50 text-orange-600' },
   { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-amber-50 text-amber-700' },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
@@ -20,18 +21,30 @@ export const ADDON_TYPES = [
 
 export const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 
-export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Rhodium', 'Dull Polish', 'Oxidise', 'Hallmark'];
+export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Rhodium', 'Copper Core', 'Dull Polish', 'Oxidized', 'Hallmark'];
 export const MORE_ADDON_TYPES = ADDON_TYPES.filter(({ type }) => (
   !COMMON_ADDONS.includes(type) || type === 'Dull Polish'
 ));
 
+export const ADDON_ALIASES = {
+  Swaroski: 'Swarovski',
+  Oxidise: 'Oxidized',
+  'Oxidise + Dull Polish': 'Oxidized + Dull Polish',
+  Hallmakr: 'Hallmark',
+};
+
+export function canonicalAddonType(type) {
+  return ADDON_ALIASES[String(type || '').trim()] || String(type || '').trim() || 'Other';
+}
+
 export function makeAddon(type, pieceCount = 1) {
-  const c = ADDON_TYPES.find((t) => t.type === type) || ADDON_TYPES[ADDON_TYPES.length - 1];
-  const quantity = type === 'Hallmark' ? Math.max(1, Number.parseInt(pieceCount, 10) || 1) : 1;
+  const canonicalType = canonicalAddonType(type);
+  const c = ADDON_TYPES.find((t) => t.type === canonicalType) || ADDON_TYPES[ADDON_TYPES.length - 1];
+  const quantity = canonicalType === 'Hallmark' ? Math.max(1, Number.parseInt(pieceCount, 10) || 1) : 1;
   return {
     ...EMPTY_ADDON,
-    addon_type: type,
-    label: type,
+    addon_type: canonicalType,
+    label: canonicalType,
     quantity,
     rate: c.defaultRate || 0,
     amount: c.hasQty ? (c.defaultRate || 0) * quantity : (c.defaultRate || 0),
@@ -39,7 +52,7 @@ export function makeAddon(type, pieceCount = 1) {
 }
 
 export function recalcAddon(addon, field, value) {
-  const updated = { ...addon, [field]: value };
+  const updated = { ...addon, [field]: value, addon_type: canonicalAddonType(addon.addon_type) };
   if (updated.addon_type === 'Hallmark') {
     const quantity = Math.max(1, Number.parseInt(updated.quantity, 10) || 1);
     return { ...updated, quantity, rate: HALLMARK_RATE_PER_PIECE, amount: quantity * HALLMARK_RATE_PER_PIECE };
