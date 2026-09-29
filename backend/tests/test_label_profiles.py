@@ -195,6 +195,42 @@ def test_label_profile_routes_registered():
     assert any(p.endswith("/label-profiles/active") for p in paths)
     assert any(p.endswith("/label-profiles/{name}") for p in paths)
     assert any(p.endswith("/label-profiles/{name}/reset") for p in paths)
+    assert any(p.endswith("/label-profiles/{name}/preview") for p in paths)
+
+
+# --------------------------------------------------------------------------- #
+# Read-only preview
+# --------------------------------------------------------------------------- #
+def test_build_without_logo_is_readable():
+    tspl, epc = stock.build_rfid_tspl(SAMPLE_ITEM, include_logo=False)
+    assert epc == "4E4A00014001"
+    assert "BITMAP" not in tspl
+    assert tspl.startswith("SIZE 103.0 mm,36.0 mm\n")
+    assert tspl.endswith("PRINT 1,1\n")
+
+
+def test_preview_endpoint_renders_readable_printer_data(fake_db):
+    async def scenario():
+        result = await stock.preview_label_profile(
+            "srk_tags", None, current_user={"username": "vraj", "role": "admin"}
+        )
+        assert result["profile"] == "srk_tags"
+        assert result["rfid_epc"] == "4E4A00014001"
+        assert result["size_mm"] == {"width": 103.0, "height": 36.0}
+        assert "BITMAP" not in result["tspl"]
+        assert 'RFID WRITE,0,H,0,12,EPC,"4E4A00014001"' in result["tspl"]
+
+    asyncio.run(scenario())
+
+
+def test_preview_endpoint_404_for_unknown_profile(fake_db):
+    async def scenario():
+        with pytest.raises(stock.HTTPException):
+            await stock.preview_label_profile(
+                "nope", None, current_user={"username": "vraj", "role": "admin"}
+            )
+
+    asyncio.run(scenario())
 
 
 # --------------------------------------------------------------------------- #
