@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { get, post, put } from '../utils/api';
+import { get, post, put, del } from '../utils/api';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, RefreshCw, Ruler, Tags } from 'lucide-react';
 
@@ -41,6 +41,17 @@ function NumField({ label, value, onChange, step = 0.1, min = 0, max = 300, hint
         className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
       />
       {hint && <span className="text-[10px] leading-snug text-slate-400">{hint}</span>}
+    </label>
+  );
+}
+
+function FontSelect({ label, value, onChange }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="px-2 py-1.5 border border-slate-200 rounded-md text-sm">
+        {['1', '2', '3', '4', '5'].map((f) => <option key={f} value={f}>{f}</option>)}
+      </select>
     </label>
   );
 }
@@ -136,6 +147,10 @@ export default function TagProfileSettings() {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(true);
+  const [showAddTag, setShowAddTag] = useState(false);
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagCopyFrom, setNewTagCopyFrom] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const loadList = async (selectName) => {
     const res = await get('/stock/label-profiles');
@@ -183,6 +198,9 @@ export default function TagProfileSettings() {
           direction: form.tspl?.direction,
           density: form.tspl?.density,
           speed: form.tspl?.speed,
+          reference_mm: form.tspl?.reference_mm,
+          print_sets: form.tspl?.print_sets,
+          clear_buffer: form.tspl?.clear_buffer,
         },
         epc_encoding: { prefix_hex: form.epc_encoding?.prefix_hex },
         layout: form.layout,
@@ -214,12 +232,48 @@ export default function TagProfileSettings() {
     }
   };
 
+  const addTag = async () => {
+    setAdding(true);
+    try {
+      const res = await post('/stock/label-profiles', {
+        name: newTagName,
+        display_name: newTagName,
+        copy_from: newTagCopyFrom || undefined,
+      });
+      toast.success(`Tag "${res.data.profile}" created`);
+      setShowAddTag(false);
+      setNewTagName('');
+      await loadList(res.data.profile);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not create tag');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const deleteTag = async () => {
+    if (!window.confirm(`Delete tag "${form.profile}"? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      await del(`/stock/label-profiles/${form.profile}`);
+      toast.success('Tag deleted');
+      await loadList();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not delete tag');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!list || !list.profiles?.length) return null;
 
   const back = form?.layout?.back || {};
   const front = form?.layout?.front || {};
   const charges = back.charges || {};
+  const barcode = back.barcode || {};
   const logo = form?.layout?.logo || {};
+  const currentList = list.profiles.find((p) => p.profile === form?.profile);
+  const isCustom = !!currentList?.custom;
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-4" data-testid="tag-profile-settings">
@@ -279,21 +333,91 @@ export default function TagProfileSettings() {
         ))}
       </div>
 
+      <div className="mb-4">
+        {!showAddTag ? (
+          <button
+            onClick={() => {
+              setShowAddTag(true);
+              setNewTagCopyFrom(form?.profile || list.profiles[0]?.profile || '');
+            }}
+            className="text-xs font-semibold text-violet-700 hover:text-violet-900"
+          >
+            + Add a new tag (copies an existing one)
+          </button>
+        ) : (
+          <div className="p-3 rounded-lg border border-violet-200 bg-violet-50/50">
+            <div className="text-[11px] font-bold text-violet-800 mb-2">New tag</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-slate-700">Name</span>
+                <input
+                  value={newTagName}
+                  onChange={(e) => setNewTagName(e.target.value)}
+                  placeholder="e.g. Tagway 68x26"
+                  className="px-2 py-1.5 border border-slate-200 rounded-md text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-slate-700">Copy settings from</span>
+                <select
+                  value={newTagCopyFrom}
+                  onChange={(e) => setNewTagCopyFrom(e.target.value)}
+                  className="px-2 py-1.5 border border-slate-200 rounded-md text-sm"
+                >
+                  {list.profiles.map((p) => (
+                    <option key={p.profile} value={p.profile}>{p.display_name || p.profile}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex items-end gap-2">
+                <button
+                  onClick={addTag}
+                  disabled={adding || !newTagName.trim()}
+                  className="px-3 py-2 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
+                >
+                  {adding ? 'Creating…' : 'Create'}
+                </button>
+                <button
+                  onClick={() => setShowAddTag(false)}
+                  className="px-3 py-2 rounded-lg text-sm font-semibold border border-slate-200 text-slate-600"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+            <div className="text-[10px] text-slate-500 mt-1">
+              Name it after the tag (e.g. “Tagway 68x26”). You then set its size and X/Y on the next screen.
+            </div>
+          </div>
+        )}
+      </div>
+
       {form && (
         <div className="border-t border-slate-100 pt-3">
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm font-semibold text-slate-800">
               STEP 2 — Adjust “{form.display_name || form.profile}”
             </div>
-            {!profile?.is_active && (
-              <button
-                onClick={() => useThisTag(form.profile)}
-                disabled={busy}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
-              >
-                Use this tag for printing
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {isCustom && !profile?.is_active && (
+                <button
+                  onClick={deleteTag}
+                  disabled={busy}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Delete tag
+                </button>
+              )}
+              {!profile?.is_active && (
+                <button
+                  onClick={() => useThisTag(form.profile)}
+                  disabled={busy}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
+                >
+                  Use this tag for printing
+                </button>
+              )}
+            </div>
           </div>
 
           {!profile?.verified && (profile?.TODO_TUNE?.length > 0) && (
@@ -395,10 +519,14 @@ export default function TagProfileSettings() {
                   <NumField label="Barcode Y (mm)" value={back.barcode?.y_mm} hint="TOP position of the barcode." onChange={(v) => patch(['layout', 'back', 'barcode', 'y_mm'], v)} />
                   <NumField label="Size text X (mm)" value={back.size_text?.x_mm} onChange={(v) => patch(['layout', 'back', 'size_text', 'x_mm'], v)} />
                   <NumField label="Size text Y (mm)" value={back.size_text?.y_mm} onChange={(v) => patch(['layout', 'back', 'size_text', 'y_mm'], v)} />
+                  <NumField label="Barcode bar height" value={barcode.height} step={1} min={10} max={200} hint="Taller bars = easier to scan. 34 is current." onChange={(v) => patch(['layout', 'back', 'barcode', 'height'], v)} />
+                  <NumField label="Barcode thin bar" value={barcode.narrow} step={1} min={1} max={4} hint="Thin bar width. 2 is current." onChange={(v) => patch(['layout', 'back', 'barcode', 'narrow'], v)} />
+                  <NumField label="Barcode thick bar" value={barcode.wide} step={1} min={1} max={4} hint="Thick bar width. 2 is current." onChange={(v) => patch(['layout', 'back', 'barcode', 'wide'], v)} />
                   <NumField label="Money box left X (mm)" value={charges.col1_x_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'col1_x_mm'], v)} />
                   <NumField label="Money box right X (mm)" value={charges.col2_x_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'col2_x_mm'], v)} />
                   <NumField label="Money box top row Y (mm)" value={charges.row1_y_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'row1_y_mm'], v)} />
                   <NumField label="Money box bottom row Y (mm)" value={charges.row2_y_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'row2_y_mm'], v)} />
+                  <NumField label="Max money boxes" value={charges.max_items} step={1} min={0} max={8} hint="How many Rs amounts can print. 4 is current." onChange={(v) => patch(['layout', 'back', 'charges', 'max_items'], v)} />
                 </div>
               </div>
 
@@ -408,7 +536,39 @@ export default function TagProfileSettings() {
                   <NumField label="Logo X (mm)" value={logo.x_mm} hint="LEFT position of the logo." onChange={(v) => patch(['layout', 'logo', 'x_mm'], v)} />
                   <NumField label="Logo Y (mm)" value={logo.y_mm} hint="TOP position of the logo." onChange={(v) => patch(['layout', 'logo', 'y_mm'], v)} />
                   <NumField label="Logo width (mm)" value={logo.width_mm} min={0.1} hint="How wide the logo prints. Height follows automatically." onChange={(v) => patch(['layout', 'logo', 'width_mm'], v)} />
+                  <NumField label="Logo max height (mm)" value={logo.max_height_mm} min={0.5} hint="Safety cap so a tall logo cannot overflow the tag." onChange={(v) => patch(['layout', 'logo', 'max_height_mm'], v)} />
                 </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-amber-50/50 border border-amber-100">
+                <div className="text-[11px] font-bold text-amber-800 mb-2">FONTS (the size of the printed words)</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <FontSelect label="Front lines" value={front.font ?? '3'} onChange={(v) => patch(['layout', 'front', 'font'], v)} />
+                  <FontSelect label="HUID" value={back.huid?.font ?? '3'} onChange={(v) => patch(['layout', 'back', 'huid', 'font'], v)} />
+                  <FontSelect label="Size text" value={back.size_text?.font ?? '3'} onChange={(v) => patch(['layout', 'back', 'size_text', 'font'], v)} />
+                  <FontSelect label="Money boxes" value={charges.font ?? '2'} onChange={(v) => patch(['layout', 'back', 'charges', 'font'], v)} />
+                </div>
+                <div className="text-[10px] text-slate-500 mt-1">
+                  1 = smallest, 5 = biggest. Your current tags use 3 for the words and 2 for the money boxes.
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[11px] font-bold text-slate-700 mb-2">PRINTER EXTRAS (rarely changed)</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <NumField label="Reference X (mm)" value={form.tspl?.reference_mm?.[0]} hint="Start-of-print offset. Leave 0." onChange={(v) => patch(['tspl', 'reference_mm', 0], v)} />
+                  <NumField label="Reference Y (mm)" value={form.tspl?.reference_mm?.[1]} hint="Leave 0 unless the whole layout is shifted." onChange={(v) => patch(['tspl', 'reference_mm', 1], v)} />
+                  <NumField label="Copies per tag" value={form.tspl?.print_sets?.[0]} step={1} min={1} max={99} hint="Normally 1." onChange={(v) => patch(['tspl', 'print_sets', 0], v)} />
+                </div>
+                <label className="flex items-center gap-2 mt-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={form.tspl?.clear_buffer !== false}
+                    onChange={(e) => patch(['tspl', 'clear_buffer'], e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Clear printer memory before each tag (leave on)
+                </label>
               </div>
             </div>
           )}

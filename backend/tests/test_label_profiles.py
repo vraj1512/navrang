@@ -195,3 +195,79 @@ def test_label_profile_routes_registered():
     assert any(p.endswith("/label-profiles/active") for p in paths)
     assert any(p.endswith("/label-profiles/{name}") for p in paths)
     assert any(p.endswith("/label-profiles/{name}/reset") for p in paths)
+
+
+# --------------------------------------------------------------------------- #
+# App-created profiles
+# --------------------------------------------------------------------------- #
+def test_create_profile_copies_base(fake_db):
+    async def scenario():
+        created = await label_profiles.create_profile("tagway_2", copy_from="srk_tags", display_name="Tagway 2")
+        assert created["profile"] == "tagway_2"
+        assert created["display_name"] == "Tagway 2"
+        assert created["verified"] is False
+        assert created["tspl"]["size_mm"] == [103.0, 36.0]
+        assert created["TODO_TUNE"]
+
+        rows = {r["profile"]: r for r in await label_profiles.list_profiles()}
+        assert rows["tagway_2"]["custom"] is True
+        assert rows["srk_tags"]["custom"] is False
+
+        with pytest.raises(ValueError):
+            await label_profiles.create_profile("tagway_2")
+
+    asyncio.run(scenario())
+
+
+def test_create_profile_normalises_name(fake_db):
+    async def scenario():
+        created = await label_profiles.create_profile("  My New Tag!! ")
+        assert created["profile"] == "my_new_tag"
+
+    asyncio.run(scenario())
+
+
+def test_delete_only_custom_and_blocked_while_active(fake_db):
+    async def scenario():
+        with pytest.raises(ValueError):
+            await label_profiles.delete_profile("srk_tags")
+
+        await label_profiles.create_profile("temp_tag")
+        await label_profiles.set_active_profile_name("temp_tag")
+        with pytest.raises(ValueError):
+            await label_profiles.delete_profile("temp_tag")
+
+        await label_profiles.set_active_profile_name("srk_tags")
+        await label_profiles.delete_profile("temp_tag")
+        assert not await label_profiles._profile_exists("temp_tag")
+
+    asyncio.run(scenario())
+
+
+def test_extra_print_fields_validated():
+    ok = label_profiles.validate_profile_update(
+        {
+            "tspl": {"reference_mm": [0, 0], "print_sets": [1, 1], "clear_buffer": False},
+            "layout": {
+                "front": {"font": "3"},
+                "back": {
+                    "barcode": {"height": 40, "narrow": 2, "wide": 3},
+                    "charges": {"max_items": 2, "font": "2"},
+                },
+                "logo": {"max_height_mm": 10, "threshold": 200},
+            },
+        }
+    )
+    assert ok["layout"]["back"]["barcode"]["height"] == 40
+    assert ok["layout"]["back"]["charges"]["max_items"] == 2
+    assert ok["layout"]["logo"]["threshold"] == 200
+    assert ok["tspl"]["print_sets"] == [1, 1]
+
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"layout": {"back": {"barcode": {"height": 5}}}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"layout": {"front": {"font": "9"}}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"layout": {"logo": {"threshold": 999}}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"tspl": {"print_sets": [0, 1]}})
