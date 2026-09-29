@@ -96,6 +96,20 @@ wait_healthy() {
   die "$c did not become healthy within ${HEALTH_WAIT_SECONDS}s"
 }
 
+# Wait for a line to appear in a container's log. Containers without a
+# healthcheck (scheduler, radhika-rates) can only be judged this way, and they
+# log their ready line a few seconds after starting, so a single check races.
+wait_for_log() {
+  local c="$1" pattern="$2" deadline=$(( SECONDS + HEALTH_WAIT_SECONDS ))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if docker logs "$c" --since 10m 2>&1 | grep -q "$pattern"; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
 redis_password() {
   # Prefer the environment, fall back to .env. Never echo the value.
   if [ -n "${REDIS_PASSWORD:-}" ]; then printf '%s' "$REDIS_PASSWORD"; return; fi
@@ -136,11 +150,11 @@ do_verify() {
 
   # The scheduler has no healthcheck: judge it by logs and restart count.
   local slog restarts
+  if ! wait_for_log nj-scheduler "Scheduler started with"; then
+    docker logs nj-scheduler --tail 30 2>&1 || true
+    die "nj-scheduler never logged 'Scheduler started with ...' within ${HEALTH_WAIT_SECONDS}s"
+  fi
   slog="$(docker logs nj-scheduler --since 10m 2>&1 || true)"
-  echo "$slog" | grep -q "Scheduler started with" || {
-    echo "$slog" | tail -20
-    die "nj-scheduler never logged 'Scheduler started with ...'"
-  }
   echo "$slog" | grep -q "Scheduler lock not acquired; exiting" \
     && warn "scheduler lost the Redis lock race (it will retry)"
   restarts="$(docker inspect -f '{{.RestartCount}}' nj-scheduler 2>/dev/null || echo 0)"
