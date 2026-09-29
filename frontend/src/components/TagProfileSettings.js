@@ -319,6 +319,7 @@ export default function TagProfileSettings() {
   const currentList = list.profiles.find((p) => p.profile === form?.profile);
   const isCustom = !!currentList?.custom;
   const todoTune = profile?.TODO_TUNE || profile?.todo_tune || [];
+  const phys = form?.tag?.physical || {};
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-4" data-testid="tag-profile-settings">
@@ -504,18 +505,28 @@ export default function TagProfileSettings() {
 
           {/* Size + printer basics */}
           <div className="mt-4">
-            <div className="text-[11px] font-bold text-slate-700 mb-2">Tag size (the sticker itself)</div>
+            <div className="text-[11px] font-bold text-slate-700 mb-2">Printer label size (TSPL SIZE)</div>
+            <div className="text-[10px] text-slate-500 mb-2">
+              {(phys.label_width_mm || phys.label_length_mm) && (
+                <>
+                  Supplier sticker: {phys.label_width_mm ?? '?'} × {phys.label_length_mm ?? '?'} mm
+                  {phys.liner_width_mm ? ` on a ${phys.liner_width_mm} mm liner` : ''}.{' '}
+                </>
+              )}
+              This must match the media loaded in the printer — it is not always the same number as
+              the sticker's own width, so change it only when you load a different roll.
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <NumField
-                label="Width (mm)"
+                label="Printer width (mm)"
                 value={form.tspl?.size_mm?.[0]}
-                hint="Left edge to right edge of the sticker."
+                hint="The SIZE value the printer expects for this roll. 103 on your current tags."
                 onChange={(v) => patch(['tspl', 'size_mm', 0], v)}
               />
               <NumField
-                label="Height (mm)"
+                label="Printer height (mm)"
                 value={form.tspl?.size_mm?.[1]}
-                hint="Top edge to bottom edge (the feed direction)."
+                hint="The SIZE height, in the feed direction. 36 on your current tags."
                 onChange={(v) => patch(['tspl', 'size_mm', 1], v)}
               />
               <NumField

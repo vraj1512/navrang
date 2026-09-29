@@ -48,7 +48,8 @@ script.
 ## Adding a new physical tag (e.g. Tagway)
 
 1. **+ Add a new tag**, name it (e.g. `Tagway 68x26`), copy from `srk_tags`.
-2. Set **width** and **height** to the real sticker size.
+2. Set the **printer width/height** to the SIZE value the printer expects for
+   that roll (see the note below — it is not always the sticker's own size).
 3. Set **gap** between stickers on the roll.
 4. Nudge the **X/Y** fields until the live preview looks right.
 5. Print a few, scan them back with the UTouch2, confirm each chip matches.
@@ -56,6 +57,21 @@ script.
    correctly."** – this marks the tag *tested*.
 
 Keep `verified` off until step 6 passes. The card then shows a to-do list.
+
+### Which size is which (important)
+
+There are three different widths in play, and they are not interchangeable:
+
+| Number | Where it comes from | Current SRK value |
+|---|---|---|
+| Printer SIZE width | the label profile's `tspl.size_mm` (what TSPL is told) | **103 mm** |
+| Sticker width | the supplier's spec sheet | **71 mm** |
+| Liner (backing paper) width | the supplier's spec sheet | **80 mm** |
+
+Our own supplier sheet for the current tags is even titled "68x26mm", while its
+measurement table says 71 x 36 mm on an 80 mm liner — so the numbers have never
+fully agreed. The **printer SIZE** is the one that actually feeds the machine and
+is what this page edits. Confirm it against the real roll before changing it.
 
 ## Safety behaviour
 
