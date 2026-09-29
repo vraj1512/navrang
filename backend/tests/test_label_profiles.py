@@ -307,3 +307,18 @@ def test_extra_print_fields_validated():
         label_profiles.validate_profile_update({"layout": {"logo": {"threshold": 999}}})
     with pytest.raises(ValueError):
         label_profiles.validate_profile_update({"tspl": {"print_sets": [0, 1]}})
+
+
+def test_tag_facts_and_notes_validated():
+    ok = label_profiles.validate_profile_update(
+        {
+            "tag": {"chip": "Alien Higgs 10", "tid_bits": 96, "epc_memory_bits": 128},
+            "notes": "Supplier confirms TID is present.",
+        }
+    )
+    assert ok["tag"]["chip"] == "Alien Higgs 10"
+    assert ok["tag"]["tid_bits"] == 96
+    assert ok["notes"].startswith("Supplier confirms")
+
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"tag": {"tid_bits": 99999}})

@@ -45,6 +45,21 @@ function NumField({ label, value, onChange, step = 0.1, min = 0, max = 300, hint
   );
 }
 
+function TextField({ label, value, onChange, hint, placeholder }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
+      <input
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+      />
+      {hint && <span className="text-[10px] leading-snug text-slate-400">{hint}</span>}
+    </label>
+  );
+}
+
 function FontSelect({ label, value, onChange }) {
   return (
     <label className="flex flex-col gap-1">
@@ -209,6 +224,13 @@ export default function TagProfileSettings() {
         },
         epc_encoding: { prefix_hex: form.epc_encoding?.prefix_hex },
         layout: form.layout,
+        tag: {
+          chip: form.tag?.chip,
+          tid_bits: form.tag?.tid_bits,
+          epc_memory_bits: form.tag?.epc_memory_bits,
+          frequency_mhz: form.tag?.frequency_mhz,
+        },
+        notes: form.notes,
       };
       const res = await put(`/stock/label-profiles/${form.profile}`, payload);
       setProfile(res.data);
@@ -612,6 +634,26 @@ export default function TagProfileSettings() {
                     className="rounded border-slate-300"
                   />
                   Clear printer memory before each tag (leave on)
+                </label>
+              </div>
+
+              <div className="p-3 rounded-lg bg-sky-50/50 border border-sky-100">
+                <div className="text-[11px] font-bold text-sky-800 mb-2">TAG FACTS (for your reference — does not change printing)</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <TextField label="Chip" value={form.tag?.chip} placeholder="e.g. Alien Higgs 10" hint="What the supplier says the chip is." onChange={(v) => patch(['tag', 'chip'], v)} />
+                  <NumField label="TID bits (blank = unsure)" value={form.tag?.tid_bits} step={1} min={0} max={4096} hint="The scanner needs a TID to verify. Type 96 if present, 0 if the chip has none." onChange={(v) => patch(['tag', 'tid_bits'], v)} />
+                  <NumField label="EPC memory (bits)" value={form.tag?.epc_memory_bits} step={1} min={0} max={4096} hint="96 or 128 for these tags." onChange={(v) => patch(['tag', 'epc_memory_bits'], v)} />
+                  <TextField label="Frequency (MHz)" value={form.tag?.frequency_mhz} placeholder="860-960" onChange={(v) => patch(['tag', 'frequency_mhz'], v)} />
+                </div>
+                <label className="flex flex-col gap-1 mt-3">
+                  <span className="text-[11px] font-semibold text-slate-700">Notes</span>
+                  <textarea
+                    value={form.notes ?? ''}
+                    onChange={(e) => patch(['notes'], e.target.value)}
+                    rows={2}
+                    placeholder="Anything the supplier told you about this tag."
+                    className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm resize-none"
+                  />
                 </label>
               </div>
             </div>
