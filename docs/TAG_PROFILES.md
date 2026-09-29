@@ -1,0 +1,82 @@
+# Tag & Label Profiles (plain-English guide)
+
+Everything on a printed RFID tag is controlled by a **profile**. A profile is a
+recipe: how big the sticker is, how dark/fast it prints, and where each thing
+sits on it.
+
+## Where profiles live
+
+| Location | What it is | Editable in the app? |
+|---|---|---|
+| `backend/app/label_profiles/*.json` | Shipped recipes (`srk_tags`, `tagway`). Travel with the code. | No (code change) |
+| MongoDB `settings.label_profile_overrides` | Your edits on top of a shipped recipe. | Yes |
+| MongoDB `settings.label_profile_custom` | Tags you create in the app. | Yes |
+| MongoDB `settings.active_label_profile` | Which recipe new print jobs use. | Yes |
+
+Shipped recipes are never overwritten, so **Undo edits** always restores them.
+
+## Using it
+
+**Stock System Settings → Tag & Label Size**
+
+1. **STEP 1** – click the tag you loaded. Green `PRINTING NOW` = the one that
+   prints by default.
+2. **STEP 2** – set the size and X/Y. A live drawing shows where everything lands.
+3. **Use this tag for printing** makes it the default.
+4. **Save tag settings** stores it. **Undo edits** reverts to the shipped recipe.
+
+**Stock list → the printer dropdown** next to the filters picks the tag for that
+print, without changing the default.
+
+**+ Add a new tag** creates a brand-new recipe by copying an existing one. New
+tags live in the database, so no redeploy is needed. Only app-created tags can
+be deleted, and never while they are the active tag.
+
+## Reading the numbers
+
+- **X** = millimetres from the **left** edge. Bigger = further right.
+- **Y** = millimetres from the **top** edge. Bigger = further down.
+- **Font** = printed word size. 1 = smallest, 5 = biggest.
+- **Barcode bar height** = tall bars scan more easily (34 is current).
+- **Density** = ink darkness (1-15). **Speed** = print speed (1-12, lower = cleaner).
+
+## Adding a new physical tag (e.g. Tagway)
+
+1. **+ Add a new tag**, name it (e.g. `Tagway 68x26`), copy from `srk_tags`.
+2. Set **width** and **height** to the real sticker size.
+3. Set **gap** between stickers on the roll.
+4. Nudge the **X/Y** fields until the live preview looks right.
+5. Print a few, scan them back with the UTouch2, confirm each chip matches.
+6. Tick **"I printed one tag with these settings and the scanner read it back
+   correctly."** – this marks the tag *tested*.
+
+Keep `verified` off until step 6 passes. The card then shows a to-do list.
+
+## Safety behaviour
+
+- The default recipe reproduces the shop-confirmed SRK layout exactly.
+- A profile update only accepts known print fields; anything else is ignored and
+  out-of-range numbers are rejected with a message.
+- Delete is blocked for shipped tags and for the tag currently printing.
+
+## API
+
+| Method | Path | Who |
+|---|---|---|
+| GET | `/api/stock/label-profiles` | stock view |
+| GET | `/api/stock/label-profiles/active` | stock view |
+| GET | `/api/stock/label-profiles/{name}` | stock view |
+| PUT | `/api/stock/label-profiles/active` | admin |
+| POST | `/api/stock/label-profiles` | admin |
+| PUT | `/api/stock/label-profiles/{name}` | admin |
+| POST | `/api/stock/label-profiles/{name}/reset` | admin |
+| DELETE | `/api/stock/label-profiles/{name}` | admin |
+
+`POST /api/stock/print-queue` accepts an optional `profile` to override the
+active tag for a single job; the job record stores which profile it used.
+
+## Tests
+
+`backend/tests/test_label_profiles.py` covers the default layout being
+byte-identical, profile switching, override round-trip, create/delete
+guardrails, field validation and route registration.
