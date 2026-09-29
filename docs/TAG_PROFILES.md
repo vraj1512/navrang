@@ -75,6 +75,7 @@ Keep `verified` off until step 6 passes. The card then shows a to-do list.
 | POST | `/api/stock/label-profiles` | admin |
 | PUT | `/api/stock/label-profiles/{name}` | admin |
 | POST | `/api/stock/label-profiles/{name}/reset` | admin |
+| POST | `/api/stock/label-profiles/{name}/preview` | stock view |
 | DELETE | `/api/stock/label-profiles/{name}` | admin |
 
 `POST /api/stock/print-queue` accepts an optional `profile` to override the
@@ -82,6 +83,15 @@ active tag for a single job; the job record stores which profile it used.
 
 ## Tests
 
-`backend/tests/test_label_profiles.py` covers the default layout being
-byte-identical, profile switching, override round-trip, create/delete
-guardrails, field validation and route registration.
+- `backend/tests/test_label_profiles.py` — default layout is byte-stable (golden tail),
+  charge ordering/cap, logo still embedded for print but omitted for preview,
+  silver branch, profile switching, override round-trip, create/delete
+  guardrails, name normalisation, field validation bounds over HTTP.
+- `backend/tests/test_label_profiles_api.py` — drives the real router via
+  TestClient: list, activate, update, reset, create, delete, preview and the
+  `profile` override on `POST /stock/print-queue`.
+- `frontend/src/components/TagProfileSettings.test.js` — renders the real
+  component and asserts the load / switch / activate / save / preview / create
+  calls the operator makes.
+- `frontend/src/pages/StockList.printflow.test.js` — renders the real Stock list
+  and asserts the tag selector and the `profile` sent with a print request.
