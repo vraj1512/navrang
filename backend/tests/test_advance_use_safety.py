@@ -295,6 +295,12 @@ def test_legacy_advance_balance_is_normalized_inside_transaction(monkeypatch):
 
 
 def test_requested_firm_must_match_invoice_and_advance(monkeypatch):
+    """The caller must be operating in the INVOICE's own firm.
+
+    Note (owner decision 2026-09-29): this now guards the firm-CONTEXT check only.
+    The old rule that the ADVANCE's firm also had to match was overruled; advances
+    are usable across firms. See the cross-firm tests at the end of this file.
+    """
     db, request, user = install(
         monkeypatch,
         invoice_document=invoice(firm_id="IE1"),
@@ -449,3 +455,92 @@ def test_create_rejects_amount_that_rounds_to_zero(monkeypatch):
 
     assert exc_info.value.status_code == 400
     assert advances.documents == []
+
+
+# ── Cross-firm advance use (owner decision 2026-09-29) ───────────────────────
+#
+# An advance created under one firm may settle an invoice of the other firm.
+# Only the advance-vs-invoice firm comparison was removed. Everything else on
+# this money path still holds: the caller must be in the invoice's firm, the
+# advance must belong to the same customer, and the advance must be Active.
+
+
+def test_an_nj_advance_may_settle_an_ie1_invoice(monkeypatch):
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="IE1"),
+        advance_document=advance_doc(firm_id="NJ"),
+        request_firm="IE1",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert db.advances.document["remaining_amount"] == 400
+    assert db.advances.document["used_amount"] == 100
+    assert db.invoices.document["balance_due"] == 200
+    assert db.advances.document["used_in_invoices"] == ["invoice-1"]
+
+
+def test_an_ie1_advance_may_settle_an_nj_invoice(monkeypatch):
+    """The other direction must work too."""
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="NJ"),
+        advance_document=advance_doc(firm_id="IE1"),
+        request_firm="NJ",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert db.advances.document["remaining_amount"] == 400
+    assert db.invoices.document["balance_due"] == 200
+
+
+def test_cross_firm_use_never_rewrites_the_advance_own_firm(monkeypatch):
+    """The money moves across firms; the advance's firm_id must not."""
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="IE1"),
+        advance_document=advance_doc(firm_id="NJ"),
+        request_firm="IE1",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert db.advances.document["firm_id"] == "NJ"
+
+
+def test_cross_firm_use_still_requires_the_same_customer(monkeypatch):
+    """Customer ownership is the guard that must never be relaxed."""
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="IE1", customer_id="customer-1"),
+        advance_document=advance_doc(firm_id="NJ", customer_id="customer-2"),
+        request_firm="IE1",
+    )
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert exc_info.value.status_code == 400
+    assert "different customers" in exc_info.value.detail
+    assert db.advances.document["remaining_amount"] == 500
+    assert db.invoices.document["balance_due"] == 300
+
+
+def test_cross_firm_use_rejects_an_inactive_advance(monkeypatch):
+    """Status is still enforced across firms."""
+    inactive = advance_doc(firm_id="NJ")
+    inactive["status"] = "Archived"
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="IE1"),
+        advance_document=inactive,
+        request_firm="IE1",
+    )
+
+    with pytest.raises(advance.HTTPException) as exc_info:
+        asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert exc_info.value.status_code == 400
+    assert "not active" in exc_info.value.detail

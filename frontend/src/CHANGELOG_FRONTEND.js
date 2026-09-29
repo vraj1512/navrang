@@ -76,8 +76,8 @@ const CHANGELOG = [
       },
       {
         emoji: '🧮',
-        what: 'Advances visible in both firms',
-        eli5: 'You used to miss an advance if you were looking at the other shop\'s screen. Now every advance shows in one list with an NJ/IE1 tag.',
+        what: 'Every advance shows in one list',
+        eli5: 'You used to miss an advance if you were looking at a different screen. Now every advance shows in one list, each clearly marked with the counter it came from.',
       },
       {
         emoji: '🖨️',
@@ -244,12 +244,34 @@ const CHANGELOG = [
       {
         emoji: '\uD83D\uDCE4',
         what: 'Send a piece\u2019s HUIDs to the HUID Manager on demand',
-        eli5: 'A pendant set that came back from a cancelled bill still held its HUID numbers. There is now a way to send those HUIDs into the HUID Manager library so they can be used again on other stock. IE1 sales already did this automatically; now you can do it yourself when you need to.',
+        eli5: 'A pendant set that came back from a cancelled bill still held its HUID numbers. There is now a way to send those HUIDs into the HUID Manager library so they can be used again on other stock. Some sales already did this automatically; now you can do it yourself whenever you need to.',
       },
       {
         emoji: '\u26A0\uFE0F',
         what: 'Warns when the same HUID sits on two pieces',
         eli5: 'A HUID number belongs to exactly one physical piece. When sending HUIDs to the Manager, the system now tells you if any of those numbers are already used on another tag, so two pieces cannot quietly share one HUID.',
+      },
+    ],
+  },
+  {
+    version: 'v1.9.0',
+    date: '2026-09-29',
+    title: 'The Bill Now Says the Same Hallmark Charge We Actually Charge',
+    changes: [
+      {
+        emoji: '\uD83D\uDD16',
+        what: 'Hallmark charge is \u20B975 per piece everywhere, including the printed bill',
+        eli5: 'The government hallmarking fee is \u20B975 per piece. The system was already charging \u20B975 \u2014 but the small print at the bottom of the bill still said \u201cHallmarking charges Rs. 45/- per piece\u201d. So the paper and the books disagreed. Now the charge, the settings and the printed line all come from one single number, so they can never drift apart again. If the government changes the fee, it is now changed in exactly one place.',
+      },
+      {
+        emoji: '\uD83D\uDCB0',
+        what: 'Advance money can be used on any bill, not just where it was received',
+        eli5: 'When a customer pays money in advance, that money used to be locked to the counter where it was taken. If the same customer later bought something at the other counter, the advance could not be applied and you had to settle it by hand. Now the advance can be used on any bill for that customer. Two protections stay exactly as they were: the money can only ever be used for the SAME customer, and only against a bill that really exists. Nothing can be spent twice.',
+      },
+      {
+        emoji: '\uD83D\uDEE1\uFE0F',
+        what: 'Updating the app is now much safer',
+        eli5: 'Updates used to be a hand-typed sequence of commands, and one wrong step once nearly damaged the database. There is now a single command that checks everything first (is the server healthy, is there enough memory, is any work unfinished), takes a restore point before touching anything, and checks the shop is working afterwards. If anything looks wrong it stops and tells you, instead of carrying on. Going back to the previous version takes under a minute and needs no rebuilding.',
       },
     ],
   },

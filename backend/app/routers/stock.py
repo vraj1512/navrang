@@ -24,6 +24,10 @@ from pydantic import BaseModel, Field
 from app import database
 from app import label_profiles
 from app.utils.security import sanitize_mongodb_input
+# Re-exported for stock_import.py and scripts/reprice_hallmark_75.py, which
+# import HALLMARK_RATE_PER_PIECE from this module. The value itself lives in
+# exactly one place: app/utils/gold_rates.py.
+from app.utils.gold_rates import HALLMARK_RATE_PER_PIECE  # noqa: F401
 from app.models.stock import (
     StockItem,
     StockItemCreate,
@@ -152,10 +156,6 @@ def decode_silver_code(code: str) -> tuple[float, float]:
     touch = int(number_part) if number_part else 0
     
     return (float(melting), float(touch))
-
-
-# BIS hallmarking charge per physical piece (revised government rate, 2026).
-HALLMARK_RATE_PER_PIECE = 75.0
 
 
 def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dict]:
