@@ -76,6 +76,8 @@ def test_profiles_load_from_files():
     assert "tagway" in files
     assert files["srk_tags"]["verified"] is True
     assert files["tagway"]["verified"] is False  # clone is untuned on purpose
+    assert files["tagway"]["tag"]["protocol"] == "ISO/IEC 18000-6C, EPCglobal Class 1 Gen 2"
+    assert files["tagway"]["tag"]["epc_memory_bits"] == 96
 
 
 def test_default_profile_reproduces_shop_confirmed_tspl():

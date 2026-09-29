@@ -248,6 +248,7 @@ export default function TagProfileSettings() {
         layout: form.layout,
         tag: {
           chip: form.tag?.chip,
+          protocol: form.tag?.protocol,
           tid_bits: form.tag?.tid_bits,
           epc_memory_bits: form.tag?.epc_memory_bits,
           frequency_mhz: form.tag?.frequency_mhz,
@@ -388,6 +389,11 @@ export default function TagProfileSettings() {
             <div className="text-[11px] text-slate-500 mt-1">
               {p.size_mm ? `${p.size_mm[0]} × ${p.size_mm[1]} mm` : 'size not set'} · {p.chip || 'chip unknown'}
             </div>
+            {(p.protocol || p.epc_memory_bits) && (
+              <div className="text-[10px] text-slate-400 mt-1">
+                {p.protocol || 'RFID protocol unknown'} · EPC {p.epc_memory_bits || '?'} bits
+              </div>
+            )}
             <div className="flex items-center gap-2 mt-1">
               {p.verified ? (
                 <span className="text-[10px] text-green-700 flex items-center gap-1">
@@ -716,6 +722,7 @@ export default function TagProfileSettings() {
               <div className="p-3 rounded-lg bg-sky-50/50 border border-sky-100">
                 <div className="text-[11px] font-bold text-sky-800 mb-2">TAG FACTS (for your reference — does not change printing)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <TextField label="Inlay / protocol" value={form.tag?.protocol} placeholder="ISO/IEC 18000-6C · EPCglobal Class 1 Gen 2" hint="The RFID air-interface standard printed by the supplier." onChange={(v) => patch(['tag', 'protocol'], v)} />
                   <TextField label="Chip" value={form.tag?.chip} placeholder="e.g. Alien Higgs 10" hint="What the supplier says the chip is." onChange={(v) => patch(['tag', 'chip'], v)} />
                   <NumField label="TID bits (blank = unsure)" value={form.tag?.tid_bits} step={1} min={0} max={4096} hint="The scanner needs a TID to verify. Type 96 if present, 0 if the chip has none." onChange={(v) => patch(['tag', 'tid_bits'], v)} />
                   <NumField label="EPC memory (bits)" value={form.tag?.epc_memory_bits} step={1} min={0} max={4096} hint="96 or 128 for these tags." onChange={(v) => patch(['tag', 'epc_memory_bits'], v)} />

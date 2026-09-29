@@ -54,7 +54,7 @@ const LIST = {
     active: 'srk_tags',
     profiles: [
       { profile: 'srk_tags', display_name: 'SRK current tag', verified: true, is_active: true, custom: false, size_mm: [103, 36], chip: 'Alien Higgs 10' },
-      { profile: 'tagway', display_name: 'Tagway tag', verified: false, is_active: false, custom: false, size_mm: [103, 36], chip: 'UNCONFIRMED', todo_tune: ['Confirm size'] },
+      { profile: 'tagway', display_name: 'Tagway tag', verified: false, is_active: false, custom: false, size_mm: [103, 36], chip: 'UNCONFIRMED', protocol: 'ISO/IEC 18000-6C, EPCglobal Class 1 Gen 2', epc_memory_bits: 96, todo_tune: ['Confirm size'] },
     ],
   },
 };
@@ -68,7 +68,7 @@ const profile = (name, active) => ({
     tspl,
     epc_encoding: { prefix_hex: '4E4A' },
     layout,
-    tag: { chip: 'UNCONFIRMED' },
+    tag: { chip: 'UNCONFIRMED', protocol: 'ISO/IEC 18000-6C, EPCglobal Class 1 Gen 2', epc_memory_bits: 96 },
     TODO_TUNE: ['Confirm size'],
   },
 });
@@ -149,6 +149,7 @@ test('saving sends size, layout and tag facts in the shape the backend validates
   expect(payload.tspl.size_mm).toEqual([103, 36]);
   expect(payload.tspl.clear_buffer).toBe(true);
   expect(payload.layout.back.barcode.height).toBe(34);
+  expect(payload.tag.protocol).toBe('ISO/IEC 18000-6C, EPCglobal Class 1 Gen 2');
   expect(payload.tag.chip).toBe('UNCONFIRMED');
   expect(payload.verified).toBe(true);
   await act(async () => root.unmount());

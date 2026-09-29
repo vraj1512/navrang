@@ -255,6 +255,8 @@ async def list_profiles() -> List[dict]:
                 "custom": name in custom,
                 "vendor": (merged.get("vendor") or {}).get("name"),
                 "chip": (merged.get("tag") or {}).get("chip"),
+                "protocol": (merged.get("tag") or {}).get("protocol"),
+                "epc_memory_bits": (merged.get("tag") or {}).get("epc_memory_bits"),
                 "size_mm": (merged.get("tspl") or {}).get("size_mm"),
                 "direction": (merged.get("tspl") or {}).get("direction"),
                 "density": (merged.get("tspl") or {}).get("density"),
@@ -528,6 +530,8 @@ def validate_profile_update(partial: dict) -> dict:
         tag: Dict[str, Any] = {}
         if tag_in.get("chip") is not None:
             tag["chip"] = str(tag_in["chip"]).strip()[:80] or "UNCONFIRMED"
+        if tag_in.get("protocol") is not None:
+            tag["protocol"] = str(tag_in["protocol"]).strip()[:120]
         if tag_in.get("frequency_mhz") is not None:
             tag["frequency_mhz"] = str(tag_in["frequency_mhz"]).strip()[:40]
         for key in ("epc_memory_bits", "tid_bits", "user_bits"):
