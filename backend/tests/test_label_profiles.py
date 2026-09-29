@@ -322,3 +322,117 @@ def test_tag_facts_and_notes_validated():
 
     with pytest.raises(ValueError):
         label_profiles.validate_profile_update({"tag": {"tid_bits": 99999}})
+
+
+# --------------------------------------------------------------------------- #
+# TSPL payload parity / golden
+# --------------------------------------------------------------------------- #
+FULL_SAMPLE = {
+    **SAMPLE_ITEM,
+    "addons": [
+        {"label": "MC", "amount": 300},
+        {"label": "ST", "amount": 4000},
+        {"label": "HK", "amount": 200},
+        {"label": "OT", "amount": 5598},
+        {"label": "FIFTH", "amount": 99},
+    ],
+}
+
+GOLDEN_TAIL = (
+    'TEXT 46,201,"3",0,1,1,"DKDIW9"\n'
+    'BARCODE 46,236,"128",34,0,0,2,2,"14001"\n'
+    'TEXT 236,236,"3",0,1,1,"S:20"\n'
+    'TEXT 46,283,"2",0,1,1,"Rs:5598"\n'
+    'TEXT 213,283,"2",0,1,1,"Rs:4000"\n'
+    'TEXT 46,319,"2",0,1,1,"Rs:300"\n'
+    'TEXT 213,319,"2",0,1,1,"Rs:200"\n'
+    "PRINT 1,1\n"
+)
+
+
+def test_back_payload_is_byte_stable():
+    """Locks the shop-confirmed back-of-tag layout and the charge grid."""
+    tspl, _ = stock.build_rfid_tspl(FULL_SAMPLE)
+    assert tspl[tspl.index('TEXT 46,201'):] == GOLDEN_TAIL
+
+
+def test_charges_are_sorted_desc_and_capped_at_four():
+    tail = GOLDEN_TAIL
+    # the smallest (99) is dropped, the rest run largest -> smallest
+    assert "Rs:99" not in tail
+    amounts = [int(x.split("Rs:")[1].split('"')[0]) for x in tail.splitlines() if "Rs:" in x]
+    assert amounts == [5598, 4000, 300, 200]
+
+
+def test_default_build_still_embeds_the_logo_bitmap():
+    """The print path must keep the NJ logo; only previews omit it."""
+    if stock.Image is None:  # pragma: no cover - PIL is a runtime dependency
+        pytest.skip("Pillow not installed")
+    printed, _ = stock.build_rfid_tspl(SAMPLE_ITEM)
+    assert "BITMAP" in printed
+    preview, _ = stock.build_rfid_tspl(SAMPLE_ITEM, include_logo=False)
+    assert "BITMAP" not in preview
+
+
+def test_silver_items_still_build():
+    """The profile refactor must not break the silver encoding branch."""
+    silver = {
+        **SAMPLE_ITEM,
+        "metal": "silver",
+        "purity": "925",
+        "touch": "925",
+        "melting": 92.5,
+    }
+    tspl, epc = stock.build_rfid_tspl(silver)
+    assert epc == "4E4A00014001"
+    assert 'TEXT 46,35,"3",0,1,1,"RING"' in tspl
+
+
+# --------------------------------------------------------------------------- #
+# Input edge cases
+# --------------------------------------------------------------------------- #
+def test_create_rejects_name_that_normalises_onto_a_shipped_tag(fake_db):
+    async def scenario():
+        with pytest.raises(ValueError):
+            await label_profiles.create_profile("SRK Tags")
+
+    asyncio.run(scenario())
+
+
+def test_profile_name_edges():
+    with pytest.raises(ValueError):
+        label_profiles.normalise_profile_name("!!!")
+    with pytest.raises(ValueError):
+        label_profiles.normalise_profile_name("a" * 41)
+    assert label_profiles.normalise_profile_name("  Tagway   68x26 ") == "tagway_68x26"
+
+
+def test_update_with_only_unknown_fields_is_rejected():
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"foo": 1})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"layout": {"nope": 1}})
+
+
+def test_gap_must_have_two_values():
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"tspl": {"gap_inch": [0.1, 0, 0]}})
+
+
+def test_custom_profile_supports_overrides_and_cleanup(fake_db):
+    async def scenario():
+        await label_profiles.create_profile("temp_tag")
+
+        await label_profiles.save_profile_override("temp_tag", {"tspl": {"size_mm": [50, 25]}})
+        assert (await label_profiles.get_profile("temp_tag"))["tspl"]["size_mm"] == [50.0, 25.0]
+
+        # "Undo edits" returns a custom tag to its own base, not the shipped file
+        restored = await label_profiles.clear_profile_override("temp_tag")
+        assert restored["tspl"]["size_mm"] == [103.0, 36.0]
+
+        # deleting the tag also clears any override left behind
+        await label_profiles.save_profile_override("temp_tag", {"tspl": {"speed": 4}})
+        await label_profiles.delete_profile("temp_tag")
+        assert "temp_tag" not in await label_profiles._get_overrides()
+
+    asyncio.run(scenario())

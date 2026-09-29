@@ -21,7 +21,7 @@ jest.mock('../utils/api', () => ({
 import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { get, put } from '../utils/api';
+import { get, post, put } from '../utils/api';
 import TagProfileSettings from './TagProfileSettings';
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -149,6 +149,80 @@ test('saving sends size, layout and tag facts in the shape the backend validates
   expect(payload.layout.back.barcode.height).toBe(34);
   expect(payload.tag.chip).toBe('UNCONFIRMED');
   expect(payload.verified).toBe(true);
+  await act(async () => root.unmount());
+});
+
+test('renders safely when a tag has no layout, tag facts or to-do list', async () => {
+  get.mockImplementation((url) => {
+    if (url === '/stock/label-profiles') {
+      return Promise.resolve({
+        data: {
+          active: 'fresh',
+          profiles: [
+            { profile: 'fresh', display_name: 'Fresh tag', verified: false, is_active: true, custom: true, size_mm: [60, 30], chip: null, todo_tune: [] },
+          ],
+        },
+      });
+    }
+    if (url === '/stock/label-profiles/fresh') {
+      return Promise.resolve({
+        data: { profile: 'fresh', display_name: 'Fresh tag', verified: false, is_active: true, tspl: { size_mm: [60, 30] } },
+      });
+    }
+    return Promise.reject(new Error(`unexpected GET ${url}`));
+  });
+
+  const { container, root } = await render();
+  expect(container.textContent).toContain('Fresh tag');
+  expect(container.textContent).toContain('60');
+  // no to-do list means no warning banner, and nothing crashed
+  expect(container.textContent).not.toContain('This tag is not tested yet');
+  await act(async () => root.unmount());
+});
+
+test('preview button posts to the preview endpoint and shows the printer data', async () => {
+  post.mockResolvedValue({
+    data: { rfid_epc: '4E4A00014001', tspl: 'SIZE 103.0 mm,36.0 mm\nPRINT 1,1\n' },
+  });
+  const { container, root } = await render();
+  const button = findButtonContaining(container, 'Show printer data');
+  await act(async () => {
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(post).toHaveBeenCalledWith('/stock/label-profiles/srk_tags/preview', {});
+  expect(container.textContent).toContain('RFID code to write');
+  expect(container.textContent).toContain('4E4A00014001');
+  await act(async () => root.unmount());
+});
+
+test('creating a tag posts the name and source profile', async () => {
+  post.mockImplementation((url) => {
+    if (url === '/stock/label-profiles') return Promise.resolve({ data: { profile: 'tagway_68x26' } });
+    return Promise.reject(new Error(`unexpected POST ${url}`));
+  });
+  const { container, root } = await render();
+
+  const addButton = findButtonContaining(container, 'Add a new tag');
+  await act(async () => {
+    addButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  const input = container.querySelector('input[placeholder="e.g. Tagway 68x26"]');
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  await act(async () => {
+    setValue.call(input, 'Tagway 68x26');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  const createButton = findButtonContaining(container, 'Create');
+  await act(async () => {
+    createButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(post).toHaveBeenCalledWith(
+    '/stock/label-profiles',
+    expect.objectContaining({ name: 'Tagway 68x26', copy_from: 'srk_tags' })
+  );
   await act(async () => root.unmount());
 });
 

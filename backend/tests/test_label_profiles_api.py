@@ -133,6 +133,32 @@ def test_preview_contract(client):
     assert client.post("/api/stock/label-profiles/nope/preview", json={}).status_code == 404
 
 
+def test_get_unknown_profile_is_404(client):
+    assert client.get("/api/stock/label-profiles/ghost").status_code == 404
+
+
+def test_update_rejects_non_object_body(client):
+    # a JSON array/string must not reach validate_profile_update
+    assert client.put("/api/stock/label-profiles/tagway", json=[1, 2, 3]).status_code == 422
+    assert client.put("/api/stock/label-profiles/tagway", json="nope").status_code == 422
+
+
+def test_update_rejects_out_of_range_and_unknown_only(client):
+    assert client.put(
+        "/api/stock/label-profiles/tagway", json={"tspl": {"size_mm": [-5, 30]}}
+    ).status_code == 400
+    assert client.put(
+        "/api/stock/label-profiles/tagway", json={"whatever": 1}
+    ).status_code == 400
+
+
+def test_delete_edge_cases(client):
+    # shipped tags cannot be deleted
+    assert client.delete("/api/stock/label-profiles/srk_tags").status_code == 400
+    # a tag that does not exist
+    assert client.delete("/api/stock/label-profiles/ghost").status_code == 400
+
+
 def test_print_queue_accepts_profile_override(client, monkeypatch):
     """The stock list passes `profile`; the queued job must record it."""
     stored = {}
