@@ -304,10 +304,23 @@ recreated advance takes `firm_id` from the invoice's `advance_breakdown` snapsho
 records the advance's own firm at allocation time. It only falls back to the invoice's
 firm for legacy invoices whose snapshot predates this field.
 *Where:* `billing.py:1445`, `billing.py:4607-4613` and `billing.py:1707-1713` (the two
-snapshot builders), `billing.py:1529-1548` (firm carried into the restore);
-test `test_advance_cross_firm_restore.py`.
+snapshot builders in billing), `advance.py:486-495` (the third builder, in the manual
+settle endpoint), `billing.py:1529-1548` (firm carried into the restore);
+tests `test_advance_cross_firm_restore.py` and the "third advance_breakdown writer"
+block in `test_advance_use_safety.py`.
 *Breaks:* an NJ advance used on an IE1 bill would come back as an IE1 advance on
 cancellation, so the customer's money reappears in the wrong firm.
+
+**There are exactly three places that append to `advance_breakdown`.** All three must
+record `firm_id`. The settle endpoint was missed on the first pass and only caught by
+adversarial review, so if you add a fourth writer, record the firm there too.
+
+**5.9 The POS "advance available" figure is firm-agnostic too.**
+`get_customer_mini360` (`billing.py:783-832`) sums the customer's active advances with
+no firm filter, matching the owner ruling and `CustomersPage`. Its `recent_invoices`
+stay strictly firm-scoped. Before this, the POS showed "0 advance available" for a
+customer whose only advance sat in the other firm, even though the finalize path would
+have accepted it - the feature worked but was invisible.
 
 ---
 

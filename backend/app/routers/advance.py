@@ -487,6 +487,12 @@ async def use_advance(
                     "advance_id": advance_id,
                     "amount": amount_used,
                     "idempotency_key": idempotency_key,
+                    # Record the advance's OWN firm. Advances may be used across
+                    # firms, and a fully consumed advance is purged; on
+                    # cancellation the restore recreates it in the firm recorded
+                    # here. Without this the money would come back in the
+                    # invoice's firm instead of the firm it came from.
+                    "firm_id": advance.get("firm_id") or "NJ",
                 }},
                 "$set": {"updated_at": usage["used_at"]},
             },
