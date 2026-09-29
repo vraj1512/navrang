@@ -226,6 +226,45 @@ test('creating a tag posts the name and source profile', async () => {
   await act(async () => root.unmount());
 });
 
+test('size fields are described as the printer size, not the sticker', async () => {
+  get.mockImplementation((url) => {
+    if (url === '/stock/label-profiles') {
+      return Promise.resolve({
+        data: {
+          active: 'srk_tags',
+          profiles: [
+            { profile: 'srk_tags', display_name: 'SRK current tag', verified: true, is_active: true, custom: false, size_mm: [103, 36] },
+          ],
+        },
+      });
+    }
+    return Promise.resolve({
+      data: {
+        profile: 'srk_tags',
+        display_name: 'SRK current tag',
+        verified: true,
+        is_active: true,
+        tspl,
+        layout,
+        tag: {
+          chip: 'Alien Higgs 10',
+          physical: { label_width_mm: 71.0, label_length_mm: 36.0, liner_width_mm: 80.0 },
+        },
+      },
+    });
+  });
+
+  const { container, root } = await render();
+  expect(container.textContent).toContain('Printer label size (TSPL SIZE)');
+  expect(container.textContent).toContain('Printer width (mm)');
+  // must not claim the 103mm printer value is the sticker's own size
+  expect(container.textContent).not.toContain('the sticker itself');
+  // and must show the supplier's real sticker spec as reference
+  expect(container.textContent).toContain('71');
+  expect(container.textContent).toContain('80 mm liner');
+  await act(async () => root.unmount());
+});
+
 test('renders the to-scale preview caption with the tag size', async () => {
   const { container, root } = await render();
   expect(container.textContent).toContain('103');
