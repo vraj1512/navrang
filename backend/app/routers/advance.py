@@ -384,12 +384,12 @@ async def use_advance(
                 )
             return advance, True
 
-        advance_firm = advance.get("firm_id") or "NJ"
-        if advance_firm != invoice_firm:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Advance belongs to firm '{advance_firm}', cannot be used for firm '{invoice_firm}'",
-            )
+        # Owner decision (2026-09-29): an advance MAY be used across firms, so the
+        # advance's own firm_id is deliberately not compared to the invoice's.
+        # Two things still hold:
+        #   * the caller must be operating in the INVOICE's firm (checked above),
+        #   * the advance must belong to the same customer (checked next).
+        # The advance keeps its original firm_id; we never rewrite it here.
         if advance.get("customer_id") != invoice_customer_id:
             raise HTTPException(status_code=400, detail="Advance and invoice belong to different customers.")
         if advance.get("status") != AdvanceStatus.ACTIVE.value:

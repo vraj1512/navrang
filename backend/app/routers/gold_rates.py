@@ -18,6 +18,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app import database
 from app.config import Config
+from app.utils.gold_rates import HALLMARK_RATE_PER_PIECE
 from app.models.gold_rate import (
     GoldRate, GoldRateCreate, GoldRateUpdate,
     GoldRateHistory, TodayRateResponse
@@ -772,7 +773,9 @@ async def get_tax_rates(
             "total_percent": 3.0
         },
         "hallmark": {
-            "default_charge_per_piece": 45
+            # Single source of truth: app/utils/gold_rates.py. This used to say
+            # 45 while stock entry charged 75.
+            "default_charge_per_piece": HALLMARK_RATE_PER_PIECE
         },
         "effective_date": "2024-01-01",
         "notes": "GST rates for gold jewellery as per Indian tax law"

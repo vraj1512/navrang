@@ -355,6 +355,11 @@ Firm-scoped collections (carry `firm_id`): `invoices`, `orders`, `advances`, `cu
 `cash_flow_entries`. Shared: `customers`, `suppliers`, `installment_plans`, `stock_items`,
 `gold_rates`, `notifications`.
 
+**Advances are usable ACROSS firms** (owner decision 2026-09-29). An advance carries its
+own `firm_id` as its source, but it may settle an invoice of either firm. The caller must
+still be in the invoice's firm, and the advance must still belong to the same customer.
+Do not re-add a firm filter to advance allocation or settlement.
+
 **Cashfree is NJ-only** and rejected at the router level for IE1. Do not add IE1 Cashfree.
 
 ### Permission system (two layers)
@@ -792,8 +797,8 @@ gold purchase and reconciliation · Cashfree payments and split collection.
 
 | Issue | Recommended fix | Impact |
 |---|---|---|
-| **Hallmark charge ₹75 vs ₹45** — `stock.py:158` charges 75, the invoice footer and `gold_rates.py:774` say 45 | Pick one and align both | Billed amount disagrees with the printed bill |
-| **Advances: cross-firm or firm-scoped** — `CLAUDE.md` says one thing, `advance.py:387-392` another | Owner ruling | Money path; see `BUSINESS_RULES.md` §15.1 |
+| ~~Hallmark charge ₹75 vs ₹45~~ | ✅ RESOLVED 2026-09-29 — owner ruled **₹75**. Now one constant in `app/utils/gold_rates.py`; charged, advertised and printed from it, pinned by `test_hallmark_rate_consistency.py` | — |
+| ~~Advances: cross-firm or firm-scoped~~ | ✅ RESOLVED 2026-09-29 — owner ruled **cross-firm**. Firm comparison removed from settlement and finalize; restore now keeps the advance's original firm | — |
 | Invoice-template XSS (autoescape off) | Add `autoescape=True` to the Jinja env | Script execution via invoice text fields |
 | Rate limits not enforced (no `@limiter.limit`) | Add decorators on login, verify-firm, webauthn | Password and passcode brute force |
 | Approvals not transactional | Wrap insert and approval flip in `with_transaction` | Stuck approved-without-settlement states |
@@ -826,8 +831,10 @@ gold purchase and reconciliation · Cashfree payments and split collection.
 5. **The finalize lock must use `$nin: [Finalized, Finalizing]`.** `$ne: Finalized` lets a
    stuck `Finalizing` record re-increment the counter.
 6. **Installments are not firm-scoped at query level.** `firm_id` is create-source metadata only.
-7. **Advances: the list is firm-agnostic, use is firm-scoped.** Read `BUSINESS_RULES.md` §15.1
-   before changing any advance firm filter.
+7. **Advances are usable across firms** (owner decision 2026-09-29). Do not re-add a firm
+   filter to advance settlement or finalize allocation. Single-advance reads stay
+   firm-scoped to protect the hidden IE1 firm. See `BUSINESS_RULES.md` §5.7 and §5.8 -
+   including the restore-firm rule, which a cross-firm use makes load-bearing.
 8. **Delivery cleanup needs `is_manual_delivery: True`**, or real settlement and return records
    are deleted.
 9. **`safe_create_index` swallows `IndexOptionsConflict`.** When changing index options, prefer

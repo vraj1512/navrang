@@ -1424,6 +1424,7 @@ async def _restore_one_advance_in_session(
     *,
     invoice: dict,
     session,
+    firm_id: Optional[str] = None,
 ) -> None:
     advance = await database.db.advances.find_one({"id": advance_id}, session=session)
     if not advance or invoice_id not in list(advance.get("used_in_invoices") or []):
@@ -1437,7 +1438,11 @@ async def _restore_one_advance_in_session(
                 "id": advance_id,
                 "customer_id": invoice.get("customer_id") if invoice else None,
                 "customer_name": (invoice or {}).get("customer_name"),
-                "firm_id": (invoice or {}).get("firm_id") or "NJ",
+                # Prefer the firm recorded on the invoice's advance_breakdown (the
+                # advance's ORIGINAL firm). Since advances may cross firms, falling
+                # back to the invoice's firm alone would return the money to the
+                # wrong firm whenever a cross-firm advance had been purged.
+                "firm_id": firm_id or (invoice or {}).get("firm_id") or "NJ",
                 "amount": restore_amount,
                 "used_amount": 0.0,
                 "remaining_amount": restore_amount,
@@ -1524,6 +1529,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
     """Restore each linked advance once and remove retry identities for this invoice."""
     invoice_id = invoice["id"]
     totals_by_advance: dict[str, float] = {}
+    firms_by_advance: dict[str, str] = {}
     for entry in invoice.get("advance_breakdown", []):
         advance_id = str(entry.get("advance_id") or "").strip()
         try:
@@ -1536,6 +1542,10 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
         if not math.isfinite(running_total):
             raise HTTPException(status_code=409, detail="Invoice has a non-finite advance breakdown")
         totals_by_advance[advance_id] = round(running_total, 2)
+        # First recorded firm wins; entries are per advance and stable.
+        entry_firm = str(entry.get("firm_id") or "").strip()
+        if entry_firm and advance_id not in firms_by_advance:
+            firms_by_advance[advance_id] = entry_firm
 
     if totals_by_advance:
         try:
@@ -1559,6 +1569,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
                 restore_amount,
                 invoice=invoice,
                 session=session,
+                firm_id=firms_by_advance.get(advance_id),
             )
         return
 
@@ -1696,7 +1707,13 @@ async def _allocate_invoice_advances_in_session(
                 {"id": advance["id"], "remaining_amount": {"$lte": 0.005}},
                 session=session,
             )
-        breakdown.append({"advance_id": advance["id"], "amount": deduct})
+        # Same as the finalize path: record the source firm so a cancellation
+        # recreates the advance in the right firm.
+        breakdown.append({
+            "advance_id": advance["id"],
+            "amount": deduct,
+            "firm_id": advance.get("firm_id") or "NJ",
+        })
         remaining = _round_money(remaining - deduct)
 
     if remaining > 0.005:
@@ -4504,20 +4521,17 @@ async def _finalize_invoice_in_transaction(
     advance_breakdown: list[dict] = []
     if requested_advance > 0:
         customer_id = existing["customer_id"]
-        advance_firm_filter = (
-            {"firm_id": "IE1"}
-            if invoice_firm == "IE1"
-            else {"$or": [
-                {"firm_id": "NJ"},
-                {"firm_id": None},
-                {"firm_id": {"$exists": False}},
-            ]}
-        )
+        # Owner decision (2026-09-29): advances are usable ACROSS firms, so this
+        # query is deliberately firm-agnostic. It used to filter to the invoice's
+        # own firm, which contradicted both the owner's rule and the shared
+        # allocator in _allocate_invoice_advances_in_session (which never filtered).
+        # Each advance still carries firm_id, and the breakdown snapshot below
+        # records it, so cancelling the bill returns the money to the firm it
+        # actually came from.
         active_advances = await database.db.advances.find(
             {
                 "customer_id": customer_id,
                 "status": "Active",
-                **advance_firm_filter,
             },
             session=session,
         ).sort("created_at", 1).to_list(None)
@@ -4576,7 +4590,6 @@ async def _finalize_invoice_in_transaction(
                     "status": "Active",
                     "remaining_amount": {"$gte": deduct},
                     "used_in_invoices": {"$ne": invoice_id},
-                    **advance_firm_filter,
                 },
                 {
                     "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
@@ -4594,7 +4607,13 @@ async def _finalize_invoice_in_transaction(
                     {"id": advance["id"], "remaining_amount": {"$lte": 0}},
                     session=session,
                 )
-            advance_breakdown.append({"advance_id": advance["id"], "amount": deduct})
+            # Record the source firm so a later cancellation recreates the advance
+            # in the firm it came from, not the invoice's firm.
+            advance_breakdown.append({
+                "advance_id": advance["id"],
+                "amount": deduct,
+                "firm_id": advance.get("firm_id") or "NJ",
+            })
             remaining_to_deduct = round(remaining_to_deduct - deduct, 2)
 
         if remaining_to_deduct > 0:

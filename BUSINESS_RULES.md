@@ -106,9 +106,11 @@ Every Cashfree query and write hardcodes `firm_id:"NJ"`; IE1 is rejected.
 *Where:* `cashfree_payments.py:160,176-178,507-515,542,598,615,627,658,667`.
 Do not add IE1 gateway support.
 
-**2.7 Advances: the LIST is firm-agnostic, USE is firm-scoped.**
-This is the single most confusing rule in the codebase, and `CLAUDE.md` describes it
-badly. See §14.1 for the conflict and what the code actually does.
+**2.7 Advances are usable ACROSS firms (owner decision 2026-09-29).**
+An advance created under one firm may settle an invoice of the other firm, in either
+direction. The advance keeps its own `firm_id`; nothing rewrites it. Two guards still
+hold: the caller must be operating in the INVOICE's firm, and the advance must belong
+to the same customer. See §5.7 and §5.8.
 
 ---
 
@@ -280,6 +282,32 @@ inside the transaction.
 **5.6 An advance on a bill requires a customer and cannot exceed the total.**
 `advance_amount > grand_total` → 400. `advance_amount > 0` with no `customer_id` → 400.
 *Where:* `billing.py:4292-4295`.
+
+**5.7 An advance may be used ACROSS firms (owner decision 2026-09-29).**
+An NJ advance may settle an IE1 invoice and vice versa. The old rule that the advance's
+`firm_id` had to equal the invoice's was overruled and removed from the settle endpoint.
+`use` never rewrites the advance's own `firm_id`, and neither finalize nor the correction
+path filters the candidate advances by firm any more.
+Two guards remain, and must not be relaxed:
+- the caller must be operating in the **invoice's** firm (a firm-context check,
+  `advance.py:352-357`),
+- the advance must belong to the **same customer** (`advance.py:393-395`).
+*Where:* `advance.py:386-395`, `billing.py:4521-4531` (finalize candidate query),
+`billing.py:1622-1626` (`_allocate_invoice_advances_in_session`, which was already
+firm-agnostic).
+*Breaks:* rejecting a legitimate cross-firm settlement, or - worse - relaxing the
+customer check and letting one customer spend another's money.
+
+**5.8 A purged advance is recreated in its ORIGINAL firm, not the invoice's.**
+Fully consumed advances are hard-purged (§5.3). When the bill is later cancelled, the
+recreated advance takes `firm_id` from the invoice's `advance_breakdown` snapshot, which
+records the advance's own firm at allocation time. It only falls back to the invoice's
+firm for legacy invoices whose snapshot predates this field.
+*Where:* `billing.py:1445`, `billing.py:4607-4613` and `billing.py:1707-1713` (the two
+snapshot builders), `billing.py:1529-1548` (firm carried into the restore);
+test `test_advance_cross_firm_restore.py`.
+*Breaks:* an NJ advance used on an IE1 bill would come back as an IE1 advance on
+cancellation, so the customer's money reappears in the wrong firm.
 
 ---
 
@@ -518,19 +546,33 @@ MongoDB TTL indexes require UTC.
 These are places where the documentation, the code, or two parts of the code disagree.
 **Do not silently "fix" one side.** Confirm with the owner first.
 
-**15.1 Advances: cross-firm or firm-scoped? (money path, highest priority)**
-`CLAUDE.md` says an advance may be used in either firm's billing and that you must not add a
-`firm_id` filter to advance reads or deductions. The code disagrees:
-`advance.py:387-392` rejects using an advance from firm X on an invoice of firm Y, and
-finalize allocation is firm-scoped (`billing.py:4507-4523`). Only the LIST is firm-agnostic
-(`advance.py:222-240`); single reads are firm-scoped.
-**Confirm which behaviour is intended before touching any advance firm filter.**
+**15.1 RESOLVED 2026-09-29 - advances ARE cross-firm.**
+The owner ruled that an advance may be used across firms. The code now matches: the
+advance-vs-invoice firm comparison was removed from the settle endpoint
+(`advance.py:386-395`) and the finalize candidate query is firm-agnostic
+(`billing.py:4521-4531`). This also removed a real inconsistency: the shared allocator
+used by the correction path had never filtered by firm, so the two paths disagreed.
+See §5.7 and §5.8 for the guards that remain and for the restore-firm fix.
 
-**15.2 Hallmark charge: ₹75 or ₹45?**
-`stock.py:158` sets `HALLMARK_RATE_PER_PIECE = 75.0` and uses it to build addon rows and roll up
-`hallmark_charges`. But `gold_rates.py:774-776` returns `default_charge_per_piece: 45`, and the
-invoice footer (`services/pdf_generator.py:2987`) prints "Hallmarking charges Rs. 45/- per piece."
-**The amount billed and the amount printed on the bill disagree.** Owner ruling needed.
+Still firm-scoped, deliberately: single-advance reads (`advance.py:293-308`), the
+customer-advances endpoint (`advance.py:260`, which currently has no frontend caller),
+and the receipt/permanent-delete checks. Those protect the hidden IE1 firm rather than
+restrict money movement. Known rough edge: an IE1 advance used on an NJ invoice has a
+receipt that can only be opened in IE1 mode.
+
+**15.2 RESOLVED 2026-09-29 - the hallmark charge is ₹75 per piece.**
+The value now lives in exactly one place, `app/utils/gold_rates.py`
+(`HALLMARK_RATE_PER_PIECE`), and everything else derives from it: stock entry and the
+POS charge it, `GET /config/tax-rates` advertises it, and the invoice footer prints it
+from the same constant, so the bill can no longer state a different amount than the one
+billed. It used to be hand-copied in three places that had drifted (charged 75,
+advertised 45, printed 45) - the same failure mode as the `GOLD_21K_FACTOR` copies.
+`backend/tests/test_hallmark_rate_consistency.py` pins this.
+
+Records created before the change keep their original ₹45 charge (see the changelog
+entry for that release and `backend/scripts/reprice_hallmark_75.py`, the one-time
+migration). A freshly imported legacy row therefore still lands at 45 and needs the
+reprice script; that is intentional, not a bug.
 
 **15.3 CLAUDE.md's trash section was stale.** It listed 8 collections and 3 firm-scoped ones;
 the code has 15 and 6. The code is authoritative (§13.2, §13.4). Corrected in this doc; fix
