@@ -307,6 +307,8 @@ function SingleStockEntry({ tagNumber }) {
     const pieceCount = inferPhysicalPieceCount(prefill);
     const silver = isSilverRow(prefill);
     const purityPreset = silver ? null : normalizePurityPreset(prefill);
+    const importedAddons = normalizeAddonsForForm(prefill);
+    const importedCopperWeight = copperCoreWeight({ addons: importedAddons });
     setPurityImportIssue(silver || purityPreset ? '' : (
       prefill?.purity_import_issue
       || 'This old purity is not available in POS. Choose the correct POS purity before saving.'
@@ -315,7 +317,10 @@ function SingleStockEntry({ tagNumber }) {
       ...BLANK,
       ...prefill,
       metal: silver ? 'Silver' : (prefill?.metal || 'Gold'),
-      addons: normalizeAddonsForForm(prefill),
+      addons: importedAddons.map((addon) => (
+        isCopperCoreRow({ addons: [addon] }) ? { ...addon, weight: 0 } : addon
+      )),
+      less_weight_grams: Number(prefill?.less_weight_grams || 0) + importedCopperWeight || '',
       batch_id: undefined,
       supplier_id: '',
       supplier_name: '',
@@ -916,6 +921,19 @@ function SingleStockEntry({ tagNumber }) {
             )}
             <Field label="Size"><input className={inputCls} value={f.size || ''} onChange={set('size')} placeholder="16 / S / M / L" /></Field>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#9A8674]">QUANTITY</span>
+            {[['BANGLE', 1], ['BANGLES', 2]].map(([label, count]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setF((current) => ({ ...current, piece_count: count }))}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${Number(f.piece_count) === count ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-[#FFFDF8] text-[#5C0E1B] hover:border-[#B58A3A]'}`}
+              >
+                {label} ({count})
+              </button>
+            ))}
+          </div>
           </section>
 
           <section>
@@ -963,24 +981,25 @@ function SingleStockEntry({ tagNumber }) {
           )}
           </section>
 
+          {!isSilverRow(f) && !isCopperCoreRow(f) && (
+            <PiecesHuidSection
+              pieceCount={f.piece_count}
+              huids={f.huids}
+              category={f.category}
+              itemName={f.item_name}
+              autoApplied={false}
+              enableHuidManagerImport={!isEdit}
+              grossWeightGrams={f.gross_weight_grams}
+              purity={huidPurityForStockTouch(f.touch)}
+              huidCategories={huidCategories}
+              categoriesLoading={huidCategoriesLoading}
+              categoriesError={huidCategoriesError}
+              huidManagerEntryIdsInUse={huidManagerEntryIds(f.huids)}
+              onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
+            />
+          )}
           {!isSilverRow(f) && (
             <>
-              <PiecesHuidSection
-                pieceCount={f.piece_count}
-                huids={f.huids}
-                category={f.category}
-                itemName={f.item_name}
-                autoApplied={false}
-                enableHuidManagerImport={!isEdit}
-                grossWeightGrams={f.gross_weight_grams}
-                purity={huidPurityForStockTouch(f.touch)}
-                huidCategories={huidCategories}
-                categoriesLoading={huidCategoriesLoading}
-                categoriesError={huidCategoriesError}
-                huidManagerEntryIdsInUse={huidManagerEntryIds(f.huids)}
-                onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
-              />
-
               <HallmarkStatusSection
                 hallmarkState={f.hallmark_state || 'not_hallmarked'}
                 hasBisHallmark={!!f.has_bis_hallmark}
