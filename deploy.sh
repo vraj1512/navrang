@@ -247,7 +247,16 @@ export GIT_SHA="$NEW_SHA"
 echo "  deploying $NEW_SHA (was $PREV_SHA)"
 
 if [ "$NEW_SHA" = "$PREV_SHA" ]; then
-  warn "origin/main has not moved; this rebuild is a no-op for code"
+  # The git revision not moving does NOT mean the images are current: someone may
+  # have pulled already, or an earlier build may not have exported GIT_SHA (which
+  # leaves /VERSION as a timestamp). Ask the running frontend what it actually is.
+  SERVED_BEFORE="$(curl -fsS --max-time 10 http://127.0.0.1:3000/VERSION 2>/dev/null || true)"
+  if [ -n "$SERVED_BEFORE" ] && [ "$SERVED_BEFORE" != "$NEW_SHA" ]; then
+    echo "  live /VERSION is '$SERVED_BEFORE'; the running images are stale, rebuilding"
+  else
+    warn "origin/main has not moved and live /VERSION already matches $NEW_SHA"
+    warn "this rebuild is a no-op for code (use --dry-run to check first)"
+  fi
 fi
 
 # 7. Backup reminder when backend/ changed.
