@@ -32,6 +32,11 @@ print, without changing the default.
 tags live in the database, so no redeploy is needed. Only app-created tags can
 be deleted, and never while they are the active tag.
 
+**Show printer data** renders a sample tag for the selected recipe using its
+saved settings (no logo, no print job, no stock touched). Use it to sanity-check
+a new tag's size and X/Y, or to copy the printer commands into the manual test
+script.
+
 ## Reading the numbers
 
 - **X** = millimetres from the **left** edge. Bigger = further right.

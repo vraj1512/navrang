@@ -151,6 +151,9 @@ export default function TagProfileSettings() {
   const [newTagName, setNewTagName] = useState('');
   const [newTagCopyFrom, setNewTagCopyFrom] = useState('');
   const [adding, setAdding] = useState(false);
+  const [showData, setShowData] = useState(false);
+  const [printerData, setPrinterData] = useState(null);
+  const [dataLoading, setDataLoading] = useState(false);
 
   const loadList = async (selectName) => {
     const res = await get('/stock/label-profiles');
@@ -165,6 +168,8 @@ export default function TagProfileSettings() {
     const res = await get(`/stock/label-profiles/${name}`);
     setProfile(res.data);
     setForm(clone(res.data));
+    setShowData(false);
+    setPrinterData(null);
   };
 
   useEffect(() => {
@@ -262,6 +267,23 @@ export default function TagProfileSettings() {
       toast.error(err.response?.data?.detail || 'Could not delete tag');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const loadData = async () => {
+    if (showData) {
+      setShowData(false);
+      return;
+    }
+    setDataLoading(true);
+    try {
+      const res = await post(`/stock/label-profiles/${form.profile}/preview`, {});
+      setPrinterData(res.data);
+      setShowData(true);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not build printer data');
+    } finally {
+      setDataLoading(false);
     }
   };
 
@@ -434,6 +456,28 @@ export default function TagProfileSettings() {
           )}
 
           <TagPreview profile={profile} form={form} />
+
+          <div className="mt-2">
+            <button
+              onClick={loadData}
+              disabled={dataLoading}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+            >
+              {dataLoading
+                ? 'Loading…'
+                : showData
+                  ? 'Hide printer data'
+                  : 'Show printer data (uses saved settings)'}
+            </button>
+            {showData && printerData && (
+              <div>
+                <div className="text-[10px] text-slate-500 mt-1">
+                  RFID code to write: <span className="font-mono text-slate-700">{printerData.rfid_epc}</span>
+                </div>
+                <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-slate-900 text-slate-100 text-[10px] p-3">{printerData.tspl}</pre>
+              </div>
+            )}
+          </div>
 
           {/* Size + printer basics */}
           <div className="mt-4">

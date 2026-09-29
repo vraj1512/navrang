@@ -533,6 +533,7 @@ def build_rfid_tspl(
     direction: int | None = None,
     encode_rfid: bool = True,
     profile: dict | None = None,
+    include_logo: bool = True,
 ) -> tuple[str, str]:
     """Build the TSPL payload and deterministic EPC for one calendar-fold tag.
 
@@ -593,7 +594,7 @@ def build_rfid_tspl(
         lines.append(f'TEXT {inx},{y},"{front_font or font}",0,1,1,"{text}"')
         y += line_step
 
-    if Image is not None:
+    if Image is not None and include_logo:
         # Raw bitmap bytes carried as a latin-1 string so they survive MongoDB
         # and the HTTP/JSON hop unchanged; the print bridge encodes the whole
         # TSPL job as latin-1 (1 char = 1 byte) instead of utf-8 before sending.
@@ -4394,6 +4395,47 @@ async def reset_label_profile(
         ip_address=request.client.host if request.client else "unknown",
     )
     return restored
+
+
+class LabelPreviewRequest(BaseModel):
+    tag_number: int = Field(14001, ge=0, le=99_999_999)
+    item_name: str = Field("RING", max_length=20)
+    purity: str = Field("22K", max_length=8)
+    touch: str = Field("916", max_length=8)
+    metal: str = Field("gold", max_length=20)
+    gross_weight_grams: float = 2.329
+    net_weight_grams: float = 2.204
+    huid: str = Field("DKDIW9", max_length=16)
+    size: str = Field("20", max_length=12)
+
+
+@router.post("/label-profiles/{name}/preview")
+async def preview_label_profile(
+    name: str,
+    payload: Optional[LabelPreviewRequest] = None,
+    current_user: dict = Depends(require_stock_view),
+):
+    """Render a sample label's printer data for one profile.
+
+    Read-only: nothing is queued for printing and no stock item is touched. The
+    logo bitmap is omitted so the output stays human-readable. Use it to sanity
+    check a new tag's size / X-Y before printing real tags.
+    """
+    try:
+        profile = await label_profiles.get_profile(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    sample = (payload or LabelPreviewRequest()).model_dump()
+    tspl, epc = build_rfid_tspl(sample, profile=profile, include_logo=False)
+    size = (profile.get("tspl") or {}).get("size_mm") or [103.0, 36.0]
+    return {
+        "profile": profile["profile"],
+        "verified": bool(profile.get("verified")),
+        "rfid_epc": epc,
+        "size_mm": {"width": size[0], "height": size[1]},
+        "tspl": tspl,
+    }
 
 
 @router.post("/print-jobs/bulk")
