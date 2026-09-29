@@ -9,11 +9,11 @@ export const ADDON_TYPES = [
   { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-sky-50 text-sky-700' },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
   { type: 'Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Oxidized', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Oxidized + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
+  { type: 'Oxodized', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
+  { type: 'Oxodized + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
-  { type: 'Copper Core', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-orange-50 text-orange-700' },
+  { type: 'Copper Core Pipe', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-orange-50 text-orange-700' },
   { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-orange-50 text-orange-600' },
   { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-amber-50 text-amber-700' },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
@@ -21,16 +21,18 @@ export const ADDON_TYPES = [
 
 export const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 
-export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Rhodium', 'Copper Core', 'Dull Polish', 'Oxidized', 'Hallmark'];
+export const COMMON_ADDONS = ['Diamond', 'Kundan', 'Rhodium', 'Copper Core Pipe', 'Dull Polish', 'Oxodized', 'Hallmark'];
 export const MORE_ADDON_TYPES = ADDON_TYPES.filter(({ type }) => (
   !COMMON_ADDONS.includes(type) || type === 'Dull Polish'
 ));
 
 export const ADDON_ALIASES = {
   Swaroski: 'Swarovski',
-  Oxidise: 'Oxidized',
-  'Oxidise + Dull Polish': 'Oxidized + Dull Polish',
+  Oxidise: 'Oxodized',
+  'Oxidise + Dull Polish': 'Oxodized + Dull Polish',
   Hallmakr: 'Hallmark',
+  'Copper Core': 'Copper Core Pipe',
+  'Copper Core Pipe': 'Copper Core Pipe',
 };
 
 export function canonicalAddonType(type) {

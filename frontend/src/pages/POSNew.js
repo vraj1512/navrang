@@ -59,14 +59,14 @@ const ADDON_TYPES = [
   { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0 },
-  { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Oxodized', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0 },
 ];
 const ADDON_QUICK = ['Diamond', 'Kundan', 'Hallmark'];
-const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxidise', 'Color Painting', 'Other'];
+const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxodized', 'Color Painting', 'Other'];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',

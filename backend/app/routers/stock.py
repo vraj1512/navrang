@@ -185,7 +185,7 @@ def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dic
 
 def _copper_core_weight(addons: list[dict]) -> float:
     return sum(float(addon.get("weight") or 0) for addon in addons or []
-               if str(addon.get("addon_type") or "").strip().lower() == "copper core")
+               if str(addon.get("addon_type") or "").strip().lower() in {"copper core", "copper core pipe"})
 
 
 def _rollup_stock_addons(addons: list[dict]) -> dict:

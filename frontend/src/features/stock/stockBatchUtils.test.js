@@ -7,11 +7,11 @@ import {
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 
-test('shows corrected addon names and Copper Core in quick charges', () => {
-  expect(COMMON_ADDONS).toContain('Oxidized');
-  expect(COMMON_ADDONS).toContain('Copper Core');
+test('shows corrected addon names and Copper Core Pipe in quick charges', () => {
+  expect(COMMON_ADDONS).toContain('Oxodized');
+  expect(COMMON_ADDONS).toContain('Copper Core Pipe');
   expect(ADDON_TYPES.some(({ type }) => type === 'Swarovski')).toBe(true);
-  expect(ADDON_TYPES.some(({ type }) => type === 'Copper Core')).toBe(true);
+  expect(ADDON_TYPES.some(({ type }) => type === 'Copper Core Pipe')).toBe(true);
   expect(MORE_ADDON_TYPES.map(({ type }) => type)).toEqual(expect.arrayContaining(['Poto', 'Moti']));
 });
 
@@ -111,9 +111,9 @@ test('only accepts a complete canonical POS purity tuple', () => {
   expect(huidPurityForStockTouch('916')).toBe('916');
 });
 
-test('subtracts Copper Core weight from gold net weight exactly once', () => {
-  expect(computeNetWeight({ ...completeRow, addons: [{ addon_type: 'Copper Core', weight: 2 }] })).toBe(7.65);
-  expect(buildStockPayload({ ...completeRow, addons: [{ addon_type: 'Copper Core', weight: 2, quantity: 1, amount: 0 }], huids: [{ huid: 'ABC123' }] }, { batch_id: 'B-1', supplier_batch: '', po_number: '' }, null)).toMatchObject({
+test('subtracts Copper Core Pipe weight from gold net weight exactly once', () => {
+  expect(computeNetWeight({ ...completeRow, addons: [{ addon_type: 'Copper Core Pipe', weight: 2 }] })).toBe(7.65);
+  expect(buildStockPayload({ ...completeRow, addons: [{ addon_type: 'Copper Core Pipe', weight: 2, quantity: 1, amount: 0 }], huids: [{ huid: 'ABC123' }] }, { batch_id: 'B-1', supplier_batch: '', po_number: '' }, null)).toMatchObject({
     net_weight_grams: 7.65,
     huids: [],
     huid_manager_entry_ids: [],

@@ -48,7 +48,7 @@ const ADDON_TYPES = [
   { type: 'Poto', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
   { type: 'Moti', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
   { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
-  { type: 'Oxidise', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
+  { type: 'Oxodized', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
   { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
   { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE, color: 'bg-orange-50 text-orange-600' },

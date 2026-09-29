@@ -1,12 +1,12 @@
 import { HALLMARK_RATE_PER_PIECE, canonicalAddonType, rollUpAddonCharges } from './posAddons';
 
 export function isCopperCoreRow(row = {}) {
-  return (row.addons || []).some((addon) => canonicalAddonType(addon?.addon_type) === 'Copper Core');
+  return (row.addons || []).some((addon) => canonicalAddonType(addon?.addon_type) === 'Copper Core Pipe');
 }
 
 export function copperCoreWeight(row = {}) {
   return (row.addons || []).reduce((total, addon) => (
-    canonicalAddonType(addon?.addon_type) === 'Copper Core' ? total + (Number(addon.weight) || 0) : total
+    canonicalAddonType(addon?.addon_type) === 'Copper Core Pipe' ? total + (Number(addon.weight) || 0) : total
   ), 0);
 }
 

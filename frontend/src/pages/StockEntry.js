@@ -947,7 +947,7 @@ function SingleStockEntry({ tagNumber }) {
             </div>
           )}
 
-          {!isSilverRow(f) && !isCopperCoreRow(f) && (
+          {!isSilverRow(f) && (
             <>
               <div className="mt-4 text-[11px] font-semibold text-[#9A8674]">MAKING &amp; CHARGES (₹)</div>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -991,7 +991,7 @@ function SingleStockEntry({ tagNumber }) {
           )}
           {!isSilverRow(f) && isCopperCoreRow(f) && (
             <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
-              Copper Core bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
+              Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
             </div>
           )}
 
