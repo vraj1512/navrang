@@ -16,7 +16,7 @@
   "vendor": { "name": "Tagway", "location": "Dubai", "contact": "Sunny Dey", "gstin": null, "price_per_pc_inr": null, "order_qty": null },
   "tag": {
     "chip": "UNCONFIRMED (Tagway T12 family - Alien Higgs 10 per earlier notes)",
-    "protocol": "ISO/IEC 18000-6C, EPC Class1 Gen2",
+    "protocol": "ISO/IEC 18000-6C, EPCglobal Class 1 Gen 2",
     "epc_written_bits": 48,
     "epc_memory_bits": 96,
     "tid_bits": null,
