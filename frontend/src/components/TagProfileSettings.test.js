@@ -118,6 +118,8 @@ test('switching tag loads its settings and shows the untested warning', async ()
   expect(get).toHaveBeenCalledWith('/stock/label-profiles/tagway');
   expect(container.textContent).toContain('This tag is not tested yet');
   expect(container.textContent).toContain('Confirm size');
+  expect(container.textContent).toContain('Learn from the working SRK tag');
+  expect(container.textContent).toContain('Copy SRK layout');
   await act(async () => root.unmount());
 });
 
@@ -137,7 +139,7 @@ test('activating a tag PUTs the profile name the backend expects', async () => {
 
 test('saving sends size, layout and tag facts in the shape the backend validates', async () => {
   const { container, root } = await render();
-  const saveBtn = findButtonContaining(container, 'Save tag settings');
+  const saveBtn = findButtonContaining(container, 'Saved');
   await act(async () => {
     saveBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
@@ -185,7 +187,7 @@ test('preview button posts to the preview endpoint and shows the printer data', 
     data: { rfid_epc: '4E4A00014001', tspl: 'SIZE 103.0 mm,36.0 mm\nPRINT 1,1\n' },
   });
   const { container, root } = await render();
-  const button = findButtonContaining(container, 'Show printer data');
+  const button = findButtonContaining(container, 'Show saved printer commands');
   await act(async () => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
@@ -255,7 +257,7 @@ test('size fields are described as the printer size, not the sticker', async () 
   });
 
   const { container, root } = await render();
-  expect(container.textContent).toContain('Printer label size (TSPL SIZE)');
+  expect(container.textContent).toContain('STEP 2 — Change the physical roll settings');
   expect(container.textContent).toContain('Printer width (mm)');
   // must not claim the 103mm printer value is the sticker's own size
   expect(container.textContent).not.toContain('the sticker itself');
@@ -265,9 +267,25 @@ test('size fields are described as the printer size, not the sticker', async () 
   await act(async () => root.unmount());
 });
 
+test('copies the verified SRK layout into Tagway without saving automatically', async () => {
+  const { container, root } = await render();
+  const tagwayCard = findButtonContaining(container, 'Tagway tag');
+  await act(async () => {
+    tagwayCard.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  const copyButton = findButtonContaining(container, 'Copy SRK layout');
+  await act(async () => {
+    copyButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('Live preview is showing unsaved edits. Save before printing.');
+  expect(put).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+});
+
 test('renders the to-scale preview caption with the tag size', async () => {
   const { container, root } = await render();
   expect(container.textContent).toContain('103');
   expect(container.textContent).toContain('Live preview');
+  expect(container.textContent).toContain('Live preview matches the saved profile.');
   await act(async () => root.unmount());
 });
