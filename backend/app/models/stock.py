@@ -68,7 +68,7 @@ class StockAddon(BaseModel):
 
 
 def copper_core_weight(addons: List[StockAddon]) -> float:
-    return sum(addon.weight for addon in addons if str(addon.addon_type).strip().lower() == "copper core")
+    return sum(addon.weight for addon in addons if str(addon.addon_type).strip().lower() in {"copper core", "copper core pipe"})
 
 
 class StockHuid(BaseModel):
