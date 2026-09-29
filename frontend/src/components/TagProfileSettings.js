@@ -13,7 +13,7 @@ import { AlertTriangle, CheckCircle2, RefreshCw, Ruler, Tags } from 'lucide-reac
  *
  * Backed by /api/stock/label-profiles.
  */
-const clone = (value) => JSON.parse(JSON.stringify(value));
+const clone = (value) => (value === undefined || value === null ? value : JSON.parse(JSON.stringify(value)));
 
 function setDeep(obj, path, value) {
   const next = clone(obj);
@@ -160,6 +160,8 @@ export default function TagProfileSettings() {
   const [list, setList] = useState(null);
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState(null);
+  const [dirty, setDirty] = useState(false);
+  const [srkReference, setSrkReference] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(true);
   const [showAddTag, setShowAddTag] = useState(false);
@@ -180,9 +182,14 @@ export default function TagProfileSettings() {
   };
 
   const openProfile = async (name) => {
-    const res = await get(`/stock/label-profiles/${name}`);
-    setProfile(res.data);
-    setForm(clone(res.data));
+    const requests = [get(`/stock/label-profiles/${name}`)];
+    if (name !== 'srk_tags' && !srkReference) requests.push(get('/stock/label-profiles/srk_tags'));
+    const [res, reference] = await Promise.all(requests);
+    if (reference) setSrkReference(reference.data);
+    const nextProfile = res.data;
+    setProfile(nextProfile);
+    setForm(clone(nextProfile));
+    setDirty(false);
     setShowData(false);
     setPrinterData(null);
   };
@@ -191,7 +198,22 @@ export default function TagProfileSettings() {
     loadList().catch(() => toast.error('Failed to load tag profiles'));
   }, []);
 
-  const patch = (path, value) => setForm((prev) => setDeep(prev, path, value));
+  const patch = (path, value) => {
+    setDirty(true);
+    setForm((prev) => setDeep(prev, path, value));
+  };
+
+  const copySrkLayout = () => {
+    if (!srkReference || !form) return;
+    const next = clone(form);
+    next.tspl = clone(srkReference.tspl);
+    next.epc_encoding = clone(srkReference.epc_encoding);
+    next.layout = clone(srkReference.layout);
+    next.logo = clone(srkReference.logo);
+    toast.success('SRK working layout copied. Change only what Tagway needs.');
+    setDirty(true);
+    setForm(next);
+  };
 
   const useThisTag = async (name) => {
     setBusy(true);
@@ -235,6 +257,7 @@ export default function TagProfileSettings() {
       const res = await put(`/stock/label-profiles/${form.profile}`, payload);
       setProfile(res.data);
       setForm(clone(res.data));
+      setDirty(false);
       toast.success('Tag settings saved');
       await loadList(form.profile);
     } catch (err) {
@@ -250,6 +273,7 @@ export default function TagProfileSettings() {
       const res = await post(`/stock/label-profiles/${form.profile}/reset`, {});
       setProfile(res.data);
       setForm(clone(res.data));
+      setDirty(false);
       toast.success('Reverted to shipped defaults');
       await loadList(form.profile);
     } catch (err) {
@@ -320,6 +344,8 @@ export default function TagProfileSettings() {
   const isCustom = !!currentList?.custom;
   const todoTune = profile?.TODO_TUNE || profile?.todo_tune || [];
   const phys = form?.tag?.physical || {};
+  const hasUnsavedChanges = dirty;
+  const isLearningTag = !!form && form.profile !== 'srk_tags' && !!srkReference;
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-4" data-testid="tag-profile-settings">
@@ -330,20 +356,21 @@ export default function TagProfileSettings() {
         <div className="flex-1">
           <h2 className="text-sm font-bold text-slate-900">Tag &amp; Label Size</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Everything here is in <strong>millimetres</strong>. X = distance from the <strong>left</strong> edge.
-            Y = distance from the <strong>top</strong> edge. Bigger X moves right, bigger Y moves down.
-            The printer and the chip writing stay the same between tags — only the size and these X/Y spots change.
+            Start with the green <strong>SRK current tag</strong>. It is the shop-tested example.
+            Select <strong>Tagway</strong> to copy its working layout, then change only the values that
+            are different on the Tagway roll. The drawing updates immediately; printing uses the saved profile.
           </p>
         </div>
       </div>
 
       {/* STEP 1: pick the tag */}
-      <div className="text-[11px] font-bold text-slate-700 mb-2">STEP 1 — Which tag are you loading?</div>
+      <div className="text-[11px] font-bold text-slate-700 mb-2">STEP 1 — Select the roll you loaded</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
         {list.profiles.map((p) => (
           <button
             key={p.profile}
             onClick={() => openProfile(p.profile)}
+            type="button"
             className={`text-left p-3 rounded-lg border transition-colors ${
               profile?.profile === p.profile
                 ? 'border-violet-400 bg-violet-50'
@@ -356,9 +383,7 @@ export default function TagProfileSettings() {
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-semibold">
                   PRINTING NOW
                 </span>
-              ) : (
-                <Tags size={14} className="text-slate-300" />
-              )}
+              ) : <span className="text-[10px] font-semibold text-slate-400">EDIT</span>}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
               {p.size_mm ? `${p.size_mm[0]} × ${p.size_mm[1]} mm` : 'size not set'} · {p.chip || 'chip unknown'}
@@ -377,6 +402,12 @@ export default function TagProfileSettings() {
             </div>
           </button>
         ))}
+      </div>
+
+      <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-900">
+        <strong>How this works:</strong> choosing a card opens that tag's settings only.
+        After saving, choose <strong>Use this tag for printing</strong>. The Stock list selector then
+        sends that exact profile with the print request, so Tagway cannot silently use SRK settings.
       </div>
 
       <div className="mb-4">
@@ -466,6 +497,33 @@ export default function TagProfileSettings() {
             </div>
           </div>
 
+          {isLearningTag && (
+            <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-emerald-900">Learn from the working SRK tag</div>
+                  <div className="mt-1 text-[11px] text-emerald-800">
+                    SRK is the known-good reference. Copy its layout into {form.display_name || 'this tag'},
+                    then edit the Tagway size, gap, and positions below.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={copySrkLayout}
+                  className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Copy SRK layout
+                </button>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-emerald-800 sm:grid-cols-4">
+                <span>SRK printer: {srkReference.tspl?.size_mm?.join(' × ')} mm</span>
+                <span>SRK gap: {srkReference.tspl?.gap_inch?.[0]} in</span>
+                <span>SRK direction: {srkReference.tspl?.direction}</span>
+                <span>SRK speed/density: {srkReference.tspl?.speed}/{srkReference.tspl?.density}</span>
+              </div>
+            </div>
+          )}
+
           {!profile?.verified && todoTune.length > 0 && (
             <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
               <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 mb-1">
@@ -480,6 +538,11 @@ export default function TagProfileSettings() {
           )}
 
           <TagPreview profile={profile} form={form} />
+          <div className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-[11px] text-slate-600" role="status">
+            {hasUnsavedChanges
+              ? 'Live preview is showing unsaved edits. Save before printing.'
+              : 'Live preview matches the saved profile.'}
+          </div>
 
           <div className="mt-2">
             <button
@@ -491,7 +554,7 @@ export default function TagProfileSettings() {
                 ? 'Loading…'
                 : showData
                   ? 'Hide printer data'
-                  : 'Show printer data (uses saved settings)'}
+                  : 'Show saved printer commands'}
             </button>
             {showData && printerData && (
               <div>
@@ -505,7 +568,7 @@ export default function TagProfileSettings() {
 
           {/* Size + printer basics */}
           <div className="mt-4">
-            <div className="text-[11px] font-bold text-slate-700 mb-2">Printer label size (TSPL SIZE)</div>
+            <div className="text-[11px] font-bold text-slate-700 mb-2">STEP 2 — Change the physical roll settings</div>
             <div className="text-[10px] text-slate-500 mb-2">
               {(phys.label_width_mm || phys.label_length_mm) && (
                 <>
@@ -513,8 +576,8 @@ export default function TagProfileSettings() {
                   {phys.liner_width_mm ? ` on a ${phys.liner_width_mm} mm liner` : ''}.{' '}
                 </>
               )}
-              This must match the media loaded in the printer — it is not always the same number as
-              the sticker's own width, so change it only when you load a different roll.
+              This must match the media loaded in the printer. It is not always the sticker's own width.
+              For Tagway, measure the roll first. Do not guess, and keep <strong>verified</strong> off until a real print and scan passes.
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <NumField
@@ -571,6 +634,7 @@ export default function TagProfileSettings() {
           </div>
 
           <button
+            type="button"
             onClick={() => setShowAdvanced((v) => !v)}
             className="mt-4 text-xs font-semibold text-violet-700 hover:text-violet-900"
           >
@@ -687,7 +751,7 @@ export default function TagProfileSettings() {
               disabled={busy}
               className="flex-1 px-4 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
             >
-              {busy ? 'Saving…' : 'Save tag settings'}
+              {busy ? 'Saving…' : hasUnsavedChanges ? 'Save changes' : 'Saved'}
             </button>
             <button
               onClick={reset}
