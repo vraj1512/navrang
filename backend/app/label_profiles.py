@@ -523,6 +523,25 @@ def validate_profile_update(partial: dict) -> dict:
         if layout:
             clean["layout"] = layout
 
+    tag_in = partial.get("tag")
+    if isinstance(tag_in, dict):
+        tag: Dict[str, Any] = {}
+        if tag_in.get("chip") is not None:
+            tag["chip"] = str(tag_in["chip"]).strip()[:80] or "UNCONFIRMED"
+        if tag_in.get("frequency_mhz") is not None:
+            tag["frequency_mhz"] = str(tag_in["frequency_mhz"]).strip()[:40]
+        for key in ("epc_memory_bits", "tid_bits", "user_bits"):
+            if tag_in.get(key) is not None:
+                bits = int(tag_in[key])
+                if not (0 <= bits <= 4096):
+                    raise ValueError(f"tag.{key} must be between 0 and 4096")
+                tag[key] = bits
+        if tag:
+            clean["tag"] = tag
+
+    if partial.get("notes") is not None:
+        clean["notes"] = str(partial["notes"])[:500]
+
     if partial.get("verified") is not None:
         clean["verified"] = bool(partial["verified"])
     if partial.get("display_name") is not None:
