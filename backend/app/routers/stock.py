@@ -588,8 +588,9 @@ def build_rfid_tspl(
     # FRONT (top half) — detail lines, upright (rotation 0)
     y = d(float(front.get("start_y_mm", 3.0)))
     line_step = d(float(front.get("line_step_mm", 3.1)))
+    front_font = str(front.get("font") or "").strip()
     for font, text in _rfid_info_lines(item):
-        lines.append(f'TEXT {inx},{y},"{font}",0,1,1,"{text}"')
+        lines.append(f'TEXT {inx},{y},"{front_font or font}",0,1,1,"{text}"')
         y += line_step
 
     if Image is not None:
@@ -4272,6 +4273,64 @@ async def set_active_label_profile(
         ip_address=request.client.host if request.client else "unknown",
     )
     return await label_profiles.get_profile()
+
+
+class LabelProfileCreateRequest(BaseModel):
+    name: str = Field(..., max_length=60)
+    display_name: Optional[str] = Field(None, max_length=120)
+    copy_from: Optional[str] = Field(None, max_length=60)
+
+
+@router.post("/label-profiles")
+async def create_label_profile(
+    payload: LabelProfileCreateRequest,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Create a new tag by copying an existing one. Admin-only."""
+    try:
+        created = await label_profiles.create_profile(
+            payload.name,
+            copy_from=payload.copy_from,
+            display_name=payload.display_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_created",
+        resource_type="system_setting",
+        resource_id=created["profile"],
+        user=current_user,
+        details={"copy_from": payload.copy_from},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return created
+
+
+@router.delete("/label-profiles/{name}")
+async def delete_label_profile(
+    name: str,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Delete a tag that was created in the app. Admin-only."""
+    try:
+        await label_profiles.delete_profile(name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_deleted",
+        resource_type="system_setting",
+        resource_id=name,
+        user=current_user,
+        details={"profile": name},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"deleted": name}
 
 
 @router.get("/label-profiles/{name}")

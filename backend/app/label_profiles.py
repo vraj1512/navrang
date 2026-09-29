@@ -10,20 +10,26 @@ shipped with the code). Runtime edits made from the UI are stored as *overrides*
 in the ``settings`` collection so the shipped defaults stay intact and a bad
 edit can always be reverted by clearing the override.
 
-Two settings keys are used:
-  * ``active_label_profile``   -> name of the profile new print jobs use
-  * ``label_profile_overrides`` -> {profile_name: {partial profile}}
+Settings keys in the ``settings`` collection:
+  * ``active_label_profile``    -> name of the profile new print jobs use
+  * ``label_profile_overrides`` -> {profile_name: {partial profile}}  (edits to
+                                   any profile, shipped or app-created)
+  * ``label_profile_custom``    -> {profile_name: {full profile}}     (tags
+                                   created from the UI, so a new tag can be
+                                   added without a code change or redeploy)
 """
 from __future__ import annotations
 
 import copy
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 PROFILES_DIR = os.path.join(os.path.dirname(__file__), "label_profiles")
 SETTING_KEY_ACTIVE = "active_label_profile"
 SETTING_KEY_OVERRIDES = "label_profile_overrides"
+SETTING_KEY_CUSTOM = "label_profile_custom"
 DEFAULT_PROFILE = "srk_tags"
 
 _file_cache: Optional[Dict[str, dict]] = None
@@ -123,6 +129,17 @@ def _deep_merge(base: dict, override: dict) -> dict:
     return result
 
 
+def normalise_profile_name(name: object) -> str:
+    """Turn user text into a safe profile id: lowercase a-z0-9 underscore dash."""
+    value = re.sub(r"\s+", "_", str(name or "").strip().lower())
+    value = re.sub(r"[^a-z0-9_-]", "", value)
+    if not value:
+        raise ValueError("Tag name is required")
+    if len(value) > 40:
+        raise ValueError("Tag name is too long (max 40 characters)")
+    return value
+
+
 # --------------------------------------------------------------------------- #
 # DB-backed state
 # --------------------------------------------------------------------------- #
@@ -142,9 +159,44 @@ async def _get_setting_value(key: str, default: Any = None) -> Any:
     return doc.get("value", default)
 
 
+async def _get_custom_profiles() -> Dict[str, dict]:
+    value = await _get_setting_value(SETTING_KEY_CUSTOM, {})
+    return value if isinstance(value, dict) else {}
+
+
+async def _save_custom_profiles(mapping: Dict[str, dict]) -> None:
+    db = await _settings_db()
+    if db is None:
+        raise RuntimeError("Database not available")
+    await db.settings.update_one(
+        {"key": SETTING_KEY_CUSTOM},
+        {"$set": {"key": SETTING_KEY_CUSTOM, "value": mapping}},
+        upsert=True,
+    )
+
+
+async def _profile_exists(name: str) -> bool:
+    if name in _load_file_profiles():
+        return True
+    return name in await _get_custom_profiles()
+
+
+async def _profile_base(name: str) -> dict:
+    """Unmerged profile source: app-created first, then shipped file, then fallback."""
+    custom = await _get_custom_profiles()
+    if name in custom:
+        return copy.deepcopy(custom[name])
+    files = _load_file_profiles()
+    if name in files:
+        return copy.deepcopy(files[name])
+    if files:
+        return copy.deepcopy(next(iter(files.values())))
+    return copy.deepcopy(FALLBACK_PROFILE)
+
+
 async def get_active_profile_name() -> str:
     name = await _get_setting_value(SETTING_KEY_ACTIVE)
-    if name and name in _load_file_profiles():
+    if name and await _profile_exists(name):
         return name
     return DEFAULT_PROFILE
 
@@ -167,14 +219,15 @@ async def _get_overrides() -> Dict[str, dict]:
 
 
 async def get_profile(name: Optional[str] = None) -> dict:
-    """Full profile (file defaults + DB override). ``name`` -> active if None."""
-    files = _load_file_profiles()
+    """Full profile (defaults + DB override). ``name`` -> active if None."""
     resolved = name or await get_active_profile_name()
-    if resolved not in files:
-        if not files:
-            raise KeyError("No label profiles are available")
-        resolved = next(iter(files))
-    base = files[resolved]
+    if not await _profile_exists(resolved):
+        if name is not None:
+            raise KeyError(f"Unknown label profile: {resolved}")
+        resolved = DEFAULT_PROFILE
+        if not await _profile_exists(resolved):
+            resolved = next(iter(_load_file_profiles()), DEFAULT_PROFILE)
+    base = await _profile_base(resolved)
     overrides = (await _get_overrides()).get(resolved) or {}
     merged = _deep_merge(base, overrides)
     merged["profile"] = resolved
@@ -183,12 +236,15 @@ async def get_profile(name: Optional[str] = None) -> dict:
 
 
 async def list_profiles() -> List[dict]:
-    """Lightweight summaries for the settings UI."""
+    """Lightweight summaries for the settings UI (shipped + app-created)."""
     files = _load_file_profiles()
+    custom = await _get_custom_profiles()
     overrides = await _get_overrides()
     active = await get_active_profile_name()
+    names = list(files.keys()) + [n for n in custom.keys() if n not in files]
     out = []
-    for name, base in files.items():
+    for name in names:
+        base = custom[name] if name in custom else files[name]
         merged = _deep_merge(base, overrides.get(name) or {})
         out.append(
             {
@@ -196,6 +252,7 @@ async def list_profiles() -> List[dict]:
                 "display_name": merged.get("display_name", name),
                 "verified": bool(merged.get("verified", False)),
                 "is_active": name == active,
+                "custom": name in custom,
                 "vendor": (merged.get("vendor") or {}).get("name"),
                 "chip": (merged.get("tag") or {}).get("chip"),
                 "size_mm": (merged.get("tspl") or {}).get("size_mm"),
@@ -210,6 +267,65 @@ async def list_profiles() -> List[dict]:
     return out
 
 
+async def create_profile(
+    name: str,
+    *,
+    copy_from: Optional[str] = None,
+    display_name: Optional[str] = None,
+) -> dict:
+    """Create a new tag by copying an existing profile. Stored in the DB."""
+    clean_name = normalise_profile_name(name)
+    if await _profile_exists(clean_name):
+        raise ValueError(f"A tag called '{clean_name}' already exists")
+
+    source = copy_from or await get_active_profile_name()
+    if not await _profile_exists(source):
+        raise KeyError(f"Unknown label profile to copy: {source}")
+
+    profile = await _profile_base(source)
+    profile["profile"] = clean_name
+    profile["display_name"] = (str(display_name or name).strip() or clean_name)[:120]
+    profile["verified"] = False
+    profile["notes"] = f"Created in the app from '{source}'. Test on the printer before real use."
+    profile["TODO_TUNE"] = [
+        "Confirm the tag size (width and height).",
+        "Confirm the gap between stickers on the roll.",
+        "Confirm the feed direction (0 or 1).",
+        "Move the X/Y positions until it lines up.",
+        "Print 5 tags, scan each one back, then tick 'tested'.",
+    ]
+    # A copied tag is a different physical product, so drop the source's vendor.
+    profile.pop("vendor", None)
+    profile["tag"] = {**(profile.get("tag") or {}), "chip": (profile.get("tag") or {}).get("chip", "UNCONFIRMED")}
+
+    custom = await _get_custom_profiles()
+    custom[clean_name] = profile
+    await _save_custom_profiles(custom)
+    return await get_profile(clean_name)
+
+
+async def delete_profile(name: str) -> None:
+    """Delete an app-created tag. Shipped tags cannot be deleted."""
+    custom = await _get_custom_profiles()
+    if name not in custom:
+        raise ValueError("Only tags created in the app can be deleted")
+    if await get_active_profile_name() == name:
+        raise ValueError("This tag is printing now. Switch to another tag before deleting it.")
+    custom.pop(name, None)
+    await _save_custom_profiles(custom)
+
+    overrides = await _get_overrides()
+    if name in overrides:
+        overrides.pop(name, None)
+        db = await _settings_db()
+        if db is not None:
+            await db.settings.update_one(
+                {"key": SETTING_KEY_OVERRIDES},
+                {"$set": {"key": SETTING_KEY_OVERRIDES, "value": overrides}},
+                upsert=True,
+            )
+
+
 def _coerce_mm(value: Any, field: str, *, minimum: float = 0.0) -> float:
     """Millimetre value on the label. Rejects non-numbers and absurd values."""
     try:
@@ -219,6 +335,16 @@ def _coerce_mm(value: Any, field: str, *, minimum: float = 0.0) -> float:
     if not (minimum <= number <= 300):
         raise ValueError(f"{field} must be between {minimum} and 300 mm")
     return round(number, 3)
+
+
+_TSPL_FONTS = {"1", "2", "3", "4", "5"}
+
+
+def _clean_font(value: Any, field: str) -> str:
+    font = str(value).strip()
+    if font not in _TSPL_FONTS:
+        raise ValueError(f"{field} must be a TSPL font 1-5")
+    return font
 
 
 def validate_profile_update(partial: dict) -> dict:
@@ -272,6 +398,27 @@ def validate_profile_update(partial: dict) -> dict:
                 raise ValueError("tspl.speed must be between 1 and 12")
             tspl["speed"] = speed
 
+        ref = tspl_in.get("reference_mm")
+        if ref is not None:
+            if not isinstance(ref, (list, tuple)) or len(ref) != 2:
+                raise ValueError("tspl.reference_mm must be [x_mm, y_mm]")
+            tspl["reference_mm"] = [
+                _coerce_mm(ref[0], "tspl.reference_mm.x"),
+                _coerce_mm(ref[1], "tspl.reference_mm.y"),
+            ]
+
+        if tspl_in.get("clear_buffer") is not None:
+            tspl["clear_buffer"] = bool(tspl_in["clear_buffer"])
+
+        sets = tspl_in.get("print_sets")
+        if sets is not None:
+            if not isinstance(sets, (list, tuple)) or len(sets) != 2:
+                raise ValueError("tspl.print_sets must be [copies, sets]")
+            a, b = int(sets[0]), int(sets[1])
+            if not (1 <= a <= 99 and 1 <= b <= 99):
+                raise ValueError("tspl.print_sets values must be 1-99")
+            tspl["print_sets"] = [a, b]
+
         if tspl:
             clean["tspl"] = tspl
 
@@ -312,6 +459,8 @@ def validate_profile_update(partial: dict) -> dict:
                 front["start_y_mm"] = _coerce_mm(front_in["start_y_mm"], "layout.front.start_y_mm")
             if front_in.get("line_step_mm") is not None:
                 front["line_step_mm"] = _coerce_mm(front_in["line_step_mm"], "layout.front.line_step_mm", minimum=0.1)
+            if front_in.get("font") is not None:
+                front["font"] = _clean_font(front_in["font"], "layout.front.font")
             if front:
                 layout["front"] = front
 
@@ -326,6 +475,15 @@ def validate_profile_update(partial: dict) -> dict:
                 for axis in ("x_mm", "y_mm"):
                     if sub.get(axis) is not None:
                         clean_sub[axis] = _coerce_mm(sub[axis], f"layout.back.{element}.{axis}")
+                if sub.get("font") is not None:
+                    clean_sub["font"] = _clean_font(sub["font"], f"layout.back.{element}.font")
+                if element == "barcode":
+                    for key, low, high in (("height", 10, 200), ("narrow", 1, 4), ("wide", 1, 4)):
+                        if sub.get(key) is not None:
+                            value = int(sub[key])
+                            if not (low <= value <= high):
+                                raise ValueError(f"layout.back.barcode.{key} must be {low}-{high}")
+                            clean_sub[key] = value
                 if clean_sub:
                     back[element] = clean_sub
             charges_in = back_in.get("charges")
@@ -334,6 +492,8 @@ def validate_profile_update(partial: dict) -> dict:
                 for key in ("col1_x_mm", "col2_x_mm", "row1_y_mm", "row2_y_mm"):
                     if charges_in.get(key) is not None:
                         charges[key] = _coerce_mm(charges_in[key], f"layout.back.charges.{key}")
+                if charges_in.get("font") is not None:
+                    charges["font"] = _clean_font(charges_in["font"], "layout.back.charges.font")
                 if charges_in.get("max_items") is not None:
                     max_items = int(charges_in["max_items"])
                     if not (0 <= max_items <= 8):
@@ -350,6 +510,13 @@ def validate_profile_update(partial: dict) -> dict:
             for key in ("x_mm", "y_mm", "width_mm"):
                 if logo_in.get(key) is not None:
                     logo[key] = _coerce_mm(logo_in[key], f"layout.logo.{key}", minimum=0.1)
+            if logo_in.get("max_height_mm") is not None:
+                logo["max_height_mm"] = _coerce_mm(logo_in["max_height_mm"], "layout.logo.max_height_mm", minimum=0.5)
+            if logo_in.get("threshold") is not None:
+                threshold = int(logo_in["threshold"])
+                if not (0 <= threshold <= 255):
+                    raise ValueError("layout.logo.threshold must be 0-255")
+                logo["threshold"] = threshold
             if logo:
                 layout["logo"] = logo
 
@@ -367,8 +534,7 @@ def validate_profile_update(partial: dict) -> dict:
 
 
 async def save_profile_override(name: str, partial: dict) -> dict:
-    files = _load_file_profiles()
-    if name not in files:
+    if not await _profile_exists(name):
         raise KeyError(f"Unknown label profile: {name}")
 
     clean = validate_profile_update(partial)
