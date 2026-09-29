@@ -121,10 +121,12 @@ do_verify() {
   local expect="${1:-}"
   log "Verifying (expect /VERSION = ${expect:-<any>})"
 
-  require_healthy nj-backend
-  require_healthy nj-frontend
+  # mongodb/redis were checked before the switch, so they must still be healthy.
   require_healthy nj-mongodb
   require_healthy nj-redis
+  # backend/frontend were just recreated, so give them the full grace window.
+  wait_healthy nj-backend
+  wait_healthy nj-frontend
 
   local health
   health="$(curl -fsS --max-time 15 http://127.0.0.1:8000/health || true)"
