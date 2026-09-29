@@ -318,6 +318,7 @@ export default function TagProfileSettings() {
   const logo = form?.layout?.logo || {};
   const currentList = list.profiles.find((p) => p.profile === form?.profile);
   const isCustom = !!currentList?.custom;
+  const todoTune = profile?.TODO_TUNE || profile?.todo_tune || [];
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-4" data-testid="tag-profile-settings">
@@ -464,13 +465,13 @@ export default function TagProfileSettings() {
             </div>
           </div>
 
-          {!profile?.verified && (profile?.TODO_TUNE?.length > 0) && (
+          {!profile?.verified && todoTune.length > 0 && (
             <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
               <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 mb-1">
                 <AlertTriangle size={13} /> This tag is not tested yet. Please check:
               </div>
               <ul className="list-disc ml-5 text-[11px] text-amber-800 space-y-0.5">
-                {profile.TODO_TUNE.map((item, i) => (
+                {todoTune.map((item, i) => (
                   <li key={i}>{item}</li>
                 ))}
               </ul>

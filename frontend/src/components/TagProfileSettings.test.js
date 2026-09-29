@@ -1,0 +1,160 @@
+/**
+ * Renders the real TagProfileSettings component (React 19 + jsdom) against a
+ * mocked API, so the behaviour the shop actually clicks through is exercised:
+ * load the tag list, switch tag, activate a tag, save changes.
+ */
+jest.mock('sonner', () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
+jest.mock('lucide-react', () => ({
+  AlertTriangle: () => null,
+  CheckCircle2: () => null,
+  RefreshCw: () => null,
+  Ruler: () => null,
+  Tags: () => null,
+}));
+jest.mock('../utils/api', () => ({
+  get: jest.fn(),
+  post: jest.fn(),
+  put: jest.fn(),
+  del: jest.fn(),
+}));
+
+import React from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { get, put } from '../utils/api';
+import TagProfileSettings from './TagProfileSettings';
+
+global.IS_REACT_ACT_ENVIRONMENT = true;
+
+const layout = {
+  text_x_mm: 3.9,
+  front: { start_y_mm: 3.0, line_step_mm: 3.1, font: '3' },
+  back: {
+    huid: { x_mm: 3.9, y_mm: 17.0, font: '3' },
+    barcode: { x_mm: 3.9, y_mm: 20.0, type: '128', height: 34, narrow: 2, wide: 2 },
+    size_text: { x_mm: 20.0, y_mm: 20.0, font: '3' },
+    charges: { col1_x_mm: 3.9, col2_x_mm: 18.0, row1_y_mm: 24.0, row2_y_mm: 27.0, font: '2', max_items: 4 },
+  },
+  logo: { x_mm: 19.5, y_mm: 5.0, width_mm: 7.0, max_height_mm: 14.0 },
+};
+
+const tspl = {
+  size_mm: [103, 36],
+  gap_inch: [0.18, 0],
+  direction: 1,
+  density: 12,
+  speed: 3,
+  reference_mm: [0, 0],
+  print_sets: [1, 1],
+  clear_buffer: true,
+};
+
+const LIST = {
+  data: {
+    active: 'srk_tags',
+    profiles: [
+      { profile: 'srk_tags', display_name: 'SRK current tag', verified: true, is_active: true, custom: false, size_mm: [103, 36], chip: 'Alien Higgs 10' },
+      { profile: 'tagway', display_name: 'Tagway tag', verified: false, is_active: false, custom: false, size_mm: [103, 36], chip: 'UNCONFIRMED', todo_tune: ['Confirm size'] },
+    ],
+  },
+};
+
+const profile = (name, active) => ({
+  data: {
+    profile: name,
+    display_name: name === 'srk_tags' ? 'SRK current tag' : 'Tagway tag',
+    verified: name === 'srk_tags',
+    is_active: active,
+    tspl,
+    epc_encoding: { prefix_hex: '4E4A' },
+    layout,
+    tag: { chip: 'UNCONFIRMED' },
+    TODO_TUNE: ['Confirm size'],
+  },
+});
+
+function findButtonContaining(container, text) {
+  return Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes(text));
+}
+
+async function render(props) {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(<TagProfileSettings {...props} />);
+  });
+  return { container, root };
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  get.mockImplementation((url) => {
+    if (url === '/stock/label-profiles') return Promise.resolve(LIST);
+    if (url === '/stock/label-profiles/srk_tags') return Promise.resolve(profile('srk_tags', true));
+    if (url === '/stock/label-profiles/tagway') return Promise.resolve(profile('tagway', false));
+    return Promise.reject(new Error(`unexpected GET ${url}`));
+  });
+  put.mockResolvedValue(profile('tagway', true));
+});
+
+test('loads the tag list and the active tag on mount', async () => {
+  const { container, root } = await render();
+  expect(get).toHaveBeenCalledWith('/stock/label-profiles');
+  expect(get).toHaveBeenCalledWith('/stock/label-profiles/srk_tags');
+  expect(container.textContent).toContain('SRK current tag');
+  expect(container.textContent).toContain('Tagway tag');
+  expect(container.textContent).toContain('PRINTING NOW');
+  expect(container.textContent).toContain('tested');
+  await act(async () => root.unmount());
+});
+
+test('switching tag loads its settings and shows the untested warning', async () => {
+  const { container, root } = await render();
+  const tagwayCard = findButtonContaining(container, 'Tagway tag');
+  await act(async () => {
+    tagwayCard.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(get).toHaveBeenCalledWith('/stock/label-profiles/tagway');
+  expect(container.textContent).toContain('This tag is not tested yet');
+  expect(container.textContent).toContain('Confirm size');
+  await act(async () => root.unmount());
+});
+
+test('activating a tag PUTs the profile name the backend expects', async () => {
+  const { container, root } = await render();
+  const tagwayCard = findButtonContaining(container, 'Tagway tag');
+  await act(async () => {
+    tagwayCard.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  const useBtn = findButtonContaining(container, 'Use this tag for printing');
+  await act(async () => {
+    useBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(put).toHaveBeenCalledWith('/stock/label-profiles/active', { name: 'tagway' });
+  await act(async () => root.unmount());
+});
+
+test('saving sends size, layout and tag facts in the shape the backend validates', async () => {
+  const { container, root } = await render();
+  const saveBtn = findButtonContaining(container, 'Save tag settings');
+  await act(async () => {
+    saveBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(put).toHaveBeenCalledTimes(1);
+  const [url, payload] = put.mock.calls[0];
+  expect(url).toBe('/stock/label-profiles/srk_tags');
+  expect(payload.tspl.size_mm).toEqual([103, 36]);
+  expect(payload.tspl.clear_buffer).toBe(true);
+  expect(payload.layout.back.barcode.height).toBe(34);
+  expect(payload.tag.chip).toBe('UNCONFIRMED');
+  expect(payload.verified).toBe(true);
+  await act(async () => root.unmount());
+});
+
+test('renders the to-scale preview caption with the tag size', async () => {
+  const { container, root } = await render();
+  expect(container.textContent).toContain('103');
+  expect(container.textContent).toContain('Live preview');
+  await act(async () => root.unmount());
+});
