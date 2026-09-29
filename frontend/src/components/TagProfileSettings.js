@@ -1,0 +1,446 @@
+import React, { useEffect, useState } from 'react';
+import { get, post, put } from '../utils/api';
+import { toast } from 'sonner';
+import { AlertTriangle, CheckCircle2, RefreshCw, Ruler, Tags } from 'lucide-react';
+
+/**
+ * TagProfileSettings (ELI5 edition)
+ *
+ * Pick the tag you are loading, then change its SIZE and where things sit
+ * (X = from the left edge, Y = from the top edge) using plain-language fields
+ * and a live preview. The printer, EPC scheme, density and speed stay the same
+ * between tags - only size + X/Y normally change.
+ *
+ * Backed by /api/stock/label-profiles.
+ */
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+function setDeep(obj, path, value) {
+  const next = clone(obj);
+  let cursor = next;
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const key = path[i];
+    if (cursor[key] === undefined || cursor[key] === null) cursor[key] = {};
+    cursor = cursor[key];
+  }
+  cursor[path[path.length - 1]] = value;
+  return next;
+}
+
+function NumField({ label, value, onChange, step = 0.1, min = 0, max = 300, hint }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
+      <input
+        type="number"
+        value={value ?? ''}
+        step={step}
+        min={min}
+        max={max}
+        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+        className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+      />
+      {hint && <span className="text-[10px] leading-snug text-slate-400">{hint}</span>}
+    </label>
+  );
+}
+
+/** A simple to-scale drawing of the label with each element where it will land. */
+function TagPreview({ profile, form }) {
+  const sizeW = form?.tspl?.size_mm?.[0] || 103;
+  const sizeH = form?.tspl?.size_mm?.[1] || 36;
+  const layout = form?.layout || {};
+  const front = layout.front || {};
+  const back = layout.back || {};
+  const charges = back.charges || {};
+  const logo = layout.logo || {};
+
+  const textX = layout.text_x_mm ?? 0;
+  const startY = front.start_y_mm ?? 0;
+  const step = front.line_step_mm ?? 3;
+
+  const marks = [
+    { kind: 'text', x: textX, y: startY, label: 'Item name', color: '#2563eb' },
+    { kind: 'text', x: textX, y: startY + step, label: 'Gross wt', color: '#2563eb' },
+    { kind: 'text', x: textX, y: startY + step * 2, label: 'Net wt', color: '#2563eb' },
+    { kind: 'text', x: textX, y: startY + step * 3, label: 'Karat+tag', color: '#2563eb' },
+    { kind: 'logo', x: logo.x_mm ?? 0, y: logo.y_mm ?? 0, w: logo.width_mm ?? 7, label: 'Logo', color: '#0f172a' },
+    { kind: 'text', x: back.huid?.x_mm ?? textX, y: back.huid?.y_mm ?? 0, label: 'HUID', color: '#059669' },
+    { kind: 'barcode', x: back.barcode?.x_mm ?? textX, y: back.barcode?.y_mm ?? 0, w: 30, h: 3.5, label: 'Barcode', color: '#059669' },
+    { kind: 'text', x: back.size_text?.x_mm ?? 0, y: back.size_text?.y_mm ?? 0, label: 'Size', color: '#059669' },
+    { kind: 'text', x: charges.col1_x_mm ?? textX, y: charges.row1_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
+    { kind: 'text', x: charges.col2_x_mm ?? 0, y: charges.row1_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
+    { kind: 'text', x: charges.col1_x_mm ?? textX, y: charges.row2_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
+    { kind: 'text', x: charges.col2_x_mm ?? 0, y: charges.row2_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
+  ];
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="text-[11px] font-semibold text-slate-600 mb-2">
+        Live preview (to scale) — {sizeW} × {sizeH} mm
+      </div>
+      <svg
+        viewBox={`0 0 ${sizeW} ${sizeH}`}
+        className="w-full"
+        style={{ maxHeight: 220 }}
+        preserveAspectRatio="xMidYMid meet"
+      >
+        {/* the label itself */}
+        <rect x="0" y="0" width={sizeW} height={sizeH} fill="#fff" stroke="#cbd5e1" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
+        {/* middle fold guide */}
+        <line x1="0" y1={sizeH / 2} x2={sizeW} y2={sizeH / 2} stroke="#e2e8f0" strokeWidth="0.3" strokeDasharray="1.5 1.5" vectorEffect="non-scaling-stroke" />
+        {/* the RFID pad (26mm square on the left, per current tag) */}
+        <rect x="1" y="1" width={Math.min(26, sizeW)} height={sizeH - 2} fill="none" stroke="#fbbf24" strokeWidth="0.3" strokeDasharray="1 1" vectorEffect="non-scaling-stroke" />
+
+        {marks.map((m, i) => {
+          const cx = Math.max(0, Math.min(m.x, sizeW - 0.5));
+          const cy = Math.max(0, Math.min(m.y, sizeH - 0.5));
+          if (m.kind === 'barcode') {
+            return (
+              <g key={i}>
+                <rect x={cx} y={cy} width={m.w} height={m.h} fill="#ecfdf5" stroke={m.color} strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
+                {[0, 1, 2, 3, 4, 5].map((b) => (
+                  <line key={b} x1={cx + 1 + b * 4} y1={cy + 0.4} x2={cx + 1 + b * 4} y2={cy + m.h - 0.4} stroke={m.color} strokeWidth="0.5" vectorEffect="non-scaling-stroke" />
+                ))}
+                <text x={cx} y={cy - 0.4} fontSize="1.6" fill="#059669">Barcode</text>
+              </g>
+            );
+          }
+          if (m.kind === 'logo') {
+            return (
+              <g key={i}>
+                <rect x={cx} y={cy} width={m.w} height={6} fill="#f1f5f9" stroke={m.color} strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
+                <text x={cx} y={cy + 3.6} fontSize="1.6" fill="#0f172a" textAnchor="middle">{'LOGO'.slice(0, Math.max(1, Math.floor(m.w / 1.2)))}</text>
+              </g>
+            );
+          }
+          return (
+            <g key={i}>
+              <circle cx={cx} cy={cy + 0.8} r="0.5" fill={m.color} />
+              <text x={cx + 1} y={cy + 1.3} fontSize="1.6" fill={m.color}>{m.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <div className="text-[10px] text-slate-500 mt-1 leading-snug">
+        Blue = front flap · Green = back flap · Purple = money boxes · Yellow dashed = RFID chip area.
+        This is a guide, not a perfect mock-up — always print one tag to confirm.
+      </div>
+    </div>
+  );
+}
+
+export default function TagProfileSettings() {
+  const [list, setList] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(true);
+
+  const loadList = async (selectName) => {
+    const res = await get('/stock/label-profiles');
+    setList(res.data);
+    const want = selectName
+      || res.data.profiles.find((p) => p.is_active)?.profile
+      || res.data.profiles[0]?.profile;
+    if (want) await openProfile(want);
+  };
+
+  const openProfile = async (name) => {
+    const res = await get(`/stock/label-profiles/${name}`);
+    setProfile(res.data);
+    setForm(clone(res.data));
+  };
+
+  useEffect(() => {
+    loadList().catch(() => toast.error('Failed to load tag profiles'));
+  }, []);
+
+  const patch = (path, value) => setForm((prev) => setDeep(prev, path, value));
+
+  const useThisTag = async (name) => {
+    setBusy(true);
+    try {
+      await put('/stock/label-profiles/active', { name });
+      toast.success(`Printing will now use "${name}"`);
+      await loadList(name);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not switch tag');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const payload = {
+        display_name: form.display_name,
+        verified: !!form.verified,
+        tspl: {
+          size_mm: form.tspl?.size_mm,
+          gap_inch: form.tspl?.gap_inch,
+          direction: form.tspl?.direction,
+          density: form.tspl?.density,
+          speed: form.tspl?.speed,
+        },
+        epc_encoding: { prefix_hex: form.epc_encoding?.prefix_hex },
+        layout: form.layout,
+      };
+      const res = await put(`/stock/label-profiles/${form.profile}`, payload);
+      setProfile(res.data);
+      setForm(clone(res.data));
+      toast.success('Tag settings saved');
+      await loadList(form.profile);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not save tag settings');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    try {
+      const res = await post(`/stock/label-profiles/${form.profile}/reset`, {});
+      setProfile(res.data);
+      setForm(clone(res.data));
+      toast.success('Reverted to shipped defaults');
+      await loadList(form.profile);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not reset');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!list || !list.profiles?.length) return null;
+
+  const back = form?.layout?.back || {};
+  const front = form?.layout?.front || {};
+  const charges = back.charges || {};
+  const logo = form?.layout?.logo || {};
+
+  return (
+    <section className="bg-white border border-slate-200 rounded-xl p-4" data-testid="tag-profile-settings">
+      <div className="flex items-start gap-3 mb-3">
+        <div className="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center flex-shrink-0">
+          <Ruler size={20} className="text-violet-600" />
+        </div>
+        <div className="flex-1">
+          <h2 className="text-sm font-bold text-slate-900">Tag &amp; Label Size</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Everything here is in <strong>millimetres</strong>. X = distance from the <strong>left</strong> edge.
+            Y = distance from the <strong>top</strong> edge. Bigger X moves right, bigger Y moves down.
+            The printer and the chip writing stay the same between tags — only the size and these X/Y spots change.
+          </p>
+        </div>
+      </div>
+
+      {/* STEP 1: pick the tag */}
+      <div className="text-[11px] font-bold text-slate-700 mb-2">STEP 1 — Which tag are you loading?</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+        {list.profiles.map((p) => (
+          <button
+            key={p.profile}
+            onClick={() => openProfile(p.profile)}
+            className={`text-left p-3 rounded-lg border transition-colors ${
+              profile?.profile === p.profile
+                ? 'border-violet-400 bg-violet-50'
+                : 'border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-800">{p.display_name || p.profile}</span>
+              {p.is_active ? (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-semibold">
+                  PRINTING NOW
+                </span>
+              ) : (
+                <Tags size={14} className="text-slate-300" />
+              )}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">
+              {p.size_mm ? `${p.size_mm[0]} × ${p.size_mm[1]} mm` : 'size not set'} · {p.chip || 'chip unknown'}
+            </div>
+            <div className="flex items-center gap-2 mt-1">
+              {p.verified ? (
+                <span className="text-[10px] text-green-700 flex items-center gap-1">
+                  <CheckCircle2 size={11} /> tested
+                </span>
+              ) : (
+                <span className="text-[10px] text-amber-700 flex items-center gap-1">
+                  <AlertTriangle size={11} /> not tested yet
+                </span>
+              )}
+              {p.has_override && <span className="text-[10px] text-slate-400">edited</span>}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {form && (
+        <div className="border-t border-slate-100 pt-3">
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-sm font-semibold text-slate-800">
+              STEP 2 — Adjust “{form.display_name || form.profile}”
+            </div>
+            {!profile?.is_active && (
+              <button
+                onClick={() => useThisTag(form.profile)}
+                disabled={busy}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
+              >
+                Use this tag for printing
+              </button>
+            )}
+          </div>
+
+          {!profile?.verified && (profile?.TODO_TUNE?.length > 0) && (
+            <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 mb-1">
+                <AlertTriangle size={13} /> This tag is not tested yet. Please check:
+              </div>
+              <ul className="list-disc ml-5 text-[11px] text-amber-800 space-y-0.5">
+                {profile.TODO_TUNE.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <TagPreview profile={profile} form={form} />
+
+          {/* Size + printer basics */}
+          <div className="mt-4">
+            <div className="text-[11px] font-bold text-slate-700 mb-2">Tag size (the sticker itself)</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <NumField
+                label="Width (mm)"
+                value={form.tspl?.size_mm?.[0]}
+                hint="Left edge to right edge of the sticker."
+                onChange={(v) => patch(['tspl', 'size_mm', 0], v)}
+              />
+              <NumField
+                label="Height (mm)"
+                value={form.tspl?.size_mm?.[1]}
+                hint="Top edge to bottom edge (the feed direction)."
+                onChange={(v) => patch(['tspl', 'size_mm', 1], v)}
+              />
+              <NumField
+                label="Gap between stickers (inch)"
+                value={form.tspl?.gap_inch?.[0]}
+                step={0.01}
+                max={1}
+                hint="Clear space on the roll. 0.18 inch ≈ 4.5 mm. Leave unless it misfeeds."
+                onChange={(v) => patch(['tspl', 'gap_inch', 0], v)}
+              />
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-slate-700">Feed direction</span>
+                <select
+                  value={form.tspl?.direction ?? 1}
+                  onChange={(e) => patch(['tspl', 'direction'], Number(e.target.value))}
+                  className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm"
+                >
+                  <option value={0}>0</option>
+                  <option value={1}>1 (your current tags)</option>
+                </select>
+                <span className="text-[10px] leading-snug text-slate-400">Which way the tag is fed. Leave at 1 unless the tag prints upside-down.</span>
+              </label>
+              <NumField
+                label="Ink darkness (density)"
+                value={form.tspl?.density}
+                step={1}
+                min={1}
+                max={15}
+                hint="Higher = darker print. 12 is what you use."
+                onChange={(v) => patch(['tspl', 'density'], v)}
+              />
+              <NumField
+                label="Print speed"
+                value={form.tspl?.speed}
+                step={1}
+                min={1}
+                max={12}
+                hint="Lower = cleaner but slower. 3 is what you use."
+                onChange={(v) => patch(['tspl', 'speed'], v)}
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="mt-4 text-xs font-semibold text-violet-700 hover:text-violet-900"
+          >
+            {showAdvanced ? 'Hide X/Y positions' : 'Show X/Y positions (where things sit)'}
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-3 space-y-4">
+              <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-100">
+                <div className="text-[11px] font-bold text-blue-800 mb-2">FRONT (top half) — the words and the logo</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <NumField label="Text X (mm)" value={form.layout?.text_x_mm} hint="How far the words start from the LEFT." onChange={(v) => patch(['layout', 'text_x_mm'], v)} />
+                  <NumField label="First line Y (mm)" value={front.start_y_mm} hint="How far the first word starts from the TOP." onChange={(v) => patch(['layout', 'front', 'start_y_mm'], v)} />
+                  <NumField label="Space between lines (mm)" value={front.line_step_mm} step={0.1} min={0.1} hint="Bigger = lines further apart going down." onChange={(v) => patch(['layout', 'front', 'line_step_mm'], v)} />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-emerald-50/50 border border-emerald-100">
+                <div className="text-[11px] font-bold text-emerald-800 mb-2">BACK (bottom half) — HUID, barcode, size, money boxes</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <NumField label="HUID X (mm)" value={back.huid?.x_mm} onChange={(v) => patch(['layout', 'back', 'huid', 'x_mm'], v)} />
+                  <NumField label="HUID Y (mm)" value={back.huid?.y_mm} onChange={(v) => patch(['layout', 'back', 'huid', 'y_mm'], v)} />
+                  <NumField label="Barcode X (mm)" value={back.barcode?.x_mm} hint="LEFT position of the barcode." onChange={(v) => patch(['layout', 'back', 'barcode', 'x_mm'], v)} />
+                  <NumField label="Barcode Y (mm)" value={back.barcode?.y_mm} hint="TOP position of the barcode." onChange={(v) => patch(['layout', 'back', 'barcode', 'y_mm'], v)} />
+                  <NumField label="Size text X (mm)" value={back.size_text?.x_mm} onChange={(v) => patch(['layout', 'back', 'size_text', 'x_mm'], v)} />
+                  <NumField label="Size text Y (mm)" value={back.size_text?.y_mm} onChange={(v) => patch(['layout', 'back', 'size_text', 'y_mm'], v)} />
+                  <NumField label="Money box left X (mm)" value={charges.col1_x_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'col1_x_mm'], v)} />
+                  <NumField label="Money box right X (mm)" value={charges.col2_x_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'col2_x_mm'], v)} />
+                  <NumField label="Money box top row Y (mm)" value={charges.row1_y_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'row1_y_mm'], v)} />
+                  <NumField label="Money box bottom row Y (mm)" value={charges.row2_y_mm} onChange={(v) => patch(['layout', 'back', 'charges', 'row2_y_mm'], v)} />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[11px] font-bold text-slate-700 mb-2">LOGO (NJ mark)</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <NumField label="Logo X (mm)" value={logo.x_mm} hint="LEFT position of the logo." onChange={(v) => patch(['layout', 'logo', 'x_mm'], v)} />
+                  <NumField label="Logo Y (mm)" value={logo.y_mm} hint="TOP position of the logo." onChange={(v) => patch(['layout', 'logo', 'y_mm'], v)} />
+                  <NumField label="Logo width (mm)" value={logo.width_mm} min={0.1} hint="How wide the logo prints. Height follows automatically." onChange={(v) => patch(['layout', 'logo', 'width_mm'], v)} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 mt-4 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={!!form.verified}
+              onChange={(e) => patch(['verified'], e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            I printed one tag with these settings and the scanner read it back correctly.
+          </label>
+
+          <div className="flex items-center gap-2 mt-3">
+            <button
+              onClick={save}
+              disabled={busy}
+              className="flex-1 px-4 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            >
+              {busy ? 'Saving…' : 'Save tag settings'}
+            </button>
+            <button
+              onClick={reset}
+              disabled={busy}
+              className="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-lg text-sm font-semibold text-slate-600 disabled:opacity-50"
+            >
+              <RefreshCw size={14} className="inline mr-1" /> Undo edits
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

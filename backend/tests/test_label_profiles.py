@@ -1,0 +1,197 @@
+"""Tests for the label / tag print profiles (app/label_profiles.py) and the
+profile-driven TSPL builder in the stock router."""
+import asyncio
+
+import pytest
+
+from app import database as app_database
+from app import label_profiles
+from app.routers import stock
+
+
+SAMPLE_ITEM = {
+    "tag_number": 14001,
+    "item_name": "RING",
+    "purity": "22K",
+    "touch": "916",
+    "metal": "gold",
+    "gross_weight_grams": 2.329,
+    "net_weight_grams": 2.204,
+    "huid": "DKDIW9",
+    "size": "20",
+    "addons": [],
+}
+
+EXPECTED_HEADER = (
+    "SIZE 103.0 mm,36.0 mm\n"
+    "GAP 0.18 inch,0 inch\n"
+    "DIRECTION 1\n"
+    "REFERENCE 0,0\n"
+    "DENSITY 12\n"
+    "SPEED 3\n"
+    "CLS\n"
+    'RFID WRITE,0,H,0,12,EPC,"4E4A00014001"\n'
+)
+
+
+class _FakeCollection:
+    def __init__(self, docs=None):
+        self.docs = docs or []
+
+    async def find_one(self, query, *args, **kwargs):
+        for doc in self.docs:
+            if all(doc.get(k) == v for k, v in query.items()):
+                return doc
+        return None
+
+    async def update_one(self, query, update, upsert=False):
+        for doc in self.docs:
+            if all(doc.get(k) == v for k, v in query.items()):
+                doc.update(update.get("$set", {}))
+                return
+        if upsert:
+            new_doc = dict(query)
+            new_doc.update(update.get("$set", {}))
+            self.docs.append(new_doc)
+
+
+class _FakeDB:
+    def __init__(self):
+        self.settings = _FakeCollection([])
+
+
+@pytest.fixture()
+def fake_db(monkeypatch):
+    fake = _FakeDB()
+    monkeypatch.setattr(app_database, "db", fake)
+    return fake
+
+
+# --------------------------------------------------------------------------- #
+# File profiles
+# --------------------------------------------------------------------------- #
+def test_profiles_load_from_files():
+    files = label_profiles.reload_file_profiles()
+    assert "srk_tags" in files
+    assert "tagway" in files
+    assert files["srk_tags"]["verified"] is True
+    assert files["tagway"]["verified"] is False  # clone is untuned on purpose
+
+
+def test_default_profile_reproduces_shop_confirmed_tspl():
+    tspl, epc = stock.build_rfid_tspl(SAMPLE_ITEM)
+    assert epc == "4E4A00014001"
+    assert tspl.startswith(EXPECTED_HEADER)
+    assert tspl.endswith("PRINT 1,1\n")
+    # Front detail line + back barcode still land where the shop tuned them.
+    assert 'TEXT 46,35,"3",0,1,1,"RING"' in tspl
+    assert 'BARCODE 46,236,"128",34,0,0,2,2,"14001"' in tspl
+
+
+def test_profile_size_flows_into_printed_label():
+    profile = label_profiles.get_file_profile_sync("srk_tags")
+    profile["tspl"]["size_mm"] = [80.0, 26.0]
+    profile["tspl"]["gap_inch"] = [0.1, 0.0]
+    tspl, _ = stock.build_rfid_tspl(SAMPLE_ITEM, profile=profile)
+    assert tspl.startswith("SIZE 80.0 mm,26.0 mm\n")
+    assert "GAP 0.1 inch,0 inch\n" in tspl
+
+
+def test_epc_encoding_matches_legacy_rule():
+    profile = label_profiles.get_file_profile_sync("srk_tags")
+    assert label_profiles.tag_number_to_epc(14000, profile) == "4E4A00014000"
+    assert label_profiles.tag_number_to_epc(13999, profile) == format(13999, "012X")
+    with pytest.raises(ValueError):
+        label_profiles.tag_number_to_epc(100_000_000, profile)
+
+
+def test_encode_rfid_false_drops_write_command():
+    tspl, _ = stock.build_rfid_tspl(SAMPLE_ITEM, encode_rfid=False)
+    assert "RFID WRITE" not in tspl
+
+
+# --------------------------------------------------------------------------- #
+# Validation
+# --------------------------------------------------------------------------- #
+def test_validate_profile_update_rejects_bad_values():
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"tspl": {"size_mm": [1, 2]}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"tspl": {"direction": 5}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"tspl": {"density": 99}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({"epc_encoding": {"prefix_hex": "ZZ"}})
+    with pytest.raises(ValueError):
+        label_profiles.validate_profile_update({})
+
+
+def test_validate_profile_update_normalises():
+    clean = label_profiles.validate_profile_update(
+        {"tspl": {"size_mm": [50, 25], "speed": 4}, "epc_encoding": {"prefix_hex": "4e4a"}}
+    )
+    assert clean["tspl"] == {"size_mm": [50.0, 25.0], "speed": 4}
+    assert clean["epc_encoding"]["prefix_hex"] == "4E4A"
+
+
+# --------------------------------------------------------------------------- #
+# DB-backed overrides + active selection
+# --------------------------------------------------------------------------- #
+def test_active_profile_defaults_to_srk(fake_db):
+    assert asyncio.run(label_profiles.get_active_profile_name()) == "srk_tags"
+
+
+def test_override_roundtrip_and_reset(fake_db):
+    async def scenario():
+        await label_profiles.save_profile_override("tagway", {"tspl": {"size_mm": [60.0, 30.0]}})
+        merged = await label_profiles.get_profile("tagway")
+        assert merged["tspl"]["size_mm"] == [60.0, 30.0]
+        # File default stays intact underneath the override.
+        assert label_profiles.get_file_profile_sync("tagway")["tspl"]["size_mm"] == [103.0, 36.0]
+
+        restored = await label_profiles.clear_profile_override("tagway")
+        assert restored["tspl"]["size_mm"] == [103.0, 36.0]
+
+    asyncio.run(scenario())
+
+
+def test_layout_edit_moves_printed_positions(fake_db):
+    async def scenario():
+        await label_profiles.save_profile_override(
+            "tagway",
+            {"layout": {"text_x_mm": 5.0, "back": {"barcode": {"x_mm": 8.0, "y_mm": 22.0}}}},
+        )
+        profile = await label_profiles.get_profile("tagway")
+        tspl, _ = stock.build_rfid_tspl(SAMPLE_ITEM, profile=profile)
+        # 5.0mm @ 300dpi -> 59 dots (front), 8.0mm -> 94, 22.0mm -> 260 (barcode).
+        assert 'TEXT 59,35,"3",0,1,1,"RING"' in tspl
+        assert 'BARCODE 94,260,"128",34,0,0,2,2,"14001"' in tspl
+
+    asyncio.run(scenario())
+
+
+def test_save_override_rejects_unknown_profile(fake_db):
+    async def scenario():
+        with pytest.raises(KeyError):
+            await label_profiles.save_profile_override("nope", {"tspl": {"speed": 4}})
+
+    asyncio.run(scenario())
+
+
+def test_list_profiles_marks_active(fake_db):
+    async def scenario():
+        rows = await label_profiles.list_profiles()
+        by_name = {r["profile"]: r for r in rows}
+        assert by_name["srk_tags"]["is_active"] is True
+        assert by_name["tagway"]["is_active"] is False
+        assert by_name["tagway"]["todo_tune"]  # untuned clone carries its TODO list
+
+    asyncio.run(scenario())
+
+
+def test_label_profile_routes_registered():
+    paths = [route.path for route in stock.router.routes]
+    assert any(p.endswith("/label-profiles") for p in paths)
+    assert any(p.endswith("/label-profiles/active") for p in paths)
+    assert any(p.endswith("/label-profiles/{name}") for p in paths)
+    assert any(p.endswith("/label-profiles/{name}/reset") for p in paths)

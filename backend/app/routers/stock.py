@@ -22,6 +22,7 @@ from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, Field
 
 from app import database
+from app import label_profiles
 from app.utils.security import sanitize_mongodb_input
 from app.models.stock import (
     StockItem,
@@ -402,21 +403,23 @@ RFID_LOGO_THRESHOLD = 180
 _rfid_logo_bitmap_cache: Optional[tuple] = None
 
 
-def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, threshold=RFID_LOGO_THRESHOLD):
-    """Matches print_bridge/test_label_stock.py's png_to_tspl_bitmap exactly."""
+def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, threshold=RFID_LOGO_THRESHOLD, dpi=None, crop_px=2):
+    """PNG logo -> TSPL BITMAP. ``dpi`` defaults to the module 300 for compatibility."""
+    def _d(mm: float) -> int:
+        return round(mm * ((dpi or RFID_DPI) / 25.4))
+
     img = Image.open(path).convert("RGBA")
 
-    crop_px = 2
     img = img.crop((crop_px, crop_px, img.width - crop_px, img.height - crop_px))
 
     background = Image.new("RGBA", img.size, (255, 255, 255, 255))
     flattened = Image.alpha_composite(background, img).convert("L")
 
-    target_w_px = _rfid_d(target_w_mm)
+    target_w_px = _d(target_w_mm)
     scale = target_w_px / flattened.width
     target_h_px = max(1, round(flattened.height * scale))
 
-    max_h_px = _rfid_d(target_h_max_mm)
+    max_h_px = _d(target_h_max_mm)
     if target_h_px > max_h_px:
         target_h_px = max_h_px
         target_w_px = max(1, round(flattened.width * (max_h_px / flattened.height)))
@@ -442,12 +445,23 @@ def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, t
     return header, bytes(packed), resized.width, resized.height
 
 
-def _get_rfid_logo_bitmap():
-    """Build the NJ logo bitmap once and cache it (same image every label)."""
+def _get_rfid_logo_bitmap(profile: dict | None = None):
+    """Build the NJ logo bitmap. Cached for the default geometry."""
     global _rfid_logo_bitmap_cache
-    if _rfid_logo_bitmap_cache is None:
-        _rfid_logo_bitmap_cache = _png_to_tspl_bitmap(RFID_LOGO_PATH, RFID_LOGO_W_MM)
-    return _rfid_logo_bitmap_cache
+    if profile is None:
+        if _rfid_logo_bitmap_cache is None:
+            _rfid_logo_bitmap_cache = _png_to_tspl_bitmap(RFID_LOGO_PATH, RFID_LOGO_W_MM)
+        return _rfid_logo_bitmap_cache
+    logo = profile.get("logo") or {}
+    dpi = int((profile.get("printer") or {}).get("dpi", RFID_DPI))
+    return _png_to_tspl_bitmap(
+        RFID_LOGO_PATH,
+        float(logo.get("width_mm", RFID_LOGO_W_MM)),
+        float(logo.get("max_height_mm", RFID_LOGO_MAX_H_MM)),
+        int(logo.get("threshold", RFID_LOGO_THRESHOLD)),
+        dpi=dpi,
+        crop_px=int(logo.get("crop_px", 2)),
+    )
 
 
 # ---- TH340 label geometry (300 dpi) — mm-based, matches print_bridge/test_label.py ----
@@ -518,80 +532,136 @@ def build_rfid_tspl(
     *,
     direction: int | None = None,
     encode_rfid: bool = True,
+    profile: dict | None = None,
 ) -> tuple[str, str]:
-    """Build the TH340 TSPL payload and deterministic EPC for one calendar-fold tag.
+    """Build the TSPL payload and deterministic EPC for one calendar-fold tag.
 
-    Layout mirrors the shop-confirmed print_bridge/test_label.py:
+    Every print setting comes from ``profile`` (a label profile dict, see
+    ``app/label_profiles.py``). When ``profile`` is omitted the built-in
+    srk_tags file defaults are used, which reproduce the shop-confirmed layout
+    byte for byte.
+
+    Layout (default profile):
       - 103x36mm liner, 26mm square RFID pad on the LEFT (tail runs right, blank).
       - Both flaps print UPRIGHT (rotation 0); the fold is not flipped.
       - TOP flap    = item name, GW, NW, "{purity}{touch} {tag}", plus the NJ logo.
       - BOTTOM flap = HUID, barcode, "S:{size}", then up to four non-zero addon
         amounts ordered from largest to smallest.
     """
-    direction = RFID_DIRECTION if direction is None else direction
+    profile = profile or label_profiles.get_file_profile_sync()
+    tspl_cfg = profile.get("tspl") or {}
+    layout = profile.get("layout") or {}
+    front = layout.get("front") or {}
+    back = layout.get("back") or {}
+    charges = back.get("charges") or {}
+    logo_cfg = profile.get("logo") or {}
+    epc_cfg = profile.get("epc_encoding") or {}
+
+    dpi = int((profile.get("printer") or {}).get("dpi", RFID_DPI))
+    mm = dpi / 25.4
+
+    def d(value: float) -> int:
+        """Millimetres off the ruler -> printer dots at this profile's dpi."""
+        return round(value * mm)
+
+    def _num(value: object) -> str:
+        """Whole numbers print without a trailing .0 (e.g. 0.0 -> '0')."""
+        number = float(value)
+        return str(int(number)) if number == int(number) else str(number)
+
+    if direction is None:
+        direction = int(tspl_cfg.get("direction", RFID_DIRECTION))
 
     tag_number = int(item["tag_number"])
     tag = str(tag_number)
-    epc = tag_number_to_epc(tag_number)
+    epc = label_profiles.tag_number_to_epc(tag_number, profile)
 
     huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
     raw_size = str(item.get("size") or "").strip()
     size = sanitize_tspl_text(raw_size, 12) if raw_size else ""
 
-    inx = _rfid_d(3.9)
+    text_x = float(layout.get("text_x_mm", 3.9))
+    inx = d(text_x)
 
     lines: list[str] = []
 
     # FRONT (top half) — detail lines, upright (rotation 0)
-    y = _rfid_d(3.0)
+    y = d(float(front.get("start_y_mm", 3.0)))
+    line_step = d(float(front.get("line_step_mm", 3.1)))
     for font, text in _rfid_info_lines(item):
         lines.append(f'TEXT {inx},{y},"{font}",0,1,1,"{text}"')
-        y += _rfid_d(3.1)
+        y += line_step
 
     if Image is not None:
         # Raw bitmap bytes carried as a latin-1 string so they survive MongoDB
         # and the HTTP/JSON hop unchanged; the print bridge encodes the whole
         # TSPL job as latin-1 (1 char = 1 byte) instead of utf-8 before sending.
-        header_fmt, packed, _logo_w_px, _logo_h_px = _get_rfid_logo_bitmap()
-        bx, by = _rfid_d(RFID_LOGO_X_MM), _rfid_d(RFID_LOGO_Y_MM)
+        header_fmt, packed, _logo_w_px, _logo_h_px = _get_rfid_logo_bitmap(profile)
+        bx = d(float(logo_cfg.get("x_mm", RFID_LOGO_X_MM)))
+        by = d(float(logo_cfg.get("y_mm", RFID_LOGO_Y_MM)))
         lines.append(header_fmt.format(x=bx, y=by) + packed.decode("latin-1"))
 
     # BACK (bottom half) — upright HUID, barcode, size, charge grid
-    lines.append(f'TEXT {inx},{_rfid_d(17.0)},"3",0,1,1,"{huid}"')
-    lines.append(f'BARCODE {inx},{_rfid_d(20.0)},"128",34,0,0,2,2,"{tag}"')
+    huid_cfg = back.get("huid") or {}
+    lines.append(
+        f'TEXT {d(float(huid_cfg.get("x_mm", text_x)))},{d(float(huid_cfg.get("y_mm", 17.0)))}'
+        f',"{huid_cfg.get("font", "3")}",0,1,1,"{huid}"'
+    )
+    bar = back.get("barcode") or {}
+    lines.append(
+        f'BARCODE {d(float(bar.get("x_mm", text_x)))},{d(float(bar.get("y_mm", 20.0)))}'
+        f',"{bar.get("type", "128")}",{int(bar.get("height", 34))},0,0'
+        f',{int(bar.get("narrow", 2))},{int(bar.get("wide", 2))},"{tag}"'
+    )
+    size_cfg = back.get("size_text") or {}
     if size:
-        lines.append(f'TEXT {_rfid_d(20.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
+        lines.append(
+            f'TEXT {d(float(size_cfg.get("x_mm", 20.0)))},{d(float(size_cfg.get("y_mm", 20.0)))}'
+            f',"{size_cfg.get("font", "3")}",0,1,1,"S:{size}"'
+        )
 
-    cx1 = inx
-    cx2 = _rfid_d(18.0)
-    cy1 = _rfid_d(24.0)
-    cy2 = _rfid_d(27.0)
+    cx1 = d(float(charges.get("col1_x_mm", text_x)))
+    cx2 = d(float(charges.get("col2_x_mm", 18.0)))
+    cy1 = d(float(charges.get("row1_y_mm", 24.0)))
+    cy2 = d(float(charges.get("row2_y_mm", 27.0)))
+    charge_font = charges.get("font", "2")
+    max_items = int(charges.get("max_items", 4))
 
     addons = item.get("addons", [])
     top_charges = sorted(
         [(a.get("label", ""), a.get("amount", 0)) for a in addons if a.get("amount", 0) > 0],
         key=lambda x: x[1],
         reverse=True
-    )[:4]
+    )[:max_items]
 
     charge_positions = [(cx1, cy1), (cx2, cy1), (cx1, cy2), (cx2, cy2)]
     for i, (_label, amount) in enumerate(top_charges):
-        if i >= 4:
+        if i >= len(charge_positions):
             break
         cx, cy = charge_positions[i]
-        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
+        lines.append(f'TEXT {cx},{cy},"{charge_font}",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
-    rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n' if encode_rfid else ""
-    tspl = f'''SIZE {RFID_LABEL_W_MM} mm,{RFID_LABEL_H_MM} mm
-GAP 0.18 inch,0 inch
+
+    size_w, size_h = (tspl_cfg.get("size_mm") or [RFID_LABEL_W_MM, RFID_LABEL_H_MM])[:2]
+    gap_w, gap_o = (tspl_cfg.get("gap_inch") or [0.18, 0.0])[:2]
+    ref_x, ref_y = (tspl_cfg.get("reference_mm") or [0.0, 0.0])[:2]
+    density = int(tspl_cfg.get("density", 12))
+    speed = int(tspl_cfg.get("speed", 3))
+    clear_buffer = "CLS\n" if tspl_cfg.get("clear_buffer", True) else ""
+    sets_a, sets_b = (tspl_cfg.get("print_sets") or [1, 1])[:2]
+
+    epc_len = int(epc_cfg.get("length_hex_chars", 12))
+    rfid_cmd = f'RFID WRITE,0,H,0,{epc_len},EPC,"{epc}"\n' if encode_rfid else ""
+
+    tspl = f'''SIZE {float(size_w)} mm,{float(size_h)} mm
+GAP {_num(gap_w)} inch,{_num(gap_o)} inch
 DIRECTION {direction}
-REFERENCE 0,0
-DENSITY 12
-SPEED 3
-CLS
-{rfid_cmd}{body}
-PRINT 1,1
+REFERENCE {_num(ref_x)},{_num(ref_y)}
+DENSITY {density}
+SPEED {speed}
+{clear_buffer}{rfid_cmd}{body}
+PRINT {_num(sets_a)},{_num(sets_b)}
 '''
     return tspl, epc
 
@@ -2143,7 +2213,8 @@ async def queue_rfid_print_job(
         await _sync_print_job_to_stock(existing, current_user["username"])
         return {"job": _public_mongo_document(existing), "already_queued": True}
 
-    tspl, epc = build_rfid_tspl(item)
+    profile = await label_profiles.get_profile(payload.profile)
+    tspl, epc = build_rfid_tspl(item, profile=profile)
     queue_meta = _PRINT_QUEUE_META.get() or {}
     now = queue_meta.get("created_at") or get_ist_now_isoformat()
     job = {
@@ -2153,6 +2224,7 @@ async def queue_rfid_print_job(
         "stock_item_id": str(item.get("id") or payload.tag_number),
         "printer": RFID_PRINTER_NAME,
         "command_language": "TSPL",
+        "label_profile": profile["profile"],
         "tspl": tspl,
         "rfid_epc": epc,
         "tag_print_reason": (
@@ -2412,12 +2484,17 @@ async def get_label_tspl(
     unavailable_reason = _stock_item_unavailable_reason(item)
     if unavailable_reason:
         raise HTTPException(status_code=400, detail=unavailable_reason)
-    tspl, epc = build_rfid_tspl(item)
+    profile = await label_profiles.get_profile()
+    tspl, epc = build_rfid_tspl(item, profile=profile)
     return {
         "tag_number": tag_number,
         "rfid_epc": epc,
         "tspl": tspl,
-        "label_size_mm": {"width": 68, "height": 26},
+        "label_profile": profile["profile"],
+        "label_size_mm": {
+            "width": (profile.get("tspl", {}).get("size_mm") or [103.0, 36.0])[0],
+            "height": (profile.get("tspl", {}).get("size_mm") or [103.0, 36.0])[1],
+        },
         "printer": "TSC TH340R",
         "verify_required": True,
     }
@@ -4148,6 +4225,118 @@ async def update_print_mode_setting(
         "updated_by": current_user["username"],
         "updated_at": now,
     }
+# ============================================================================
+# LABEL PROFILES - tag size + print settings per physical tag type
+# ============================================================================
+class LabelProfileActivateRequest(BaseModel):
+    name: str = Field(..., max_length=60)
+
+
+@router.get("/label-profiles")
+async def get_label_profiles(
+    current_user: dict = Depends(require_stock_view),
+):
+    """List every label/tag print profile, with the active one flagged."""
+    return {
+        "active": await label_profiles.get_active_profile_name(),
+        "profiles": await label_profiles.list_profiles(),
+    }
+
+
+@router.get("/label-profiles/active")
+async def get_active_label_profile(
+    current_user: dict = Depends(require_stock_view),
+):
+    """Full settings of the profile that new print jobs will use."""
+    return await label_profiles.get_profile()
+
+
+@router.put("/label-profiles/active")
+async def set_active_label_profile(
+    payload: LabelProfileActivateRequest,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Choose which tag profile every new print job uses. Admin-only."""
+    try:
+        profile = await label_profiles.get_profile(payload.name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await label_profiles.set_active_profile_name(profile["profile"])
+    await create_audit_log(
+        action="label_profile_activated",
+        resource_type="system_setting",
+        resource_id=profile["profile"],
+        user=current_user,
+        details={"profile": profile["profile"]},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return await label_profiles.get_profile()
+
+
+@router.get("/label-profiles/{name}")
+async def get_label_profile(
+    name: str,
+    current_user: dict = Depends(require_stock_view),
+):
+    """Full settings of one label profile."""
+    try:
+        return await label_profiles.get_profile(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.put("/label-profiles/{name}")
+async def update_label_profile(
+    name: str,
+    payload: dict,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Tune a profile's size / gap / direction / density / speed / EPC. Admin-only.
+
+    Saved as an override in settings; the shipped file defaults stay intact and
+    can be restored with the reset endpoint.
+    """
+    try:
+        updated = await label_profiles.save_profile_override(name, payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_updated",
+        resource_type="system_setting",
+        resource_id=name,
+        user=current_user,
+        details={"fields": sorted(payload.keys())},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return updated
+
+
+@router.post("/label-profiles/{name}/reset")
+async def reset_label_profile(
+    name: str,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Discard UI overrides and fall back to the shipped file defaults. Admin-only."""
+    try:
+        restored = await label_profiles.clear_profile_override(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_reset",
+        resource_type="system_setting",
+        resource_id=name,
+        user=current_user,
+        details={"profile": name},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return restored
+
+
 @router.post("/print-jobs/bulk")
 async def queue_rfid_print_jobs_bulk_from_existing(
     payload: BulkPrintRequest,
@@ -4210,7 +4399,8 @@ async def queue_rfid_print_jobs_bulk_from_existing(
         if not epc:
             epc = tag_number_to_epc(tag_num)
 
-        tspl, _ = build_rfid_tspl(item)
+        profile = await label_profiles.get_profile()
+        tspl, _ = build_rfid_tspl(item, profile=profile)
 
         job = {
             "id": str(uuid.uuid4()),
