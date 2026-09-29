@@ -205,6 +205,9 @@ def test_advance_and_invoice_change_together(monkeypatch):
         "advance_id": "advance-1",
         "amount": 100,
         "idempotency_key": "advance-use-0001",
+        # The advance's own firm must be snapshotted so a cancellation restores
+        # the money to the firm it came from, even when the use is cross-firm.
+        "firm_id": "NJ",
     }]
     assert all(session is not None for session in db.advances.sessions)
     assert all(session is not None for session in db.invoices.sessions)
@@ -544,3 +547,79 @@ def test_cross_firm_use_rejects_an_inactive_advance(monkeypatch):
 
     assert exc_info.value.status_code == 400
     assert "not active" in exc_info.value.detail
+
+
+# ── The third advance_breakdown writer ───────────────────────────────────────
+#
+# There are three places that append to an invoice's `advance_breakdown`: the
+# finalize path and the correction allocator (both in billing.py), and this
+# settle endpoint. All three must record the advance's OWN firm, because a fully
+# consumed advance is purged and the restore recreates it in that firm.
+#
+# Missing it here meant a cross-firm advance applied from the Advance Money
+# screen was snapshotted without its firm, so cancelling the bill would have
+# restored the customer's money into the invoice's firm instead of the firm it
+# actually came from. Caught by adversarial review, not by the original tests.
+
+
+def test_settle_records_the_advance_own_firm_when_cross_firm(monkeypatch):
+    """An NJ advance settling an IE1 bill must be snapshotted as NJ."""
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="IE1"),
+        advance_document=advance_doc(firm_id="NJ"),
+        request_firm="IE1",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    entry = db.invoices.document["advance_breakdown"][0]
+    assert entry["advance_id"] == "advance-1"
+    assert entry["firm_id"] == "NJ", (
+        "the advance's own firm must be snapshotted, or a cancellation restores "
+        "the money into the wrong firm"
+    )
+
+
+def test_settle_records_the_advance_own_firm_for_the_other_direction(monkeypatch):
+    """And an IE1 advance settling an NJ bill must be snapshotted as IE1."""
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="NJ"),
+        advance_document=advance_doc(firm_id="IE1"),
+        request_firm="NJ",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert db.invoices.document["advance_breakdown"][0]["firm_id"] == "IE1"
+
+
+def test_settle_records_a_firm_for_a_same_firm_use_too(monkeypatch):
+    """The same-firm path must also snapshot, so the record is uniform."""
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="NJ"),
+        advance_document=advance_doc(firm_id="NJ"),
+        request_firm="NJ",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert db.invoices.document["advance_breakdown"][0]["firm_id"] == "NJ"
+
+
+def test_settle_defaults_a_legacy_advance_without_a_firm_to_nj(monkeypatch):
+    """Legacy advance documents carry no firm_id; they must not write None."""
+    legacy = advance_doc()
+    legacy.pop("firm_id")
+    db, request, user = install(
+        monkeypatch,
+        invoice_document=invoice(firm_id="NJ"),
+        advance_document=legacy,
+        request_firm="NJ",
+    )
+
+    asyncio.run(advance.use_advance("advance-1", body(), request, user))
+
+    assert db.invoices.document["advance_breakdown"][0]["firm_id"] == "NJ"

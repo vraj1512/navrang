@@ -29,7 +29,6 @@ from app.dependencies import (
     require_admin_or_staff,
     require_admin,
     verify_firm_access,
-    firm_scope_filter,
 )
 from app.models.user import UserRole
 from app.permissions import user_has_permission
@@ -794,11 +793,9 @@ async def get_customer_mini360(
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
         inv_firm_filter = _invoice_firm_filter("IE1")
-        adv_firm_filter = firm_scope_filter("IE1")
     else:
         _nj_or = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
         inv_firm_filter = {"$or": _nj_or}
-        adv_firm_filter = {"$or": _nj_or}
 
     recent_invoices = []
     async for inv in database.db.invoices.find(
@@ -818,8 +815,13 @@ async def get_customer_mini360(
     total_purchases = total_pipeline[0] if total_pipeline else {"total": 0, "count": 0}
 
     advance_balance = 0
+    # Deliberately firm-agnostic (owner decision 2026-09-29): advances are usable
+    # across firms, so the "advance available" figure the POS shows must include
+    # the customer's advances from every firm. This matches CustomersPage and the
+    # now firm-agnostic finalize allocation. Invoices above stay strictly
+    # firm-scoped.
     async for adv in database.db.advances.find(
-        {"customer_id": customer_id, "status": "Active", **adv_firm_filter}
+        {"customer_id": customer_id, "status": "Active"}
     ):
         advance_balance += adv.get("remaining_amount", adv.get("amount", 0))
 
