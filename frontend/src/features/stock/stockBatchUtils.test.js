@@ -7,13 +7,12 @@ import {
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 
-test('shows Oxidise in quick charges and the requested polish choices under More', () => {
-  expect(COMMON_ADDONS).toContain('Oxidise');
-  expect(COMMON_ADDONS).not.toContain('Copy Rhodium');
-  expect(ADDON_TYPES.some(({ type }) => type === 'Copy Rhodium')).toBe(false);
-  expect(MORE_ADDON_TYPES.map(({ type }) => type)).toEqual(expect.arrayContaining([
-    'Oxidise + Dull Polish', 'Dull Polish',
-  ]));
+test('shows corrected addon names and Copper Core in quick charges', () => {
+  expect(COMMON_ADDONS).toContain('Oxidized');
+  expect(COMMON_ADDONS).toContain('Copper Core');
+  expect(ADDON_TYPES.some(({ type }) => type === 'Swarovski')).toBe(true);
+  expect(ADDON_TYPES.some(({ type }) => type === 'Copper Core')).toBe(true);
+  expect(MORE_ADDON_TYPES.map(({ type }) => type)).toEqual(expect.arrayContaining(['Poto', 'Moti']));
 });
 
 test('splits old-stock value 70/30 and keeps hallmark fixed at 75 per piece', () => {
@@ -112,8 +111,14 @@ test('only accepts a complete canonical POS purity tuple', () => {
   expect(huidPurityForStockTouch('916')).toBe('916');
 });
 
-test('calculates net weight exactly once from physical weights', () => {
-  expect(computeNetWeight(completeRow)).toBe(9.65);
+test('subtracts Copper Core weight from gold net weight exactly once', () => {
+  expect(computeNetWeight({ ...completeRow, addons: [{ addon_type: 'Copper Core', weight: 2 }] })).toBe(7.65);
+  expect(buildStockPayload({ ...completeRow, addons: [{ addon_type: 'Copper Core', weight: 2, quantity: 1, amount: 0 }], huids: [{ huid: 'ABC123' }] }, { batch_id: 'B-1', supplier_batch: '', po_number: '' }, null)).toMatchObject({
+    net_weight_grams: 7.65,
+    huids: [],
+    huid_manager_entry_ids: [],
+    hallmark_state: 'stamped_no_huid',
+  });
 });
 
 test('blocks a stock row when deductions reduce net weight to zero', () => {

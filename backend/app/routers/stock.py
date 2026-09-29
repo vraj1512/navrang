@@ -183,6 +183,11 @@ def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dic
     return normalized
 
 
+def _copper_core_weight(addons: list[dict]) -> float:
+    return sum(float(addon.get("weight") or 0) for addon in addons or []
+               if str(addon.get("addon_type") or "").strip().lower() == "copper core")
+
+
 def _rollup_stock_addons(addons: list[dict]) -> dict:
     """Keep legacy charge totals in sync with the detailed POS addon rows.
 
@@ -2991,6 +2996,11 @@ async def update_stock_item(
             source_addons, update_fields.get("piece_count", item.get("piece_count") or 1)
         )
         update_fields.update(_rollup_stock_addons(update_fields["addons"]))
+        if _copper_core_weight(update_fields["addons"]) > 0:
+            update_fields["huids"] = []
+            update_fields["huid"] = None
+            update_fields["hallmark_state"] = "stamped_no_huid"
+            update_fields["has_bis_hallmark"] = False
 
     required_staff_fields = {"supplier_id", "supplier_purity", "image_urls"}
     if (
@@ -3081,8 +3091,9 @@ async def update_stock_item(
             merged.get("gross_weight_grams", 0)
             - merged.get("less_weight_grams", 0)
             - merged.get("packaging_weight_grams", 0)
-            - merged.get("melting_ghat_grams", 0),
-            4
+            - merged.get("melting_ghat_grams", 0)
+            - _copper_core_weight(merged.get("addons") or []),
+            4,
         )
         if net_weight <= 0:
             raise HTTPException(

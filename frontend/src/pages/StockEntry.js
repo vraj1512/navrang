@@ -15,6 +15,7 @@ import {
   DEFAULT_SILVER_SELLING_PERCENT, PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload,
   hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow,
   normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow,
+  isCopperCoreRow, copperCoreWeight,
 } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
@@ -29,7 +30,7 @@ const LOCATION_OPTIONS = ['showroom', 'vault', 'karigar', 'other'];
 // Net weight = gross - less - packaging - melting_ghat (mirrors backend auto-calc).
 function computeNet(f) {
   const n = (x) => Number(x) || 0;
-  const net = n(f.gross_weight_grams) - n(f.less_weight_grams) - n(f.packaging_weight_grams) - n(f.melting_ghat_grams);
+  const net = n(f.gross_weight_grams) - n(f.less_weight_grams) - n(f.packaging_weight_grams) - n(f.melting_ghat_grams) - copperCoreWeight(f);
   return net > 0 ? Number(net.toFixed(3)) : 0;
 }
 
@@ -500,7 +501,8 @@ function SingleStockEntry({ tagNumber }) {
         amount: addonType === 'Hallmark' ? quantity * HALLMARK_RATE_PER_PIECE : (Number(addon.amount) || 0),
       };
     });
-    const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(f) };
+    const normalizedForWeight = { ...f, addons };
+    const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(normalizedForWeight) };
     // OG weight is informational only: send it when toggled on and filled, otherwise clear it.
     p.og_net_weight_grams = f.use_og_weight && String(f.og_net_weight_grams ?? '').trim() !== ''
       ? Number(f.og_net_weight_grams)
@@ -521,10 +523,14 @@ function SingleStockEntry({ tagNumber }) {
       p.supplier_purity = null;
       p.melting = Number(f.melting) || 0;
     } else {
-      p.huids = cleanHuidsForPayload(f.huids, f.category);
+      p.huids = isCopperCoreRow(f) ? [] : cleanHuidsForPayload(f.huids, f.category);
       // Keep Manager record IDs separate from the public HUID slot payload so the
       // backend can atomically consume exactly the entries selected for this item.
-      p.huid_manager_entry_ids = huidManagerEntryIds(f.huids);
+      p.huid_manager_entry_ids = isCopperCoreRow(f) ? [] : huidManagerEntryIds(f.huids);
+      if (isCopperCoreRow(f)) {
+        p.hallmark_state = 'stamped_no_huid';
+        p.has_bis_hallmark = false;
+      }
       if (p.huids.some((slot) => slot.huid)) {
         p.hallmark_state = 'huid_done';
         p.has_bis_hallmark = true;
@@ -552,17 +558,27 @@ function SingleStockEntry({ tagNumber }) {
   function addAddon(type) {
     setF((current) => {
       if (type === 'Hallmark' && (current.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return current;
-      return { ...current, addons: [...(current.addons || []), makeAddon(type, current.piece_count)] };
+      const addons = [...(current.addons || []), makeAddon(type, current.piece_count)];
+      return {
+        ...current,
+        addons,
+        ...(isCopperCoreRow({ addons }) ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
     });
   }
 
   function updateAddon(index, field, value) {
-    setF((current) => ({
-      ...current,
-      addons: (current.addons || []).map((addon, addonIndex) => (
+    setF((current) => {
+      const addons = (current.addons || []).map((addon, addonIndex) => (
         addonIndex === index ? recalcAddon(addon, field, value) : addon
-      )),
-    }));
+      ));
+      const copperCore = isCopperCoreRow({ addons });
+      return {
+        ...current,
+        addons,
+        ...(copperCore ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
+    });
   }
 
   function removeAddon(index) {
@@ -931,7 +947,7 @@ function SingleStockEntry({ tagNumber }) {
             </div>
           )}
 
-          {!isSilverRow(f) && (
+          {!isSilverRow(f) && !isCopperCoreRow(f) && (
             <>
               <div className="mt-4 text-[11px] font-semibold text-[#9A8674]">MAKING &amp; CHARGES (₹)</div>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -972,6 +988,11 @@ function SingleStockEntry({ tagNumber }) {
                 onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
               />
             </>
+          )}
+          {!isSilverRow(f) && isCopperCoreRow(f) && (
+            <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+              Copper Core bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
+            </div>
           )}
 
           <section>
