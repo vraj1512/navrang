@@ -135,6 +135,8 @@ export default function StockList() {
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [printingTags, setPrintingTags] = useState(() => new Set());
+  const [tagProfiles, setTagProfiles] = useState([]);
+  const [printProfile, setPrintProfile] = useState('');
   const [recentBatches, setRecentBatches] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
   const [noTagBusy, setNoTagBusy] = useState(() => new Set());
@@ -246,6 +248,18 @@ export default function StockList() {
       .catch(() => { /* stock list remains usable if batch history is unavailable */ });
   }, []);
 
+  // Load tag/label profiles so the print button targets the tag roll you loaded.
+  useEffect(() => {
+    get('/stock/label-profiles')
+      .then((res) => {
+        const profiles = res.data?.profiles || [];
+        setTagProfiles(profiles);
+        const active = profiles.find((p) => p.is_active) || profiles[0];
+        if (active) setPrintProfile(active.profile);
+      })
+      .catch(() => { /* printing still uses the server's active profile */ });
+  }, []);
+
   async function changeStatus(tagNumber, newStatus) {
     try {
       await post(`/stock/${tagNumber}/status`, { new_status: newStatus });
@@ -259,7 +273,10 @@ export default function StockList() {
   async function printLabel(tagNumber) {
     setPrintingTags((current) => new Set(current).add(tagNumber));
     try {
-      const res = await post('/stock/print-queue', { tag_number: Number(tagNumber) });
+      const res = await post('/stock/print-queue', {
+        tag_number: Number(tagNumber),
+        ...(printProfile ? { profile: printProfile } : {}),
+      });
       const data = res.data || res;
       if (!data?.job?.id && !data?.job_id && !data?.id) throw new Error('Print queue did not return a job');
       toast.success('RFID tag queued for printer. Scan after printing to verify.');
@@ -599,6 +616,18 @@ export default function StockList() {
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
           </select>
+          {canPrintStock && tagProfiles.length > 0 && (
+            <label className="inline-flex items-center gap-1 bg-white border rounded-lg px-2 py-2 text-sm" title="Which tag roll is loaded in the printer">
+              <Printer size={15} className="text-gray-400" />
+              <select value={printProfile} onChange={(e) => setPrintProfile(e.target.value)} className="outline-none bg-transparent text-sm">
+                {tagProfiles.map((p) => (
+                  <option key={p.profile} value={p.profile}>
+                    {p.display_name || p.profile}{p.is_active ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'}`}>
             <Filter size={15} /> More filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
           </button>

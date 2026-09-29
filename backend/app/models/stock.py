@@ -569,6 +569,11 @@ class PrintQueueRequest(BaseModel):
     copies: int = Field(1, ge=1, le=1)
     force_reprint: bool = False
     reason: Optional[str] = None
+    profile: Optional[str] = Field(
+        None,
+        max_length=60,
+        description="Label profile name to print with. Defaults to the active profile.",
+    )
 
 
 class BulkPrintQueueRequest(BaseModel):
