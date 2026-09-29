@@ -2793,6 +2793,20 @@ async def allow_no_tag_sale(
     return StockItem(**updated)
 
 
+# NOTE: this route must stay ABOVE GET /{tag_number}. FastAPI matches routes in
+# declaration order, so a one-segment /label-profiles would otherwise be
+# swallowed by the int-typed /{tag_number} route and fail with a 422.
+@router.get("/label-profiles")
+async def get_label_profiles(
+    current_user: dict = Depends(require_stock_view),
+):
+    """List every label/tag print profile, with the active one flagged."""
+    return {
+        "active": await label_profiles.get_active_profile_name(),
+        "profiles": await label_profiles.list_profiles(),
+    }
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -4232,17 +4246,6 @@ async def update_print_mode_setting(
 # ============================================================================
 class LabelProfileActivateRequest(BaseModel):
     name: str = Field(..., max_length=60)
-
-
-@router.get("/label-profiles")
-async def get_label_profiles(
-    current_user: dict = Depends(require_stock_view),
-):
-    """List every label/tag print profile, with the active one flagged."""
-    return {
-        "active": await label_profiles.get_active_profile_name(),
-        "profiles": await label_profiles.list_profiles(),
-    }
 
 
 @router.get("/label-profiles/active")
