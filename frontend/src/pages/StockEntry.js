@@ -276,6 +276,15 @@ function SingleStockEntry({ tagNumber }) {
 
   const changeMetal = (value) => set('metal')({ target: { value } });
 
+  const setPieceCount = (piece_count) => setF((current) => ({
+    ...current,
+    piece_count,
+    huids: isSilverRow(current) ? [] : syncHuidSlots(current.huids, piece_count, {
+      grossWeightGrams: current.gross_weight_grams,
+      category: current.category,
+    }),
+  }));
+
   async function applyCategoryDefaults() {
     const metal = f.metal || 'Gold';
     const category = String(f.category || '').trim();
@@ -923,11 +932,11 @@ function SingleStockEntry({ tagNumber }) {
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-[#9A8674]">QUANTITY</span>
-            {[['BANGLE', 1], ['BANGLES', 2]].map(([label, count]) => (
+            {[['BANGLE', 1], ['BANGLES', 2], ['4 BANGLES', 4]].map(([label, count]) => (
               <button
                 key={label}
                 type="button"
-                onClick={() => setF((current) => ({ ...current, piece_count: count }))}
+                onClick={() => setPieceCount(count)}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${Number(f.piece_count) === count ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-[#FFFDF8] text-[#5C0E1B] hover:border-[#B58A3A]'}`}
               >
                 {label} ({count})
