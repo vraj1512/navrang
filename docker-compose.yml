@@ -28,6 +28,11 @@ services:
     # Run once after first start: docker exec nj-mongodb mongosh ... rs.initiate(...)
     # Generate keyfile: openssl rand -base64 756 > mongo-keyfile && chmod 400 mongo-keyfile
     command: ["--auth", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       # This probe spawns mongosh (a Node.js process) inside the container on
       # every run, so it needs memory to answer "is mongo alive?". On 2026-08-28
