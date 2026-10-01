@@ -626,6 +626,7 @@ async def list_orders(
     sort_by: str = "created_at",
     sort_order: int = -1,
     firm_id: Optional[str] = Query("NJ"),
+    request: Request = None,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -643,8 +644,9 @@ async def list_orders(
 
     query = {"deleted_at": None}
 
-    # Firm filter: NJ is the default and includes legacy records without firm_id
-    resolved_firm_id = firm_id or "NJ"
+    # Firm filter: NJ is the default and includes legacy records without firm_id.
+    # IE1 requires a valid firm token, so a plain firm_id query param can't unlock it.
+    resolved_firm_id = verify_firm_access(firm_id or "NJ", request) if request else (firm_id or "NJ")
     if resolved_firm_id == "NJ":
         query["$or"] = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
     else:

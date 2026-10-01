@@ -29,7 +29,7 @@ const BottomNavigation = () => {
 
   const allItems = [
     { id: 'home',      label: 'Home',      Icon: Home,        path: '/',          module: null },
-    { id: 'pos',       label: 'POS',       Icon: IndianRupee, path: '/pos',       module: 'billing' },
+    { id: 'pos',       label: 'POS',       Icon: IndianRupee, path: '/pos',       module: 'billing.create' },
     { id: 'customers', label: 'Customers', Icon: Users,       path: '/customers', module: 'customers' },
     { id: 'reports',   label: 'Reports',   Icon: BarChart3,   path: '/reports',   module: 'reports' },
   ];
