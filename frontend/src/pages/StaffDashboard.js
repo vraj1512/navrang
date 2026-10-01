@@ -144,7 +144,7 @@ const StaffDashboard = () => {
 
     if (canAccess('orders')) {
       tasks.push(
-        get(`/orders?start_date=${today}&end_date=${today}&page_size=1`)
+        get(`/orders?from_date=${today}&to_date=${today}&page_size=1`)
           .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, todayOrders: r.data?.total || 0 })))
           .catch(() => {})
       );

@@ -175,6 +175,8 @@ async def get_jewellery_entries(
     page: int = 1,
     page_size: int = 50,
     supplier_id: str = None,
+    start_date: str = None,
+    end_date: str = None,
     _: dict = Depends(require_jewellery_access),
     request: Request = None,
     firm_id: str = Query("NJ", description="Verified firm context")
@@ -186,6 +188,13 @@ async def get_jewellery_entries(
     if supplier_id:
         # FIXED: supplier_id is in items array, not at entry level
         query["items.supplier_id"] = supplier_id
+    if start_date or end_date:
+        entry_date = {}
+        if start_date:
+            entry_date["$gte"] = start_date
+        if end_date:
+            entry_date["$lte"] = end_date
+        query["entry_date"] = entry_date
 
     result = await paginate_results(
         collection=database.db.jewellery_entries,

@@ -726,6 +726,7 @@ from app.utils.audit import create_audit_log
 
 @router.get("/billing/today-stats")
 async def get_today_stats(
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
@@ -733,7 +734,7 @@ async def get_today_stats(
     from app.utils.datetime_utils import get_ist_now as _get_ist
     today_start = _get_ist().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
-    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     if firm_id == "IE1":
         firm_filter = _invoice_firm_filter("IE1")
     else:
