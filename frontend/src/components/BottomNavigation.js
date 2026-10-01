@@ -41,7 +41,7 @@ const BottomNavigation = () => {
   if (navItems.length === 0) navItems.push(allItems[0]);
 
   const isActive = (path) => {
-    if (path === '/') return location.pathname === '/' || location.pathname === '/command-center' || location.pathname === '/dashboard';
+    if (path === '/') return location.pathname === '/' || location.pathname === '/command-center' || location.pathname === '/dashboard' || location.pathname === '/staff-dashboard' || location.pathname === '/karigar-dashboard';
     return location.pathname === path || location.pathname.startsWith(path + '/');
   };
 

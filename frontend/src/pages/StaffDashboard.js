@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
@@ -7,6 +7,7 @@ import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
 import GlobalSearch from '../components/GlobalSearch';
 import NotificationSystem from '../components/NotificationSystem';
+import AppLayout from '../components/AppLayout';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut, IndianRupee,
   PlusCircle, Sparkles, Moon, Sun, Camera,
@@ -20,7 +21,7 @@ import {
  */
 const StaffDashboard = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, hasModuleAccess } = useAuth();
   const { currentFirmId } = useSecondFirm();
 
   const [darkMode, setDarkMode] = useState(() => {
@@ -46,17 +47,17 @@ const StaffDashboard = () => {
     recently_delivered: { settlements: [], supplier_returns: [] }
   });
   const [loadingDelivery, setLoadingDelivery] = useState(false);
+  const requestId = useRef(0);
 
   // Today's KPI — shown if user has today_summary module access
   const [todaySummary, setTodaySummary] = useState(null);
-  const showKPI = user?.allowed_modules?.includes('today_summary');
+  const showKPI = hasModuleAccess('today_summary');
 
   // Staff navigation modules - all available modules (filtered by permission below)
   const allStaffModules = [
-    // Billing (global — always visible)
-    { label: 'POS / Billing', path: '/pos', icon: IndianRupee, color: 'from-emerald-500 to-emerald-600', desc: 'Create invoices', module: 'billing' },
-    { label: 'Invoices', path: '/invoices', icon: FileText, color: 'from-slate-500 to-slate-600', desc: 'View all invoices', module: 'billing' },
-    { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'from-amber-500 to-amber-600', desc: 'Customer advance deposits', module: 'billing' },
+    { label: 'POS / Billing', path: '/pos', icon: IndianRupee, color: 'from-emerald-500 to-emerald-600', desc: 'Create invoices', module: 'billing.create' },
+    { label: 'Invoices', path: '/invoices', icon: FileText, color: 'from-slate-500 to-slate-600', desc: 'View all invoices', module: 'billing.view' },
+    { label: 'Advance Money', path: '/advance-money', icon: Wallet, color: 'from-amber-500 to-amber-600', desc: 'Customer advance deposits', module: 'customer_finance' },
     // Core modules
     { label: 'My Orders', path: '/orders', icon: Package, color: 'from-blue-500 to-blue-600', desc: 'View and manage orders', module: 'orders' },
     { label: 'Karigar View', path: '/orders/karigar', icon: Users, color: 'from-orange-500 to-orange-600', desc: 'Karigar assigned work', module: 'orders' },
@@ -65,21 +66,23 @@ const StaffDashboard = () => {
     { label: 'Jewellery Card', path: '/jewellery-card', icon: Camera, color: 'from-pink-500 to-pink-600', desc: 'Create & share jewellery cards', module: 'jewellery' },
     { label: 'Settlements', path: '/settlement', icon: HandCoins, color: 'from-emerald-500 to-emerald-600', desc: 'Supplier settlements', module: 'settlements' },
     { label: 'Customers', path: '/customers', icon: Users, color: 'from-amber-500 to-amber-600', desc: 'Customer database', module: 'customers' },
-    { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries', module: 'orders' },
+    { label: 'Parcel Delivery', path: '/parcel-delivery', icon: Truck, color: 'from-cyan-500 to-cyan-600', desc: 'Track & manage deliveries', module: null },
     { label: 'Ledger', path: '/ledger', icon: BarChart3, color: 'from-indigo-500 to-indigo-600', desc: 'Account ledger', module: 'ledger' },
     { label: 'Supplier Returns', path: '/supplier-returns', icon: ArrowLeft, color: 'from-rose-500 to-rose-600', desc: 'Return items to suppliers', module: 'settlements' },
-    { label: 'Payment Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Send payment reminders', module: 'installments' },
+    { label: 'Dues & Reminders', path: '/payment-reminders', icon: Bell, color: 'from-orange-500 to-orange-600', desc: 'Manage customer dues', module: ['installments', 'customers'] },
     { label: 'Customer Debits', path: '/customer-debits', icon: CreditCard, color: 'from-red-500 to-red-600', desc: 'Manage customer debits', module: 'customers' },
     { label: 'Gold Inventory', path: '/inventory', icon: Coins, color: 'from-amber-500 to-yellow-600', desc: 'Gold stock management', module: 'inventory' },
     { label: 'Cash Flow', path: '/cash-flow', icon: Wallet, color: 'from-green-500 to-teal-600', desc: 'Track money across accounts', module: 'cash_flow' }
   ];
 
   // Filter modules based on user's allowed_modules
-  const staffModules = allStaffModules.filter(mod => {
-    const alwaysAllowed = ['billing', 'orders', 'jewellery', 'settlements', 'ledger', 'customers'];
-    if (alwaysAllowed.includes(mod.module)) return true;
-    return user?.allowed_modules?.includes(mod.module);
-  });
+  const canAccess = (module) => !module || (Array.isArray(module)
+    ? module.some(hasModuleAccess)
+    : hasModuleAccess(module));
+  const staffModules = allStaffModules.filter(({ module }) => canAccess(module));
+  const canManageApprovals = hasModuleAccess('approvals_manage');
+  // Money figures are owner-only: staff see counts and queues, never rupee totals.
+  const isOwner = user?.role === 'admin';
 
   useEffect(() => {
     if (darkMode) {
@@ -109,7 +112,13 @@ const StaffDashboard = () => {
 
   const fetchStaffData = async () => {
     setLoading(true);
-    const today = new Date().toISOString().split('T')[0];
+    const currentRequest = ++requestId.current;
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const today = `${date.year}-${date.month}-${date.day}`;
+    const isCurrentRequest = () => requestId.current === currentRequest;
 
     // Run all independent fetches CONCURRENTLY instead of one-after-another.
     // On the staff Android phones this was a 6-request waterfall — each await
@@ -117,27 +126,33 @@ const StaffDashboard = () => {
     // fires them together; each updates its own slice of state as it resolves.
     const tasks = [];
 
-    tasks.push(
-      get('/approvals/count')
-        .then(r => setStats(prev => ({ ...prev, pendingApprovals: r.data?.count || 0 })))
-        .catch(() => {})
-    );
+    if (canManageApprovals) {
+      tasks.push(
+        get('/approvals/count', { params: { firm_id: currentFirmId } })
+          .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, pendingApprovals: r.data?.count || 0 })))
+          .catch(() => {})
+      );
+    }
 
-    tasks.push(
-      get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`)
-        .then(r => setStats(prev => ({ ...prev, todayEntries: r.data?.total || 0 })))
-        .catch(() => {})
-    );
+    if (canAccess('jewellery')) {
+      tasks.push(
+        get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`)
+          .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, todayEntries: r.data?.total || 0 })))
+          .catch(() => {})
+      );
+    }
 
-    tasks.push(
-      get(`/orders?start_date=${today}&end_date=${today}&page_size=1`)
-        .then(r => setStats(prev => ({ ...prev, todayOrders: r.data?.total || 0 })))
-        .catch(() => {})
-    );
+    if (canAccess('orders')) {
+      tasks.push(
+        get(`/orders?start_date=${today}&end_date=${today}&page_size=1`)
+          .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, todayOrders: r.data?.total || 0 })))
+          .catch(() => {})
+      );
+    }
 
     tasks.push(
       get('/analytics/recent-activity', { params: { limit: 5, firm_id: currentFirmId } })
-        .then(r => setRecentActivity(r.data?.activity || []))
+        .then(r => isCurrentRequest() && setRecentActivity(r.data?.activity || []))
         .catch(() => {})
     );
 
@@ -149,6 +164,7 @@ const StaffDashboard = () => {
         ]).then(([statsRes, metricsRes]) => {
           const s2 = statsRes.data || statsRes || {};
           const m2 = metricsRes.data || metricsRes || {};
+          if (!isCurrentRequest()) return;
           setTodaySummary({
             todayCount: s2.today_count || 0,
             todayAmount: s2.today_amount || 0,
@@ -161,13 +177,13 @@ const StaffDashboard = () => {
 
     setLoadingDelivery(true);
     tasks.push(
-      get('/delivery/status')
-        .then(r => setDeliveryStatus(r.data || {
+      get('/delivery/status', { params: { firm_id: currentFirmId } })
+        .then(r => isCurrentRequest() && setDeliveryStatus(r.data || {
           pending: { settlements: [], supplier_returns: [], total: 0 },
           recently_delivered: { settlements: [], supplier_returns: [] }
         }))
         .catch(e => console.error('Error fetching delivery status:', e))
-        .finally(() => setLoadingDelivery(false))
+        .finally(() => isCurrentRequest() && setLoadingDelivery(false))
     );
 
     try {
@@ -175,35 +191,33 @@ const StaffDashboard = () => {
     } catch (error) {
       console.error('Error fetching staff data:', error);
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   };
 
   // Search modules for GlobalSearch
   const searchModules = [
     { title: 'Quick Actions', modules: [
-      { title: 'New Invoice', path: '/pos' },
-      { title: 'Jewellery Entry', path: '/jewellery-entry' },
-      { title: 'Customers', path: '/customers' },
-      { title: 'Settlement', path: '/settlement' },
-    ]},
+      { title: 'New Invoice', path: '/pos', module: 'billing.create' },
+      { title: 'Jewellery Entry', path: '/jewellery-entry', module: 'jewellery' },
+      { title: 'Customers', path: '/customers', module: 'customers' },
+      { title: 'Settlement', path: '/settlement', module: 'settlements' },
+    ].filter(({ module }) => canAccess(module))},
     { title: 'Modules', modules: staffModules.map(m => ({ title: m.label, path: m.path })) },
   ];
 
   // Staff quick actions - POS first (most used daily task)
   const allQuickActions = [
-    { title: 'New Invoice', icon: IndianRupee, path: '/pos', color: 'from-emerald-500 to-emerald-600', desc: 'Create bill / POS', module: null },
+    { title: 'New Invoice', icon: IndianRupee, path: '/pos', color: 'from-emerald-500 to-emerald-600', desc: 'Create bill / POS', module: 'billing.create' },
     { title: 'Jewellery Entry', icon: Sparkles, path: '/jewellery-entry', color: 'from-purple-500 to-purple-600', desc: 'Add new stock', module: 'jewellery' },
     { title: 'Customers', icon: Users, path: '/customers', color: 'from-amber-500 to-amber-600', desc: 'Customer lookup', module: 'customers' },
     { title: 'Settlement', icon: HandCoins, path: '/settlement', color: 'from-emerald-500 to-emerald-600', desc: 'Supplier payment', module: 'settlements' },
     { title: 'New Order', icon: PlusCircle, path: '/orders/new', color: 'from-blue-500 to-blue-600', desc: 'Create order', module: 'orders' },
-    { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'from-cyan-500 to-cyan-600', desc: 'Track deliveries', module: 'orders' }
+    { title: 'Parcel Delivery', icon: Truck, path: '/parcel-delivery', color: 'from-cyan-500 to-cyan-600', desc: 'Track deliveries', module: null }
   ];
 
   // Filter quick actions by allowed_modules (null = always visible)
-  const quickActions = allQuickActions.filter(a =>
-    a.module === null || ['jewellery', 'settlements', 'customers'].includes(a.module) || user?.allowed_modules?.includes(a.module)
-  );
+  const quickActions = allQuickActions.filter(({ module }) => canAccess(module));
 
   // Format activity item for display
   const formatActivity = (item) => {
@@ -232,6 +246,7 @@ const StaffDashboard = () => {
   };
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
       {/* Header — with GlobalSearch + Notifications */}
       <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
@@ -271,13 +286,13 @@ const StaffDashboard = () => {
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
 
         {/* 1. PRIMARY CTA — New Invoice (POS) */}
-        <button
+        {canAccess('billing.create') && <button
           onClick={() => handleNavigate('/pos')}
           className="w-full mb-4 py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-transform shadow-lg shadow-emerald-600/20"
         >
           <IndianRupee className="w-6 h-6 text-white" />
           <span className="text-white text-lg font-bold">New Invoice / POS</span>
-        </button>
+        </button>}
 
         {/* 2. QUICK ACTIONS — Most-used buttons */}
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5">
@@ -302,35 +317,35 @@ const StaffDashboard = () => {
               <div className="text-[9px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400 uppercase">Bills</div>
               <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{todaySummary.todayCount}</div>
             </div>
-            <div className="flex-1 bg-blue-50 dark:bg-blue-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+            {isOwner && <div className="flex-1 bg-blue-50 dark:bg-blue-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
               <div className="text-[9px] font-bold tracking-wider text-blue-600 dark:text-blue-400 uppercase">Amount</div>
               <div className="text-lg font-bold text-blue-700 dark:text-blue-300">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
-            </div>
-            <div className="flex-1 bg-amber-50 dark:bg-amber-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+            </div>}
+            {isOwner && <div className="flex-1 bg-amber-50 dark:bg-amber-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
               <div className="text-[9px] font-bold tracking-wider text-amber-600 dark:text-amber-400 uppercase">Cash Due</div>
               <div className="text-lg font-bold text-amber-700 dark:text-amber-300">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
-            </div>
-            <div className="flex-1 bg-purple-50 dark:bg-purple-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+            </div>}
+            {isOwner && <div className="flex-1 bg-purple-50 dark:bg-purple-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
               <div className="text-[9px] font-bold tracking-wider text-purple-600 dark:text-purple-400 uppercase">Fine Due</div>
               <div className="text-lg font-bold text-purple-700 dark:text-purple-300">{`${(todaySummary.finePending || 0).toFixed(2)}g`}</div>
-            </div>
+            </div>}
           </div>
         )}
 
         {/* 4. STATS CARDS */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5">
-          <Card className="bg-gradient-to-br from-orange-500 to-amber-500 p-3 sm:p-4 text-white">
+          {canManageApprovals && <Card className="bg-gradient-to-br from-orange-500 to-amber-500 p-3 sm:p-4 text-white">
             <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Approvals</p>
             <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.pendingApprovals}</p>
-          </Card>
-          <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-3 sm:p-4 text-white">
+          </Card>}
+          {canAccess('jewellery') && <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-3 sm:p-4 text-white">
             <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Entries</p>
             <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayEntries}</p>
-          </Card>
-          <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 sm:p-4 text-white">
+          </Card>}
+          {canAccess('orders') && <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 sm:p-4 text-white">
             <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Orders</p>
             <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayOrders}</p>
-          </Card>
+          </Card>}
           <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-4 text-white">
             <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Pending Deliveries</p>
             <p className="text-xl sm:text-2xl font-bold mt-1">{loadingDelivery ? '...' : (deliveryStatus.pending?.total || 0)}</p>
@@ -415,32 +430,6 @@ const StaffDashboard = () => {
           </div>
         )}
 
-        {/* Quick Actions */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <PlusCircle className="w-5 h-5" />
-            Quick Actions
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-            {quickActions.map((action) => (
-              <button
-                key={action.path}
-                onClick={() => handleNavigate(action.path)}
-                className="group relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-md border border-slate-200 dark:border-gray-700 hover:shadow-lg active:scale-[0.98] transition-all text-left"
-              >
-                <div className={`absolute inset-0 bg-gradient-to-br ${action.color} opacity-0 group-hover:opacity-10 transition-opacity`} />
-                <div className="relative p-4 sm:p-5">
-                  <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-br ${action.color} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}>
-                    <action.icon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
-                  </div>
-                  <p className="font-semibold text-gray-900 dark:text-white">{action.title}</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">{action.desc}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Two Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
@@ -470,7 +459,7 @@ const StaffDashboard = () => {
             </div>
 
             {/* Pending Approvals Alert */}
-            {stats.pendingApprovals > 0 && (
+            {canManageApprovals && stats.pendingApprovals > 0 && (
               <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-xl p-4">
                 <div className="flex items-center gap-3">
                   <AlertCircle className="w-6 h-6 text-orange-600 dark:text-orange-400 flex-shrink-0" />
@@ -535,17 +524,12 @@ const StaffDashboard = () => {
                 </div>
               )}
 
-              <button
-                onClick={() => handleNavigate('/notifications')}
-                className="mt-4 w-full py-2 text-center text-sm text-blue-600 dark:text-blue-400 hover:underline"
-              >
-                View All Activity →
-              </button>
             </Card>
           </div>
         </div>
       </main>
     </div>
+    </AppLayout>
   );
 };
 

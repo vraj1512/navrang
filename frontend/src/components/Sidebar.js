@@ -77,7 +77,7 @@ export const navConfig = [
       { label: 'Segments', icon: BarChart2, path: '/customer-segments', module: 'customers' },
       { label: 'Debits', icon: CreditCard, path: '/customer-debits', module: 'customers' },
       { label: 'Installments', icon: Calendar, path: '/customer-installments', module: 'installments' },
-      { label: 'Payment Reminders', icon: Bell, path: '/customer-debits', module: 'customers' },  // merged into Dues hub
+      { label: 'Dues & Reminders', icon: Bell, path: '/customer-debits', module: 'customers' },
     ],
   },
   {

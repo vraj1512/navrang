@@ -6,7 +6,7 @@ const source = fs.readFileSync(path.join(__dirname, 'Sidebar.js'), 'utf8');
 describe('workflow sidebar configuration', () => {
   test('uses the approved workflow order without linking legacy dashboards', () => {
     const labels = [
-      'Home',
+      'Dashboard',
       'Billing',
       'Orders',
       'Customers & Credit',
