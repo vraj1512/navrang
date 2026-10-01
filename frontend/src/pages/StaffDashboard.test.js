@@ -30,4 +30,18 @@ describe('staff dashboard access and firm safety', () => {
     expect(source).toContain('{isOwner && <div className="flex-1 bg-amber-50');
     expect(source).toContain('{isOwner && <div className="flex-1 bg-purple-50');
   });
+
+  test('shows a failed load instead of a fake zero', () => {
+    expect(source).toContain("const markFail = (key) => setErrors");
+    expect(source).toContain("errors.approvals ? '—' : stats.pendingApprovals");
+    expect(source).toContain("errors.delivery ? '—'");
+    expect(source).toContain('Activity could not be loaded');
+    expect(source).toContain('role="alert"');
+  });
+
+  test('counts open the queue they count', () => {
+    expect(source).toContain("onClick={() => handleNavigate('/jewellery-entry')}");
+    expect(source).toContain("onClick={() => handleNavigate('/orders')}");
+    expect(source).toContain("onClick={() => handleNavigate('/parcel-delivery')}");
+  });
 });

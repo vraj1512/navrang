@@ -35,6 +35,15 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
   const inputRef = useRef(null);
   const apiTimerRef = useRef(null);
   const apiAbortRef = useRef(null); // 🔒 cancel previous in-flight search
+  const mobileTriggerRef = useRef(null); // restore focus when the overlay closes
+
+  // Single close path so Escape, Cancel and result taps behave identically.
+  const closeMobileSearch = () => {
+    setIsMobileSearchOpen(false);
+    setSearchQuery('');
+    setShowResults(false);
+    setTimeout(() => mobileTriggerRef.current?.focus?.(), 0);
+  };
 
   // Filter modules based on search query with null/undefined safety
   const filteredModules = searchQuery.trim() && Array.isArray(modules)
@@ -70,6 +79,11 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
 
       // Escape to close
       if (e.key === 'Escape') {
+        if (isMobileSearchOpen) {
+          e.preventDefault();
+          closeMobileSearch();
+          return;
+        }
         setShowResults(false);
         setSearchQuery('');
         document.getElementById('global-search')?.blur();
@@ -100,7 +114,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showResults, filteredModules, selectedIndex, navigate]);
+  }, [showResults, filteredModules, selectedIndex, navigate, isMobileSearchOpen]);
 
   // Click outside to close (desktop only)
   useEffect(() => {
@@ -214,6 +228,8 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
       <div className="relative">
         {/* Mobile Search Icon Button */}
         <button
+          ref={mobileTriggerRef}
+          aria-label="Open search"
           onClick={() => {
             setIsMobileSearchOpen(true);
             setTimeout(() => inputRef.current?.focus(), 100);
@@ -261,7 +277,12 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
 
       {/* Mobile Full-Screen Search Overlay */}
       {isMobileSearchOpen && (
-        <div className="fixed inset-0 z-[10000] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl lg:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search invoices, customers and modules"
+          className="fixed inset-0 z-[10000] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl lg:hidden"
+        >
           <div className="flex flex-col h-full p-4">
             {/* Mobile Search Header */}
             <div className="flex items-center gap-3 mb-4">
@@ -285,11 +306,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 )}
               </div>
               <button
-                onClick={() => {
-                  setIsMobileSearchOpen(false);
-                  setSearchQuery('');
-                  setShowResults(false);
-                }}
+                onClick={closeMobileSearch}
                 className="p-3 rounded-lg bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300 font-medium"
               >
                 Cancel
