@@ -40,6 +40,9 @@ const StaffDashboard = () => {
 
   const [recentActivity, setRecentActivity] = useState([]);
   const [loading, setLoading] = useState(true);
+  // A failed request must never look like "nothing pending". Track it per widget.
+  const [errors, setErrors] = useState({});
+  const [retryToken, setRetryToken] = useState(0);
 
   // Delivery status state
   const [deliveryStatus, setDeliveryStatus] = useState({
@@ -108,10 +111,11 @@ const StaffDashboard = () => {
   // so stats/activity reflect the active firm instead of staying stale.
   useEffect(() => {
     fetchStaffData();
-  }, [currentFirmId]);
+  }, [currentFirmId, retryToken]);
 
   const fetchStaffData = async () => {
     setLoading(true);
+    setErrors({});
     const currentRequest = ++requestId.current;
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -119,6 +123,8 @@ const StaffDashboard = () => {
     const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     const today = `${date.year}-${date.month}-${date.day}`;
     const isCurrentRequest = () => requestId.current === currentRequest;
+    const markOk = (key) => setErrors(prev => (prev[key] ? { ...prev, [key]: false } : prev));
+    const markFail = (key) => setErrors(prev => (prev[key] ? prev : { ...prev, [key]: true }));
 
     // Run all independent fetches CONCURRENTLY instead of one-after-another.
     // On the staff Android phones this was a 6-request waterfall — each await
@@ -129,31 +135,31 @@ const StaffDashboard = () => {
     if (canManageApprovals) {
       tasks.push(
         get('/approvals/count', { params: { firm_id: currentFirmId } })
-          .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, pendingApprovals: r.data?.count || 0 })))
-          .catch(() => {})
+          .then(r => { if (isCurrentRequest()) { setStats(prev => ({ ...prev, pendingApprovals: r.data?.count || 0 })); markOk('approvals'); } })
+          .catch(() => isCurrentRequest() && markFail('approvals'))
       );
     }
 
     if (canAccess('jewellery')) {
       tasks.push(
         get(`/jewellery-entries?start_date=${today}&end_date=${today}&page_size=1`)
-          .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, todayEntries: r.data?.total || 0 })))
-          .catch(() => {})
+          .then(r => { if (isCurrentRequest()) { setStats(prev => ({ ...prev, todayEntries: r.data?.total || 0 })); markOk('entries'); } })
+          .catch(() => isCurrentRequest() && markFail('entries'))
       );
     }
 
     if (canAccess('orders')) {
       tasks.push(
         get(`/orders?from_date=${today}&to_date=${today}&page_size=1`)
-          .then(r => isCurrentRequest() && setStats(prev => ({ ...prev, todayOrders: r.data?.total || 0 })))
-          .catch(() => {})
+          .then(r => { if (isCurrentRequest()) { setStats(prev => ({ ...prev, todayOrders: r.data?.total || 0 })); markOk('orders'); } })
+          .catch(() => isCurrentRequest() && markFail('orders'))
       );
     }
 
     tasks.push(
       get('/analytics/recent-activity', { params: { limit: 5, firm_id: currentFirmId } })
-        .then(r => isCurrentRequest() && setRecentActivity(r.data?.activity || []))
-        .catch(() => {})
+        .then(r => { if (isCurrentRequest()) { setRecentActivity(r.data?.activity || []); markOk('activity'); } })
+        .catch(() => isCurrentRequest() && markFail('activity'))
     );
 
     if (showKPI) {
@@ -182,7 +188,8 @@ const StaffDashboard = () => {
           pending: { settlements: [], supplier_returns: [], total: 0 },
           recently_delivered: { settlements: [], supplier_returns: [] }
         }))
-        .catch(e => console.error('Error fetching delivery status:', e))
+        .then(() => markOk('delivery'))
+        .catch(e => { console.error('Error fetching delivery status:', e); markFail('delivery'); })
         .finally(() => isCurrentRequest() && setLoadingDelivery(false))
     );
 
@@ -332,34 +339,69 @@ const StaffDashboard = () => {
           </div>
         )}
 
-        {/* 4. STATS CARDS */}
+        {/* Load failures must be visible: a broken request is not "nothing pending". */}
+        {Object.values(errors).some(Boolean) && (
+          <div role="alert" className="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
+            <AlertCircle className="h-5 w-5 flex-shrink-0" />
+            <span className="flex-1">Some numbers could not be loaded, so they show as — instead of 0.</span>
+            <button
+              type="button"
+              onClick={() => setRetryToken(t => t + 1)}
+              className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* 4. STATS CARDS — each count opens the queue it counts */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-5">
-          {canManageApprovals && <Card className="bg-gradient-to-br from-orange-500 to-amber-500 p-3 sm:p-4 text-white">
-            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Approvals</p>
-            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.pendingApprovals}</p>
-          </Card>}
-          {canAccess('jewellery') && <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-3 sm:p-4 text-white">
-            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Entries</p>
-            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayEntries}</p>
-          </Card>}
-          {canAccess('orders') && <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 sm:p-4 text-white">
-            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Orders</p>
-            <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : stats.todayOrders}</p>
-          </Card>}
-          <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-4 text-white">
-            <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Pending Deliveries</p>
-            <p className="text-xl sm:text-2xl font-bold mt-1">{loadingDelivery ? '...' : (deliveryStatus.pending?.total || 0)}</p>
-          </Card>
+          {canManageApprovals && (
+            <button type="button" onClick={() => handleNavigate('/notifications')} className="w-full text-left active:scale-[0.98] transition-transform">
+              <Card className="bg-gradient-to-br from-orange-500 to-amber-500 p-3 sm:p-4 text-white">
+                <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Approvals</p>
+                <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : (errors.approvals ? '—' : stats.pendingApprovals)}</p>
+              </Card>
+            </button>
+          )}
+          {canAccess('jewellery') && (
+            <button type="button" onClick={() => handleNavigate('/jewellery-entry')} className="w-full text-left active:scale-[0.98] transition-transform">
+              <Card className="bg-gradient-to-br from-purple-500 to-purple-600 p-3 sm:p-4 text-white">
+                <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Entries</p>
+                <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : (errors.entries ? '—' : stats.todayEntries)}</p>
+              </Card>
+            </button>
+          )}
+          {canAccess('orders') && (
+            <button type="button" onClick={() => handleNavigate('/orders')} className="w-full text-left active:scale-[0.98] transition-transform">
+              <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-3 sm:p-4 text-white">
+                <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Today Orders</p>
+                <p className="text-xl sm:text-2xl font-bold mt-1">{loading ? '...' : (errors.orders ? '—' : stats.todayOrders)}</p>
+              </Card>
+            </button>
+          )}
+          <button type="button" onClick={() => handleNavigate('/parcel-delivery')} className="w-full text-left active:scale-[0.98] transition-transform">
+            <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-3 sm:p-4 text-white">
+              <p className="text-[10px] sm:text-xs opacity-80 uppercase font-medium">Pending Deliveries</p>
+              <p className="text-xl sm:text-2xl font-bold mt-1">{loadingDelivery ? '...' : (errors.delivery ? '—' : (deliveryStatus.pending?.total || 0))}</p>
+            </Card>
+          </button>
         </div>
 
         {/* 5. DELIVERY STATUS */}
-        {(deliveryStatus.pending.total > 0 || deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
+        {(errors.delivery || deliveryStatus.pending.total > 0 || deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
           <div className="mb-6">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <Truck className="w-5 h-5" />
               Delivery Status
               {loadingDelivery && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>}
             </h3>
+
+            {errors.delivery && (
+              <Card className="border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
+                Deliveries could not be loaded. This is not the same as having none.
+              </Card>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Pending Deliveries */}
@@ -516,6 +558,11 @@ const StaffDashboard = () => {
                       </div>
                     );
                   })}
+                </div>
+              ) : errors.activity ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  <AlertCircle className="h-10 w-10 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">Activity could not be loaded</p>
                 </div>
               ) : (
                 <div className="text-center py-8 text-gray-500 dark:text-gray-400">
