@@ -4,7 +4,7 @@ import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken 
 import { compute21KRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
 import {
-  X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
+  X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine, Copy,
   ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
   AlertTriangle, Info, Link2, Share2, Pencil, Images, ChevronRight,
   ShoppingBag, TrendingUp, Wallet, Home,
@@ -75,7 +75,7 @@ const EMPTY_ITEM = {
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: true, item_image: null, item_images: [],
   other_charges: 0,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
-  ghat_type: null, ghat_value: '', ghat_amount: 0,
+  ghat_type: null, ghat_value: '', ghat_amount: 0, quote_clone_source_barcode: null,
 };
 const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
@@ -523,6 +523,7 @@ export default function POSNew() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const correctionRequested = searchParams.get('mode') === 'correction';
+  const quotationMode = searchParams.get('mode') === 'quotation';
   const [invoiceLoadState, setInvoiceLoadState] = useState(correctionRequested ? 'loading' : 'ready');
   const [resumeId, setResumeId] = useState(null);
   const [correctionInvoice, setCorrectionInvoice] = useState(null);
@@ -1101,7 +1102,38 @@ export default function POSNew() {
     setEditIdx(null); setShowForm(false); setItemErrors({});
   };
   const editItem = useCallback((i) => { setEditing(normalizeInvoiceItemTracking(items[i])); setEditIdx(i); setShowForm(true); setItemErrors({}); }, [items]);
+  const cloneItem = useCallback((i) => {
+    const source = items[i];
+    const sourceBarcode = String(source.barcode || source.quote_clone_source_barcode || '').trim();
+    // A quotation clone is deliberately off-book: the same tag cannot be claimed twice on finalization.
+    setEditing(normalizeInvoiceItemTracking({
+      ...source,
+      item_id: null,
+      barcode: null,
+      huid: null,
+      is_unstock: true,
+      quote_clone_source_barcode: sourceBarcode || null,
+      rate_splits: [],
+      gross_weight: String(source.net_weight || source.gross_weight || ''),
+      less_weight: '0',
+      net_weight: String(source.net_weight || ''),
+    }));
+    setEditIdx(null);
+    setShowForm(true);
+    setItemErrors({});
+    toast.success('Quotation option copied. Edit any detail, including net weight.');
+  }, [items]);
   const rmItem = useCallback((i) => setItems(p => p.filter((_, j) => j !== i)), []);
+  const changeCloneNetWeight = value => setEditing(current => {
+    const net = Math.max(0, parseFloat(value) || 0);
+    const less = Math.max(0, parseFloat(current.less_weight) || 0);
+    return {
+      ...current,
+      net_weight: value,
+      gross_weight: value === '' ? '' : String(net + less),
+      rate_splits: current.rate_splits?.length ? [] : current.rate_splits,
+    };
+  });
 
   // Payments (verbatim)
   const addPay = () => setPayments(p => [...p, { mode: 'Cash', reference: '', amount: '' }]);
@@ -1120,6 +1152,7 @@ export default function POSNew() {
       item_id: i.item_id, barcode: i.barcode,
       description: i.description, sub_description: i.sub_description, category: i.category || null,
       huid: isSecondFirmMode ? null : i.huid, huid_exempt: !!i.huid_exempt,
+      quote_clone_source_barcode: i.quote_clone_source_barcode || null,
       qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
       gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
       metal_rate: nn(i.metal_rate), rate_splits: serializeRateSplits(i.rate_splits), metal_value: nn(i.metal_value),
@@ -1318,7 +1351,7 @@ export default function POSNew() {
       let invoiceId = resumeId;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); await put(`/invoices/${resumeId}/to-estimate`); }
       else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; await put(`/invoices/${invoiceId}/to-estimate`); }
-      toast.success('Estimate updated — go to Pending Bills to finalize');
+      toast.success('Quotation saved — open Quotations to review or finalize');
       reset();
       navigate('/gst-queue');
     } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
@@ -1359,7 +1392,7 @@ export default function POSNew() {
   const goldUp = (goldRates?.trend || (goldChange >= 0 ? 'up' : 'down')) !== 'down';
   const docLabel = correctionInvoice
     ? `Editing ${correctionInvoice.invoice_number}`
-    : (isSecondFirmMode ? 'Estimate' : 'Tax invoice');
+    : (quotationMode ? 'Quotation' : (isSecondFirmMode ? 'Estimate' : 'Tax invoice'));
   const totalNet = items.reduce((s, i) => s + (parseFloat(i.net_weight) || 0), 0);
   const railBalance = netPayable - totalPaid;
   const railBalRounded = Math.round(railBalance);
@@ -1385,6 +1418,7 @@ export default function POSNew() {
           <div className="itmeta">
             <span className="ptag">{it.purity}</span>
             <span className="wtag">{parseFloat(it.net_weight || 0).toFixed(3)} g net</span>
+            {it.quote_clone_source_barcode && <span className="obtag">Quote clone of #{it.quote_clone_source_barcode}</span>}
             {it.is_unstock && <span className="obtag">Off-book</span>}
             {!isSecondFirmMode && it.huid && <span className="wtag">HUID {it.huid}</span>}
           </div>
@@ -1393,13 +1427,14 @@ export default function POSNew() {
           <div className="itt">₹{fmtINR(it.total_value)}</div>
           <div className="itacts">
             <button className="minibtn" onClick={() => editItem(i)}><Pencil /></button>
+            {quotationMode && <button className="minibtn" onClick={() => cloneItem(i)} title="Clone as fully editable quotation option" aria-label="Clone as quotation option"><Copy /></button>}
             <button className="minibtn del" onClick={() => rmItem(i)}><Trash2 /></button>
           </div>
         </div>
       </div>
       );
     })
-  ), [items, isSecondFirmMode, editItem, rmItem]);
+  ), [items, isSecondFirmMode, quotationMode, editItem, cloneItem, rmItem]);
 
   // Memoized total rail — no dependency on `editing`, so item-editor typing never re-renders it
   const railEl = useMemo(() => (
@@ -1590,7 +1625,7 @@ export default function POSNew() {
       <header className="apphead">
         <button className="iconbtn press" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft /></button>
         <div className="htitle">
-          <div className="h">{correctionInvoice ? `Edit ${correctionInvoice.invoice_number}` : 'New bill'}</div>
+          <div className="h">{correctionInvoice ? `Edit ${correctionInvoice.invoice_number}` : quotationMode ? 'New quotation' : 'New bill'}</div>
           <div className="m">
             <span className={`modechip${isSecondFirmMode ? ' ie1' : ''}`}>{currentFirmId || 'NJ'}</span>
             <span className="doc">{docLabel}</span>
@@ -1912,7 +1947,7 @@ export default function POSNew() {
                   <div className={`field${itemErrors.gross_weight ? ' err' : ''}`}><label>Gross wt (g) <span className="req">*</span></label><input className="mono" type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} placeholder="0.000" /></div>
                   <div className="field"><label>Less wt (g)</label><input className="mono" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} placeholder="0.000" /></div>
                 </div>
-                <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g) · auto</label><input className="mono" value={editing.net_weight} readOnly />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
+                <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g){editing.quote_clone_source_barcode ? ' · editable quotation option' : ' · auto'}</label><input className="mono" type={editing.quote_clone_source_barcode ? 'number' : undefined} step={editing.quote_clone_source_barcode ? '0.001' : undefined} value={editing.net_weight} readOnly={!editing.quote_clone_source_barcode} onChange={editing.quote_clone_source_barcode ? e => changeCloneNetWeight(e.target.value) : undefined} />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
                 <div style={{ marginTop: 12 }}><SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} /></div>
 
                 <div className="sec-h" style={{ marginTop: 14 }}>
@@ -2005,7 +2040,7 @@ export default function POSNew() {
 
                 <div className={`itemsource ${normalizedEditing.is_unstock ? 'manual' : 'tracked'}`}>
                   {normalizedEditing.is_unstock ? <ShoppingBag /> : <ScanLine />}
-                  <span>{normalizedEditing.is_unstock ? 'Manual item · no barcode' : `Stock tag #${normalizedEditing.barcode}`}</span>
+                  <span>{normalizedEditing.quote_clone_source_barcode ? `Quotation clone of stock tag #${normalizedEditing.quote_clone_source_barcode} · fully editable` : normalizedEditing.is_unstock ? 'Manual item · no barcode' : `Stock tag #${normalizedEditing.barcode}`}</span>
                 </div>
 
                 <div className="pricebreakdown" aria-label="Item price breakdown">
@@ -2170,7 +2205,7 @@ export default function POSNew() {
             {step === 'items' && <button className="btn btn-wine wide" onClick={() => goStep('payment')} disabled={!items.length}>Continue to payment</button>}
             {step === 'payment' && (
               <>
-                {!correctionInvoice && <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>}
+                {!correctionInvoice && <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{quotationMode ? 'Save quotation' : isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>}
                 <button className="btn btn-gold" onClick={checkout} disabled={submitting}>
                   {submitting
                     ? <><span className="spinner" />Working…</>
