@@ -54,7 +54,7 @@ export const navConfig = [
     children: [
       { label: 'New Bill', icon: ShoppingCart, path: '/pos', module: 'billing.create' },
       { label: 'Invoices', icon: FileText, path: '/invoices', module: 'billing.view' },
-      { label: 'Pending Bills', icon: Clock, path: '/gst-queue', module: 'billing.manage_estimates' },
+      { label: 'Quotations', icon: Clock, path: '/gst-queue', module: 'billing.manage_estimates' },
       { label: 'Advance Money', icon: Wallet, path: '/advance-money', module: 'customer_finance' },
     ],
   },

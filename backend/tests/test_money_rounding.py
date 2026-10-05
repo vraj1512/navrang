@@ -107,6 +107,31 @@ def test_recalculate_invoice_money_is_dust_free():
         assert round(item["net_weight"], 3) == item["net_weight"]
 
 
+def test_estimate_finalization_keeps_the_saved_quoted_rate():
+    """Finalizing an estimate must use its stored quote rate, not today's rate."""
+    quoted_rate = 7312.50
+    money = billing._recalculate_invoice_money(
+        [{
+            "description": "Quoted gold chain",
+            "gross_weight": 13.0,
+            "less_weight": 0.0,
+            "net_weight": 13.0,
+            "metal_rate": quoted_rate,
+            "making_charge_type": "Fixed",
+            "making_charge_rate": 0,
+            "addons": [],
+            "other_charges": 0,
+        }],
+        firm_id="NJ",
+        tax_mode="cgst_sgst",
+        discount_percent=None,
+        discount_amount=0,
+    )
+
+    assert money["items"][0]["metal_rate"] == quoted_rate
+    assert money["items"][0]["metal_value"] == 13 * quoted_rate
+
+
 def test_settlement_validator_quantizes_wobbly_input():
     from app.models.settlement import Settlement
     s = Settlement(
