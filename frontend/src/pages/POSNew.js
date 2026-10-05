@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
-import { compute21KRate } from '../utils/goldRates';
+import { compute21KRate, roundQuotationRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
 import {
   X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine, Copy,
@@ -21,6 +21,7 @@ import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionShe
 import { convertToApiUrl } from '../utils/imageUtils';
 import { appendPosItemImage, normalizePosItemImages, removePosItemImage, stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
+import { percentOfQuote } from '../utils/quoteCharges';
 import SplitRateEditor, { splitRateError } from '../components/SplitRateEditor';
 import { calculateSplitRate, serializeRateSplits } from '../utils/rateSplits';
 import {
@@ -63,10 +64,12 @@ const ADDON_TYPES = [
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE },
+  { type: 'HM STAMP PROCESS CHECKING CARD', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0 },
 ];
 const ADDON_QUICK = ['Diamond', 'Kundan', 'Hallmark'];
 const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxodized', 'Color Painting', 'Other'];
+const HM_STAMP_PROCESS_CARD = 'HM STAMP PROCESS CHECKING CARD';
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
@@ -135,6 +138,19 @@ export function calcItem(item, taxMode = 'cgst_sgst') {
     sgst = sub * 0.015;
   }
   return { ...item, metal_value: metalValue, ghat_amount: ghatAmt, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, other_charges: otherCharges, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value_before_tax: sub, total_value: sub + cgst + sgst + igst };
+}
+
+export function recalculateHmProcessCharges(items, taxMode = 'cgst_sgst') {
+  const base = items.reduce((sum, item) => sum + calcItem({
+    ...item,
+    addons: (item.addons || []).filter(addon => addon.addon_type !== HM_STAMP_PROCESS_CARD),
+  }, taxMode).total_value_before_tax, 0);
+  return items.map(item => calcItem({
+    ...item,
+    addons: (item.addons || []).map(addon => addon.addon_type === HM_STAMP_PROCESS_CARD && addon.percent !== '' && addon.percent != null
+      ? { ...addon, amount: percentOfQuote(base, addon.percent) }
+      : addon),
+  }, taxMode));
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 const initial = (s) => (s || '?').trim().charAt(0).toUpperCase();
@@ -590,6 +606,19 @@ export default function POSNew() {
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);
   const [rateSource, setRateSource] = useState('cash');
+  const activeGoldRates = useMemo(() => {
+    if (!quotationMode || !goldRates) return goldRates;
+    return {
+      ...goldRates,
+      rate_24k: roundQuotationRate(goldRates.rate_24k),
+      rate_22k: roundQuotationRate(goldRates.rate_22k),
+      rate_22k_gst: roundQuotationRate(goldRates.rate_22k_gst),
+      rate_21k: roundQuotationRate(compute21KRate(goldRates.rate_24k)),
+      rate_20k: roundQuotationRate(goldRates.rate_20k),
+      rate_18k: roundQuotationRate(goldRates.rate_18k),
+      rate_14k: roundQuotationRate(goldRates.rate_14k),
+    };
+  }, [goldRates, quotationMode]);
   useEffect(() => {
     get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
     get('/settings/pos-gold-rate-source').then(r => setRateSource((r.data || r).source === 'gst' ? 'gst' : 'cash')).catch(() => {});
@@ -740,11 +769,11 @@ export default function POSNew() {
 
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
-    if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': compute21KRate(goldRates.rate_24k), '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    if (!activeGoldRates || !editing.purity) return;
+    const purityMap = { '24K': activeGoldRates.rate_24k, '22K': (rateSource === 'gst' ? (activeGoldRates.rate_22k_gst || activeGoldRates.rate_22k) : activeGoldRates.rate_22k), '21K': activeGoldRates.rate_21k || compute21KRate(activeGoldRates.rate_24k), '20K': activeGoldRates.rate_20k, '18K': activeGoldRates.rate_18k, '14K': activeGoldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
-  }, [editing.purity, goldRates]); // eslint-disable-line
+  }, [editing.purity, activeGoldRates]); // eslint-disable-line
 
   // Auto-apply customer default ghat when purity changes on new items (verbatim)
   useEffect(() => {
@@ -968,7 +997,7 @@ export default function POSNew() {
   // Barcode (verbatim behaviour)
   const [scanning, setScanning] = useState(false);
   const addTrackedStock = (stockItem, label) => {
-    const stockFields = stockToPosFields(stockItem, String(stockItem.tag_number), goldRates);
+    const stockFields = stockToPosFields(stockItem, String(stockItem.tag_number), activeGoldRates);
     const candidate = calcItem(normalizeInvoiceItemTracking({
       ...EMPTY_ITEM,
       ...stockFields,
@@ -1052,6 +1081,18 @@ export default function POSNew() {
     setMoreOpen(false);
   };
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
+  const setHmProcessPercent = (i, value) => setEditing(current => {
+    const updated = {
+      ...current,
+      addons: current.addons.map((addon, index) => index === i
+        ? { ...addon, percent: value }
+        : addon),
+    };
+    const next = editIdx === null
+      ? [...items, updated]
+      : items.map((item, index) => index === editIdx ? updated : item);
+    return recalculateHmProcessCharges(next, taxMode)[editIdx === null ? next.length - 1 : editIdx];
+  });
   const rmAddon = i => setEditing(p => { const addons = p.addons.filter((_, j) => j !== i); return { ...p, addons, hsn: computeHSN(p.purity, addons) }; });
 
   const onPurity = (v) => setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) }));
@@ -1090,11 +1131,13 @@ export default function POSNew() {
     if (rateError) ie.metal_rate = rateError;
     setItemErrors(ie);
     if (Object.keys(ie).length) { toast.error('Fix the highlighted item fields'); return; }
+    const nextItems = editIdx !== null
+      ? items.map((item, index) => index === editIdx ? c : item)
+      : [...items, c];
+    setItems(recalculateHmProcessCharges(nextItems, taxMode));
     if (editIdx !== null) {
-      setItems(p => p.map((x, i) => i === editIdx ? c : x));
       setEditing({ ...EMPTY_ITEM }); toast.success('Updated');
     } else {
-      setItems(p => [...p, c]);
       // carry purity / rate / making to the next line (fast multi-item bills)
       setEditing({ ...EMPTY_ITEM, purity: c.purity, metal_rate: c.metal_rate, making_charge_type: c.making_charge_type, making_charge_rate: c.making_charge_rate });
       toast.success('Added');
@@ -1146,7 +1189,7 @@ export default function POSNew() {
   };
 
   const nn = v => Math.max(0, parseFloat(v) || 0);
-  const buildItems = () => items.map(source => {
+  const buildItems = () => recalculateHmProcessCharges(items, taxMode).map(source => {
     const i = normalizeInvoiceItemTracking(source);
     return ({
       item_id: i.item_id, barcode: i.barcode,
@@ -1162,7 +1205,7 @@ export default function POSNew() {
       addons: (i.addons || []).map(a => ({
         addon_type: a.addon_type, label: a.label || null,
         quantity: Math.max(0, parseInt(a.quantity) || 0),
-        weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
+        weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount), percent: a.percent === '' || a.percent == null ? null : nn(a.percent),
       })),
       addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: nn(i.other_charges),
       ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
@@ -1893,11 +1936,11 @@ export default function POSNew() {
           {step === 'items' && (
             <>
               <div className="ratestrip">
-                <div className="ru"><div className="rk">24K · 999</div><div className="rv">₹{fmtINR(goldRates?.rate_24k || 0)}<small>/g</small></div></div>
+                <div className="ru"><div className="rk">24K · 999</div><div className="rv">₹{fmtINR(activeGoldRates?.rate_24k || 0)}<small>/g</small></div></div>
                 <div className="rsep" />
-                <div className="ru"><div className="rk">22K · 916</div><div className="rv">₹{fmtINR(goldRates?.rate_22k || 0)}<small>/g</small>{goldChange !== 0 && <span className={`rd ${goldUp ? 'up' : 'down'}`}>{goldUp ? '▲' : '▼'}{fmtINR(Math.abs(goldChange))}</span>}</div></div>
+                <div className="ru"><div className="rk">22K · 916</div><div className="rv">₹{fmtINR(activeGoldRates?.rate_22k || 0)}<small>/g</small>{goldChange !== 0 && <span className={`rd ${goldUp ? 'up' : 'down'}`}>{goldUp ? '▲' : '▼'}{fmtINR(Math.abs(goldChange))}</span>}</div></div>
                 <div className="rsep" />
-                <div className="ru"><div className="rk">18K · 750</div><div className="rv">₹{fmtINR(goldRates?.rate_18k || 0)}<small>/g</small></div></div>
+                <div className="ru"><div className="rk">18K · 750</div><div className="rv">₹{fmtINR(activeGoldRates?.rate_18k || 0)}<small>/g</small></div></div>
                 <div className="rlock">{goldRates?.last_updated ? `Locked ${new Date(goldRates.last_updated).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Rate not set'}<br /><b>{goldRates?.market_name || 'Junagadh'}</b></div>
               </div>
 
@@ -1983,16 +2026,18 @@ export default function POSNew() {
                 </div>
 
                 <div className="field">
-                  <label>Other charges (₹)</label>
+                  <label>Other item charges (₹)</label>
                   <input className="mono" type="number" min="0" value={editing.other_charges || ''}
                     onChange={e => setEditing(p => ({ ...p, other_charges: e.target.value }))}
                     placeholder="Packing, repair, delivery, etc." />
+                  <div className="fhint">Fixed charge for this item. It is added to the bill and is taxable for NJ.</div>
                 </div>
 
                 <div className="addonzone">
                   <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-soft)' }}>Additional charges / add-ons</label>
                   <div className="chiprow" style={{ marginTop: 8 }}>
                     {ADDON_QUICK.map(t => <button key={t} className="addchip" onClick={() => addAddon(t)}><Plus />{t}</button>)}
+                    {isSecondFirmMode && <button className="addchip" onClick={() => addAddon(HM_STAMP_PROCESS_CARD)}><Plus />HM stamp card</button>}
                     <div className="moremenu">
                       <button className="addchip more" onClick={() => setMoreOpen(o => !o)}><Plus />More charges<ChevronDown /></button>
                       {moreOpen && <div className="morepop">{ADDON_MORE.map(t => <button key={t} onClick={() => addAddon(t)}>{t}</button>)}</div>}
@@ -2006,6 +2051,7 @@ export default function POSNew() {
                         {c.hasQty && <input className="mono ain" type="number" min="1" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="Qty" />}
                         {c.hasWeight && <input className="mono ain" type="number" step="0.001" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="Wt g" />}
                         {(c.hasWeight || c.hasQty) && <input className="mono ain" type="number" value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} placeholder="Rate" />}
+                        {isSecondFirmMode && a.addon_type === HM_STAMP_PROCESS_CARD && <input className="mono ain" type="number" min="0" step="0.01" value={a.percent || ''} onChange={e => setHmProcessPercent(i, e.target.value)} placeholder="% quote" title="Percentage of the whole quotation before this HM charge" />}
                         <input className="mono aamt" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="₹ Amount" />
                         <button className="axo" onClick={() => rmAddon(i)}><X /></button>
                       </div>

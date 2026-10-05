@@ -35,6 +35,7 @@ class ItemAddon(BaseModel):
     weight: float = Field(default=0.0, ge=0)
     rate: float = Field(default=0.0, ge=0)
     amount: float = Field(default=0.0, ge=0)
+    percent: Optional[float] = Field(default=None, ge=0)
 
 
 class RateSplit(BaseModel):

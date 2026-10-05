@@ -1,4 +1,5 @@
 import { compute21KRate } from './goldRates';
+import { inferPhysicalPieceCount } from '../features/stock/stockBatchUtils';
 const RATE_FIELDS = {
   '24K': 'rate_24k',
   '22K': 'rate_22k',
@@ -80,6 +81,7 @@ export function stockToPosFields(stock, scannedTag, goldRates) {
   return {
     description: stock.item_name || stock.product_name || '',
     sub_description: stock.subcategory || '',
+    qty: inferPhysicalPieceCount(stock),
     purity,
     gross_weight: stock.gross_weight_grams ?? stock.gross_weight ?? '',
     less_weight: stock.less_weight_grams ?? stock.stone_weight_grams ?? stock.less_weight ?? '',

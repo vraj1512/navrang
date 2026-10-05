@@ -479,6 +479,10 @@ def _recalculate_invoice_money(
             addon["weight"] = _round_money(_money(addon.get("weight"), "Addon weight"))
             addon["rate"] = _round_money(_money(addon.get("rate"), "Addon rate"))
             addon["amount"] = _round_money(_money(addon.get("amount"), "Addon amount"))
+            if addon.get("percent") is not None:
+                addon["percent"] = _round_money(_money(addon.get("percent"), "Addon percent"))
+            else:
+                addon.pop("percent", None)
             normalized_addons.append(addon)
         if normalized_addons:
             addons_total = sum(addon["amount"] for addon in normalized_addons)
@@ -5855,12 +5859,13 @@ async def get_invoice_html(
         making = float(item.get("making_charge_amount", 0) or 0)
         metal_val = float(item.get("metal_value", 0) or 0)
         addons_total = float(item.get("addons_total", 0) or 0)
+        other_charges = float(item.get("other_charges", 0) or 0)
         ghat_type = item.get("ghat_type")
         ghat_value = float(item.get("ghat_value", 0) or 0)
         ghat_amount = float(item.get("ghat_amount", 0) or 0)
 
-        # Subtotal = metal + ghat + making + addons (before tax)
-        pre_tax = metal_val + ghat_amount + making + addons_total
+        # Subtotal = metal + ghat + making + all item charges (before tax)
+        pre_tax = metal_val + ghat_amount + making + addons_total + other_charges
 
         addons_formatted = []
         for addon in item.get("addons", []):
@@ -5874,6 +5879,13 @@ async def get_invoice_html(
                 "addon_type": addon.get("addon_type", ""),
                 "calc_text": calc_text,
                 "amount_formatted": fmt_inr(amt),
+            })
+        if other_charges > 0:
+            addons_formatted.append({
+                "label": "Other item charges",
+                "addon_type": "Other",
+                "calc_text": "flat charge",
+                "amount_formatted": fmt_inr(other_charges),
             })
 
         raw_rate_parts = item.get("rate_splits") or []

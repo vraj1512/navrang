@@ -27,3 +27,8 @@ export function compute21KRate(rate24k) {
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.round(n * GOLD_21K_FACTOR * 100) / 100;
 }
+
+export function roundQuotationRate(rate) {
+  const value = Number(rate);
+  return Number.isFinite(value) ? Math.round(value / 10) * 10 : rate;
+}
