@@ -150,13 +150,9 @@ const LedgerView = () => {
 
     setLoading(true);
     try {
-      const [ledgerRes, entriesRes, pendingRes] = await Promise.all([
-        apiClient.get(`/ledger/supplier/${supplierId}`),
-        // Get approved/settled entries
-        apiClient.get('/jewellery-entries?page=1&page_size=1000'),
-        // Get pending approvals to show in ledger
-        apiClient.get('/approvals?page=1&page_size=1000')
-      ]);
+      // The ledger endpoint already returns this supplier's entries, settlements,
+      // and returns. Do not make unrelated requests whose failures block this view.
+      const ledgerRes = await apiClient.get(`/ledger/supplier/${supplierId}`);
 
       setSupplierDetails(ledgerRes.data);
 
