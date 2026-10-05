@@ -1,4 +1,4 @@
-import { GOLD_21K_FACTOR, compute21KRate } from './goldRates';
+import { GOLD_21K_FACTOR, compute21KRate, roundQuotationRate } from './goldRates';
 
 describe('compute21KRate', () => {
   it('derives 21K from 24K with the exact 21/24 factor', () => {
@@ -23,5 +23,13 @@ describe('compute21KRate', () => {
 
   it('accepts numeric strings', () => {
     expect(compute21KRate('10000')).toBe(8750);
+  });
+});
+
+describe('roundQuotationRate', () => {
+  test('rounds a fetched quotation rate to the nearest ten rupees', () => {
+    expect(roundQuotationRate(13807.27)).toBe(13810);
+    expect(roundQuotationRate(13804.99)).toBe(13800);
+    expect(roundQuotationRate(compute21KRate(13807.27))).toBe(12080);
   });
 });

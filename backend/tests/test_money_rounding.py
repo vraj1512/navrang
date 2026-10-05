@@ -132,6 +132,35 @@ def test_estimate_finalization_keeps_the_saved_quoted_rate():
     assert money["items"][0]["metal_value"] == 13 * quoted_rate
 
 
+def test_recalculate_invoice_money_keeps_addon_percentage_for_resumed_quotes():
+    money = billing._recalculate_invoice_money(
+        [{
+            "description": "HM quoted ring",
+            "gross_weight": 1.0,
+            "less_weight": 0.0,
+            "net_weight": 1.0,
+            "metal_rate": 1000,
+            "making_charge_type": "Fixed",
+            "making_charge_rate": 0,
+            "addons": [{
+                "addon_type": "HM STAMP PROCESS CHECKING CARD",
+                "quantity": 0,
+                "weight": 0,
+                "rate": 0,
+                "percent": 1.5,
+                "amount": 15,
+            }],
+            "other_charges": 0,
+        }],
+        firm_id="IE1",
+        tax_mode="none",
+        discount_percent=None,
+        discount_amount=0,
+    )
+
+    assert money["items"][0]["addons"][0]["percent"] == 1.5
+
+
 def test_settlement_validator_quantizes_wobbly_input():
     from app.models.settlement import Settlement
     s = Settlement(

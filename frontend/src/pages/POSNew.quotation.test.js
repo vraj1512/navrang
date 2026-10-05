@@ -10,5 +10,8 @@ describe('quotation clone workflow', () => {
     expect(source).toContain('quote_clone_source_barcode: sourceBarcode || null');
     expect(source).toContain('is_unstock: true');
     expect(source).toContain("quotationMode ? 'Save quotation'");
+    expect(source).toContain('roundQuotationRate(goldRates.rate_22k)');
+    expect(source).toContain("HM STAMP PROCESS CHECKING CARD");
+    expect(source).toContain('setHmProcessPercent');
   });
 });
