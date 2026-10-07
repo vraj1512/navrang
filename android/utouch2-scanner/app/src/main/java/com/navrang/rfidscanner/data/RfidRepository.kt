@@ -19,7 +19,14 @@ class RfidRepository(private val api: NavrangApi) {
     suspend fun search(query: String): List<StockItemDto> {
         val clean = query.trim()
         require(clean.isNotBlank()) { "Enter a tag number or HUID." }
-        clean.toLongOrNull()?.let { return listOf(api.stock(it)) }
+        clean.toLongOrNull()?.let { tagNumber ->
+            return try {
+                listOf(api.stock(tagNumber))
+            } catch (error: HttpException) {
+                if (error.code() != 404) throw error
+                api.stockItems(pageSize = 20, status = null, search = clean).items
+            }
+        }
         return api.stockItems(pageSize = 20, status = null, search = clean).items
     }
 
