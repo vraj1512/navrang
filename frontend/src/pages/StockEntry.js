@@ -220,7 +220,8 @@ function SingleStockEntry({ tagNumber }) {
   const createKeyRef = useRef(crypto.randomUUID());
 
   const set = (k) => (e) => {
-    const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (['item_name', 'category'].includes(k)) v = v.toUpperCase();
     setF((prev) => {
       if (k === 'metal') {
         const next = {

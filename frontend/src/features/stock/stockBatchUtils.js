@@ -636,21 +636,21 @@ export function loadCatalogSuggestions(type) {
   const seen = new Set();
   const merged = [];
   for (const v of [...saved, ...defaults]) {
-    const key = String(v).trim().toLowerCase();
+    const key = String(v).trim().toUpperCase();
     if (key && !seen.has(key)) {
       seen.add(key);
-      merged.push(String(v).trim());
+      merged.push(key);
     }
   }
   return merged;
 }
 
 export function saveCatalogEntry(type, value) {
-  const trimmed = String(value || '').trim();
+  const trimmed = String(value || '').trim().toUpperCase();
   if (!trimmed || trimmed.length > 80) return;
   const local = readLocalCatalog();
   const existing = local[type] || [];
-  if (!existing.some((v) => v.toLowerCase() === trimmed.toLowerCase())) {
+  if (!existing.some((v) => String(v).trim().toUpperCase() === trimmed)) {
     local[type] = [trimmed, ...existing].slice(0, 150);
     try { localStorage.setItem(CATALOG_LS_KEY, JSON.stringify(local)); } catch { /* storage full */ }
   }

@@ -108,3 +108,10 @@ def test_blank_piece_category_normalizes_to_none():
     ])
 
     assert normalized[0].category is None
+
+
+def test_stock_item_create_uppercases_and_merges_whitespace_for_catalog_fields():
+    stock = make_stock(item_name="  Ladies   Ring  ", category=" mangalsutra ")
+
+    assert stock.item_name == "LADIES RING"
+    assert stock.category == "MANGALSUTRA"

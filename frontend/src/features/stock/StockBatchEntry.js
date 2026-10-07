@@ -592,6 +592,8 @@ export default function StockBatchEntry() {
 
   const updateRow = useCallback((key, value) => {
     const patch = (key && typeof key === 'object' && !Array.isArray(key)) ? key : { [key]: value };
+    if (typeof patch.item_name === 'string') patch.item_name = patch.item_name.toUpperCase();
+    if (typeof patch.category === 'string') patch.category = patch.category.toUpperCase();
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
       if (Object.prototype.hasOwnProperty.call(patch, 'metal')) {
