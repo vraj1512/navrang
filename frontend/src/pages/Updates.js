@@ -7,6 +7,7 @@ import CHANGELOG from '../CHANGELOG_FRONTEND';
 // Each entry explained like a 5-year-old would understand
 
 const UPDATES = [
+  { type: 'fix', title: 'Find My Tag beeps to the stacked box', desc: 'On the handheld, search one tag then press the trigger. A faster beep means that stack of boxes. Open that box. The gun cannot point like a phone Find My. Add Stock stays off the gun. Daily tally still waits until you start it.', commit: 'df4a59b8' },
   { type: 'fix', title: 'SEUIC gun RFID works again and no longer adds stock', desc: 'The handheld now matches the gun’s real UHF library, so Device diagnostics can open the radio. Add Stock was removed from the gun. Daily tally waits until you start it. Find My Tag searches one product instead of loading the whole shop.', commit: 'b6b416f2' },
   { type: 'fix', title: 'Quotations keep rounded 21K rates and HM percentage charges', desc: 'Quote-only gold rates round to the nearest ₹10, earring/tops pair quantities stay correct, and IE1 HM stamp/process percentage charges update when the quote base changes and survive reopening a saved quote.', commit: 'abcb70de' },
   { type: 'feat', title: 'Supplier Gallery viewer: browse supplier photos in one place', desc: 'A new Supplier Gallery page shows all jewellery photos linked to suppliers, with a secure image proxy so photos load even when stored privately. Fewer trips to the image manager to check what a supplier sent.', commit: 'd1744a2d' },

@@ -11,11 +11,12 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 
 - Public frontend `/VERSION` is `453c453` (`https://nj.zexus.co/VERSION`).
 - Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
-- Latest gun work is `b6b416f2` (`fix(android): drop leftover Find My catalog browse UI`). Confirm live with `/VERSION`, not git push.
+- Latest gun work is `df4a59b8` (`fix(android): beep Find My to stacked boxes`). After any gun commit: install the APK, then point this snapshot and What’s New at that commit. Confirm live site with `/VERSION`, not git push.
 - The handheld is a **SEUIC CRUISE2 / UTouch2**, package `com.navrang.rfidscanner.debug`, source `android/utouch2-scanner/`.
 - The gun does **not** add stock. Home is verify, batch verify, name location, tally, find tag, diagnostics.
 - Tally does **not** auto-create a whole-shop snapshot on open. Resume an active tally or tap Start new daily tally.
 - Find My must search one tag/HUID/name. Do not load the whole tagged catalog into LinearLayouts.
+- Find My locate is RSSI beep only. No maps, no compass, no last-box name on screen. Copy is stacked-box: COLD = next stack, HOT = open this box.
 - OEM UHF lives in `/system/framework/uhf.jar`. `UHFService.close()` and `registerReadTags()` are **void**, not boolean. `app/libs/uhf.jar` is a compile-only stub. Never inline `PARAMETER_*` ints; keep them runtime fields so the device library supplies IDs.
 - Vendor ZIP is not in git. Stub sources are `android/utouch2-scanner/app/libs/seuic-stub/`. Rebuild `uhf.jar` from those sources before assemble.
 - Production VPS: `ubuntu@140.245.215.236` or Tailscale `ubuntu@vraj-network.tailb9491f.ts.net`, key `~/Downloads/ssh-key-2026-03-22.key`, repo `~/navrang`. CI does **not** deploy. Confirm live with `/VERSION`, not git push.
