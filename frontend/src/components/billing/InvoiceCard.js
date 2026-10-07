@@ -64,7 +64,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   }, [open, invoice.id, detail]);
   useEffect(() => {
     if (open && linkedStock === null && invoice.invoice_number) {
-      get(`/stock/by-invoice/${encodeURIComponent(invoice.invoice_number)}`)
+      get(`/stock/by-invoice?invoice_number=${encodeURIComponent(invoice.invoice_number)}`)
         .then(r => setLinkedStock(r.data || r || []))
         .catch(() => setLinkedStock([]));
     }
