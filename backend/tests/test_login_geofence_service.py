@@ -139,3 +139,16 @@ async def test_config_read_failure_does_not_take_login_down(monkeypatch):
     allowed, detail = await svc.check_login_location({"role": "staff"}, *FAR, "1.2.3.4")
     assert allowed is True
     assert detail["reason"] == "config_error"
+
+def test_login_policy_route_is_public():
+    """The login page must be able to read the policy before signing in."""
+    from app.middleware.auth_middleware import _is_public_path
+
+    assert _is_public_path("/api/auth/login-policy") is True
+
+
+def test_geofence_settings_route_stays_private():
+    """The shop centre must never be readable without auth."""
+    from app.middleware.auth_middleware import _is_public_path
+
+    assert _is_public_path("/api/settings/login-geofence") is False
