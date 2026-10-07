@@ -105,9 +105,9 @@ class FindTagActivity : AppCompatActivity() {
         binding.searchButton.busy(true)
         binding.resultStatus.text = "Searching ERP…"
         lifecycleScope.launch {
-            runCatching { container.stockRepository.loadAllTagged(search = query) }
+            runCatching { container.stockRepository.findTagged(search = query, page = 1) }
                 .onSuccess { items ->
-                    renderProducts(items.filter { !it.rfidEpc.isNullOrBlank() })
+                    renderProducts(items.items.filter { !it.rfidEpc.isNullOrBlank() })
                 }
                 .onFailure { binding.resultStatus.text = "Search failed."; showError(it) }
             binding.searchButton.busy(false)

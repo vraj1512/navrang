@@ -1,7 +1,7 @@
 package com.navrang.rfidscanner.network
 
-import org.json.JSONObject
-import org.json.JSONArray
+import com.squareup.moshi.JsonReader
+import okio.Buffer
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -12,17 +12,49 @@ private fun HttpException.serverDetail(): String? = runCatching {
 }.getOrNull()
 
 internal fun fastapiDetail(raw: String): String? {
-    val json = JSONObject(raw)
-    return when (val detail = json.opt("detail")) {
-        is String -> detail.trim().takeIf(String::isNotBlank)
-        is JSONArray -> (0 until detail.length()).mapNotNull { index ->
-            when (val item = detail.opt(index)) {
-                is String -> item.trim().takeIf(String::isNotBlank)
-                is JSONObject -> item.optString("msg").trim().takeIf(String::isNotBlank)
-                else -> null
+    val reader = JsonReader.of(Buffer().writeUtf8(raw))
+    if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) return null
+    reader.beginObject()
+    var detail: String? = null
+    while (reader.hasNext()) {
+        if (reader.nextName() == "detail") {
+            detail = readDetail(reader)
+        } else {
+            reader.skipValue()
+        }
+    }
+    reader.endObject()
+    return detail
+}
+
+private fun readDetail(reader: JsonReader): String? = when (reader.peek()) {
+    JsonReader.Token.STRING -> reader.nextString().trim().takeIf(String::isNotBlank)
+    JsonReader.Token.BEGIN_ARRAY -> {
+        reader.beginArray()
+        var first: String? = null
+        while (reader.hasNext()) {
+            val current = readDetail(reader)
+            if (first == null) first = current
+        }
+        reader.endArray()
+        first
+    }
+    JsonReader.Token.BEGIN_OBJECT -> {
+        reader.beginObject()
+        var message: String? = null
+        while (reader.hasNext()) {
+            if (reader.nextName() == "msg") {
+                message = reader.nextString().trim().takeIf(String::isNotBlank)
+            } else {
+                reader.skipValue()
             }
-        }.firstOrNull()
-        else -> null
+        }
+        reader.endObject()
+        message
+    }
+    else -> {
+        reader.skipValue()
+        null
     }
 }
 
