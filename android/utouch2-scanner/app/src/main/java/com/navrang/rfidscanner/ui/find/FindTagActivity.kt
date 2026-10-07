@@ -157,7 +157,6 @@ class FindTagActivity : AppCompatActivity() {
         binding.locatorPanel.visibility = View.VISIBLE
         binding.targetTitle.text = item.itemName
         binding.targetMeta.text = "Tag #${item.tagNumber}  ·  HUID ${item.huid ?: "—"}\n${item.category}  ·  ${item.purity}  ·  ${"%.3f".format(item.netWeightGrams)} g"
-        binding.targetImage.load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
         renderSignal(null)
         binding.locateButton.text = "Start searching"
         binding.locatorPanel.requestFocus()
@@ -185,7 +184,7 @@ class FindTagActivity : AppCompatActivity() {
         binding.locateButton.text = "Stop searching"
         binding.signalLabel.text = "SCANNING"
         binding.signalLabel.setTextColor(color(R.color.muted))
-        binding.rssiValue.text = "Sweep the reader — moving signal means you're close."
+        binding.rssiValue.text = "Sweep nearby boxes. Faster beep means this stack."
 
         locateJob = lifecycleScope.launch {
             runCatching {
@@ -237,7 +236,11 @@ class FindTagActivity : AppCompatActivity() {
         if (signal == null || smoothedRssi == null) {
             binding.signalLabel.text = if (isLocating) "SCANNING" else "READY"
             binding.signalLabel.setTextColor(color(R.color.muted))
-            binding.rssiValue.text = "Sweep the reader through each display shelf."
+            binding.rssiValue.text = if (isLocating) {
+                "Sweep nearby boxes. Faster beep means this stack."
+            } else {
+                "Press the trigger. Faster beep means this stacked box."
+            }
             binding.signalMeter.progress = 0
             binding.signalMeter.progressTintList = ColorStateList.valueOf(color(R.color.muted))
             return
@@ -319,26 +322,26 @@ class FindTagActivity : AppCompatActivity() {
     ) {
         COLD(
             "COLD",
-            "Keep moving — you're far away.",
+            "Wrong stack. Move to the next box.",
             R.color.signal_amber,
             1_200, 80,
         ),
         WARMER(
             "WARMER",
-            "Getting closer — slow down and sweep.",
+            "This stack. Open nearby boxes.",
             R.color.gold,
             600, 100,
         ),
         HOT(
             "HOT",
-            "Very close — check nearby items.",
+            "Open this box.",
             R.color.signal_green,
             250, 120,
             vibrate = true, vibrateDurationMs = 60,
         ),
         FOUND(
             "FOUND",
-            "Tag is right here!",
+            "In this box. Take it out.",
             R.color.signal_green,
             150, 140,
             vibrate = true, vibrateDurationMs = 100,

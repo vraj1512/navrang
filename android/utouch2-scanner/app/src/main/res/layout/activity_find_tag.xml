@@ -16,97 +16,88 @@
         android:paddingBottom="22dp">
         <Button android:id="@+id/back_button" android:layout_width="wrap_content" android:layout_height="48dp" android:backgroundTint="@android:color/transparent" android:text="‹  Back" android:textColor="@color/surface" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Find My Tag" android:textColor="@color/surface" android:textSize="28sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Choose a product then press the trigger to search." android:textColor="@color/white_80" android:textSize="14sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Search one tag, then beep to the stacked box." android:textColor="@color/white_80" android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Locator panel — full-screen when target is selected -->
-    <LinearLayout
+    <!-- Locator panel — beep to the stacked box -->
+    <ScrollView
         android:id="@+id/locator_panel"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp"
+        android:fillViewport="true"
         android:visibility="gone">
 
-        <!-- Product image + name -->
-        <ImageView
-            android:id="@+id/target_image"
-            android:layout_width="100dp"
-            android:layout_height="100dp"
-            android:background="@color/surface_alt"
-            android:contentDescription="Selected product image"
-            android:scaleType="centerCrop" />
-
-        <TextView
-            android:id="@+id/target_title"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:textColor="@color/charcoal"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="20dp">
 
-        <TextView
-            android:id="@+id/target_meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center"
-            android:textColor="@color/muted"
-            android:textSize="13sp" />
+            <TextView
+                android:id="@+id/target_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:textColor="@color/charcoal"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
-        <!-- Big signal label — SEARCHING / COLD / WARMER / HOT / FOUND -->
-        <TextView
-            android:id="@+id/signal_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="center"
-            android:text="READY"
-            android:textColor="@color/charcoal"
-            android:textSize="44sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/target_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
+                android:textColor="@color/muted"
+                android:textSize="13sp" />
 
-        <!-- Signal strength bar -->
-        <ProgressBar
-            android:id="@+id/signal_meter"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:layout_marginTop="16dp"
-            android:max="100"
-            android:progress="0"
-            android:progressTint="@color/signal_green" />
+            <TextView
+                android:id="@+id/signal_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="READY"
+                android:textColor="@color/charcoal"
+                android:textSize="36sp"
+                android:textStyle="bold" />
 
-        <!-- Distance hint text -->
-        <TextView
-            android:id="@+id/rssi_value"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:text="Sweep the reader through each display shelf."
-            android:textColor="@color/muted"
-            android:textSize="14sp" />
+            <ProgressBar
+                android:id="@+id/signal_meter"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:layout_marginTop="12dp"
+                android:max="100"
+                android:progress="0"
+                android:progressTint="@color/signal_green" />
 
-        <!-- Start / Stop button -->
-        <Button
-            android:id="@+id/locate_button"
-            style="@style/Button.Primary"
-            android:layout_marginTop="24dp"
-            android:text="Start searching" />
+            <TextView
+                android:id="@+id/rssi_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="Press the trigger. Faster beep means this stacked box."
+                android:textColor="@color/muted"
+                android:textSize="14sp" />
 
-        <!-- Change target -->
-        <Button
-            android:id="@+id/change_target_button"
-            style="@style/Button.Secondary"
-            android:layout_marginTop="4dp"
-            android:text="Choose different product" />
+            <Button
+                android:id="@+id/locate_button"
+                style="@style/Button.Primary"
+                android:layout_marginTop="16dp"
+                android:text="Start searching" />
 
-    </LinearLayout>
+            <Button
+                android:id="@+id/change_target_button"
+                style="@style/Button.Secondary"
+                android:layout_marginTop="4dp"
+                android:text="Choose different product" />
+        </LinearLayout>
+    </ScrollView>
 
     <!-- Product search panel — shown when no target selected -->
     <ScrollView
