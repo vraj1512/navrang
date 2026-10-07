@@ -2826,10 +2826,10 @@ async def get_label_profiles(
     }
 
 
-@router.get("/by-invoice/{invoice_number}", response_model=List[StockItem])
+@router.get("/by-invoice", response_model=List[StockItem])
 async def get_stock_linked_to_invoice(
-    invoice_number: str,
     request: Request,
+    invoice_number: str = Query(..., min_length=1, max_length=80),
     firm_id: str = Query("NJ", description="Invoice firm (NJ or IE1)"),
     current_user: dict = Depends(require_stock_view),
 ):
