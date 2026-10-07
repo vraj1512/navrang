@@ -258,7 +258,11 @@ const STYLES = `
 .posx .resultshead{ display:flex; align-items:center; justify-content:space-between; min-height:40px; padding:9px 13px; background:var(--card-2); border-bottom:1px solid var(--rule); }
 .posx .resultshead b{ font-size:12px; color:var(--ink-soft); font-weight:650; }
 .posx .resultshead span{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-mute); }
-.posx .resultsbody{ max-height:min(330px,48vh); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.posx .resultsbody{ max-height:min(400px,56vh); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; }
+.posx .resultsbody::-webkit-scrollbar{ width:8px; }
+.posx .resultsbody::-webkit-scrollbar-track{ background:transparent; }
+.posx .resultsbody::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:99px; border:2px solid var(--card); }
+.posx .resultsbody::-webkit-scrollbar-thumb:hover{ background:var(--gold); }
 .posx .resrow{ width:100%; min-height:68px; display:flex; align-items:center; gap:12px; padding:11px 13px; cursor:pointer; border:0; border-bottom:1px solid var(--rule-soft); background:var(--card); color:var(--ink); font-family:inherit; text-align:left; transition:background-color 140ms ease,transform 100ms ease-out; }
 .posx .resrow:last-child{ border-bottom:0; }
 .posx .resrow:hover, .posx .resrow:focus-visible{ background:var(--card-2); outline:0; }
@@ -318,7 +322,9 @@ const STYLES = `
 .posx .untagged-search .usinput{ display:flex; align-items:center; gap:9px; border:1px solid var(--rule); border-radius:12px; background:var(--card); padding:0 12px; }
 .posx .untagged-search .usinput svg{ width:16px; height:16px; color:var(--ink-mute); flex:none; }
 .posx .untagged-search .usinput input{ width:100%; border:0; outline:0; background:transparent; padding:11px 0; font-size:12.5px; font-family:inherit; }
-.posx .untagged-results{ position:absolute; z-index:25; left:0; right:0; top:calc(100% + 5px); border:1px solid var(--rule); background:var(--card); box-shadow:var(--sh); max-height:290px; overflow:auto; }
+.posx .untagged-results{ position:absolute; z-index:25; left:0; right:0; top:calc(100% + 5px); border:1px solid var(--rule); background:var(--card); box-shadow:var(--sh); max-height:min(400px,56vh); overflow:auto; -webkit-overflow-scrolling:touch; }
+.posx .untagged-results::-webkit-scrollbar{ width:8px; }
+.posx .untagged-results::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:99px; border:2px solid var(--card); }
 .posx .untagged-item{ width:100%; display:grid; grid-template-columns:42px 1fr auto; align-items:center; gap:10px; border:0; border-bottom:1px solid var(--rule-soft); background:transparent; padding:9px 11px; text-align:left; cursor:pointer; font-family:inherit; }
 .posx .untagged-item:last-child{ border-bottom:0; }
 .posx .untagged-item:hover{ background:var(--card-2); }
@@ -526,8 +532,11 @@ const STYLES = `
 /* ===== mobile responsiveness / snappiness ===== */
 .posx button, .posx a, .posx input, .posx select, .posx textarea, .posx .stepseg, .posx .row, .posx .resrow, .posx .itemcard, .posx .donelink, .posx .checkrow, .posx .photoslot{ -webkit-tap-highlight-color:transparent; }
 .posx button, .posx .stepseg, .posx .checkrow, .posx .photoslot, .posx .addchip, .posx .advchip{ touch-action:manipulation; }
-/* off-screen cards skip paint — big scroll win on long bills */
-.posx .card, .posx .itemcard{ content-visibility:auto; contain-intrinsic-size:auto 120px; }
+/* off-screen item cards skip paint — big scroll win on long bills.
+   Do NOT add .card here: content-visibility:auto implies contain:paint, which
+   clips absolutely-positioned dropdowns (customer/stock search results) that
+   overflow the card. Keeping it on .itemcard only preserves the perf win. */
+.posx .itemcard{ content-visibility:auto; contain-intrinsic-size:auto 120px; }
 /* step content fade — cheap, GPU */
 @keyframes posxstep{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
 .posx .stepcontent > *{ animation:posxstep .22s var(--ease) both; }

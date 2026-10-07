@@ -959,7 +959,7 @@ async def search_customers_for_billing(
     q: str = Query(..., min_length=2, description="Search by name, phone, or WhatsApp"),
     current_user: dict = Depends(get_current_user)
 ):
-    """Search customers for POS billing — returns top 10 matches"""
+    """Search customers for POS billing — returns ALL matching customers (name A→Z)"""
     safe_q = re.escape(q.strip())
     query = {
         "deleted_at": None,
@@ -968,7 +968,7 @@ async def search_customers_for_billing(
             {"contact": {"$regex": safe_q, "$options": "i"}},
         ]
     }
-    cursor = database.db.customers.find(query).sort("name", 1).limit(10)
+    cursor = database.db.customers.find(query).sort("name", 1)
     results = []
     async for doc in cursor:
         # Owner directive: staff make bills and need the customer's KYC to pre-fill,
