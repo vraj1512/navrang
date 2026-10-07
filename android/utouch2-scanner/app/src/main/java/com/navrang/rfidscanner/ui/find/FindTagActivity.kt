@@ -157,6 +157,7 @@ class FindTagActivity : AppCompatActivity() {
         binding.locatorPanel.visibility = View.VISIBLE
         binding.targetTitle.text = item.itemName
         binding.targetMeta.text = "Tag #${item.tagNumber}  ·  HUID ${item.huid ?: "—"}\n${item.category}  ·  ${item.purity}  ·  ${"%.3f".format(item.netWeightGrams)} g"
+        binding.targetImage.load(apiImageUrl(item.thumbnailUrl ?: item.imageUrls.firstOrNull())) { crossfade(true) }
         renderSignal(null)
         binding.locateButton.text = "Start searching"
         binding.locatorPanel.requestFocus()

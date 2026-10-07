@@ -35,6 +35,16 @@
             android:orientation="vertical"
             android:padding="20dp">
 
+            <ImageView
+                android:id="@+id/target_image"
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:layout_marginBottom="4dp"
+                android:background="@color/surface_alt"
+                android:contentDescription="Selected product image"
+                android:gravity="center"
+                android:scaleType="centerCrop" />
+
             <TextView
                 android:id="@+id/target_title"
                 android:layout_width="match_parent"
