@@ -2583,7 +2583,12 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix updates whats new",commit:"aaf2654"},
     {type:"fix",title:"fix(frontend): send null for melting on gold items, not empty string",commit:"57c9be2"},
     {type:"fix",title:"fix: regenerate git_updates.js with correct array syntax",commit:"2aee75b"},
-    {type:"feat",title:"feat(stock): allow optional front and back supplier tag photos",commit:"a924339"}
+    {type:"feat",title:"feat(stock): allow optional front and back supplier tag photos",commit:"a924339"},
+    {type:"chore",title:"docs: record optional supplier tag photos and live /VERSION 2aee75b",commit:"50d9997"},
+    {type:"feat",title:"feat(invoices): show linked stock product in invoice details",commit:"426765b"},
+    {type:"fix",title:"fix(invoices): support slash-containing linked invoice numbers",commit:"1c16dd7"},
+    {type:"fix",title:"fix(stock): canonicalize item name and category as uppercase",commit:"052a37b"},
+    {type:"fix",title:"fix(updates): restore missing typeConfig so /updates loads",commit:"1943d20"}
   ]}
 ];
 export default GIT_UPDATES;

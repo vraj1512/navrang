@@ -9,7 +9,7 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 
 **Current live snapshot (2026-10-07):**
 
-- Public frontend `/VERSION` is `2aee75b` (`https://nj.zexus.co/VERSION`). Origin HEAD `a924339d` (optional front/back supplier tag photos) is **not live** until `deploy.sh`.
+- Public frontend `/VERSION` is `1943d20` (`https://nj.zexus.co/VERSION`). What’s New shows the git timeline newest-first; old v1.x cards sit below. Confirm live with `/VERSION`, not git push.
 - Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
 - Latest gun work is `8ec2ff49` (`fix(android): show product image on locate, raise batch tally to 5000`). After any gun commit: install the APK, then point this snapshot and What’s New at that commit. Confirm live site with `/VERSION`, not git push.
 - The handheld is a **SEUIC CRUISE2 / UTouch2**, package `com.navrang.rfidscanner.debug`, source `android/utouch2-scanner/`.
