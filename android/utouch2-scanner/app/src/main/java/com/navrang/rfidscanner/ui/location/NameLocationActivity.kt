@@ -172,7 +172,9 @@ class NameLocationActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        isScanning = false
+        if (isScanning) {
+            container.scanner.requestStop()
+        }
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
