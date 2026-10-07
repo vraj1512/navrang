@@ -283,6 +283,10 @@ class StockItemCreate(StockItemBase):
 
     @model_validator(mode="after")
     def calculate_and_validate_net_weight(self):
+        # One canonical spelling prevents Ring/RING and Mangalsutra/MANGALSUTRA
+        # from becoming separate categories in every stock-entry workflow.
+        self.item_name = " ".join(self.item_name.split()).upper()
+        self.category = " ".join(self.category.split()).upper()
         normalized_manager_ids = [str(value or "").strip() for value in self.huid_manager_entry_ids]
         if any(not value for value in normalized_manager_ids):
             raise ValueError("HUID Manager entry IDs cannot be blank")
