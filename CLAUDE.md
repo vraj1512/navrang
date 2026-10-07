@@ -11,7 +11,7 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 
 - Public frontend `/VERSION` is `453c453` (`https://nj.zexus.co/VERSION`).
 - Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
-- Latest gun work is `df4a59b8` (`fix(android): beep Find My to stacked boxes`). After any gun commit: install the APK, then point this snapshot and What’s New at that commit. Confirm live site with `/VERSION`, not git push.
+- Latest gun work is `8ec2ff49` (`fix(android): show product image on locate, raise batch tally to 5000`). After any gun commit: install the APK, then point this snapshot and What’s New at that commit. Confirm live site with `/VERSION`, not git push.
 - The handheld is a **SEUIC CRUISE2 / UTouch2**, package `com.navrang.rfidscanner.debug`, source `android/utouch2-scanner/`.
 - The gun does **not** add stock. Home is verify, batch verify, name location, tally, find tag, diagnostics.
 - Tally does **not** auto-create a whole-shop snapshot on open. Resume an active tally or tap Start new daily tally.
