@@ -106,7 +106,12 @@ class TallyActivity : AppCompatActivity() {
                     val resumable = items.firstOrNull {
                         it.locationScope == "all" && it.status in setOf("active", "in_progress")
                     }
-                    if (resumable == null) beginCreateTally() else resume(resumable.id)
+                    if (resumable == null) {
+                        render(null)
+                        binding.status.text = "No active tally. Tap Start new daily tally when you are ready."
+                    } else {
+                        resume(resumable.id)
+                    }
                 }
                 .onFailure { showError(it) }
             binding.resumeButton.busy(false)
