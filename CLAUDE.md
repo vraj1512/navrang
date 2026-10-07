@@ -11,7 +11,7 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 
 - Public frontend `/VERSION` is `da2195b` (`https://nj.zexus.co/VERSION`).
 - Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
-- Local `main` HEAD is `0c0a76be`. Public `/VERSION` can lag until the next VPS deploy.
+- Local `main` HEAD is `a599538a`. Public `/VERSION` can lag until the next VPS deploy.
 - The handheld is a **SEUIC CRUISE2 / UTouch2**, package `com.navrang.rfidscanner.debug`, source `android/utouch2-scanner/`.
 - The gun does **not** add stock. Home is verify, batch verify, name location, tally, find tag, diagnostics.
 - Tally does **not** auto-create a whole-shop snapshot on open. Resume an active tally or tap Start new daily tally.

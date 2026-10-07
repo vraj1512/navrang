@@ -43,7 +43,6 @@ import kotlin.math.roundToInt
 
 class FindTagActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFindTagBinding
-    private var allItems: List<StockItemDto> = emptyList()
     private var target: StockItemDto? = null
     private var locateJob: Job? = null
     private var scannerOwnerToken = 0L
@@ -87,21 +86,12 @@ class FindTagActivity : AppCompatActivity() {
         binding.resultStatus.text = "Enter a tag number, HUID, or name."
     }
 
-    private fun loadTaggedStock() {
-        binding.resultStatus.text = "Loading tagged stock…"
-        lifecycleScope.launch {
-            runCatching { container.stockRepository.findTagged(page = 1) }
-                .onSuccess { items ->
-                    allItems = items.items.filter { !it.rfidEpc.isNullOrBlank() }
-                    renderCategories(allItems)
-                    renderProducts(allItems)
-                }
-                .onFailure { binding.resultStatus.text = "Could not load tagged stock."; showError(it) }
-        }
-    }
-
     private fun search(query: String) {
-        if (query.isBlank()) { renderProducts(allItems); return }
+        if (query.isBlank()) {
+            binding.productContainer.removeAllViews()
+            binding.resultStatus.text = "Enter a tag number, HUID, or name."
+            return
+        }
         binding.searchButton.busy(true)
         binding.resultStatus.text = "Searching ERP…"
         lifecycleScope.launch {
@@ -113,24 +103,6 @@ class FindTagActivity : AppCompatActivity() {
                 }
                 .onFailure { binding.resultStatus.text = "Search failed."; showError(it) }
             binding.searchButton.busy(false)
-        }
-    }
-
-    private fun renderCategories(items: List<StockItemDto>) {
-        binding.categoryContainer.removeAllViews()
-        val categories = listOf("All") + items.map { it.category }.filter(String::isNotBlank).distinct().sorted()
-        categories.forEach { category ->
-            val button = Button(this).apply {
-                text = category
-                isAllCaps = false
-                minHeight = dp(52)
-                setTextColor(ContextCompat.getColor(context, R.color.maroon))
-                backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.surface))
-                setOnClickListener {
-                    renderProducts(if (category == "All") allItems else allItems.filter { it.category == category })
-                }
-            }
-            binding.categoryContainer.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(52)).apply { marginEnd = dp(8) })
         }
     }
 

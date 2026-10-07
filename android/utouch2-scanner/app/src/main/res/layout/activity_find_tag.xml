@@ -125,12 +125,7 @@
             <EditText android:id="@+id/search_input" style="@style/Input" android:hint="Tag number, HUID, or product name" android:inputType="text" android:singleLine="true" />
             <Button android:id="@+id/search_button" style="@style/Button.Primary" android:text="Search ERP stock" />
 
-            <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="BROWSE CATEGORY" />
-            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:scrollbars="none">
-                <LinearLayout android:id="@+id/category_container" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
-            </HorizontalScrollView>
-
-            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Loading tagged stock…" android:textColor="@color/muted" android:textSize="14sp" />
+            <TextView android:id="@+id/result_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Enter a tag number, HUID, or name." android:textColor="@color/muted" android:textSize="14sp" />
             <LinearLayout android:id="@+id/product_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
 
         </LinearLayout>
