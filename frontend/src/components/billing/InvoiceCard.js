@@ -4,7 +4,7 @@ import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
@@ -39,6 +39,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [linkedStock, setLinkedStock] = useState(null);
   const [showEinvoice, setShowEinvoice] = useState(false);
   const [irnDraft, setIrnDraft] = useState({ irn: '', ack_no: '', ack_date: '', signed_qr: '' });
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
@@ -61,6 +62,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       get(`/invoices/${invoice.id}`).then(r => setDetail(r.data || r)).catch(err => { console.error('Failed to fetch invoice detail:', err); });
     }
   }, [open, invoice.id, detail]);
+  useEffect(() => {
+    if (open && linkedStock === null && invoice.invoice_number) {
+      get(`/stock/by-invoice/${encodeURIComponent(invoice.invoice_number)}`)
+        .then(r => setLinkedStock(r.data || r || []))
+        .catch(() => setLinkedStock([]));
+    }
+  }, [open, invoice.invoice_number, linkedStock]);
   const s = STATUS[invoice.status] || STATUS.Draft;
   const SI = s.icon;
   const splitBlockReason = getInvoiceSplitBlockReason(invoice);
@@ -539,6 +547,20 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     </div>
                   </div>
                 );
+              })}
+            </div>
+          )}
+          {linkedStock?.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 mb-1.5 text-[10px] font-semibold text-indigo-700"><Package size={11} />Linked stock</div>
+              {linkedStock.map(stock => {
+                const image = stock.thumbnail_url || stock.image_urls?.[0];
+                const imageSrc = image && (image.startsWith('http') ? image : `${process.env.REACT_APP_BACKEND_URL}${image}`);
+                return <button key={stock.tag_number} type="button" onClick={() => navigate(`/stock/${stock.tag_number}/edit`)} className="w-full flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-indigo-50 transition-colors">
+                  {imageSrc ? <img src={imageSrc} alt="" className="w-10 h-10 rounded-md object-cover border border-slate-200" /> : <span className="w-10 h-10 rounded-md bg-slate-100 text-slate-400 flex items-center justify-center"><Package size={15} /></span>}
+                  <span className="flex-1 min-w-0"><span className="block truncate text-[11px] font-semibold text-slate-700">{stock.item_name || stock.category || 'Stock item'}</span><span className="block text-[10px] text-slate-500">Tag #{stock.tag_number} · {stock.purity} · GW {stock.gross_weight_grams}g · NW {stock.net_weight_grams}g</span>{stock.weight_link_reason && <span className="block truncate text-[9px] text-amber-700">{stock.weight_link_reason}</span>}</span>
+                  <ExternalLink size={13} className="text-indigo-500 flex-shrink-0" />
+                </button>;
               })}
             </div>
           )}

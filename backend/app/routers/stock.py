@@ -2826,6 +2826,31 @@ async def get_label_profiles(
     }
 
 
+@router.get("/by-invoice/{invoice_number}", response_model=List[StockItem])
+async def get_stock_linked_to_invoice(
+    invoice_number: str,
+    request: Request,
+    firm_id: str = Query("NJ", description="Invoice firm (NJ or IE1)"),
+    current_user: dict = Depends(require_stock_view),
+):
+    """Return stock tags linked to a finalized invoice, including manual links."""
+    scoped_firm = verify_firm_access(firm_id, request)
+    invoice = await database.db.invoices.find_one({
+        "invoice_number": invoice_number.strip(),
+        "deleted_at": None,
+        **firm_scope_filter(scoped_firm),
+    }, {"id": 1, "invoice_number": 1})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    # Finalize-time sales use the UUID; the admin link flow uses invoice_number.
+    refs = [str(value) for value in (invoice.get("id"), invoice.get("invoice_number")) if value]
+    cursor = database.db.stock_items.find(
+        {"invoice_id": {"$in": refs}, "deleted_at": None}
+    ).sort("tag_number", 1)
+    return [StockItem(**item) async for item in cursor]
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
