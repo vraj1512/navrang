@@ -98,6 +98,7 @@ async def _is_referenced_by_stock_item(image_key: str) -> bool:
                     {"image_urls": {"$in": references}},
                     {"thumbnail_url": {"$in": references}},
                     {"supplier_tag_image_url": {"$in": references}},
+                    {"supplier_tag_image_urls": {"$in": references}},
                 ]},
             ]
         },

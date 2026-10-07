@@ -161,6 +161,7 @@ def _stock_image_references(stock_item: dict) -> list[str]:
     for field in ("thumbnail_url", "supplier_tag_image_url"):
         if stock_item.get(field):
             references.append(stock_item[field])
+    references.extend(stock_item.get("supplier_tag_image_urls") or [])
     return list(dict.fromkeys(url for url in references if url))
 
 
@@ -487,7 +488,7 @@ async def _collect_all_referenced_keys() -> set:
     # can falsely classify live inventory photos as safe to delete.
     async for stock_item in database.db.stock_items.find(
         _NOT_DELETED,
-        {"image_urls": 1, "thumbnail_url": 1, "supplier_tag_image_url": 1, "_id": 0},
+        {"image_urls": 1, "thumbnail_url": 1, "supplier_tag_image_url": 1, "supplier_tag_image_urls": 1, "_id": 0},
     ):
         for url in _stock_image_references(stock_item):
             _add(url)

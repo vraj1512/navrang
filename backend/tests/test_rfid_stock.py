@@ -795,6 +795,26 @@ def test_staff_stock_create_allows_missing_supplier_tag_photo(monkeypatch):
 
     assert prepared["image_urls"] == ["https://img.example/ring.jpg"]
     assert prepared["supplier_tag_image_url"] is None
+    assert prepared["supplier_tag_image_urls"] == []
+    assert prepared["supplier_tag_image_rotations"] == []
+
+
+def test_staff_stock_create_keeps_optional_front_and_back_supplier_tag_photos(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(
+            image_urls=["https://img.example/ring.jpg"],
+            supplier_tag_image_url=" https://img.example/tag-front.jpg ",
+            supplier_tag_image_urls=[" https://img.example/tag-back.jpg ", "https://img.example/tag-front.jpg"],
+            supplier_tag_image_rotations=[90, 180],
+        ),
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+    ))
+
+    assert prepared["supplier_tag_image_url"] == "https://img.example/tag-front.jpg"
+    assert prepared["supplier_tag_image_urls"] == ["https://img.example/tag-back.jpg"]
+    assert prepared["supplier_tag_image_rotations"] == [90, 180]
 
 
 def test_staff_gold_stock_normalizes_legacy_making_to_per_gram(monkeypatch):

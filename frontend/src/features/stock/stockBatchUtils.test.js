@@ -2,7 +2,7 @@ import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, calculateOldStockChargeAllocation, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
-  makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
+  makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, validateStockRow,
   removeBatchDraftRow, duplicateStockRow,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
@@ -220,6 +220,31 @@ test('builds a backend stock payload with batch, supplier and numeric values', (
     thumbnail_url: '/api/images/ring.jpg',
   });
   expect(payload.idempotency_key).toBeUndefined();
+});
+
+test('keeps the first supplier tag photo plus one extra for the back', () => {
+  expect(supplierTagUrlsFromItem({
+    supplier_tag_image_url: '/api/images/tag-front.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg', '/api/images/tag-front.jpg', ''],
+  })).toEqual(['/api/images/tag-front.jpg', '/api/images/tag-back.jpg']);
+  expect(supplierTagFieldsFromUrls(['/api/images/tag-front.jpg', '/api/images/tag-back.jpg', '/api/images/extra.jpg'])).toEqual({
+    supplier_tag_image_url: '/api/images/tag-front.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+  });
+  expect(buildStockPayload(
+    {
+      ...completeRow,
+      supplier_tag_image_url: '/api/images/tag-front.jpg',
+      supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+      supplier_tag_image_rotations: [90, 180],
+    },
+    { batch_id: 'STK-20260721-TEST' },
+    { id: 'supplier-1', name: 'Rajkot Gold Works' },
+  )).toMatchObject({
+    supplier_tag_image_url: '/api/images/tag-front.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+    supplier_tag_image_rotations: [90, 180],
+  });
 });
 
 test('recommends tags below 2g or with HUID and keeps exactly 2g untagged by default', () => {

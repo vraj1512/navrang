@@ -14,7 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   DEFAULT_SILVER_SELLING_PERCENT, PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload,
   hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow,
-  normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow,
+  normalizePurityPreset, prepareImportedHuidSlots, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, syncHuidSlots, validateStockRow,
   isCopperCoreRow, copperCoreWeight,
 } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
@@ -44,7 +44,7 @@ const BLANK = {
   huid: '', huids: [], piece_count: 1, hallmark_state: 'stamped_no_huid', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
-  image_urls: [], image_rotations: [], supplier_tag_image_url: '', addons: [],
+  image_urls: [], image_rotations: [], supplier_tag_image_url: '', supplier_tag_image_urls: [], supplier_tag_image_rotations: [], addons: [],
 };
 
 const Field = ({ label, children, className = '' }) => (
@@ -239,6 +239,8 @@ function SingleStockEntry({ tagNumber }) {
           image_urls: prev.image_urls,
           image_rotations: prev.image_rotations,
           supplier_tag_image_url: prev.supplier_tag_image_url,
+          supplier_tag_image_urls: prev.supplier_tag_image_urls,
+          supplier_tag_image_rotations: prev.supplier_tag_image_rotations,
           notes: prev.notes,
         };
         if (isSilverRow(next)) {
@@ -335,6 +337,8 @@ function SingleStockEntry({ tagNumber }) {
       supplier_name: '',
       image_urls: [],
       supplier_tag_image_url: '',
+      supplier_tag_image_urls: [],
+      supplier_tag_image_rotations: [],
       making_charge_type: prefill?.making_charge_type || 'Fixed',
       making_charge_rate: prefill?.making_charge_rate ?? prefill?.making_charges ?? '',
       supplier_purity: silver ? '' : (purityPreset?.supplierPurity || ''),
@@ -560,6 +564,8 @@ function SingleStockEntry({ tagNumber }) {
       p.melting = null;
     }
     p.batch_id = null;
+    Object.assign(p, supplierTagFieldsFromUrls(supplierTagUrlsFromItem(f)));
+    p.supplier_tag_image_rotations = (f.supplier_tag_image_rotations || []).slice(0, supplierTagUrlsFromItem(f).length);
     if (!isEdit && existingRfidTag) p.tag_print_intent = 'existing_tag';
     if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
@@ -1058,7 +1064,16 @@ function SingleStockEntry({ tagNumber }) {
               onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))}
               onRotationsChange={(value) => setF((current) => ({ ...current, image_rotations: value }))}
             />
-            <StockImageField label="Supplier tag photo" showOptional value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
+            <StockImageField
+              label="Supplier tag photo"
+              showOptional
+              multiple
+              max={2}
+              value={supplierTagUrlsFromItem(f)}
+              rotations={f.supplier_tag_image_rotations || []}
+              onChange={(urls) => setF((current) => ({ ...current, ...supplierTagFieldsFromUrls(urls) }))}
+              onRotationsChange={(value) => setF((current) => ({ ...current, supplier_tag_image_rotations: value }))}
+            />
           </div>
           </section>
 
