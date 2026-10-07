@@ -15,6 +15,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
 import PageLoader from "./components/PageLoader";
 import ScrollToTop from "./components/ScrollToTop";
+import InstallAppPrompt from "./components/InstallAppPrompt";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
@@ -161,6 +162,7 @@ function App() {
               <AuthProvider>
                 <BrowserRouter>
                   <ScrollToTop />
+                  <InstallAppPrompt />
                   <Suspense fallback={<PageLoader />}>
                     <Routes>
                       {/* Public Routes */}

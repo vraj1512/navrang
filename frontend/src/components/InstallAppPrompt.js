@@ -1,0 +1,117 @@
+import React, { useEffect, useState } from 'react';
+import { Download, Share, X } from 'lucide-react';
+import { shouldRegisterErpServiceWorker } from '../utils/serviceWorkerPolicy';
+
+const DISMISS_KEY = 'nj_install_prompt_v1';
+
+function isStandalone() {
+  return Boolean(
+    window.matchMedia?.('(display-mode: standalone)').matches
+    || window.navigator.standalone === true
+  );
+}
+
+function isIos() {
+  const ua = window.navigator.userAgent || '';
+  const iPhoneOrPad = /iphone|ipad|ipod/i.test(ua);
+  // iPadOS 13+ reports as Mac; a touch-capable "Mac" is an iPad.
+  const iPadOs = /macintosh/i.test(ua) && (window.navigator.maxTouchPoints || 0) > 1;
+  return iPhoneOrPad || iPadOs;
+}
+
+/**
+ * One-time install helper for staff. Android gets a real install button
+ * (beforeinstallprompt); iPhone gets Share → Add to Home Screen steps, because
+ * Safari exposes no install API. Hidden once installed or dismissed.
+ */
+export default function InstallAppPrompt() {
+  const [promptEvent, setPromptEvent] = useState(null);
+  const [visible, setVisible] = useState(false);
+  const [showIosSteps, setShowIosSteps] = useState(false);
+
+  useEffect(() => {
+    if (!shouldRegisterErpServiceWorker(window.location.hostname)) return undefined;
+    if (isStandalone()) return undefined;
+    try {
+      if (localStorage.getItem(DISMISS_KEY) === 'hidden') return undefined;
+    } catch { /* private mode */ }
+
+    const onBeforeInstall = (event) => {
+      event.preventDefault();
+      setPromptEvent(event);
+      setVisible(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+
+    // iOS has no install event — offer instructions instead.
+    if (isIos()) setShowIosSteps(true);
+
+    const timer = window.setTimeout(() => setVisible(true), 4000);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const dismiss = () => {
+    setVisible(false);
+    try { localStorage.setItem(DISMISS_KEY, 'hidden'); } catch { /* private mode */ }
+  };
+
+  const install = async () => {
+    if (!promptEvent) return;
+    promptEvent.prompt();
+    try {
+      const choice = await promptEvent.userChoice;
+      if (choice?.outcome === 'accepted') dismiss();
+    } catch { /* user dismissed */ }
+    setPromptEvent(null);
+  };
+
+  if (!visible) return null;
+
+  return (
+    <div
+      className="fixed inset-x-0 bottom-0 z-[100] px-3"
+      style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+    >
+      <div className="mx-auto max-w-lg rounded-2xl border border-amber-200 bg-white p-3.5 shadow-xl">
+        <div className="flex items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-black">
+            <img src="/icon-app-192.png" alt="" className="h-9 w-9 rounded-lg" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-gray-900">Install NJ app</div>
+            {showIosSteps ? (
+              <div className="mt-0.5 text-xs leading-5 text-gray-600">
+                Tap <Share size={12} className="mx-0.5 inline -mt-0.5" /><b>Share</b> in Safari, then
+                <b> Add to Home Screen</b>. It then opens full screen like a normal app.
+              </div>
+            ) : (
+              <div className="mt-0.5 text-xs leading-5 text-gray-600">
+                Add it to your home screen for full-screen use and faster opens.
+              </div>
+            )}
+            {promptEvent && (
+              <button
+                type="button"
+                onClick={install}
+                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white"
+              >
+                <Download size={14} /> Install
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Dismiss install prompt"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
