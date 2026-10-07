@@ -55,8 +55,6 @@ BLOCKING_COMPLETION_REASONS = frozenset({
     "rfid_changed_after_snapshot",
     "rfid_not_attached",
     "rfid_not_bound",
-    "tid_mismatch",
-    "tid_missing",
 })
 RESOLVABLE_SCAN_REASONS = frozenset({"tid_mismatch", "tid_missing"})
 NEW_STOCK_TAG_NUMBER_START = 14000
