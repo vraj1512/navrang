@@ -98,8 +98,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Navrang Jewellers';
   const options = {
     body: data.body || '',
-    icon: '/logo192.png',
-    badge: '/logo192.png',
+    icon: '/icon-app-192.png',
+    badge: '/icon-app-192.png',
     tag: data.tag || 'navrang',
     renotify: true,
     silent: false,
