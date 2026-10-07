@@ -525,6 +525,7 @@ export function buildStockPayload(row, batch, supplier) {
     supplier_batch: batch.supplier_batch || null,
     po_number: batch.po_number || null,
     supplier_purity: silver ? null : Number(row.supplier_purity),
+    melting: silver ? (Number(row.melting) || 0) : null,
     net_weight_grams: computeNetWeight(row),
     og_net_weight_grams: ogEntered ? Number(row.og_net_weight_grams) : null,
     thumbnail_url: row.image_urls?.[0] || null,
