@@ -39,3 +39,13 @@ test('normalizes a changelog containing only flat entries', () => {
   expect(result).toHaveLength(1);
   expect(result[0].updates[0]).toMatchObject({ title: 'Only', eli5: 'Only fix.' });
 });
+
+test('keeps generated git groups oldest-first so the page can reverse them', () => {
+  const result = normalizeUpdates([
+    { date: '2025-09-30', updates: [{ type: 'chore', title: 'Initial commit', commit: '0226c45' }] },
+    { date: '2026-10-07', updates: [{ type: 'feat', title: 'Newest', commit: '1943d20' }] },
+  ]);
+
+  expect(result.map((day) => day.date)).toEqual(['2025-09-30', '2026-10-07']);
+  expect([...result].reverse()[0].updates[0].title).toBe('Newest');
+});
