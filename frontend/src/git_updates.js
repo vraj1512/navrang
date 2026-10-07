@@ -1,10 +1,10 @@
-// Auto-generated from git log @ 2026-10-07T08:38:47Z
+// Auto-generated from git log @ 2026-10-07T09:10:43Z
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
   {date:"2025-09-30",updates:[
     {type:"chore",title:"Initial commit",commit:"0226c45"}
-  ]}
+  ]},
   {date:"2025-10-01",updates:[
     {type:"chore",title:"auto-commit for bba37145-c16c-40dd-a820-9e403e5cd45d",commit:"92b3c24"},
     {type:"chore",title:"auto-commit for 313213bc-ee70-42ce-8e48-9fc066637fad",commit:"9ec1b60"},
@@ -35,7 +35,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for 8b0126e0-9885-417d-89cb-468bc6a92f50",commit:"1e8dcf8"},
     {type:"chore",title:"auto-commit for 73630ce8-d123-48b1-bee5-4369ef6ffb64",commit:"279c1ac"},
     {type:"chore",title:"auto-commit for abb9d063-7743-4cb9-8958-44c45d61ee57",commit:"f4ebe26"}
-  ]}
+  ]},
   {date:"2025-10-02",updates:[
     {type:"chore",title:"auto-commit for eb94eae6-f332-4a15-b855-ae22501189e0",commit:"a940004"},
     {type:"chore",title:"auto-commit for 592b60db-b55e-48c7-87d5-3c6f77d5a761",commit:"baf254c"},
@@ -44,7 +44,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for b7747177-d607-48ea-af56-ea7c35094550",commit:"6001bc8"},
     {type:"chore",title:"auto-commit for eb503cbf-7826-4507-b540-dc7fbed051ac",commit:"166814f"},
     {type:"chore",title:"auto-commit for 3870170c-50cc-419f-87ec-323f2a84a8a7",commit:"c587cd8"}
-  ]}
+  ]},
   {date:"2025-10-08",updates:[
     {type:"chore",title:"auto-commit for 220a4010-943f-430e-9ed1-5c5723bc6593",commit:"9ef6bad"},
     {type:"chore",title:"Auto-generated changes",commit:"5ce81ac"},
@@ -119,7 +119,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"Auto-commit before changes",commit:"f229e26"},
     {type:"chore",title:"auto-commit for d80f4fd0-43eb-4dc1-be95-69179c851f0a",commit:"a6f95b2"},
     {type:"chore",title:"auto-commit for e6670a48-01e4-4293-919a-8c1c1360cee3",commit:"039332d"}
-  ]}
+  ]},
   {date:"2025-10-09",updates:[
     {type:"chore",title:"Auto-generated changes",commit:"fee01d4"},
     {type:"chore",title:"Auto-generated changes",commit:"d4e7621"},
@@ -243,7 +243,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for b82345ab-2ac7-44e0-81ff-68a5f79b31bb",commit:"f7c401d"},
     {type:"chore",title:"auto-commit for 43e6df1f-f926-4e03-af87-09d9b8e7f131",commit:"f3b2297"},
     {type:"chore",title:"auto-commit for 1119caf9-190d-44fe-aaf7-7eb1ca6ebc06",commit:"67b00f6"}
-  ]}
+  ]},
   {date:"2025-10-10",updates:[
     {type:"chore",title:"auto-commit for e98c7155-6dce-49e7-a2e0-cd0eef1b12c8",commit:"e474507"},
     {type:"chore",title:"Auto-commit before changes",commit:"378c3e4"},
@@ -383,7 +383,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for b1c75181-9e2e-476f-b3af-7f718d9db16a",commit:"3a26f66"},
     {type:"chore",title:"auto-commit for c233cd06-d522-49ce-a9e9-aeae39ba4831",commit:"0c7e274"},
     {type:"chore",title:"auto-commit for 94188fe3-d305-45cc-887a-febe64e5f84e",commit:"e420e2f"}
-  ]}
+  ]},
   {date:"2025-10-11",updates:[
     {type:"chore",title:"Auto-commit before changes",commit:"79b93ae"},
     {type:"chore",title:"auto-commit for a9ea73a4-e6d7-43c4-8a3f-c18ac7da2ade",commit:"4a66fb8"},
@@ -536,7 +536,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for 990c039d-667f-4ad0-bec9-79283b0c3c80",commit:"7e421b4"},
     {type:"chore",title:"auto-commit for f26af023-07d0-43be-89ea-a67608aa4c80",commit:"1763264"},
     {type:"chore",title:"Auto-generated changes",commit:"3356a91"}
-  ]}
+  ]},
   {date:"2025-10-14",updates:[
     {type:"chore",title:"auto-commit for c2d118e4-810b-446a-9fc6-5d377d5cd63e",commit:"dadcfa1"},
     {type:"chore",title:"auto-commit for 317f253c-d298-4cf3-b20e-c491cd359c89",commit:"52ab50a"},
@@ -610,18 +610,18 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for a6b93708-a03e-49c9-bb78-2229519f411c",commit:"4ca8e2f"},
     {type:"chore",title:"Auto-generated changes",commit:"5660d95"},
     {type:"chore",title:"Auto-generated changes",commit:"e5e9b9f"}
-  ]}
+  ]},
   {date:"2025-10-30",updates:[
     {type:"chore",title:"🔒 CRITICAL SECURITY FIXES - Deploy Immediately",commit:"723b5fe"}
-  ]}
+  ]},
   {date:"2025-11-01",updates:[
     {type:"chore",title:"✨ Complete Code Cleanup & Additional Fixes",commit:"0957dae"},
     {type:"chore",title:"🔐 Add emergency admin user creation script",commit:"f33cc77"}
-  ]}
+  ]},
   {date:"2025-11-05",updates:[
     {type:"chore",title:"🔧 Fix bcrypt version compatibility issue",commit:"b9f2f83"},
     {type:"chore",title:"🔧 Fix bcrypt version compatibility issue",commit:"67194c2"}
-  ]}
+  ]},
   {date:"2025-11-06",updates:[
     {type:"chore",title:"🔀 Merge claude/app-review-011CUWM9Hu7JGnqhmT2qoiWX into main",commit:"2ad4fa7"},
     {type:"chore",title:"🚀 CRITICAL P0 FIXES: Pagination, Validation & Indexes",commit:"deeb619"},
@@ -661,7 +661,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"✅ FIX: WhatsApp share like OKCredit (no dialogs, immediate!)",commit:"17acdb5"},
     {type:"chore",title:"✅ FIX: WhatsApp share like OKCredit (Web Share API)",commit:"1f343bf"},
     {type:"chore",title:"✅ FIX: WhatsApp share - NO dialogs, direct to chat!",commit:"a6465e6"}
-  ]}
+  ]},
   {date:"2025-11-07",updates:[
     {type:"chore",title:"Delete frontend/public/logo192.png",commit:"afd8a25"},
     {type:"chore",title:"Delete frontend/public/logo512.png",commit:"2103511"},
@@ -689,7 +689,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 FIX: Data Management page - Remove missing endpoints + Fix settlements display",commit:"1b49115"},
     {type:"chore",title:"🚨 URGENT: Remove pending bills from Data Management - Backend 500 error",commit:"d045274"},
     {type:"chore",title:"🔒 CRITICAL SECURITY & BUG FIXES - Production Code Review",commit:"047dcf6"}
-  ]}
+  ]},
   {date:"2025-11-08",updates:[
     {type:"chore",title:"♻️ CLEANUP: Remove SHA-256 legacy password code",commit:"ef1279b"},
     {type:"chore",title:"✅ ADD: Pending Bills back to Data Management page",commit:"9eaa69b"},
@@ -730,7 +730,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"📖 DOCS: Comprehensive deployment guide for performance improvements",commit:"0dc68cb"},
     {type:"chore",title:"🔧 FIX: Settlement form calculation - General ledger endpoint",commit:"22115f9"},
     {type:"chore",title:"✨ FEATURE: Complete soft delete implementation",commit:"e158728"}
-  ]}
+  ]},
   {date:"2025-11-09",updates:[
     {type:"chore",title:"Delete frontend/public/logo192.png",commit:"5cc33c9"},
     {type:"chore",title:"Delete frontend/public/logo512.png",commit:"140497f"},
@@ -742,10 +742,10 @@ const GIT_UPDATES = [
     {type:"chore",title:"🔧 FIX: Dashboard notifications + Purge module with image deletion",commit:"2a6fc28"},
     {type:"chore",title:"🐛 FIX: Correct R2 client function name in delete endpoint",commit:"d1ad120"},
     {type:"chore",title:"🐛 FIX: Handle paginated settlements response in purge module",commit:"88f57a4"}
-  ]}
+  ]},
   {date:"2025-11-10",updates:[
     {type:"chore",title:"🐛 FIX: R2 image deletion key extraction & approval date field",commit:"e60398b"}
-  ]}
+  ]},
   {date:"2025-11-12",updates:[
     {type:"chore",title:"🐛 FIX: Approval field mapping",commit:"37929e4"},
     {type:"chore",title:"✨ ADD: Image modal popup + R2 image manager module",commit:"61a9e62"},
@@ -753,7 +753,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 FIX: Display proper jewellery entry details with supplier info",commit:"acd555c"},
     {type:"chore",title:"🐛 FIX: Multiple critical bugs - dashboard IDs, settlement fields, pagination, error handling",commit:"2a244f0"},
     {type:"chore",title:"🐛 FIX: Critical bug fixes - race conditions, calculations, and date handling",commit:"fc05602"}
-  ]}
+  ]},
   {date:"2025-11-13",updates:[
     {type:"chore",title:"🔐 CRITICAL SECURITY FIX: Deleted user access + Race condition",commit:"a2552b7"},
     {type:"chore",title:"🐛 FIX: Multiple critical bugs - dashboard IDs, settlement fields, pagination, error handling",commit:"55b22a6"},
@@ -789,7 +789,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 CRITICAL FIX #64: Fix Cookies for Subdomain Sharing (nj.zexus.co + api.nj.zexus.co)",commit:"72e344a"},
     {type:"chore",title:"🔧 FIX: Supplier Module + Dark Mode Polish (Production Ready)",commit:"e067ead"},
     {type:"chore",title:"🚀 CRITICAL FIXES for Morning Launch - Authentication, OneSignal & Dark Mode",commit:"6a6c21d"}
-  ]}
+  ]},
   {date:"2025-11-14",updates:[
     {type:"chore",title:"🔧 FIX: Add missing httpx dependency to requirements.txt",commit:"6a5bd89"},
     {type:"chore",title:"📝 ADD: Backend environment variables example file",commit:"f02d850"},
@@ -805,7 +805,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🚨 CRITICAL FIX: Fix ledger 500 error when cash_paid is None",commit:"2e7acef"},
     {type:"chore",title:"✨ ADD: Follow-up date support for Pending Bills (Customer Debits)",commit:"70850ae"},
     {type:"chore",title:"🚨 CRITICAL FIX: Support partial updates for customer debits (fixes 422 error)",commit:"9397cf3"}
-  ]}
+  ]},
   {date:"2025-12-01",updates:[
     {type:"chore",title:"🏗️ PHASE 1: Transform monolithic server into modular architecture",commit:"cea3775"},
     {type:"chore",title:"🐛 FIX: Critical bugs in approvals and image upload",commit:"69972cf"},
@@ -819,7 +819,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🚨 CRITICAL FIX: Database initialization and import pattern",commit:"1d05b2c"},
     {type:"chore",title:"✨ FEATURE: Complete LedgerView improvements - Edit & Pending entries",commit:"5df10b9"},
     {type:"chore",title:"🐛 FIX: LedgerView loading error + Complete edit functionality",commit:"d7834a1"}
-  ]}
+  ]},
   {date:"2025-12-02",updates:[
     {type:"chore",title:"🐛 FIX: Prevent edit/delete buttons from triggering navigation",commit:"b70ae61"},
     {type:"chore",title:"🚨 CRITICAL FIX: Add missing Input import + prevent event propagation",commit:"f915b52"},
@@ -829,7 +829,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🔒 CRITICAL SECURITY & DATA INTEGRITY FIXES (7 issues)",commit:"8083acf"},
     {type:"chore",title:"🔒 CRITICAL FIX: Optimistic locking failure for legacy entries",commit:"af0dd0d"},
     {type:"chore",title:"✨ NEW FEATURES: Bulk Approve + Optional Settlement Vouchers",commit:"39df6b7"}
-  ]}
+  ]},
   {date:"2025-12-03",updates:[
     {type:"chore",title:"🐛 CRITICAL FIXES: Payment & Settlement Recording Issues",commit:"17b71b6"},
     {type:"chore",title:"Merge pull request #3 from vraj1512/claude/fastapi-mongodb-app-01QLdtrX3gWEdpYYEhbzsCFX",commit:"9205781"},
@@ -849,17 +849,17 @@ const GIT_UPDATES = [
     {type:"chore",title:"♻️ REFACTOR: Remove Pending Actions Widget from Dashboard",commit:"6c83107"},
     {type:"chore",title:"✨ PHASE 3: Smart Forms, Vouchers & Supplier Management Enhancements",commit:"d1ac136"},
     {type:"chore",title:"🔧 BACKEND: Add support for new frontend fields (Supplier & Settlement)",commit:"38def95"}
-  ]}
+  ]},
   {date:"2025-12-04",updates:[
     {type:"chore",title:"🗑️ FIX: Delete settlement images from R2 when settlement is deleted",commit:"5161da6"},
     {type:"chore",title:"✨ FRONTEND: Professional Voucher PDF & Ledger View Improvements",commit:"5112c00"},
     {type:"chore",title:"🚨 CRITICAL FIX: Allow extra fields in Supplier/Settlement models for DB compatibility",commit:"7963e68"}
-  ]}
+  ]},
   {date:"2025-12-08",updates:[
     {type:"chore",title:"🚨 CRITICAL: Fix ObjectId serialization error in Supplier/Settlement models",commit:"0f0c746"},
     {type:"chore",title:"🚨 CRITICAL FIX: Change extra='allow' to extra='ignore' for Pydantic v2 compatibility",commit:"ae8ad7b"},
     {type:"chore",title:"🚨 CRITICAL FIX: Add extra='ignore' Config to all Pydantic read models",commit:"0ca48bf"}
-  ]}
+  ]},
   {date:"2025-12-09",updates:[
     {type:"chore",title:"🚨 CRITICAL P0 BUG FIXES - Production Stability & Security",commit:"ec9d788"},
     {type:"chore",title:"🚨 CRITICAL P0 BUG FIXES (Part 2) - Security & Stability",commit:"e261a55"},
@@ -882,7 +882,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 FIX: LedgerView CSV/Excel exports now show supplier entries",commit:"1ed756a"},
     {type:"chore",title:"🎨 CREATE: LuxeLoom-Inspired Design System",commit:"3c1a1b8"},
     {type:"chore",title:"🎨💚 APPLY: LuxeLoom Green Theme + FIX: PDF Insurance & Layout",commit:"47012da"}
-  ]}
+  ]},
   {date:"2025-12-10",updates:[
     {type:"chore",title:"✨📦 ADD: Smart Ledger Components + Modern UI Libraries",commit:"4ec3a39"},
     {type:"chore",title:"🎨✨ INTEGRATE: Smart Ledger Timeline View",commit:"6f77b09"},
@@ -927,7 +927,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 Fix Notification Dismiss Button Visibility",commit:"2a1ca52"},
     {type:"chore",title:"📱 Implement Mobile-First Form Inputs Across All Forms",commit:"9fd3455"},
     {type:"chore",title:"🎯 Add Mobile Gestures & System Dark Mode Support",commit:"257c49c"}
-  ]}
+  ]},
   {date:"2025-12-12",updates:[
     {type:"chore",title:"🐛 Fix Purge Module & Remove Forced Camera Capture",commit:"d54d9ed"},
     {type:"chore",title:"🔧 Fix R2 import path in purge router",commit:"ec7895b"},
@@ -938,17 +938,17 @@ const GIT_UPDATES = [
     {type:"chore",title:"🔧 Fix critical approval bugs + redesign notification system",commit:"c226b92"},
     {type:"chore",title:"✨ Add user login time restrictions feature",commit:"89a5db7"},
     {type:"chore",title:"♻️ Refactor Customer Installments to Modular Architecture",commit:"1f4d51a"}
-  ]}
+  ]},
   {date:"2025-12-15",updates:[
     {type:"chore",title:"✨ Add Jewellery Card Module with WhatsApp Integration",commit:"139b7f0"},
     {type:"chore",title:"🔧 Improve Jewellery Card UX - Share Dialog & Uppercase Fields",commit:"393e5dc"},
     {type:"chore",title:"🔧 Fix WhatsApp Integration - Auto Image & Text",commit:"8f51edc"}
-  ]}
+  ]},
   {date:"2025-12-22",updates:[
     {type:"chore",title:"✨ Add Bulk Entry Mode - Quick Multi-Item Entry with Combined Weights",commit:"f5e0059"},
     {type:"chore",title:"🔧 Backend Fix: Increase item_description limit for Bulk Entry support",commit:"44a95b5"},
     {type:"chore",title:"🔧 Fix Bulk Entry: Add Purity Options (92%, 84%, 76%) & Fix Validation",commit:"111ce7a"}
-  ]}
+  ]},
   {date:"2025-12-24",updates:[
     {type:"chore",title:"🔧 FIX CRITICAL BUG: Entry Disappears After Edit + Approve & Add Multi-Voucher Support",commit:"8bd63aa"},
     {type:"chore",title:"🚨 URGENT FIX: Convert Pydantic V1 validators to V2 syntax",commit:"2cd4f70"},
@@ -973,7 +973,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"✨ ADD: User Audit Trail - Track Entry Creators",commit:"24a8c1f"},
     {type:"chore",title:"✨ ADD: Settlement Audit Trail + 🐛 FIX: R2 Orphan Detection",commit:"8596a9b"},
     {type:"chore",title:"🚀 ENHANCE: Complete Purge Module Overhaul + Data Integrity Verification",commit:"6d00414"}
-  ]}
+  ]},
   {date:"2025-12-25",updates:[
     {type:"chore",title:"🔒 SECURITY: Add authenticated image serving API",commit:"a526975"},
     {type:"chore",title:"🔒 SECURITY: Update frontend to use authenticated image API",commit:"29bbd80"},
@@ -988,14 +988,14 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 FIX: R2 Image Manager page showing broken images",commit:"c99879c"},
     {type:"chore",title:"🐛 FIX: Notification Center showing broken voucher/jewellery images",commit:"647af89"},
     {type:"chore",title:"🎨 REDESIGN: Complete overhaul of Approval System with prominent supplier display",commit:"02ac616"}
-  ]}
+  ]},
   {date:"2025-12-26",updates:[
     {type:"chore",title:"📚 DOCS: Comprehensive system audit and architecture documentation",commit:"73772fb"},
     {type:"chore",title:"📦 ORDER MANAGER: Phase 1 Complete - Core Models & API",commit:"8d15e7e"},
     {type:"chore",title:"📋 ORDER MANAGER: Phase 2 Complete - Jama Chitti PDF System",commit:"a0a62cf"},
     {type:"chore",title:"🐛 FIX: Pydantic v2 compatibility for root_validator",commit:"b158fef"},
     {type:"chore",title:"📚 DOCS: Comprehensive system audit and architecture documentation",commit:"66aab6c"}
-  ]}
+  ]},
   {date:"2025-12-27",updates:[
     {type:"chore",title:"📚 DOCS: Complete system handoff for new agent",commit:"63086fe"},
     {type:"chore",title:"🔧 CRITICAL: Consolidate scheduler to eliminate duplication risk",commit:"a588fba"},
@@ -1033,7 +1033,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"📝 DOCS: Update Completion Status - 11/20 Phases Complete (55%)",commit:"6c5b154"},
     {type:"chore",title:"🎨 FRONTEND: AI Smart Order Entry - Voice & Scan UI Complete!",commit:"007bff2"},
     {type:"chore",title:"📚 DOCS: Comprehensive AI Testing Guide",commit:"31e32fb"}
-  ]}
+  ]},
   {date:"2025-12-28",updates:[
     {type:"chore",title:"📱 PHASE 15: WhatsApp Notifications System - COMPLETE",commit:"70ad8fb"},
     {type:"chore",title:"🐛 FIX: Correct import path for require_role in AI router",commit:"3179de8"},
@@ -1058,7 +1058,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🗑️ REMOVE: Notification Center from Dashboard",commit:"4175aea"},
     {type:"chore",title:"🐛 FIX: Notification Bell Positioning for Mobile",commit:"06a97f9"},
     {type:"chore",title:"📱 MOBILE OPTIMIZATION: Dashboard Fully Responsive",commit:"6682cd4"}
-  ]}
+  ]},
   {date:"2025-12-29",updates:[
     {type:"chore",title:"✨ FIX: Add Missing Modules + Gold Rates 20K & Silver/kg",commit:"057f7fb"},
     {type:"chore",title:"✨ ADD: All Missing Modules to Dashboard (24 Total Modules)",commit:"57c127a"},
@@ -1074,7 +1074,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐳 ADD: Dockerfile for WhatsApp Web Chrome Support",commit:"5b9cd1b"},
     {type:"chore",title:"🐛 FIX: Notification Bell Positioning for Mobile",commit:"02f017a"},
     {type:"chore",title:"🔧 FIX: Notification Bell Integration - Moved to Header",commit:"978d143"}
-  ]}
+  ]},
   {date:"2026-01-03",updates:[
     {type:"chore",title:"🐛 DEBUG: Add console logging to NotificationSystem",commit:"2f3d2cf"},
     {type:"chore",title:"🔧 FIX: Add NotificationSystem to Dashboard Header",commit:"247c2fc"},
@@ -1083,7 +1083,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"✅ P1 & P2 FIXES: Production Bugs Resolved",commit:"f1c79f3"},
     {type:"chore",title:"🚨 CRITICAL FIX: Orphaned Image Cleanup Now Works!",commit:"02143ba"},
     {type:"chore",title:"🚨 CRITICAL FIX: Add Draft Auto-Save to Prevent Orphaned Images",commit:"c96ec4a"}
-  ]}
+  ]},
   {date:"2026-01-06",updates:[
     {type:"chore",title:"🧹 CLEANUP: Remove orphaned scheduler + Audit Order Manager",commit:"5bb4507"},
     {type:"chore",title:"Merge pull request #6 from vraj1512/claude/setup-navrang-erp-architecture-HYQId",commit:"106f7e4"},
@@ -1112,7 +1112,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"✨ ADD: Verify Calculation Button & Return Entry Links",commit:"5423dc2"},
     {type:"chore",title:"📥 ADD: Return PDF Download Button in Ledger",commit:"4561f92"},
     {type:"chore",title:"🔧 RESTRUCTURE: Separate Sections for Entries, Settlements, Returns",commit:"664d311"}
-  ]}
+  ]},
   {date:"2026-01-07",updates:[
     {type:"chore",title:"🐛 DEBUG: Add console logging to find missing returns issue",commit:"9136f2e"},
     {type:"chore",title:"🔧 FIX: Use Ledger API data directly (entries, settlements, returns)",commit:"de09d8d"},
@@ -1121,7 +1121,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🔧 FIX: Add missing closing tags after dead code removal",commit:"912f880"},
     {type:"chore",title:"🧹 CLEANUP: Remove dead files and unused components",commit:"803fd6f"},
     {type:"chore",title:"🗑️ CLEANUP: Remove all unnecessary documentation",commit:"5713daf"}
-  ]}
+  ]},
   {date:"2026-01-08",updates:[
     {type:"chore",title:"✨ PHASE 1: Dashboard Redesign - Core Structure",commit:"6f7e57e"},
     {type:"chore",title:"🔥 PHASE 2: Live Activity Feed Component",commit:"882a24d"},
@@ -1152,7 +1152,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🐛 FIX: Customer Installments Payment Modal Hanging Bug",commit:"9f1feee"},
     {type:"chore",title:"✨ FEATURE: Complete Soft Delete System - Toggle, Restore & Force Delete",commit:"4901ff0"},
     {type:"chore",title:"🔥 BACKEND: Add Force Delete Endpoint for Permanent Customer Deletion",commit:"dd72480"}
-  ]}
+  ]},
   {date:"2026-01-09",updates:[
     {type:"chore",title:"🐛 FIX: Allow Force Delete on Already Soft-Deleted Customers",commit:"6477719"},
     {type:"chore",title:"📱 MOBILE RESPONSIVE + AI SETUP GUIDE + OPTIMIZATIONS",commit:"8c1e43e"},
@@ -1160,7 +1160,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"₹ FIX: Replace 'Rs.' with Rupee Symbol (₹) in PDF Generation",commit:"ae2ffec"},
     {type:"chore",title:"🐛 FIX: 3 Critical Bugs - PDF Display, Order Delete, Customer Selection",commit:"3240104"},
     {type:"chore",title:"🗑️ ADD: R2 Image Deletion on Force Delete Orders",commit:"eeee450"}
-  ]}
+  ]},
   {date:"2026-01-10",updates:[
     {type:"chore",title:"💰 CRITICAL FIX: Database-First Deletion + X Button R2 Cleanup",commit:"27b0e5c"},
     {type:"chore",title:"🔔 FIX: Notifications Overlapping - Remove Duplicate Toaster Components",commit:"4cf9e21"},
@@ -1186,7 +1186,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"🏷️ VERSION: 8936dd4 (FINAL)",commit:"9863f5f"},
     {type:"chore",title:"🏷️ VERSION: 9863f5f",commit:"08ee925"},
     {type:"chore",title:"🎨 COMPLETE REDESIGN: Customer Installments Modal System",commit:"93616c2"}
-  ]}
+  ]},
   {date:"2026-01-11",updates:[
     {type:"chore",title:"verdent.ai bug fix",commit:"7e00eab"},
     {type:"chore",title:"new fixes",commit:"2216e05"},
@@ -1207,11 +1207,11 @@ const GIT_UPDATES = [
     {type:"chore",title:"🔧 FIX: Image error handling + better logging for missing images",commit:"5e6430b"},
     {type:"chore",title:"✨ ADD: Cleanup script for orphaned image references",commit:"ac7e99f"},
     {type:"chore",title:"🔧 FIX: Auto-generate VERSION files from git commit hash",commit:"4b12d9f"}
-  ]}
+  ]},
   {date:"2026-01-12",updates:[
     {type:"feat",title:"feat: Add WebAuthn (Biometric Login) database infrastructure",commit:"857460d"},
     {type:"feat",title:"feat: Implement WebAuthn (Biometric Login) API endpoints",commit:"c24b936"}
-  ]}
+  ]},
   {date:"2026-01-13",updates:[
     {type:"chore",title:"Navrang Jewellers Victory Report.",commit:"1237c19"},
     {type:"fix",title:"FIXES",commit:"fe17fa2"},
@@ -1236,13 +1236,13 @@ const GIT_UPDATES = [
     {type:"chore",title:"Merge pull request #13 from vraj1512/claude/webauthn-database-setup-m5Fey",commit:"4b52a96"},
     {type:"fix",title:"fix: CRITICAL WebAuthn fixes for mobile biometric registration",commit:"d39a53d"},
     {type:"chore",title:"Merge pull request #14 from vraj1512/claude/webauthn-database-setup-m5Fey",commit:"d2cd934"}
-  ]}
+  ]},
   {date:"2026-01-14",updates:[
     {type:"chore",title:"debug: Add comprehensive logging for WebAuthn login debugging",commit:"02e6680"},
     {type:"chore",title:"Merge pull request #15 from vraj1512/claude/webauthn-database-setup-m5Fey",commit:"d96c358"},
     {type:"fix",title:"fix: Use base64url encoding for WebAuthn credential IDs (CRITICAL)",commit:"242409c"},
     {type:"chore",title:"Merge pull request #16 from vraj1512/claude/webauthn-database-setup-m5Fey",commit:"b7faf50"}
-  ]}
+  ]},
   {date:"2026-01-17",updates:[
     {type:"fix",title:"fix: Use string literals instead of enums for WebAuthn parameters",commit:"d58e28a"},
     {type:"chore",title:"debug: Add comprehensive logging for settlement approval and PDF download",commit:"a4efabd"},
@@ -1250,7 +1250,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: Add courier and insurance_value to ledger settlement details (CRITICAL)",commit:"1d54055"},
     {type:"fix",title:"fix: Include city and pin_code in settlement PDF address",commit:"fb8e622"},
     {type:"chore",title:"debug: Add comprehensive logging for authentication persistence issue",commit:"39f5928"}
-  ]}
+  ]},
   {date:"2026-01-19",updates:[
     {type:"chore",title:"files deleted",commit:"e5f8c65"},
     {type:"chore",title:"VOUCHER FIX",commit:"e698295"},
@@ -1286,7 +1286,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for 7e7e4551-f95d-48a7-8104-37820d8e7c0b",commit:"ff18d49"},
     {type:"chore",title:"auto-commit for ceffb4a5-ec24-4fe8-bcf8-8e497b5abf67",commit:"bca8250"},
     {type:"chore",title:"Auto-generated changes",commit:"79ed627"}
-  ]}
+  ]},
   {date:"2026-01-20",updates:[
     {type:"chore",title:"customer-installment-v2",commit:"2860936"},
     {type:"fix",title:"fix",commit:"91b2f57"},
@@ -1294,7 +1294,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"Update customerStore.js",commit:"18f7f9b"},
     {type:"chore",title:"Update CLAUDE.md",commit:"c8ba04e"},
     {type:"fix",title:"Fix Render frontend API connection - add production backend fallback",commit:"dba0b80"}
-  ]}
+  ]},
   {date:"2026-01-21",updates:[
     {type:"chore",title:"CRITICAL FIX: Remove import.meta.env (not supported in CRA)",commit:"7f2562d"},
     {type:"chore",title:"Update CLAUDE.md - document import.meta.env bug in CRA",commit:"2c635c8"},
@@ -1336,12 +1336,12 @@ const GIT_UPDATES = [
     {type:"chore",title:"auto-commit for 39de8161-ffef-435b-87ad-c443fb847f5a",commit:"e2bf012"},
     {type:"chore",title:"auto-commit for cfd17afe-f5b0-4a28-8cc7-235adb5529ea",commit:"a329122"},
     {type:"chore",title:"Auto-generated changes",commit:"073b5fe"}
-  ]}
+  ]},
   {date:"2026-01-25",updates:[
     {type:"chore",title:"🛡️ Sentinel: Enforce fine_payable validation in JewelleryItem",commit:"91ecbfd"},
     {type:"chore",title:"Merge pull request #17 from vraj1512/sentinel-fix-fine-payable-validation-13709668084620477368",commit:"5253e94"},
     {type:"chore",title:"🛡️ Sentinel: Fix Dialog Overflow & Secure Gold Validation",commit:"c7f220f"}
-  ]}
+  ]},
   {date:"2026-01-26",updates:[
     {type:"chore",title:"Merge pull request #18 from vraj1512/sentinel-fix-fine-payable-validation-13709668084620477368",commit:"5fe55d3"},
     {type:"chore",title:"🛡️ Sentinel: Fix Installment V2 UI, Voucher & Jewellery Multi-Image",commit:"d21e029"},
@@ -1367,26 +1367,26 @@ const GIT_UPDATES = [
     {type:"chore",title:"🛡️ Sentinel: Fix Popup Instant Close & Installment Bugs",commit:"4a835e9"},
     {type:"chore",title:"Merge pull request #30 from vraj1512/sentinel-fix-fine-payable-validation-13709668084620477368",commit:"0978f2c"},
     {type:"fix",title:"Fix critical hardcoded gold rates in OrderForm",commit:"1840d83"}
-  ]}
+  ]},
   {date:"2026-01-27",updates:[
     {type:"chore",title:"Merge pull request #34 from vraj1512/fix/hardcoded-gold-rates-10534003184392336861",commit:"c81bd67"},
     {type:"chore",title:"files update",commit:"fd03a23"},
     {type:"fix",title:"BUG FIXES",commit:"1d8e19e"},
     {type:"chore",title:"opus updat",commit:"532e6a2"}
-  ]}
+  ]},
   {date:"2026-01-28",updates:[
     {type:"chore",title:"rediseign",commit:"6a44f66"},
     {type:"chore",title:"updated",commit:"45bfa1f"},
     {type:"chore",title:"Add Whoop OAuth privacy policy and redirect pages",commit:"b3f5ef1"}
-  ]}
+  ]},
   {date:"2026-01-29",updates:[
     {type:"fix",title:"Fix fine_payable calculation mismatch",commit:"f1b1c7a"}
-  ]}
+  ]},
   {date:"2026-02-04",updates:[
     {type:"chore",title:"105+ BUG AND ERRORS FIX",commit:"bf952d2"},
     {type:"fix",title:"FIXES",commit:"7d4f8a7"},
     {type:"chore",title:"updates",commit:"7e77794"}
-  ]}
+  ]},
   {date:"2026-02-10",updates:[
     {type:"chore",title:"no md",commit:"5c39b85"},
     {type:"chore",title:"frontend fix",commit:"40c1e31"},
@@ -1399,7 +1399,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"Add REACT_APP_BACKEND_URL to frontend .env",commit:"ecf5c97"},
     {type:"fix",title:"Fix: Update ModalProvider import to use new ModalManager component",commit:"c9dcb2b"},
     {type:"chore",title:"new docs and fix",commit:"5a19e8a"}
-  ]}
+  ]},
   {date:"2026-02-11",updates:[
     {type:"fix",title:"Fix: customer-installments 404 routing issue",commit:"b043369"},
     {type:"fix",title:"fix",commit:"692f13b"},
@@ -1424,7 +1424,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"Update approvals.py",commit:"fbeb98e"},
     {type:"fix",title:"fix",commit:"30263a3"},
     {type:"fix",title:"fix",commit:"c06ca4c"}
-  ]}
+  ]},
   {date:"2026-02-12",updates:[
     {type:"chore",title:"staff dashboard fix",commit:"e5fabbb"},
     {type:"chore",title:"staff dashboard fix",commit:"3f806c9"},
@@ -1441,11 +1441,11 @@ const GIT_UPDATES = [
     {type:"chore",title:"Update settings.local.json",commit:"da17987"},
     {type:"fix",title:"fix: add validate_password_complexity function to security.py",commit:"0deec9c"},
     {type:"chore",title:"NEW PLAN",commit:"4a3d5a2"}
-  ]}
+  ]},
   {date:"2026-02-17",updates:[
     {type:"chore",title:"new update",commit:"7cd9601"},
     {type:"chore",title:"Update CLAUDE.md",commit:"1deb128"}
-  ]}
+  ]},
   {date:"2026-02-18",updates:[
     {type:"fix",title:"fix: WebAuthn biometric login not working - add login endpoints to PUBLIC_PATHS",commit:"a3b1365"},
     {type:"feat",title:"feat: Add biometric setup button, fix Data Management error, improve Purge module",commit:"de837e4"},
@@ -1453,7 +1453,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"Update settings.local.json",commit:"5d76afc"},
     {type:"fix",title:"fix: WebAuthn 'Security anomaly' error + add device list popover in dashboard",commit:"f72b87b"},
     {type:"fix",title:"fix: WebAuthn credential deletion 'not found' error",commit:"e04efdf"}
-  ]}
+  ]},
   {date:"2026-02-19",updates:[
     {type:"fix",title:"FIX",commit:"edf4ab9"},
     {type:"chore",title:"new fix",commit:"d83a2bb"},
@@ -1463,7 +1463,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: Settlement model has 'id' not 'settlement_number'",commit:"378b0e0"},
     {type:"chore",title:"FILE UPDATE",commit:"1d02f76"},
     {type:"chore",title:"docs: Add comprehensive Stock & Barcode System Design",commit:"b37ce98"}
-  ]}
+  ]},
   {date:"2026-02-20",updates:[
     {type:"chore",title:"Add Stock Module with Barcode Generation (KARAT ERP Tier 1)",commit:"a31a03c"},
     {type:"fix",title:"Fix voucher layout + add slide-to-confirm delivery",commit:"eda0491"},
@@ -1476,7 +1476,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"Fix: PDF layout with full address + larger boxes",commit:"7c10d89"},
     {type:"fix",title:"Fix QR URLs to use /api/delivery/ path",commit:"1e219f9"},
     {type:"fix",title:"Fix: Voucher lookup maxlength + redirect URLs",commit:"5f6adea"}
-  ]}
+  ]},
   {date:"2026-02-21",updates:[
     {type:"feat",title:"feat: Add user dropdown for biometric login",commit:"3f20044"},
     {type:"fix",title:"fix: Biometric users query + add delivery status to dashboard",commit:"2e5510b"},
@@ -1486,27 +1486,27 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: Add Cash Flow module to admin and staff dashboards",commit:"a0a53e1"},
     {type:"fix",title:"Fix biometric users dropdown and Cash Flow UI improvements",commit:"9884ad4"},
     {type:"fix",title:"Fix duplicate div causing JSX syntax error in CashFlow",commit:"094b13a"}
-  ]}
+  ]},
   {date:"2026-02-22",updates:[
     {type:"fix",title:"Fix CashFlow page: add missing useNavigate import",commit:"c78a875"},
     {type:"fix",title:"Fix ledger scroll bug, add entry type filter, fix cashflow ObjectId serialization",commit:"b5b39db"},
     {type:"fix",title:"Fix scroll-to-top on ImageModal close with rAF and instant scroll",commit:"af7af09"},
     {type:"fix",title:"fix: Harden security — sanitize errors, hide nginx version",commit:"3b3c8a7"}
-  ]}
+  ]},
   {date:"2026-02-23",updates:[
     {type:"fix",title:"FIX",commit:"0fae9ba"}
-  ]}
+  ]},
   {date:"2026-02-25",updates:[
     {type:"chore",title:"Create calm-forging-micali.md",commit:"472ed6e"},
     {type:"chore",title:"md files",commit:"462b62c"},
     {type:"chore",title:"file update",commit:"b5e9566"}
-  ]}
+  ]},
   {date:"2026-03-14",updates:[
     {type:"feat",title:"feat: Add delivery tracking dashboard for admin and staff",commit:"e94af19"},
     {type:"fix",title:"fix: Update CORS_ORIGINS for production deployment",commit:"df1dd34"},
     {type:"fix",title:"fix: exclude _id from delivery status queries to prevent ObjectId serialization error",commit:"db6b9ae"},
     {type:"feat",title:"feat: add full delivery management system with CRUD operations",commit:"2c7941a"}
-  ]}
+  ]},
   {date:"2026-03-15",updates:[
     {type:"chore",title:"docs: Update CLAUDE.md with full session history and project status",commit:"957d972"},
     {type:"fix",title:"fix: biometric login dropdown + complete module access control",commit:"0c190e9"},
@@ -1522,10 +1522,10 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: device lock auto-auth — Google Pay style biometric login",commit:"b202b3d"},
     {type:"chore",title:"Add autocomplete='username webauthn' for passkey autofill surfacing",commit:"153ec51"},
     {type:"fix",title:"Fix device lock login crash — use consistent startAuthentication API",commit:"08b9b46"}
-  ]}
+  ]},
   {date:"2026-03-16",updates:[
     {type:"fix",title:"Fix Android device lock: stop incorrectly flagging all devices as enrolled",commit:"d230589"}
-  ]}
+  ]},
   {date:"2026-03-17",updates:[
     {type:"chore",title:"infra: enable MongoDB replica set (rs0) + fix sparse index bug",commit:"0c3700e"},
     {type:"chore",title:"chore: make CSP env-driven + remove unused dependencies",commit:"bbe2e83"},
@@ -1533,7 +1533,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: resolve 'Failed to share' error in jewellery card share buttons",commit:"3c17c18"},
     {type:"feat",title:"feat: add Billing/POS module and AI Agent (OpenClaw)",commit:"e63fc9a"},
     {type:"chore",title:"Update AIAssistantWidget.js",commit:"479c159"}
-  ]}
+  ]},
   {date:"2026-03-18",updates:[
     {type:"fix",title:"fix: replace api.xxx calls with named imports from utils/api",commit:"a7a97fe"},
     {type:"feat",title:"feat: add Trash/Recycle Bin module — view, restore, permanently delete soft-deleted records",commit:"64c57fc"},
@@ -1549,7 +1549,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: add error logging to POS checkout for debugging",commit:"ab2bba4"},
     {type:"feat",title:"feat: save customer on invoice + show addon breakdown in PDF",commit:"79f9e5b"},
     {type:"feat",title:"feat: add bill connection, GST queue, certificate, unstock items",commit:"9bb19be"}
-  ]}
+  ]},
   {date:"2026-03-19",updates:[
     {type:"fix",title:"fix: route ordering, HUID validation, bill connection UI, certificate buttons",commit:"a99eb5b"},
     {type:"feat",title:"feat: terminal-style POS UI redesign + GST quotation queue page",commit:"a8be52c"},
@@ -1605,7 +1605,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs: update changelog — inspection mode, 3 bug fixes explained simply",commit:"0195cd5"},
     {type:"chore",title:"docs: add Mar 19 session 2 summary — panic mode + 3 bug fixes + second audit",commit:"ab9ad80"},
     {type:"feat",title:"feat: Ghost Mode v2 — airtight IT raid protection with 7-layer invisibility",commit:"0a0cc33"}
-  ]}
+  ]},
   {date:"2026-03-20",updates:[
     {type:"fix",title:"fix: Ghost Mode — remove event bubbling on shop name tap, strip legacy aliases",commit:"2b50e87"},
     {type:"feat",title:"feat: redesign Customer Installments/Udhar — mobile-first Pencil design",commit:"eb9a642"},
@@ -1615,11 +1615,11 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: add idempotency key + custom frequency validation",commit:"17d2c60"},
     {type:"feat",title:"feat: complete UI/UX redesign — all 26 screens matched to njerp design system",commit:"f3fbee3"},
     {type:"fix",title:"fix: restore Dashboard.js — reverted redesign that broke admin dashboard",commit:"f100b99"}
-  ]}
+  ]},
   {date:"2026-03-22",updates:[
     {type:"chore",title:"s",commit:"a5ff1f8"},
     {type:"chore",title:"remove",commit:"3a869d1"}
-  ]}
+  ]},
   {date:"2026-03-26",updates:[
     {type:"chore",title:"major update in bugs and pos",commit:"c83e290"},
     {type:"fix",title:"FIX",commit:"feec0a8"},
@@ -1630,17 +1630,17 @@ const GIT_UPDATES = [
     {type:"fix",title:"FIX",commit:"4ebd13b"},
     {type:"fix",title:"Fixed 5 Critical Issues",commit:"9969b50"},
     {type:"chore",title:"All 6 Issues Fixed + Build Verified",commit:"044935e"}
-  ]}
+  ]},
   {date:"2026-03-30",updates:[
     {type:"chore",title:"staff dashaboard fix",commit:"d25eefa"}
-  ]}
+  ]},
   {date:"2026-04-10",updates:[
     {type:"chore",title:"DELIVERY FEATURE FIX AND MORE BUGS FIX",commit:"298cd3f"}
-  ]}
+  ]},
   {date:"2026-04-13",updates:[
     {type:"chore",title:"PDF UPDATE AND OTHER CHARGE UPDATE",commit:"d7a65dd"},
     {type:"chore",title:"settlement update error fix",commit:"3614343"}
-  ]}
+  ]},
   {date:"2026-04-28",updates:[
     {type:"chore",title:"All 40 Items fixed",commit:"aa89c44"},
     {type:"fix",title:"Fix logout blocked by CSRF middleware + Remember Me 8hr idle timer",commit:"545edc3"},
@@ -1664,7 +1664,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: log Pydantic validation errors in production for debugging visibility",commit:"b2968d9"},
     {type:"chore",title:"refactor: implement buildItems helper to normalize and clamp numeric item data during checkout",commit:"aa4300b"},
     {type:"chore",title:"Update POS.js",commit:"d7e18b4"}
-  ]}
+  ]},
   {date:"2026-04-29",updates:[
     {type:"feat",title:"feat: overhaul ReportsPage with real-time analytics data fetching and dynamic KPIs",commit:"30486c6"},
     {type:"chore",title:"Update POS.js",commit:"580e8a6"},
@@ -1678,7 +1678,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add admin-only functionality to apply discounts and write off remaining invoice balances",commit:"5203310"},
     {type:"feat",title:"feat: add B2B mode with GST support and IGST calculation to POS page",commit:"619dd55"},
     {type:"fix",title:"fix",commit:"cc33e06"}
-  ]}
+  ]},
   {date:"2026-04-30",updates:[
     {type:"chore",title:"-",commit:"1c9ca26"},
     {type:"chore",title:"Bulletproof audit (10 agents in parallel) — pre-stock-module hardening",commit:"fdc378e"},
@@ -1686,7 +1686,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: overhaul order module with pipeline navigation, auto-save, HSN automation, templates, and specialized karigar and analytics dashboards.",commit:"40e0be1"},
     {type:"chore",title:"refactor: replace react-hot-toast with sonner for toast notifications in OrderReports",commit:"9f9ec7d"},
     {type:"fix",title:"FIX BUILT",commit:"912d9f4"}
-  ]}
+  ]},
   {date:"2026-05-01",updates:[
     {type:"chore",title:"refactor: remove redundant manual transaction aborts and implement R2 image browsing in the order form",commit:"dcb0cef"},
     {type:"feat",title:"feat: implement collapsible submenus in sidebar navigation with auto-expansion support",commit:"834a5b6"},
@@ -1695,7 +1695,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: secure firm activation with SHA-256 hashing and update Docker build to support environment variable injection",commit:"77d9aba"},
     {type:"chore",title:"refactor: improve mobile responsiveness and touch-friendly interface across navigation and UI components",commit:"2ff4c24"},
     {type:"fix",title:"fix: bypass OPTIONS requests in middleware and prevent duplicate firm_id parameters in API requests",commit:"ace1574"}
-  ]}
+  ]},
   {date:"2026-05-02",updates:[
     {type:"feat",title:"feat: support firm token authentication via query parameters for browser-based document generation",commit:"0205a04"},
     {type:"chore",title:"Update dependencies.py",commit:"5963cb4"},
@@ -1707,7 +1707,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: exclude cancelled and deleted invoices from duplicate number checks and update invoice template localization to Gujarati",commit:"a6f646d"},
     {type:"feat",title:"feat: update invoice templates, enforce partial uniqueness for active invoice numbers, and handle duplicate key errors on update",commit:"968cdd5"},
     {type:"chore",title:"refactor: ignore firm_id parameter in installment retrieval to correctly fetch all customer plans",commit:"1c045f9"}
-  ]}
+  ]},
   {date:"2026-05-04",updates:[
     {type:"feat",title:"feat: add HUID compliance filter to invoice list, enable trash support for invoices with audit logging, and refine sidebar UI and settlement job safety.",commit:"87bd303"},
     {type:"chore",title:"update CLAUDE.md documentation to include second firm support, enhanced review agent requirements, and updated deployment instructions.",commit:"b5a6ec6"},
@@ -1721,7 +1721,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add invoice assets and improve form validation with partial input handling and UI overflow support",commit:"a1d272e"},
     {type:"feat",title:"feat: implement KYC data propagation to historical invoices and orders with audit logging",commit:"ef85281"},
     {type:"chore",title:"refactor: remove MoreHorizontal dropdown and promote primary invoice actions to top-level buttons",commit:"e7065fa"}
-  ]}
+  ]},
   {date:"2026-05-05",updates:[
     {type:"feat",title:"feat: make version badge clickable for firm switching and adjust padding/interaction styles",commit:"4efd5b9"},
     {type:"chore",title:"chore: disable caching for index.html and update CSP policy to remove external API connection restriction",commit:"3218d0c"},
@@ -1737,7 +1737,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: redesign notification items with subtype-specific icons, enhanced typography, and persistent image viewer actions",commit:"46cdfce"},
     {type:"fix",title:"fix: adjust mobile sidebar bottom padding to prevent overlap with navigation bar",commit:"29f4df7"},
     {type:"fix",title:"fix: adjust mobile sidebar bottom padding to prevent overlap with navigation bar",commit:"1a5e73c"}
-  ]}
+  ]},
   {date:"2026-05-06",updates:[
     {type:"feat",title:"feat: upgrade Customer Debits to a dual-tab dues tracker, add in-app payment modal, and filter customer lists by firm and active status",commit:"8cacf64"},
     {type:"fix",title:"fix: update data access paths for debits and pending invoices in CustomerDebits page",commit:"b9b0534"},
@@ -1746,7 +1746,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: add recover-customer endpoint to restore hard-deleted customer from invoice data",commit:"87d5c05"},
     {type:"fix",title:"fix: backfill-customers now catches dangling customer_id references",commit:"8e653cc"},
     {type:"fix",title:"fix: stop overwriting customer name when phone number matches on invoice upsert",commit:"891eb85"}
-  ]}
+  ]},
   {date:"2026-05-11",updates:[
     {type:"feat",title:"feat: add sparse index for HUID and update billing search queries to use $elemMatch for improved lookup performance",commit:"77aa669"},
     {type:"feat",title:"feat: enhance invoice list UI with detailed payment breakdowns and apply NJ-only firm filtering to backend queries",commit:"0926daa"},
@@ -1755,7 +1755,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add live net GST payable dashboard with input/output breakdown to GoldPurchase page",commit:"b2e3daf"},
     {type:"chore",title:"refactor: implement scroll persistence for invoice updates and overhaul live summary dashboard UI",commit:"de61eb1"},
     {type:"feat",title:"feat: add CSV invoice export functionality with date and invoice range filtering support",commit:"1f56d9f"}
-  ]}
+  ]},
   {date:"2026-05-12",updates:[
     {type:"feat",title:"feat: add bulk invoice ZIP export functionality with background processing and status polling",commit:"4468b54"},
     {type:"feat",title:"feat: replace HTML-based invoice exports with PDF rendering using WeasyPrint and redesign the passcode modal as a mobile-style PIN pad.",commit:"630d185"},
@@ -1768,7 +1768,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"perf: optimize invoice PDF batch processing with concurrent rendering and font caching",commit:"b78891e"},
     {type:"feat",title:"feat: replace making charge type label with dynamic dropdown and context-aware value input",commit:"a27fa18"},
     {type:"feat",title:"feat: add May 12, 2026 update logs including Command Center, sidebar enhancements, invoice management tools, and GST features",commit:"2aedc3a"}
-  ]}
+  ]},
   {date:"2026-05-13",updates:[
     {type:"fix",title:"fix: rename Making column to Labour on all invoice and quotation PDFs",commit:"bc2d187"},
     {type:"fix",title:"fix: stop WeasyPrint from trimming Amount column on invoice PDFs",commit:"bcff356"},
@@ -1778,27 +1778,27 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: CA Pack no longer hangs forever when one invoice render gets stuck",commit:"ce0e487"},
     {type:"feat",title:"feat: NJ invoice PDF shows how the advance was received (CASH / UPI / BANK etc.)",commit:"3703509"},
     {type:"fix",title:"fix: bulletproof CA Pack right-edge trim — !important clamps + max-width on all sections",commit:"18f36c2"}
-  ]}
+  ]},
   {date:"2026-05-14",updates:[
     {type:"feat",title:"feat: Digital Delivery Challan module (CGST Rule 55)",commit:"a4796d2"},
     {type:"fix",title:"fix(challan): defense-in-depth — validate payload.firm_id + atomic token gen",commit:"b04fd2e"}
-  ]}
+  ]},
   {date:"2026-05-18",updates:[
     {type:"chore",title:"perf: implement invoice asset caching and optimize Google Font loading for faster rendering",commit:"8b2df8f"},
     {type:"chore",title:"Merge branch 'main' of https://github.com/vraj1512/navrang",commit:"14a5cc1"},
     {type:"fix",title:"fix: adjust total_making formatting to prevent float drift and trailing decimals",commit:"f0ae7f0"}
-  ]}
+  ]},
   {date:"2026-05-19",updates:[
     {type:"chore",title:"docs: document MongoDB collection schemas in CLAUDE.md",commit:"9e6d3d7"},
     {type:"chore",title:"refactor: implement server-side firm passcode verification with signed JWTs and improve legacy advance restoration logic",commit:"230d4b6"},
     {type:"chore",title:"refactor: atomize debit balance updates in debits.py and document financial operation pattern",commit:"ce03cb0"},
     {type:"chore",title:"refactor: consolidate api utility imports in SecondFirmContext",commit:"5210687"}
-  ]}
+  ]},
   {date:"2026-05-20",updates:[
     {type:"chore",title:"refactor: update passcode length, increase rate limit, and bypass auth for firm verification endpoint",commit:"a6a3bc8"},
     {type:"fix",title:"fix: add bug-fix changelog entries for May 19–20 security fixes",commit:"e61bec4"},
     {type:"fix",title:"fix(cors): allow Idempotency-Key header so invoice finalize preflight passes",commit:"32faaf7"}
-  ]}
+  ]},
   {date:"2026-05-21",updates:[
     {type:"fix",title:"fix(modal): eliminate keypad lag — API fires once at 6 digits, stable keyboard listener",commit:"0090b7d"},
     {type:"feat",title:"feat(users): add all modules/submodules with section groups to UserManagement; fix eslint comment in SecondFirmModal",commit:"b68103f"},
@@ -1815,7 +1815,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add REACT_APP_SECOND_FIRM_HASH build argument to frontend service in docker-compose.yml",commit:"40b5bb2"},
     {type:"chore",title:"docs(changelog): note invoice-list 403 hotfix",commit:"afe5860"},
     {type:"feat",title:"feat: add image picker gallery for invoicing and restore estimate conversion functionality",commit:"63c4805"}
-  ]}
+  ]},
   {date:"2026-05-22",updates:[
     {type:"fix",title:"fix: update customer indexing and contact handling to allow multiple phone-less entries via null values",commit:"95ab0e3"},
     {type:"fix",title:"fix: include missing R2 image and PDF references in orphaned scan to prevent false positives",commit:"de2873e"},
@@ -1823,7 +1823,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: raise customer list default page_size from 50 to 500 so all customers load regardless of frontend version",commit:"89ff9dc"},
     {type:"fix",title:"fix: use $and to combine firm filter and customer match in invoice totals pipeline",commit:"4039e6f"},
     {type:"feat",title:"feat: add community/religion field to customer profile and POS",commit:"95a1fbf"}
-  ]}
+  ]},
   {date:"2026-05-23",updates:[
     {type:"feat",title:"feat(huid): add MODULE_HUID constant to dependencies",commit:"1772fed"},
     {type:"feat",title:"feat(huid): add Pydantic models (HUIDEntry, Create, Update)",commit:"46379d1"},
@@ -1854,7 +1854,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(r2): gallery broken images + 193 false orphans",commit:"3b6d6ed"},
     {type:"fix",title:"fix(backup): Backup Now button actually runs mongodump and saves archive",commit:"15b4dc7"},
     {type:"fix",title:"fix(backup): Dockerfile — arch=arm64 only for MongoDB tools apt source",commit:"3138636"}
-  ]}
+  ]},
   {date:"2026-05-24",updates:[
     {type:"fix",title:"fix(docker): pin backend base to python:3.11-slim-bookworm",commit:"490399b"},
     {type:"fix",title:"fix(docker): install mongodb-database-tools from official .deb (arm64 not in apt repo)",commit:"c8f1dfc"},
@@ -1862,31 +1862,31 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs: add domain glossary for Navrang Jewellers ERP logic",commit:"969dd48"},
     {type:"chore",title:"Merge branch 'main' of https://github.com/vraj1512/navrang",commit:"648cf49"},
     {type:"chore",title:"chore: create docs/adr/ placeholder for ADRs",commit:"053110b"}
-  ]}
+  ]},
   {date:"2026-05-25",updates:[
     {type:"feat",title:"feat: append BIS fineness numbers to purity display on invoices",commit:"b742ad0"}
-  ]}
+  ]},
   {date:"2026-05-27",updates:[
     {type:"feat",title:"feat: add MD5-based duplicate image detection and support supplier-based filtering for image management.",commit:"96f49bc"},
     {type:"feat",title:"feat: implement image compression, improve gallery key uniqueness, and force firm reset on user login",commit:"4f2335e"},
     {type:"chore",title:"Update Updates.js",commit:"4ec8e65"},
     {type:"chore",title:"refactor: migrate SecondFirm storage from localStorage to sessionStorage to ensure firm-switch state resets on app close",commit:"b9e4946"},
     {type:"fix",title:"fix: make entry pagination deterministic with sort tie-breaking and add state reset/debug logs for image gallery tracking",commit:"7de2cef"}
-  ]}
+  ]},
   {date:"2026-06-11",updates:[
     {type:"feat",title:"feat: implement wastage calculation fields in billing model and add default wastage configuration to customer and supplier models",commit:"bb83080"},
     {type:"feat",title:"feat: implement ghat functionality with auto-apply logic and invoice rendering support",commit:"2e92fb3"}
-  ]}
+  ]},
   {date:"2026-06-12",updates:[
     {type:"chore",title:"ghat open",commit:"be5bbe4"}
-  ]}
+  ]},
   {date:"2026-06-16",updates:[
     {type:"feat",title:"feat: implement granular approvals access control for staff and update user management interface",commit:"320e6ae"},
     {type:"feat",title:"feat: add customer directory search to installments and improve 404 handling for gold rates and empty invoice searches",commit:"696dfef"},
     {type:"feat",title:"feat: add role selector + Manager role to user permissions panel",commit:"f54b154"},
     {type:"fix",title:"fix: auto-hide Ghat column on invoice PDF when no items have ghat",commit:"cb32771"},
     {type:"fix",title:"fix: forward opts.params to axios config in apiCall",commit:"6dd7299"}
-  ]}
+  ]},
   {date:"2026-06-27",updates:[
     {type:"feat",title:"feat: add service worker for static assets and optimize Staff Dashboard with caching and live refresh fixes",commit:"edcc282"},
     {type:"feat",title:"feat: implement redis caching for analytics dashboard endpoints and update PWA performance documentation",commit:"04e11e6"},
@@ -1900,7 +1900,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"chore: update project dependencies in requirements.txt",commit:"32e3fca"},
     {type:"chore",title:"Merge branch 'main' of https://github.com/vraj1512/navrang",commit:"9118874"},
     {type:"chore",title:"refactor: simplify stock ID system by replacing complex barcodes with sequential tag numbers and update item schema accordingly",commit:"c8f880e"}
-  ]}
+  ]},
   {date:"2026-06-29",updates:[
     {type:"chore",title:"chore: remove dead files and unused heavy backend deps",commit:"b88cf05"},
     {type:"chore",title:"infra: add CI gate, dependabot, financial unit tests, frontend healthcheck, backup-cron installer",commit:"db14a0e"},
@@ -1923,22 +1923,22 @@ const GIT_UPDATES = [
     {type:"chore",title:"style(invoice): strike only the number (keep 'GOLD'), bold all purity values",commit:"95a1211"},
     {type:"feat",title:"feat(billing): lock finalized invoice grand_total against gross tampering (BUG-035)",commit:"39ffe47"},
     {type:"fix",title:"fix: improve concurrency safeguards, audit logging, and data integrity across financial routers",commit:"1bb6d0f"}
-  ]}
+  ]},
   {date:"2026-06-30",updates:[
     {type:"feat",title:"feat: add v1_einvoice HTML template and update billing router to support invoice generation",commit:"5b4800b"},
     {type:"feat",title:"feat(einvoice): print IRN + signed QR on NJ e-invoiced bills",commit:"24e89c9"},
     {type:"feat",title:"feat(ledger): printable supplier gold statement (passbook) for diary tally",commit:"b289c08"}
-  ]}
+  ]},
   {date:"2026-07-05",updates:[
     {type:"fix",title:"fix(billing): resume draft/estimate recomputes item totals; firm-convert UX",commit:"9ef20e2"},
     {type:"fix",title:"fix(billing): Save as Estimate no longer demotes to Draft",commit:"d86a6cb"},
     {type:"fix",title:"fix(exports): CA-pack ZIP renders invoice PDFs (add purity_decl to shared renderer)",commit:"d5d004f"},
     {type:"fix",title:"fix(orders): order templates always 500 due to stale db import; add back button",commit:"9e4be94"}
-  ]}
+  ]},
   {date:"2026-07-06",updates:[
     {type:"fix",title:"fix(billing): edit-items on finalized invoice no longer zeroes making charge",commit:"39eeca9"},
     {type:"fix",title:"fix(infra): nj-frontend healthcheck uses 127.0.0.1 not localhost",commit:"a40e7c2"}
-  ]}
+  ]},
   {date:"2026-07-09",updates:[
     {type:"fix",title:"fix(pos): pre-fill PAN and Aadhar for admin when selecting existing customer",commit:"06ad89b"},
     {type:"feat",title:"feat: redesign app visual theme with editorial-inspired cream, gold, and maroon palette and implement new Home dashboard layout",commit:"9d21751"},
@@ -1948,7 +1948,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: upgrade pincode autofill with area picklist and improve post-invoice documentation UI",commit:"15d569e"},
     {type:"chore",title:"Update POSNew.js",commit:"3f3c03d"},
     {type:"feat",title:"feat: expose full KYC data in billing search and add item validation with UI feedback to POS page.",commit:"a05d1be"}
-  ]}
+  ]},
   {date:"2026-07-10",updates:[
     {type:"feat",title:"feat: add InvoiceListV2 page with bulk export and CA ZIP pack functionality",commit:"973b65e"},
     {type:"feat",title:"feat: optimize InvoiceListV2 UI for mobile with adaptive header layout and search toggle",commit:"cb4bd90"},
@@ -1957,10 +1957,10 @@ const GIT_UPDATES = [
     {type:"chore",title:"Update rag_service.py",commit:"486c9ab"},
     {type:"feat",title:"feat: replace OpenAI embeddings with local fastembed for zero-cost multilingual support",commit:"189fd39"},
     {type:"chore",title:"refactor: replace neural embeddings with BM25 keyword-based search for improved performance and dependency reduction",commit:"3cf763b"}
-  ]}
+  ]},
   {date:"2026-07-11",updates:[
     {type:"chore",title:"refactor: relocate Main Dashboard link to sidebar footer and hide desktop button in CommandCenter",commit:"0cb8889"}
-  ]}
+  ]},
   {date:"2026-07-13",updates:[
     {type:"fix",title:"fix: resolve AI search network error by handling empty LLM response content correctly",commit:"26df0fd"},
     {type:"fix",title:"fix: strip internal model thoughts from RAG responses and resolve invoice search bar filter synchronization issue",commit:"705f19c"},
@@ -1981,27 +1981,27 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: RAG force-reindex, markdown rendering, dynamic suggestions",commit:"85d4984"},
     {type:"chore",title:"Update rag_service.py",commit:"0819fba"},
     {type:"chore",title:"Update AISearch.js",commit:"9ff00e6"}
-  ]}
+  ]},
   {date:"2026-07-14",updates:[
     {type:"feat",title:"feat: add Gujarati query transliteration and semantic normalization support to RAG pipeline",commit:"c1bc845"},
     {type:"chore",title:"Update AISearch.js",commit:"9dc618d"}
-  ]}
+  ]},
   {date:"2026-07-15",updates:[
     {type:"feat",title:"feat: enhance invoice counter repair logic to account for audit logs and prevent concurrent finalization race conditions",commit:"21ea1af"},
     {type:"fix",title:"fix: resolve AI service errors by updating Claude model versions and adjusting request parameters for compatibility",commit:"b1586a6"},
     {type:"fix",title:"fix: stock items now mark sold/restored correctly on finalize/cancel",commit:"50bef64"},
     {type:"feat",title:"feat: add RFID fields to Stock model and implement dark mode, pipeline navigation, and weather/time widgets in TheCounter dashboard.",commit:"e09186f"},
     {type:"chore",title:"docs: add RFID build session record for cross-machine continuity",commit:"65add0f"}
-  ]}
+  ]},
   {date:"2026-07-16",updates:[
     {type:"chore",title:"Update Sidebar.js",commit:"0b5ee1e"},
     {type:"chore",title:"docs: add build plan for jewellery card invoice link",commit:"feabbc4"}
-  ]}
+  ]},
   {date:"2026-07-17",updates:[
     {type:"fix",title:"fix: restore reset invoice counter button on new invoice list",commit:"34cd7aa"},
     {type:"fix",title:"fix: warn before orphaning invoice number on finalized bill",commit:"ca6ace6"},
     {type:"chore",title:"Create APP_STUDY_A_TO_Z.md",commit:"bb7f365"}
-  ]}
+  ]},
   {date:"2026-07-18",updates:[
     {type:"feat",title:"feat: add verified RFID print workflow",commit:"c9f030d"},
     {type:"feat",title:"feat: prepare Online Munim stock migration",commit:"a222525"},
@@ -2012,7 +2012,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: finalize UTouch2 production safety gates",commit:"e6b29dc"},
     {type:"fix",title:"fix: allow scanner app preview on standard Android",commit:"a0bd35e"},
     {type:"feat",title:"feat: add API Credits admin dashboard",commit:"4deb2b9"}
-  ]}
+  ]},
   {date:"2026-07-20",updates:[
     {type:"fix",title:"fix: remove duplicate ApiCredits component + unused icon imports",commit:"7e7cf4a"},
     {type:"fix",title:"fix: API Credits dashboard bugs - date bucketing, session tracking, project spend, rate check",commit:"378e0e3"},
@@ -2029,7 +2029,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: make TID read optional to handle permalocked chips and prevent scanner failures",commit:"dd05d41"},
     {type:"fix",title:"fix: expose PC word in EPC and update selector parsing to ensure correct RF SELECT command length for TID reads",commit:"65c47f8"},
     {type:"chore",title:"test: update SeuicEpcParserTest to include full PC bytes in selector for correct epclen reporting",commit:"36140f3"}
-  ]}
+  ]},
   {date:"2026-07-21",updates:[
     {type:"fix",title:"fix: require TID for RFID attachment proofs",commit:"2b91d9d"},
     {type:"fix",title:"fix: require TID before tally submission",commit:"166a91e"},
@@ -2050,7 +2050,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(stock): enforce safe POS and admin workflows",commit:"84d5b97"},
     {type:"fix",title:"fix(android): retry embedded TID batch inventory",commit:"e35b656"},
     {type:"feat",title:"feat: add invoice validation, implement optimistic concurrency control, and enforce role-based access for finalized edits",commit:"bb9b765"}
-  ]}
+  ]},
   {date:"2026-07-22",updates:[
     {type:"fix",title:"fix inventory loading and sync Radhika gold rates",commit:"1420871"},
     {type:"chore",title:"harden automatic rates and inventory writes",commit:"170ba9c"},
@@ -2063,7 +2063,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: update TSPL label dimensions to inches for improved print accuracy",commit:"90f1e28"},
     {type:"feat",title:"feat: refactor TSPL generation to support dual-pad printing and adjustable label geometry for jewellery tags",commit:"49cc391"},
     {type:"chore",title:"refactor: implement calendar-fold layout logic and update CLI for continuous paper mode",commit:"b8c3a40"}
-  ]}
+  ]},
   {date:"2026-07-23",updates:[
     {type:"feat",title:"feat: add item name and category suggestions, implement dynamic item charges, and update TSPL label printing logic",commit:"b6e3b71"},
     {type:"feat",title:"feat: separate Stock entry into distinct Add Stock Item and Add Stock Batch flows in the sidebar and UI",commit:"d085243"},
@@ -2072,7 +2072,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: integrate reusable addon charges system into single stock entry flow",commit:"9f38caa"},
     {type:"fix",title:"fix: update RFID write command syntax and label template structure for improved tag encoding",commit:"ca4062e"},
     {type:"fix",title:"fix: adjust EPC encoding to 48-bit hex format to ensure printer compatibility",commit:"b34d0ea"}
-  ]}
+  ]},
   {date:"2026-07-24",updates:[
     {type:"feat",title:"feat: implement NJ prefix RFID EPC encoding for new stock items with tag numbers above 14,000",commit:"f79e730"},
     {type:"fix",title:"fix: accept padded NJ RFID EPC scans",commit:"dc3747c"},
@@ -2093,7 +2093,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add HUID category autocomplete by fetching options from API",commit:"f4d85bb"},
     {type:"fix",title:"fix: update HUID categories endpoint path to huid-entries/categories",commit:"e5cf157"},
     {type:"chore",title:"refactor: remove mandatory supplier purity and wastage requirements for staff stock entries",commit:"bbec632"}
-  ]}
+  ]},
   {date:"2026-07-25",updates:[
     {type:"fix",title:"fix: handle null supplier objects when mapping stock batch data",commit:"609230b"},
     {type:"chore",title:"refactor: remove truncated label from stock charge receipt output",commit:"0f117d3"},
@@ -2112,7 +2112,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: improve mobile UI for stock screens and refactor HUID category selection with searchable datalist",commit:"8cf6701"},
     {type:"fix",title:"fix: stabilize gold inventory dashboard",commit:"e2d2e3b"},
     {type:"feat",title:"feat: handle 409 conflict errors by reconciling existing records and displaying server-provided error details",commit:"f6be672"}
-  ]}
+  ]},
   {date:"2026-07-26",updates:[
     {type:"fix",title:"fix: classify tally RFID workflow changes",commit:"20ab684"},
     {type:"fix",title:"fix: handle empty or whitespace-only size values to suppress label printing when missing",commit:"188dc24"},
@@ -2120,7 +2120,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: prevent unsafe tally completion by enforcing stricter tag validation and providing clearer error feedback",commit:"8f05c54"},
     {type:"chore",title:"Update stock.py",commit:"7618d0a"},
     {type:"feat",title:"feat: add label layout tool with RFID support and refine bitmap processing for printer compatibility",commit:"7bd13c6"}
-  ]}
+  ]},
   {date:"2026-07-27",updates:[
     {type:"feat",title:"feat: rebuild user access and activity tracking",commit:"de39724"},
     {type:"chore",title:"refactor: remove redundant manual index creation for counters collection and update docker-compose versioning",commit:"bf3681b"},
@@ -2132,7 +2132,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: complete managed stock gallery pricing",commit:"82aded6"},
     {type:"fix",title:"fix: make gallery sharing forms mobile safe",commit:"9a2fe98"},
     {type:"fix",title:"fix: restore gallery management loading",commit:"4b6eb52"}
-  ]}
+  ]},
   {date:"2026-07-28",updates:[
     {type:"fix",title:"fix: keep gallery share actions visible in pwa",commit:"922bdb3"},
     {type:"fix",title:"fix: align old stock import validation",commit:"f18b622"},
@@ -2142,32 +2142,32 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: implement auto-drafting for stock batch entry and update route handling for munim references",commit:"a99b9b8"},
     {type:"feat",title:"feat: add support for managing multiple item images with associated utility functions and tests",commit:"9860c6c"},
     {type:"fix",title:"fix: show stock photos in POS",commit:"a2938e4"}
-  ]}
+  ]},
   {date:"2026-07-29",updates:[
     {type:"fix",title:"fix: restore financial safety guards",commit:"5b56483"},
     {type:"fix",title:"fix: isolate public Cashfree payment route",commit:"b540451"}
-  ]}
+  ]},
   {date:"2026-08-03",updates:[
     {type:"fix",title:"fix: remove legacy Tuftech credit path",commit:"0a4cb90"},
     {type:"fix",title:"fix: share explicit AI provider routing",commit:"01d6c96"},
     {type:"feat",title:"feat: add API credit tracking dashboard and backend management router",commit:"3367a2d"},
     {type:"feat",title:"feat: implement API credit usage tracking, project-based cost allocation, and currency conversion helpers",commit:"64fa193"},
     {type:"feat",title:"feat: add daily API credit project tracking",commit:"2ef2d8c"}
-  ]}
+  ]},
   {date:"2026-08-05",updates:[
     {type:"feat",title:"feat: implement customer CRM segments and management endpoints with supporting database indexing",commit:"ae89ffc"},
     {type:"feat",title:"feat: implement AI safety service and ledger to restrict autonomous actions and block sensitive content",commit:"cf80a48"}
-  ]}
+  ]},
   {date:"2026-08-06",updates:[
     {type:"chore",title:"docs: update CLAUDE.md to include Customer CRM and AI Safety service details",commit:"18e3d38"},
     {type:"feat",title:"feat: integrate code-review-graph MCP server with automated hooks and contextual skills documentation",commit:"56bbeb3"}
-  ]}
+  ]},
   {date:"2026-08-07",updates:[
     {type:"chore",title:"chore: update code-review-graph configuration and ignore codex settings",commit:"019e997"}
-  ]}
+  ]},
   {date:"2026-08-08",updates:[
     {type:"fix",title:"fix: stabilize SEUIC find and stock tally",commit:"e432c5d"}
-  ]}
+  ]},
   {date:"2026-08-11",updates:[
     {type:"chore",title:"refactor: centralize session enforcement and token validation in validate_authenticated_token dependency",commit:"69028fa"},
     {type:"chore",title:"Add safe finalized invoice correction and split",commit:"2d13368"},
@@ -2181,7 +2181,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: update RFID write command to dynamically calculate EPC length instead of using hardcoded value",commit:"0e7a02d"},
     {type:"fix",title:"FIX RFID",commit:"2ce1410"},
     {type:"fix",title:"fix: pad RFID printer EPC to 24 characters and set write length to 12 bytes",commit:"c2de08c"}
-  ]}
+  ]},
   {date:"2026-08-12",updates:[
     {type:"chore",title:"refactor: update RFID write command to use raw EPC without padding",commit:"8b26d9a"},
     {type:"feat",title:"feat: add image preview functionality for items in stock list",commit:"6e71f3e"},
@@ -2190,14 +2190,14 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs: note structured stock charge entry",commit:"ae8680a"},
     {type:"fix",title:"fix: make stock hallmark choice exclusive",commit:"a2ba60a"},
     {type:"fix",title:"fix: align old stock purity with POS",commit:"8992b78"}
-  ]}
+  ]},
   {date:"2026-08-13",updates:[
     {type:"feat",title:"feat: share HUID categories across stock entry",commit:"73fae21"},
     {type:"feat",title:"feat: implement ApprovalReviewWorkspace component for detailed inspection of approval requests",commit:"db42747"},
     {type:"feat",title:"feat: add image download and rotate utilities, improve supplier wastage auto-filling, and finalize stock normalization logic",commit:"4f80bb0"},
     {type:"chore",title:"refactor: normalize imported HUID weights to gross piece weight during Munim dump parsing and batch entry processing",commit:"a3fc4eb"},
     {type:"feat",title:"feat: normalize HUID slot weights to gross weight during stock import prefill",commit:"bc5297b"}
-  ]}
+  ]},
   {date:"2026-08-14",updates:[
     {type:"fix",title:"fix: add GST tax mode validation warning for Gujarat customers",commit:"ffc5a7d"},
     {type:"fix",title:"fix: allow is_unstock flag changes on finalized invoices",commit:"a2c9a1d"},
@@ -2208,7 +2208,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: always default delivery_location to Gujarat when loading existing customer in POS",commit:"3079d7b"},
     {type:"feat",title:"feat: add What's New page, integrate navigation, and enhance update descriptions with ELI5 and examples",commit:"4f652c1"},
     {type:"feat",title:"feat: implement untagged stock search and add physical tag printing management for stock batches",commit:"0e0840b"}
-  ]}
+  ]},
   {date:"2026-08-15",updates:[
     {type:"feat",title:"feat: add HuidManagerPicker component and integrate with HUID backend APIs for stock entry selection",commit:"0d14b6c"},
     {type:"feat",title:"feat: implement /groups endpoint for HUID entries with shared query logic and normalization",commit:"8d1cef8"},
@@ -2217,7 +2217,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"test: update HUID category test to use flexible to_list signature and correct mock call inspection",commit:"26b1ed8"},
     {type:"feat",title:"feat: support net weight search in invoices, increase weight tolerance, and update search UI labels",commit:"05215c1"},
     {type:"feat",title:"feat: search old stock imports by HUID",commit:"42d5fb5"}
-  ]}
+  ]},
   {date:"2026-08-17",updates:[
     {type:"fix",title:"fix: simplify manual POS items and show pricing breakdown",commit:"dc70b8c"},
     {type:"feat",title:"feat: add Soup training configuration file for Llama-3.1-8B-Instruct fine-tuning",commit:"d273ba3"},
@@ -2226,7 +2226,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: enable multi-centre hallmark dispatch assignments and add image export support for dispatch documents.",commit:"8452a76"},
     {type:"chore",title:"test: stabilize HUID validation error coverage",commit:"cffa9a4"},
     {type:"fix",title:"fix: make stock batch drafts explicit and removable",commit:"7a38151"}
-  ]}
+  ]},
   {date:"2026-08-18",updates:[
     {type:"feat",title:"feat: implement SEUIC reader power configuration and inventory profile synchronization to match OEM settings.",commit:"6200cd4"},
     {type:"feat",title:"feat: add image rotation and batch download support to R2ImageManager and optimize SEUIC UHF inventory profile handling",commit:"340bac3"},
@@ -2240,18 +2240,18 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add image rotation support and interactive zoom/pan controls to StockImageViewer",commit:"5b1c115"},
     {type:"chore",title:"test: cover stock image rotation and viewer controls",commit:"746b709"},
     {type:"feat",title:"feat: implement advanced filtering system for stock inventory and update view permissions text",commit:"cd88208"}
-  ]}
+  ]},
   {date:"2026-08-19",updates:[
     {type:"feat",title:"feat: Add Bring Back Challan feature for supplier-to-Navrang jewelry transport",commit:"e0f8dd4"},
     {type:"fix",title:"fix: 15 critical bugs in inventory/stock modules",commit:"dbc5f1a"},
     {type:"fix",title:"FIX",commit:"a2271ab"}
-  ]}
+  ]},
   {date:"2026-08-20",updates:[
     {type:"feat",title:"feat: Integrate Bring Back Challans into Command Center with admin actions",commit:"d04c32e"},
     {type:"chore",title:"docs: Update changelog with commit hash for Command Center challan integration",commit:"627bd7d"},
     {type:"fix",title:"BUG FIX",commit:"ca66b63"},
     {type:"fix",title:"fix: 17 frontend bugs (double-submit, firm switch, NaN displays, race conditions, memory leaks, missing loading states)",commit:"807c62a"}
-  ]}
+  ]},
   {date:"2026-08-24",updates:[
     {type:"chore",title:"refactor: wrap pages with AppLayout and add module-based access control to route protection",commit:"c1eecee"},
     {type:"chore",title:"Add old stock charge calculator and set counts",commit:"a0da37b"},
@@ -2265,7 +2265,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"Enforce physical piece counts across stock imports",commit:"c55b0e2"},
     {type:"chore",title:"Restore supplier advance metal settlements",commit:"9be056d"},
     {type:"chore",title:"Recover Safari PWA from rapid boot loops",commit:"30e3961"}
-  ]}
+  ]},
   {date:"2026-08-25",updates:[
     {type:"chore",title:"search and pos name fix",commit:"fcdb4d9"},
     {type:"chore",title:"pos search fix",commit:"48b3db7"},
@@ -2274,7 +2274,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: add draft hallmark dispatch workflow",commit:"e8f7163"},
     {type:"feat",title:"feat: exclude legacy hallmark work from dispatch",commit:"3f7b179"},
     {type:"feat",title:"feat: implement firm-based access control, add scheduler service, introduce rate limiting for public payment routes, and add idempotent settlement constraints.",commit:"c45034a"}
-  ]}
+  ]},
   {date:"2026-08-26",updates:[
     {type:"fix",title:"fix: keep scheduler Redis lock alive",commit:"a1a868e"},
     {type:"fix",title:"fix: bind cash flow retries to firm and payload",commit:"e58ba2d"},
@@ -2299,13 +2299,13 @@ const GIT_UPDATES = [
     {type:"chore",title:"upgrade gold rates and POS rate source",commit:"88a4beb"},
     {type:"chore",title:"scope sold stock and HUID source notes",commit:"7edc84f"},
     {type:"chore",title:"Update Updates.js",commit:"91c756b"}
-  ]}
+  ]},
   {date:"2026-08-27",updates:[
     {type:"chore",title:"add optional split-rate POS billing",commit:"60d6406"},
     {type:"chore",title:"document split-rate POS billing",commit:"0663e94"},
     {type:"chore",title:"show average rate calculation on invoices",commit:"e21646e"},
     {type:"chore",title:"document average-rate invoice calculation",commit:"55e64dd"}
-  ]}
+  ]},
   {date:"2026-08-28",updates:[
     {type:"fix",title:"fix Gold Rates and Updates route crashes",commit:"f217add"},
     {type:"chore",title:"document route crash fixes",commit:"717bcea"},
@@ -2316,7 +2316,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix export tracking notifications and cache safety",commit:"4593a6b"},
     {type:"chore",title:"document workflow safety fixes",commit:"69a6a4f"},
     {type:"fix",title:"fix nginx location regex quoting and give mongo time to recover on startup",commit:"1a14e19"}
-  ]}
+  ]},
   {date:"2026-08-29",updates:[
     {type:"chore",title:"add stock item size filter",commit:"3b46bc5"},
     {type:"chore",title:"widen mongo healthcheck grace period and correct backup documentation",commit:"d699fcf"},
@@ -2328,10 +2328,10 @@ const GIT_UPDATES = [
     {type:"chore",title:"document invoice image dialog",commit:"99bc445"},
     {type:"chore",title:"preserve invoice images referenced elsewhere",commit:"ba4cd3b"},
     {type:"chore",title:"document invoice image retention safeguard",commit:"d69ea6c"}
-  ]}
+  ]},
   {date:"2026-08-30",updates:[
     {type:"chore",title:"Add print mode toggle, bulk print, and tag counter reset",commit:"2fe43cd"}
-  ]}
+  ]},
   {date:"2026-08-31",updates:[
     {type:"chore",title:"Add Stock System Settings UI with print mode toggle, bulk print, and counter reset",commit:"1fc9728"},
     {type:"chore",title:"Add Dashboard link and Stock System Settings to sidebar",commit:"9ad8909"},
@@ -2349,13 +2349,13 @@ const GIT_UPDATES = [
     {type:"chore",title:"support recovery of existing printed RFID tags",commit:"4f19399"},
     {type:"chore",title:"add admin recovery control for existing RFID tags",commit:"b6e87d5"},
     {type:"chore",title:"add weight search to old stock import",commit:"17eb808"}
-  ]}
+  ]},
   {date:"2026-09-01",updates:[
     {type:"chore",title:"preserve legacy bulk print stock records",commit:"0703ab6"}
-  ]}
+  ]},
   {date:"2026-09-02",updates:[
     {type:"chore",title:"allow barcode search in old stock import",commit:"90a32c0"}
-  ]}
+  ]},
   {date:"2026-09-09",updates:[
     {type:"chore",title:"security: harden auth, XSS, rate limits, secrets hygiene and infrastructure",commit:"c77243f"},
     {type:"fix",title:"fix(billing): prevent duplicate invoices on network retry/n/n- Store idempotency_key on Invoice model and reuse it in POST /invoices/draft/n- Generate draftKeyRef once per POS/POSNew checkout/estimate session and clear on success/reset/n- Customer upsert already handles DuplicateKeyError gracefully (no 500 -> no retry storm)/n- Add regression tests for draft idempotency and customer contact collision recovery/n- Update changelog and VERSION",commit:"1fc8d34"},
@@ -2364,12 +2364,12 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(rate-limit): remove SlowAPI decorators and use middleware limiter",commit:"c466097"},
     {type:"chore",title:"docs(updates): add latest reliability fixes",commit:"630e769"},
     {type:"fix",title:"fix(orders): compress delivery photos before R2 upload",commit:"601e360"}
-  ]}
+  ]},
   {date:"2026-09-11",updates:[
     {type:"feat",title:"feat: silver stock entry (tags 11001+, percentage purity, no HUID, auto RFID print)",commit:"be6b23e"},
     {type:"feat",title:"feat: category auto-fill (melting/wastage/rate) + prominent Gold/Silver toggle",commit:"4d5e37c"},
     {type:"fix",title:"fix: correct Redis password-injection check so scheduler and caching reconnect",commit:"19843c1"}
-  ]}
+  ]},
   {date:"2026-09-12",updates:[
     {type:"chore",title:"silver tagging system",commit:"d024833"},
     {type:"chore",title:"silver tag",commit:"3bf240b"},
@@ -2380,15 +2380,15 @@ const GIT_UPDATES = [
     {type:"fix",title:"Fix MongoDB connection inside Docker - use nj-mongodb container name",commit:"f7e6fe3"},
     {type:"chore",title:"Use backend env vars for MongoDB connection in import script",commit:"384c6f8"},
     {type:"fix",title:"fix: stop sending empty legacy melting field from single stock form (broke old stock import + single entry)",commit:"60ed9bc"}
-  ]}
+  ]},
   {date:"2026-09-14",updates:[
     {type:"fix",title:"fix: restore missing os import in exports router (CA Pack ZIP build + sweep crashed with NameError)",commit:"19160d9"}
-  ]}
+  ]},
   {date:"2026-09-15",updates:[
     {type:"feat",title:"feat(stock): admin link-invoice endpoint marks sold with dual weights",commit:"0c39d69"},
     {type:"feat",title:"feat(stock): invoice finder with preview for link-invoice",commit:"a6426e3"},
     {type:"feat",title:"feat(billing): Clear dialog shows advance becoming 0 with real numbers",commit:"245943c"}
-  ]}
+  ]},
   {date:"2026-09-16",updates:[
     {type:"fix",title:"fix(ops): repair nightly backups + real backup health + System Ops portal",commit:"4267eca"},
     {type:"fix",title:"fix(ops): run R2 prune inside backend container (host lacks boto3)",commit:"e5d313f"},
@@ -2396,7 +2396,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs: mark Issues 1+6 FIXED with today's restore-drill evidence",commit:"327b2da"},
     {type:"chore",title:"security(docs): redact 5 live production secrets from SECURITY_AUDIT.md",commit:"1bbe2dc"},
     {type:"feat",title:"feat(ops): System Ops portal shows book-consistency banner (Issue 3)",commit:"d076e9f"}
-  ]}
+  ]},
   {date:"2026-09-17",updates:[
     {type:"feat",title:"feat(ops): Telegram backup alerts (bot token in .env; auto chat-id discovery)",commit:"b5573d3"},
     {type:"fix",title:"fix(ops): portal blank (0/0, dashes) - get() returns axios wrapper, unwrap .data",commit:"9ce17c1"},
@@ -2407,7 +2407,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"Fix checker dual-dialect bug + Decimal test comparisons; seed fake suppliers",commit:"571ca81"},
     {type:"fix",title:"Fix new test payloads to match real model requirements",commit:"14ca73f"},
     {type:"chore",title:"Audit logs with explicit session propagate failures (transactional callers)",commit:"b6e9591"}
-  ]}
+  ]},
   {date:"2026-09-18",updates:[
     {type:"feat",title:"Feature: supplier hard purge (archive -> gallery copy -> transactional delete)",commit:"58fcce2"},
     {type:"chore",title:"FakeDb: support db[collection] subscript access like motor",commit:"87a77c4"},
@@ -2425,14 +2425,14 @@ const GIT_UPDATES = [
     {type:"fix",title:"Fix purge for /api/images/ proxy-format image refs (real Ameza case)",commit:"9a95603"},
     {type:"chore",title:"Supplier Gallery viewer: /supplier-gallery page + gallery image proxy route",commit:"d1744a2"},
     {type:"chore",title:"Reorganize navigation: sidebar, Dashboard admin tiles, Admin Panel, Command Center",commit:"85e8a38"}
-  ]}
+  ]},
   {date:"2026-09-19",updates:[
     {type:"feat",title:"feat: Owner (vrajanandpara) can create jewellery entries without voucher",commit:"6301992"},
     {type:"fix",title:"fix: purge failed on legacy image URLs (NoSuchKey) - duplicate parser bug",commit:"871efdb"}
-  ]}
+  ]},
   {date:"2026-09-20",updates:[
     {type:"fix",title:"fix: no-voucher flow step navigation for owner and non-owners",commit:"26be995"}
-  ]}
+  ]},
   {date:"2026-09-21",updates:[
     {type:"chore",title:"Update .mcp.json",commit:"3aa8af7"},
     {type:"feat",title:"feat: admin can allow POS sale of imported stock while RFID tag is pending",commit:"6c18e90"},
@@ -2459,7 +2459,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(health): read redis_client via module attr, not stale import binding",commit:"030bb5e"},
     {type:"fix",title:"fix(billing): legacy invoices can be corrected again — remove hidden validation from barcode reader",commit:"d975d4e"},
     {type:"feat",title:"feat(trash): cover every soft-deleted collection with who-deleted and where-it-was",commit:"50dafc9"}
-  ]}
+  ]},
   {date:"2026-09-22",updates:[
     {type:"fix",title:"fix(trash): audit-log every permanent delete from the Trash",commit:"3f716b3"},
     {type:"feat",title:"feat: empty-all trash guard, app-wide image compression, multi-voucher settlements",commit:"0053d9d"},
@@ -2472,7 +2472,7 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(dues-hub): reminders fetch read axios body correctly + status chips for reminders tab",commit:"6fecddd"},
     {type:"fix",title:"fix: Bell icon import + reminder firm_id actually persisted + hardened firm resolver",commit:"87beb62"},
     {type:"fix",title:"fix(scheduler): stamp firm_id on generated payment reminders",commit:"74fb134"}
-  ]}
+  ]},
   {date:"2026-09-23",updates:[
     {type:"feat",title:"feat(cashfree): AiSensy WhatsApp payment-link delivery + post-finalize link prompt",commit:"d9a1f2b"},
     {type:"fix",title:"fix(cashfree): public pay page 500 on naive legacy timestamps",commit:"a81e7c9"},
@@ -2486,7 +2486,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(billing): due-date setter + Collect Online label; allow all Cashfree methods",commit:"25c3eca"},
     {type:"feat",title:"feat(cashfree): dashboard-reported GTV months in campaign tracker + refund handling",commit:"3de6602"},
     {type:"feat",title:"feat(advances): auto-archive advances fully consumed by a finalized bill",commit:"3f44756"}
-  ]}
+  ]},
   {date:"2026-09-24",updates:[
     {type:"feat",title:"feat(advances): hard-purge fully consumed advances (owner decision)",commit:"35a66f9"},
     {type:"fix",title:"fix(advances): list is firm-agnostic (owner cross-firm policy)",commit:"017564e"},
@@ -2494,16 +2494,16 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs: record advance hard-purge + firm-agnostic list policy decisions",commit:"d327497"},
     {type:"chore",title:"chore(hallmark): one-time reprice script 45 -> 75 for in-stock items",commit:"e7aa26e"},
     {type:"fix",title:"fix(hallmark): reprice script catches float-dust 45s (half-paise tolerance)",commit:"957e126"}
-  ]}
+  ]},
   {date:"2026-09-25",updates:[
     {type:"fix",title:"fix(billing): invoice deletion crash when restoring purged advance",commit:"1dc5a35"},
     {type:"feat",title:"feat(stock-report): add CA data quality warnings and fix non-standard purity",commit:"57a1149"},
     {type:"feat",title:"feat(billing): add invoice restore endpoint and optional stock restoration on delete",commit:"a4be047"}
-  ]}
+  ]},
   {date:"2026-09-27",updates:[
     {type:"fix",title:"fix(reports): handle dict/model inconsistency in monthly summary",commit:"ad2b058"},
     {type:"fix",title:"fix(gold-purchase): replace bare except with specific exception types",commit:"9184b12"}
-  ]}
+  ]},
   {date:"2026-09-28",updates:[
     {type:"fix",title:"fix(stock): sold tags linked by invoice NUMBER were invisible in stock list",commit:"4e0477c"},
     {type:"feat",title:"feat(ai): pluggable OpenAI-compatible provider (NousResearch et al) + model picker",commit:"65c6a62"},
@@ -2526,7 +2526,7 @@ const GIT_UPDATES = [
     {type:"chore",title:"test(huid): fix expectation - only the released code moves, the others stay",commit:"a5e1b35"},
     {type:"fix",title:"fix(billing): HUID pull-back must never break the stock/advance restore",commit:"ff28d43"},
     {type:"feat",title:"feat(rates): Radhika market snapshot service, API and rates UI",commit:"24afc12"}
-  ]}
+  ]},
   {date:"2026-09-29",updates:[
     {type:"feat",title:"feat(tags): profile-driven label printing with ELI5 size + X/Y editor",commit:"75bd012"},
     {type:"feat",title:"feat(tags): create/delete tags from the UI and expose every print field",commit:"2b5ffef"},
@@ -2545,23 +2545,23 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs: rebuild agent guidance from the code, add business rules, test guide, one-command deploy",commit:"8679b2b"},
     {type:"fix",title:"fix(deploy): judge staleness from the live /VERSION, not just the git revision",commit:"f4b77f3"},
     {type:"fix",title:"fix(deploy): wait for backend/frontend health instead of failing instantly",commit:"90643c9"}
-  ]}
+  ]},
   {date:"2026-09-30",updates:[
     {type:"fix",title:"fix(hallmark,advances): owner rulings - hallmark is Rs.75 everywhere, advances are cross-firm",commit:"398c386"},
     {type:"fix",title:"fix(deploy): wait for the scheduler ready line instead of checking once",commit:"e01f95f"},
     {type:"fix",title:"fix(advances): snapshot the advance firm in the settle path too, and unscope the POS balance",commit:"bb415be"},
     {type:"feat",title:"feat(stock): add four-bangle tag option",commit:"e5582ee"},
     {type:"chore",title:"chore(ops): cap MongoDB container logs",commit:"d10b79a"}
-  ]}
+  ]},
   {date:"2026-10-01",updates:[
     {type:"fix",title:"fix(staff): owner-only figures, correct permissions, firm-scoped queues",commit:"1f919b8"},
     {type:"fix",title:"fix(staff): honest load failures, actionable counts, dismissible mobile search",commit:"0b8cba1"}
-  ]}
+  ]},
   {date:"2026-10-05",updates:[
     {type:"fix",title:"fix(ledger): stop supplier detail load from depending on approvals",commit:"dbb708f"},
     {type:"feat",title:"feat(quotations): add editable barcode quote clones",commit:"04b23b3"},
     {type:"fix",title:"fix(quotations): keep rounded rates and HM charges current",commit:"abcb70d"}
-  ]}
+  ]},
   {date:"2026-10-07",updates:[
     {type:"chore",title:"test(frontend): make API tests self-contained",commit:"aa771be"},
     {type:"fix",title:"fix(android): stop scanner leaks and honor remember-me",commit:"336bf05"},
@@ -2578,7 +2578,10 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(android): show product image on locate, raise batch tally to 5000",commit:"8ec2ff4"},
     {type:"chore",title:"docs: point snapshot and What's New at image plus 5000-tally commit",commit:"e7d857e"},
     {type:"fix",title:"fix(backend): dont block tally complete on tid-missing/mismatch",commit:"b294df7"},
-    {type:"fix",title:"fix(pos): show all customer search matches; stop dropdown clipping",commit:"ce547b8"}
+    {type:"fix",title:"fix(pos): show all customer search matches; stop dropdown clipping",commit:"ce547b8"},
+    {type:"fix",title:"fix(pos): keep search dropdown above following cards",commit:"7e0a727"},
+    {type:"fix",title:"fix updates whats new",commit:"aaf2654"},
+    {type:"fix",title:"fix(frontend): send null for melting on gold items, not empty string",commit:"57c9be2"}
   ]}
 ];
 export default GIT_UPDATES;
