@@ -383,7 +383,7 @@ class TallyActivity : AppCompatActivity() {
         val adapter = MissingItemsAdapter { tagNumber ->
             dialog.dismiss()
             val intent = Intent(this, VerifyActivity::class.java)
-            intent.putExtra("TAG_NUMBER", tagNumber)
+            intent.putExtra(VerifyActivity.EXTRA_TAG_NUMBER, tagNumber)
             startActivity(intent)
         }
         sheetBinding.missingItemsRecycler.adapter = adapter
@@ -454,7 +454,9 @@ class TallyActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        isScanning = false
+        if (isScanning) {
+            container.scanner.requestStop()
+        }
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {
