@@ -539,7 +539,10 @@ const STYLES = `
 .posx .itemcard{ content-visibility:auto; contain-intrinsic-size:auto 120px; }
 /* step content fade — cheap, GPU */
 @keyframes posxstep{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
-.posx .stepcontent > *{ animation:posxstep .22s var(--ease) both; }
+/* fill-mode:backwards, NOT both — a filled transform keeps each card as a
+   stacking context, which hid the customer/stock search dropdowns behind the
+   next card. backwards lets the stack context drop once the 0.22s fade ends. */
+.posx .stepcontent > *{ animation:posxstep .22s var(--ease) backwards; }
 @media (prefers-reduced-motion:reduce){ .posx .stepcontent > *{ animation:none; } }
 `;
 
