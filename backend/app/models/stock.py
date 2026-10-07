@@ -156,6 +156,8 @@ class StockItemBase(BaseModel):
     image_rotations: List[int] = Field(default_factory=list, description="Clockwise quarter-turn orientation for each product image")
     thumbnail_url: Optional[str] = Field(None, description="Thumbnail image URL")
     supplier_tag_image_url: Optional[str] = Field(None, description="Photo of the supplier's physical tag")
+    supplier_tag_image_urls: List[str] = Field(default_factory=list, description="Extra supplier tag photos, such as the back")
+    supplier_tag_image_rotations: List[int] = Field(default_factory=list, description="Clockwise quarter-turn orientation for supplier tag photos")
 
     # Status & Location
     status: StockStatus = Field(StockStatus.PENDING_HALLMARK, description="Current status. Default is pending_hallmark for new supplier pieces. Import tool sets in_stock directly.")
@@ -473,6 +475,8 @@ class StockItemUpdate(BaseModel):
     image_rotations: Optional[List[int]] = None
     thumbnail_url: Optional[str] = None
     supplier_tag_image_url: Optional[str] = None
+    supplier_tag_image_urls: Optional[List[str]] = None
+    supplier_tag_image_rotations: Optional[List[int]] = None
     status: Optional[StockStatus] = None
     location: Optional[StockLocation] = None
     shelf: Optional[str] = None

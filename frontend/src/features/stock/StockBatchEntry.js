@@ -14,7 +14,7 @@ import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isCopperCoreRow, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
+  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -406,7 +406,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
 
         {/* 5 · Photos */}
         <section>
-          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photo is optional.' : 'Both photos are optional.'} />
+          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photos are optional.' : 'Photos are optional.'} />
           <div className="mt-3 grid gap-5 md:grid-cols-2">
             <StockImageField
               label="Jewellery photo"
@@ -419,7 +419,17 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               onChange={(v) => onUpdateRow('image_urls', v)}
               onRotationsChange={(v) => onUpdateRow('image_rotations', v)}
             />
-            <StockImageField label="Supplier tag photo" showOptional deleteOnRemove={row.create_status !== 'created'} value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
+            <StockImageField
+              label="Supplier tag photo"
+              showOptional
+              multiple
+              max={2}
+              deleteOnRemove={row.create_status !== 'created'}
+              value={supplierTagUrlsFromItem(row)}
+              rotations={row.supplier_tag_image_rotations || []}
+              onChange={(urls) => onUpdateRow(supplierTagFieldsFromUrls(urls))}
+              onRotationsChange={(v) => onUpdateRow('supplier_tag_image_rotations', v)}
+            />
           </div>
         </section>
 
@@ -581,10 +591,11 @@ export default function StockBatchEntry() {
   }, [reviewOpen]);
 
   const updateRow = useCallback((key, value) => {
+    const patch = (key && typeof key === 'object' && !Array.isArray(key)) ? key : { [key]: value };
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
-      if (key === 'metal') {
-        const next = makeBlankStockRow({ metal: value });
+      if (Object.prototype.hasOwnProperty.call(patch, 'metal')) {
+        const next = makeBlankStockRow({ metal: patch.metal });
         // Preserve common descriptive/weight fields the user already typed.
         next.item_name = r.item_name;
         next.category = r.category;
@@ -599,19 +610,22 @@ export default function StockBatchEntry() {
         next.image_urls = r.image_urls;
         next.image_rotations = r.image_rotations;
         next.supplier_tag_image_url = r.supplier_tag_image_url;
+        next.supplier_tag_image_urls = r.supplier_tag_image_urls;
+        next.supplier_tag_image_rotations = r.supplier_tag_image_rotations;
         next.notes = r.notes;
         next.piece_count = inferPhysicalPieceCount(next);
         return next;
       }
       const next = {
         ...r,
-        [key]: value,
-        ...(key === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
+        ...patch,
+        ...(Object.prototype.hasOwnProperty.call(patch, 'wastage_percent') ? { wastage_auto_filled: false } : {}),
       };
-      if (key === 'item_name' || key === 'category') {
+      const keys = Object.keys(patch);
+      if (keys.includes('item_name') || keys.includes('category')) {
         next.piece_count = inferPhysicalPieceCount(next);
       }
-      if (['item_name', 'category', 'gross_weight_grams'].includes(key) && !isSilverRow(next)) {
+      if (keys.some((field) => ['item_name', 'category', 'gross_weight_grams'].includes(field)) && !isSilverRow(next)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
           grossWeightGrams: next.gross_weight_grams,
           category: next.category,
@@ -623,8 +637,8 @@ export default function StockBatchEntry() {
         : addon);
       return next;
     }));
-    if (key === 'item_name' && value) saveCatalogEntry('item_name', value);
-    if (key === 'category' && value) saveCatalogEntry('category', value);
+    if (patch.item_name) saveCatalogEntry('item_name', patch.item_name);
+    if (patch.category) saveCatalogEntry('category', patch.category);
   }, [activeIndex]);
 
   const updatePieces = useCallback((patch) => {
@@ -730,7 +744,7 @@ export default function StockBatchEntry() {
 
     const removedImages = [
       ...(Array.isArray(result.removed.image_urls) ? result.removed.image_urls : []),
-      result.removed.supplier_tag_image_url,
+      ...supplierTagUrlsFromItem(result.removed),
     ].filter(Boolean);
     removedImages.forEach((url) => {
       const imageKey = getImageKey(url);

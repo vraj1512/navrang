@@ -138,4 +138,39 @@ describe('StockImageField', () => {
     expect(onChange).toHaveBeenCalledWith([]);
     expect(del).toHaveBeenCalledWith('/upload/ring.jpg');
   });
+
+  test('retake replaces the old photo and deletes it from cloud storage', async () => {
+    const onChange = jest.fn();
+    const replacement = new File(['new'], 'tag-back.jpg', { type: 'image/jpeg' });
+    imageCompression.mockResolvedValue(replacement);
+    postFormData.mockResolvedValue({ url: '/api/images/tag-back.jpg' });
+    del.mockResolvedValue({ success: true });
+
+    await act(async () => {
+      root.render(
+        <StockImageField
+          label="Supplier tag photo"
+          value={['/api/images/tag-front.jpg']}
+          onChange={onChange}
+          multiple
+          max={2}
+        />,
+      );
+    });
+
+    await act(async () => {
+      container.querySelector('button[aria-label="Retake Supplier tag photo 1"]').click();
+    });
+
+    const input = container.querySelector('input[type="file"]');
+    Object.defineProperty(input, 'files', { configurable: true, value: [replacement] });
+
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(onChange).toHaveBeenCalledWith(['/api/images/tag-back.jpg']);
+    expect(del).toHaveBeenCalledWith('/upload/tag-front.jpg');
+  });
 });

@@ -139,12 +139,14 @@ def test_r2_orphan_scan_includes_all_stock_image_fields():
         "image_urls": ["/api/images/front.jpg", "/api/images/side.jpg"],
         "thumbnail_url": "/api/images/front.jpg",
         "supplier_tag_image_url": "/api/images/tag.jpg",
+        "supplier_tag_image_urls": ["/api/images/tag-back.jpg"],
     })
 
     assert references == [
         "/api/images/front.jpg",
         "/api/images/side.jpg",
         "/api/images/tag.jpg",
+        "/api/images/tag-back.jpg",
     ]
 
 
@@ -174,6 +176,7 @@ def test_r2_orphan_scan_collects_every_saved_multi_photo_stock_key(monkeypatch):
         ],
         "thumbnail_url": "/api/images/stock/front.jpg",
         "supplier_tag_image_url": "/api/images/stock/tag.jpg",
+        "supplier_tag_image_urls": ["/api/images/stock/tag-back.jpg"],
     }])
     monkeypatch.setattr(
         r2_images.database,
@@ -202,6 +205,7 @@ def test_r2_orphan_scan_collects_every_saved_multi_photo_stock_key(monkeypatch):
         "stock/front.jpg",
         "stock/side.jpg",
         "stock/tag.jpg",
+        "stock/tag-back.jpg",
     }.issubset(references)
 
 

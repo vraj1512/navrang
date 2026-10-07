@@ -1051,6 +1051,20 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
     item_data["supplier_tag_image_url"] = (
         _clean_required_text(item.supplier_tag_image_url) or None
     )
+    extras = [
+        url for url in (_clean_required_text(value) for value in (item.supplier_tag_image_urls or []))
+        if url and url != item_data["supplier_tag_image_url"]
+    ]
+    if not item_data["supplier_tag_image_url"] and extras:
+        item_data["supplier_tag_image_url"] = extras.pop(0)
+    item_data["supplier_tag_image_urls"] = extras[:1]
+    try:
+        item_data["supplier_tag_image_rotations"] = normalize_stock_image_rotations(
+            item.supplier_tag_image_rotations,
+            (1 if item_data["supplier_tag_image_url"] else 0) + len(extras),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     _apply_tag_print_decision(item_data, item.tag_print_intent, current_user["username"])
     if item_data.get("metal") == "Silver":
         # Silver is pre-sold by weight and never goes through the gold hallmarking trip.
@@ -2960,7 +2974,7 @@ async def update_stock_item(
         "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams",
         "og_net_weight_grams",
         "making_code", "huid", "huids", "has_bis_hallmark", "size",
-        "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
+        "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_tag_image_urls", "supplier_tag_image_rotations", "supplier_id",
         "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",
     }
     if (
@@ -3033,8 +3047,29 @@ async def update_stock_item(
                 update_fields.get("image_rotations", item.get("image_rotations") or []),
                 len(image_urls),
             )
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ValueError as vis:
+            raise HTTPException(status_code=422, detail=str(vis)) from vis
+
+    if any(key in update_fields for key in ("supplier_tag_image_url", "supplier_tag_image_urls", "supplier_tag_image_rotations")):
+        first = _clean_required_text(update_fields.get("supplier_tag_image_url", item.get("supplier_tag_image_url"))) or None
+        extras = [
+            url for url in (
+                _clean_required_text(value)
+                for value in (update_fields.get("supplier_tag_image_urls", item.get("supplier_tag_image_urls") or []) or [])
+            )
+            if url and url != first
+        ]
+        if not first and extras:
+            first = extras.pop(0)
+        update_fields["supplier_tag_image_url"] = first
+        update_fields["supplier_tag_image_urls"] = extras[:1]
+        try:
+            update_fields["supplier_tag_image_rotations"] = normalize_stock_image_rotations(
+                update_fields.get("supplier_tag_image_rotations", item.get("supplier_tag_image_rotations") or []),
+                (1 if first else 0) + len(extras),
+            )
+        except ValueError as vis:
+            raise HTTPException(status_code=422, detail=str(vis)) from vis
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]

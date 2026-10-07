@@ -239,6 +239,23 @@ export function cleanHuidsForPayload(huids, fallbackCategory = '') {
   }));
 }
 
+export function supplierTagUrlsFromItem(item = {}) {
+  const extras = Array.isArray(item.supplier_tag_image_urls) ? item.supplier_tag_image_urls : [];
+  return [item.supplier_tag_image_url, ...extras]
+    .map((url) => String(url || '').trim())
+    .filter(Boolean)
+    .filter((url, index, urls) => urls.indexOf(url) === index)
+    .slice(0, 2);
+}
+
+export function supplierTagFieldsFromUrls(urls = []) {
+  const cleaned = (urls || []).map((url) => String(url || '').trim()).filter(Boolean).slice(0, 2);
+  return {
+    supplier_tag_image_url: cleaned[0] || '',
+    supplier_tag_image_urls: cleaned.slice(1),
+  };
+}
+
 export function makeBlankStockRow(defaults = {}) {
   const isSilver = String(defaults.metal || '').trim() === 'Silver';
   const preset = isSilver ? null : PURITY_PRESETS[0];
@@ -289,6 +306,8 @@ export function makeBlankStockRow(defaults = {}) {
     image_urls: [],
     image_rotations: [],
     supplier_tag_image_url: '',
+    supplier_tag_image_urls: [],
+    supplier_tag_image_rotations: [],
     notes: '',
     ...defaults,
   };
@@ -530,6 +549,8 @@ export function buildStockPayload(row, batch, supplier) {
     og_net_weight_grams: ogEntered ? Number(row.og_net_weight_grams) : null,
     thumbnail_url: row.image_urls?.[0] || null,
     image_rotations: (row.image_rotations || []).slice(0, row.image_urls?.length || 0),
+    ...supplierTagFieldsFromUrls(supplierTagUrlsFromItem(row)),
+    supplier_tag_image_rotations: (row.supplier_tag_image_rotations || []).slice(0, supplierTagUrlsFromItem(row).length),
     tag_print_intent: getTagPrintDecision(row).intent,
   };
   [
