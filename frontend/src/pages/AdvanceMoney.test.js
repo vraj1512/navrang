@@ -28,6 +28,9 @@ jest.mock('../utils/api', () => ({
 jest.mock('../contexts/SecondFirmContext', () => ({
   useSecondFirm: () => ({ currentFirmId: 'NJ' }),
 }));
+jest.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { role: 'admin' } }),
+}));
 jest.mock('../components/AppLayout', () => ({ children }) => children);
 jest.mock('../components/BottomNavigation', () => () => null);
 jest.mock('../components/billing/BillingPipeline', () => () => null);

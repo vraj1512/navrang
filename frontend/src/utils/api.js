@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || (
+  process.env.NODE_ENV === 'test' ? 'http://test.invalid' : ''
+);
 
 // --- Second Firm (IE1) support ---
 // Module-level mutable variable so SecondFirmContext can flip it at runtime.
