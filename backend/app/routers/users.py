@@ -792,7 +792,7 @@ class LoginExemptionRequest(BaseModel):
     """Grant a staff member a time-boxed pass around the login geofence."""
 
     hours: float = Field(..., gt=0, le=720, description="How long the pass lasts, in hours")
-    reason: Optional[str] = Field(None, max_length=200, description="e.g. customer house, hallmark centre")
+    reason: str | None = Field(None, max_length=200, description="e.g. customer house, hallmark centre")
 
 
 @router.post("/users/{user_id}/login-exemption")
