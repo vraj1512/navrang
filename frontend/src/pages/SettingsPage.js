@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Edit3, AlertTriangle, Info, Bell } from 'lucide-react';
+import LoginGeofenceSettings from '../features/admin/LoginGeofenceSettings';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import AIProviderSettings from '../components/AIProviderSettings';
 import { useAuth } from '../contexts/AuthContext';
 import { pushSupported, ensurePushSubscription } from '../utils/push';
+
+const isIosDevice = /iphone|ipad|ipod/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '')
+  || (/macintosh/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') && (typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0) > 1);
 
 const BILLING_SETTINGS = [
   { label: 'GST Rate', value: '3%', path: null, amber: false, info: 'GST is fixed at 3% for gold jewellery (HSN 7113). CGST 1.5% + SGST 1.5%.' },
@@ -198,6 +202,29 @@ export default function SettingsPage() {
         <SettingsSection title="Rates" rows={isAdmin ? RATE_SETTINGS : RATE_SETTINGS.filter((row) => !row.path)} navigate={navigate} />
         {isAdmin && <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />}
         {isAdmin && <AIProviderSettings />}
+        {isAdmin && <LoginGeofenceSettings />}
+
+        {/* Install help — staff keep losing the app after reinstalls */}
+        <div className="mb-4">
+          <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">Install the app</div>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden px-4 py-3.5 text-sm text-gray-600">
+            {isIosDevice ? (
+              <p>
+                Open this site in <b>Safari</b> → tap <b>Share</b> → <b>Add to Home Screen</b>.
+                It then opens full screen with the NJ icon.
+              </p>
+            ) : (
+              <p>
+                Open the browser menu → <b>Install app</b> (or tap the Install banner).
+                It then opens full screen with the NJ icon.
+              </p>
+            )}
+            <p className="mt-2 text-xs text-gray-400">
+              Already installed? Delete the old icon on your home screen and install again
+              after an update — that clears an old cached copy.
+            </p>
+          </div>
+        </div>
 
         {/* Danger zone */}
         <div className="mb-6">

@@ -31,6 +31,12 @@ class User(BaseModel):
     is_active: bool = True  # NEW: Enable/disable login (resigned staff can be disabled but entries remain)
     allowed_login_start: Optional[str] = None  # Login time restriction start (HH:MM format in IST)
     allowed_login_end: Optional[str] = None    # Login time restriction end (HH:MM format in IST)
+    # Time-boxed "sign in from anywhere" pass granted by an admin, e.g. a staff
+    # member working at a customer's house or a hallmarking centre.
+    login_geofence_exempt_until: Optional[str] = None   # IST ISO timestamp; empty = no pass
+    login_geofence_exempt_reason: Optional[str] = None
+    login_geofence_exempt_by: Optional[str] = None
+    login_geofence_exempt_at: Optional[str] = None
     biometric_enabled: bool = False  # WebAuthn: Biometric authentication enabled
     webauthn_credentials: List[str] = Field(default_factory=list)  # WebAuthn: List of registered credential IDs
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
@@ -88,6 +94,10 @@ class UserLogin(BaseModel):
     username: str
     password: str
     remember_me: bool = False
+    # Claimed device position, used only by the optional login geofence.
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    accuracy: Optional[float] = None
 
     class Config:
         extra = "ignore"

@@ -11,11 +11,63 @@ from pydantic import BaseModel, Field
 from app import database
 from app.dependencies import get_current_user, require_admin
 from app.services.ai_provider_service import invalidate_ai_provider_cache
+from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 
 router = APIRouter(tags=["Settings"])
+@router.get("/settings/login-geofence")
+async def get_login_geofence(current_user: dict = Depends(require_admin)):
+    """Read the login-location policy. Admin only — it exposes the shop centre."""
+    from app.services.login_geofence_service import load_geofence_config
+
+    return await load_geofence_config()
+
+
+class LoginGeofenceUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    center_lat: Optional[float] = Field(None, ge=-90, le=90)
+    center_lng: Optional[float] = Field(None, ge=-180, le=180)
+    radius_m: Optional[float] = Field(None, ge=50, le=5000)
+    mode: Optional[str] = Field(None, pattern="^(warn|block)$")
+    exempt_roles: Optional[list[str]] = None
+    max_accuracy_m: Optional[float] = Field(None, ge=25, le=2000)
+
+
+@router.put("/settings/login-geofence")
+async def set_login_geofence(
+    body: LoginGeofenceUpdate,
+    current_user: dict = Depends(require_admin),
+):
+    """Update the login-location policy. Admin only.
+
+    `warn` records every out-of-area attempt without blocking; `block` refuses
+    the sign-in. Turning this on without first dropping the shop pin does
+    nothing: an enabled fence with no centre is treated as disabled.
+    """
+    from app.services.login_geofence_service import save_geofence_config
+
+    payload = body.model_dump(exclude_none=True)
+    config = await save_geofence_config(payload, current_user)
+
+    await create_audit_log(
+        action="login_geofence_updated",
+        resource_type="settings",
+        resource_id="login_geofence",
+        user=current_user,
+        details={
+            "enabled": config.get("enabled"),
+            "mode": config.get("mode"),
+            "radius_m": config.get("radius_m"),
+            "exempt_roles": config.get("exempt_roles"),
+            "has_center": config.get("center_lat") is not None,
+            "changed": sorted(payload.keys()),
+        },
+    )
+    return config
+
+
 @router.get("/settings/invoice-theme")
 async def get_invoice_theme(
     current_user: dict = Depends(get_current_user)

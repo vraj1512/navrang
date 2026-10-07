@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import "@/index.css";
 import App from "@/App";
 import { shouldRegisterErpServiceWorker } from "@/utils/serviceWorkerPolicy";
+import { requestPersistentStorage } from "@/utils/pwaEnhancements";
 import {
   acknowledgePwaBoot,
   clearPwaStaticCaches,
@@ -80,6 +81,8 @@ const boot = async () => {
   // Register before asynchronous cache recovery so Web Push cannot miss window.load.
   registerServiceWorker();
   if (bootSafety.action === 'recover') await clearPwaStaticCaches();
+  // Ask the browser to keep our caches instead of evicting them under pressure.
+  requestPersistentStorage();
   renderApp();
 };
 

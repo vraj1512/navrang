@@ -37,6 +37,17 @@ ACCESS_TOKEN_EXPIRE_MINUTES = Config.ACCESS_TOKEN_EXPIRE_MINUTES
 ENVIRONMENT = Config.ENVIRONMENT
 
 
+@router.get("/auth/login-policy")
+async def login_policy():
+    """Public login page hint: should we ask the device for its location?
+
+    Exposes only a boolean — never the shop's coordinates or radius.
+    """
+    from app.services.login_geofence_service import is_location_required
+
+    return {"location_required": await is_location_required()}
+
+
 @router.post("/auth/login", response_model=LoginResponse)
 # 🔒 Brute-force brake: 5 attempts/min/IP (was: unlimited).
 @limiter.limit("5/minute")
@@ -132,6 +143,25 @@ async def login(request: Request, response: Response, user_data: UserLogin):
                 detail="Login not available at this time. Please contact admin."
             )
 
+    # Login location restriction — same placement rule as the hours check: only
+    # after the password is verified, so an attacker cannot use the 403 to learn
+    # which usernames exist. Default OFF; enforced only when an admin turns it on.
+    from app.services.login_geofence_service import check_login_location
+
+    location_allowed, location_detail = await check_login_location(
+        user,
+        user_data.latitude,
+        user_data.longitude,
+        user_data.accuracy,
+        client_ip,
+    )
+    if not location_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail=location_detail.get("message")
+            or "Sign-in is not allowed from this location. Please contact the owner.",
+        )
+
     # Check if user has MFA enabled
     mfa_required = user.get("mfa_enabled", False)
     mfa_verified = False  # Will be True after MFA verification (future implementation)
@@ -163,7 +193,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         action="login_success",
         resource_type="authentication",
         user=user,
-        details={"remember_me": user_data.remember_me, "token_expires_minutes": token_expires.total_seconds() / 60},
+        details={"remember_me": user_data.remember_me, "token_expires_minutes": token_expires.total_seconds() / 60, "login_location": location_detail.get("outcome")},
         ip_address=client_ip
     )
 
@@ -206,6 +236,10 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         is_active=user.get("is_active", True),
         allowed_login_start=user.get("allowed_login_start"),
         allowed_login_end=user.get("allowed_login_end"),
+        login_geofence_exempt_until=user.get("login_geofence_exempt_until"),
+        login_geofence_exempt_reason=user.get("login_geofence_exempt_reason"),
+        login_geofence_exempt_by=user.get("login_geofence_exempt_by"),
+        login_geofence_exempt_at=user.get("login_geofence_exempt_at"),
         biometric_enabled=user.get("biometric_enabled", False),
         webauthn_credentials=user.get("webauthn_credentials", []),
         created_at=user["created_at"],
@@ -280,6 +314,10 @@ async def get_me(request: Request, current_user: dict = Depends(get_current_user
         is_active=current_user.get("is_active", True),
         allowed_login_start=current_user.get("allowed_login_start"),
         allowed_login_end=current_user.get("allowed_login_end"),
+        login_geofence_exempt_until=current_user.get("login_geofence_exempt_until"),
+        login_geofence_exempt_reason=current_user.get("login_geofence_exempt_reason"),
+        login_geofence_exempt_by=current_user.get("login_geofence_exempt_by"),
+        login_geofence_exempt_at=current_user.get("login_geofence_exempt_at"),
         biometric_enabled=current_user.get("biometric_enabled", False),
         webauthn_credentials=current_user.get("webauthn_credentials", []),
         created_at=current_user["created_at"],
