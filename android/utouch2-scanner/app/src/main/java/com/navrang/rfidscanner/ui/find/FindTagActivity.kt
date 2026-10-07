@@ -84,7 +84,7 @@ class FindTagActivity : AppCompatActivity() {
         }
         binding.locateButton.setOnClickListener { toggleLocating() }
         binding.changeTargetButton.setOnClickListener { clearTarget() }
-        loadTaggedStock()
+        binding.resultStatus.text = "Enter a tag number, HUID, or name."
     }
 
     private fun loadTaggedStock() {
@@ -105,9 +105,11 @@ class FindTagActivity : AppCompatActivity() {
         binding.searchButton.busy(true)
         binding.resultStatus.text = "Searching ERP…"
         lifecycleScope.launch {
-            runCatching { container.stockRepository.findTagged(search = query, page = 1) }
+            runCatching { container.rfidRepository.search(query) }
                 .onSuccess { items ->
-                    renderProducts(items.items.filter { !it.rfidEpc.isNullOrBlank() })
+                    val matches = items.take(20)
+                    renderProducts(matches)
+                    if (matches.size == 1) selectTarget(matches.single())
                 }
                 .onFailure { binding.resultStatus.text = "Search failed."; showError(it) }
             binding.searchButton.busy(false)
@@ -135,11 +137,11 @@ class FindTagActivity : AppCompatActivity() {
     private fun renderProducts(items: List<StockItemDto>) {
         binding.productContainer.removeAllViews()
         binding.resultStatus.text = when {
-            items.isEmpty() -> "No attached RFID products match this search."
+            items.isEmpty() -> "No product matched. Check the tag number."
             items.size == 1 -> "1 tagged product"
             else -> "${items.size} tagged products"
         }
-        items.forEach { item -> binding.productContainer.addView(productRow(item)) }
+        items.take(20).forEach { item -> binding.productContainer.addView(productRow(item)) }
     }
 
     private fun productRow(item: StockItemDto): View {

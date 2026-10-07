@@ -4,7 +4,7 @@ import android.content.Context;
 import java.util.List;
 
 public class UHFService {
-    // Not compile-time constants, so the gun's real UHF library supplies the IDs at runtime.
+    // Runtime fields so the gun's real UHF library supplies the IDs.
     public static int PARAMETER_LINK_PROFILE = Integer.valueOf(0);
     public static int PARAMETER_INVENTORY_SESSION = Integer.valueOf(0);
     public static int PARAMETER_INVENTORY_SESSION_TARGET = Integer.valueOf(0);
@@ -15,6 +15,10 @@ public class UHFService {
     public static int PARAMETER_HIDE_PC = Integer.valueOf(0);
     public static int PARAMETER_TAG_EMBEDEDDATA = Integer.valueOf(0);
 
+    public static UHFService getInstance() {
+        throw new RuntimeException("Stub!");
+    }
+
     public static UHFService getInstance(Context context) {
         throw new RuntimeException("Stub!");
     }
@@ -23,15 +27,15 @@ public class UHFService {
         throw new RuntimeException("Stub!");
     }
 
-    public boolean close() {
+    public void close() {
         throw new RuntimeException("Stub!");
     }
 
-    public boolean registerReadTags(IReadTagsListener listener) {
+    public void registerReadTags(IReadTagsListener listener) {
         throw new RuntimeException("Stub!");
     }
 
-    public boolean unregisterReadTags(IReadTagsListener listener) {
+    public void unregisterReadTags(IReadTagsListener listener) {
         throw new RuntimeException("Stub!");
     }
 
