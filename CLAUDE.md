@@ -7,6 +7,19 @@ the git history and the live server. It had drifted: whole feature areas shipped
 previous version (tags and label printing, market rates, home-screen widgets, orders,
 Copper Core, stock sets) were missing, and several facts were wrong.
 
+**Current live snapshot (2026-10-07):**
+
+- Public frontend `/VERSION` is `da2195b` (`https://nj.zexus.co/VERSION`).
+- Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
+- Local `main` HEAD is `0c0a76be`. Public `/VERSION` can lag until the next VPS deploy.
+- The handheld is a **SEUIC CRUISE2 / UTouch2**, package `com.navrang.rfidscanner.debug`, source `android/utouch2-scanner/`.
+- The gun does **not** add stock. Home is verify, batch verify, name location, tally, find tag, diagnostics.
+- Tally does **not** auto-create a whole-shop snapshot on open. Resume an active tally or tap Start new daily tally.
+- Find My must search one tag/HUID/name. Do not load the whole tagged catalog into LinearLayouts.
+- OEM UHF lives in `/system/framework/uhf.jar`. `UHFService.close()` and `registerReadTags()` are **void**, not boolean. `app/libs/uhf.jar` is a compile-only stub. Never inline `PARAMETER_*` ints; keep them runtime fields so the device library supplies IDs.
+- Vendor ZIP is not in git. Stub sources are `android/utouch2-scanner/app/libs/seuic-stub/`. Rebuild `uhf.jar` from those sources before assemble.
+- Production VPS: `ubuntu@140.245.215.236` or Tailscale `ubuntu@vraj-network.tailb9491f.ts.net`, key `~/Downloads/ssh-key-2026-03-22.key`, repo `~/navrang`. CI does **not** deploy. Confirm live with `/VERSION`, not git push.
+
 **Read these three together:**
 
 | File | What it is |
