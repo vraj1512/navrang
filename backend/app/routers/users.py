@@ -5,10 +5,11 @@ User CRUD operations, permissions, password management
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from bson import ObjectId
 from bson.errors import InvalidId
-from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
+from pydantic import BaseModel, Field
 
 # Import dependencies from app/
 from app import database
@@ -52,6 +53,10 @@ def _user_model(user: dict) -> User:
         is_active=user.get("is_active", True),
         allowed_login_start=user.get("allowed_login_start"),
         allowed_login_end=user.get("allowed_login_end"),
+        login_geofence_exempt_until=user.get("login_geofence_exempt_until"),
+        login_geofence_exempt_reason=user.get("login_geofence_exempt_reason"),
+        login_geofence_exempt_by=user.get("login_geofence_exempt_by"),
+        login_geofence_exempt_at=user.get("login_geofence_exempt_at"),
         biometric_enabled=user.get("biometric_enabled", False),
         webauthn_credentials=user.get("webauthn_credentials", []),
         created_at=user["created_at"],
@@ -477,7 +482,10 @@ async def get_user_permissions(
         "permissions_updated_by": user.get("permissions_updated_by"),
         "requires_approval": user.get("requires_approval", True),
         "allowed_login_start": user.get("allowed_login_start"),
-        "allowed_login_end": user.get("allowed_login_end")
+        "allowed_login_end": user.get("allowed_login_end"),
+        "login_geofence_exempt_until": user.get("login_geofence_exempt_until"),
+        "login_geofence_exempt_reason": user.get("login_geofence_exempt_reason"),
+        "login_geofence_exempt_by": user.get("login_geofence_exempt_by"),
     }
 
 
@@ -775,4 +783,107 @@ async def toggle_user_active_status(
         "user_id": user_id,
         "username": user["username"],
         "is_active": new_status
+    }
+
+
+# ── Login-location pass (admin grants temporary "sign in from anywhere") ──────
+
+class LoginExemptionRequest(BaseModel):
+    """Grant a staff member a time-boxed pass around the login geofence."""
+
+    hours: float = Field(..., gt=0, le=720, description="How long the pass lasts, in hours")
+    reason: Optional[str] = Field(None, max_length=200, description="e.g. customer house, hallmark centre")
+
+
+@router.post("/users/{user_id}/login-exemption")
+async def grant_login_exemption(
+    request: Request,
+    user_id: str,
+    body: LoginExemptionRequest,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Allow this user to sign in from anywhere until the pass expires (Admin only).
+
+    For staff working away from the shop — a customer's house, a hallmarking
+    centre. The pass expires on its own; the geofence then applies again.
+    """
+    user = await database.db.users.find_one({"id": user_id, "deleted_at": None})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    until = (get_ist_now() + timedelta(hours=float(body.hours))).isoformat()
+    now = get_ist_now_isoformat()
+    reason = (body.reason or "").strip() or "Temporary location pass"
+
+    await database.db.users.update_one(
+        {"id": user_id},
+        {"$set": {
+            "login_geofence_exempt_until": until,
+            "login_geofence_exempt_reason": reason,
+            "login_geofence_exempt_by": current_user.get("username"),
+            "login_geofence_exempt_at": now,
+        }},
+    )
+
+    await create_audit_log(
+        action="login_exemption_granted",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={
+            "username": user.get("username"),
+            "hours": float(body.hours),
+            "exempt_until": until,
+            "reason": reason,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    logging.info(
+        "Admin %s allowed %s to sign in from anywhere until %s",
+        current_user.get("username"), user.get("username"), until,
+    )
+    updated = await database.db.users.find_one({"id": user_id})
+    return {
+        "message": f"{user.get('username')} can sign in from anywhere until {until}",
+        "login_geofence_exempt_until": until,
+        "user": _user_model(updated or user),
+    }
+
+
+@router.delete("/users/{user_id}/login-exemption")
+async def revoke_login_exemption(
+    request: Request,
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Cancel an active location pass immediately (Admin only)."""
+    user = await database.db.users.find_one({"id": user_id, "deleted_at": None})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    await database.db.users.update_one(
+        {"id": user_id},
+        {"$set": {
+            "login_geofence_exempt_until": None,
+            "login_geofence_exempt_reason": None,
+            "login_geofence_exempt_by": None,
+            "login_geofence_exempt_at": None,
+        }},
+    )
+
+    await create_audit_log(
+        action="login_exemption_revoked",
+        resource_type="user",
+        resource_id=user_id,
+        user=current_user,
+        details={"username": user.get("username")},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    updated = await database.db.users.find_one({"id": user_id})
+    return {
+        "message": f"Location pass removed for {user.get('username')}",
+        "login_geofence_exempt_until": None,
+        "user": _user_model(updated or user),
     }

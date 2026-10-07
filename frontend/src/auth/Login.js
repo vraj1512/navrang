@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Fingerprint, Loader2, Shield } from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, Loader2, Shield, MapPin, RefreshCw } from 'lucide-react';
 import {
   registerBiometric,
   getBiometricName,
   isPlatformAuthenticatorAvailable,
   loginBiometricDiscoverable
 } from '../utils/webauthn';
+import { fetchLoginPolicy, requestPosition } from '../utils/loginLocation';
 
 const Login = () => {
   const { login, loginWithBiometric, isAuthenticated } = useAuth();
@@ -32,6 +33,41 @@ const Login = () => {
   const [showEnrollPrompt, setShowEnrollPrompt] = useState(false);
   const [enrollLoading, setEnrollLoading] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState(null);
+
+  // Login location gate. Only active when an admin has switched it on; until
+  // then the page behaves exactly as before and never asks for a position.
+  const [locationRequired, setLocationRequired] = useState(false);
+  const [locationState, setLocationState] = useState('idle'); // idle|requesting|ready|blocked
+  const [locationMessage, setLocationMessage] = useState('');
+  const [coords, setCoords] = useState(null);
+
+  const checkLocation = async () => {
+    setLocationState('requesting');
+    setLocationMessage('Checking you are at the shop...');
+    try {
+      const position = await requestPosition();
+      setCoords(position);
+      setLocationState('ready');
+      setLocationMessage('Shop location confirmed.');
+      return true;
+    } catch (error) {
+      setCoords(null);
+      setLocationState('blocked');
+      setLocationMessage(error?.message || 'Could not read your location.');
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const policy = await fetchLoginPolicy();
+      if (cancelled || !policy.location_required) return;
+      setLocationRequired(true);
+      await checkLocation();
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // On mount: check device support, then auto-trigger if previously enrolled
   useEffect(() => {
@@ -95,8 +131,15 @@ const Login = () => {
       return;
     }
 
+    // Location is mandatory only while the shop fence is switched on.
+    if (locationRequired && !coords) {
+      toast.error(locationMessage || 'Waiting for your location. Tap Retry.');
+      if (locationState !== 'requesting') checkLocation();
+      return;
+    }
+
     setIsLoading(true);
-    const result = await login(formData.username.trim(), formData.password, formData.rememberMe);
+    const result = await login(formData.username.trim(), formData.password, formData.rememberMe, coords);
 
     if (result.success) {
       failedAttemptsRef.current = 0;
@@ -298,6 +341,34 @@ const Login = () => {
                 Remember me for 8 hours
               </label>
             </div>
+
+            {/* Login location gate */}
+            {locationRequired && (
+              <div className={`rounded-xl border-2 p-3 text-xs flex items-start gap-2 ${
+                locationState === 'ready'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:border-emerald-700 dark:text-emerald-400'
+                  : locationState === 'blocked'
+                    ? 'border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300'
+                    : 'border-gray-200 bg-gray-50 text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300'
+              }`}>
+                <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
+                <div className="flex-1">
+                  <div className="font-semibold">
+                    {locationState === 'ready' ? 'Location confirmed' : locationState === 'blocked' ? 'Location needed' : 'Checking location'}
+                  </div>
+                  <div className="mt-0.5">{locationMessage || 'Sign-in is only allowed inside the shop.'}</div>
+                  {locationState === 'blocked' && (
+                    <button
+                      type="button"
+                      onClick={checkLocation}
+                      className="mt-1.5 inline-flex items-center gap-1 font-semibold underline underline-offset-2"
+                    >
+                      <RefreshCw className="w-3 h-3" /> Retry
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Sign in button */}
             <button

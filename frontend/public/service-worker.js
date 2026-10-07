@@ -19,11 +19,24 @@
  * register() call in src/utils/notifications.js, then redeploy frontend.
  */
 
-const CACHE_NAME = 'navrang-static-v2';  // v2: purges stale caches from devices that held the old SW
+const CACHE_NAME = 'navrang-static-v3';  // v3: adds the offline fallback page
 
-self.addEventListener('install', () => {
+// Precache ONLY the offline shell. Real HTML is never cached (see fetch below).
+const OFFLINE_URL = '/offline.html';
+
+self.addEventListener('install', (event) => {
   // Activate this worker as soon as it finishes installing.
   self.skipWaiting();
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.add(new Request(OFFLINE_URL, { cache: 'reload' }));
+      } catch (e) {
+        /* offline shell is a nicety; never block install */
+      }
+    })()
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -61,7 +74,24 @@ self.addEventListener('fetch', (event) => {
   const isImmutableAsset =
     /^\/static\/(?:js|css|media)\/[^/]+\.[a-f0-9]{8,}\.[^/]+$/i.test(url.pathname);
 
-  if (!isImmutableAsset) return; // HTML/navigations + everything else → network
+  // Navigations stay network-first (never stale HTML). If the network is gone,
+  // show the cached offline card instead of the browser's error page.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        try {
+          return await fetch(req);
+        } catch (err) {
+          const cache = await caches.open(CACHE_NAME);
+          const offline = await cache.match(OFFLINE_URL);
+          return offline || Response.error();
+        }
+      })()
+    );
+    return;
+  }
+
+  if (!isImmutableAsset) return; // everything else → network
 
   event.respondWith(
     (async () => {

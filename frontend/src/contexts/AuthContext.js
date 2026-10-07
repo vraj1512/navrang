@@ -80,15 +80,22 @@ export const AuthProvider = ({ children }) => {
     };
   }, [user, resetIdleTimer]);
 
-  const login = async (username, password, rememberMe = false) => {
+  const login = async (username, password, rememberMe = false, location = null) => {
     try {
       // 🔒 P1 FIX #5: Login sets httpOnly cookie ONLY (no localStorage)
       // Backend returns token in response body but we DON'T store it
-      const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
+      const payload = {
         username,
         password,
         remember_me: rememberMe
-      }, {
+      };
+      // Only sent when the login geofence is on; the server validates it.
+      if (location && typeof location.latitude === 'number' && typeof location.longitude === 'number') {
+        payload.latitude = location.latitude;
+        payload.longitude = location.longitude;
+        if (typeof location.accuracy === 'number') payload.accuracy = location.accuracy;
+      }
+      const response = await axios.post(`${API_BASE_URL}/api/auth/login`, payload, {
         withCredentials: true // Ensure cookies are sent/received
       });
 
