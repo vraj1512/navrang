@@ -9,7 +9,7 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 
 **Current live snapshot (2026-10-07):**
 
-- Public frontend `/VERSION` is `453c453` (`https://nj.zexus.co/VERSION`).
+- Public frontend `/VERSION` is `2aee75b` (`https://nj.zexus.co/VERSION`). Origin HEAD `a924339d` (optional front/back supplier tag photos) is **not live** until `deploy.sh`.
 - Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
 - Latest gun work is `8ec2ff49` (`fix(android): show product image on locate, raise batch tally to 5000`). After any gun commit: install the APK, then point this snapshot and What’s New at that commit. Confirm live site with `/VERSION`, not git push.
 - The handheld is a **SEUIC CRUISE2 / UTouch2**, package `com.navrang.rfidscanner.debug`, source `android/utouch2-scanner/`.
@@ -20,6 +20,7 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 - OEM UHF lives in `/system/framework/uhf.jar`. `UHFService.close()` and `registerReadTags()` are **void**, not boolean. `app/libs/uhf.jar` is a compile-only stub. Never inline `PARAMETER_*` ints; keep them runtime fields so the device library supplies IDs.
 - Vendor ZIP is not in git. Stub sources are `android/utouch2-scanner/app/libs/seuic-stub/`. Rebuild `uhf.jar` from those sources before assemble.
 - Production VPS: `ubuntu@140.245.215.236` or Tailscale `ubuntu@vraj-network.tailb9491f.ts.net`, key `~/Downloads/ssh-key-2026-03-22.key`, repo `~/navrang`. CI does **not** deploy. Confirm live with `/VERSION`, not git push.
+- Supplier tag photos are optional, 0–2 (front plus back). First photo stays on `supplier_tag_image_url`; extras in `supplier_tag_image_urls`. Rotate and Retake work on jewellery and tag photos. Retake deletes the old upload.
 
 **Read these three together:**
 

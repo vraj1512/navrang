@@ -1,4 +1,4 @@
-// Auto-generated from git log @ 2026-10-07T09:10:43Z
+// Auto-generated from git log @ 2026-10-07T09:40:00Z
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
@@ -2581,7 +2581,9 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(pos): show all customer search matches; stop dropdown clipping",commit:"ce547b8"},
     {type:"fix",title:"fix(pos): keep search dropdown above following cards",commit:"7e0a727"},
     {type:"fix",title:"fix updates whats new",commit:"aaf2654"},
-    {type:"fix",title:"fix(frontend): send null for melting on gold items, not empty string",commit:"57c9be2"}
+    {type:"fix",title:"fix(frontend): send null for melting on gold items, not empty string",commit:"57c9be2"},
+    {type:"fix",title:"fix: regenerate git_updates.js with correct array syntax",commit:"2aee75b"},
+    {type:"feat",title:"feat(stock): allow optional front and back supplier tag photos",commit:"a924339"}
   ]}
 ];
 export default GIT_UPDATES;
