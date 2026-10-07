@@ -10,6 +10,14 @@ import GIT_UPDATES from '../git_updates';
 
 const UPDATES = GIT_UPDATES;
 
+const typeConfig = {
+  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500', emoji: '✨' },
+  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500', emoji: '🐛' },
+  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500', emoji: '🔧' },
+  security: { icon: Shield, label: 'Security', color: 'bg-red-100 text-red-700', dot: 'bg-red-500', emoji: '🛡️' },
+  chore: { icon: Wrench, label: 'Chore', color: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', emoji: '🧹' },
+};
+
 function splitSentences(text) {
   return String(text || '').match(/[^.!?]+[.!?]+|[^.!?]+$/g)?.map(s => s.trim()).filter(Boolean) || [];
 }
