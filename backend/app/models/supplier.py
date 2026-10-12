@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field, validator
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -36,6 +36,15 @@ class SupplierCreate(BaseModel):
     state: Optional[str] = Field(None, max_length=100)
     pin_code: Optional[str] = Field(None, max_length=6)
     default_wastage: Optional[dict] = Field(default_factory=dict)
+    # Exhibition capture (Option A): what the card is, beyond contact details.
+    specialities: List[str] = Field(default_factory=list, description="Product categories this supplier makes, e.g. RING, MANGALSUTRA")
+    booth: Optional[str] = Field(None, max_length=40, description="Exhibition booth/stall number")
+    event: Optional[str] = Field(None, max_length=80, description="Where we met them, e.g. GGJS 2026")
+    making_charge: Optional[float] = Field(None, ge=0, description="Quoted making charge (₹/g or flat, as told)")
+    wastage_percent: Optional[float] = Field(None, ge=0, le=50, description="Quoted wastage %")
+    follow_up_on: Optional[str] = Field(None, max_length=10, description="YYYY-MM-DD when to call back")
+    notes: Optional[str] = Field(None, max_length=2000, description="Voice-note transcript or freeform notes")
+    card_images: List[str] = Field(default_factory=list, description="R2 URLs of card/design photos")
 
     @validator('name')
     def validate_name(cls, v):

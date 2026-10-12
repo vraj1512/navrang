@@ -60,6 +60,7 @@ const SettlementForm = lazy(() => import("./pages/SettlementForm"));
 const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
 const PurgeModule = lazy(() => import("./pages/PurgeModule"));
 const SupplierPurge = lazy(() => import("./pages/SupplierPurge"));
+const SupplierCardCapture = lazy(() => import("./pages/SupplierCardCapture"));
 const SupplierGallery = lazy(() => import("./pages/SupplierGallery"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments"));
@@ -313,6 +314,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['suppliers']}>
                             <SupplierMaster />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/supplier-card-capture"
+                        element={
+                          <ProtectedRoute requiredModules={['suppliers']}>
+                            <SupplierCardCapture />
                           </ProtectedRoute>
                         }
                       />
