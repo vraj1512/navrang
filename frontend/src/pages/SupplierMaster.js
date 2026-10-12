@@ -349,7 +349,14 @@ const SupplierMaster = () => {
       <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-4 md:py-8">
         {/* Add Supplier Button */}
         {!showForm && (
-          <div className="mb-6 md:mb-8 animate-fadeIn">
+          <div className="mb-6 md:mb-8 animate-fadeIn flex flex-wrap gap-3">
+            <Button
+              onClick={() => navigate('/supplier-card-capture')}
+              className="bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-white font-semibold px-6 py-6 text-lg rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+              data-testid="capture-card-btn"
+            >
+              📷 Scan Exhibition Cards
+            </Button>
             <Button
               onClick={() => setShowForm(true)}
               className="bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white font-semibold px-8 py-6 text-lg rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"

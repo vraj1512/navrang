@@ -2,11 +2,14 @@
 Supplier Management API Routes
 Supplier CRUD operations and soft delete management
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 import logging
 import re
+from typing import List
+
+from pydantic import BaseModel, Field
 
 # Import dependencies from app/
 from app import database
@@ -14,6 +17,7 @@ from app.models.supplier import Supplier, SupplierCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_supplier_access
+from app.utils.audit import create_audit_log
 from app.utils.security import sanitize_mongodb_input
 
 
@@ -265,3 +269,118 @@ async def restore_supplier(
     )
 
     return {"message": f"Supplier '{supplier.get('name')}' restored successfully"}
+
+
+# ── Exhibition card capture: OCR a business card into a draft supplier ───────
+
+class CardCaptureResult(BaseModel):
+    """Parsed business card for human review before saving."""
+    engine: str
+    fields: dict
+    raw_text: str
+    warnings: List[str]
+
+
+class CardBulkSave(BaseModel):
+    """Save reviewed cards as suppliers. Name is the only hard requirement."""
+    cards: List[SupplierCreate] = Field(..., min_items=1, max_items=100)
+
+
+@router.post("/suppliers/card-capture", response_model=CardCaptureResult)
+async def capture_supplier_card(
+    request: Request,
+    image: UploadFile = File(...),
+    current_user: dict = Depends(require_supplier_access),
+):
+    """OCR a business card photo into editable supplier fields (free, local).
+
+    Tesseract runs on this server — no per-card API cost. Only a checksum-valid
+    GSTIN is ever returned; anything suspect comes back as a warning for the
+    review screen. Nothing is saved until the human confirms.
+    """
+    contents = await image.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="No image uploaded")
+    if len(contents) > 12 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image too large (max 12MB)")
+
+    from app.utils.card_ocr import ocr_image, parse_business_card
+
+    try:
+        ocr = ocr_image(contents)
+        parsed = parse_business_card(ocr["text"])
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    await create_audit_log(
+        action="supplier_card_captured",
+        resource_type="supplier",
+        user=current_user,
+        details={
+            "engine": ocr["engine"],
+            "firm": parsed.get("firm_name"),
+            "has_gstin": bool(parsed.get("gst_number")),
+            "warning_count": len(parsed.get("warnings") or []),
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return CardCaptureResult(
+        engine=ocr["engine"],
+        fields=parsed,
+        raw_text=parsed.pop("raw_text", ""),
+        warnings=parsed.pop("warnings", []),
+    )
+
+
+@router.post("/suppliers/card-capture/bulk", response_model=dict)
+async def save_captured_cards(
+    payload: CardBulkSave,
+    request: Request,
+    current_user: dict = Depends(require_supplier_access),
+):
+    """Save reviewed cards as suppliers. Skips duplicates by name or GSTIN."""
+    saved, skipped = [], []
+    for card in payload.cards:
+        name = (card.name or "").strip()
+        if not name:
+            skipped.append({"name": card.name or "(blank)", "reason": "missing name"})
+            continue
+
+        duplicate = None
+        if card.gst_number:
+            duplicate = await database.db.suppliers.find_one(
+                {"gst_number": card.gst_number.upper(), "deleted_at": None}
+            )
+        duplicate = duplicate or await database.db.suppliers.find_one(
+            {"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}, "deleted_at": None}
+        )
+        if duplicate:
+            skipped.append({"name": name, "reason": "already exists"})
+            continue
+
+        supplier_obj = Supplier(**card.dict())
+        try:
+            await database.db.suppliers.insert_one(supplier_obj.dict())
+        except Exception as exc:
+            if "duplicate" in str(exc).lower() or "E11000" in str(exc):
+                skipped.append({"name": name, "reason": "already exists"})
+                continue
+            raise
+        saved.append({"id": supplier_obj.id, "name": supplier_obj.name})
+
+    await create_audit_log(
+        action="supplier_cards_saved",
+        resource_type="supplier",
+        user=current_user,
+        details={"saved": len(saved), "skipped": len(skipped)},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return {
+        "message": f"Saved {len(saved)} supplier(s), skipped {len(skipped)}",
+        "saved": saved,
+        "skipped": skipped,
+    }
