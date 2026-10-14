@@ -15,6 +15,7 @@ if str(BACKEND_DIR) not in sys.path:
 from app.utils.card_ocr import (
     gstin_check_digit,
     is_valid_gstin,
+    merge_card_sides,
     parse_business_card,
     repair_gstin,
 )
@@ -186,3 +187,122 @@ def test_firm_falls_back_to_first_line_when_no_keyword():
 def test_raw_text_is_returned_for_human_review():
     result = parse_business_card(CLEAN_CARD)
     assert "SHREE NAKODA" in result["raw_text"]
+
+
+# ── Regressions for bugs found in review ─────────────────────────────────────
+
+def test_digits_are_not_glued_across_lines():
+    """A newline must not join two numbers: it destroyed BOTH phone and PIN.
+
+    '\\s' matches '\\n', so '9900112233' + '360001' became '9900112233360001'.
+    """
+    result = parse_business_card("SHREE GOLD\nMob 9900112233\n360001")
+    assert result["contact"] == "9900112233"
+    assert result["pin_code"] == "360001"
+
+
+def test_card_without_gstin_does_not_raise_a_gstin_warning():
+    """Every card used to warn, because the search scanned a stripped blob."""
+    result = parse_business_card("SHREE NAKODA JEWELLERS\nMob 98250 41733\nAhmedabad 380001")
+    assert [w for w in result["warnings"] if "GSTIN" in w] == []
+
+
+def test_card_labelled_gstin_still_warns_when_unreadable():
+    result = parse_business_card("OM GEMS\nGSTIN: 24RAKFNN2459R12K\nMob 98250 41733")
+    assert result["gst_number"] is None
+    assert any("GSTIN" in w for w in result["warnings"])
+
+
+def test_a_duplicate_number_is_not_repeated_as_alternate():
+    result = parse_business_card("X JEWELLERS\nTel: 02892 266145\n02892266145")
+    assert result["alternate_contact"] is None
+
+
+def test_mobile_is_preferred_over_landline_for_primary_contact():
+    result = parse_business_card("GUPTA GOLD\nTel: 02892 266145\nMo 98250 41733")
+    assert result["contact"] == "9825041733"
+    assert result["alternate_contact"] == "02892-266145"
+
+
+def test_tagline_does_not_beat_the_real_firm_name():
+    result = parse_business_card(
+        "Gold & Diamond Jewellery\nSHREE NAKODA JEWELLERS\nProp: Mahendra Jain\nMob 9825041733"
+    )
+    assert result["firm_name"] == "SHREE NAKODA JEWELLERS"
+
+
+def test_firm_name_is_not_taken_from_an_address_line():
+    result = parse_business_card("Shop 4, Kalupur Gold Market\nAhmedabad 380001\nMob 9825041733")
+    assert result["firm_name"] is None
+
+
+def test_firm_line_is_not_reused_as_the_person_name():
+    result = parse_business_card("SHAH JEWELLERS\nMob 9825041733")
+    assert result["name"] is None
+
+
+def test_city_is_not_guessed_as_an_address_word():
+    result = parse_business_card("OM GEMS\nShop 412, Kalupur Gold Market\nMob 9825041733")
+    assert result["city"] is None
+
+
+def test_state_is_derived_from_the_gstin_state_code():
+    result = parse_business_card("OM GEMS\nGSTIN: 24AAKFN2459A1ZK\nMob 9825041733")
+    assert result["state"] == "Gujarat"
+
+
+def test_unmatched_text_is_returned_to_the_human():
+    """Text the OCR read that fitted no field must not be silently dropped."""
+    result = parse_business_card(
+        "OM JEWELLERS\nProp: Mahendra Jain\nShop 412, Kalapur Market\n"
+        "Ahmedabad 380001, Gujarat\nBank: HDFC 50100 1234\nMob 9825041733"
+    )
+    assert any("HDFC" in line for line in result["unmatched_lines"])
+
+
+# ── Front + back merge ───────────────────────────────────────────────────────
+
+def test_front_and_back_merge_into_one_record():
+    front = parse_business_card("SHREE NAKODA JEWELLERS\nProp: Mahendra Jain\nMob 9825041733")
+    back = parse_business_card(
+        "Shop 412, Kalupur Gold Market\nAhmedabad 380001, Gujarat\nGSTIN: 24AAKFN2459A1ZK"
+    )
+    merged = merge_card_sides(front, back)
+    assert merged["firm_name"] == "SHREE NAKODA JEWELLERS"
+    assert merged["name"] == "Mahendra Jain"
+    assert merged["gst_number"] == "24AAKFN2459A1ZK"
+    assert merged["pin_code"] == "380001"
+
+
+def test_merge_never_fuses_two_different_gstins():
+    """Two valid but different GSTINs is a real ambiguity, not a merge."""
+    merged = merge_card_sides(
+        {"gst_number": "24AAKFN2459A1ZK", "warnings": []},
+        {"gst_number": "27AAPFU0939F1ZV", "warnings": []},
+    )
+    assert merged["gst_number"] == "24AAKFN2459A1ZK"
+    assert any("different GSTINs" in w for w in merged["warnings"])
+
+
+def test_merge_combines_two_phone_numbers():
+    merged = merge_card_sides(
+        {"contact": "9825041733", "warnings": []},
+        {"contact": "9900112233", "warnings": []},
+    )
+    assert merged["contact"] == "9825041733"
+    assert merged["alternate_contact"] == "9900112233"
+
+
+def test_merge_handles_a_missing_side():
+    front = parse_business_card(CLEAN_CARD)
+    assert merge_card_sides(front, None)["firm_name"] == "SHREE NAKODA JEWELLERS"
+    assert merge_card_sides(None, front)["firm_name"] == "SHREE NAKODA JEWELLERS"
+
+
+def test_merge_uses_the_gstin_state_over_a_printed_state():
+    merged = merge_card_sides(
+        {"state": "Maharashtra", "warnings": []},
+        {"gst_number": "24AAKFN2459A1ZK", "warnings": []},
+    )
+    assert merged["state"] == "Gujarat"
+    assert any("does not match the GSTIN" in w for w in merged["warnings"])

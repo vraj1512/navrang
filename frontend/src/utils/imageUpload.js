@@ -7,20 +7,14 @@
  * @module utils/imageUpload
  */
 
-import imageCompression from 'browser-image-compression';
 import { toast } from 'sonner';
 import apiClient from './api';
+import { compressImageFile, IMAGE_COMPRESS_OPTIONS } from './imageCompress';
 
 /**
- * Default compression options
+ * Default compression options (single source of truth lives in imageCompress).
  */
-export const DEFAULT_COMPRESSION_OPTIONS = {
-  maxSizeMB: 1,
-  maxWidthOrHeight: 1920,
-  useWebWorker: true,
-  quality: 0.85,
-  preserveExif: false
-};
+export const DEFAULT_COMPRESSION_OPTIONS = { ...IMAGE_COMPRESS_OPTIONS };
 
 /**
  * Maximum images per item/entry
@@ -28,21 +22,15 @@ export const DEFAULT_COMPRESSION_OPTIONS = {
 export const MAX_IMAGES_PER_ITEM = 10;
 
 /**
- * Compress an image file
+ * Compress an image file. Delegates to the shared helper so every upload path
+ * in the app behaves identically. Never throws: returns the original on failure.
  *
  * @param {File} file - Image file to compress
  * @param {Object} options - Compression options (optional)
- * @returns {Promise<File>} Compressed file
+ * @returns {Promise<File>} Compressed file (or the original)
  */
-export async function compressImage(file, options = DEFAULT_COMPRESSION_OPTIONS) {
-  try {
-    const compressedFile = await imageCompression(file, options);
-    return compressedFile;
-  } catch (error) {
-    console.error('Error compressing image:', error);
-    // Return original file if compression fails
-    return file;
-  }
+export async function compressImage(file, options = {}) {
+  return compressImageFile(file, options);
 }
 
 /**
@@ -60,19 +48,13 @@ export async function uploadImage(file, options = {}) {
     const compressedFile = await compressImage(file);
 
     const formData = new FormData();
-    const finalFile = new File(
-      [compressedFile],
-      file.name,
-      {
-        type: file.type,
-        lastModified: Date.now()
-      }
-    );
-
-    formData.append('file', finalFile);
+    // Use the compressed file directly: browser-image-compression already
+    // returns a correctly named File with the right mime type. Re-wrapping it
+    // in `new File([...], name, { type: file.type })` mislabelled JPEG output
+    // as the original type (e.g. image/heic).
+    formData.append('file', compressedFile, compressedFile.name || file.name || 'image.jpg');
 
     const response = await apiClient.post('/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress: options.onProgress
     });
 

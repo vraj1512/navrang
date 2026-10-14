@@ -12,12 +12,26 @@ class Supplier(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     contact: Optional[str] = None
+    alternate_contact: Optional[str] = None
     gst_number: Optional[str] = None
     address: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
     pin_code: Optional[str] = None
     default_wastage: Optional[dict] = Field(default_factory=dict)
+    # Exhibition capture (Option A). These MUST be declared here: this is the
+    # model that is actually written to Mongo, and with extra="ignore" any
+    # field missing from it is silently dropped on save.
+    specialities: List[str] = Field(default_factory=list)
+    booth: Optional[str] = None
+    event: Optional[str] = None
+    making_charge: Optional[float] = None
+    wastage_percent: Optional[float] = None
+    follow_up_on: Optional[str] = None
+    notes: Optional[str] = None
+    card_images: List[str] = Field(default_factory=list)
+    # Full OCR text of the captured card(s), so nothing the camera read is lost.
+    card_raw_text: Optional[str] = None
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
 
@@ -30,6 +44,7 @@ class SupplierCreate(BaseModel):
     """Supplier creation model"""
     name: str = Field(..., min_length=1, max_length=200)
     contact: Optional[str] = Field(None, max_length=20)
+    alternate_contact: Optional[str] = Field(None, max_length=20)
     gst_number: Optional[str] = Field(None, max_length=15)
     address: Optional[str] = Field(None, max_length=500)
     city: Optional[str] = Field(None, max_length=100)
@@ -45,6 +60,7 @@ class SupplierCreate(BaseModel):
     follow_up_on: Optional[str] = Field(None, max_length=10, description="YYYY-MM-DD when to call back")
     notes: Optional[str] = Field(None, max_length=2000, description="Voice-note transcript or freeform notes")
     card_images: List[str] = Field(default_factory=list, description="R2 URLs of card/design photos")
+    card_raw_text: Optional[str] = Field(None, max_length=12000, description="Full OCR text of the captured card")
 
     @validator('name')
     def validate_name(cls, v):
