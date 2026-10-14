@@ -1223,6 +1223,15 @@ def merge_card_sides(front: Optional[Dict[str, Any]], back: Optional[Dict[str, A
             resolved.append(warning)
     merged["warnings"] = resolved
 
+    # Never emit an empty string where the absence of a value is meant: '' and
+    # None behave differently in Mongo queries and in the strict validators.
+    for field in (
+        "name", "firm_name", "contact", "alternate_contact", "gst_number",
+        "address", "city", "state", "pin_code", "email", "website",
+    ):
+        if not (merged.get(field) or "").strip():
+            merged[field] = None
+
     merged["raw_text"] = front.get("raw_text") or ""
     merged["raw_text_back"] = back.get("raw_text") or ""
     return merged
