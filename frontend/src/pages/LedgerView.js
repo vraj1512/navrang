@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import apiClient from "../utils/api";
+import apiClient, { postFormData } from "../utils/api";
 import { API } from "../App";
 import { convertToApiUrl } from "../utils/imageUtils";
-import imageCompression from "browser-image-compression";
 import { Card } from "../components/ui/card";
 import { Label } from "../components/ui/label";
 import { Button } from "../components/ui/button";
@@ -395,24 +394,12 @@ const LedgerView = () => {
     try {
       for (let i = 0; i < attachFiles.length; i++) {
         toast.loading(`Uploading image ${i + 1} of ${attachFiles.length}...`, { id: loadingToastId });
-        // Compress client-side before upload: raw camera photos are 3-8MB and
-        // crawl on shop Wi-Fi. Server compresses again as defense in depth.
-        let file = attachFiles[i];
-        try {
-          file = await imageCompression(file, {
-            maxSizeMB: 1,
-            maxWidthOrHeight: 1920,
-            useWebWorker: true,
-            quality: 0.85,
-            preserveExif: false,
-          });
-        } catch (compErr) {
-          console.warn('Attach compression failed, using original:', compErr);
-        }
+        // postFormData compresses images centrally before upload: raw camera
+        // photos are 3-8MB and crawl on shop Wi-Fi.
         const formData = new FormData();
-        formData.append('file', new File([file], attachFiles[i].name, { type: file.type || 'image/jpeg', lastModified: Date.now() }));
-        const res = await apiClient.post('/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-        uploaded.push(res.data.url);
+        formData.append('file', attachFiles[i], attachFiles[i].name || 'attachment.jpg');
+        const res = await postFormData('/upload', formData);
+        uploaded.push(res.url || res.filename);
       }
 
       if (attachTarget.kind === 'settlement') {
