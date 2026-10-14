@@ -488,6 +488,14 @@ async def save_captured_cards(
     saved, skipped = [], []
     for raw_card in payload.cards:
         cleaned = dict(raw_card or {})
+        # A blank string is not a value. Normalising here keeps the collection
+        # free of empty strings, which compare differently to null in queries.
+        for key in ("contact", "alternate_contact", "gst_number", "address",
+                    "city", "state", "pin_code", "booth", "event", "notes",
+                    "follow_up_on", "card_raw_text"):
+            if isinstance(cleaned.get(key), str) and not cleaned[key].strip():
+                cleaned[key] = None
+
         if not (cleaned.get("name") or "").strip():
             skipped.append({"name": cleaned.get("name") or "(blank)", "reason": "missing name"})
             continue

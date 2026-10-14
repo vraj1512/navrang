@@ -304,6 +304,18 @@ def test_merge_handles_a_missing_side():
     assert merge_card_sides(None, front)["firm_name"] == "SHREE NAKODA JEWELLERS"
 
 
+def test_merge_returns_none_not_empty_string_for_absent_fields():
+    """'' and None behave differently in Mongo queries and in the validators."""
+    merged = merge_card_sides(
+        {"firm_name": "OM GEMS", "contact": "9825041733", "warnings": []},
+        {"address": "", "city": "   ", "warnings": []},
+    )
+    assert merged["gst_number"] is None
+    assert merged["address"] is None
+    assert merged["city"] is None
+    assert merged["pin_code"] is None
+
+
 def test_merge_uses_the_gstin_state_over_a_printed_state():
     merged = merge_card_sides(
         {"state": "Maharashtra", "warnings": []},
