@@ -306,3 +306,60 @@ def test_merge_uses_the_gstin_state_over_a_printed_state():
     )
     assert merged["state"] == "Gujarat"
     assert any("does not match the GSTIN" in w for w in merged["warnings"])
+
+
+def test_merge_does_not_print_the_same_address_twice():
+    """Both sides often carry the address; spacing differences must not duplicate it."""
+    merged = merge_card_sides(
+        {"address": "Shop 412, Kalupur Gold Market, Ahmedabad - 380001, Gujarat", "warnings": []},
+        {"address": "Shop 412, Kalupur Gold Market, Ahmedabad -380001, Gujarat", "warnings": []},
+    )
+    assert merged["address"].count("Kalupur") == 1
+
+
+def test_merge_still_combines_genuinely_different_address_halves():
+    merged = merge_card_sides(
+        {"address": "Shop 412, Kalupur Gold Market", "warnings": []},
+        {"address": "Bank: HDFC, Kalupur, Ahmedabad 380001", "warnings": []},
+    )
+    assert "Shop 412" in merged["address"]
+    assert "Bank: HDFC" in merged["address"]
+
+
+def test_merge_drops_the_false_no_phone_warning():
+    """The back of a card has no phone; that must not alarm the user."""
+    merged = merge_card_sides(
+        {"contact": "9825041733", "warnings": []},
+        {"warnings": ["No phone number found — check the card photo"]},
+    )
+    assert merged["contact"] == "9825041733"
+    assert not any("No phone number found" in w for w in merged["warnings"])
+
+
+def test_merge_does_not_cry_conflict_over_a_weak_fragment():
+    """A misread website on the back is not a competing firm name."""
+    merged = merge_card_sides(
+        {"firm_name": "SHREE NAKODA JEWELLERS", "warnings": []},
+        {"firm_name": "ww. nakodajewellersin", "warnings": []},
+    )
+    assert merged["firm_name"] == "SHREE NAKODA JEWELLERS"
+    assert merged["warnings"] == []
+
+
+def test_merge_still_warns_when_two_real_firm_names_disagree():
+    merged = merge_card_sides(
+        {"firm_name": "SHREE NAKODA JEWELLERS", "warnings": []},
+        {"firm_name": "KALPANA GOLD TRADERS", "warnings": []},
+    )
+    assert any("Front read" in w for w in merged["warnings"])
+
+
+def test_text_that_was_already_extracted_is_not_offered_as_unknown():
+    """A perfectly read GSTIN line must not be shown as unidentified text."""
+    result = parse_business_card(
+        "OM GEMS\nGSTIN: 24AAKFN2459A1ZK\nMob 9825041733\nBank: HDFC 50100 1234"
+    )
+    assert not any("24AAKFN2459A1ZK" in line for line in result["unmatched_lines"])
+    assert not any("9825041733" in line for line in result["unmatched_lines"])
+    # Genuinely unparsed text is still offered to the human.
+    assert any("HDFC" in line for line in result["unmatched_lines"])
