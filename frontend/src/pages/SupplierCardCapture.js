@@ -3,6 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import { post, postFormData } from '../utils/api';
+import {
+  EXTRA_LABELS,
+  applyExtraLabels,
+  interpretCaptureResponse,
+} from '../utils/cardCapture';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -26,23 +31,7 @@ const CATEGORIES = [
   'BANGLES', 'MANGALSUTRA', 'KANSER', 'PENDANT', 'RAJWADI', 'POCHO',
 ];
 
-/** What a leftover line of OCR text can be labelled as. */
-const EXTRA_LABELS = [
-  { value: 'notes', label: 'Keep as note' },
-  { value: 'bank', label: 'Bank / UPI details' },
-  { value: 'gstin', label: 'It is the GSTIN' },
-  { value: 'phone', label: 'It is a phone number' },
-  { value: 'address', label: 'Part of the address' },
-  { value: 'ignore', label: 'Ignore it' },
-];
-
 const emptySide = () => ({ preview: null, file: null });
-
-/**
- * Below this the server could not really read the photo, and returns empty
- * fields plus a retake request. Mirrors MIN_USABLE_TEXT_QUALITY on the server.
- */
-const MIN_OCR_QUALITY = 0.35;
 
 const emptyCard = () => ({
   key: Math.random().toString(36).slice(2),
@@ -151,36 +140,7 @@ export default function SupplierCardCapture() {
       // postFormData compresses the photos before upload, so this is fast on
       // shop Wi-Fi and stays under any proxy body limit.
       const data = await postFormData('/suppliers/card-capture', fd);
-      const incoming = data.fields || {};
-      const warnings = data.warnings || [];
-      const quality = typeof data.quality === 'number' ? data.quality : 1;
-      // An unreadable photo comes back with empty fields. Showing that as
-      // "read — review below" would hide the fact that nothing was recognised.
-      const unreadable = quality < MIN_OCR_QUALITY;
-
-      updateCard(key, {
-        status: unreadable ? 'error' : 'ready',
-        errorText: unreadable ? (warnings[0] || 'Could not read this card') : '',
-        fields: {
-          name: incoming.name || '',
-          firm_name: incoming.firm_name || '',
-          contact: incoming.contact || '',
-          alternate_contact: incoming.alternate_contact || '',
-          gst_number: incoming.gst_number || '',
-          address: incoming.address || '',
-          city: incoming.city || '',
-          state: incoming.state || '',
-          pin_code: incoming.pin_code || '',
-        },
-        warnings,
-        // Default every leftover line to "keep as note" — nothing is dropped
-        // unless the human explicitly ignores it.
-        extra: unreadable
-          ? []
-          : (data.unmatched_lines || []).map(text => ({ text, label: 'notes' })),
-        rawText: data.raw_text || '',
-        rawTextBack: data.raw_text_back || '',
-      });
+      updateCard(key, interpretCaptureResponse(data));
     } catch (error) {
       const detail = error?.response?.data?.detail || error?.sanitizedMessage || 'Could not read this card';
       updateCard(key, { status: 'error', errorText: detail });
@@ -195,35 +155,6 @@ export default function SupplierCardCapture() {
   const refreshImage = (key, side) => {
     const input = (side === 'back' ? backRefs : frontRefs).current[key];
     if (input) { input.value = ''; input.click(); }
-  };
-
-  /**
-   * Fold the labelled leftover text into the supplier record.
-   *
-   * Labelled lines are appended to notes as "Label: text" so they stay human
-   * readable and editable; a line labelled as a GSTIN or phone also fills that
-   * field when it is still empty.
-   */
-  const applyExtra = (card) => {
-    const fields = { ...card.fields };
-    const notes = [];
-    (card.extra || []).forEach(item => {
-      const text = (item.text || '').trim();
-      if (!text || item.label === 'ignore') return;
-      if (item.label === 'gstin') {
-        if (!fields.gst_number) { fields.gst_number = text.toUpperCase(); return; }
-      } else if (item.label === 'phone') {
-        if (!fields.contact) { fields.contact = text; return; }
-        if (!fields.alternate_contact) { fields.alternate_contact = text; return; }
-      } else if (item.label === 'address') {
-        fields.address = fields.address ? `${fields.address}, ${text}` : text;
-        return;
-      }
-      const name = EXTRA_LABELS.find(l => l.value === item.label)?.label || 'Note';
-      notes.push(`${name}: ${text}`);
-    });
-    const combined = [card.notes || '', ...notes].filter(Boolean).join('\n').trim();
-    return { fields, notes: combined };
   };
 
   const uploadCardImage = async (file) => {
@@ -253,7 +184,7 @@ export default function SupplierCardCapture() {
     try {
       const cardsPayload = [];
       for (const c of ready) {
-        const { fields, notes } = applyExtra(c);
+        const { fields, notes } = applyExtraLabels(c);
         // Best effort: store the card photos so the record is auditable later.
         const images = [];
         const frontUrl = await uploadCardImage(c.front?.file);
