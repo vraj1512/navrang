@@ -14,6 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.utils.card_ocr import (
     MAX_UNMATCHED_LINES,
+    _orientation_score,
     gstin_check_digit,
     is_valid_gstin,
     merge_card_sides,
@@ -415,6 +416,26 @@ def test_quality_score_separates_noise_from_real_text():
 def test_quality_of_empty_text_is_zero():
     assert text_read_quality("") == 0.0
     assert text_read_quality("   \n  ") == 0.0
+
+
+UPSIDE_DOWN_READ = (
+    "wd) pruBg requrumobwusedwes peu COP ISOEL COD COR Quay WAG ABy ION "
+    "PUL LP/SR W ON Cows 16LL0 06188 166 CRIOTE OUI BIOD Wma"
+)
+
+
+def test_orientation_is_chosen_by_structure_not_by_token_shape():
+    """Upside-down text is full of word-shaped nonsense.
+
+    Counting good-looking tokens once picked an upside-down read over a correct
+    one (17 versus 16). Real card structure — a phone, a PIN, an address — is
+    what actually separates the two.
+    """
+    upright = (
+        "Satvam Gold\nSubhash Mehta\n+91 98198 27731\n"
+        "Shop No. 4, Mirza Street\nMumbai - 400 003"
+    )
+    assert _orientation_score(upright) > _orientation_score(UPSIDE_DOWN_READ)
 
 
 def test_gibberish_is_not_offered_as_unidentified_text():

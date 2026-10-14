@@ -37,15 +37,21 @@ CARD_TEXT = [
 
 
 def _font(size):
+    # Prefer a real Latin font: the bundled bitmap default is a poor stand-in
+    # for a printed card and hides layout problems.
     for path in (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ):
         try:
             return ImageFont.truetype(path, size)
-        except Exception:  # noqa: BLE001 - fall back to the bitmap default
+        except Exception:  # noqa: BLE001 - try the next candidate
             continue
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:  # older Pillow cannot size the default font
+        return ImageFont.load_default()
 
 
 def _card_image(rotate=90, noisy_background=True):
@@ -95,6 +101,12 @@ def _unreadable_image():
     return buffer.getvalue()
 
 
+@pytest.fixture(params=[0, 90, 180, 270])
+def rotate(request):
+    """Every way up a phone can be held when photographing a card."""
+    return request.param
+
+
 @pytest.fixture()
 def client(monkeypatch):
     # Stub the audit write so tests never touch the audit trail.
@@ -129,6 +141,22 @@ def test_sideways_card_on_a_busy_background_is_read(client):
     assert fields["city"] == "Mumbai"
     assert body["two_sided"] is False
     assert body["quality"] > 0.5
+
+
+def test_the_card_is_read_however_it_is_rotated(client, rotate):
+    """A sideways or upside-down card must still be read correctly.
+
+    This was broken: upside-down text scores well on any "looks like a word"
+    measure, so the orientation search confidently chose the wrong way up and
+    the supplier was filed under gibberish.
+    """
+    response = _post(client, {"image": ("card.jpg", _card_image(rotate=rotate), "image/jpeg")})
+    assert response.status_code == 200
+
+    fields = response.json()["fields"]
+    assert fields["firm_name"] == "Satvam Gold"
+    assert fields["name"] == "Subhash Mehta"
+    assert fields["city"] == "Mumbai"
 
 
 def test_the_card_is_not_shaved_at_its_edges(client):
