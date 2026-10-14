@@ -13,11 +13,13 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.utils.card_ocr import (
+    MAX_UNMATCHED_LINES,
     gstin_check_digit,
     is_valid_gstin,
     merge_card_sides,
     parse_business_card,
     repair_gstin,
+    text_read_quality,
 )
 
 # Verbatim tesseract output for a clean, high-resolution card.
@@ -163,7 +165,10 @@ def test_empty_text_warns_instead_of_crashing():
     result = parse_business_card("")
     assert result["firm_name"] is None
     assert result["contact"] is None
-    assert any("phone" in w.lower() for w in result["warnings"])
+    # An unreadable card must ask for a retake, not imply the card was read and
+    # simply had no phone number on it.
+    assert any("could not read" in w.lower() for w in result["warnings"])
+    assert result["unmatched_lines"] == []
 
 
 def test_two_numbers_give_contact_and_alternate():
@@ -363,3 +368,85 @@ def test_text_that_was_already_extracted_is_not_offered_as_unknown():
     assert not any("9825041733" in line for line in result["unmatched_lines"])
     # Genuinely unparsed text is still offered to the human.
     assert any("HDFC" in line for line in result["unmatched_lines"])
+
+
+# ── Unreadable photos must not produce garbage ───────────────────────────────
+
+GARBAGE_READ = """SS RSA EESSESA SG SSS SSS SSS
+SARS EVR SSS WSS WOME SSR SSE
+SSssax SSSA SR SSS ISS
+Ses Se SVS EE S Swe RN S 2 SN WSeReTs
+SSS SAA > SSE SSSSASSSS SS SSA SSN SS
+SSS VSG SSS ES SSS
+SANS SSS SEAASSS:S SSassax SSA
+Se ESSE SESS SSS SSssSss
+WSO SSS SSS SSS SSS
+SS SSE SESS SSS BORGES SERIES SE
+SSSSSSS SESS SRS SSS SSN
+Bea
+"""
+
+GOOD_READ = """Satvam Gold
+Subhash Mehta
++91 98198 27731
+Shop No. 4, Mirza Street
+Mumbai - 400 003
+satyamgoldmumbai@gmail.com
+"""
+
+
+def test_quality_score_separates_noise_from_real_text():
+    assert text_read_quality(GARBAGE_READ) < 0.2
+    assert text_read_quality(GOOD_READ) > 0.7
+
+
+def test_quality_of_empty_text_is_zero():
+    assert text_read_quality("") == 0.0
+    assert text_read_quality("   \n  ") == 0.0
+
+
+def test_gibberish_is_not_offered_as_unidentified_text():
+    """The UI must never be flooded with hundreds of noise lines."""
+    result = parse_business_card(GARBAGE_READ)
+    assert result["unmatched_lines"] == []
+
+
+def test_unidentified_text_is_capped():
+    card = "\n".join(f"Kalupur Road Thing {i}" for i in range(40))
+    result = parse_business_card(card)
+    assert len(result["unmatched_lines"]) <= MAX_UNMATCHED_LINES
+
+
+def test_gibberish_produces_no_firm_name():
+    """'Bea' was the old output for an unreadable card — nonsense, not a name."""
+    result = parse_business_card(GARBAGE_READ)
+    assert result["firm_name"] is None
+
+
+# ── Real-card formats ───────────────────────────────────────────────────────
+
+def test_indian_country_code_phone_is_captured():
+    result = parse_business_card("SATVAM GOLD\nSubhash Mehta\n+91 98198 27731")
+    assert result["contact"] == "9819827731"
+
+
+def test_firm_name_split_across_two_lines_is_joined():
+    """A card can set 'Satvam' and 'Gold' as separate text runs."""
+    result = parse_business_card("Satvam\nGold\nSubhash Mehta\n+91 98198 27731")
+    assert result["firm_name"] == "Satvam Gold"
+    assert "Gold" not in result["unmatched_lines"]
+
+
+def test_firm_name_is_not_joined_to_a_long_tagline():
+    result = parse_business_card(
+        "SHREE NAKODA JEWELLERS\nWholesale Gold & Diamond Ornaments\nMob 9825041733"
+    )
+    assert result["firm_name"] == "SHREE NAKODA JEWELLERS"
+
+
+def test_a_mangled_email_line_is_not_used_as_the_firm_name():
+    """'Emait satyamgoldmumbai@gmailcom' is an email, not a trading name."""
+    result = parse_business_card(
+        "Satvam\nGold\nSubhash Mehta\nEmait satyamgoldmumbai@gmailcom"
+    )
+    assert result["firm_name"] == "Satvam Gold"
