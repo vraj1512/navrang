@@ -18,6 +18,7 @@ import io
 import logging
 import re
 import subprocess
+from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -508,6 +509,22 @@ def _guess_city_state(
     return city, state
 
 
+def _looks_like_web_address(line: str) -> bool:
+    """A website or domain rather than a firm name.
+
+    OCR often mangles 'www.nakodajewellers.in' into something like
+    'ww. nakodajewellersin', which comfortably passes a keyword test because it
+    contains 'jewell'. It is a web address, not a trading name.
+    """
+    stripped = (line or "").strip().lower()
+    if not stripped:
+        return False
+    if re.match(r"^(https?://|www\.)", stripped):
+        return True
+    squashed = re.sub(r"\s+", "", stripped)
+    return bool(re.match(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$", squashed))
+
+
 def _firm_score(line: str, index: int) -> float:
     """How much does this line look like the firm's trading name?
 
@@ -528,6 +545,8 @@ def _firm_score(line: str, index: int) -> float:
         score += 1.5
     if _looks_like_address(line):
         score -= 5.0
+    if _looks_like_web_address(line):
+        score -= 6.0
     if any(ch.isdigit() for ch in line):
         score -= 1.0
     if not content:
@@ -650,6 +669,8 @@ def parse_business_card(text: str) -> Dict[str, Any]:
             continue
         if _is_junk_line(line):
             continue
+        if _line_already_understood(line, gst_number, phones, emails, websites):
+            continue
         if line not in unmatched:
             unmatched.append(line)
 
@@ -671,6 +692,42 @@ def parse_business_card(text: str) -> Dict[str, Any]:
         "warnings": warnings,
         "raw_text": (text or "").strip()[:6000],
     }
+
+
+def _line_already_understood(
+    line: str,
+    gst_number: Optional[str],
+    phones: List[str],
+    emails: List[str],
+    websites: List[str],
+) -> bool:
+    """Has this line's content already been extracted into a field?
+
+    Without this, a line like 'GSTIN: 24AAKFN2459A1ZK' is offered to the human
+    as unidentified text even though the GSTIN was read perfectly and put in
+    the GST field.
+    """
+    lowered = (line or "").lower()
+    squashed = re.sub(r"[^a-z0-9]", "", lowered)
+
+    if gst_number and gst_number.lower() in squashed:
+        return True
+
+    line_digits = re.sub(r"\D", "", line or "")
+    for phone in phones or []:
+        digits = re.sub(r"\D", "", phone)
+        if digits and len(digits) >= 10 and digits in line_digits:
+            return True
+
+    for email in emails or []:
+        if email and email.lower() in lowered:
+            return True
+
+    for site in websites or []:
+        if site and re.sub(r"[^a-z0-9]", "", site.lower()) in squashed:
+            return True
+
+    return False
 
 
 # ── Front + back merge ────────────────────────────────────────────────────────
@@ -740,15 +797,15 @@ def merge_card_sides(front: Optional[Dict[str, Any]], back: Optional[Dict[str, A
     # --- Firm name: the stronger trading name wins -------------------------
     front_firm, back_firm = _txt(front.get("firm_name")), _txt(back.get("firm_name"))
     if front_firm and back_firm and front_firm.lower() != back_firm.lower():
-        if _firm_score(back_firm, 0) > _firm_score(front_firm, 0):
-            merged["firm_name"] = back_firm
+        front_score, back_score = _firm_score(front_firm, 0), _firm_score(back_firm, 0)
+        merged["firm_name"] = front_firm if front_score >= back_score else back_firm
+        # Only ask the human when BOTH sides genuinely look like a firm name. If
+        # the back is just a misread website fragment, warning about a
+        # "conflict" is noise, not information.
+        if min(front_score, back_score) >= 2.0:
             warnings.append(
-                f"Front read '{front_firm}', back read '{back_firm}' — kept '{back_firm}'. Please verify."
-            )
-        else:
-            merged["firm_name"] = front_firm
-            warnings.append(
-                f"Front read '{front_firm}', back read '{back_firm}' — kept '{front_firm}'. Please verify."
+                f"Front read '{front_firm}', back read '{back_firm}' — "
+                f"kept '{merged['firm_name']}'. Please verify."
             )
     else:
         merged["firm_name"] = front_firm or back_firm
@@ -756,21 +813,31 @@ def merge_card_sides(front: Optional[Dict[str, Any]], back: Optional[Dict[str, A
     # --- Person ------------------------------------------------------------
     front_name, back_name = _txt(front.get("name")), _txt(back.get("name"))
     if front_name and back_name and front_name.lower() != back_name.lower():
-        merged["name"] = front_name
-        warnings.append(
-            f"Front read the person as '{front_name}', back read '{back_name}' — "
-            "kept the front. Please verify."
-        )
+        firm_for_score = merged.get("firm_name")
+        front_score = _person_score(front_name, firm_for_score, 0)
+        back_score = _person_score(back_name, firm_for_score, 0)
+        merged["name"] = front_name if front_score >= back_score else back_name
+        if min(front_score, back_score) > 0:
+            warnings.append(
+                f"Front read the person as '{front_name}', back read '{back_name}' — "
+                f"kept '{merged['name']}'. Please verify."
+            )
     else:
         merged["name"] = front_name or back_name
 
     # --- Address: combine complementary text, never duplicate it -----------
     front_addr, back_addr = _txt(front.get("address")), _txt(back.get("address"))
     if front_addr and back_addr:
-        if back_addr.lower() in front_addr.lower():
+        normalised_front = re.sub(r"[^a-z0-9]", "", front_addr.lower())
+        normalised_back = re.sub(r"[^a-z0-9]", "", back_addr.lower())
+        if normalised_back and normalised_back in normalised_front:
             merged["address"] = front_addr
-        elif front_addr.lower() in back_addr.lower():
+        elif normalised_front and normalised_front in normalised_back:
             merged["address"] = back_addr
+        elif SequenceMatcher(None, normalised_front, normalised_back).ratio() >= 0.85:
+            # The same address read slightly differently (a stray space or
+            # comma). Keep the fuller rendering instead of printing it twice.
+            merged["address"] = front_addr if len(front_addr) >= len(back_addr) else back_addr
         else:
             merged["address"] = f"{front_addr}, {back_addr}"[:500]
     else:
@@ -813,7 +880,22 @@ def merge_card_sides(front: Optional[Dict[str, Any]], back: Optional[Dict[str, A
     for warning in (back.get("warnings") or []):
         if warning not in warnings:
             warnings.append(warning)
-    merged["warnings"] = warnings
+
+    # A side that read nothing useful still contributes its "couldn't find X"
+    # complaint, which turns into a false alarm once the other side supplies the
+    # value. Drop warnings the merged record has already answered.
+    resolved: List[str] = []
+    for warning in warnings:
+        lowered = warning.lower()
+        if "no phone number found" in lowered and merged.get("contact"):
+            continue
+        if "could not tell the firm name" in lowered and merged.get("firm_name"):
+            continue
+        if "failed its checksum" in lowered and merged.get("gst_number"):
+            continue
+        if warning not in resolved:
+            resolved.append(warning)
+    merged["warnings"] = resolved
 
     merged["raw_text"] = front.get("raw_text") or ""
     merged["raw_text_back"] = back.get("raw_text") or ""
