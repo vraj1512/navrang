@@ -275,6 +275,43 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.0.0',
+    date: '2026-10-14',
+    title: 'Turn a Pile of Exhibition Cards into Suppliers',
+    changes: [
+      {
+        emoji: '\uD83D\uDCF8',
+        what: 'Photograph visiting cards and they become supplier records',
+        eli5: 'At an exhibition you come back with a hundred cards. Instead of typing each one, you take a photo of each card. The computer reads the firm name, the person, the phone number, the GST number and the address by itself, and you just check it and press save. The reading happens on our own server, so it costs nothing per card.',
+      },
+      {
+        emoji: '\uD83D\uDD04',
+        what: 'Both sides of the card are read and combined',
+        eli5: 'A card has two sides and the information is split between them \u2014 the firm and the person are usually on the front, the address and GST number on the back. The app now takes a photo of each side and joins the two together into one supplier. If the two sides disagree about something important like the GST number, it keeps one and asks you to check rather than quietly guessing.',
+      },
+      {
+        emoji: '\uD83D\uDCBE',
+        what: 'Cards lying sideways on a table are read properly',
+        eli5: 'A card photographed on a wooden table, with the writing going up the picture instead of across it, used to come out as complete nonsense \u2014 the app would fill the form with rubbish like \u201cSS RSA EESSESA\u201d and show you a hundred meaningless lines to label. The app now finds the card, throws away the table, straightens it, and reads it. That same card now correctly reads \u201cSatvam Gold\u201d, with the right phone number and address.',
+      },
+      {
+        emoji: '\uD83D\uDEE1\uFE0F',
+        what: 'An unclear photo now says so, instead of inventing details',
+        eli5: 'If a photo is too dark or too blurred to read, the app now tells you plainly and asks you to take it again. Before, it would guess \u2014 and a guessed firm name or phone number that looks real is far more dangerous than an empty box. For the same reason a GST number is never guessed: either it passes its own built-in check or the app leaves it blank for you.',
+      },
+      {
+        emoji: '\u26A1',
+        what: 'Photos are shrunk before they are sent',
+        eli5: 'A phone photo is huge, so sending it over shop Wi-Fi is slow. Every photo the app uploads \u2014 bills, stock, ledger pages, cards \u2014 is now shrunk in the phone first, which makes uploading noticeably quicker. This also fixed a real fault: the server was refusing any photo bigger than about one megabyte, which is why uploading a card photo failed with a \u201cload error\u201d.',
+      },
+      {
+        emoji: '\uD83D\uDCDD',
+        what: 'Booth number, what they make and their rates are actually saved',
+        eli5: 'When you capture a card you can note the booth number, tick what the supplier makes, and write down their quoted making charge and wastage. Those notes were being thrown away when saving, so they were never really there. They save properly now, along with the full text the camera read from the card, so nothing from the card is lost.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

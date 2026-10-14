@@ -44,7 +44,7 @@ LANDLINE_PATTERN = re.compile(r"(?<!\d)(\d{2,5})[-\s](\d{6,8})(?!\d)")
 
 
 def _join_digit_groups(text: str) -> str:
-    """Drop separators that sit BETWEEN digits so '98250 41733' reads as one number.
+    r"""Drop separators that sit BETWEEN digits so '98250 41733' reads as one number.
 
     Letters are left alone, so a GSTIN's digit groups ('24' ... '2459' ... '1')
     are never glued into a fake phone number.
