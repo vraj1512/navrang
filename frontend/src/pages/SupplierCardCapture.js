@@ -38,6 +38,12 @@ const EXTRA_LABELS = [
 
 const emptySide = () => ({ preview: null, file: null });
 
+/**
+ * Below this the server could not really read the photo, and returns empty
+ * fields plus a retake request. Mirrors MIN_USABLE_TEXT_QUALITY on the server.
+ */
+const MIN_OCR_QUALITY = 0.35;
+
 const emptyCard = () => ({
   key: Math.random().toString(36).slice(2),
   front: emptySide(),
@@ -146,9 +152,15 @@ export default function SupplierCardCapture() {
       // shop Wi-Fi and stays under any proxy body limit.
       const data = await postFormData('/suppliers/card-capture', fd);
       const incoming = data.fields || {};
+      const warnings = data.warnings || [];
+      const quality = typeof data.quality === 'number' ? data.quality : 1;
+      // An unreadable photo comes back with empty fields. Showing that as
+      // "read — review below" would hide the fact that nothing was recognised.
+      const unreadable = quality < MIN_OCR_QUALITY;
 
       updateCard(key, {
-        status: 'ready',
+        status: unreadable ? 'error' : 'ready',
+        errorText: unreadable ? (warnings[0] || 'Could not read this card') : '',
         fields: {
           name: incoming.name || '',
           firm_name: incoming.firm_name || '',
@@ -160,10 +172,12 @@ export default function SupplierCardCapture() {
           state: incoming.state || '',
           pin_code: incoming.pin_code || '',
         },
-        warnings: data.warnings || [],
+        warnings,
         // Default every leftover line to "keep as note" — nothing is dropped
         // unless the human explicitly ignores it.
-        extra: (data.unmatched_lines || []).map(text => ({ text, label: 'notes' })),
+        extra: unreadable
+          ? []
+          : (data.unmatched_lines || []).map(text => ({ text, label: 'notes' })),
         rawText: data.raw_text || '',
         rawTextBack: data.raw_text_back || '',
       });

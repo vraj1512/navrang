@@ -287,6 +287,8 @@ class CardCaptureResult(BaseModel):
     two_sided: bool = False
     # Raw OCR text of each side, kept so nothing the camera read is lost.
     raw_text_back: str = ""
+    # 0..1 confidence that the photo was actually readable.
+    quality: float = 0.0
 
 
 class CardBulkSave(BaseModel):
@@ -302,6 +304,16 @@ class CardBulkSave(BaseModel):
 
 
 MAX_CARD_IMAGE_BYTES = 12 * 1024 * 1024
+
+# Below this OCR quality score the read is noise, not a card. Filling a
+# supplier record from it produces entries like "SS RSA EESSESA" and a form
+# full of gibberish, so we ask for a better photo instead.
+MIN_USABLE_OCR_QUALITY = 0.35
+
+CARD_FIELD_KEYS = (
+    "name", "firm_name", "contact", "alternate_contact", "gst_number",
+    "address", "city", "state", "pin_code",
+)
 
 # GSTIN shape, mirrors the SupplierCreate validator.
 _GSTIN_SHAPE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
@@ -397,10 +409,13 @@ async def capture_supplier_card(
 
         engine = front_ocr["engine"]
         ocr_warnings = list(front_ocr.get("warnings") or [])
+        quality = float(front_ocr.get("quality") or 0.0)
         back_parsed = None
         if back_bytes:
             back_ocr = await run_in_threadpool(ocr_image, back_bytes)
             back_parsed = parse_business_card(back_ocr["text"])
+            # One readable side is enough; the merge only takes what exists.
+            quality = max(quality, float(back_ocr.get("quality") or 0.0))
             for warning in (back_ocr.get("warnings") or []):
                 if warning not in ocr_warnings:
                     ocr_warnings.append(warning)
@@ -411,17 +426,26 @@ async def capture_supplier_card(
 
     fields = merge_card_sides(front_parsed, back_parsed)
 
+    raw_text = fields.pop("raw_text", "") or ""
+    raw_text_back = fields.pop("raw_text_back", "") or ""
+    unmatched_lines = fields.pop("unmatched_lines", []) or []
+
     # Merge OCR-engine warnings (e.g. "RapidOCR unavailable") into the field
     # warnings so the review screen shows them — they used to be dropped here.
-    warnings = list(fields.get("warnings") or [])
+    warnings = list(fields.pop("warnings", None) or [])
     for warning in ocr_warnings:
         if warning not in warnings:
             warnings.append(warning)
 
-    raw_text = fields.pop("raw_text", "") or ""
-    raw_text_back = fields.pop("raw_text_back", "") or ""
-    unmatched_lines = fields.pop("unmatched_lines", []) or []
-    fields.pop("warnings", None)
+    if quality < MIN_USABLE_OCR_QUALITY:
+        # Handing the human a form pre-filled with noise is worse than an empty
+        # form: it hides the fact that nothing was actually read.
+        fields = {key: None for key in CARD_FIELD_KEYS}
+        unmatched_lines = []
+        warnings = [
+            "Could not read this card — the photo was too dark, blurred or at an "
+            "awkward angle. Please retake it flat, straight and well lit."
+        ]
 
     await create_audit_log(
         action="supplier_card_captured",
@@ -432,6 +456,7 @@ async def capture_supplier_card(
             "firm": fields.get("firm_name"),
             "has_gstin": bool(fields.get("gst_number")),
             "two_sided": bool(back_bytes),
+            "quality": round(quality, 3),
             "warning_count": len(warnings),
         },
         ip_address=request.client.host if request.client else "unknown",
@@ -445,6 +470,7 @@ async def capture_supplier_card(
         warnings=warnings,
         unmatched_lines=unmatched_lines,
         two_sided=bool(back_bytes),
+        quality=round(quality, 3),
     )
 
 

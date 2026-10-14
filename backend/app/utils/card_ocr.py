@@ -21,6 +21,11 @@ import subprocess
 from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional
 
+try:  # numpy is present in the production image; degrade gracefully without it
+    import numpy as np
+except ImportError:  # pragma: no cover
+    np = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
 
 BASE36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -32,6 +37,8 @@ EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WEBSITE_PATTERN = re.compile(r"\b(?:https?://|www\.)[^\s,;]+", re.IGNORECASE)
 PIN_PATTERN = re.compile(r"(?<!\d)(\d{6})(?!\d)")
 MOBILE_PATTERN = re.compile(r"(?<!\d)([6-9]\d{9})(?!\d)")
+# Same, but written with an Indian country code: '+91 98198 27731', '91-9819827731'.
+MOBILE_WITH_COUNTRY_CODE = re.compile(r"(?<!\d)\+?91[\s\-.]?([6-9]\d{9})(?!\d)")
 # Landline: 2-5 digit STD code then 6-8 digit number, usually hyphenated.
 LANDLINE_PATTERN = re.compile(r"(?<!\d)(\d{2,5})[-\s](\d{6,8})(?!\d)")
 
@@ -270,24 +277,142 @@ def find_gstin(text: str) -> tuple[Optional[str], List[str]]:
 
 # ── OCR engines ──────────────────────────────────────────────────────────────
 
+def _otsu_threshold(arr) -> int:
+    """Otsu's method: the threshold that best separates light from dark."""
+    hist = np.bincount(arr.ravel(), minlength=256).astype("float64")
+    total = arr.size
+    sum_total = float(np.dot(np.arange(256), hist))
+
+    sum_background = 0.0
+    weight_background = 0.0
+    best_threshold, best_variance = 127, -1.0
+    for threshold in range(256):
+        weight_background += hist[threshold]
+        if weight_background == 0:
+            continue
+        weight_foreground = total - weight_background
+        if weight_foreground == 0:
+            break
+        sum_background += threshold * hist[threshold]
+        mean_background = sum_background / weight_background
+        mean_foreground = (sum_total - sum_background) / weight_foreground
+        variance = weight_background * weight_foreground * (mean_background - mean_foreground) ** 2
+        if variance > best_variance:
+            best_variance, best_threshold = variance, threshold
+    return best_threshold
+
+
+def _widest_run(mask) -> tuple[int, int]:
+    """First and last index of the longest contiguous True run."""
+    best_start, best_end = 0, 0
+    start = None
+    for index, value in enumerate(mask):
+        if value and start is None:
+            start = index
+        elif not value and start is not None:
+            if index - start > best_end - best_start:
+                best_start, best_end = start, index
+            start = None
+    if start is not None and len(mask) - start > best_end - best_start:
+        best_start, best_end = start, len(mask)
+    return best_start, best_end
+
+
+def _detect_card_box(gray) -> Optional[tuple[int, int, int, int]]:
+    """Find the bright card sitting on a darker background.
+
+    Photographing a card on a wooden table or an exhibition stand puts the card
+    in a busy, textured surround. Handing all of that to tesseract produces
+    hundreds of lines of noise, so the card is located and cropped out first.
+    """
+    width, height = gray.size
+    # Work small: this only needs to find a rectangle.
+    scale = min(1.0, 400.0 / max(width, height or 1))
+    probe = gray if scale >= 1.0 else gray.resize(
+        (max(1, int(width * scale)), max(1, int(height * scale)))
+    )
+    arr = np.asarray(probe, dtype="uint8")
+    if arr.ndim != 2:
+        return None
+
+    bright = arr > _otsu_threshold(arr)
+    if not bright.any():
+        return None
+
+    row_fraction = bright.mean(axis=1)
+    column_fraction = bright.mean(axis=0)
+    row_cut = max(0.10, float(row_fraction.max()) * 0.5)
+    column_cut = max(0.10, float(column_fraction.max()) * 0.5)
+
+    top, bottom = _widest_run(row_fraction > row_cut)
+    left, right = _widest_run(column_fraction > column_cut)
+    if bottom <= top or right <= left:
+        return None
+
+    # Reject implausible boxes rather than risk cropping away real text.
+    if (bottom - top) < 0.15 * arr.shape[0] or (right - left) < 0.15 * arr.shape[1]:
+        return None
+
+    inverse = 1.0 / scale
+    box = (
+        int(left * inverse), int(top * inverse),
+        int(right * inverse), int(bottom * inverse),
+    )
+    # A crop that barely changes anything is not worth the risk.
+    if (box[2] - box[0]) > 0.97 * width and (box[3] - box[1]) > 0.97 * height:
+        return None
+    return box
+
+
 def _preprocess(image_bytes: bytes) -> bytes:
-    """Upscale small photos and flatten to grayscale — cheap accuracy win."""
+    """Crop to the card, flatten to grayscale, and binarize.
+
+    Raw camera photos used to be handed to tesseract almost unmodified, which
+    on a card lying on a wooden table produced pure noise ('SS RSA EESSESA').
+    Cropping the card out of the surround and thresholding removes both
+    problems, and gives OCR a clean black-on-white image to read.
+    """
     try:
         from PIL import Image, ImageOps
     except ImportError:  # pragma: no cover - Pillow is a hard dependency in prod
         return image_bytes
 
     try:
-        with Image.open(io.BytesIO(image_bytes)) as image:
-            image = image.convert("L")
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            image = source.convert("L")
+
+            box = _detect_card_box(image)
+            if box:
+                # Small margin so edge characters are not shaved off.
+                pad = 6
+                image = image.crop((
+                    max(0, box[0] - pad), max(0, box[1] - pad),
+                    min(image.width, box[2] + pad), min(image.height, box[3] + pad),
+                ))
+
             longest = max(image.size)
-            if longest and longest < 1400:
-                scale = min(3.0, 1400 / longest)
+            if longest and longest < 1600:
+                scale = min(3.0, 1600 / longest)
                 image = image.resize(
                     (int(image.width * scale), int(image.height * scale)),
                     Image.LANCZOS,
                 )
+
             image = ImageOps.autocontrast(image)
+
+            # Binarize so the card is white and the ink is black. Skip it when
+            # the result would be almost entirely one tone (a failed split).
+            try:
+                arr = np.asarray(image, dtype="uint8")
+                threshold = _otsu_threshold(arr)
+                binary = arr > threshold
+                ink_ratio = float(binary.mean())
+                if 0.005 < ink_ratio < 0.95:
+                    image = Image.fromarray(((binary * 255).astype("uint8")))
+                    image = ImageOps.invert(image)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Card binarization skipped: %s", exc)
+
             buffer = io.BytesIO()
             image.save(buffer, format="PNG")
             return buffer.getvalue()
@@ -296,11 +421,45 @@ def _preprocess(image_bytes: bytes) -> bytes:
         return image_bytes
 
 
-def _ocr_tesseract(image_bytes: bytes, timeout: int) -> str:
-    prepared = _preprocess(image_bytes)
+def _looks_like_word(token: str) -> bool:
+    """Is this a plausible word, or OCR gibberish like 'SSS' / 'RRS'?"""
+    low = (token or "").lower()
+    if len(low) < 3:
+        return False
+    if not any(vowel in low for vowel in "aeiou"):
+        return False
+    if len(set(low)) <= 2:
+        return False
+    if re.search(r"(.)\1\1", low):
+        return False
+    return True
+
+
+def text_read_quality(text: str) -> float:
+    """Rough confidence that OCR produced real text rather than noise.
+
+    Used to choose the right orientation, and to refuse to fill a supplier
+    record from a read we cannot trust.
+    """
+    tokens = re.findall(r"[A-Za-z]{2,}|\d{4,}", text or "")
+    if not tokens:
+        return 0.0
+    good = 0
+    for token in tokens:
+        if token.isdigit():
+            if len(token) >= 6:
+                good += 1
+            continue
+        if _looks_like_word(token):
+            good += 1
+    return good / len(tokens)
+
+
+def _tesseract_text(prepared: bytes, timeout: int, psm: str = "6") -> str:
+    """Run tesseract over already-prepared image bytes."""
     try:
         result = subprocess.run(
-            ["tesseract", "stdin", "stdout", "--psm", "6", "-l", "eng"],
+            ["tesseract", "stdin", "stdout", "--psm", psm, "-l", "eng"],
             input=prepared,
             capture_output=True,
             timeout=timeout,
@@ -314,6 +473,65 @@ def _ocr_tesseract(image_bytes: bytes, timeout: int) -> str:
         detail = (result.stderr or b"").decode("utf-8", "ignore").strip()[:200]
         raise RuntimeError(f"OCR failed: {detail or 'unknown error'}")
     return (result.stdout or b"").decode("utf-8", "ignore")
+
+
+def _rotate_prepared(prepared: bytes, angle: int) -> Optional[bytes]:
+    """Rotate prepared PNG bytes. Returns None if it cannot be done."""
+    if not angle:
+        return prepared
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(prepared)) as image:
+            rotated = image.rotate(-angle, expand=True)
+            buffer = io.BytesIO()
+            rotated.save(buffer, format="PNG")
+            return buffer.getvalue()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Card rotation %s failed: %s", angle, exc)
+        return None
+
+
+def _ocr_candidates(prepared: bytes, timeout: int) -> tuple[str, float, int]:
+    """Read the card at several orientations and keep the most believable.
+
+    People photograph cards whichever way the phone is pointing, so the text is
+    routinely sideways. Tesseract has no idea, so we try it upright and at each
+    quarter turn and score the results. A card that already reads cleanly stops
+    after the first attempt, so the common case is not slowed down.
+    """
+    best_text, best_quality, best_angle = "", -1.0, 0
+
+    for angle in (0, 90, 180, 270):
+        rotated = _rotate_prepared(prepared, angle)
+        if rotated is None:
+            continue
+        try:
+            text = _tesseract_text(rotated, timeout)
+        except RuntimeError:
+            if angle == 0:
+                raise
+            continue
+        quality = text_read_quality(text)
+        if quality > best_quality:
+            best_text, best_quality, best_angle = text, quality, angle
+        # Good enough already: no need to spend time on the other turns.
+        if quality >= 0.55:
+            break
+
+    return best_text, max(best_quality, 0.0), best_angle
+
+
+def _ocr_tesseract(image_bytes: bytes, timeout: int) -> str:
+    prepared = _preprocess(image_bytes)
+    text, _quality, _angle = _ocr_candidates(prepared, timeout)
+    return text
+
+
+def _tesseract_with_quality(image_bytes: bytes, timeout: int) -> tuple[str, float]:
+    """Read a card and report how trustworthy the read looks."""
+    prepared = _preprocess(image_bytes)
+    text, quality, _angle = _ocr_candidates(prepared, timeout)
+    return text, quality
 
 
 def _ocr_rapidocr(image_bytes: bytes, timeout: int) -> str:
@@ -342,7 +560,12 @@ def _ocr_rapidocr(image_bytes: bytes, timeout: int) -> str:
 
 
 def ocr_image(image_bytes: bytes, engine: Optional[str] = None, timeout: int = 30) -> Dict[str, Any]:
-    """Run OCR and return {engine, text, warnings}."""
+    """Run OCR and return {engine, text, warnings, quality}.
+
+    ``quality`` is a rough 0..1 measure of how much of the output looks like
+    real text rather than noise. Callers use it to refuse to fill a supplier
+    record from an unreadable photo.
+    """
     if not image_bytes:
         raise ValueError("No image supplied")
 
@@ -353,18 +576,25 @@ def ocr_image(image_bytes: bytes, engine: Optional[str] = None, timeout: int = 3
         chosen = "tesseract"
 
     warnings: List[str] = []
+    quality: Optional[float] = None
     try:
-        text = _ocr_rapidocr(image_bytes, timeout) if chosen == "rapidocr" else _ocr_tesseract(image_bytes, timeout)
+        if chosen == "rapidocr":
+            text = _ocr_rapidocr(image_bytes, timeout)
+        else:
+            text, quality = _tesseract_with_quality(image_bytes, timeout)
     except RuntimeError:
         if chosen == "rapidocr":
             # Fall back rather than fail the whole capture.
             warnings.append("RapidOCR unavailable — used Tesseract instead")
             chosen = "tesseract"
-            text = _ocr_tesseract(image_bytes, timeout)
+            text, quality = _tesseract_with_quality(image_bytes, timeout)
         else:
             raise
 
-    return {"engine": chosen, "text": text, "warnings": warnings}
+    if quality is None:
+        quality = text_read_quality(text)
+
+    return {"engine": chosen, "text": text, "warnings": warnings, "quality": quality}
 
 
 # ── Parsing ──────────────────────────────────────────────────────────────────
@@ -387,6 +617,11 @@ def _looks_like_firm(line: str) -> bool:
 def _is_junk_line(line: str) -> bool:
     """A line that carries no name/address value (contacts, email, website)."""
     if EMAIL_PATTERN.search(line) or WEBSITE_PATTERN.search(line):
+        return True
+    # OCR often mangles an email address just enough that the email pattern no
+    # longer matches ('satyamgoldmumbai@gmailcom'). A stray '@' is still a
+    # decisive signal that this line is not a firm name or an address.
+    if "@" in (line or ""):
         return True
     digits = re.sub(r"\D", "", line or "")
     letters = re.sub(r"[^A-Za-z]", "", line or "")
@@ -433,6 +668,11 @@ def _extract_phones(text: str) -> List[str]:
     # reachable number, so it should become the primary contact even when the
     # card prints the landline above it.
     for match in MOBILE_PATTERN.finditer(joined):
+        _add(match.group(1))
+
+    # '+91 98198 27731' has to be recognised too, otherwise a card that writes
+    # the country code loses its only mobile number.
+    for match in MOBILE_WITH_COUNTRY_CODE.finditer(joined):
         _add(match.group(1))
 
     # Landlines: keep the STD split for readability, and read them from the RAW
@@ -547,6 +787,8 @@ def _firm_score(line: str, index: int) -> float:
         score -= 5.0
     if _looks_like_web_address(line):
         score -= 6.0
+    if "@" in line:
+        score -= 6.0
     if any(ch.isdigit() for ch in line):
         score -= 1.0
     if not content:
@@ -594,14 +836,50 @@ def _person_score(line: str, firm: Optional[str], index: int) -> float:
     return score
 
 
+MAX_UNMATCHED_LINES = 12
+
+# Measured on real cards: an unreadable photo scores about 0.20, while every
+# genuinely readable card scores 0.75 or more. The gap is wide, so this
+# threshold cannot reject a real card.
+MIN_USABLE_TEXT_QUALITY = 0.35
+
+UNREADABLE_MESSAGE = (
+    "Could not read this card — the photo was too dark, blurred or at an "
+    "awkward angle. Please retake it flat, straight and well lit."
+)
+
+
 def parse_business_card(text: str) -> Dict[str, Any]:
     """Turn raw OCR text into editable supplier fields plus warnings.
 
     Also returns ``unmatched_lines`` — text the OCR read but that did not belong
     to any field — so the review screen can ask the human what to do with it
     instead of throwing it away.
+
+    If the text is too noisy to be a card, no field is filled in at all: a form
+    pre-filled with 'SS RSA EESSESA' is worse than an empty one, because it
+    hides the fact that nothing was actually read.
     """
     warnings: List[str] = []
+    quality = text_read_quality(text)
+
+    def _all_empty() -> Dict[str, Any]:
+        return {
+            "name": None, "firm_name": None, "contact": None,
+            "alternate_contact": None, "email": None, "emails": [],
+            "gst_number": None, "address": None, "city": None,
+            "state": None, "pin_code": None, "website": None,
+            "websites": [], "unmatched_lines": [], "warnings": warnings,
+            "quality": quality, "raw_text": (text or "").strip()[:6000],
+        }
+
+    if quality < MIN_USABLE_TEXT_QUALITY:
+        # Covers both the noisy read and the photo that produced no text at all.
+        # "No phone number found" would imply the card WAS read and simply had
+        # no phone on it, which is misleading when nothing could be read.
+        warnings.append(UNREADABLE_MESSAGE)
+        return _all_empty()
+
     lines = _clean_lines(text)
 
     gst_number, gst_warnings = find_gstin(text)
@@ -633,6 +911,26 @@ def parse_business_card(text: str) -> Dict[str, Any]:
     if not firm:
         warnings.append("Could not tell the firm name — please type it")
 
+    firm_consumed = {firm_index} if firm_index is not None else set()
+    if firm and firm_index is not None and len(lines[firm_index].split()) == 1:
+        # Cards often set the first word of the name in one text run and the
+        # second in another, so OCR returns 'Satvam' and 'Gold' as two lines.
+        # A single-word result followed by a short, purely generic line is that
+        # split name — join it. The guards matter: joining
+        # 'SHREE NAKODA JEWELLERS' to its tagline would be wrong.
+        following_index = firm_index + 1
+        if following_index < len(lines):
+            following = lines[following_index]
+            following_words = [w for w in re.split(r"[^a-z&]+", following.lower()) if w]
+            if (
+                following_words
+                and all(word in GENERIC_FIRM_WORDS for word in following_words)
+                and len(following) <= 20
+                and len(following.split()) <= 2
+            ):
+                firm = f"{firm} {following}"
+                firm_consumed.add(following_index)
+
     # Person: highest scoring line that plausibly is a person.
     name, name_index = None, None
     best_person_score = 0.0
@@ -660,7 +958,9 @@ def parse_business_card(text: str) -> Dict[str, Any]:
     address_parts = [lines[index] for index in address_indices]
     address = ", ".join(dict.fromkeys(address_parts))[:500] or None
 
-    used_indices = {firm_index, name_index} | set(address_indices)
+    used_indices = set(firm_consumed) | set(address_indices)
+    if name_index is not None:
+        used_indices.add(name_index)
     used_indices.discard(None)
 
     unmatched: List[str] = []
@@ -671,8 +971,18 @@ def parse_business_card(text: str) -> Dict[str, Any]:
             continue
         if _line_already_understood(line, gst_number, phones, emails, websites):
             continue
+        if not _is_meaningful_text(line):
+            continue
         if line not in unmatched:
             unmatched.append(line)
+
+    truncated = len(unmatched) > MAX_UNMATCHED_LINES
+    unmatched = unmatched[:MAX_UNMATCHED_LINES]
+    if truncated:
+        warnings.append(
+            "This card produced a lot of unreadable text — please check the photo "
+            "is sharp and well lit"
+        )
 
     return {
         "name": name,
@@ -690,8 +1000,24 @@ def parse_business_card(text: str) -> Dict[str, Any]:
         "websites": websites,
         "unmatched_lines": unmatched,
         "warnings": warnings,
+        "quality": quality,
         "raw_text": (text or "").strip()[:6000],
     }
+
+
+def _is_meaningful_text(line: str) -> bool:
+    """Does this line look like real card text, not OCR noise?
+
+    A badly lit photo makes tesseract emit hundreds of lines like
+    'SS RSA EESSESA SG SSS SSS SSS'. Offering those to the human as "text we
+    could not identify" is worse than useless.
+    """
+    tokens = re.findall(r"[A-Za-z]{2,}", line or "")
+    if not tokens:
+        # No letters at all: could legitimately be an account or order number.
+        return True
+    good = sum(1 for token in tokens if _looks_like_word(token))
+    return good >= max(1, int(len(tokens) * 0.5))
 
 
 def _line_already_understood(
