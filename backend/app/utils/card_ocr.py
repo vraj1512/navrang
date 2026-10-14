@@ -435,24 +435,65 @@ def _looks_like_word(token: str) -> bool:
     return True
 
 
-def text_read_quality(text: str) -> float:
-    """Rough confidence that OCR produced real text rather than noise.
+def _good_token_count(text: str) -> int:
+    """How much real content did this read produce?
 
-    Used to choose the right orientation, and to refuse to fill a supplier
-    record from a read we cannot trust.
+    Counts believable words and plausible long numbers. Deliberately an absolute
+    count, not a ratio — see _orientation_score.
+    """
+    count = 0
+    for token in re.findall(r"[A-Za-z]{2,}|\d{4,}", text or ""):
+        if token.isdigit():
+            if len(token) >= 6:
+                count += 1
+        elif _looks_like_word(token):
+            count += 1
+    return count
+
+
+def text_read_quality(text: str) -> float:
+    """Proportion of the output that looks like real text rather than noise.
+
+    This is the "could we read this card at all?" measure, so a ratio is the
+    right shape: a long dump of junk must score low however long it is.
     """
     tokens = re.findall(r"[A-Za-z]{2,}|\d{4,}", text or "")
     if not tokens:
         return 0.0
-    good = 0
-    for token in tokens:
-        if token.isdigit():
-            if len(token) >= 6:
-                good += 1
-            continue
-        if _looks_like_word(token):
-            good += 1
-    return good / len(tokens)
+    return _good_token_count(text) / len(tokens)
+
+
+def _orientation_score(text: str) -> tuple:
+    """Rank a candidate reading by how much real CARD STRUCTURE it contains.
+
+    Orientation must not be chosen on token shape. Upside-down text produces
+    letter runs like 'pete', 'betel', 'ION', 'OUI' that pass any "looks like a
+    word" test while meaning nothing, so counting good-looking tokens picks the
+    wrong way up (measured: a correct read scored 16, its upside-down twin 17).
+
+    What actually distinguishes a right-way-up card is its structure: a phone
+    number, a PIN, an address word, an email, a GSTIN. Those are cheap to detect
+    because the parser already does it, and they separate the two readings
+    decisively (9 points versus 0 on a real blurred card).
+    """
+    text = text or ""
+    lowered = text.lower()
+
+    evidence = 0
+    if _extract_phones(text):
+        evidence += 3
+    if _extract_pin(text):
+        evidence += 2
+    if "@" in text or EMAIL_PATTERN.search(text):
+        evidence += 2
+    if any(word in lowered for word in ADDRESS_WORDS):
+        evidence += 2
+    if find_gstin(text)[0]:
+        evidence += 3
+
+    # A small volume bonus, only to break ties between equally structured reads.
+    volume = min(3, _good_token_count(text) // 6)
+    return (evidence, volume, text_read_quality(text))
 
 
 def _tesseract_text(prepared: bytes, timeout: int, psm: str = "6") -> str:
@@ -491,15 +532,73 @@ def _rotate_prepared(prepared: bytes, angle: int) -> Optional[bytes]:
         return None
 
 
+def _detect_orientation(prepared: bytes, timeout: int) -> tuple[Optional[int], float]:
+    """Ask tesseract which way up the card is.
+
+    Tesseract ships an orientation-and-script detector for exactly this. It is
+    far more reliable than guessing from the shape of the words: an upside-down
+    card produces letter runs like 'pete', 'betel', 'Goyus' that look word-like
+    but are nonsense, so heuristics on token shape get this wrong.
+
+    Returns (degrees_to_rotate, confidence), or (None, 0.0) when unknown.
+    """
+    try:
+        result = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "0", "-l", "osd"],
+            input=prepared,
+            capture_output=True,
+            timeout=min(timeout, 12),
+        )
+    except Exception as exc:  # noqa: BLE001 - osd data or binary may be absent
+        logger.debug("Orientation detection unavailable: %s", exc)
+        return None, 0.0
+
+    output = (result.stdout or b"").decode("utf-8", "ignore")
+    errors = (result.stderr or b"").decode("utf-8", "ignore")
+    combined = f"{output}\n{errors}"
+
+    rotate = re.search(r"Rotate:\s*(\d+)", combined)
+    if not rotate:
+        # Typically "Too few characters" on a very sparse or unreadable image.
+        return None, 0.0
+
+    confidence = re.search(r"Orientation confidence:\s*([0-9.]+)", combined)
+    return int(rotate.group(1)) % 360, (float(confidence.group(1)) if confidence else 0.0)
+
+
+# OSD below this is not trusted; the quarter-turn search takes over.
+MIN_OSD_CONFIDENCE = 1.0
+
+
 def _ocr_candidates(prepared: bytes, timeout: int) -> tuple[str, float, int]:
-    """Read the card at several orientations and keep the most believable.
+    """Read the card the right way up.
 
     People photograph cards whichever way the phone is pointing, so the text is
-    routinely sideways. Tesseract has no idea, so we try it upright and at each
-    quarter turn and score the results. A card that already reads cleanly stops
-    after the first attempt, so the common case is not slowed down.
+    routinely sideways or upside down, and tesseract will not correct for it.
+
+    The primary path asks tesseract's orientation detector which way up the card
+    is and reads it once. If that detector is unsure — or the reading it leads
+    to still looks poor — every quarter turn is tried and the most believable
+    result wins. The search existed first and is kept as the safety net; it
+    alone used to pick an upside-down read over a correct one, because a correct
+    reading also picks up a garbled extra line while the wrong one drags in
+    fewer, tidier-looking tokens.
     """
+    detected, confidence = _detect_orientation(prepared, timeout)
+    if detected is not None and confidence >= MIN_OSD_CONFIDENCE:
+        rotated = _rotate_prepared(prepared, detected)
+        if rotated is not None:
+            try:
+                text = _tesseract_text(rotated, timeout)
+            except RuntimeError:
+                text = None
+            if text is not None:
+                quality = text_read_quality(text)
+                if quality >= MIN_USABLE_TEXT_QUALITY:
+                    return text, quality, detected
+
     best_text, best_quality, best_angle = "", -1.0, 0
+    best_score = (-1, -1.0)
 
     for angle in (0, 90, 180, 270):
         rotated = _rotate_prepared(prepared, angle)
@@ -512,11 +611,10 @@ def _ocr_candidates(prepared: bytes, timeout: int) -> tuple[str, float, int]:
                 raise
             continue
         quality = text_read_quality(text)
-        if quality > best_quality:
+        score = _orientation_score(text)
+        if score > best_score:
             best_text, best_quality, best_angle = text, quality, angle
-        # Good enough already: no need to spend time on the other turns.
-        if quality >= 0.55:
-            break
+            best_score = score
 
     return best_text, max(best_quality, 0.0), best_angle
 
