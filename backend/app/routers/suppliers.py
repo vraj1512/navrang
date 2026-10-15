@@ -405,7 +405,9 @@ async def capture_supplier_card(
     # shop's API (invoices, POS, payments), so it is handed to the threadpool.
     try:
         front_ocr = await run_in_threadpool(ocr_image, front_bytes)
-        front_parsed = parse_business_card(front_ocr["text"])
+        # An engine that returns structured fields (vlm) is used as-is; every
+        # other engine hands back text for the parser to untangle.
+        front_parsed = front_ocr.get("fields") or parse_business_card(front_ocr["text"])
 
         engine = front_ocr["engine"]
         ocr_warnings = list(front_ocr.get("warnings") or [])
@@ -413,7 +415,7 @@ async def capture_supplier_card(
         back_parsed = None
         if back_bytes:
             back_ocr = await run_in_threadpool(ocr_image, back_bytes)
-            back_parsed = parse_business_card(back_ocr["text"])
+            back_parsed = back_ocr.get("fields") or parse_business_card(back_ocr["text"])
             # One readable side is enough; the merge only takes what exists.
             quality = max(quality, float(back_ocr.get("quality") or 0.0))
             for warning in (back_ocr.get("warnings") or []):

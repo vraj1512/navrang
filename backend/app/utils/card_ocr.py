@@ -56,7 +56,7 @@ def _join_digit_groups(text: str) -> str:
     """
     return re.sub(r"(?<=\d)[ \t\-.]{1,2}(?=\d)", "", text or "")
 
-SUPPORTED_ENGINES = ("tesseract", "rapidocr")
+SUPPORTED_ENGINES = ("tesseract", "rapidocr", "vlm")
 
 _WEBSITE_NOISE = ("gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "rediffmail.com")
 
@@ -632,6 +632,200 @@ def _tesseract_with_quality(image_bytes: bytes, timeout: int) -> tuple[str, floa
     return text, quality
 
 
+CARD_VLM_PROMPT = """You read Indian jewellery-trade business cards (visiting cards), photographed \
+however the phone was held: any rotation, busy background, stylised or script fonts.
+
+Return ONLY a JSON object with exactly these keys:
+{
+  "readable": true|false,
+  "firm_name": string|null,        // the trading name, e.g. "SHREE NAKODA JEWELLERS"
+  "name": string|null,              // the person on the card
+  "contact": string|null,           // primary mobile, digits only
+  "alternate_contact": string|null,
+  "gst_number": string|null,        // 15 characters, exactly as printed
+  "address": string|null,
+  "city": string|null,
+  "state": string|null,
+  "pin_code": string|null,          // 6 digits
+  "email": string|null,
+  "website": string|null,
+  "other_text": [string],           // other printed text worth keeping: bank details, tagline, booth
+  "transcript": string              // verbatim text readable on the card
+}
+
+Rules:
+- Transcribe what is printed. Do not invent, complete or tidy anything.
+- NEVER correct or guess a GST number. Copy it exactly character for character.
+- firm_name is the trading name, not a slogan or a tagline.
+- If the arithmetic of a phone number is unreadable, use null rather than guessing.
+- readable=false only when the image genuinely cannot be read at all.
+"""
+
+# Cheapest capable vision model by default. Callers override with CARD_OCR_MODEL.
+DEFAULT_CARD_OCR_MODEL = "gpt-4o-mini"
+
+
+def _vlm_model() -> str:
+    import os
+    return (os.getenv("CARD_OCR_MODEL") or DEFAULT_CARD_OCR_MODEL).strip()
+
+
+def _vlm_client(timeout: int):
+    """Build the OpenAI-compatible client the rest of the app uses.
+
+    Must go through ai_config.openai_client_kwargs(): this deployment routes
+    OpenAI calls through a configured OPENAI_BASE_URL, and a bare
+    OpenAI(api_key=...) would ignore that and send the key to the wrong host.
+    Falls back to a plain client when the app config is unavailable.
+    """
+    try:
+        from openai import OpenAI
+    except ImportError as exc:  # pragma: no cover - openai is optional
+        raise RuntimeError("The OpenAI package is not installed, so OCR_ENGINE=vlm cannot run") from exc
+
+    kwargs = {}
+    try:
+        from app.config.ai_config import AIConfig
+        kwargs = dict(AIConfig.openai_client_kwargs())
+    except Exception as exc:  # noqa: BLE001 - fall back to the environment
+        logger.debug("ai_config unavailable for the vlm engine: %s", exc)
+
+    if not kwargs.get("api_key"):
+        import os
+        kwargs["api_key"] = os.getenv("OPENAI_API_KEY")
+    if not kwargs.get("api_key"):
+        raise RuntimeError("No API key is configured, so OCR_ENGINE=vlm cannot run")
+
+    kwargs["timeout"] = timeout
+    return OpenAI(**kwargs)
+
+
+def _vlm_read_card(image_bytes: bytes, timeout: int) -> Dict[str, Any]:
+    """Ask a vision model to read one side of a card and return its JSON."""
+    import base64
+    import json
+
+    client = _vlm_client(timeout)
+    encoded = base64.b64encode(image_bytes).decode("ascii")
+
+    response = client.chat.completions.create(
+        model=_vlm_model(),
+        response_format={"type": "json_object"},
+        temperature=0,
+        messages=[
+            {"role": "system", "content": CARD_VLM_PROMPT},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Read this business card."},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/jpeg;base64,{encoded}", "detail": "high"},
+                    },
+                ],
+            },
+        ],
+    )
+
+    content = (response.choices[0].message.content or "").strip()
+    try:
+        return json.loads(content)
+    except ValueError as exc:
+        raise RuntimeError("The vision model did not return usable JSON") from exc
+
+
+def parse_business_card_vlm(image_bytes: bytes, timeout: int = 60) -> Dict[str, Any]:
+    """Read a card with a vision model, then validate it like any other read.
+
+    The model is treated as a witness, not an authority. Anything it returns is
+    passed through the same guards the text parser uses — in particular a GST
+    number is only accepted if its own check digit agrees, because a plausible
+    looking but wrong tax id is worse than a blank one.
+
+    Returns the same shape as parse_business_card so the merge, the review
+    screen and the quality gate need no special case.
+    """
+    raw = _vlm_read_card(image_bytes, timeout)
+    warnings: List[str] = []
+
+    def _text(key: str) -> Optional[str]:
+        value = raw.get(key)
+        if not isinstance(value, str):
+            return None
+        value = value.strip()
+        return value or None
+
+    readable = raw.get("readable")
+    if readable is False:
+        warnings.append(UNREADABLE_MESSAGE)
+
+    firm = _text("firm_name")
+    name = _text("name")
+
+    contact = _text("contact")
+    if contact:
+        digits = re.sub(r"\D", "", contact)
+        # Tolerate a written +91 prefix, otherwise keep the digits the model read.
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        contact = digits or None
+        if contact and len(contact) != 10:
+            warnings.append(f"The phone number '{contact}' is not a 10-digit mobile — please check it")
+
+    alternate = _text("alternate_contact")
+    if alternate:
+        alternate = re.sub(r"\D", "", alternate) or None
+
+    gst_number = _text("gst_number")
+    if gst_number:
+        candidate = gst_number.upper().replace(" ", "")
+        if is_valid_gstin(candidate):
+            gst_number = candidate
+        else:
+            # Same rule as the text parser: never save an unverified tax id.
+            warnings.append(
+                f"GSTIN-like text '{candidate}' failed its checksum — please verify or clear it"
+            )
+            gst_number = None
+
+    pin_code = _text("pin_code")
+    if pin_code:
+        digits = re.sub(r"\D", "", pin_code)
+        pin_code = digits if len(digits) == 6 else None
+        if pin_code is None:
+            warnings.append("The PIN code did not look like 6 digits — please check it")
+
+    other = raw.get("other_text") or []
+    unmatched = [str(item).strip() for item in other if str(item).strip()] if isinstance(other, list) else []
+    transcript = _text("transcript") or ""
+
+    # Readability: the model said so AND it actually produced something usable.
+    produced_something = bool(firm or name or contact or gst_number)
+    quality = 0.9 if (readable is not False and produced_something) else 0.0
+    if quality == 0.0 and not warnings:
+        warnings.append(UNREADABLE_MESSAGE)
+
+    return {
+        "name": name,
+        "firm_name": firm,
+        "contact": contact,
+        "alternate_contact": alternate,
+        "email": _text("email"),
+        "emails": [_text("email")] if _text("email") else [],
+        "gst_number": gst_number,
+        "address": _text("address"),
+        "city": _text("city"),
+        "state": _text("state"),
+        "pin_code": pin_code,
+        "website": _text("website"),
+        "websites": [_text("website")] if _text("website") else [],
+        "unmatched_lines": unmatched[:MAX_UNMATCHED_LINES],
+        "warnings": warnings,
+        "quality": quality,
+        "raw_text": transcript[:6000],
+    }
+
+
 def _ocr_rapidocr(image_bytes: bytes, timeout: int) -> str:
     """Optional higher-accuracy engine (PaddleOCR models on ONNX).
 
@@ -658,11 +852,15 @@ def _ocr_rapidocr(image_bytes: bytes, timeout: int) -> str:
 
 
 def ocr_image(image_bytes: bytes, engine: Optional[str] = None, timeout: int = 30) -> Dict[str, Any]:
-    """Run OCR and return {engine, text, warnings, quality}.
+    """Run OCR and return {engine, text, warnings, quality, fields}.
 
     ``quality`` is a rough 0..1 measure of how much of the output looks like
     real text rather than noise. Callers use it to refuse to fill a supplier
     record from an unreadable photo.
+
+    ``fields`` is populated only by an engine that returns structured values
+    directly (the vlm engine). When it is present the caller should use it
+    instead of parsing ``text``.
     """
     if not image_bytes:
         raise ValueError("No image supplied")
@@ -675,16 +873,30 @@ def ocr_image(image_bytes: bytes, engine: Optional[str] = None, timeout: int = 3
 
     warnings: List[str] = []
     quality: Optional[float] = None
+    fields: Optional[Dict[str, Any]] = None
     try:
-        if chosen == "rapidocr":
+        if chosen == "vlm":
+            # A vision model returns structured fields directly rather than text
+            # for the parser to untangle.
+            fields = parse_business_card_vlm(image_bytes, timeout)
+            text = fields.get("raw_text") or ""
+            quality = float(fields.get("quality") or 0.0)
+        elif chosen == "rapidocr":
             text = _ocr_rapidocr(image_bytes, timeout)
         else:
             text, quality = _tesseract_with_quality(image_bytes, timeout)
-    except RuntimeError:
-        if chosen == "rapidocr":
-            # Fall back rather than fail the whole capture.
-            warnings.append("RapidOCR unavailable — used Tesseract instead")
+    except Exception as exc:  # noqa: BLE001
+        # An OPT-IN engine that cannot run must never break card capture: a dead
+        # provider, an expired key or a missing package all land here. This must
+        # catch broadly, because the OpenAI SDK raises APIError subclasses (e.g.
+        # InternalServerError for a provider with no working channel) and NOT
+        # RuntimeError. Built-in engines are still allowed to raise, so a real
+        # tesseract fault is not silently masked.
+        if chosen in ("rapidocr", "vlm"):
+            logger.warning("Card OCR engine %s unavailable, using tesseract: %s", chosen, exc)
+            warnings.append(f"{chosen} engine unavailable — used Tesseract instead")
             chosen = "tesseract"
+            fields = None
             text, quality = _tesseract_with_quality(image_bytes, timeout)
         else:
             raise
@@ -692,7 +904,14 @@ def ocr_image(image_bytes: bytes, engine: Optional[str] = None, timeout: int = 3
     if quality is None:
         quality = text_read_quality(text)
 
-    return {"engine": chosen, "text": text, "warnings": warnings, "quality": quality}
+    return {
+        "engine": chosen,
+        "text": text,
+        "warnings": warnings,
+        "quality": quality,
+        # Present only when an engine returned fields directly (vlm).
+        "fields": fields,
+    }
 
 
 # ── Parsing ──────────────────────────────────────────────────────────────────

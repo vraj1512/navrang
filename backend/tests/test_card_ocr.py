@@ -12,6 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.utils import card_ocr
 from app.utils.card_ocr import (
     MAX_UNMATCHED_LINES,
     _orientation_score,
@@ -483,3 +484,108 @@ def test_a_mangled_email_line_is_not_used_as_the_firm_name():
         "Satvam\nGold\nSubhash Mehta\nEmait satyamgoldmumbai@gmailcom"
     )
     assert result["firm_name"] == "Satvam Gold"
+
+# ── The vision-model engine (OCR_ENGINE=vlm) ─────────────────────────────────
+
+def _card_image_bytes():
+    """Render CLEAN_CARD into real JPEG bytes, for the engine-selection tests."""
+    import io as _io
+    from PIL import Image, ImageDraw, ImageFont
+
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 30)
+    except Exception:  # noqa: BLE001 - fall back to whatever Pillow ships
+        try:
+            font = ImageFont.load_default(30)
+        except TypeError:
+            font = ImageFont.load_default()
+
+    image = Image.new("RGB", (760, 300), (245, 238, 190))
+    draw = ImageDraw.Draw(image)
+    y = 20
+    for line in CLEAN_CARD.splitlines():
+        if line.strip():
+            draw.text((20, y), line.strip(), fill=(20, 20, 20), font=font)
+            y += 36
+    buffer = _io.BytesIO()
+    image.save(buffer, format="JPEG", quality=90)
+    return buffer.getvalue()
+
+
+def _vlm_stub(monkeypatch, payload):
+    """Make the vision call return a canned JSON payload."""
+    monkeypatch.setattr(card_ocr, "_vlm_read_card", lambda image_bytes, timeout: payload)
+
+
+def test_vlm_read_is_turned_into_the_same_shape_as_the_text_parser(monkeypatch):
+    _vlm_stub(monkeypatch, {
+        "readable": True,
+        "firm_name": "Satvam Gold",
+        "name": "Subhash Mehta",
+        "contact": "+91 98198 27731",
+        "gst_number": "24AAKFN2459A1ZK",
+        "address": "Shop No. 4, Mirza Street",
+        "city": "Mumbai",
+        "state": "Maharashtra",
+        "pin_code": "400 003",
+        "other_text": ["Bank: HDFC 50100 12345 67"],
+        "transcript": "Satvam Gold\nSubhash Mehta",
+    })
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+
+    assert parsed["firm_name"] == "Satvam Gold"
+    assert parsed["contact"] == "9819827731"          # +91 stripped
+    assert parsed["pin_code"] == "400003"             # space removed
+    assert parsed["gst_number"] == "24AAKFN2459A1ZK"
+    assert parsed["unmatched_lines"] == ["Bank: HDFC 50100 12345 67"]
+    assert parsed["raw_text"] == "Satvam Gold\nSubhash Mehta"
+    assert parsed["quality"] > 0.5
+    # Same keys the text parser returns, so the merge needs no special case.
+    assert set(parsed) >= {"firm_name", "warnings", "unmatched_lines", "raw_text", "quality"}
+
+
+def test_vlm_cannot_smuggle_in_an_invalid_gst_number(monkeypatch):
+    """The model is a witness, not an authority, on tax ids."""
+    _vlm_stub(monkeypatch, {
+        "readable": True, "firm_name": "OM GEMS",
+        "gst_number": "24RAKFNN2459R12K",           # wrong check digit
+    })
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["gst_number"] is None
+    assert any("checksum" in w.lower() for w in parsed["warnings"])
+
+
+def test_vlm_number_that_is_not_a_mobile_is_flagged(monkeypatch):
+    _vlm_stub(monkeypatch, {
+        "readable": True, "firm_name": "OM GEMS", "contact": "02892266145",
+    })
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert any("10-digit" in w for w in parsed["warnings"])
+
+
+def test_vlm_saying_it_cannot_read_gives_a_retake_not_fields(monkeypatch):
+    _vlm_stub(monkeypatch, {"readable": False, "firm_name": None, "transcript": ""})
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["quality"] == 0.0
+    assert parsed["firm_name"] is None
+    assert any("retake" in w.lower() for w in parsed["warnings"])
+
+
+def test_vlm_returning_nothing_usable_is_treated_as_unreadable(monkeypatch):
+    _vlm_stub(monkeypatch, {"readable": True})   # claims readable but found nothing
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["quality"] == 0.0
+    assert any("retake" in w.lower() for w in parsed["warnings"])
+
+
+def test_a_dead_vision_provider_falls_back_to_tesseract(monkeypatch):
+    """An opt-in engine must never be able to break card capture."""
+    def _boom(image_bytes, timeout):
+        raise RuntimeError("provider has no working channel")
+    monkeypatch.setattr(card_ocr, "_vlm_read_card", _boom)
+
+    result = card_ocr.ocr_image(_card_image_bytes(), engine="vlm")
+    assert result["engine"] == "tesseract"
+    assert result["fields"] is None
+    assert any("unavailable" in w.lower() for w in result["warnings"])
+    assert card_ocr.parse_business_card(result["text"])["firm_name"] == "SHREE NAKODA JEWELLERS"
