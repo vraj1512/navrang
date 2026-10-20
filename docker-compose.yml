@@ -87,6 +87,14 @@ services:
       - OPENAI_RAG_FAST_MODEL=${OPENAI_RAG_FAST_MODEL:-gpt-5.5}
       - OPENAI_RAG_MODEL=${OPENAI_RAG_MODEL:-gpt-5.5}
       - RAG_ENABLED=${RAG_ENABLED:-true}
+      # Business-card OCR. tesseract is the free local default; vlm sends the
+      # photo to a vision model whose endpoint/key can differ from the rest of
+      # the app so switching OCR cannot disturb the other AI features.
+      - OCR_ENGINE=${OCR_ENGINE:-tesseract}
+      - CARD_OCR_MODEL=${CARD_OCR_MODEL:-}
+      - CARD_OCR_BASE_URL=${CARD_OCR_BASE_URL:-}
+      - CARD_OCR_API_KEY=${CARD_OCR_API_KEY:-}
+      - CARD_OCR_VLM_TIMEOUT=${CARD_OCR_VLM_TIMEOUT:-90}
     depends_on:
       mongodb:
         condition: service_healthy

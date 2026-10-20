@@ -716,3 +716,29 @@ def test_a_vision_model_email_is_flagged_for_character_level_checking(monkeypatc
     parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
     assert parsed["email"] == "satyamgoldumbai@gmail.com"
     assert any("character by character" in w for w in parsed["warnings"])
+
+
+def test_ocr_can_use_its_own_provider_without_touching_the_rest_of_the_app(monkeypatch):
+    """CARD_OCR_BASE_URL/KEY must override only the OCR engine."""
+    captured = {}
+
+    class _FakeOpenAI:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    import sys
+    import types
+    fake_module = types.ModuleType("openai")
+    fake_module.OpenAI = _FakeOpenAI
+    monkeypatch.setitem(sys.modules, "openai", fake_module)
+
+    monkeypatch.setenv("CARD_OCR_BASE_URL", "https://inference-api.nousresearch.com/v1")
+    monkeypatch.setenv("CARD_OCR_API_KEY", "sk-nous-test")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-app-wide")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.fans/v1")
+
+    card_ocr._vlm_client(30)
+
+    assert captured["base_url"] == "https://inference-api.nousresearch.com/v1"
+    assert captured["api_key"] == "sk-nous-test"
+    assert captured["timeout"] == 30
