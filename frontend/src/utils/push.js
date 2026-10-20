@@ -71,3 +71,36 @@ export async function ensurePushSubscription({ requestPermission = false } = {})
   }
   return true;
 }
+
+/**
+ * Detach this device from the signed-in user's push feed.
+ *
+ * A shop phone is shared. Without this, whoever logged in last keeps receiving
+ * that user's financial notifications after logout. Best-effort: never throws,
+ * and the local subscription is released even if the server call fails.
+ */
+export async function releasePushSubscription() {
+  if (!pushSupported()) return false;
+  try {
+    // navigator.serviceWorker.ready NEVER settles when there is no active
+    // registration, and this runs inside logout — so it could hang the logout
+    // forever. Bound it.
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+    if (!reg) return false;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return false;
+    // Tell the backend first — it needs the endpoint to delete the row.
+    try {
+      await apiClient.post('/push/unsubscribe', { endpoint: sub.endpoint });
+    } catch {
+      /* offline or already gone; still drop it locally */
+    }
+    await sub.unsubscribe();
+    return true;
+  } catch {
+    return false;
+  }
+}

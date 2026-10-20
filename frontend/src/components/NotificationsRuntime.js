@@ -20,6 +20,17 @@ import { ensurePushSubscription, pushSupported } from '../utils/push';
 const POLL_MS = 20000;
 const PROMPT_DISMISS_KEY = 'nj_push_prompt_dismissed';
 
+// Reading storage throws SecurityError when the browser blocks site data, and
+// this runs inside an effect, so an unguarded read took the whole app down to
+// the error screen on every launch.
+const isPromptDismissed = () => {
+  try {
+    return localStorage.getItem(PROMPT_DISMISS_KEY) === '1';
+  } catch {
+    return true;
+  }
+};
+
 const NotificationsRuntime = () => {
   const { user } = useAuth();
   const location = useLocation();
@@ -53,7 +64,7 @@ const NotificationsRuntime = () => {
       pushSupported() &&
       Notification.permission === 'default' &&
       !(isIos && !isStandalone) &&
-      localStorage.getItem(PROMPT_DISMISS_KEY) !== '1'
+      !isPromptDismissed()
     ) {
       setShowPrompt(true);
     }

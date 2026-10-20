@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { setLoggingOut, setApiFirmId, setApiFirmToken } from '../utils/api';
+import { releasePushSubscription } from '../utils/push';
 
 const AuthContext = createContext();
 
@@ -151,6 +152,10 @@ export const AuthProvider = ({ children }) => {
     // Suppress 401-redirect inside apiCall during the brief logout window
     setLoggingOut(true);
     try {
+      // Shared shop phone: drop this device from the departing user's push feed
+      // before the session dies, otherwise the call 401s and the phone keeps
+      // receiving that user's financial notifications.
+      await releasePushSubscription().catch(() => false);
       // 🔒 P1 FIX #5: Call backend to clear httpOnly cookie
       await axios.post(`${API_BASE_URL}/api/auth/logout`, {}, {
         withCredentials: true,
