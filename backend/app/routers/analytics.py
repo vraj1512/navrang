@@ -205,7 +205,9 @@ async def get_dashboard_metrics(
         raise HTTPException(status_code=500, detail="Failed to calculate dashboard metrics")
 @router.get("/analytics/sales-trend")
 async def get_sales_trend(
+    request: Request,
     period: str = "week",  # week, month, year
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -218,8 +220,13 @@ async def get_sales_trend(
     Returns:
         Daily/weekly/monthly aggregated entry data with fine and cash totals
     """
-    # Cache for 5 minutes
-    cache_key = f"analytics:sales_trend:{period}"
+    # Firm-scoped: this endpoint previously aggregated every firm's entries, so
+    # NJ staff saw the IE1 firm's sales. Same pattern as billing's today-stats.
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+
+    # Cache for 5 minutes. The key MUST include the firm or one firm's figures
+    # get served to the other for the whole TTL.
+    cache_key = f"analytics:sales_trend:{firm_id}:{period}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info(f"✓ Cache hit for sales trend {period}")
@@ -243,6 +250,7 @@ async def get_sales_trend(
                 "$match": {
                     "entry_date": {"$gte": start_date.isoformat()},
                     "deleted_at": None,
+                    **firm_scope_filter(firm_id),
                 }
             },
             {
@@ -309,7 +317,9 @@ async def get_sales_trend(
         raise HTTPException(status_code=500, detail="Failed to calculate sales trend")
 @router.get("/analytics/top-suppliers")
 async def get_top_suppliers(
+    request: Request,
     limit: int = 5,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -319,8 +329,13 @@ async def get_top_suppliers(
     Returns:
         List of suppliers with highest pending amounts
     """
-    # Cache for 5 minutes
-    cache_key = f"analytics:top_suppliers:{limit}"
+    # Firm-scoped like every other reporting endpoint. Suppliers themselves are a
+    # SHARED collection with no firm_id, so only the entries and settlements that
+    # carry the money are filtered - filtering suppliers would hide shared ones.
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+
+    # Cache for 5 minutes; firm must be in the key.
+    cache_key = f"analytics:top_suppliers:{firm_id}:{limit}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info("✓ Cache hit for top suppliers")
@@ -340,6 +355,7 @@ async def get_top_suppliers(
             {"$match": {
                 "items": {"$exists": True, "$ne": []},
                 "deleted_at": None,
+                **firm_scope_filter(firm_id),
             }},
             {"$unwind": "$items"},
             {"$group": {
