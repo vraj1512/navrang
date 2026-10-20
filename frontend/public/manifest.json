@@ -5,6 +5,12 @@
   "description": "Business Management System for Navrang Jewellers - Jewelry inventory, customer ledger, supplier management",
   "icons": [
     {
+      "src": "nj-icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "favicon.ico",
       "sizes": "64x64 32x32 24x24 16x16",
       "type": "image/x-icon"
@@ -36,12 +42,18 @@
   ],
   "start_url": "/",
   "display": "standalone",
-  "display_override": ["standalone"],
+  "display_override": [
+    "standalone"
+  ],
   "theme_color": "#D4AF37",
   "background_color": "#000000",
   "orientation": "any",
   "scope": "/",
-  "categories": ["business", "productivity", "finance"],
+  "categories": [
+    "business",
+    "productivity",
+    "finance"
+  ],
   "lang": "en-IN",
   "dir": "ltr",
   "prefer_related_applications": false,
