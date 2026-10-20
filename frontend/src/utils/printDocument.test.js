@@ -37,11 +37,15 @@ describe('openPrintDocument', () => {
     const { openPrintDocument } = load();
     const result = openPrintDocument('https://api.example.com/api/invoices/1/html');
 
+    // No 'noopener' feature string: a window opened with it returns null by
+    // spec, and the null-check would then navigate the page as well (the bug
+    // where Print opened a tab AND replaced the page). The opener is severed
+    // after opening instead.
     expect(window.open).toHaveBeenCalledWith(
       'https://api.example.com/api/invoices/1/html',
       '_blank',
-      'noopener',
     );
+    expect(fakeWindow.opener).toBeNull();
     expect(assign).not.toHaveBeenCalled();
     expect(result).toBe(fakeWindow);
   });

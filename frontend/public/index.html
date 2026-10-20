@@ -18,17 +18,10 @@
         <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
         <!-- PWA Icons -->
-        <!-- iOS builds the home-screen icon from apple-touch-icon ONLY, and it
-             caches that icon BY URL. Three overlapping tags (one unsized, one
-             180, one 512 - a size Apple does not use) made selection ambiguous,
-             and once a blank fetch is cached it stays blank forever. One
-             unambiguous 180x180 plus a version bump forces a re-fetch. -->
-        <!-- iOS caches the home-screen icon by URL and a query string does not
-             reliably bust it, so this is a NEW PATH on purpose: a URL iOS has
-             never fetched cannot be served from its icon cache. Keep the file
-             at /apple-touch-icon.png too, since iOS also auto-discovers it. -->
-        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/app-icon-180.png" />
-        <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="any" />
+        <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
+        <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+        <link rel="apple-touch-icon" sizes="512x512" href="%PUBLIC_URL%/icon-app-512.png" />
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
         <!-- iOS PWA Configuration -->
@@ -98,9 +91,7 @@
         <!-- Install prompt capture. Chrome and Android fire beforeinstallprompt
              during page load, usually BEFORE React has mounted, so a listener
              added in a component effect misses it and the Install button never
-             appears. Catching it here (first thing in head) means the event is
-             never lost. appinstalled clears it so the banner cannot linger
-             after the user actually installed. -->
+             appears. Catching it here means the event is never lost. -->
         <script>
             window.__njInstallPrompt = null;
             window.addEventListener('beforeinstallprompt', function (e) {

@@ -44,7 +44,12 @@ export function openPrintDocument(url) {
 
   let opened = null;
   try {
-    opened = window.open(url, '_blank', 'noopener');
+    // Never pass 'noopener' in the features string: a window opened with it
+    // returns null BY SPECIFICATION, so the null-check below concluded "popup
+    // blocked" and navigated the app as well. That made Print open a new tab
+    // AND replace the page, which is not what a print button should do.
+    // The opener is severed afterwards instead, which is the part that matters.
+    opened = window.open(url, '_blank');
   } catch (e) {
     opened = null;
   }
@@ -53,6 +58,11 @@ export function openPrintDocument(url) {
     // leaving the user staring at an unchanged screen.
     window.location.assign(url);
     return null;
+  }
+  try {
+    opened.opener = null;
+  } catch (e) {
+    /* cross-origin window: nothing to sever */
   }
   return opened;
 }
