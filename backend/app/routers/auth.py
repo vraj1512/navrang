@@ -371,7 +371,12 @@ async def logout(
     # 🔒 SESSION MANAGEMENT: Mark current session as inactive
     try:
         from app.utils.security import hash_string
-        token_hash = hash_string(access_token)[:16] if access_token else None
+        # Must be the FULL hash: sessions are stored keyed by hash_string(token)
+        # in session_service.create_authenticated_session, and validated the same
+        # way. Truncating to 16 chars matched no session, so logout only took
+        # effect via the token blacklist (Redis). With Redis down, or a worker
+        # that never saw the blacklist write, the token stayed valid until exp.
+        token_hash = hash_string(access_token) if access_token else None
 
         if token_hash:
             await database.db.sessions.update_one(
