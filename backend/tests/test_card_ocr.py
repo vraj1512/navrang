@@ -4,6 +4,7 @@ The card text used here is the REAL tesseract output produced on the production
 server, so the tests reflect what the shop will actually get.
 """
 
+import json
 from pathlib import Path
 import sys
 
@@ -630,3 +631,88 @@ Chan tin 4 ARIAT 9nd Floor. Mirza Street, Mumbai - 400 003. '
     assert parsed["city"] == "Mumbai"
     assert parsed["pin_code"] == "400003"
     assert not any("retake" in w.lower() for w in parsed["warnings"])
+
+
+def test_vlm_gets_a_timeout_long_enough_for_a_vision_provider(monkeypatch):
+    """ocr_image's 30s default is a Tesseract budget, not a vision budget.
+
+    A real read took 33s. With the 30s default every VLM call timed out and
+    quietly fell back to Tesseract, so the feature looked enabled while never
+    actually running.
+    """
+    seen = {}
+    stub = {"readable": True, "firm_name": "SATYAM GOLD", "contact": "9819827731",
+            "city": "Mumbai", "pin_code": "400003", "raw_text": "SATYAM GOLD",
+            "quality": 0.9, "warnings": []}
+
+    def _capture(image_bytes, timeout):
+        seen["timeout"] = timeout
+        return dict(stub)
+
+    monkeypatch.setattr(card_ocr, "parse_business_card_vlm", _capture)
+    monkeypatch.delenv("CARD_OCR_VLM_TIMEOUT", raising=False)
+    result = card_ocr.ocr_image(b"irrelevant", engine="vlm")
+    assert seen["timeout"] >= 90
+    assert result["engine"] == "vlm"
+    assert result["fields"]["firm_name"] == "SATYAM GOLD"
+    assert not result["warnings"]
+
+
+def test_vlm_timeout_floor_is_configurable(monkeypatch):
+    seen = {}
+
+    def _capture(image_bytes, timeout):
+        seen["timeout"] = timeout
+        return {"readable": True, "firm_name": "X JEWELLERS", "quality": 0.9,
+                "warnings": [], "raw_text": "X JEWELLERS"}
+
+    monkeypatch.setattr(card_ocr, "parse_business_card_vlm", _capture)
+    monkeypatch.setenv("CARD_OCR_VLM_TIMEOUT", "150")
+    card_ocr.ocr_image(b"irrelevant", engine="vlm")
+    assert seen["timeout"] == 150
+
+    monkeypatch.setenv("CARD_OCR_VLM_TIMEOUT", "40")
+    card_ocr.ocr_image(b"irrelevant", engine="vlm", timeout=60)
+    assert seen["timeout"] == 60   # an explicit longer timeout still wins
+
+
+def test_two_landlines_are_not_fused_into_one_number(monkeypatch):
+    """A card printing "Tel: 23451493, 61834028" must not become 2345149361834028.
+
+    Stripping non-digits before splitting fused them into a 16-digit number that
+    looks like a real phone, and it was saved with no warning at all.
+    """
+    _vlm_stub(monkeypatch, {"readable": True, "firm_name": "SATYAM GOLD",
+                            "alternate_contact": "23451493, 61834028"})
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["alternate_contact"] == "23451493"
+    assert any("more than one phone number" in w for w in parsed["warnings"])
+    assert "2345149361834028" not in json.dumps(parsed)
+
+
+def test_a_single_alternate_phone_is_kept_without_a_warning(monkeypatch):
+    _vlm_stub(monkeypatch, {"readable": True, "firm_name": "SATYAM GOLD",
+                            "alternate_contact": "+91 22 2345 1493"})
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["alternate_contact"] == "912223451493"
+    assert not any("phone number" in w for w in parsed["warnings"])
+
+
+def test_an_implausible_alternate_phone_is_dropped_and_flagged(monkeypatch):
+    _vlm_stub(monkeypatch, {"readable": True, "firm_name": "SATYAM GOLD",
+                            "alternate_contact": "12345"})
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["alternate_contact"] is None
+    assert any("did not look like a phone" in w for w in parsed["warnings"])
+
+
+def test_a_vision_model_email_is_flagged_for_character_level_checking(monkeypatch):
+    """The same photo gave 'satyamkolumbai', 'satyamgoldumbai' and the correct
+    'satyamgoldmumbai' across three reads. A local part cannot be validated, and
+    a wrong address fails silently forever, so it is flagged, not trusted."""
+    _vlm_stub(monkeypatch, {"readable": True, "firm_name": "SATYAM GOLD",
+                            "contact": "9819827731",
+                            "email": "satyamgoldumbai@gmail.com"})
+    parsed = card_ocr.parse_business_card_vlm(b"irrelevant")
+    assert parsed["email"] == "satyamgoldumbai@gmail.com"
+    assert any("character by character" in w for w in parsed["warnings"])

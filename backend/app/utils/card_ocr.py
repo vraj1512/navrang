@@ -797,7 +797,26 @@ def parse_business_card_vlm(image_bytes: bytes, timeout: int = 60) -> Dict[str, 
 
     alternate = _text("alternate_contact")
     if alternate:
-        alternate = re.sub(r"\D", "", alternate) or None
+        # A card often prints two landlines: "Tel: 23451493, 61834028". Stripping
+        # every non-digit first fused them into '2345149361834028', a 16-digit
+        # number that looks like a real but wrong phone and was saved with no
+        # warning at all. Split on the separators BEFORE normalising digits.
+        pieces = [re.sub(r"\D", "", part)
+                  for part in re.split(r"[,;/|]|\band\b|\bor\b", alternate)]
+        pieces = [piece for piece in pieces if piece]
+        if len(pieces) > 1:
+            warnings.append(
+                "The card prints more than one phone number "
+                f"({', '.join(pieces)}) — only the first was filled in, "
+                "please add the others yourself"
+            )
+        alternate = pieces[0] if pieces else None
+        if alternate and not 6 <= len(alternate) <= 13:
+            warnings.append(
+                f"The alternate phone '{alternate}' did not look like a phone "
+                "number — please check it"
+            )
+            alternate = None
 
     gst_number = _text("gst_number")
     if gst_number:
@@ -828,13 +847,26 @@ def parse_business_card_vlm(image_bytes: bytes, timeout: int = 60) -> Dict[str, 
     if quality == 0.0 and not warnings:
         warnings.append(UNREADABLE_MESSAGE)
 
+    email = _text("email")
+    if email:
+        # A vision model drops and swaps letters inside long runs far more
+        # readily than it does in ordinary words. On one real card
+        # satyamgoldmumbai@gmail.com came back as 'satyamkolumbai',
+        # 'satyamgoldumbai' and correctly across three reads of the SAME photo.
+        # Nothing can validate a local part, so it is flagged rather than
+        # trusted: a wrong address fails silently forever, unlike a blank one.
+        warnings.append(
+            f"Please check the email '{email}' character by character — "
+            "a vision model can drop a letter"
+        )
+
     return {
         "name": name,
         "firm_name": firm,
         "contact": contact,
         "alternate_contact": alternate,
-        "email": _text("email"),
-        "emails": [_text("email")] if _text("email") else [],
+        "email": email,
+        "emails": [email] if email else [],
         "gst_number": gst_number,
         "address": _text("address"),
         "city": _text("city"),
@@ -901,7 +933,16 @@ def ocr_image(image_bytes: bytes, engine: Optional[str] = None, timeout: int = 3
         if chosen == "vlm":
             # A vision model returns structured fields directly rather than text
             # for the parser to untangle.
-            fields = parse_business_card_vlm(image_bytes, timeout)
+            #
+            # Vision providers are far slower than local Tesseract: a single card
+            # took 33s here, and the same provider answered a plain completion in
+            # 43s. ocr_image's default timeout is 30s because that is generous
+            # for Tesseract, so leaving it in place made every VLM read time out
+            # and silently fall back to Tesseract — the feature appeared to be
+            # "on" while never actually running. The floor is configurable
+            # because provider latency varies a lot.
+            vlm_floor = int(os.getenv("CARD_OCR_VLM_TIMEOUT") or 90)
+            fields = parse_business_card_vlm(image_bytes, max(timeout, vlm_floor))
             text = fields.get("raw_text") or ""
             quality = float(fields.get("quality") or 0.0)
         elif chosen == "rapidocr":
