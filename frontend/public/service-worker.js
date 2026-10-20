@@ -19,7 +19,7 @@
  * register() call in src/utils/notifications.js, then redeploy frontend.
  */
 
-const CACHE_NAME = 'navrang-static-v4';  // v4: precaches the offline icon too
+const CACHE_NAME = 'navrang-static-v5';  // v5: offline card uses the light icon
 
 // Precache ONLY the offline shell. Real HTML is never cached (see fetch below).
 const OFFLINE_URL = '/offline.html';
@@ -39,7 +39,7 @@ self.addEventListener('install', (event) => {
         await cache.add(new Request(OFFLINE_URL, { cache: 'reload' }));
         // The offline card shows this icon; without it the one page a
         // user sees when offline has a broken image.
-        await cache.add(new Request('/icon-app-192.png', { cache: 'reload' }));
+        await cache.add(new Request('/nj-icon-192.png', { cache: 'reload' }));
       } catch (e) {
         /* offline shell is a nicety; never block install */
       }

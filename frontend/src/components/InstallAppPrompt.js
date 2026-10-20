@@ -92,7 +92,7 @@ export default function InstallAppPrompt() {
       <div className="mx-auto max-w-lg rounded-2xl border border-amber-200 bg-white p-3.5 shadow-xl">
         <div className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-black">
-            <img src="/icon-app-192.png" alt="" className="h-9 w-9 rounded-lg" />
+            <img src="/nj-icon-192.png" alt="" className="h-9 w-9 rounded-lg" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-gray-900">Install NJ app</div>
