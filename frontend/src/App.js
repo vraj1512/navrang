@@ -106,6 +106,7 @@ const StockImportCatalog = lazy(() => import("./pages/StockImportCatalog"));
 const StockPhotoCapture = lazy(() => import("./pages/StockPhotoCapture"));
 const StockBatchDetail = lazy(() => import("./features/stock/StockBatchDetail"));
 const HUIDManager = lazy(() => import("./pages/HUIDManager"));
+const IE1Melting = lazy(() => import("./pages/IE1Melting"));
 const HallmarkDispatch = lazy(() => import("./pages/HallmarkDispatch"));
 
 // 🔧 Admin Tools - NEW MODULES
@@ -749,6 +750,16 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['huid']}>
                             <HUIDManager />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* IE1 melting — owner only, IE1 firm view only */}
+                      <Route
+                        path="/ie1/melting"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <IE1Melting />
                           </ProtectedRoute>
                         }
                       />

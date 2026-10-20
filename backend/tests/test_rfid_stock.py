@@ -1151,6 +1151,72 @@ def test_staff_cannot_mark_or_restore_melted_stock(monkeypatch):
     collection.update_one.assert_not_awaited()
 
 
+def test_melt_is_owner_only(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    with pytest.raises(stock.HTTPException) as denied:
+        asyncio.run(stock.melt_stock_item(
+            14888,
+            request=SimpleNamespace(client=None),
+            current_user={"username": "vivek", "role": "staff"},
+        ))
+
+    assert denied.value.status_code == 403
+
+
+def test_melt_moves_huid_to_manager_and_unmelt_restores_it(monkeypatch):
+    item = stock_item(14888, status="in_stock", huids=[{"huid": "AB12CD", "weight_grams": 5.0}])
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)),
+    )
+    huid_entries = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+        delete_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, huid_entries=huid_entries),
+    )
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    melted = asyncio.run(stock.melt_stock_item(
+        14888,
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vraj", "role": "admin"},
+    ))
+
+    assert melted["huid_moved"] == ["AB12CD"]
+    inserted = huid_entries.insert_one.await_args.args[0]
+    assert inserted["huid"] == "AB12CD"
+    assert inserted["notes"].startswith("Auto-added from IE1 melt")
+    status_update, clear_update = stock_items.update_one.await_args_list
+    assert status_update.args[1]["$set"]["status"] == "melted"
+    assert clear_update.args[1]["$set"]["huids"][0]["huid"] == ""
+    melt_call_count = len(stock_items.update_one.await_args_list)
+
+    stock_items.find_one.return_value = {
+        **item,
+        "status": "melted",
+        "huids": [{"huid": ""}],
+        "released_huids": ["AB12CD"],
+    }
+    huid_entries.find_one.return_value = {"id": "entry-1"}
+
+    undone = asyncio.run(stock.unmelt_stock_item(
+        14888,
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vraj", "role": "admin"},
+    ))
+
+    assert undone["huid_restored"] == ["AB12CD"]
+    assert huid_entries.delete_one.await_args.args[0] == {"id": "entry-1"}
+    unmelt_status = stock_items.update_one.await_args_list[melt_call_count].args[1]["$set"]
+    assert unmelt_status["status"] == "in_stock"
+
+
 def test_stock_list_filters_inventory_fields_and_search(monkeypatch):
     collection = SimpleNamespace(
         count_documents=AsyncMock(return_value=0),
