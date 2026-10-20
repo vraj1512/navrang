@@ -589,3 +589,44 @@ def test_a_dead_vision_provider_falls_back_to_tesseract(monkeypatch):
     assert result["fields"] is None
     assert any("unavailable" in w.lower() for w in result["warnings"])
     assert card_ocr.parse_business_card(result["text"])["firm_name"] == "SHREE NAKODA JEWELLERS"
+
+
+# A real Tesseract read of an actual photographic business card: the printed
+# side was a script-font logo on a pale yellow card, and Tesseract produced
+# letter-shaped noise with a quality of 0.40 — above the 0.35 gate. It was then
+# accepted as content and pre-filled the supplier record with
+# firm_name ". ¥ iS" and name "= S".
+SCRIPT_LOGO_READ = """. ¥ iS
+= oye _ :
+7 Wey
+
+3 4 iS
+= S
+NERO ROR CR SY TOON MRSS TA NORA we ee, REECE
+"""
+
+
+def test_letter_shaped_noise_does_not_become_a_firm_name():
+    """Noise that happens to score over the ratio gate must still be rejected.
+
+    The ratio alone is not enough: a short dump of gibberish can be half
+    "word-shaped" fragments like 'oye' and 'Wey' and clear any threshold.
+    """
+    parsed = card_ocr.parse_business_card(SCRIPT_LOGO_READ)
+    assert parsed["firm_name"] is None
+    assert parsed["name"] is None
+    assert parsed["contact"] is None
+    assert any("retake" in w.lower() for w in parsed["warnings"])
+
+
+def test_the_readable_side_of_that_same_card_is_still_parsed():
+    """The guard must reject noise without losing a genuine read."""
+    read = """: Subhash Mehta
+: +91 9819827731
+Chan tin 4 ARIAT 9nd Floor. Mirza Street, Mumbai - 400 003. '
+"""
+    parsed = card_ocr.parse_business_card(read)
+    assert parsed["contact"] == "9819827731"
+    assert parsed["city"] == "Mumbai"
+    assert parsed["pin_code"] == "400003"
+    assert not any("retake" in w.lower() for w in parsed["warnings"])

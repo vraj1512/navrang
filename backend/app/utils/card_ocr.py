@@ -451,6 +451,29 @@ def _good_token_count(text: str) -> int:
     return count
 
 
+def _has_usable_substance(text: str) -> bool:
+    """Did this read produce at least one thing that is unambiguously real?
+
+    The quality ratio alone can be cleared by a short dump of gibberish. A real
+    read of a script-font logo card produced
+
+        . ¥ iS / = oye _ : / 7 Wey / NERO ROR CR SY TOON MRSS
+
+    where 'oye', 'Wey', 'TOON' and 'REECE' are all word-shaped by accident, so
+    it scored 0.40 and sailed past the 0.35 gate. That read then pre-filled the
+    supplier record with firm_name '. ¥ iS'.
+
+    So require one anchor that junk cannot fake: a run of four or more digits
+    (a phone, PIN or order number) or a single believable word of six or more
+    letters. Every real business card has one of those.
+    """
+    text = text or ""
+    if re.search(r"\d{4,}", text):
+        return True
+    return any(_looks_like_word(token)
+               for token in re.findall(r"[A-Za-z]{6,}", text))
+
+
 def text_read_quality(text: str) -> float:
     """Proportion of the output that looks like real text rather than noise.
 
@@ -1190,7 +1213,7 @@ def parse_business_card(text: str) -> Dict[str, Any]:
             "quality": quality, "raw_text": (text or "").strip()[:6000],
         }
 
-    if quality < MIN_USABLE_TEXT_QUALITY:
+    if quality < MIN_USABLE_TEXT_QUALITY or not _has_usable_substance(text):
         # Covers both the noisy read and the photo that produced no text at all.
         # "No phone number found" would imply the card WAS read and simply had
         # no phone on it, which is misleading when nothing could be read.
