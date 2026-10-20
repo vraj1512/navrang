@@ -24,7 +24,9 @@ from app.scheduler.jobs import (
     radhika_market_snapshot_job,
 )
 from app.scheduler.heartbeat import (
+    WATCHDOG_ID,
     attach_listeners,
+    record_job_status,
     run_watchdog,
 )
 from app.services.scheduled_reminders import (
@@ -193,6 +195,15 @@ async def setup_scheduler() -> AsyncIOScheduler:
         id="scheduler_watchdog",
         replace_existing=True,
     )
+    # Stamp the watchdog's own heartbeat at startup, before the scheduler runs.
+    # Without this /health measured a restarted worker against the previous run
+    # and reported "stale" for the few seconds between container up and the job
+    # finishing - enough for a deploy's own health gate to abort.
+    try:
+        await record_job_status(cache_service.redis_client, WATCHDOG_ID, "starting")
+    except Exception as exc:  # noqa: BLE001 - never block startup
+        logging.warning("Could not stamp startup heartbeat: %s", exc)
+
     attach_listeners(scheduler, lambda: cache_service.redis_client)
 
     return scheduler
