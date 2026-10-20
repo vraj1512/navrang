@@ -337,13 +337,13 @@ async def global_search(
     rx = {"$regex": term, "$options": "i"}
     out: dict = {"query": q, "customers": [], "invoices": [], "stock": [], "suppliers": []}
 
-    async for c in database.db.customers.find({**_NOT_DELETED, "$or": [{"name": rx}, {"contact": rx}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
+    async for c in database.db.customers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
         out["customers"].append({"id": c.get("id"), "name": c.get("name"), "contact": c.get("contact")})
 
-    async for s in database.db.suppliers.find({**_NOT_DELETED, "$or": [{"name": rx}, {"contact": rx}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
+    async for s in database.db.suppliers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
         out["suppliers"].append({"id": s.get("id"), "name": s.get("name"), "contact": s.get("contact")})
 
-    async for i in database.db.invoices.find({**_NOT_DELETED, "$or": [{"invoice_number": rx}, {"customer_name": rx}]}, {"id": 1, "invoice_number": 1, "customer_name": 1, "grand_total": 1, "status": 1}).limit(limit):
+    async for i in database.db.invoices.find({"$and": [_NOT_DELETED, {"$or": [{"invoice_number": rx}, {"customer_name": rx}]}]}, {"id": 1, "invoice_number": 1, "customer_name": 1, "grand_total": 1, "status": 1}).limit(limit):
         out["invoices"].append({
             "id": i.get("id"), "invoice_number": i.get("invoice_number"),
             "customer_name": i.get("customer_name"),
@@ -351,7 +351,7 @@ async def global_search(
         })
 
     tag_rx = {"$regex": f"^{term}$", "$options": "i"}
-    async for s in database.db.stock_items.find({**_NOT_DELETED, "$or": [{"tag_number": tag_rx}, {"item_name": rx}, {"huid": rx}]}, {"id": 1, "tag_number": 1, "item_name": 1, "status": 1, "net_weight_grams": 1, "purity": 1}).limit(limit):
+    async for s in database.db.stock_items.find({"$and": [_NOT_DELETED, {"$or": [{"tag_number": tag_rx}, {"item_name": rx}, {"huid": rx}]}]}, {"id": 1, "tag_number": 1, "item_name": 1, "status": 1, "net_weight_grams": 1, "purity": 1}).limit(limit):
         out["stock"].append({
             "id": s.get("id"), "tag_number": s.get("tag_number"), "item_name": s.get("item_name"),
             "status": s.get("status"), "net_weight_grams": _as_float(s.get("net_weight_grams")),
