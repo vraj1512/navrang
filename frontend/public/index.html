@@ -3,7 +3,10 @@
     <head>
         <meta charset="utf-8" />
         <!-- OPTIMIZED VIEWPORT: Prevents zoom, perfect for iPhone 16 Pro Max & S22 Ultra -->
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+        <!-- No maximum-scale/user-scalable: iOS ignores them anyway, so they only
+             made Android unzoomable - the same build behaved differently per
+             platform, and staff could not pinch to read a small figure. -->
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
         <!-- Theme Colors (matches your gold branding) -->
         <meta name="theme-color" content="#D4AF37" />
@@ -84,6 +87,25 @@
         </style>
 
         <!-- Mobile optimizations -->
+
+        <!-- Install prompt capture. Chrome and Android fire beforeinstallprompt
+             during page load, usually BEFORE React has mounted, so a listener
+             added in a component effect misses it and the Install button never
+             appears. Catching it here (first thing in head) means the event is
+             never lost. appinstalled clears it so the banner cannot linger
+             after the user actually installed. -->
+        <script>
+            window.__njInstallPrompt = null;
+            window.addEventListener('beforeinstallprompt', function (e) {
+                e.preventDefault();
+                window.__njInstallPrompt = e;
+                window.dispatchEvent(new Event('nj-install-available'));
+            });
+            window.addEventListener('appinstalled', function () {
+                window.__njInstallPrompt = null;
+                try { localStorage.setItem('nj_install_prompt_v1', 'hidden'); } catch (err) {}
+            });
+        </script>
 
         <title>NJ - Navrang Jewellers</title>
     </head>

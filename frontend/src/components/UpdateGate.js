@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 
 const POLL_MS = 30000; // match sibling app cadence — ask within ~30s of a deploy
 const TOAST_ID = 'nj-update-available';
+const REARM_MS = 10 * 60 * 1000; // ask again after 10 minutes on a newer build
 
 async function fetchVersion() {
   try {
@@ -70,6 +71,10 @@ const UpdateGate = () => {
 
       if (current !== baselineRef.current && !promptedRef.current) {
         promptedRef.current = true;
+        // Re-arm so a dismissed prompt is offered again on a later build. Until
+        // now one dismissal silenced the prompt for the life of the page, which
+        // on a suspended iOS PWA can be days.
+        window.setTimeout(() => { promptedRef.current = false; }, REARM_MS);
         toast('New version ready', {
           id: TOAST_ID,
           description: 'Tap Update to load the latest, faster version.',

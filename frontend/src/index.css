@@ -735,6 +735,15 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   background: rgba(255, 255, 255, 0.3);
 }
 
+/* Fixed bars escape the safe-area padding on .App, so they need their own.
+   OrderDetail already used this class name but nothing defined it. */
+.safe-area-inset-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+.safe-area-inset-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
 /* ── Printing is always light ───────────────────────────────────────────────
    Paper has no dark mode. Printing an app screen while the dark theme is on
    produced unreadable pages: dark backgrounds either flood the page with ink

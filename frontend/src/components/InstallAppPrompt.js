@@ -36,19 +36,32 @@ export default function InstallAppPrompt() {
       if (localStorage.getItem(DISMISS_KEY) === 'hidden') return undefined;
     } catch { /* private mode */ }
 
-    const onBeforeInstall = (event) => {
-      event.preventDefault();
+    // Chrome fires beforeinstallprompt during page load, usually before this
+    // component mounts. index.html catches it first and dispatches this event,
+    // so read the already-captured one as well as listening for a later one.
+    const adopt = (event) => {
+      if (!event) return;
       setPromptEvent(event);
       setVisible(true);
     };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    adopt(window.__njInstallPrompt);
+    const onAvailable = () => adopt(window.__njInstallPrompt);
+    window.addEventListener('nj-install-available', onAvailable);
+
+    const onInstalled = () => {
+      window.__njInstallPrompt = null;
+      setPromptEvent(null);
+      setVisible(false);
+    };
+    window.addEventListener('appinstalled', onInstalled);
 
     // iOS has no install event — offer instructions instead.
     if (isIos()) setShowIosSteps(true);
 
     const timer = window.setTimeout(() => setVisible(true), 4000);
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('nj-install-available', onAvailable);
+      window.removeEventListener('appinstalled', onInstalled);
       window.clearTimeout(timer);
     };
   }, []);
@@ -66,6 +79,7 @@ export default function InstallAppPrompt() {
       if (choice?.outcome === 'accepted') dismiss();
     } catch { /* user dismissed */ }
     setPromptEvent(null);
+    window.__njInstallPrompt = null;
   };
 
   if (!visible) return null;

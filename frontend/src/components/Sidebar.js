@@ -254,7 +254,9 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         className={[
           'flex flex-col bg-white text-[#1F1612] flex-shrink-0',
           // Mobile: fixed drawer, pad bottom so content clears the bottom nav bar
-          'fixed inset-y-0 left-0 z-50 w-72 pb-24',
+          // pt: fixed elements escape the safe-area padding on .App, so an
+          // installed iOS PWA put the logo and close button under the clock.
+          'fixed inset-y-0 left-0 z-50 w-72 pb-24 pt-[env(safe-area-inset-top)]',
           'transition-transform duration-300 ease-in-out',
           isOpen ? 'translate-x-0' : '-translate-x-full',
           // Desktop: permanent sidebar, no bottom nav so remove the padding
