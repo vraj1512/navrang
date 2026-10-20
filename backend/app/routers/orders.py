@@ -65,6 +65,30 @@ def _order_firm_filter(firm_id: str) -> dict:
     return firm_scope_filter(firm_id)
 
 
+async def _scoped_order_or_404(
+    order_id: str,
+    firm_id: Optional[str],
+    request: Request,
+    *,
+    include_deleted: bool = False,
+) -> dict:
+    """Fetch an order only if it is inside the caller's firm scope.
+
+    Every order mutation used to look an order up by id alone, so a user of one
+    firm could cancel or pay the other firm's order given its id (and invoice
+    ids are reachable through global search). Raises 404, never 403, so a
+    cross-firm id is not even confirmed to exist.
+    """
+    resolved_firm_id = verify_firm_access(firm_id or "NJ", request)
+    query = {"id": order_id, **_order_firm_filter(resolved_firm_id)}
+    if not include_deleted:
+        query["deleted_at"] = None
+    order = await database.db.orders.find_one(query)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+
 # ============== HELPER FUNCTIONS ==============
 
 async def release_inventory_for_order(order_id: str, current_user: dict, session=None) -> dict:
@@ -827,8 +851,10 @@ async def update_order(
 @router.delete("/orders/{order_id}")
 async def cancel_order(
     order_id: str,
+    request: Request,
     force: bool = Query(False, description="Permanently delete order (cannot be undone)"),
     reason: str = Query(None, min_length=10, description="Cancellation reason"),
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -836,14 +862,11 @@ async def cancel_order(
 
     Admin only. Requires reason for soft delete.
     """
-    # For force delete, find any order (even already deleted)
-    if force:
-        existing = await database.db.orders.find_one({"id": order_id})
-    else:
-        existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
-
-    if not existing:
-        raise HTTPException(status_code=404, detail="Order not found")
+    # Firm-scoped: an admin of one firm must not be able to force-delete the
+    # other firm's order by id. include_deleted keeps force delete working.
+    existing = await _scoped_order_or_404(
+        order_id, firm_id, request, include_deleted=bool(force)
+    )
 
     # FORCE DELETE: Permanently delete order and all related data
     if force:
@@ -1491,6 +1514,8 @@ async def _record_payment_atomic(
 async def record_payment(
     order_id: str,
     payment_data: OrderPaymentCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -1513,9 +1538,7 @@ async def record_payment(
                 idempotency_fingerprint,
             )
 
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if order.get("status") == "cancelled":
         raise HTTPException(status_code=400, detail="Cannot pay for cancelled orders")
 
