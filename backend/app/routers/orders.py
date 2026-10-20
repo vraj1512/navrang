@@ -264,6 +264,7 @@ async def validate_gold_rate(client_rate: float, purity: str = "22K") -> float:
 @router.post("/orders", response_model=Order)
 async def create_order(
     order_data: OrderCreate,
+    request: Request,
     current_user: dict = Depends(require_order_access)
 ):
     """
@@ -279,7 +280,10 @@ async def create_order(
         async with session.start_transaction():
             try:
                 # Generate order number (atomic counter - already thread-safe)
-                order_firm_id = order_data.firm_id or "NJ"
+                # The IE1 middleware only guards the QUERY string, so a body
+                # firm_id of "IE1" skipped the firm token entirely. Verify it
+                # here; the client already sends X-Firm-Token on every call.
+                order_firm_id = verify_firm_access(order_data.firm_id or "NJ", request)
                 order_number = await generate_order_number(firm_id=order_firm_id)
 
                 # Process items and lock rates
