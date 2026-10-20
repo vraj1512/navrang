@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import uuid
+from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -178,10 +179,16 @@ async def setup_scheduler() -> AsyncIOScheduler:
     # fresh and alert admins when one is overdue. The watchdog records its
     # own heartbeat, so a dead worker also becomes visible (via /api/health)
     # instead of the whole scheduler failing silently.
+    # next_run_time=now: an interval trigger's FIRST run is one interval away,
+    # so after every restart the watchdog had no heartbeat for 15 minutes while
+    # /health still measured it against a 45 minute limit carried over from
+    # before the restart. The result was a degraded /health for up to 15 minutes
+    # after each deploy, which aborted the deploy's own health gate.
     scheduler.add_job(
         run_watchdog,
         "interval",
         minutes=15,
+        next_run_time=datetime.now(timezone.utc),
         kwargs={"redis": cache_service.redis_client},
         id="scheduler_watchdog",
         replace_existing=True,
