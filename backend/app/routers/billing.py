@@ -1001,6 +1001,7 @@ async def search_customers_for_billing(
 @router.post("/invoices/draft")
 async def create_draft_invoice(
     invoice_data: InvoiceCreate,
+    request: Request,
     current_user: dict = Depends(require_billing_create)
 ):
     """Create a new draft invoice. Reusing an idempotency key returns the same draft."""
@@ -1028,7 +1029,13 @@ async def create_draft_invoice(
     _validate_invoice_stock_lines(invoice_dict.get("items", []))
     _assert_no_forged_cashfree_payments([], invoice_dict.get("payments", []))
     # Ensure firm_id is always stored; default to "NJ" if not provided
-    invoice_dict["firm_id"] = (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None) or invoice_dict.get("firm_id") or "NJ"
+    # Same hole as orders: the IE1 middleware only guards the query string, so a
+    # body firm_id of "IE1" bypassed the firm token. Verify before storing.
+    invoice_dict["firm_id"] = verify_firm_access(
+        (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None)
+        or invoice_dict.get("firm_id") or "NJ",
+        request,
+    )
     # Remove invoice_number when null so the sparse unique index skips this document.
     # MongoDB 8 indexes documents with { invoice_number: null } even under sparse=True;
     # only absent fields are skipped. Drafts/estimates have no number yet — omit the field.
