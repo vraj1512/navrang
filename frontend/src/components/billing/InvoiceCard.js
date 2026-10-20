@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
+import { openPrintDocument } from '../../utils/printDocument';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
 import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink } from 'lucide-react';
@@ -331,9 +332,9 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
-              <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`,'_blank');}}/>
+              <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`);}}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
-              <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
+              <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`);}}/>
               {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
               {canEditFinalized && !splitBlockReason && (invoice.items_count || detail?.items?.length || 0) > 1 && <Btn icon={Scissors} label="Split" onClick={openSplit} color="amber"/>}
               {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Collect Online'} onClick={() => setShowCashfree(true)} color="amber"/>}

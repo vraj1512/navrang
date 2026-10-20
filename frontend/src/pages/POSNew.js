@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { openPrintDocument } from '../utils/printDocument';
 import { compute21KRate, roundQuotationRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
 import {
@@ -1418,13 +1419,13 @@ export default function POSNew() {
     if (!finalInvoice?.id) return;
     const fid = getApiFirmId(), ftok = getApiFirmToken();
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
-    window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
+    openPrintDocument(`${API}/api/invoices/${finalInvoice.id}/html${q}`);
   };
   const openCert = i => {
     if (!finalInvoice?.id) return;
     const fid = getApiFirmId(), ftok = getApiFirmToken();
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
-    window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
+    openPrintDocument(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`);
   };
   const shareWhatsApp = () => {
     const f = finalInvoice || {};

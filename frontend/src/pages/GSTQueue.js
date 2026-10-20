@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2, User, Plus,
   AlertCircle, Phone, CheckCircle, X, Printer, Share2, ArrowLeftRight } from 'lucide-react';
 import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { openPrintDocument } from '../utils/printDocument';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ConvertRevealTap from '../components/billing/ConvertRevealTap';
 import { useAuth } from '../contexts/AuthContext';
@@ -453,7 +454,7 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-green-50 text-green-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Share2 size={11} /> Share
                       </button>
-                      <button onClick={(e) => { e.stopPropagation(); window.open(invoiceUrl, '_blank'); }}
+                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(invoiceUrl); }}
                         className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Invoice
                       </button>
