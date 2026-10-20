@@ -40,6 +40,9 @@ const Login = () => {
   const [locationState, setLocationState] = useState('idle'); // idle|requesting|ready|blocked
   const [locationMessage, setLocationMessage] = useState('');
   const [coords, setCoords] = useState(null);
+  // The auto-trigger effect runs once, so it would capture a stale `coords`.
+  // Mirror the latest position into a ref for it to read.
+  const coordsRef = useRef(coords);
 
   const checkLocation = async () => {
     setLocationState('requesting');
@@ -47,11 +50,13 @@ const Login = () => {
     try {
       const position = await requestPosition();
       setCoords(position);
+      coordsRef.current = position;
       setLocationState('ready');
       setLocationMessage('Shop location confirmed.');
       return true;
     } catch (error) {
       setCoords(null);
+      coordsRef.current = null;
       setLocationState('blocked');
       setLocationMessage(error?.message || 'Could not read your location.');
       return false;
@@ -82,7 +87,7 @@ const Login = () => {
       const hasRegistered = localStorage.getItem('device_lock_registered') === 'true';
       if (supported && hasRegistered) {
         // Auto-trigger device lock immediately
-        const result = await loginBiometricDiscoverable();
+        const result = await loginBiometricDiscoverable(coordsRef.current);
         if (result.success) {
           await loginWithBiometric(result.user);
           // Fresh login must always start in NJ — drop any stale IE1 state.
@@ -179,7 +184,7 @@ const Login = () => {
 
   const handleDeviceLockLogin = async () => {
     setBiometricLoading(true);
-    const result = await loginBiometricDiscoverable();
+    const result = await loginBiometricDiscoverable(coordsRef.current);
 
     if (result.success) {
       await loginWithBiometric(result.user);
