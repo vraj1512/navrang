@@ -23,7 +23,11 @@
              180, one 512 - a size Apple does not use) made selection ambiguous,
              and once a blank fetch is cached it stays blank forever. One
              unambiguous 180x180 plus a version bump forces a re-fetch. -->
-        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png?v=2" />
+        <!-- iOS caches the home-screen icon by URL and a query string does not
+             reliably bust it, so this is a NEW PATH on purpose: a URL iOS has
+             never fetched cannot be served from its icon cache. Keep the file
+             at /apple-touch-icon.png too, since iOS also auto-discovers it. -->
+        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/app-icon-180.png" />
         <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="any" />
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
