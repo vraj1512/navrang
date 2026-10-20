@@ -2589,6 +2589,9 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(invoices): support slash-containing linked invoice numbers",commit:"1c16dd7"},
     {type:"fix",title:"fix(stock): canonicalize item name and category as uppercase",commit:"052a37b"},
     {type:"fix",title:"fix(updates): restore missing typeConfig so /updates loads",commit:"1943d20"}
+  ]},
+  {date:"2026-10-20",updates:[
+    {type:"feat",title:"feat(ie1): add owner-only melting with HUID hand-off",commit:"e95e784"}
   ]}
 ];
 export default GIT_UPDATES;
