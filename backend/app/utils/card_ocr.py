@@ -701,6 +701,8 @@ def _vlm_client(timeout: int):
     OpenAI(api_key=...) would ignore that and send the key to the wrong host.
     Falls back to a plain client when the app config is unavailable.
     """
+    import os
+
     try:
         from openai import OpenAI
     except ImportError as exc:  # pragma: no cover - openai is optional
@@ -714,10 +716,21 @@ def _vlm_client(timeout: int):
         logger.debug("ai_config unavailable for the vlm engine: %s", exc)
 
     if not kwargs.get("api_key"):
-        import os
         kwargs["api_key"] = os.getenv("OPENAI_API_KEY")
     if not kwargs.get("api_key"):
         raise RuntimeError("No API key is configured, so OCR_ENGINE=vlm cannot run")
+
+    # Card OCR may run on a different provider than the rest of the app: the
+    # cheapest accurate vision model is not always on the same relay the other
+    # AI features use. CARD_OCR_BASE_URL / CARD_OCR_API_KEY override just this
+    # engine, so switching OCR cannot disturb the order-form scanner, the
+    # jewellery detector or AI search.
+    ocr_base = (os.getenv("CARD_OCR_BASE_URL") or "").strip()
+    ocr_key = (os.getenv("CARD_OCR_API_KEY") or "").strip()
+    if ocr_base:
+        kwargs["base_url"] = ocr_base
+    if ocr_key:
+        kwargs["api_key"] = ocr_key
 
     kwargs["timeout"] = timeout
     return OpenAI(**kwargs)
