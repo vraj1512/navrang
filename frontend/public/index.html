@@ -18,10 +18,13 @@
         <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
         <!-- PWA Icons -->
-        <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
-        <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-        <link rel="apple-touch-icon" sizes="512x512" href="%PUBLIC_URL%/icon-app-512.png" />
+        <!-- iOS builds the home-screen icon from apple-touch-icon ONLY, and it
+             caches that icon BY URL. Three overlapping tags (one unsized, one
+             180, one 512 - a size Apple does not use) made selection ambiguous,
+             and once a blank fetch is cached it stays blank forever. One
+             unambiguous 180x180 plus a version bump forces a re-fetch. -->
+        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png?v=2" />
+        <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="any" />
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
         <!-- iOS PWA Configuration -->
