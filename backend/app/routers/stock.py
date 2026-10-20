@@ -68,6 +68,8 @@ from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import register_huid_categories, stock_huid_categories
 from app.utils.stock_purity import canonical_pos_stock_purity, huid_touch_for_stock, pos_stock_purity_values_agree
+# Melting reuses the IE1 sale's HUID pull-back so a HUID never sits in two places.
+from app.routers.billing import _pull_released_huids_back
 
 
 
@@ -1563,6 +1565,9 @@ def _build_stock_list_query(
     }
     if status:
         query["status"] = status.value
+    else:
+        # A melted piece is off the shelf (like a sold one): ask for status=melted to see it.
+        query["status"] = {"$ne": StockStatus.MELTED.value}
     if location:
         query["location"] = location.value
     for field, value in exact_fields.items():
@@ -3356,7 +3361,7 @@ async def _clear_huid_codes_from_stock(stock_item: dict, codes: set) -> list[str
     return removed
 
 
-async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, current_user: dict) -> list[str]:
+async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, current_user: dict, note: str | None = None) -> list[str]:
     """Add a linked sale's HUIDs to the HUID Manager library.
 
     Mirrors billing._push_sold_huids_to_manager rules: fully additive,
@@ -3393,7 +3398,7 @@ async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, c
                 "category": piece_category[:100],
                 "centre": piece.get("centre") or None,
                 "issue_date": piece.get("issue_date") or now.split("T")[0],
-                "notes": f"Auto-added from linked sale {invoice_number}",
+                "notes": note or f"Auto-added from linked sale {invoice_number}",
                 "created_by": current_user.get("username"),
                 "created_by_name": current_user.get("full_name"),
                 "created_at": now,
@@ -3807,6 +3812,117 @@ async def update_stock_status(
     )
 
     return {"message": f"Tag {tag_number}: status {old_status} → {new_status.value}"}
+
+
+MELT_NOTE_PREFIX = "Auto-added from IE1 melt"
+
+
+async def _require_melt_permission(current_user: dict) -> None:
+    if not user_has_permission(current_user, "stock.melt"):
+        raise HTTPException(status_code=403, detail="Only the owner can melt stock")
+
+
+@router.post("/{tag_number}/melt")
+async def melt_stock_item(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_stock_status),
+):
+    """Melt a piece: it leaves sellable stock and its HUIDs go to the HUID Manager.
+
+    Like an IE1 sale, the piece keeps its record but stops being stock. The
+    piece's HUIDs are moved with a note and cleared off the piece so the same
+    HUID is never in two places. Undo with POST /{tag}/unmelt.
+    """
+    await _require_melt_permission(current_user)
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    old_status = item.get("status")
+    if old_status == StockStatus.MELTED.value:
+        return {"message": f"Tag {tag_number} is already melted", "huid_moved": []}
+    if item.get("invoice_id") or old_status == StockStatus.SOLD.value:
+        raise HTTPException(status_code=409, detail="Sold stock cannot be melted")
+
+    now = get_ist_now_isoformat()
+    result = await database.db.stock_items.update_one(
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": old_status,
+        },
+        {"$set": {
+            "status": StockStatus.MELTED.value,
+            "melted_at": now,
+            "melted_by": current_user["username"],
+            "last_modified": now,
+            "modified_by": current_user["username"],
+        }},
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Status changed concurrently — refresh and retry")
+
+    note = f"{MELT_NOTE_PREFIX} · tag {tag_number} · {now.split('T')[0]}"
+    huid_moved = await _push_linked_huids_to_manager(item, f"melt tag {tag_number}", current_user, note=note)
+
+    await create_audit_log(
+        action="stock_melted",
+        resource_type="stock_item",
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "old_status": old_status,
+            "huid_moved": huid_moved,
+            "huid_note": note,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"message": f"Tag {tag_number} melted", "huid_moved": huid_moved}
+
+
+@router.post("/{tag_number}/unmelt")
+async def unmelt_stock_item(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_stock_status),
+):
+    """Undo a melt: the piece returns to stock and its HUIDs come back from the Manager."""
+    await _require_melt_permission(current_user)
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    if item.get("status") != StockStatus.MELTED.value:
+        raise HTTPException(status_code=400, detail=f"Tag {tag_number} is not melted")
+
+    now = get_ist_now_isoformat()
+    result = await database.db.stock_items.update_one(
+        {"tag_number": tag_number, "deleted_at": None, "status": StockStatus.MELTED.value},
+        {"$set": {
+            "status": StockStatus.IN_STOCK.value,
+            "last_modified": now,
+            "modified_by": current_user["username"],
+        }, "$unset": {"melted_at": "", "melted_by": ""}},
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Status changed concurrently — refresh and retry")
+
+    huid_restored = await _pull_released_huids_back(item)
+
+    await create_audit_log(
+        action="stock_melt_undone",
+        resource_type="stock_item",
+        user=current_user,
+        details={"tag_number": tag_number, "huid_restored": huid_restored},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"message": f"Tag {tag_number} returned to stock", "huid_restored": huid_restored}
 
 
 # ============================================================================

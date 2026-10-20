@@ -42,6 +42,7 @@ import {
   Camera,
   Printer,
   LayoutGrid,
+  Flame,
 } from 'lucide-react';
 
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
@@ -93,6 +94,8 @@ export const navConfig = [
       { label: 'HUID Manager', icon: Tag, path: '/huid-manager', module: 'huid' },
       { label: 'Stock Gallery', icon: Images, path: '/stock/gallery', module: 'inventory_read' },
       { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
+      // Owner-only, and only while the IE1 firm is active.
+      { label: 'Melting', icon: Flame, path: '/ie1/melting', adminOnly: true, ie1Only: true },
       { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },
       { label: 'Stock System Settings', icon: Printer, path: '/stock-system-settings', adminOnly: true },
     ],
@@ -187,6 +190,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const allowedModules = user?.effective_permissions || user?.allowed_modules || [];
   const visibleNav = useMemo(() => {
     const canSee = (item) => {
+      if (item.ie1Only && !isSecondFirmMode) return false;
       if (item.adminOnly) return isAdmin;
       if (item.roles && !item.roles.includes(user?.role)) return false;
       if (item.module && !isAdmin && !hasModuleAccess?.(item.module)) return false;
@@ -204,7 +208,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       })
       .filter(Boolean);
     // hasModuleAccess is a stable function ref from AuthContext — intentionally omitted
-  }, [isAdmin, user?.role, allowedModules.join(',')]);
+  }, [isAdmin, user?.role, isSecondFirmMode, allowedModules.join(',')]);
 
   const handleVersionClick = () => {
     const newCount = clickCount + 1;
