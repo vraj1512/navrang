@@ -718,6 +718,8 @@ async def list_orders(
 async def update_order(
     order_id: str,
     order_data: OrderUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -726,7 +728,7 @@ async def update_order(
     SECURITY FIX: Pricing fields (discount_percent, discount_amount) restricted to ADMIN only.
     Staff can only modify customer info, delivery dates, notes - NOT pricing.
     """
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1002,10 +1004,12 @@ async def cancel_order(
 async def add_order_item(
     order_id: str,
     item_data: OrderItemCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Add a new item to an existing order"""
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1117,10 +1121,12 @@ async def update_order_item(
     order_id: str,
     item_id: str,
     item_data: OrderItemUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update a specific item in an order"""
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1205,11 +1211,13 @@ async def update_order_item(
 async def remove_order_item(
     order_id: str,
     item_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     reason: str = Query(..., min_length=5),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Remove an item from an order"""
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1670,6 +1678,7 @@ async def update_order_status(
     request: Request,
     order_id: str,
     new_status: OrderStatus,
+    firm_id: Optional[str] = Query("NJ"),
     karigar_id: Optional[str] = None,
     karigar_name: Optional[str] = None,
     notes: Optional[str] = None,
@@ -1686,7 +1695,7 @@ async def update_order_status(
     - any → cancelled
     - any → dispute
     """
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1890,6 +1899,8 @@ async def generate_order_pdf(
 @router.post("/orders/{order_id}/delivery/confirm")
 async def confirm_delivery(
     order_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     delivery_notes: Optional[str] = None,
     customer_feedback: Optional[str] = None,
     customer_rating: Optional[int] = None,
@@ -1902,7 +1913,7 @@ async def confirm_delivery(
 
     Automatically updates order status to 'delivered'.
     """
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2370,10 +2381,12 @@ async def get_today_payment_summary(
 async def log_order_change(
     order_id: str,
     change_data: OrderChangeCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Log a change/modification to an order"""
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2416,12 +2429,14 @@ async def get_order_changes(
 async def assign_karigar_to_item(
     order_id: str,
     item_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     karigar_id: str = Query(...),
     notes: Optional[str] = None,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Assign a karigar to a specific order item"""
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2475,12 +2490,14 @@ async def assign_karigar_to_item(
 async def mark_item_complete(
     order_id: str,
     item_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     actual_weight: Optional[float] = None,
     notes: Optional[str] = None,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """Mark an order item as completed by karigar"""
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2890,6 +2907,8 @@ async def get_order_today_stats(
 @router.post("/orders/{order_id}/clone", status_code=201)
 async def clone_order(
     order_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -2906,7 +2925,7 @@ async def clone_order(
     """
     import uuid
 
-    original = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    original = await _scoped_order_or_404(order_id, firm_id, request)
     if not original:
         raise HTTPException(status_code=404, detail="Order not found")
 
