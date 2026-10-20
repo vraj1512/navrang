@@ -21,8 +21,13 @@
         <!-- Light-background icon: the previous artwork was a gold mark on near-black,
              which reads as an empty tile on a home screen. New path as well, since
              iOS caches the home-screen icon per URL and will not re-fetch the old one. -->
-        <link rel="apple-touch-icon" href="%PUBLIC_URL%/nj-icon-180.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/nj-icon-180.png" />
+        <!-- Root path, no query string: iOS tries /apple-touch-icon.png itself and
+             a versioned URL can be skipped. Precomposed is legacy but still
+             requested, and it must be a PNG - the SPA fallback used to answer
+             that path with HTML, which iOS cannot decode. -->
+        <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
+        <link rel="apple-touch-icon-precomposed" href="%PUBLIC_URL%/apple-touch-icon.png" />
         <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
