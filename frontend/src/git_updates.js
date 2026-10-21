@@ -2594,7 +2594,10 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(ie1): add owner-only melting with HUID hand-off",commit:"e95e784"}
   ]},
   {date:"2026-10-21",updates:[
-    {type:"fix",title:"fix(firms): lock the IE1 passcode per user, label cross-firm rows",commit:"f2e06df"}
+    {type:"fix",title:"fix(firms): lock the IE1 passcode per user, label cross-firm rows",commit:"f2e06df"},
+    {type:"fix",title:"fix(firms): keep invoices strictly one firm each way",commit:"714c341"},
+    {type:"fix",title:"fix(firms): gate AI search body firm_id behind the firm token",commit:"3d97ac0"},
+    {type:"fix",title:"fix(firms): block cross-firm writes, scope leaked reports, share lockout",commit:"a62a72e"}
   ]}
 ];
 export default GIT_UPDATES;
