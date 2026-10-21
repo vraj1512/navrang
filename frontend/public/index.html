@@ -18,16 +18,15 @@
         <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&family=Poppins:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
         <!-- PWA Icons -->
-        <!-- Light-background icon: the previous artwork was a gold mark on near-black,
-             which reads as an empty tile on a home screen. New path as well, since
-             iOS caches the home-screen icon per URL and will not re-fetch the old one. -->
-        <!-- Root path, no query string: iOS tries /apple-touch-icon.png itself and
-             a versioned URL can be skipped. Precomposed is legacy but still
-             requested, and it must be a PNG - the SPA fallback used to answer
-             that path with HTML, which iOS cannot decode. -->
-        <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
-        <link rel="apple-touch-icon-precomposed" href="%PUBLIC_URL%/apple-touch-icon.png" />
+        <!-- nj-app-icon.png is deliberately a never-used URL. WebKit's home-screen
+             icon store is keyed by icon URL and will not re-fetch an icon it has
+             already failed to get, so the artwork was copied to a path no device
+             has seen. Bytes are identical to apple-touch-icon.png, which stays on
+             disk because iOS also probes /apple-touch-icon.png directly. The sized
+             tag comes first: iOS prefers an exact 180x180 match over an unsized one. -->
+        <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/nj-app-icon.png" />
+        <link rel="apple-touch-icon" href="%PUBLIC_URL%/nj-app-icon.png" />
+        <link rel="apple-touch-icon-precomposed" href="%PUBLIC_URL%/nj-app-icon.png" />
         <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 

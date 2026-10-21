@@ -5,7 +5,7 @@
   "description": "Business Management System for Navrang Jewellers - Jewelry inventory, customer ledger, supplier management",
   "icons": [
     {
-      "src": "apple-touch-icon.png",
+      "src": "nj-app-icon.png",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
