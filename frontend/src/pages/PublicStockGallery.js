@@ -77,6 +77,8 @@ export default function PublicStockGallery() {
   const [purity, setPurity] = useState('');
   const [priceBand, setPriceBand] = useState('');
   const [sort, setSort] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const [sent, setSent] = useState('');
   const unlockedPin = useRef('');
 
   useEffect(() => {
@@ -157,6 +159,27 @@ export default function PublicStockGallery() {
     if (sort === 'category') rows.sort((a, b) => String(a.category || '').localeCompare(String(b.category || '')) || priceOf(a) - priceOf(b));
     return rows;
   }, [category, gallery, priceBand, purity, search, sort]);
+
+  function toggleSelect(tag) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(tag)) next.delete(tag); else next.add(tag);
+      return next;
+    });
+  }
+
+  async function sendSelection() {
+    if (!selected.size) return;
+    try {
+      await post(`/stock-gallery/public/${token}/selection`, {
+        tag_numbers: Array.from(selected),
+        ...(unlockedPin.current ? { pin: unlockedPin.current } : {}),
+      });
+      setSent(`Sent - the shop can see your ${selected.size} selected pieces.`);
+    } catch (requestError) {
+      setSent(requestError?.response?.data?.detail || 'Could not send your selection. Try again.');
+    }
+  }
 
   if (loading) {
     return <main className="min-h-[100dvh] bg-[#F6F4F1] px-3 py-6"><div className="mx-auto max-w-6xl"><div className="mb-6 h-16 w-64 animate-pulse rounded bg-[#E9E4DE]" /><PublicGallerySkeleton /></div></main>;
@@ -242,12 +265,26 @@ export default function PublicStockGallery() {
         )}
         {filteredItems.length === 0 ? <div className="flex min-h-[40vh] flex-col items-center justify-center text-center text-[#766A61]"><ImageOff size={36} className="mb-3 text-[#B2A69D]" /><p className="font-semibold text-[#453930]">No items match</p><button type="button" onClick={() => { setSearch(''); setCategory(''); setPurity(''); setPriceBand(''); setSort(''); }} className="mt-2 text-sm font-semibold text-[#7A1A2C] hover:underline">Show all pieces</button></div> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{filteredItems.map((item) => { const imageEntries = getStockImageEntries(item).map((entry) => ({ url: entry.reference, rotation: entry.rotation })); const imageUrl = imageEntries[0]?.url; return (
-            <article key={item.tag_number} className="overflow-hidden rounded-lg border border-[#E2DBD2] bg-white"><button type="button" onClick={() => { if (!imageUrl) return; setOpenedOnce(true); setPreview({ item, imageEntries }); }} className="relative block aspect-square w-full overflow-hidden bg-[#EEEAE5]" aria-label={`View ${item.item_name}`}><ProductImage src={imageUrl} alt={item.item_name} rotation={imageEntries[0]?.rotation || 0} /><span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>{imageEntries.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageEntries.length} photos</span>}{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-2 left-2 max-w-[70%] truncate rounded bg-white/75 px-2 py-1 text-[9px] font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</button><div className="p-3"><h2 className="truncate text-sm font-semibold" title={item.item_name}>{item.item_name}</h2><p className="mt-1 truncate text-xs text-[#71645B]">{categoryLabel(item.category)} · {item.purity}{item.size ? ` · Size ${item.size}` : ''}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-1"><p className="text-sm font-semibold text-[#5C0E1B]">{formatWeight(item.net_weight_grams)}</p>{item.estimate && <p className="text-right text-sm font-bold text-[#245C39]">{formatINR(item.estimate.estimated_total)}<span className="block text-[9px] font-medium text-[#718078]">estimated incl. GST</span></p>}</div><PriceBreakdown breakdown={item.estimate?.breakdown} /></div></article>
+            <article key={item.tag_number} className="overflow-hidden rounded-lg border border-[#E2DBD2] bg-white"><button type="button" onClick={() => { if (!imageUrl) return; setOpenedOnce(true); setPreview({ item, imageEntries }); }} className="relative block aspect-square w-full overflow-hidden bg-[#EEEAE5]" aria-label={`View ${item.item_name}`}><ProductImage src={imageUrl} alt={item.item_name} rotation={imageEntries[0]?.rotation || 0} /><span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>{imageEntries.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageEntries.length} photos</span>}{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-2 left-2 max-w-[70%] truncate rounded bg-white/75 px-2 py-1 text-[9px] font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</button><div className="p-3"><h2 className="truncate text-sm font-semibold" title={item.item_name}>{item.item_name}</h2><p className="mt-1 truncate text-xs text-[#71645B]">{categoryLabel(item.category)} · {item.purity}{item.size ? ` · Size ${item.size}` : ''}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-1"><p className="text-sm font-semibold text-[#5C0E1B]">{formatWeight(item.net_weight_grams)}</p><button type="button" onClick={() => toggleSelect(item.tag_number)} className={`rounded-md border px-2 py-1 text-[10px] font-bold ${selected.has(item.tag_number) ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#D9D0C6] text-[#5C4A3F]'}`}>{selected.has(item.tag_number) ? 'Selected' : 'Select'}</button>{item.estimate && <p className="text-right text-sm font-bold text-[#245C39]">{formatINR(item.estimate.estimated_total)}<span className="block text-[9px] font-medium text-[#718078]">estimated incl. GST</span></p>}</div><PriceBreakdown breakdown={item.estimate?.breakdown} /></div></article>
           ); })}</div>
         )}
 
         <footer className="mt-10 border-t border-[#DED6CC] pt-5 text-center text-xs leading-5 text-[#7B6F66]">{pricing.mode === 'hidden' ? 'Availability can change after this gallery is shared. Please contact the shop for pricing.' : pricing.disclaimer}</footer>
       </div>
+
+      {sent && <p className="mt-4 rounded-lg bg-[#243B2E] px-3 py-2 text-center text-xs font-semibold text-white">{sent}</p>}
+
+      {selected.size > 0 && !preview && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E4DDD4] bg-white/95 px-3 py-3 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-[#5C4A3F]">{selected.size} selected</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setSelected(new Set())} className="rounded-lg border border-[#D9D0C6] px-3 py-2 text-xs font-semibold text-[#5C4A3F]">Clear</button>
+              <button type="button" onClick={sendSelection} className="rounded-lg bg-[#5C0E1B] px-4 py-2 text-xs font-bold text-white">Send to shop</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {preview && (
         <StockImageViewer
