@@ -2592,6 +2592,9 @@ const GIT_UPDATES = [
   ]},
   {date:"2026-10-20",updates:[
     {type:"feat",title:"feat(ie1): add owner-only melting with HUID hand-off",commit:"e95e784"}
+  ]},
+  {date:"2026-10-21",updates:[
+    {type:"fix",title:"fix(firms): lock the IE1 passcode per user, label cross-firm rows",commit:"f2e06df"}
   ]}
 ];
 export default GIT_UPDATES;
