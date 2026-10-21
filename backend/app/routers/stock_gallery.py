@@ -46,6 +46,16 @@ SHARE_HISTORY_DAYS = 90
 PIN_MAX_ATTEMPTS = 5
 PIN_LOCKOUT_MINUTES = 15
 SHARE_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{24,80}$")
+
+
+def _utc_iso(value):
+    """Mongo returns naive UTC. Without an offset the browser reads it as local
+    time, which showed a 7:11 pm link as 1:41 pm."""
+    if not value:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
 PIN_PATTERN = re.compile(r"^\d{4,6}$")
 PRICE_MODES = {"hidden", "live", "locked"}
 RULE_TYPES = {"item", "Fixed", "/g", "%"}
@@ -481,7 +491,7 @@ async def _build_public_payload(share: dict) -> dict:
         "items": items,
         "item_count": len(items),
         "original_item_count": len(tag_numbers),
-        "expires_at": share["expires_at"].isoformat(),
+        "expires_at": _utc_iso(share["expires_at"]),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "pricing": pricing,
     }
@@ -657,7 +667,7 @@ async def create_gallery_share(
         user=current_user,
         details={
             "item_count": len(document["tag_numbers"]),
-            "expires_at": document["expires_at"].isoformat(),
+            "expires_at": _utc_iso(document["expires_at"]),
             "price_mode": document["price_mode"],
             "pin_protected": bool(document.get("pin_hash")),
             "recipient_name": document.get("recipient_name"),
@@ -672,7 +682,7 @@ async def create_gallery_share(
         "share_path": share_path,
         "share_id": document["id"],
         "item_count": len(document["tag_numbers"]),
-        "expires_at": document["expires_at"].isoformat(),
+        "expires_at": _utc_iso(document["expires_at"]),
     }
 
 
@@ -711,11 +721,11 @@ async def list_gallery_shares(
             "item_count": len(tags),
             "available_count": available_count,
             "created_by": share.get("created_by"),
-            "created_at": share.get("created_at").isoformat() if share.get("created_at") else None,
-            "expires_at": share.get("expires_at").isoformat() if share.get("expires_at") else None,
-            "revoked_at": share.get("revoked_at").isoformat() if share.get("revoked_at") else None,
+            "created_at": _utc_iso(share.get("created_at")),
+            "expires_at": _utc_iso(share.get("expires_at")),
+            "revoked_at": _utc_iso(share.get("revoked_at")),
             "view_count": share.get("view_count", 0),
-            "last_viewed_at": share.get("last_viewed_at").isoformat() if share.get("last_viewed_at") else None,
+            "last_viewed_at": _utc_iso(share.get("last_viewed_at")),
             "pin_protected": bool(share.get("pin_hash")),
             "price_mode": share.get("price_mode", "hidden"),
             "pricing_profile_id": share.get("pricing_profile_id"),
@@ -855,7 +865,7 @@ async def duplicate_gallery_share(
         "share_id": document["id"],
         "share_url": f"{Config.DELIVERY_BASE_URL.rstrip('/')}/stock-gallery/s/{token}",
         "item_count": len(document["tag_numbers"]),
-        "expires_at": document["expires_at"].isoformat(),
+        "expires_at": _utc_iso(document["expires_at"]),
     }
 
 
@@ -1021,7 +1031,7 @@ async def get_public_gallery(
             "pin_required": True,
             "title": share.get("title") or "Navrang Jewellers Collection",
             "customer_label": share.get("customer_label"),
-            "expires_at": share["expires_at"].isoformat(),
+            "expires_at": _utc_iso(share["expires_at"]),
         }
     if not refresh:
         await _record_share_view(share)
