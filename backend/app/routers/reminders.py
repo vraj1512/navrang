@@ -20,6 +20,11 @@ from app.services.whatsapp_service import (
     NotificationType,
     validate_phone_number
 )
+from app.services.aisensy_service import (
+    AiSensyError,
+    aisensy_reminder_configured,
+    send_payment_reminder,
+)
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -290,7 +295,8 @@ async def send_payment_reminder(
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
-    phone = customer.get("phone")
+    # Customers store the number as `contact`; older records used `phone`.
+    phone = customer.get("contact") or customer.get("phone") or customer.get("whatsapp")
     if not phone:
         raise HTTPException(status_code=400, detail="Customer phone number not found")
 
@@ -332,11 +338,23 @@ Navrang Jewellers"""
     send_result = {"success": False}
 
     if reminder_type in ["whatsapp", "both"]:
-        send_result = await send_whatsapp_message(
-            phone=phone_cleaned,
-            message=message,
-            notification_type=NotificationType.PAYMENT_REMINDER
-        )
+        if aisensy_reminder_configured():
+            try:
+                result = await send_payment_reminder(
+                    destination=phone_cleaned,
+                    user_name=customer_name,
+                    amount=amount,
+                    due_date=str(due_date or ""),
+                )
+                send_result = {"success": True, "provider": "aisensy", **result}
+            except AiSensyError as exc:
+                send_result = {"success": False, "provider": "aisensy", "error": str(exc)}
+        else:
+            send_result = await send_whatsapp_message(
+                phone=phone_cleaned,
+                message=message,
+                notification_type=NotificationType.PAYMENT_REMINDER
+            )
     elif reminder_type == "sms":
         # SMS service not implemented yet, log for now
         logging.warning(f"SMS not implemented, would send to {phone_cleaned}: {message[:50]}...")

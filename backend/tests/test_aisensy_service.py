@@ -80,6 +80,49 @@ def test_send_builds_the_documented_payload(monkeypatch):
     assert result["sent"] is True
 
 
+def test_reminder_uses_its_own_campaign(monkeypatch):
+    monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
+    monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")
+    monkeypatch.setattr(svc.Config, "AISENSY_REMINDER_CAMPAIGN", "navrang_payment_reminder")
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json):
+            seen["json"] = json
+            return type("R", (), {"status_code": 200, "text": "ok"})()
+
+    monkeypatch.setattr(svc.httpx, "AsyncClient", FakeClient)
+
+    asyncio.run(svc.send_payment_reminder(
+        destination="9876543210", user_name="Ramesh", amount=2500, due_date="2026-11-01",
+    ))
+
+    assert seen["json"]["campaignName"] == "navrang_payment_reminder"
+    assert seen["json"]["templateParams"] == ["Ramesh", "₹2,500", "2026-11-01"]
+
+
+def test_reminder_without_campaign_is_refused(monkeypatch):
+    monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
+    monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")
+    monkeypatch.setattr(svc.Config, "AISENSY_REMINDER_CAMPAIGN", "")
+
+    with pytest.raises(svc.AiSensyError) as refused:
+        asyncio.run(svc.send_payment_reminder(
+            destination="9876543210", user_name="A", amount=1, due_date="",
+        ))
+
+    assert refused.value.status_code == 503
+
+
 def test_rejection_and_timeout_raise_aisensy_error(monkeypatch):
     monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
     monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")

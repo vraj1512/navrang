@@ -44,6 +44,11 @@ def aisensy_configured() -> bool:
     return bool(Config.AISENSY_ENABLED and Config.AISENSY_API_KEY)
 
 
+def aisensy_reminder_configured() -> bool:
+    """True when reminders have their own approved campaign as well."""
+    return aisensy_configured() and bool(Config.AISENSY_REMINDER_CAMPAIGN)
+
+
 def money(value: Any) -> str:
     try:
         amount = Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -128,6 +133,12 @@ async def send_payment_link(
         },
     }
 
+    result = await _post_campaign(payload)
+    result["message_preview"] = preview
+    return result
+
+
+async def _post_campaign(payload: dict) -> dict:
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0)) as client:
             response = await client.post(Config.AISENSY_BASE_URL, json=payload)
@@ -148,7 +159,42 @@ async def send_payment_link(
 
     return {
         "sent": True,
-        "status": 200,
+        "status": response.status_code,
         "provider_ref": body_text[:200] or None,
-        "message_preview": preview,
     }
+
+
+async def send_payment_reminder(
+    *,
+    destination: str,
+    user_name: str,
+    amount: Any,
+    due_date: str,
+) -> dict:
+    """Send the approved reminder template: params [name, amount, due date]."""
+    if not aisensy_reminder_configured():
+        raise AiSensyError(
+            "Reminder sending is not configured. Set AISENSY_REMINDER_CAMPAIGN "
+            "after the reminder template is approved.",
+            status_code=503,
+        )
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": Config.AISENSY_REMINDER_CAMPAIGN,
+        "destination": _normalize_destination(destination),
+        "userName": user_name or "Customer",
+        "source": "navrang-erp",
+        "templateParams": [user_name or "Customer", money(amount), str(due_date or "")],
+        "tags": ["payment-reminder"],
+        "attributes": {
+            "last_reminder_amount": money(amount),
+            "last_reminder_due_date": str(due_date or ""),
+        },
+    }
+    result = await _post_campaign(payload)
+    result["message_preview"] = (
+        f"{Config.AISENSY_SENDER_NAME}: payment reminder for {money(amount)} "
+        f"due {due_date or 'soon'}"
+    )
+    return result
