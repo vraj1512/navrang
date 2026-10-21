@@ -153,6 +153,8 @@ export default function PublicStockGallery() {
     if (sort === 'price-low') rows.sort((a, b) => priceOf(a) - priceOf(b));
     if (sort === 'price-high') rows.sort((a, b) => priceOf(b) - priceOf(a));
     if (sort === 'weight') rows.sort((a, b) => Number(a.net_weight_grams || 0) - Number(b.net_weight_grams || 0));
+    if (sort === 'weight-high') rows.sort((a, b) => Number(b.net_weight_grams || 0) - Number(a.net_weight_grams || 0));
+    if (sort === 'category') rows.sort((a, b) => String(a.category || '').localeCompare(String(b.category || '')) || priceOf(a) - priceOf(b));
     return rows;
   }, [category, gallery, priceBand, purity, search, sort]);
 
@@ -226,7 +228,9 @@ export default function PublicStockGallery() {
             <option value="">Recommended</option>
             <option value="price-low">Price: low to high</option>
             <option value="price-high">Price: high to low</option>
+            <option value="category">Group by type</option>
             <option value="weight">Lightest first</option>
+            <option value="weight-high">Heaviest first</option>
           </select>
         </div>
         <p className="mt-2 text-[11px] text-[#8E7E72]">
