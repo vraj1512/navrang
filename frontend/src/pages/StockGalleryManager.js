@@ -234,6 +234,16 @@ export default function StockGalleryManager() {
     } catch (error) { toast.error(error?.response?.data?.detail || 'Could not duplicate gallery'); }
   }
 
+  async function deleteShare(share) {
+    const ok = window.confirm('Delete this link permanently?\n\nThe link dies immediately and the history entry is erased. This cannot be undone.');
+    if (!ok) return;
+    try {
+      await del(`/stock-gallery/shares/${share.id}`);
+      toast.success('Link deleted permanently');
+      load();
+    } catch (error) { toast.error(error?.response?.data?.detail || 'Could not delete link'); }
+  }
+
   function editProfile(item) {
     setProfile({
       id: item.id, name: item.name, effective_date: item.effective_date,
@@ -315,7 +325,7 @@ export default function StockGalleryManager() {
           loading ? <div className="py-16 text-center text-[#8E7E72]"><Loader2 className="mx-auto animate-spin" /></div> : filteredShares.length === 0 ? <div className="py-16 text-center text-[#7A685C]">No matching customer galleries.</div> :
           <div className="space-y-2">{filteredShares.map((share) => <article key={share.id} className="rounded-lg border border-[#E7D9BE] bg-white p-4">
             <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-[#241813]">{share.title}</h2><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase ${stateClass(share.state)}`}>{share.state.replace('_', ' ')}</span>{share.pin_protected && <KeyRound size={14} className="text-[#8A6E37]" />}</div><p className="mt-1 text-sm font-medium text-[#5C4A3F]">{share.recipient_name || 'General customer gallery'}{share.recipient_phone ? ` · ${share.recipient_phone}` : ''}</p>{share.recipient_notes && <p className="mt-1 text-xs text-[#7A685C]">{share.recipient_notes}</p>}<p className="mt-1 text-[11px] text-[#9A8674]">{share.available_count}/{share.item_count} available · {share.view_count} views · Last viewed {fmtDate(share.last_viewed_at)}</p><p className="mt-1 text-[11px] text-[#9A8674]">Expires {fmtDate(share.expires_at)} · {share.price_mode === 'hidden' ? 'Prices hidden' : `${share.price_mode} prices · ${share.pricing_profile_name || 'item making'}`}</p></div>
-              <div className="flex flex-wrap gap-1.5"><button onClick={() => copyLink(share.share_url)} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C0E1B]" title="Copy link"><Copy size={16} /></button>{share.share_url && <button onClick={() => window.open(share.share_url, '_blank', 'noopener,noreferrer')} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C4A3F]" title="Open"><ExternalLink size={16} /></button>}<button onClick={() => setEditingShare(share)} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C4A3F]" title="Edit"><Pencil size={16} /></button><button onClick={() => duplicateShare(share)} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C4A3F]" title="Duplicate"><RotateCcw size={16} /></button>{['revoked', 'expired'].includes(share.state) ? <button onClick={() => updateShare(share.id, { reactivate: true, expires_in_days: 7 }, 'Link reactivated for 7 days')} className="rounded-md border border-emerald-200 p-2 text-emerald-700" title="Reactivate"><Check size={16} /></button> : <button onClick={() => updateShare(share.id, { revoke: true }, 'Link expired immediately')} className="rounded-md border border-red-200 p-2 text-red-600" title="Expire now"><XCircle size={16} /></button>}</div>
+              <div className="flex flex-wrap gap-1.5"><button onClick={() => copyLink(share.share_url)} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C0E1B]" title="Copy link"><Copy size={16} /></button>{share.share_url && <button onClick={() => window.open(share.share_url, '_blank', 'noopener,noreferrer')} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C4A3F]" title="Open"><ExternalLink size={16} /></button>}<button onClick={() => setEditingShare(share)} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C4A3F]" title="Edit"><Pencil size={16} /></button><button onClick={() => duplicateShare(share)} className="rounded-md border border-[#D9CEBE] p-2 text-[#5C4A3F]" title="Duplicate"><RotateCcw size={16} /></button>{['revoked', 'expired'].includes(share.state) ? <button onClick={() => updateShare(share.id, { reactivate: true, expires_in_days: 7 }, 'Link reactivated for 7 days')} className="rounded-md border border-emerald-200 p-2 text-emerald-700" title="Reactivate"><Check size={16} /></button> : <button onClick={() => updateShare(share.id, { revoke: true }, 'Link expired immediately')} className="rounded-md border border-red-200 p-2 text-red-600" title="Expire now"><XCircle size={16} /></button>}<button onClick={() => deleteShare(share)} className="rounded-md border border-red-200 p-2 text-red-600" title="Delete permanently"><Trash2 size={16} /></button></div>
             </div>
           </article>)}</div>
         ) : (
