@@ -1,0 +1,129 @@
+import asyncio
+
+import httpx
+import pytest
+
+from app.services import aisensy_service as svc
+
+
+def test_disabled_channel_refuses_without_calling_aisensy(monkeypatch):
+    monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", False)
+    with pytest.raises(svc.AiSensyError) as disabled:
+        asyncio.run(svc.send_payment_link(
+            destination="9876543210", user_name="A", invoice_number="1", amount=1,
+            public_url="https://x",
+        ))
+    assert disabled.value.status_code == 503
+
+
+def test_indian_numbers_get_plus_91():
+    assert svc._normalize_destination("9876543210") == "+919876543210"
+    assert svc._normalize_destination("+91 98765 43210") == "+919876543210"
+    assert svc._normalize_destination("919876543210") == "+919876543210"
+    assert svc._normalize_destination("09876543210") == "+919876543210"
+
+
+def test_foreign_numbers_keep_their_country_code():
+    assert svc._normalize_destination("+971501234567") == "+971501234567"
+    assert svc._normalize_destination("+44 7700 900123") == "+447700900123"
+
+
+def test_send_builds_the_documented_payload(monkeypatch):
+    monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
+    monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")
+    monkeypatch.setattr(svc.Config, "AISENSY_PAYMENT_LINK_CAMPAIGN", "navrang_invoice_payment_link")
+    seen = {}
+
+    class FakeResponse:
+        status_code = 200
+        text = "success"
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json):
+            seen["url"] = url
+            seen["json"] = json
+            return FakeResponse()
+
+    monkeypatch.setattr(svc.httpx, "AsyncClient", FakeClient)
+
+    result = asyncio.run(svc.send_payment_link(
+        destination="9876543210",
+        user_name="Ramesh",
+        invoice_number="NJ/1/INV/0042",
+        amount=1000,
+        public_url="https://nj.zexus.co/pay/abc",
+    ))
+
+    assert seen["json"] == {
+        "apiKey": "key-123",
+        "campaignName": "navrang_invoice_payment_link",
+        "destination": "+919876543210",
+        "userName": "Ramesh",
+        "source": "navrang-erp",
+        "templateParams": ["https://nj.zexus.co/pay/abc", "NJ/1/INV/0042", "₹1,000"],
+        "tags": ["cashfree-payment-link"],
+        "attributes": {
+            "last_payment_link": "https://nj.zexus.co/pay/abc",
+            "last_payment_link_invoice": "NJ/1/INV/0042",
+            "last_payment_link_amount": "₹1,000",
+        },
+    }
+    assert result["sent"] is True
+
+
+def test_rejection_and_timeout_raise_aisensy_error(monkeypatch):
+    monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
+    monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")
+
+    class Rejecting:
+        status_code = 400
+        text = "template params mismatch"
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json):
+            return self
+
+    monkeypatch.setattr(svc.httpx, "AsyncClient", Rejecting)
+    with pytest.raises(svc.AiSensyError) as rejected:
+        asyncio.run(svc.send_payment_link(
+            destination="9876543210", user_name="A", invoice_number="1", amount=1,
+            public_url="https://x",
+        ))
+    assert rejected.value.status_code == 502
+
+    class TimingOut:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json):
+            raise httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(svc.httpx, "AsyncClient", TimingOut)
+    with pytest.raises(svc.AiSensyError):
+        asyncio.run(svc.send_payment_link(
+            destination="9876543210", user_name="A", invoice_number="1", amount=1,
+            public_url="https://x",
+        ))
