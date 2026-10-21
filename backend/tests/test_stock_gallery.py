@@ -408,3 +408,10 @@ def test_share_state_accepts_naive_mongo_expiry_dates():
         {"expires_at": (now - timedelta(minutes=1)).replace(tzinfo=None)},
         now,
     ) == "expired"
+
+
+def test_share_cap_covers_what_the_public_viewer_renders():
+    # A share the viewer would truncate is acceptable; a share the viewer can
+    # render but the API refuses is not. 492 pieces under 4g hit the old 200.
+    assert stock_gallery.MAX_SHARE_ITEMS == stock_gallery.MAX_PREVIEW_ITEMS
+    assert stock_gallery.MAX_SHARE_ITEMS >= 500
