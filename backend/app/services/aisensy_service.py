@@ -74,10 +74,16 @@ def build_payment_link_text(
 
 
 def _normalize_destination(phone: str) -> str:
-    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
-    if digits.startswith("91") and len(digits) == 12:
+    """E.164-ish for AiSensy: 10 digits mean India, anything longer keeps its country code."""
+    raw = str(phone or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not raw.startswith("+") and len(digits) == 12 and digits.startswith("91"):
         digits = digits[2:]
-    return f"+91{digits}"
+    if len(digits) == 10:
+        return f"+91{digits}"
+    return f"+{digits}"
 
 
 async def send_payment_link(
@@ -129,9 +135,10 @@ async def send_payment_link(
         raise AiSensyError(f"Could not reach AiSensy: {exc}", status_code=502) from exc
 
     body_text = (response.text or "").strip()
-    if response.status_code != 200:
+    if not 200 <= response.status_code < 300:
+        safe_body = body_text.replace(Config.AISENSY_API_KEY, "***") if Config.AISENSY_API_KEY else body_text
         logging.getLogger(__name__).warning(
-            "AiSensy send failed status=%s body=%s", response.status_code, body_text[:200]
+            "AiSensy send failed status=%s body=%s", response.status_code, safe_body[:200]
         )
         raise AiSensyError(
             f"AiSensy rejected the message (HTTP {response.status_code}). "
