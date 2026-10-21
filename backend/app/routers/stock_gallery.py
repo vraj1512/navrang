@@ -725,6 +725,8 @@ async def list_gallery_shares(
             "expires_at": _utc_iso(share.get("expires_at")),
             "revoked_at": _utc_iso(share.get("revoked_at")),
             "view_count": share.get("view_count", 0),
+            "customer_selection": share.get("customer_selection") or [],
+            "customer_selection_at": _utc_iso(share.get("customer_selection_at")),
             "last_viewed_at": _utc_iso(share.get("last_viewed_at")),
             "pin_protected": bool(share.get("pin_hash")),
             "price_mode": share.get("price_mode", "hidden"),
@@ -1015,6 +1017,38 @@ async def _load_public_share(token: str) -> dict:
     if not share:
         raise HTTPException(status_code=404, detail="This gallery link is invalid or has expired")
     return share
+
+
+MAX_SELECTION_ITEMS = 50
+
+
+class GallerySelectionRequest(BaseModel):
+    tag_numbers: list[int] = Field(default_factory=list, max_length=MAX_SELECTION_ITEMS)
+    pin: Optional[str] = None
+
+
+@router.post("/public/{token}/selection")
+async def save_public_selection(token: str, payload: GallerySelectionRequest):
+    """The customer's shortlist, so the shop sees it in the gallery manager."""
+    share = await _load_public_share(token)
+    if share.get("pin_hash"):
+        if not payload.pin or not _verify_pin(
+            payload.pin, share.get("pin_salt", ""), share.get("pin_hash", "")
+        ):
+            raise HTTPException(status_code=403, detail="Incorrect gallery PIN")
+    # Trust boundary: only pieces actually in this share, never arbitrary tags.
+    allowed = set(share.get("tag_numbers") or [])
+    picked = [tag for tag in dict.fromkeys(payload.tag_numbers) if tag in allowed]
+    if not picked:
+        raise HTTPException(status_code=422, detail="No valid pieces selected")
+    await database.db.stock_gallery_shares.update_one(
+        {"id": share["id"]},
+        {"$set": {
+            "customer_selection": picked,
+            "customer_selection_at": datetime.now(timezone.utc),
+        }},
+    )
+    return {"saved": len(picked)}
 
 
 @router.get("/public/{token}")
