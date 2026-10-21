@@ -35,8 +35,11 @@ def _safe_remote_address(request=None):
         return "no-request"
 
 
-MAX_SHARE_ITEMS = 200
 MAX_PREVIEW_ITEMS = 1000
+# A share holds exactly what the public viewer can render. The old fixed 200
+# refused a legitimate "all pieces under 4g" slice of 492 while the viewer was
+# already built for 1000.
+MAX_SHARE_ITEMS = MAX_PREVIEW_ITEMS
 PUBLIC_IMAGE_TTL_SECONDS = 900
 SHARE_HISTORY_DAYS = 90
 SHARE_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{24,80}$")
