@@ -36,7 +36,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const canDeleteFinalized = hasModuleAccess('billing.delete_finalized');
   const canManageEstimates = hasModuleAccess('billing.manage_estimates');
   const canFinalize = hasModuleAccess('billing.finalize');
-  const { ie1Aware } = useSecondFirm();
+  const { ie1Aware, currentFirmId } = useSecondFirm();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -295,6 +295,11 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
               <span className="text-sm font-bold text-slate-900 truncate">{invoice.invoice_number || 'DRAFT'}</span>
+              {currentFirmId === 'IE1' && (
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+                  {invoice.firm_id === 'IE1' ? 'IE1' : 'NJ'}
+                </span>
+              )}
               <span className={`text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${s.bg} ${s.text}`}><SI size={9} />{invoice.status}</span>
               {invoice.customer_gstin && (
                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.irn ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`} title={invoice.irn ? `IRN: ${invoice.irn}` : `GSTIN: ${invoice.customer_gstin}`}>

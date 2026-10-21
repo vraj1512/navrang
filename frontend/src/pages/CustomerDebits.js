@@ -525,6 +525,13 @@ const CustomerDebits = () => {
                       <h3 className="text-base font-bold text-slate-800 dark:text-white truncate">
                         {debit.customer_name}
                       </h3>
+                      {currentFirmId === 'IE1' && (
+                        <Badge className={debit.firm_id === 'IE1'
+                          ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 text-xs'
+                          : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 text-xs'}>
+                          {debit.firm_id === 'IE1' ? 'IE1' : 'NJ'}
+                        </Badge>
+                      )}
                       <StatusBadge status={debit.status} daysOld={days} />
                       {debit.due_date && new Date(debit.due_date) < new Date() && debit.status !== 'paid' && (
                         <Badge className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 text-xs">

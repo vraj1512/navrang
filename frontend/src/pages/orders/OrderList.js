@@ -201,7 +201,14 @@ function OrderCard({ order, onRefresh }) {
                   {statusLabel(order.status)}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-0.5">{order.order_number}</p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {order.order_number}
+                {currentFirmId === 'IE1' && (
+                  <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${order.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+                    {order.firm_id === 'IE1' ? 'IE1' : 'NJ'}
+                  </span>
+                )}
+              </p>
             </div>
           </div>
 

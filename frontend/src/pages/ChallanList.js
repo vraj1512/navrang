@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { get } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import {
   Plus, Search, FileText, Truck, CheckCircle2, Clock,
   Package, RefreshCw, ChevronRight, X
@@ -24,6 +25,7 @@ const fmtDate = (iso) => {
 
 export default function ChallanList() {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
 
   const [challans, setChallans] = useState([]);
   const [stats, setStats] = useState({ total: 0, open: 0, dispatched: 0, closed: 0 });
@@ -165,6 +167,11 @@ export default function ChallanList() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
                           <span className="font-mono font-bold text-sm text-gray-900 dark:text-white">{c.challan_number}</span>
+                          {currentFirmId === 'IE1' && (
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${c.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+                              {c.firm_id === 'IE1' ? 'IE1' : 'NJ'}
+                            </span>
+                          )}
                           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${st.color}`}>{st.label}</span>
                           <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">{c.purpose}</span>
                         </div>

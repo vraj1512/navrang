@@ -8,6 +8,7 @@ from typing import Optional
 import hashlib
 import hmac
 import logging
+import time
 from pydantic import BaseModel
 
 # Import dependencies from app/
@@ -401,6 +402,27 @@ class FirmVerifyRequest(BaseModel):
     passcode: str
 
 
+# Per-user lockout. The IP limiter alone is bypassed behind a proxy or with
+# many IPs, so count failures per logged-in user too.
+_FIRM_FAILS: dict[str, list[float]] = {}
+_FIRM_FAIL_LIMIT = 5
+_FIRM_LOCK_SECONDS = 15 * 60
+
+
+def _firm_lock_remaining(user_id: str) -> int:
+    """Seconds the user must wait before trying the passcode again (0 = free)."""
+    now = time.time()
+    hits = [t for t in _FIRM_FAILS.get(user_id, []) if now - t < _FIRM_LOCK_SECONDS]
+    _FIRM_FAILS[user_id] = hits
+    if len(hits) < _FIRM_FAIL_LIMIT:
+        return 0
+    return max(1, int(_FIRM_LOCK_SECONDS - (now - hits[0])))
+
+
+def _record_firm_failure(user_id: str) -> None:
+    _FIRM_FAILS.setdefault(user_id, []).append(time.time())
+
+
 @router.post("/auth/verify-firm")
 # 🔒 6-digit passcode brute-force from a logged-in session is otherwise ~1M tries.
 @limiter.limit("3/minute")
@@ -420,9 +442,17 @@ async def verify_firm_access(
     if not expected_hash:
         raise HTTPException(status_code=404, detail="Firm access not configured on this server.")
 
+    locked_for = _firm_lock_remaining(current_user["id"])
+    if locked_for:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many wrong firm codes. Try again in {max(1, locked_for // 60)} minute(s).",
+        )
+
     input_hash = hashlib.sha256(body.passcode.encode()).hexdigest()
 
     if not hmac.compare_digest(input_hash, expected_hash):
+        _record_firm_failure(current_user["id"])
         await create_audit_log(
             action="firm_verify_failed",
             resource_type="authentication",
@@ -430,6 +460,8 @@ async def verify_firm_access(
             details={"reason": "invalid_passcode"},
         )
         raise HTTPException(status_code=400, detail="Invalid firm code.")
+
+    _FIRM_FAILS.pop(current_user["id"], None)
 
     firm_token = create_access_token(
         data={
