@@ -21,6 +21,8 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 - Vendor ZIP is not in git. Stub sources are `android/utouch2-scanner/app/libs/seuic-stub/`. Rebuild `uhf.jar` from those sources before assemble.
 - Production VPS: `ubuntu@140.245.215.236` or Tailscale `ubuntu@vraj-network.tailb9491f.ts.net`, key `~/Downloads/ssh-key-2026-03-22.key`, repo `~/navrang`. CI does **not** deploy. Confirm live with `/VERSION`, not git push.
 - Supplier tag photos are optional, 0–2 (front plus back). First photo stays on `supplier_tag_image_url`; extras in `supplier_tag_image_urls`. Rotate and Retake work on jewellery and tag photos. Retake deletes the old upload.
+- **Firm visibility:** NJ sees NJ only. IE1 is the owner-wide view: it sees NJ rows too, and every mixed list labels each row `NJ`/`IE1` (invoices, debits, orders, challans). Mutations stay firm-locked, so an IE1 session cannot edit or delete an NJ bill. `firm_scope_filter` in `app/dependencies.py` is the one predicate to reuse.
+- **Firm switch security:** `/auth/verify-firm` is rate-limited (3/min per IP) and now locks that user for 15 minutes after 5 wrong codes (`_FIRM_FAILS` in `auth.py`). The passcode hash never reaches the browser; only an 8-hour signed firm token does.
 - **IE1 melting** lives at `/ie1/melting`, admin only, sidebar entry only while IE1 is active. `POST /stock/{tag}/melt` marks the tag `melted` (it then disappears from Stock Items, like a sale), moves its HUIDs to the HUID Manager with an `Auto-added from IE1 melt` note, and clears them off the piece. `POST /stock/{tag}/unmelt` undoes it and pulls the HUIDs back. The HUID note is hidden in NJ mode. Stock list hides `melted` unless `status=melted` is asked for.
 
 **Read these three together:**
