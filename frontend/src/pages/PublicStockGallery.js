@@ -102,8 +102,12 @@ export default function PublicStockGallery() {
     const interval = gallery.pricing?.mode === 'live' ? 5 * 60 * 1000 : 10 * 60 * 1000;
     const timer = setInterval(() => {
       loadGallery({ refresh: true, pinValue: unlockedPin.current }).catch((requestError) => {
-        setError(requestError?.response?.data?.detail || 'This gallery is no longer available.');
-        setGallery(null);
+        // A dropped signal is not a dead link: only a 404/410 replaces the page.
+        const status = requestError?.response?.status;
+        if (status === 404 || status === 410) {
+          setError(requestError?.response?.data?.detail || 'This gallery is no longer available.');
+          setGallery(null);
+        }
       });
     }, interval);
     return () => clearInterval(timer);

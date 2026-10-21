@@ -42,6 +42,9 @@ MAX_PREVIEW_ITEMS = 1000
 MAX_SHARE_ITEMS = MAX_PREVIEW_ITEMS
 PUBLIC_IMAGE_TTL_SECONDS = 900
 SHARE_HISTORY_DAYS = 90
+# A 4-digit PIN is 10,000 guesses. Lock the share, not just the IP.
+PIN_MAX_ATTEMPTS = 5
+PIN_LOCKOUT_MINUTES = 15
 SHARE_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{24,80}$")
 PIN_PATTERN = re.compile(r"^\d{4,6}$")
 PRICE_MODES = {"hidden", "live", "locked"}
@@ -1018,8 +1021,24 @@ async def unlock_public_gallery(
         if not payload.refresh:
             await _record_share_view(share)
         return await _build_public_payload(share)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    locked_until = share.get("pin_locked_until")
+    if locked_until is not None and locked_until.replace(tzinfo=None) > now:
+        raise HTTPException(status_code=429, detail="Too many incorrect attempts. Try again shortly.")
     if not PIN_PATTERN.fullmatch(payload.pin) or not _verify_pin(payload.pin, share.get("pin_salt", ""), share.get("pin_hash", "")):
+        attempts = int(share.get("pin_failed_attempts") or 0) + 1
+        update = {"pin_failed_attempts": attempts}
+        if attempts >= PIN_MAX_ATTEMPTS:
+            update = {
+                "pin_failed_attempts": 0,
+                "pin_locked_until": now + timedelta(minutes=PIN_LOCKOUT_MINUTES),
+            }
+        await database.db.stock_gallery_shares.update_one({"id": share["id"]}, {"$set": update})
         raise HTTPException(status_code=403, detail="Incorrect gallery PIN")
+    if share.get("pin_failed_attempts") or share.get("pin_locked_until"):
+        await database.db.stock_gallery_shares.update_one(
+            {"id": share["id"]}, {"$set": {"pin_failed_attempts": 0, "pin_locked_until": None}}
+        )
     if not payload.refresh:
         await _record_share_view(share)
     return await _build_public_payload(share)
