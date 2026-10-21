@@ -163,6 +163,22 @@ async def get_ai_provider(current_user: dict = Depends(require_admin)):
     }
 
 
+@router.get("/settings/whatsapp")
+async def get_whatsapp_status(current_user: dict = Depends(require_admin)):
+    """AiSensy connection status. Never returns the API key."""
+    from app.config import Config
+    from app.services.aisensy_service import aisensy_configured, aisensy_reminder_configured
+
+    return {
+        "enabled": aisensy_configured(),
+        "sender_name": Config.AISENSY_SENDER_NAME,
+        "payment_link_campaign": Config.AISENSY_PAYMENT_LINK_CAMPAIGN if aisensy_configured() else None,
+        "reminder_campaign": Config.AISENSY_REMINDER_CAMPAIGN or None,
+        "reminders_ready": aisensy_reminder_configured(),
+        "api_key_set": bool(Config.AISENSY_API_KEY),
+    }
+
+
 class AIProviderUpdate(BaseModel):
     base_url: Optional[str] = Field(None, max_length=300)
     model: Optional[str] = Field(None, max_length=200)

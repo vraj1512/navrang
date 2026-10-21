@@ -5,6 +5,7 @@ import LoginGeofenceSettings from '../features/admin/LoginGeofenceSettings';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import AIProviderSettings from '../components/AIProviderSettings';
+import WhatsAppSettings from '../components/WhatsAppSettings';
 import { useAuth } from '../contexts/AuthContext';
 import { pushSupported, ensurePushSubscription } from '../utils/push';
 
@@ -202,6 +203,7 @@ export default function SettingsPage() {
         <SettingsSection title="Rates" rows={isAdmin ? RATE_SETTINGS : RATE_SETTINGS.filter((row) => !row.path)} navigate={navigate} />
         {isAdmin && <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />}
         {isAdmin && <AIProviderSettings />}
+        {isAdmin && <WhatsAppSettings />}
         {isAdmin && <LoginGeofenceSettings />}
 
         {/* Install help — staff keep losing the app after reinstalls */}

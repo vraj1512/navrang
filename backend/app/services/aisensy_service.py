@@ -49,6 +49,11 @@ def aisensy_reminder_configured() -> bool:
     return aisensy_configured() and bool(Config.AISENSY_REMINDER_CAMPAIGN)
 
 
+def aisensy_order_configured() -> bool:
+    """True when order updates have their own approved campaign."""
+    return aisensy_configured() and bool(Config.AISENSY_ORDER_CAMPAIGN)
+
+
 def money(value: Any) -> str:
     try:
         amount = Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -197,4 +202,34 @@ async def send_payment_reminder(
         f"{Config.AISENSY_SENDER_NAME}: payment reminder for {money(amount)} "
         f"due {due_date or 'soon'}"
     )
+    return result
+
+
+async def send_order_update(
+    *,
+    destination: str,
+    user_name: str,
+    order_number: str,
+    status_text: str,
+) -> dict:
+    """Send the approved order template: params [name, order number, status]."""
+    if not aisensy_order_configured():
+        raise AiSensyError(
+            "Order updates are not configured. Set AISENSY_ORDER_CAMPAIGN after the "
+            "order template is approved.",
+            status_code=503,
+        )
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": Config.AISENSY_ORDER_CAMPAIGN,
+        "destination": _normalize_destination(destination),
+        "userName": user_name or "Customer",
+        "source": "navrang-erp",
+        "templateParams": [user_name or "Customer", str(order_number or ""), str(status_text or "")],
+        "tags": ["order-update"],
+        "attributes": {"last_order_number": str(order_number or "")},
+    }
+    result = await _post_campaign(payload)
+    result["message_preview"] = f"{Config.AISENSY_SENDER_NAME}: order {order_number} — {status_text}"
     return result

@@ -123,6 +123,37 @@ def test_reminder_without_campaign_is_refused(monkeypatch):
     assert refused.value.status_code == 503
 
 
+def test_order_update_uses_order_campaign(monkeypatch):
+    monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
+    monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")
+    monkeypatch.setattr(svc.Config, "AISENSY_ORDER_CAMPAIGN", "navrang_order_update")
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json):
+            seen["json"] = json
+            return type("R", (), {"status_code": 200, "text": "ok"})()
+
+    monkeypatch.setattr(svc.httpx, "AsyncClient", FakeClient)
+
+    asyncio.run(svc.send_order_update(
+        destination="9876543210", user_name="Ramesh",
+        order_number="ORD-2026-001", status_text="ready for pickup",
+    ))
+
+    assert seen["json"]["campaignName"] == "navrang_order_update"
+    assert seen["json"]["templateParams"] == ["Ramesh", "ORD-2026-001", "ready for pickup"]
+
+
 def test_rejection_and_timeout_raise_aisensy_error(monkeypatch):
     monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", True)
     monkeypatch.setattr(svc.Config, "AISENSY_API_KEY", "key-123")
