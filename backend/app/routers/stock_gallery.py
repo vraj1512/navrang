@@ -859,6 +859,26 @@ async def duplicate_gallery_share(
     }
 
 
+@router.delete("/shares/{share_id}")
+async def delete_gallery_share(
+    share_id: str,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Erase a link for good. Revoked links stay in history; this removes the record."""
+    result = await database.db.stock_gallery_shares.delete_one({"id": share_id})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404, detail="Gallery link not found")
+    await create_audit_log(
+        action="delete",
+        resource_type="stock_gallery_share",
+        resource_id=share_id,
+        user=current_user,
+        details={"permanent": True},
+        ip_address=None,
+    )
+    return {"deleted": True}
+
+
 @router.get("/pricing-profiles")
 async def list_pricing_profiles(_: dict = Depends(require_stock_view)):
     rows = await database.db.gallery_pricing_profiles.find({"deleted_at": None}, {"_id": 0}).sort(
