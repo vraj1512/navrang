@@ -1273,6 +1273,10 @@ async def list_invoices(
         results.append({
             "id": doc.get("id", ""),
             "invoice_number": doc.get("invoice_number"),
+            # The card picks its IE1/NJ badge, its Move button and whether Delete
+            # is allowed from this. Leaving it out made every IE1 invoice render
+            # as NJ, which also exposed the unsafe Delete on finalized IE1 bills.
+            "firm_id": doc.get("firm_id") or "NJ",
             "status": doc.get("status", ""),
             "customer_name": doc.get("customer_name", ""),
             "customer_whatsapp": doc.get("customer_whatsapp", ""),
