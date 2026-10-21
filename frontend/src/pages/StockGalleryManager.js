@@ -79,7 +79,10 @@ function EditShareDialog({ share, profiles, saving, onClose, onSave }) {
       title: form.title, recipient_name: form.recipientName || null,
       recipient_phone: form.recipientPhone || null, recipient_notes: form.recipientNotes || null,
       customer_label: form.personalize || form.watermark ? form.recipientName || null : null,
-      tag_numbers: tags, expires_at: new Date(form.expiresAt).toISOString(),
+      // Resending an unchanged list makes the backend re-validate it, which drops
+      // pieces sold since and can 422 a title-only rename.
+      ...(tags.join(',') === (share.tag_numbers || []).join(',') ? {} : { tag_numbers: tags }),
+      expires_at: new Date(form.expiresAt).toISOString(),
       show_rate: form.showRate, show_breakdown: form.showBreakdown,
       round_to: Number(form.roundTo), watermark_customer: form.watermark,
       ...(form.pinAction === 'replace' ? { pin: form.pin } : {}),
