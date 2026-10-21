@@ -12,7 +12,12 @@ from app import database
 from app.models.supplier_return import SupplierReturn, SupplierReturnCreate, SupplierReturnUpdate, ReturnReason
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    get_current_user, require_role, verify_firm_access, firm_scope_filter,
+    firm_document_guard,
+)
+
+_return_guard = firm_document_guard("supplier_returns", "return_id")
 from app.services.cache_service import invalidate_cache
 from app.utils.doc_utils import sanitize_doc
 
@@ -390,7 +395,8 @@ async def update_supplier_return(
 @router.delete("/supplier-returns/{return_id}")
 async def delete_supplier_return(
     return_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_return_guard)
 ):
     """
     Soft delete a supplier return (Admin only).

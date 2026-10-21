@@ -15,7 +15,12 @@ from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role, require_jewellery_access, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    get_current_user, require_role, require_jewellery_access, verify_firm_access,
+    firm_scope_filter, firm_document_guard,
+)
+
+_entry_guard = firm_document_guard("jewellery_entries", "entry_id")
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 from app.utils.audit import create_audit_log
@@ -465,7 +470,8 @@ async def delete_jewellery_entry(
     entry_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
     request: Request = None,
-    firm_id: str = Query("NJ", description="Verified firm context")
+    firm_id: str = Query("NJ", description="Verified firm context"),
+    _: None = Depends(_entry_guard)
 ):
     """Soft-delete jewellery entry and its associated images from R2"""
     # Get entry first (needed for audit log details and image cleanup)

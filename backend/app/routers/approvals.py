@@ -18,7 +18,12 @@ from app.models.approval import PendingApproval
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role, require_admin_or_staff, require_approvals_access, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    require_role, require_admin_or_staff, require_approvals_access, verify_firm_access,
+    firm_scope_filter, firm_document_guard, require_document_firm,
+)
+
+_approval_guard = firm_document_guard("pending_approvals", "approval_id")
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
@@ -340,7 +345,8 @@ async def get_pending_approvals(
 async def approve_entry(
     request: Request,
     approval_id: str,
-    current_user: dict = Depends(require_approvals_access)
+    current_user: dict = Depends(require_approvals_access),
+    _: None = Depends(_approval_guard)
 ):
     """Approve a pending entry (Admin or users with approvals_manage module)"""
     try:
@@ -492,6 +498,8 @@ async def bulk_approve_entries(
         try:
             # SECURITY: Get approval first to validate before atomic update
             approval = await database.db.pending_approvals.find_one({"id": approval_id})
+            if approval:
+                require_document_firm(approval, request)
             if not approval:
                 results["failed"].append({
                     "id": approval_id,
@@ -833,7 +841,8 @@ async def edit_and_approve_entry(
 async def reject_entry(
     approval_id: str,
     rejection_data: dict,
-    current_user: dict = Depends(require_approvals_access)
+    current_user: dict = Depends(require_approvals_access),
+    _: None = Depends(_approval_guard)
 ):
     """
     Reject a pending entry (Admin only)

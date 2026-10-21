@@ -648,13 +648,13 @@ async def get_delivery_status(
     # Get pending settlements that have been generated (have delivery token)
     pending_settlements = await database.db.settlements.find(
         {"$and": [firm_filter, {"delivery_status": "pending", "deleted_at": None, "delivery_token": {"$ne": None}}]},
-        {"_id": 0, "id": 1, "supplier_name": 1, "settlement_date": 1, "amount": 1, "courier": 1, "delivery_status": 1, "voucher_generated_at": 1}
+        {"_id": 0, "id": 1, "firm_id": 1, "supplier_name": 1, "settlement_date": 1, "amount": 1, "courier": 1, "delivery_status": 1, "voucher_generated_at": 1}
     ).sort("voucher_generated_at", -1).to_list(None)
 
     # Get pending supplier returns
     pending_returns = await database.db.supplier_returns.find(
         {"$and": [firm_filter, {"delivery_status": "pending", "deleted_at": None, "delivery_token": {"$ne": None}}]},
-        {"_id": 0, "id": 1, "supplier_name": 1, "return_date": 1, "fine_metal_returned": 1, "courier": 1, "delivery_status": 1, "voucher_generated_at": 1}
+        {"_id": 0, "id": 1, "firm_id": 1, "supplier_name": 1, "return_date": 1, "fine_metal_returned": 1, "courier": 1, "delivery_status": 1, "voucher_generated_at": 1}
     ).sort("voucher_generated_at", -1).to_list(None)
 
     # Get recently delivered (last 7 days)
@@ -662,12 +662,12 @@ async def get_delivery_status(
 
     recent_deliveries_settlements = await database.db.settlements.find(
         {"$and": [firm_filter, {"delivery_status": "delivered", "deleted_at": None, "delivered_at": {"$gte": seven_days_ago}}]},
-        {"_id": 0, "id": 1, "supplier_name": 1, "delivered_at": 1, "delivery_confirmed_by": 1, "amount": 1}
+        {"_id": 0, "id": 1, "firm_id": 1, "supplier_name": 1, "delivered_at": 1, "delivery_confirmed_by": 1, "amount": 1}
     ).sort("delivered_at", -1).limit(20).to_list(None)
 
     recent_deliveries_returns = await database.db.supplier_returns.find(
         {"$and": [firm_filter, {"delivery_status": "delivered", "deleted_at": None, "delivered_at": {"$gte": seven_days_ago}}]},
-        {"_id": 0, "id": 1, "supplier_name": 1, "delivered_at": 1, "delivery_confirmed_by": 1, "fine_metal_returned": 1}
+        {"_id": 0, "id": 1, "firm_id": 1, "supplier_name": 1, "delivered_at": 1, "delivery_confirmed_by": 1, "fine_metal_returned": 1}
     ).sort("delivered_at", -1).limit(20).to_list(None)
 
     return {

@@ -331,6 +331,40 @@ def firm_scope_filter(firm_id: str) -> dict:
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
+def request_firm(request: Request) -> str:
+    """Firm a request writes as: IE1 only with a valid firm token, else NJ.
+
+    Mutations carry no ?firm_id, so the firm token is the only signal.
+    """
+    try:
+        token = request.headers.get("X-Firm-Token") or request.query_params.get("firm_token")
+    except Exception:
+        token = ""
+    if not token:
+        return "NJ"
+    try:
+        return verify_firm_access("IE1", request)
+    except Exception:
+        return "NJ"
+
+
+def require_document_firm(document: dict, request: Request, detail: str = "Not found") -> None:
+    """Writes never cross firms; legacy rows without firm_id belong to NJ."""
+    if (document.get("firm_id") or "NJ") != request_firm(request):
+        raise HTTPException(status_code=404, detail=detail)
+
+
+def firm_document_guard(collection: str, id_param: str):
+    """FastAPI dependency: 404 when a write targets the other firm's document."""
+
+    async def guard(request: Request) -> None:
+        document = await getattr(get_database(), collection).find_one({"id": request.path_params.get(id_param)})
+        if document:
+            require_document_firm(document, request)
+
+    return guard
+
+
 # ============================================================================
 # MODULE ACCESS SYSTEM - Readable Module IDs
 # ============================================================================

@@ -484,6 +484,7 @@ async def get_recent_activity(
             activity.append({
                 "type": "entry",
                 "id": entry['id'],
+                "firm_id": entry.get('firm_id') or "NJ",
                 "supplier_id": entry.get('supplier_id'),
                 "date": entry.get('entry_date', entry.get('created_at')),
                 "description": f"Jewellery entry with {len(entry.get('items', []))} items",
@@ -494,6 +495,7 @@ async def get_recent_activity(
             activity.append({
                 "type": "settlement",
                 "id": settlement['id'],
+                "firm_id": settlement.get('firm_id') or "NJ",
                 "supplier_id": settlement.get('supplier_id'),
                 "date": settlement.get('settlement_date', settlement.get('created_at')),
                 "description": f"{settlement.get('settlement_type', 'Settlement')} - {settlement.get('supplier_name', 'Unknown')}",
@@ -727,22 +729,25 @@ async def get_finance_metrics(
         return cached or {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
 @router.get("/analytics/operations-metrics")
 async def get_operations_metrics(
+    request: Request,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Operations hub dashboard metrics"""
-    cache_key = "analytics:operations_metrics"
+    firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
+    cache_key = f"analytics:operations_metrics:{firm_id or 'NJ'}"
     cached = await get_cached(cache_key)
     if cached:
         return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
-        pending_entries = await database.db.pending_approvals.count_documents({"status": "pending"})
+        pending_entries = await database.db.pending_approvals.count_documents({"status": "pending", **firm_scope})
 
         # Today's jewellery entries (production)
         today_production = 0
         today_entries = await database.db.jewellery_entries.find(
-            {"entry_date": {"$gte": today_start}, "deleted_at": None}
+            {"entry_date": {"$gte": today_start}, "deleted_at": None, **firm_scope}
         ).to_list(None)
         for entry in today_entries:
             for item in entry.get("items", []):
@@ -762,14 +767,14 @@ async def get_operations_metrics(
 
         # Today's settlements
         today_settlements = await database.db.settlements.count_documents(
-            {"settlement_date": {"$gte": today_start}, "deleted_at": None}
+            {"settlement_date": {"$gte": today_start}, "deleted_at": None, **firm_scope}
         )
 
         # Pending returns
         pending_returns = 0
         if hasattr(database.db, 'supplier_returns'):
             pending_returns = await database.db.supplier_returns.count_documents(
-                {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None}
+                {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None, **firm_scope}
             )
 
         result = {

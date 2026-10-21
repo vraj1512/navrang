@@ -35,7 +35,9 @@ from app.models.cash_flow import (
     CashFlowEntryCreate,
     CashFlowEntryUpdate,
 )
-from app.dependencies import get_current_user, verify_firm_access
+from app.dependencies import get_current_user, verify_firm_access, firm_document_guard
+
+_entry_guard = firm_document_guard("cash_flow_entries", "entry_id")
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -498,7 +500,8 @@ async def list_cash_flow_entries(
 async def approve_cash_flow_entry(
     request: Request,
     entry_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    _: None = Depends(_entry_guard)
 ):
     """Approve a pending cash flow entry (admin only)"""
     if current_user.get("role") != "admin":
@@ -553,7 +556,8 @@ async def reject_cash_flow_entry(
     request: Request,
     entry_id: str,
     reason: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    _: None = Depends(_entry_guard)
 ):
     """Reject a pending cash flow entry (admin only)"""
     if current_user.get("role") != "admin":
@@ -603,7 +607,8 @@ async def reject_cash_flow_entry(
 async def delete_cash_flow_entry(
     request: Request,
     entry_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    _: None = Depends(_entry_guard)
 ):
     """Delete a cash flow entry (only pending entries, or admin)"""
     entry = await database.db.cash_flow_entries.find_one({

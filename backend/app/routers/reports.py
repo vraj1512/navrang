@@ -135,6 +135,7 @@ async def get_supplier_activity_report(
     request: Request,
     supplier_id: str,
     days: int = Query(30, ge=1, le=365, description="Number of days to look back"),
+    firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_report_access)
 ):
     """
@@ -145,6 +146,7 @@ async def get_supplier_activity_report(
     """
     try:
         start_date = (get_ist_now() - timedelta(days=days)).isoformat()
+        firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
         logging.info(f"Supplier activity report for {supplier_id}, last {days} days, from {start_date}")
 
         # Get supplier info
@@ -157,6 +159,7 @@ async def get_supplier_activity_report(
         
         # Count entries
         entries_count = await database.db.jewellery_entries.count_documents({
+            **firm_scope,
             "items.supplier_id": supplier_id,
             "entry_date": {"$gte": start_date}
         })
@@ -164,6 +167,7 @@ async def get_supplier_activity_report(
 
         # Recent settlements
         settlements = await database.db.settlements.find({
+            **firm_scope,
             "supplier_id": supplier_id,
             "settlement_date": {"$gte": start_date}
         }).sort("settlement_date", -1).to_list(10)
@@ -172,6 +176,7 @@ async def get_supplier_activity_report(
         # Aggregate totals
         fine_pipeline = [
             {"$match": {
+                **firm_scope,
                 "items.supplier_id": supplier_id,
                 "entry_date": {"$gte": start_date}
             }},

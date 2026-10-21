@@ -18,7 +18,12 @@ from app.models.settlement import Settlement, SettlementCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role, require_settlement_access, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    get_current_user, require_role, require_settlement_access, verify_firm_access,
+    firm_scope_filter, firm_document_guard,
+)
+
+_settlement_guard = firm_document_guard("settlements", "settlement_id")
 from app.services.cache_service import invalidate_cache
 from app.utils.audit import create_audit_log
 from app.services.r2_service import get_r2_client
@@ -365,7 +370,8 @@ async def get_supplier_settlements(
 async def update_settlement(
     settlement_id: str,
     settlement: SettlementCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_settlement_guard)
 ):
     """
     🚨 HIGH FIX #4: Update settlement with audit logging.
@@ -551,7 +557,8 @@ async def attach_settlement_voucher_images(
     settlement_id: str,
     request: Request,
     image_urls: List[str] = Body(..., description="Uploaded voucher image URLs to append (max 20 total)"),
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_settlement_guard)
 ):
     """
     Attach uploaded voucher/receipt image(s) to an EXISTING settlement.
@@ -609,7 +616,8 @@ async def attach_settlement_voucher_images(
 @router.delete("/settlements/{settlement_id}")
 async def delete_settlement(
     settlement_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_settlement_guard)
 ):
     """Delete settlement, its images from R2, and invalidate related cache"""
     # Get settlement first to access supplier_id and images
@@ -728,7 +736,8 @@ async def delete_settlement(
 @router.post("/settlements/{settlement_id}/lock")
 async def lock_settlement(
     settlement_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_settlement_guard)
 ):
     """
     SECURITY FIX #62: Lock a settlement to prevent further modifications.
@@ -784,7 +793,8 @@ async def lock_settlement(
 async def unlock_settlement(
     settlement_id: str,
     reason: str = None,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_settlement_guard)
 ):
     """
     SECURITY FIX #62: Unlock a settlement (requires explicit reason).

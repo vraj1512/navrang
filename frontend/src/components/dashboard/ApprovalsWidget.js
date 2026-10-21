@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { get, post } from '../../utils/api';
 import { toast } from 'sonner';
 import { CheckCircle, XCircle, Sparkles, HandCoins, ArrowRight, RefreshCw, Bell } from 'lucide-react';
+import FirmBadge from '../FirmBadge';
 
 const fmtG = (n) => `${(n || 0).toFixed(2)}g`;
 const timeAgo = (d) => {
@@ -122,6 +123,7 @@ export default function ApprovalsWidget() {
                   <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${
                     isRestrictedHuidSale ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300' : isSettlement ? 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                   }`}>{isRestrictedHuidSale ? 'HUID sale' : isSettlement ? 'Settl.' : 'Entry'}</span>
+                  <FirmBadge firmId={approval.firm_id} />
                   <span className="text-[11px] font-bold text-gray-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
