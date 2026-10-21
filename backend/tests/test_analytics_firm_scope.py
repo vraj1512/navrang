@@ -17,7 +17,7 @@ def _src():
 def test_both_endpoints_take_and_verify_a_firm():
     s = _src()
     assert s.count('firm_id: Optional[str] = Query("NJ")') == 2
-    assert s.count("verify_firm_access(firm_id or \"NJ\", request)") == 2
+    assert s.count("verify_firm_access(firm_id or \"NJ\", request)") == 3
 
 
 def test_both_queries_apply_the_firm_filter():

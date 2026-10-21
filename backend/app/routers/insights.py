@@ -19,10 +19,12 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app import database
-from app.dependencies import get_current_user, require_role
+from app.dependencies import (
+    get_current_user, require_role, verify_firm_access, firm_scope_filter,
+)
 from app.models.user import UserRole
 from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
@@ -184,15 +186,18 @@ async def stock_ageing(
 # ---------------------------------------------------------------------------
 @router.get("/duplicate-invoices")
 async def duplicate_invoices(
+    request: Request,
+    firm_id: str = Query("NJ"),
     window_days: int = Query(3, ge=1, le=30),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Flag invoices that look like accidental double billing."""
     since = (get_ist_now().replace(tzinfo=None) - timedelta(days=180)).isoformat()
+    firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
     groups: dict = {}
     cursor = database.db.invoices.find(
-        {**_NOT_DELETED, "status": "Finalized", "created_at": {"$gte": since}},
-        {"invoice_number": 1, "customer_id": 1, "customer_name": 1, "grand_total": 1, "created_at": 1},
+        {**_NOT_DELETED, "status": "Finalized", "created_at": {"$gte": since}, **firm_scope},
+        {"invoice_number": 1, "customer_id": 1, "customer_name": 1, "grand_total": 1, "created_at": 1, "firm_id": 1},
     )
     async for inv in cursor:
         total = round(_as_float(inv.get("grand_total")), 2)
@@ -202,6 +207,7 @@ async def duplicate_invoices(
             "invoice_number": inv.get("invoice_number"),
             "customer_name": inv.get("customer_name"),
             "grand_total": total,
+            "firm_id": inv.get("firm_id") or "NJ",
             "created_at": str(inv.get("created_at") or "")[:10],
         })
 
@@ -217,6 +223,7 @@ async def duplicate_invoices(
                 suspects.append({
                     "customer_name": rows[i].get("customer_name"),
                     "grand_total": rows[i].get("grand_total"),
+                    "firm_id": rows[i].get("firm_id") or "NJ",
                     "invoices": [rows[i - 1]["invoice_number"], rows[i]["invoice_number"]],
                     "dates": [rows[i - 1]["created_at"], rows[i]["created_at"]],
                 })
@@ -234,12 +241,15 @@ async def duplicate_invoices(
 # ---------------------------------------------------------------------------
 @router.get("/supplier-performance")
 async def supplier_performance(
+    request: Request,
+    firm_id: str = Query("NJ"),
     limit: int = Query(25, ge=1, le=200),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Pending fine/cash plus recent settlement activity per supplier."""
+    firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
     settled: dict = {}
-    async for s in database.db.settlements.find(_NOT_DELETED):
+    async for s in database.db.settlements.find({**_NOT_DELETED, **firm_scope}):
         sid = s.get("supplier_id")
         if not sid:
             continue
@@ -252,7 +262,7 @@ async def supplier_performance(
             row["last_settlement"] = when
 
     entries: dict = {}
-    async for e in database.db.jewellery_entries.find(_NOT_DELETED):
+    async for e in database.db.jewellery_entries.find({**_NOT_DELETED, **firm_scope}):
         for item in (e.get("items") or []):
             sid = item.get("supplier_id")
             if not sid:
@@ -289,14 +299,17 @@ async def supplier_performance(
 # ---------------------------------------------------------------------------
 @router.get("/cash-reconciliation")
 async def cash_reconciliation(
+    request: Request,
+    firm_id: str = Query("NJ"),
     date: Optional[str] = Query(None, description="YYYY-MM-DD (defaults to today)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Collections by payment method for a day, versus recorded deposits."""
     day = (date or get_ist_now().strftime("%Y-%m-%d"))
+    firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
     by_method: dict = {}
     cash_total = 0.0
-    async for inv in database.db.invoices.find({**_NOT_DELETED, "status": "Finalized"}, {"payments": 1, "created_at": 1, "invoice_number": 1}):
+    async for inv in database.db.invoices.find({**_NOT_DELETED, "status": "Finalized", **firm_scope}, {"payments": 1, "created_at": 1, "invoice_number": 1}):
         # Count payments recorded on that calendar day when possible, else invoice day
         for p in (inv.get("payments") or []):
             amount = _as_float(p.get("amount"))
@@ -307,7 +320,7 @@ async def cash_reconciliation(
             if method.lower() == "cash":
                 cash_total += amount
     deposits = 0.0
-    async for d in database.db.cash_deposits.find(_NOT_DELETED):
+    async for d in database.db.cash_deposits.find({**_NOT_DELETED, **firm_scope}):
         when = str(d.get("deposit_date") or d.get("created_at") or "")[:10]
         if when == day:
             deposits += _as_float(d.get("amount"))
@@ -327,14 +340,17 @@ async def cash_reconciliation(
 # ---------------------------------------------------------------------------
 @router.get("/global-search")
 async def global_search(
+    request: Request,
     q: str = Query(..., min_length=2, max_length=80),
     limit: int = Query(8, ge=1, le=30),
+    firm_id: str = Query("NJ"),
     current_user: dict = Depends(get_current_user),
 ):
     """One box across customers, invoices and stock tags."""
     import re as _re
     term = _re.escape(q.strip())
     rx = {"$regex": term, "$options": "i"}
+    firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
     out: dict = {"query": q, "customers": [], "invoices": [], "stock": [], "suppliers": []}
 
     async for c in database.db.customers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
@@ -343,10 +359,11 @@ async def global_search(
     async for s in database.db.suppliers.find({"$and": [_NOT_DELETED, {"$or": [{"name": rx}, {"contact": rx}]}]}, {"id": 1, "name": 1, "contact": 1}).limit(limit):
         out["suppliers"].append({"id": s.get("id"), "name": s.get("name"), "contact": s.get("contact")})
 
-    async for i in database.db.invoices.find({"$and": [_NOT_DELETED, {"$or": [{"invoice_number": rx}, {"customer_name": rx}]}]}, {"id": 1, "invoice_number": 1, "customer_name": 1, "grand_total": 1, "status": 1}).limit(limit):
+    async for i in database.db.invoices.find({"$and": [_NOT_DELETED, {"$or": [{"invoice_number": rx}, {"customer_name": rx}]}, firm_scope]}, {"id": 1, "invoice_number": 1, "customer_name": 1, "grand_total": 1, "status": 1, "firm_id": 1}).limit(limit):
         out["invoices"].append({
             "id": i.get("id"), "invoice_number": i.get("invoice_number"),
             "customer_name": i.get("customer_name"),
+            "firm_id": i.get("firm_id") or "NJ",
             "grand_total": _as_float(i.get("grand_total")), "status": i.get("status"),
         })
 
@@ -365,13 +382,15 @@ async def global_search(
 # ---------------------------------------------------------------------------
 @router.get("/audit-log")
 async def audit_log(
+    request: Request,
     limit: int = Query(50, ge=1, le=300),
     action: Optional[str] = Query(None, max_length=60),
     resource_type: Optional[str] = Query(None, max_length=60),
+    firm_id: str = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
 ):
     """Recent activity — who did what, when."""
-    query: dict = {}
+    query: dict = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
     if action:
         query["action"] = action
     if resource_type:

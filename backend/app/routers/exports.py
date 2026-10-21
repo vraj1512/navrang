@@ -16,7 +16,7 @@ import os as _os
 from app import database
 
 from app.models.user import UserRole
-from app.dependencies import require_role
+from app.dependencies import require_role, verify_firm_access, firm_scope_filter
 from app.services.pdf_generator import generate_settlement_pdf
 from app.services.export_service import (
     export_ledger_csv,
@@ -257,7 +257,9 @@ async def export_customers_to_csv(
         raise HTTPException(status_code=500, detail="Failed to export customers. Please contact support if this persists.")
 @router.get("/exports/settlements/csv")
 async def export_settlements_to_csv(
+    request: Request,
     supplier_id: str = None,
+    firm_id: str = "NJ",
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -265,7 +267,7 @@ async def export_settlements_to_csv(
     Optional supplier_id filter. Uses streaming for large datasets.
     """
     try:
-        query = {}
+        query = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
         if supplier_id:
             query["supplier_id"] = supplier_id
         

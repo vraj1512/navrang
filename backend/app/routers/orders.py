@@ -41,7 +41,10 @@ from app.models.order import (
     OrderSummary, OrderDueItem
 )
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role, require_order_access, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    get_current_user, require_role, require_order_access, verify_firm_access,
+    firm_scope_filter, require_document_firm,
+)
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.gold_rates import GOLD_21K_FACTOR
@@ -86,6 +89,9 @@ async def _scoped_order_or_404(
     order = await database.db.orders.find_one(query)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    # IE1 is the owner-wide view, so reads may see NJ orders; a write may not.
+    if getattr(request, "method", "GET") not in ("GET", "HEAD"):
+        require_document_firm(order, request)
     return order
 
 

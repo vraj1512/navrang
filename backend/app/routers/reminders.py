@@ -12,7 +12,9 @@ from app.models.notification import PaymentReminder, PaymentReminderCreate, remi
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role
+from app.dependencies import require_role, firm_document_guard
+
+_reminder_guard = firm_document_guard("payment_reminders", "reminder_id")
 from app.services.whatsapp_service import (
     send_whatsapp_message,
     NotificationType,
@@ -143,7 +145,8 @@ async def mark_reminder_sent(
     reminder_id: str,
     notification_type: str,  # "whatsapp" or "push"
     success: bool = True,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """
     Mark reminder as sent (or failed)
@@ -208,7 +211,8 @@ async def mark_reminder_sent(
 @router.put("/payment-reminders/{reminder_id}/mark-paid")
 async def mark_reminder_paid(
     reminder_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """Mark reminder as paid"""
     reminder = await database.db.payment_reminders.find_one({"id": reminder_id})
@@ -237,7 +241,8 @@ async def mark_reminder_paid(
 @router.put("/payment-reminders/{reminder_id}/cancel")
 async def cancel_reminder(
     reminder_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """Cancel a reminder (no longer relevant — customer paid outside the app,
     plan deleted, entered by mistake, etc.). Cancelled reminders never send."""
@@ -260,7 +265,8 @@ async def cancel_reminder(
 async def send_payment_reminder(
     request: Request,
     reminder_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """
     Send payment reminder via WhatsApp/SMS
