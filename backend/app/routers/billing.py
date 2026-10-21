@@ -29,7 +29,6 @@ from app.dependencies import (
     require_admin_or_staff,
     require_admin,
     verify_firm_access,
-    firm_scope_filter,
 )
 from app.models.user import UserRole
 from app.permissions import user_has_permission
@@ -1105,9 +1104,10 @@ async def search_invoices(
         for p in huid_parts_q
     ]
     firm_id = firm_id or "NJ"
-    # Owner-wide IE1 view shows NJ bills too (each row carries its firm).
-    # NJ stays NJ-only. Editing an NJ bill from IE1 is still blocked below.
-    firm_clause = firm_scope_filter(firm_id)
+    if firm_id == "IE1":
+        firm_clause = _invoice_firm_filter("IE1")
+    else:
+        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query = {
         "status": InvoiceStatus.FINALIZED.value,
         "$and": [
@@ -1184,9 +1184,10 @@ async def list_invoices(
     # Exclude soft-deleted invoices. Use $and so search-$or doesn't overwrite this.
     soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
     firm_id = firm_id or "NJ"
-    # Owner-wide IE1 view shows NJ bills too (each row carries its firm).
-    # NJ stays NJ-only. Editing an NJ bill from IE1 is still blocked below.
-    firm_clause = firm_scope_filter(firm_id)
+    if firm_id == "IE1":
+        firm_clause = _invoice_firm_filter("IE1")
+    else:
+        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
     query: dict = {}
     if status:
         query["status"] = status
@@ -1321,8 +1322,12 @@ async def get_invoice(
     firm_id = firm_id or "NJ"
     firm_id = verify_firm_access(firm_id, request)
     inv_firm = invoice.get("firm_id") or "NJ"
-    if firm_id != "IE1" and inv_firm == "IE1":
-        raise HTTPException(status_code=404, detail="Invoice not found")
+    if firm_id == "IE1":
+        if inv_firm != "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
+    else:
+        if inv_firm == "IE1":
+            raise HTTPException(status_code=404, detail="Invoice not found")
     doc = sanitize_doc(invoice)
     # Mask PII for non-admin users
     if current_user.get("role") != UserRole.ADMIN.value:
