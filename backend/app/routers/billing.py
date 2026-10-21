@@ -28,6 +28,7 @@ from app.dependencies import (
     require_role,
     require_admin_or_staff,
     require_admin,
+    request_firm,
     verify_firm_access,
 )
 from app.models.user import UserRole
@@ -312,6 +313,18 @@ def _invoice_firm_filter(firm_id: str) -> dict:
     if firm_id == "IE1":
         return {"firm_id": "IE1"}
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+
+
+def _session_firm(firm_id: Optional[str], request: Request) -> str:
+    """Which firm's invoices this request is allowed to see.
+
+    The session decides, not the query string. ?firm_id defaulted to "NJ", so an
+    IE1 session that omitted it was shown NJ's invoices (127 of them, live). The
+    firm token always wins, so a stale ?firm_id=NJ cannot widen the view either.
+    Asking for ?firm_id=IE1 without a firm token still raises 403.
+    """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    return "IE1" if request_firm(request) == "IE1" else firm_id
 
 
 def _infer_invoice_tax_mode(invoice: dict) -> str:
@@ -1088,6 +1101,7 @@ async def create_draft_invoice(
 
 @router.get("/invoices/search")
 async def search_invoices(
+    request: Request,
     q: Optional[str] = Query(None, description="Search by invoice number or customer name"),
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_billing_view)
@@ -1103,11 +1117,7 @@ async def search_invoices(
         {"items": {"$elemMatch": {"huid": {"$regex": re.escape(p), "$options": "i"}}}}
         for p in huid_parts_q
     ]
-    firm_id = firm_id or "NJ"
-    if firm_id == "IE1":
-        firm_clause = _invoice_firm_filter("IE1")
-    else:
-        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_clause = _invoice_firm_filter(_session_firm(firm_id, request))
     query = {
         "status": InvoiceStatus.FINALIZED.value,
         "$and": [
@@ -1138,15 +1148,12 @@ async def search_invoices(
 
 @router.get("/invoices/queue")
 async def get_quotation_queue(
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_billing_view)
 ):
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
-    firm_id = firm_id or "NJ"
-    if firm_id == "IE1":
-        firm_clause = _invoice_firm_filter("IE1")
-    else:
-        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_clause = _invoice_firm_filter(_session_firm(firm_id, request))
     cursor = database.db.invoices.find(
         {
             "status": InvoiceStatus.ESTIMATE.value,
@@ -1167,6 +1174,7 @@ async def get_quotation_queue(
 
 @router.get("/invoices")
 async def list_invoices(
+    request: Request,
     status: Optional[str] = None,
     search: Optional[str] = None,
     date_from: Optional[str] = None,
@@ -1183,11 +1191,7 @@ async def list_invoices(
     """List all invoices with optional status, search, and date filters"""
     # Exclude soft-deleted invoices. Use $and so search-$or doesn't overwrite this.
     soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
-    firm_id = firm_id or "NJ"
-    if firm_id == "IE1":
-        firm_clause = _invoice_firm_filter("IE1")
-    else:
-        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_clause = _invoice_firm_filter(_session_firm(firm_id, request))
     query: dict = {}
     if status:
         query["status"] = status
@@ -1319,8 +1323,7 @@ async def get_invoice(
         raise HTTPException(status_code=404, detail="Invoice not found")
     # Firm isolation: prevent NJ users from seeing IE1 invoices and vice versa.
     # An NJ user who somehow has an IE1 UUID must not be able to retrieve it.
-    firm_id = firm_id or "NJ"
-    firm_id = verify_firm_access(firm_id, request)
+    firm_id = _session_firm(firm_id, request)
     inv_firm = invoice.get("firm_id") or "NJ"
     if firm_id == "IE1":
         if inv_firm != "IE1":
