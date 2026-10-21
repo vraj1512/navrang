@@ -665,6 +665,7 @@ async def get_customer_360(
         return {
             "id": doc.get("id", ""),
             "invoice_number": doc.get("invoice_number", ""),
+            "firm_id": doc.get("firm_id") or "NJ",
             "grand_total": doc.get("grand_total", 0),
             "balance_due": doc.get("balance_due", 0),
             "status": doc.get("status", ""),

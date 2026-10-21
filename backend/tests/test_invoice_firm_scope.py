@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from app.routers import billing
 
 BILLING = Path(__file__).resolve().parents[1] / "app" / "routers" / "billing.py"
+CUSTOMERS = Path(__file__).resolve().parents[1] / "app" / "routers" / "customers.py"
 
 
 class _Req:
@@ -54,3 +55,12 @@ def test_all_invoice_reads_resolve_the_firm_from_the_session():
     # Three lists plus the detail route.
     assert source.count("_invoice_firm_filter(_session_firm(firm_id, request))") == 3
     assert source.count("_session_firm(firm_id, request)") == 4
+
+
+def test_invoice_cards_receive_the_firm():
+    # Both endpoints that feed InvoiceCard must send firm_id. The card uses it
+    # for the IE1/NJ badge and to offer the safe IE1 Clear instead of Delete,
+    # so omitting it labelled IE1 bills NJ and exposed the unsafe Delete.
+    payload = '"firm_id": doc.get("firm_id") or "NJ",'
+    assert payload in BILLING.read_text()
+    assert payload in CUSTOMERS.read_text()
