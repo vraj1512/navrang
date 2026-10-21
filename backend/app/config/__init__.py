@@ -188,6 +188,8 @@ class Config:
     # params [customer name, amount, due date]. Empty = reminders keep using
     # the legacy WhatsApp provider.
     AISENSY_REMINDER_CAMPAIGN: str = os.getenv('AISENSY_REMINDER_CAMPAIGN', '')
+    # API campaign for order updates: params [customer name, order number, short status].
+    AISENSY_ORDER_CAMPAIGN: str = os.getenv('AISENSY_ORDER_CAMPAIGN', '')
     # Business name used in fallback in-app text and the log-safe audit trail.
     AISENSY_SENDER_NAME: str = os.getenv('AISENSY_SENDER_NAME', 'Navrang Jewellers')
     CASHFREE_RELEASE_POLICY: str = os.getenv(

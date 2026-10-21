@@ -94,3 +94,49 @@ For `template params mismatch`, the template does not have exactly 3 variables.
   readable; delivery status is visible in their dashboard. Add a webhook only if
   the meeting confirms a signed payload and a real need.
 - In-app broadcast builder. Campaigns run from the AiSensy dashboard.
+
+## 30 WhatsApp scenarios (status today)
+
+Wired = code sends it once the campaign env var is set. Template needed = the app has the data and trigger, only an approved template + campaign is missing.
+
+| # | Scenario | Trigger in ERP | Status |
+|---|---|---|---|
+| 1 | Payment link | Cashfree sheet / split collection | wired |
+| 2 | Payment reminder | Reminders → Send Now | wired (needs kind=utility) |
+| 3 | Order confirmed | order create | wired via `AISENSY_ORDER_CAMPAIGN` |
+| 4 | Order payment received | record payment | wired, same campaign |
+| 5 | Order ready for pickup | status change | wired, same campaign |
+| 6 | Order delivered | delivery confirm | wired, same campaign |
+| 7 | Festival greeting | dashboard broadcast | dashboard |
+| 8 | Monthly offer | dashboard broadcast | dashboard |
+| 9 | Sale PDF | dashboard document campaign | dashboard |
+| 10 | New arrival announcement | dashboard | dashboard |
+| 11 | Gold-rate alert | gold rates page (not built) | template needed |
+| 12 | Invoice copy (PDF) | invoice card | needs public signed PDF |
+| 13 | Estimate/quotation follow-up | GST queue | template needed |
+| 14 | Estimate expiring | scheduler | template needed |
+| 15 | Advance receipt | advance screen | template needed |
+| 16 | Debit/udhaar reminder | customer debits | template needed |
+| 17 | Installment due | scheduler | template needed |
+| 18 | Installment paid | payment | template needed |
+| 19 | Hallmark ready | hallmark dispatch | template needed |
+| 20 | Repair ready | orders/karigar | template needed |
+| 21 | Challan dispatched | challan | template needed |
+| 22 | Delivery out for dispatch | delivery | template needed |
+| 23 | Supplier payment advice | settlement | template needed |
+| 24 | Supplier return settled | supplier returns | template needed |
+| 25 | Birthday wish | customer DOB | needs DOB data |
+| 26 | Anniversary wish | customer DOB | needs data |
+| 27 | Win-back inactive customer | analytics | template needed |
+| 28 | Feedback / review request | after delivery | template needed |
+| 29 | Referral ask | after delivery | template needed |
+| 30 | KYC/document request | customer profile | template needed |
+
+Why 3 campaigns cover 21 rows: one order template carries `[name, order number, status]`, so any order event reuses it. Add a campaign only when the message needs different variables.
+
+## API keys: server only
+
+Never put the AiSensy key in the frontend. Anything shipped to the browser is public.
+The ERP reads it from the server `.env`; Settings shows a Connected/Not configured
+card with campaign names (no key). A key-entry form would store a shop-wide secret in
+the database for one user's convenience — not worth the attack surface.

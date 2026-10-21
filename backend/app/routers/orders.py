@@ -97,6 +97,35 @@ async def _scoped_order_or_404(
 
 # ============== HELPER FUNCTIONS ==============
 
+async def _notify_customer_whatsapp(
+    *,
+    notification_type,
+    phone: str,
+    customer_name: str,
+    order_number: str,
+    status_text: str,
+    legacy_message: str,
+) -> dict:
+    """AiSensy template when configured, otherwise the legacy provider."""
+    from app.services.aisensy_service import AiSensyError, aisensy_order_configured, send_order_update
+
+    if aisensy_order_configured():
+        try:
+            return await send_order_update(
+                destination=phone,
+                user_name=customer_name,
+                order_number=order_number,
+                status_text=status_text,
+            )
+        except AiSensyError as exc:
+            logging.warning("AiSensy order update failed: %s", exc)
+            return {"success": False, "error": str(exc)}
+
+    from app.services.whatsapp_service import send_whatsapp_message
+    return await send_whatsapp_message(
+        phone=phone, message=legacy_message, notification_type=notification_type
+    )
+
 async def release_inventory_for_order(order_id: str, current_user: dict, session=None) -> dict:
     """Release order allocations through the canonical replay-safe lifecycle."""
     from app.routers.inventory import _release_order_in_transaction, release_order
@@ -516,10 +545,13 @@ async def create_order(
         )
 
         message = format_order_confirmation_message(order.dict())
-        whatsapp_result = await send_whatsapp_message(
+        whatsapp_result = await _notify_customer_whatsapp(
+            notification_type=NotificationType.ORDER_CONFIRMATION,
             phone=order.customer_phone,
-            message=message,
-            notification_type=NotificationType.ORDER_CONFIRMATION
+            customer_name=order.customer_name,
+            order_number=order.order_number,
+            status_text="order confirmed",
+            legacy_message=message,
         )
 
         if whatsapp_result.get("success"):
@@ -1647,10 +1679,13 @@ async def record_payment(
         }
 
         message = format_payment_confirmation_message(payment_info)
-        whatsapp_result = await send_whatsapp_message(
+        whatsapp_result = await _notify_customer_whatsapp(
+            notification_type=NotificationType.PAYMENT_CONFIRMATION,
             phone=order["customer_phone"],
-            message=message,
-            notification_type=NotificationType.PAYMENT_CONFIRMATION
+            customer_name=order["customer_name"],
+            order_number=order["order_number"],
+            status_text="payment received",
+            legacy_message=message,
         )
 
         if whatsapp_result.get("success"):
@@ -1827,10 +1862,13 @@ async def update_order_status(
                 message = format_status_update_message(status_data)
                 notification_type = NotificationType.STATUS_UPDATE
 
-            whatsapp_result = await send_whatsapp_message(
+            whatsapp_result = await _notify_customer_whatsapp(
+                notification_type=notification_type,
                 phone=order["customer_phone"],
-                message=message,
-                notification_type=notification_type
+                customer_name=order["customer_name"],
+                order_number=order["order_number"],
+                status_text=str(new_status.value),
+                legacy_message=message,
             )
 
             if whatsapp_result.get("success"):
@@ -1988,10 +2026,13 @@ async def confirm_delivery(
             delivery_data["status_message"] += f"\n\nThank you for rating us {customer_rating}/5 ⭐"
 
         message = format_status_update_message(delivery_data)
-        whatsapp_result = await send_whatsapp_message(
+        whatsapp_result = await _notify_customer_whatsapp(
+            notification_type=NotificationType.STATUS_UPDATE,
             phone=order["customer_phone"],
-            message=message,
-            notification_type=NotificationType.STATUS_UPDATE
+            customer_name=order["customer_name"],
+            order_number=order["order_number"],
+            status_text="delivered",
+            legacy_message=message,
         )
 
         if whatsapp_result.get("success"):
