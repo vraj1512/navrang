@@ -1429,8 +1429,14 @@ async def list_stock_items(
         # (and IE1-clear) flows store the human-readable invoice number. Accept
         # both, otherwise sold items linked by number stay invisible in the list.
         sold_refs: list[str] = []
+        # firm_scope_filter, not {"firm_id": scoped_firm}. IE1 is the owner-wide
+        # view (IE1 + NJ + legacy unlabelled), so it must include NJ's invoices
+        # here too. Using the raw firm_id meant IE1 could not see an NJ-sold tag
+        # at all: invoice NJ/1/INV/0108 was not in sold_refs, so tag 14341 was
+        # filtered out of the owner's own list. NJ is unchanged by this, since
+        # firm_scope_filter("NJ") is still NJ + unlabelled.
         async for doc in database.db.invoices.find(
-            {"firm_id": scoped_firm}, {"id": 1, "invoice_number": 1}
+            firm_scope_filter(scoped_firm), {"id": 1, "invoice_number": 1}
         ):
             if doc.get("id"):
                 sold_refs.append(str(doc["id"]))
