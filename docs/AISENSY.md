@@ -10,9 +10,12 @@ switched off. Nothing sends until `AISENSY_ENABLED=true`.
   `apiKey, campaignName, destination, userName, source, templateParams, tags, attributes`.
 - Sends one **utility** template with exactly 3 parameters, in this order:
   `[payment link, invoice number, amount]`.
-- `POST /api/cashfree/.../whatsapp` sends the link; the Cashfree sheet hides the
-  "Send on WhatsApp" button when `whatsapp_enabled` is false and shows a clear
-  message if it is switched off.
+- `POST /api/cashfree/.../whatsapp` sends the payment link; the Cashfree sheet and
+  split-collection modal hide "Send on WhatsApp" when `whatsapp_enabled` is false.
+- Payment reminders: the "Send Now" button on `/payment-reminders` uses the AiSensy
+  reminder campaign when `AISENSY_REMINDER_CAMPAIGN` is set, otherwise the legacy
+  provider. Customers are read from `contact` (old code read `phone` and always 400ed).
+  A 503 now shows "WhatsApp is not switched on yet" instead of a generic error.
 - `backend/scripts/aisensy_smoke.py` sends one real message (see below).
 - Tests: `backend/tests/test_aisensy_service.py` (payload, phone rules, failures).
 
@@ -36,8 +39,10 @@ switched off. Nothing sends until `AISENSY_ENABLED=true`.
    `Navrang Jewellers: Pay {{2}} for invoice {{3}} securely here: {{1}}`
 4. Campaigns → +Launch → API Campaign → attach template → set **Live** → copy name.
 5. Developer → API Campaign key → generate → copy key.
-6. Marketing templates: festival greeting, monthly offer, sale PDF (document header).
-7. Import contacts: Navrang export (313 customers, 261 usable phones) + your list,
+6. Reminder template (utility), exactly 3 variables: [name, amount, due date].
+   Create the API campaign and set `AISENSY_REMINDER_CAMPAIGN` to its name.
+7. Marketing templates: festival greeting, monthly offer, sale PDF (document header).
+8. Import contacts: Navrang export (313 customers, 261 usable phones) + your list,
    dedupe by phone. Tag by source/city.
 
 ## Switch on (server)
@@ -50,6 +55,7 @@ AISENSY_ENABLED=true
 AISENSY_API_KEY=<key>
 AISENSY_PAYMENT_LINK_CAMPAIGN=<exact campaign name>
 AISENSY_SENDER_NAME=Navrang Jewellers
+AISENSY_REMINDER_CAMPAIGN=<reminder campaign name, optional>
 ```
 
 The campaign name must match the live API campaign exactly.

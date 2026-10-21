@@ -93,11 +93,14 @@ const PaymentReminders = () => {
 
     try {
       const result = await post(`/payment-reminders/${reminderId}/send`, {});
-      toast.success(result.message || 'Reminder sent successfully');
+      const data = result?.data || result;
+      toast.success(data?.message || 'Reminder sent successfully');
       fetchReminders();
     } catch (error) {
-      console.error('Send reminder error:', error);
-      toast.error(error.detail || 'Failed to send reminder');
+      const status = error?.response?.status;
+      const detail = error?.response?.data?.detail || error?.sanitizedMessage;
+      if (status === 503) toast.warning(detail || 'WhatsApp is not switched on yet');
+      else toast.error(detail || 'Failed to send reminder');
     }
   };
 
