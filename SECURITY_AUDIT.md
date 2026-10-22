@@ -48,7 +48,8 @@ wrong when written; read this section first.
 - OpenAI key is routed through `api.openai.fans`, a third-party proxy. Rotate it.
 - `api.nj.zexus.co` resolves straight to the origin IP `140.245.215.236`, so the
   Cloudflare proxy and WAF are bypassable for the API subdomain.
-- A `test` user with admin role exists.
+- ~~A `test` user with admin role exists.~~ Disabled 2026-10-22. It had never
+  logged in. Re-enable with `is_active: true` on that user if it is ever needed.
 - `starlette==0.37.2` carries CVE-2024-47874; fixing needs a FastAPI bump.
 - Stock-gallery share create, edit and duplicate require only `stock.view`.
 - Customer KYC (`aadhar`, `pan`) is returned unmasked by
