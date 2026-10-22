@@ -578,6 +578,25 @@ async def get_user_activity(
         "total_pages": max(1, (total + page_size - 1) // page_size),
     }
 
+async def _revoke_login_credentials(user_id: str, reason: str) -> None:
+    """A password change means proving yourself again, biometrics included."""
+    await database.db.sessions.update_many(
+        {"user_id": user_id, "is_active": True},
+        {"$set": {
+            "is_active": False,
+            "revoked": True,
+            "revoke_reason": reason
+        }}
+    )
+    # WebAuthn login never checked credentials_invalidated_at, so an
+    # authenticator enrolled before a reset stayed a way in.
+    await database.db.webauthn_credentials.delete_many({"user_id": user_id})
+    await database.db.users.update_one(
+        {"id": user_id},
+        {"$set": {"webauthn_credentials": [], "biometric_enabled": False}}
+    )
+
+
 @router.post("/users/change-password")
 async def change_own_password(
     request: Request,
@@ -620,14 +639,7 @@ async def change_own_password(
         raise HTTPException(status_code=500, detail="Failed to update password")
 
     # 🔒 FIX: Mark all active sessions revoked too (defense-in-depth).
-    await database.db.sessions.update_many(
-        {"user_id": current_user["id"], "is_active": True},
-        {"$set": {
-            "is_active": False,
-            "revoked": True,
-            "revoke_reason": "password_changed"
-        }}
-    )
+    await _revoke_login_credentials(current_user["id"], "password_changed")
 
     # 🚨 MEDIUM FIX #4: Audit log for password change (security event)
     await create_audit_log(
@@ -678,14 +690,7 @@ async def admin_reset_user_password(
         raise HTTPException(status_code=500, detail="Failed to reset password")
 
     # 🔒 FIX: Force-revoke active sessions for the target user.
-    await database.db.sessions.update_many(
-        {"user_id": user_id, "is_active": True},
-        {"$set": {
-            "is_active": False,
-            "revoked": True,
-            "revoke_reason": "admin_password_reset"
-        }}
-    )
+    await _revoke_login_credentials(user_id, "admin_password_reset")
 
     # 🚨 MEDIUM FIX #5: Audit log for admin password reset (security event)
     await create_audit_log(
