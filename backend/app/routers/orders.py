@@ -43,7 +43,7 @@ from app.models.order import (
 from app.models.user import UserRole
 from app.dependencies import (
     get_current_user, require_role, require_order_access, verify_firm_access,
-    firm_scope_filter, require_document_firm,
+    firm_scope_filter, require_document_firm, session_firm,
 )
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
@@ -2299,6 +2299,8 @@ async def generate_payment_pdf(
 @router.get("/order-payments/by-receipt/{receipt_number}", response_model=OrderPayment)
 async def get_payment_by_receipt(
     receipt_number: str,
+    request: Request,
+    firm_id: str = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get payment by receipt number (JC-2025-0001)"""
@@ -2307,6 +2309,9 @@ async def get_payment_by_receipt(
     })
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+    # Receipt numbers are sequential, so an unscoped lookup let one firm read the
+    # other firm's payment amounts and customer names. Raises 404, not 403.
+    await _scoped_order_or_404(payment.get("order_id"), session_firm(firm_id, request), request)
     return OrderPayment(**payment)
 
 
