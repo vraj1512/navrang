@@ -7,6 +7,8 @@ import re
 import base64
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from app.utils.invoice_pii import identity_numbers_for_pdf
+
 # Karat → fineness map for the buy-back purity declaration (matches billing.py).
 _KARAT_FINENESS = {24: 999, 22: 916, 21: 875, 20: 833, 18: 750, 14: 585, 10: 417, 9: 375}
 _FINENESS_TO_KARAT = {v: k for k, v in _KARAT_FINENESS.items()}
@@ -240,6 +242,7 @@ def render_invoice_html(invoice: dict, show_full_pii: bool = True) -> str:
             aadhar = "X" * (len(aadhar) - 4) + aadhar[-4:]
         if len(pan) >= 5:
             pan = "X" * 5 + pan[5:]
+    aadhar, pan = identity_numbers_for_pdf(invoice, aadhar, pan)
 
     ctx = {
         "navrang_logo_b64": _read_b64("navrang-logo.png"),
