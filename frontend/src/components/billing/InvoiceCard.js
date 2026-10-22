@@ -9,6 +9,7 @@ import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, Circle
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
+import JewelleryCardsModal from './JewelleryCardsModal';
 import CashfreeCollectionSheet from './CashfreeCollectionSheet';
 import SplitCollectionModal from './SplitCollectionModal';
 import InvoiceSplitModal from './InvoiceSplitModal';
@@ -54,6 +55,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [dueDateDraft, setDueDateDraft] = useState('');
   const [dueDateBusy, setDueDateBusy] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
+  const [showCards, setShowCards] = useState(false);
   // Invoice delete: when the bill was made from stock items the admin chooses
   // whether those pieces go back to stock or stay sold.
   const [deleteChoice, setDeleteChoice] = useState(null);
@@ -490,6 +492,16 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           </div>}
           {detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Items</span>
+                <button
+                  type="button"
+                  onClick={() => setShowCards(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  <Share2 size={11} /> Card
+                </button>
+              </div>
               {detail.items.map((item, idx) => {
                 const canEditHuid = user?.role === 'admin' && invoice.status === 'Finalized';
                 const showHuidWarn = canEditHuid && !item.huid && !item.huid_exempt && (parseFloat(item.net_weight) || 0) > 2 && !/copper|jadtar/i.test(`${item.description || ''} ${item.sub_description || ''}`);
@@ -764,6 +776,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             </div>
           </div>
         </div>
+      )}
+      {showCards && (
+        <JewelleryCardsModal
+          invoiceId={invoice.id}
+          onClose={() => setShowCards(false)}
+          onSent={() => onRefresh?.()}
+        />
       )}
       {showSplit && detail && (
         <InvoiceSplitModal
