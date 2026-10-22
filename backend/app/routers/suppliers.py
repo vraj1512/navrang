@@ -2,11 +2,16 @@
 Supplier Management API Routes
 Supplier CRUD operations and soft delete management
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from datetime import datetime, timezone
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
+import io
 import logging
 import re
+from typing import List, Optional
+
+from pydantic import BaseModel, Field
 
 # Import dependencies from app/
 from app import database
@@ -14,6 +19,7 @@ from app.models.supplier import Supplier, SupplierCreate
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_supplier_access
+from app.utils.audit import create_audit_log
 from app.utils.security import sanitize_mongodb_input
 
 
@@ -265,3 +271,291 @@ async def restore_supplier(
     )
 
     return {"message": f"Supplier '{supplier.get('name')}' restored successfully"}
+
+
+# ── Exhibition card capture: OCR a business card into a draft supplier ───────
+
+class CardCaptureResult(BaseModel):
+    """Parsed business card for human review before saving."""
+    engine: str
+    fields: dict
+    raw_text: str
+    warnings: List[str]
+    # Text the OCR read that fitted no field, for the "keep or label it" step.
+    unmatched_lines: List[str] = Field(default_factory=list)
+    # True when a back-side photo was supplied and merged in.
+    two_sided: bool = False
+    # Raw OCR text of each side, kept so nothing the camera read is lost.
+    raw_text_back: str = ""
+    # 0..1 confidence that the photo was actually readable.
+    quality: float = 0.0
+
+
+class CardBulkSave(BaseModel):
+    """Save reviewed cards as suppliers.
+
+    Deliberately a list of raw dicts rather than ``List[SupplierCreate]``:
+    pydantic validates a typed list ALL-OR-NOTHING, so a single card with a
+    stray character in its contact field would 422 the entire batch and throw
+    away every card the user just photographed. Each card is validated
+    individually below so one bad card is skipped, not fatal.
+    """
+    cards: List[dict] = Field(..., min_items=1, max_items=100)
+
+
+MAX_CARD_IMAGE_BYTES = 12 * 1024 * 1024
+
+# Below this OCR quality score the read is noise, not a card. Filling a
+# supplier record from it produces entries like "SS RSA EESSESA" and a form
+# full of gibberish, so we ask for a better photo instead.
+MIN_USABLE_OCR_QUALITY = 0.35
+
+CARD_FIELD_KEYS = (
+    "name", "firm_name", "contact", "alternate_contact", "gst_number",
+    "address", "city", "state", "pin_code",
+)
+
+# GSTIN shape, mirrors the SupplierCreate validator.
+_GSTIN_SHAPE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
+
+
+def _readable_image_or_400(contents: bytes, side_label: str) -> None:
+    """Reject anything that is not actually an image before it reaches OCR."""
+    try:
+        from PIL import Image
+    except ImportError:  # pragma: no cover - Pillow is a hard dependency in prod
+        return
+    try:
+        with Image.open(io.BytesIO(contents)) as probe:
+            probe.verify()
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail=f"The {side_label} photo could not be read as an image. Please retake it.",
+        )
+
+
+async def _read_card_upload(upload: Optional[UploadFile], side_label: str) -> Optional[bytes]:
+    """Read, size-check and validate one card photo."""
+    if upload is None:
+        return None
+    contents = await upload.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail=f"No {side_label} image uploaded")
+    if len(contents) > MAX_CARD_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail=f"{side_label.title()} image too large (max 12MB)")
+    _readable_image_or_400(contents, side_label)
+    return contents
+
+
+def _first_validation_error(exc: Exception) -> str:
+    """One readable line from a pydantic ValidationError."""
+    errors = getattr(exc, "errors", None)
+    if callable(errors):
+        try:
+            first = errors()[0]
+            location = ".".join(str(part) for part in first.get("loc", ()))
+            message = str(first.get("msg", "invalid"))
+            return f"{location}: {message}" if location else message
+        except Exception:  # noqa: BLE001 - fall through to str(exc)
+            pass
+    return str(exc)[:200]
+
+
+def _park_unusable_field(cleaned: dict, field: str, label: str) -> None:
+    """Move a value the strict schema rejects into notes instead of losing it.
+
+    OCR legitimately reads landlines, partial numbers and typos. Refusing the
+    whole supplier over one of those would lose the contact entirely, so the
+    value is preserved in notes and the field is cleared.
+    """
+    value = (cleaned.get(field) or "").strip()
+    if not value:
+        return
+    cleaned[field] = None
+    note = f"{label} on card: {value}"
+    existing = (cleaned.get("notes") or "").strip()
+    cleaned["notes"] = (f"{existing}\n{note}".strip())[:2000]
+
+
+@router.post("/suppliers/card-capture", response_model=CardCaptureResult)
+async def capture_supplier_card(
+    request: Request,
+    image: UploadFile = File(...),
+    image_back: Optional[UploadFile] = File(None),
+    current_user: dict = Depends(require_supplier_access),
+):
+    """OCR a business card into editable supplier fields (free, local).
+
+    Accepts the front photo, and optionally the BACK of the same card. Visiting
+    cards split their information across both sides (the firm and the person on
+    the front, the address and GSTIN on the back), so both are read and merged.
+
+    Tesseract runs on this server — no per-card API cost. Only a checksum-valid
+    GSTIN is ever returned; anything suspect comes back as a warning for the
+    review screen. Nothing is saved until the human confirms.
+    """
+    from app.utils.card_ocr import merge_card_sides, ocr_image, parse_business_card
+
+    front_bytes = await _read_card_upload(image, "front")
+    back_bytes = await _read_card_upload(image_back, "back")
+
+    # OCR is CPU-bound and takes seconds. Running it inline inside an async
+    # endpoint would block the event loop and stall EVERY other worker in the
+    # shop's API (invoices, POS, payments), so it is handed to the threadpool.
+    try:
+        front_ocr = await run_in_threadpool(ocr_image, front_bytes)
+        # An engine that returns structured fields (vlm) is used as-is; every
+        # other engine hands back text for the parser to untangle.
+        front_parsed = front_ocr.get("fields") or parse_business_card(front_ocr["text"])
+
+        engine = front_ocr["engine"]
+        ocr_warnings = list(front_ocr.get("warnings") or [])
+        quality = float(front_ocr.get("quality") or 0.0)
+        back_parsed = None
+        if back_bytes:
+            back_ocr = await run_in_threadpool(ocr_image, back_bytes)
+            back_parsed = back_ocr.get("fields") or parse_business_card(back_ocr["text"])
+            # One readable side is enough; the merge only takes what exists.
+            quality = max(quality, float(back_ocr.get("quality") or 0.0))
+            for warning in (back_ocr.get("warnings") or []):
+                if warning not in ocr_warnings:
+                    ocr_warnings.append(warning)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    fields = merge_card_sides(front_parsed, back_parsed)
+
+    raw_text = fields.pop("raw_text", "") or ""
+    raw_text_back = fields.pop("raw_text_back", "") or ""
+    unmatched_lines = fields.pop("unmatched_lines", []) or []
+
+    # Merge OCR-engine warnings (e.g. "RapidOCR unavailable") into the field
+    # warnings so the review screen shows them — they used to be dropped here.
+    warnings = list(fields.pop("warnings", None) or [])
+    for warning in ocr_warnings:
+        if warning not in warnings:
+            warnings.append(warning)
+
+    if quality < MIN_USABLE_OCR_QUALITY:
+        # Handing the human a form pre-filled with noise is worse than an empty
+        # form: it hides the fact that nothing was actually read.
+        fields = {key: None for key in CARD_FIELD_KEYS}
+        unmatched_lines = []
+        warnings = [
+            "Could not read this card — the photo was too dark, blurred or at an "
+            "awkward angle. Please retake it flat, straight and well lit."
+        ]
+
+    await create_audit_log(
+        action="supplier_card_captured",
+        resource_type="supplier",
+        user=current_user,
+        details={
+            "engine": engine,
+            "firm": fields.get("firm_name"),
+            "has_gstin": bool(fields.get("gst_number")),
+            "two_sided": bool(back_bytes),
+            "quality": round(quality, 3),
+            "warning_count": len(warnings),
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return CardCaptureResult(
+        engine=engine,
+        fields=fields,
+        raw_text=raw_text,
+        raw_text_back=raw_text_back,
+        warnings=warnings,
+        unmatched_lines=unmatched_lines,
+        two_sided=bool(back_bytes),
+        quality=round(quality, 3),
+    )
+
+
+@router.post("/suppliers/card-capture/bulk", response_model=dict)
+async def save_captured_cards(
+    payload: CardBulkSave,
+    request: Request,
+    current_user: dict = Depends(require_supplier_access),
+):
+    """Save reviewed cards as suppliers. Skips duplicates by name or GSTIN.
+
+    Each card is validated on its own, so one unusable card is skipped with a
+    reason instead of rejecting the whole batch.
+    """
+    saved, skipped = [], []
+    for raw_card in payload.cards:
+        cleaned = dict(raw_card or {})
+        # A blank string is not a value. Normalising here keeps the collection
+        # free of empty strings, which compare differently to null in queries.
+        for key in ("contact", "alternate_contact", "gst_number", "address",
+                    "city", "state", "pin_code", "booth", "event", "notes",
+                    "follow_up_on", "card_raw_text"):
+            if isinstance(cleaned.get(key), str) and not cleaned[key].strip():
+                cleaned[key] = None
+
+        if not (cleaned.get("name") or "").strip():
+            skipped.append({"name": cleaned.get("name") or "(blank)", "reason": "missing name"})
+            continue
+
+        # Preserve, rather than reject, values the strict schema refuses.
+        contact_digits = re.sub(r"\D", "", cleaned.get("contact") or "")
+        if (cleaned.get("contact") or "") and len(contact_digits) != 10:
+            _park_unusable_field(cleaned, "contact", "Phone")
+        pin = (cleaned.get("pin_code") or "").strip()
+        if pin and (not pin.isdigit() or len(pin) != 6):
+            _park_unusable_field(cleaned, "pin_code", "PIN")
+        gst = (cleaned.get("gst_number") or "").strip().upper()
+        if gst and not _GSTIN_SHAPE.match(gst):
+            _park_unusable_field(cleaned, "gst_number", "GSTIN")
+        else:
+            cleaned["gst_number"] = gst or None
+
+        try:
+            card = SupplierCreate(**cleaned)
+        except Exception as exc:  # noqa: BLE001 - report which card was bad
+            skipped.append(
+                {"name": cleaned.get("name") or "(blank)", "reason": _first_validation_error(exc)}
+            )
+            continue
+
+        name = (card.name or "").strip()
+        duplicate = None
+        if card.gst_number:
+            duplicate = await database.db.suppliers.find_one(
+                {"gst_number": card.gst_number.upper(), "deleted_at": None}
+            )
+        duplicate = duplicate or await database.db.suppliers.find_one(
+            {"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}, "deleted_at": None}
+        )
+        if duplicate:
+            skipped.append({"name": name, "reason": "already exists"})
+            continue
+
+        supplier_obj = Supplier(**card.dict())
+        try:
+            await database.db.suppliers.insert_one(supplier_obj.dict())
+        except Exception as exc:
+            if "duplicate" in str(exc).lower() or "E11000" in str(exc):
+                skipped.append({"name": name, "reason": "already exists"})
+                continue
+            raise
+        saved.append({"id": supplier_obj.id, "name": supplier_obj.name})
+
+    await create_audit_log(
+        action="supplier_cards_saved",
+        resource_type="supplier",
+        user=current_user,
+        details={"saved": len(saved), "skipped": len(skipped)},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return {
+        "message": f"Saved {len(saved)} supplier(s), skipped {len(skipped)}",
+        "saved": saved,
+        "skipped": skipped,
+    }

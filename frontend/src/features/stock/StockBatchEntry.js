@@ -13,8 +13,8 @@ import PiecesHuidSection from './PiecesHuidSection';
 import HallmarkStatusSection from './HallmarkStatusSection';
 import {
   PURITY_PRESETS, applyPurityPreset, applySupplierWastage, buildStockPayload, computeNetWeight,
-  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
-  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierWastageFor, syncHuidSlots,
+  getStockRowIssues, getTagPrintDecision, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isCopperCoreRow, isSilverRow, loadCatalogSuggestions, makeBatchId, makeBlankStockRow,
+  makeHuidSlot, normalizeRestoredBatchRows, prepareImportedHuidSlots, removeBatchDraftRow, saveCatalogEntry, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, syncHuidSlots,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 import useHuidCategories from './useHuidCategories';
@@ -313,7 +313,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           </div>
         </section>
 
-        {!isSilverRow(row) && (
+        {!isSilverRow(row) && !isCopperCoreRow(row) && (
           <>
             {/* 2 · Pieces & HUID */}
             <PiecesHuidSection
@@ -341,6 +341,11 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
             />
           </>
         )}
+        {!isSilverRow(row) && isCopperCoreRow(row) && (
+          <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+            Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
+          </div>
+        )}
 
         {/* 3 · Weight & making */}
         <section>
@@ -363,6 +368,23 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               <span className="font-mono text-2xl font-semibold leading-none">{fmt(net)}<span className="ml-1 text-xs font-normal text-white/60">g</span></span>
             </div>
           </div>
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-[.8rem] text-[#5C4A3F]">
+            <input
+              type="checkbox"
+              checked={!!row.use_og_weight}
+              onChange={(e) => onUpdateRow('use_og_weight', e.target.checked)}
+              className="h-4 w-4 accent-[#5C0E1B]"
+            />
+            <span className="font-medium">Save OG weight</span>
+            <span className="text-[#9A8674]">(actual metal weight without bed — for your hisab, not used on tags or bills)</span>
+          </label>
+          {row.use_og_weight && (
+            <div className="mt-2 max-w-xs">
+              <Field label="OG Net weight (g)" hint="True weight without bed/stones, e.g. 16.410">
+                <input type="number" min="0" step="0.001" className={Fh + ' font-mono'} placeholder="0.000" value={row.og_net_weight_grams} onChange={(e) => onUpdateRow('og_net_weight_grams', e.target.value)} />
+              </Field>
+            </div>
+          )}
           {!isSilverRow(row) && (
             <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:max-w-2xl">
               <Field label="Making code" optional>
@@ -384,7 +406,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
 
         {/* 5 · Photos */}
         <section>
-          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photo is optional.' : 'Both photos are optional.'} />
+          <SectionHead n="5" title="Photos" sub={imagesRequired ? 'Jewellery photo is required. Supplier tag photos are optional.' : 'Photos are optional.'} />
           <div className="mt-3 grid gap-5 md:grid-cols-2">
             <StockImageField
               label="Jewellery photo"
@@ -397,7 +419,17 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
               onChange={(v) => onUpdateRow('image_urls', v)}
               onRotationsChange={(v) => onUpdateRow('image_rotations', v)}
             />
-            <StockImageField label="Supplier tag photo" showOptional deleteOnRemove={row.create_status !== 'created'} value={row.supplier_tag_image_url} onChange={(v) => onUpdateRow('supplier_tag_image_url', v)} />
+            <StockImageField
+              label="Supplier tag photo"
+              showOptional
+              multiple
+              max={2}
+              deleteOnRemove={row.create_status !== 'created'}
+              value={supplierTagUrlsFromItem(row)}
+              rotations={row.supplier_tag_image_rotations || []}
+              onChange={(urls) => onUpdateRow(supplierTagFieldsFromUrls(urls))}
+              onRotationsChange={(v) => onUpdateRow('supplier_tag_image_rotations', v)}
+            />
           </div>
         </section>
 
@@ -559,10 +591,13 @@ export default function StockBatchEntry() {
   }, [reviewOpen]);
 
   const updateRow = useCallback((key, value) => {
+    const patch = (key && typeof key === 'object' && !Array.isArray(key)) ? key : { [key]: value };
+    if (typeof patch.item_name === 'string') patch.item_name = patch.item_name.toUpperCase();
+    if (typeof patch.category === 'string') patch.category = patch.category.toUpperCase();
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
-      if (key === 'metal') {
-        const next = makeBlankStockRow({ metal: value });
+      if (Object.prototype.hasOwnProperty.call(patch, 'metal')) {
+        const next = makeBlankStockRow({ metal: patch.metal });
         // Preserve common descriptive/weight fields the user already typed.
         next.item_name = r.item_name;
         next.category = r.category;
@@ -572,22 +607,27 @@ export default function StockBatchEntry() {
         next.less_weight_grams = r.less_weight_grams;
         next.packaging_weight_grams = r.packaging_weight_grams;
         next.melting_ghat_grams = r.melting_ghat_grams;
+        next.use_og_weight = r.use_og_weight || Number(r.og_net_weight_grams) > 0;
+        next.og_net_weight_grams = r.og_net_weight_grams;
         next.image_urls = r.image_urls;
         next.image_rotations = r.image_rotations;
         next.supplier_tag_image_url = r.supplier_tag_image_url;
+        next.supplier_tag_image_urls = r.supplier_tag_image_urls;
+        next.supplier_tag_image_rotations = r.supplier_tag_image_rotations;
         next.notes = r.notes;
         next.piece_count = inferPhysicalPieceCount(next);
         return next;
       }
       const next = {
         ...r,
-        [key]: value,
-        ...(key === 'wastage_percent' ? { wastage_auto_filled: false } : {}),
+        ...patch,
+        ...(Object.prototype.hasOwnProperty.call(patch, 'wastage_percent') ? { wastage_auto_filled: false } : {}),
       };
-      if (key === 'item_name' || key === 'category') {
+      const keys = Object.keys(patch);
+      if (keys.includes('item_name') || keys.includes('category')) {
         next.piece_count = inferPhysicalPieceCount(next);
       }
-      if (['item_name', 'category', 'gross_weight_grams'].includes(key) && !isSilverRow(next)) {
+      if (keys.some((field) => ['item_name', 'category', 'gross_weight_grams'].includes(field)) && !isSilverRow(next)) {
         next.huids = syncHuidSlots(next.huids, next.piece_count, {
           grossWeightGrams: next.gross_weight_grams,
           category: next.category,
@@ -599,8 +639,8 @@ export default function StockBatchEntry() {
         : addon);
       return next;
     }));
-    if (key === 'item_name' && value) saveCatalogEntry('item_name', value);
-    if (key === 'category' && value) saveCatalogEntry('category', value);
+    if (patch.item_name) saveCatalogEntry('item_name', patch.item_name);
+    if (patch.category) saveCatalogEntry('category', patch.category);
   }, [activeIndex]);
 
   const updatePieces = useCallback((patch) => {
@@ -656,15 +696,25 @@ export default function StockBatchEntry() {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
       if (type === 'Hallmark' && (r.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return r;
-      return { ...r, addons: [...(r.addons || []), makeAddon(type, r.piece_count)] };
+      const addons = [...(r.addons || []), makeAddon(type, r.piece_count)];
+      return {
+        ...r,
+        addons,
+        ...(isCopperCoreRow({ addons }) ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
     }));
   }, [activeIndex]);
 
   const updateAddon = useCallback((idx, field, value) => {
     setRows((prev) => prev.map((r, i) => {
       if (i !== activeIndex) return r;
-      const addons = r.addons.map((a, ai) => ai === idx ? recalcAddon({ ...a, [field]: value }) : a);
-      return { ...r, addons };
+      const addons = r.addons.map((a, ai) => ai === idx ? recalcAddon(a, field, value) : a);
+      const copperCore = isCopperCoreRow({ addons });
+      return {
+        ...r,
+        addons,
+        ...(copperCore ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
     }));
   }, [activeIndex]);
 
@@ -696,7 +746,7 @@ export default function StockBatchEntry() {
 
     const removedImages = [
       ...(Array.isArray(result.removed.image_urls) ? result.removed.image_urls : []),
-      result.removed.supplier_tag_image_url,
+      ...supplierTagUrlsFromItem(result.removed),
     ].filter(Boolean);
     removedImages.forEach((url) => {
       const imageKey = getImageKey(url);

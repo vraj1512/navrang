@@ -17,6 +17,16 @@ Frontend mirrors this constant in frontend/src/utils/goldRates.js
 """
 from decimal import Decimal
 
+# BIS hallmarking charge per physical piece (revised government rate, 2026).
+#
+# This constant used to be hand-copied in three places and they drifted:
+# stock entry charged Rs. 75 while GET /config/tax-rates advertised 45 and the
+# invoice footer printed "Rs. 45/- per piece". Same failure mode as
+# GOLD_21K_FACTOR above. Keep this the only copy in the backend.
+# The frontend mirrors it in frontend/src/features/stock/posAddons.js
+# (HALLMARK_RATE_PER_PIECE) -- change both together.
+HALLMARK_RATE_PER_PIECE: float = 75.0
+
 # Exact decimal string, never a float literal, so Decimal("0.875") is exact.
 GOLD_21K_FACTOR: Decimal = Decimal("0.875")
 

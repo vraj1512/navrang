@@ -168,6 +168,30 @@ class Config:
     CASHFREE_REFUNDS_ENABLED: bool = os.getenv(
         'CASHFREE_REFUNDS_ENABLED', 'false'
     ).lower() in ('true', '1', 'yes')
+
+    # ============ AISENSY WHATSAPP (payment link delivery) ============
+    # All keys optional: without a key the send endpoint answers 503 with a
+    # clear message and the UI falls back to the manual WhatsApp share sheet.
+    AISENSY_ENABLED: bool = os.getenv('AISENSY_ENABLED', 'false').lower() in ('true', '1', 'yes')
+    AISENSY_API_KEY: str = os.getenv('AISENSY_API_KEY', '')
+    AISENSY_BASE_URL: str = os.getenv(
+        'AISENSY_BASE_URL',
+        'https://backend.aisensy.com/campaign/t1/api/v2',
+    ).rstrip('/')
+    # Name of the AiSensy API campaign backed by the approved utility template
+    # for invoice payment links. Owner creates it during AiSensy onboarding.
+    AISENSY_PAYMENT_LINK_CAMPAIGN: str = os.getenv(
+        'AISENSY_PAYMENT_LINK_CAMPAIGN',
+        'navrang_invoice_payment_link',
+    )
+    # API campaign backed by the approved reminder template:
+    # params [customer name, amount, due date]. Empty = reminders keep using
+    # the legacy WhatsApp provider.
+    AISENSY_REMINDER_CAMPAIGN: str = os.getenv('AISENSY_REMINDER_CAMPAIGN', '')
+    # API campaign for order updates: params [customer name, order number, short status].
+    AISENSY_ORDER_CAMPAIGN: str = os.getenv('AISENSY_ORDER_CAMPAIGN', '')
+    # Business name used in fallback in-app text and the log-safe audit trail.
+    AISENSY_SENDER_NAME: str = os.getenv('AISENSY_SENDER_NAME', 'Navrang Jewellers')
     CASHFREE_RELEASE_POLICY: str = os.getenv(
         'CASHFREE_RELEASE_POLICY', 'settled'
     ).strip().lower()

@@ -777,7 +777,7 @@ export default function HUIDManager() {
                           </div>
 
                           {/* Notes */}
-                          {entry.notes && (currentFirmId === 'IE1' || !entry.notes.startsWith('Auto-added from sale IE1/')) && (
+                          {entry.notes && (currentFirmId === 'IE1' || !entry.notes.startsWith('Auto-added from')) && (
                             <p className="text-xs text-gray-400 italic mt-1.5">
                               {entry.notes.length > 80 ? entry.notes.slice(0, 80) + '…' : entry.notes}
                             </p>

@@ -2,14 +2,72 @@
 App Settings Router
 Manage app-wide settings like invoice theme preference.
 """
-from fastapi import APIRouter, Depends, Query
+from typing import Optional
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from app import database
 from app.dependencies import get_current_user, require_admin
+from app.services.ai_provider_service import invalidate_ai_provider_cache
+from app.utils.audit import create_audit_log
+from app.utils.datetime_utils import get_ist_now_isoformat
 
 
 
 router = APIRouter(tags=["Settings"])
+@router.get("/settings/login-geofence")
+async def get_login_geofence(current_user: dict = Depends(require_admin)):
+    """Read the login-location policy. Admin only — it exposes the shop centre."""
+    from app.services.login_geofence_service import load_geofence_config
+
+    return await load_geofence_config()
+
+
+class LoginGeofenceUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    center_lat: Optional[float] = Field(None, ge=-90, le=90)
+    center_lng: Optional[float] = Field(None, ge=-180, le=180)
+    radius_m: Optional[float] = Field(None, ge=50, le=5000)
+    mode: Optional[str] = Field(None, pattern="^(warn|block)$")
+    exempt_roles: Optional[list[str]] = None
+    max_accuracy_m: Optional[float] = Field(None, ge=25, le=2000)
+
+
+@router.put("/settings/login-geofence")
+async def set_login_geofence(
+    body: LoginGeofenceUpdate,
+    current_user: dict = Depends(require_admin),
+):
+    """Update the login-location policy. Admin only.
+
+    `warn` records every out-of-area attempt without blocking; `block` refuses
+    the sign-in. Turning this on without first dropping the shop pin does
+    nothing: an enabled fence with no centre is treated as disabled.
+    """
+    from app.services.login_geofence_service import save_geofence_config
+
+    payload = body.model_dump(exclude_none=True)
+    config = await save_geofence_config(payload, current_user)
+
+    await create_audit_log(
+        action="login_geofence_updated",
+        resource_type="settings",
+        resource_id="login_geofence",
+        user=current_user,
+        details={
+            "enabled": config.get("enabled"),
+            "mode": config.get("mode"),
+            "radius_m": config.get("radius_m"),
+            "exempt_roles": config.get("exempt_roles"),
+            "has_center": config.get("center_lat") is not None,
+            "changed": sorted(payload.keys()),
+        },
+    )
+    return config
+
+
 @router.get("/settings/invoice-theme")
 async def get_invoice_theme(
     current_user: dict = Depends(get_current_user)
@@ -49,3 +107,198 @@ async def set_pos_gold_rate_source(
         upsert=True,
     )
     return {"source": source}
+
+# ==================== AI PROVIDER (OpenAI-compatible) ====================
+# Lets the owner point the AI/RAG stack at ANY OpenAI-compatible provider
+# (NousResearch, OpenAI, Groq, local vLLM, ...) from the UI: base URL + API
+# key + model chosen from the provider's live /v1/models list.
+_AI_PROVIDER_KEY = "ai_provider"
+
+
+def _mask_secret(secret: str) -> str:
+    if not secret:
+        return ""
+    if len(secret) <= 8:
+        return "*" * len(secret)
+    return f"{secret[:4]}{'*' * 8}{secret[-4:]}"
+
+
+async def _stored_ai_provider() -> dict:
+    doc = await database.db.settings.find_one({"key": _AI_PROVIDER_KEY})
+    return (doc or {}).get("value") or {}
+
+
+def _normalize_base_url(url: str) -> str:
+    """Accept a bare host or a full endpoint and always return the /v1 root."""
+    value = (url or "").strip().rstrip("/")
+    if not value:
+        return ""
+    if value.endswith("/chat/completions"):
+        value = value[: -len("/chat/completions")]
+    if value.endswith("/models"):
+        value = value[: -len("/models")]
+    if not value.endswith("/v1"):
+        value = f"{value}/v1"
+    return value
+
+
+@router.get("/settings/ai-provider")
+async def get_ai_provider(current_user: dict = Depends(require_admin)):
+    """Current AI provider settings. The API key is never returned in full."""
+    stored = await _stored_ai_provider()
+    from app.config import Config
+
+    base_url = stored.get("base_url") or (Config.OPENAI_BASE_URL or "")
+    model = stored.get("model") or Config.OPENAI_RAG_FAST_MODEL
+    embedding_model = stored.get("embedding_model") or ""
+    api_key = stored.get("api_key") or (Config.OPENAI_API_KEY or "")
+    return {
+        "base_url": base_url,
+        "model": model,
+        "embedding_model": embedding_model,
+        "api_key_masked": _mask_secret(api_key),
+        "api_key_set": bool(api_key),
+        "source": "settings" if stored.get("api_key") else ("env" if Config.OPENAI_API_KEY else "none"),
+        "configured": bool(api_key and base_url),
+    }
+
+
+@router.get("/settings/whatsapp")
+async def get_whatsapp_status(current_user: dict = Depends(require_admin)):
+    """AiSensy connection status. Never returns the API key."""
+    from app.config import Config
+    from app.services.aisensy_service import aisensy_configured, aisensy_reminder_configured
+
+    return {
+        "enabled": aisensy_configured(),
+        "sender_name": Config.AISENSY_SENDER_NAME,
+        "payment_link_campaign": Config.AISENSY_PAYMENT_LINK_CAMPAIGN if aisensy_configured() else None,
+        "reminder_campaign": Config.AISENSY_REMINDER_CAMPAIGN or None,
+        "reminders_ready": aisensy_reminder_configured(),
+        "api_key_set": bool(Config.AISENSY_API_KEY),
+    }
+
+
+class AIProviderUpdate(BaseModel):
+    base_url: Optional[str] = Field(None, max_length=300)
+    model: Optional[str] = Field(None, max_length=200)
+    embedding_model: Optional[str] = Field(None, max_length=200)
+    api_key: Optional[str] = Field(None, max_length=400)
+
+
+@router.put("/settings/ai-provider")
+async def set_ai_provider(
+    body: AIProviderUpdate,
+    current_user: dict = Depends(require_admin),
+):
+    """Save base URL / model / API key. Send api_key="" to clear it."""
+    stored = await _stored_ai_provider()
+    if body.base_url is not None:
+        stored["base_url"] = _normalize_base_url(body.base_url)
+    if body.model is not None:
+        stored["model"] = body.model.strip()
+    if body.embedding_model is not None:
+        stored["embedding_model"] = body.embedding_model.strip()
+    if body.api_key is not None:
+        stored["api_key"] = body.api_key.strip()
+    stored["updated_by"] = current_user.get("username")
+    stored["updated_at"] = get_ist_now_isoformat()
+
+    await database.db.settings.update_one(
+        {"key": _AI_PROVIDER_KEY},
+        {"$set": {"key": _AI_PROVIDER_KEY, "value": stored, "updated_by": current_user.get("username")}},
+        upsert=True,
+    )
+    invalidate_ai_provider_cache()
+    return await get_ai_provider(current_user)
+
+
+@router.post("/settings/ai-provider/models")
+async def list_ai_provider_models(
+    base_url: Optional[str] = Query(None, description="Override base URL (else uses saved)"),
+    current_user: dict = Depends(require_admin),
+):
+    """Fetch the provider's live model list (works with NousResearch's 430+)."""
+    stored = await _stored_ai_provider()
+    from app.config import Config
+
+    root = _normalize_base_url(base_url or stored.get("base_url") or Config.OPENAI_BASE_URL or "")
+    api_key = stored.get("api_key") or Config.OPENAI_API_KEY or ""
+    if not root:
+        raise HTTPException(status_code=400, detail="Enter the API URL first (e.g. https://inference-api.nousresearch.com/v1)")
+    if not api_key:
+        raise HTTPException(status_code=400, detail="Enter the API key first")
+
+    url = f"{root}/models"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            response = await client.get(url, headers={"Authorization": f"Bearer {api_key}"})
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach {url}: {exc}") from exc
+
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="Provider rejected the API key (401 Unauthorized)")
+    if response.is_error:
+        raise HTTPException(status_code=502, detail=f"Provider returned {response.status_code} for {url}")
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="Provider did not return JSON") from exc
+
+    raw = payload.get("data") if isinstance(payload, dict) else None
+    if raw is None and isinstance(payload, list):
+        raw = payload
+    if not isinstance(raw, list):
+        raise HTTPException(status_code=502, detail="Unexpected response shape from provider")
+
+    models = []
+    for entry in raw:
+        if isinstance(entry, dict):
+            model_id = entry.get("id") or entry.get("name")
+        else:
+            model_id = str(entry)
+        if model_id:
+            models.append({"id": str(model_id)})
+    models.sort(key=lambda m: m["id"].lower())
+    return {"base_url": root, "count": len(models), "models": models}
+
+
+@router.post("/settings/ai-provider/test")
+async def test_ai_provider(current_user: dict = Depends(require_admin)):
+    """Send a tiny completion to confirm the provider + model actually work."""
+    stored = await _stored_ai_provider()
+    from app.config import Config
+
+    root = _normalize_base_url(stored.get("base_url") or Config.OPENAI_BASE_URL or "")
+    api_key = stored.get("api_key") or Config.OPENAI_API_KEY or ""
+    model = stored.get("model") or Config.OPENAI_RAG_FAST_MODEL
+    if not (root and api_key and model):
+        raise HTTPException(status_code=400, detail="Set the URL, key and model before testing")
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=10.0)) as client:
+            response = await client.post(
+                f"{root}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": "Reply with the single word: ok"}],
+                    "max_tokens": 5,
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach provider: {exc}") from exc
+
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="Provider rejected the API key (401)")
+    if response.is_error:
+        detail = response.text[:200]
+        raise HTTPException(status_code=502, detail=f"Provider error {response.status_code}: {detail}")
+
+    try:
+        data = response.json()
+        reply = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
+    except (ValueError, AttributeError, IndexError):
+        reply = ""
+    return {"ok": True, "model": model, "reply": (reply or "").strip()[:80]}

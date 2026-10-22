@@ -207,8 +207,8 @@ class NotificationManager {
     }
 
     const defaultOptions = {
-      icon: '/logo192.png',
-      badge: '/logo192.png',
+      icon: '/icon-app-192.png',
+      badge: '/icon-app-192.png',
       vibrate: [200, 100, 200],
       requireInteraction: false,
       data: {

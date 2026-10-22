@@ -6,6 +6,7 @@ import { Badge } from '../../components/ui/badge';
 import { ArrowLeft, Camera, Upload, RotateCw, CheckCircle2, Star, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { postFormData } from '../../utils/api';
+import imageCompression from 'browser-image-compression';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 
 /**
@@ -105,9 +106,24 @@ const ScanOrderEntry = () => {
     setProcessing(true);
 
     try {
+      // Compress before upload — OCR only needs a readable 1600px image and
+      // raw camera photos take forever to send on shop Wi-Fi.
+      let uploadFile = selectedImage.file;
+      try {
+        uploadFile = await imageCompression(selectedImage.file, {
+          maxSizeMB: 1,
+          maxWidthOrHeight: 1600,
+          useWebWorker: true,
+          quality: 0.85,
+          preserveExif: false,
+        });
+      } catch (compErr) {
+        console.warn('Scan image compression failed, sending original:', compErr);
+      }
+
       // Create FormData for file upload
       const formData = new FormData();
-      formData.append('image', selectedImage.file);
+      formData.append('image', uploadFile);
 
       const response = await postFormData('/ai/vision/scan-order-form', formData);
       const data = response.data || response;

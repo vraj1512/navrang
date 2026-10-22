@@ -41,7 +41,10 @@ from app.models.order import (
     OrderSummary, OrderDueItem
 )
 from app.models.user import UserRole
-from app.dependencies import get_current_user, require_role, require_order_access, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    get_current_user, require_role, require_order_access, verify_firm_access,
+    firm_scope_filter, require_document_firm, session_firm,
+)
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.gold_rates import GOLD_21K_FACTOR
@@ -65,7 +68,63 @@ def _order_firm_filter(firm_id: str) -> dict:
     return firm_scope_filter(firm_id)
 
 
+async def _scoped_order_or_404(
+    order_id: str,
+    firm_id: Optional[str],
+    request: Request,
+    *,
+    include_deleted: bool = False,
+) -> dict:
+    """Fetch an order only if it is inside the caller's firm scope.
+
+    Every order mutation used to look an order up by id alone, so a user of one
+    firm could cancel or pay the other firm's order given its id (and invoice
+    ids are reachable through global search). Raises 404, never 403, so a
+    cross-firm id is not even confirmed to exist.
+    """
+    resolved_firm_id = verify_firm_access(firm_id or "NJ", request)
+    query = {"id": order_id, **_order_firm_filter(resolved_firm_id)}
+    if not include_deleted:
+        query["deleted_at"] = None
+    order = await database.db.orders.find_one(query)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    # IE1 is the owner-wide view, so reads may see NJ orders; a write may not.
+    if getattr(request, "method", "GET") not in ("GET", "HEAD"):
+        require_document_firm(order, request)
+    return order
+
+
 # ============== HELPER FUNCTIONS ==============
+
+async def _notify_customer_whatsapp(
+    *,
+    notification_type,
+    phone: str,
+    customer_name: str,
+    order_number: str,
+    status_text: str,
+    legacy_message: str,
+) -> dict:
+    """AiSensy template when configured, otherwise the legacy provider."""
+    from app.services.aisensy_service import AiSensyError, aisensy_order_configured, send_order_update
+
+    if aisensy_order_configured():
+        try:
+            return await send_order_update(
+                destination=phone,
+                user_name=customer_name,
+                order_number=order_number,
+                status_text=status_text,
+            )
+        except AiSensyError as exc:
+            logging.warning("AiSensy order update failed: %s", exc)
+            return {"success": False, "error": str(exc)}
+
+    from app.services.whatsapp_service import send_whatsapp_message
+    return await send_whatsapp_message(
+        phone=phone, message=legacy_message, notification_type=notification_type
+    )
 
 async def release_inventory_for_order(order_id: str, current_user: dict, session=None) -> dict:
     """Release order allocations through the canonical replay-safe lifecycle."""
@@ -264,6 +323,7 @@ async def validate_gold_rate(client_rate: float, purity: str = "22K") -> float:
 @router.post("/orders", response_model=Order)
 async def create_order(
     order_data: OrderCreate,
+    request: Request,
     current_user: dict = Depends(require_order_access)
 ):
     """
@@ -279,7 +339,10 @@ async def create_order(
         async with session.start_transaction():
             try:
                 # Generate order number (atomic counter - already thread-safe)
-                order_firm_id = order_data.firm_id or "NJ"
+                # The IE1 middleware only guards the QUERY string, so a body
+                # firm_id of "IE1" skipped the firm token entirely. Verify it
+                # here; the client already sends X-Firm-Token on every call.
+                order_firm_id = verify_firm_access(order_data.firm_id or "NJ", request)
                 order_number = await generate_order_number(firm_id=order_firm_id)
 
                 # Process items and lock rates
@@ -482,10 +545,13 @@ async def create_order(
         )
 
         message = format_order_confirmation_message(order.dict())
-        whatsapp_result = await send_whatsapp_message(
+        whatsapp_result = await _notify_customer_whatsapp(
+            notification_type=NotificationType.ORDER_CONFIRMATION,
             phone=order.customer_phone,
-            message=message,
-            notification_type=NotificationType.ORDER_CONFIRMATION
+            customer_name=order.customer_name,
+            order_number=order.order_number,
+            status_text="order confirmed",
+            legacy_message=message,
         )
 
         if whatsapp_result.get("success"):
@@ -626,6 +692,7 @@ async def list_orders(
     sort_by: str = "created_at",
     sort_order: int = -1,
     firm_id: Optional[str] = Query("NJ"),
+    request: Request = None,
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -643,8 +710,9 @@ async def list_orders(
 
     query = {"deleted_at": None}
 
-    # Firm filter: NJ is the default and includes legacy records without firm_id
-    resolved_firm_id = firm_id or "NJ"
+    # Firm filter: NJ is the default and includes legacy records without firm_id.
+    # IE1 requires a valid firm token, so a plain firm_id query param can't unlock it.
+    resolved_firm_id = verify_firm_access(firm_id or "NJ", request) if request else (firm_id or "NJ")
     if resolved_firm_id == "NJ":
         query["$or"] = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
     else:
@@ -688,6 +756,8 @@ async def list_orders(
 async def update_order(
     order_id: str,
     order_data: OrderUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -696,7 +766,7 @@ async def update_order(
     SECURITY FIX: Pricing fields (discount_percent, discount_amount) restricted to ADMIN only.
     Staff can only modify customer info, delivery dates, notes - NOT pricing.
     """
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -821,8 +891,10 @@ async def update_order(
 @router.delete("/orders/{order_id}")
 async def cancel_order(
     order_id: str,
+    request: Request,
     force: bool = Query(False, description="Permanently delete order (cannot be undone)"),
     reason: str = Query(None, min_length=10, description="Cancellation reason"),
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -830,14 +902,11 @@ async def cancel_order(
 
     Admin only. Requires reason for soft delete.
     """
-    # For force delete, find any order (even already deleted)
-    if force:
-        existing = await database.db.orders.find_one({"id": order_id})
-    else:
-        existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
-
-    if not existing:
-        raise HTTPException(status_code=404, detail="Order not found")
+    # Firm-scoped: an admin of one firm must not be able to force-delete the
+    # other firm's order by id. include_deleted keeps force delete working.
+    existing = await _scoped_order_or_404(
+        order_id, firm_id, request, include_deleted=bool(force)
+    )
 
     # FORCE DELETE: Permanently delete order and all related data
     if force:
@@ -973,10 +1042,12 @@ async def cancel_order(
 async def add_order_item(
     order_id: str,
     item_data: OrderItemCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Add a new item to an existing order"""
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1088,10 +1159,12 @@ async def update_order_item(
     order_id: str,
     item_id: str,
     item_data: OrderItemUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Update a specific item in an order"""
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1176,11 +1249,13 @@ async def update_order_item(
 async def remove_order_item(
     order_id: str,
     item_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     reason: str = Query(..., min_length=5),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Remove an item from an order"""
-    existing = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    existing = await _scoped_order_or_404(order_id, firm_id, request)
     if not existing:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1485,6 +1560,8 @@ async def _record_payment_atomic(
 async def record_payment(
     order_id: str,
     payment_data: OrderPaymentCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -1507,9 +1584,7 @@ async def record_payment(
                 idempotency_fingerprint,
             )
 
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if order.get("status") == "cancelled":
         raise HTTPException(status_code=400, detail="Cannot pay for cancelled orders")
 
@@ -1604,10 +1679,13 @@ async def record_payment(
         }
 
         message = format_payment_confirmation_message(payment_info)
-        whatsapp_result = await send_whatsapp_message(
+        whatsapp_result = await _notify_customer_whatsapp(
+            notification_type=NotificationType.PAYMENT_CONFIRMATION,
             phone=order["customer_phone"],
-            message=message,
-            notification_type=NotificationType.PAYMENT_CONFIRMATION
+            customer_name=order["customer_name"],
+            order_number=order["order_number"],
+            status_text="payment received",
+            legacy_message=message,
         )
 
         if whatsapp_result.get("success"):
@@ -1641,6 +1719,7 @@ async def update_order_status(
     request: Request,
     order_id: str,
     new_status: OrderStatus,
+    firm_id: Optional[str] = Query("NJ"),
     karigar_id: Optional[str] = None,
     karigar_name: Optional[str] = None,
     notes: Optional[str] = None,
@@ -1657,7 +1736,7 @@ async def update_order_status(
     - any → cancelled
     - any → dispute
     """
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1783,10 +1862,13 @@ async def update_order_status(
                 message = format_status_update_message(status_data)
                 notification_type = NotificationType.STATUS_UPDATE
 
-            whatsapp_result = await send_whatsapp_message(
+            whatsapp_result = await _notify_customer_whatsapp(
+                notification_type=notification_type,
                 phone=order["customer_phone"],
-                message=message,
-                notification_type=notification_type
+                customer_name=order["customer_name"],
+                order_number=order["order_number"],
+                status_text=str(new_status.value),
+                legacy_message=message,
             )
 
             if whatsapp_result.get("success"):
@@ -1861,6 +1943,8 @@ async def generate_order_pdf(
 @router.post("/orders/{order_id}/delivery/confirm")
 async def confirm_delivery(
     order_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     delivery_notes: Optional[str] = None,
     customer_feedback: Optional[str] = None,
     customer_rating: Optional[int] = None,
@@ -1873,7 +1957,7 @@ async def confirm_delivery(
 
     Automatically updates order status to 'delivered'.
     """
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -1942,10 +2026,13 @@ async def confirm_delivery(
             delivery_data["status_message"] += f"\n\nThank you for rating us {customer_rating}/5 ⭐"
 
         message = format_status_update_message(delivery_data)
-        whatsapp_result = await send_whatsapp_message(
+        whatsapp_result = await _notify_customer_whatsapp(
+            notification_type=NotificationType.STATUS_UPDATE,
             phone=order["customer_phone"],
-            message=message,
-            notification_type=NotificationType.STATUS_UPDATE
+            customer_name=order["customer_name"],
+            order_number=order["order_number"],
+            status_text="delivered",
+            legacy_message=message,
         )
 
         if whatsapp_result.get("success"):
@@ -2212,6 +2299,8 @@ async def generate_payment_pdf(
 @router.get("/order-payments/by-receipt/{receipt_number}", response_model=OrderPayment)
 async def get_payment_by_receipt(
     receipt_number: str,
+    request: Request,
+    firm_id: str = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Get payment by receipt number (JC-2025-0001)"""
@@ -2220,6 +2309,9 @@ async def get_payment_by_receipt(
     })
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+    # Receipt numbers are sequential, so an unscoped lookup let one firm read the
+    # other firm's payment amounts and customer names. Raises 404, not 403.
+    await _scoped_order_or_404(payment.get("order_id"), session_firm(firm_id, request), request)
     return OrderPayment(**payment)
 
 
@@ -2341,10 +2433,12 @@ async def get_today_payment_summary(
 async def log_order_change(
     order_id: str,
     change_data: OrderChangeCreate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Log a change/modification to an order"""
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2387,12 +2481,14 @@ async def get_order_changes(
 async def assign_karigar_to_item(
     order_id: str,
     item_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     karigar_id: str = Query(...),
     notes: Optional[str] = None,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Assign a karigar to a specific order item"""
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2446,12 +2542,14 @@ async def assign_karigar_to_item(
 async def mark_item_complete(
     order_id: str,
     item_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     actual_weight: Optional[float] = None,
     notes: Optional[str] = None,
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """Mark an order item as completed by karigar"""
-    order = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    order = await _scoped_order_or_404(order_id, firm_id, request)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -2861,6 +2959,8 @@ async def get_order_today_stats(
 @router.post("/orders/{order_id}/clone", status_code=201)
 async def clone_order(
     order_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -2877,7 +2977,7 @@ async def clone_order(
     """
     import uuid
 
-    original = await database.db.orders.find_one({"id": order_id, "deleted_at": None})
+    original = await _scoped_order_or_404(order_id, firm_id, request)
     if not original:
         raise HTTPException(status_code=404, detail="Order not found")
 

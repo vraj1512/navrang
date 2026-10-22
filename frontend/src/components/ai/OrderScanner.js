@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { toast } from 'sonner';
-import apiClient from '../../utils/api';
+import { postFormData } from '../../utils/api';
 import { Camera, Upload, Scan, Loader2, Image as ImageIcon, FileImage } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -54,26 +54,27 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
     reader.onload = (e) => setPreviewImage(e.target.result);
     reader.readAsDataURL(file);
 
+    // postFormData compresses the image centrally before upload: camera photos
+    // are 3-8MB and slow to send on shop Wi-Fi; the AI only needs a readable image.
     setScanningForm(true);
 
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('image', file, file.name || 'scan.jpg');
 
     try {
-      const response = await apiClient.post('/ai/vision/scan-order-form', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      // postFormData resolves to the parsed JSON body.
+      const data = await postFormData('/ai/vision/scan-order-form', formData);
 
-      setScannedData(response.data);
+      setScannedData(data);
 
-      const confidence = response.data.confidence || 0;
+      const confidence = data.confidence || 0;
       toast.success('📸 Order form scanned successfully!', {
-        description: `Confidence: ${(confidence * 100).toFixed(0)}% | Provider: ${response.data.provider}`
+        description: `Confidence: ${(confidence * 100).toFixed(0)}% | Provider: ${data.provider}`
       });
 
       // Pass scanned data to parent component
       if (onScan) {
-        onScan(response.data);
+        onScan(data);
       }
 
     } catch (error) {
@@ -115,18 +116,17 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
     setDetectingJewelry(true);
 
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('image', file, file.name || 'photo.jpg');
 
     try {
-      const response = await apiClient.post('/ai/vision/detect-jewelry', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      // postFormData compresses the image centrally and resolves to parsed JSON.
+      const data = await postFormData('/ai/vision/detect-jewelry', formData);
 
-      setJewelryData(response.data);
+      setJewelryData(data);
 
-      const confidence = response.data.confidence || 0;
+      const confidence = data.confidence || 0;
       toast.success('✨ Jewelry detected from photo!', {
-        description: `Type: ${response.data.item_type} | Confidence: ${(confidence * 100).toFixed(0)}%`
+        description: `Type: ${data.item_type} | Confidence: ${(confidence * 100).toFixed(0)}%`
       });
 
       // Pass jewelry data to parent component

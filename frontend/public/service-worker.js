@@ -19,11 +19,32 @@
  * register() call in src/utils/notifications.js, then redeploy frontend.
  */
 
-const CACHE_NAME = 'navrang-static-v1';
+const CACHE_NAME = 'navrang-static-v5';  // v5: offline card uses the light icon
 
-self.addEventListener('install', () => {
+// Precache ONLY the offline shell. Real HTML is never cached (see fetch below).
+const OFFLINE_URL = '/offline.html';
+
+// How long a navigation may hang before we show the offline card. Long
+// enough for a slow-but-working mobile connection, short enough that a
+// dead one does not look like a frozen white screen.
+const NAVIGATION_TIMEOUT_MS = 12000;
+
+self.addEventListener('install', (event) => {
   // Activate this worker as soon as it finishes installing.
   self.skipWaiting();
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.add(new Request(OFFLINE_URL, { cache: 'reload' }));
+        // The offline card shows this icon; without it the one page a
+        // user sees when offline has a broken image.
+        await cache.add(new Request('/nj-icon-192.png', { cache: 'reload' }));
+      } catch (e) {
+        /* offline shell is a nicety; never block install */
+      }
+    })()
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -61,7 +82,31 @@ self.addEventListener('fetch', (event) => {
   const isImmutableAsset =
     /^\/static\/(?:js|css|media)\/[^/]+\.[a-f0-9]{8,}\.[^/]+$/i.test(url.pathname);
 
-  if (!isImmutableAsset) return; // HTML/navigations + everything else → network
+  // Navigations stay network-first (never stale HTML). If the network is gone,
+  // show the cached offline card instead of the browser's error page.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        // A bare fetch on a weak mobile connection can hang for a minute or more
+        // and the user just stares at a white screen. Give the network a short
+        // budget, then show the offline card that explains what is happening.
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
+        try {
+          return await fetch(req, { signal: controller.signal });
+        } catch (err) {
+          const cache = await caches.open(CACHE_NAME);
+          const offline = await cache.match(OFFLINE_URL);
+          return offline || Response.error();
+        } finally {
+          clearTimeout(timer);
+        }
+      })()
+    );
+    return;
+  }
+
+  if (!isImmutableAsset) return; // everything else → network
 
   event.respondWith(
     (async () => {
@@ -73,7 +118,9 @@ self.addEventListener('fetch', (event) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
           const cache = await caches.open(CACHE_NAME);
-          cache.put(req, clone);
+          // Await the write: an unawaited put can be cut short when the worker
+          // is torn down, so the asset silently never gets cached.
+          await cache.put(req, clone);
         }
         return res;
       } catch (err) {
@@ -98,8 +145,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Navrang Jewellers';
   const options = {
     body: data.body || '',
-    icon: '/logo192.png',
-    badge: '/logo192.png',
+    icon: '/icon-app-192.png',
+    badge: '/icon-app-192.png',
     tag: data.tag || 'navrang',
     renotify: true,
     silent: false,

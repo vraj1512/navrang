@@ -15,6 +15,8 @@ import secrets
 import os
 from datetime import datetime
 from reportlab.lib.pagesizes import A4, landscape
+
+from app.utils.gold_rates import HALLMARK_RATE_PER_PIECE
 from reportlab.lib.units import inch, cm, mm
 from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate, Image
@@ -2984,7 +2986,9 @@ def generate_invoice_pdf(invoice_data: dict) -> bytes:
         "Weight verified and product received in good condition. Purity, weight and value confirmed.",
         "Cash payments of Rs. 2 Lakhs+ require PAN copy with self-attestation.",
         "Exchange within 7 days with original invoice, product in same condition.",
-        "Hallmarking charges Rs. 45/- per piece.  |  All disputes: Junagadh jurisdiction.",
+        # Printed from the same constant that charges the customer, so the bill
+        # can never state a different amount than the one billed.
+        f"Hallmarking charges Rs. {HALLMARK_RATE_PER_PIECE:g}/- per piece.  |  All disputes: Junagadh jurisdiction.",
     ]
 
     c.setFont('Helvetica-Bold', 7.5)
@@ -3306,7 +3310,7 @@ def generate_challan_pdf(challan_data: dict, qr_url: str) -> bytes:
                 Paragraph(str(idx), val_st),
                 Paragraph(sanitize_pdf_text(item.get('description', ''), 'notes'), val_st),
                 Paragraph(sanitize_pdf_text(item.get('purity', ''), 'notes'), val_st),
-                Paragraph(str(item.get('hsn', '7113')), val_st),
+                Paragraph(sanitize_pdf_text(str(item.get('hsn', '7113'))), val_st),
                 Paragraph(f"{sanitize_pdf_number(item.get('gross_weight', 0)):.3f}", val_st),
                 Paragraph(f"{sanitize_pdf_number(item.get('net_weight', 0)):.3f}", val_st),
                 Paragraph(f"{sanitize_pdf_number(item.get('taxable_value', 0)):,.2f}", val_st),

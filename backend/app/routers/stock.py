@@ -22,7 +22,12 @@ from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, Field
 
 from app import database
+from app import label_profiles
 from app.utils.security import sanitize_mongodb_input
+# Re-exported for stock_import.py and scripts/reprice_hallmark_75.py, which
+# import HALLMARK_RATE_PER_PIECE from this module. The value itself lives in
+# exactly one place: app/utils/gold_rates.py.
+from app.utils.gold_rates import HALLMARK_RATE_PER_PIECE  # noqa: F401
 from app.models.stock import (
     StockItem,
     StockItemCreate,
@@ -63,6 +68,8 @@ from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 from app.utils.huid_categories import register_huid_categories, stock_huid_categories
 from app.utils.stock_purity import canonical_pos_stock_purity, huid_touch_for_stock, pos_stock_purity_values_agree
+# Melting reuses the IE1 sale's HUID pull-back so a HUID never sits in two places.
+from app.routers.billing import _pull_released_huids_back
 
 
 
@@ -153,11 +160,8 @@ def decode_silver_code(code: str) -> tuple[float, float]:
     return (float(melting), float(touch))
 
 
-HALLMARK_RATE_PER_PIECE = 45.0
-
-
 def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dict]:
-    """Enforce one statutory Hallmark row at INR 45 per physical piece."""
+    """Enforce one statutory Hallmark row at INR 75 per physical piece."""
     quantity = max(1, int(piece_count or 1))
     normalized = []
     hallmark_added = False
@@ -179,6 +183,11 @@ def _canonicalize_stock_addons(addons: list[dict], piece_count: int) -> list[dic
         })
         hallmark_added = True
     return normalized
+
+
+def _copper_core_weight(addons: list[dict]) -> float:
+    return sum(float(addon.get("weight") or 0) for addon in addons or []
+               if str(addon.get("addon_type") or "").strip().lower() in {"copper core", "copper core pipe"})
 
 
 def _rollup_stock_addons(addons: list[dict]) -> dict:
@@ -401,21 +410,23 @@ RFID_LOGO_THRESHOLD = 180
 _rfid_logo_bitmap_cache: Optional[tuple] = None
 
 
-def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, threshold=RFID_LOGO_THRESHOLD):
-    """Matches print_bridge/test_label_stock.py's png_to_tspl_bitmap exactly."""
+def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, threshold=RFID_LOGO_THRESHOLD, dpi=None, crop_px=2):
+    """PNG logo -> TSPL BITMAP. ``dpi`` defaults to the module 300 for compatibility."""
+    def _d(mm: float) -> int:
+        return round(mm * ((dpi or RFID_DPI) / 25.4))
+
     img = Image.open(path).convert("RGBA")
 
-    crop_px = 2
     img = img.crop((crop_px, crop_px, img.width - crop_px, img.height - crop_px))
 
     background = Image.new("RGBA", img.size, (255, 255, 255, 255))
     flattened = Image.alpha_composite(background, img).convert("L")
 
-    target_w_px = _rfid_d(target_w_mm)
+    target_w_px = _d(target_w_mm)
     scale = target_w_px / flattened.width
     target_h_px = max(1, round(flattened.height * scale))
 
-    max_h_px = _rfid_d(target_h_max_mm)
+    max_h_px = _d(target_h_max_mm)
     if target_h_px > max_h_px:
         target_h_px = max_h_px
         target_w_px = max(1, round(flattened.width * (max_h_px / flattened.height)))
@@ -441,12 +452,23 @@ def _png_to_tspl_bitmap(path, target_w_mm, target_h_max_mm=RFID_LOGO_MAX_H_MM, t
     return header, bytes(packed), resized.width, resized.height
 
 
-def _get_rfid_logo_bitmap():
-    """Build the NJ logo bitmap once and cache it (same image every label)."""
+def _get_rfid_logo_bitmap(profile: dict | None = None):
+    """Build the NJ logo bitmap. Cached for the default geometry."""
     global _rfid_logo_bitmap_cache
-    if _rfid_logo_bitmap_cache is None:
-        _rfid_logo_bitmap_cache = _png_to_tspl_bitmap(RFID_LOGO_PATH, RFID_LOGO_W_MM)
-    return _rfid_logo_bitmap_cache
+    if profile is None:
+        if _rfid_logo_bitmap_cache is None:
+            _rfid_logo_bitmap_cache = _png_to_tspl_bitmap(RFID_LOGO_PATH, RFID_LOGO_W_MM)
+        return _rfid_logo_bitmap_cache
+    logo = profile.get("logo") or {}
+    dpi = int((profile.get("printer") or {}).get("dpi", RFID_DPI))
+    return _png_to_tspl_bitmap(
+        RFID_LOGO_PATH,
+        float(logo.get("width_mm", RFID_LOGO_W_MM)),
+        float(logo.get("max_height_mm", RFID_LOGO_MAX_H_MM)),
+        int(logo.get("threshold", RFID_LOGO_THRESHOLD)),
+        dpi=dpi,
+        crop_px=int(logo.get("crop_px", 2)),
+    )
 
 
 # ---- TH340 label geometry (300 dpi) — mm-based, matches print_bridge/test_label.py ----
@@ -517,80 +539,138 @@ def build_rfid_tspl(
     *,
     direction: int | None = None,
     encode_rfid: bool = True,
+    profile: dict | None = None,
+    include_logo: bool = True,
 ) -> tuple[str, str]:
-    """Build the TH340 TSPL payload and deterministic EPC for one calendar-fold tag.
+    """Build the TSPL payload and deterministic EPC for one calendar-fold tag.
 
-    Layout mirrors the shop-confirmed print_bridge/test_label.py:
+    Every print setting comes from ``profile`` (a label profile dict, see
+    ``app/label_profiles.py``). When ``profile`` is omitted the built-in
+    srk_tags file defaults are used, which reproduce the shop-confirmed layout
+    byte for byte.
+
+    Layout (default profile):
       - 103x36mm liner, 26mm square RFID pad on the LEFT (tail runs right, blank).
       - Both flaps print UPRIGHT (rotation 0); the fold is not flipped.
       - TOP flap    = item name, GW, NW, "{purity}{touch} {tag}", plus the NJ logo.
       - BOTTOM flap = HUID, barcode, "S:{size}", then up to four non-zero addon
         amounts ordered from largest to smallest.
     """
-    direction = RFID_DIRECTION if direction is None else direction
+    profile = profile or label_profiles.get_file_profile_sync()
+    tspl_cfg = profile.get("tspl") or {}
+    layout = profile.get("layout") or {}
+    front = layout.get("front") or {}
+    back = layout.get("back") or {}
+    charges = back.get("charges") or {}
+    logo_cfg = profile.get("logo") or {}
+    epc_cfg = profile.get("epc_encoding") or {}
+
+    dpi = int((profile.get("printer") or {}).get("dpi", RFID_DPI))
+    mm = dpi / 25.4
+
+    def d(value: float) -> int:
+        """Millimetres off the ruler -> printer dots at this profile's dpi."""
+        return round(value * mm)
+
+    def _num(value: object) -> str:
+        """Whole numbers print without a trailing .0 (e.g. 0.0 -> '0')."""
+        number = float(value)
+        return str(int(number)) if number == int(number) else str(number)
+
+    if direction is None:
+        direction = int(tspl_cfg.get("direction", RFID_DIRECTION))
 
     tag_number = int(item["tag_number"])
     tag = str(tag_number)
-    epc = tag_number_to_epc(tag_number)
+    epc = label_profiles.tag_number_to_epc(tag_number, profile)
 
     huid = sanitize_tspl_text(item.get("huid") or "N/A", 16)
     raw_size = str(item.get("size") or "").strip()
     size = sanitize_tspl_text(raw_size, 12) if raw_size else ""
 
-    inx = _rfid_d(3.9)
+    text_x = float(layout.get("text_x_mm", 3.9))
+    inx = d(text_x)
 
     lines: list[str] = []
 
     # FRONT (top half) — detail lines, upright (rotation 0)
-    y = _rfid_d(3.0)
+    y = d(float(front.get("start_y_mm", 3.0)))
+    line_step = d(float(front.get("line_step_mm", 3.1)))
+    front_font = str(front.get("font") or "").strip()
     for font, text in _rfid_info_lines(item):
-        lines.append(f'TEXT {inx},{y},"{font}",0,1,1,"{text}"')
-        y += _rfid_d(3.1)
+        lines.append(f'TEXT {inx},{y},"{front_font or font}",0,1,1,"{text}"')
+        y += line_step
 
-    if Image is not None:
+    if Image is not None and include_logo:
         # Raw bitmap bytes carried as a latin-1 string so they survive MongoDB
         # and the HTTP/JSON hop unchanged; the print bridge encodes the whole
         # TSPL job as latin-1 (1 char = 1 byte) instead of utf-8 before sending.
-        header_fmt, packed, _logo_w_px, _logo_h_px = _get_rfid_logo_bitmap()
-        bx, by = _rfid_d(RFID_LOGO_X_MM), _rfid_d(RFID_LOGO_Y_MM)
+        header_fmt, packed, _logo_w_px, _logo_h_px = _get_rfid_logo_bitmap(profile)
+        bx = d(float(logo_cfg.get("x_mm", RFID_LOGO_X_MM)))
+        by = d(float(logo_cfg.get("y_mm", RFID_LOGO_Y_MM)))
         lines.append(header_fmt.format(x=bx, y=by) + packed.decode("latin-1"))
 
     # BACK (bottom half) — upright HUID, barcode, size, charge grid
-    lines.append(f'TEXT {inx},{_rfid_d(17.0)},"3",0,1,1,"{huid}"')
-    lines.append(f'BARCODE {inx},{_rfid_d(20.0)},"128",34,0,0,2,2,"{tag}"')
+    huid_cfg = back.get("huid") or {}
+    lines.append(
+        f'TEXT {d(float(huid_cfg.get("x_mm", text_x)))},{d(float(huid_cfg.get("y_mm", 17.0)))}'
+        f',"{huid_cfg.get("font", "3")}",0,1,1,"{huid}"'
+    )
+    bar = back.get("barcode") or {}
+    lines.append(
+        f'BARCODE {d(float(bar.get("x_mm", text_x)))},{d(float(bar.get("y_mm", 20.0)))}'
+        f',"{bar.get("type", "128")}",{int(bar.get("height", 34))},0,0'
+        f',{int(bar.get("narrow", 2))},{int(bar.get("wide", 2))},"{tag}"'
+    )
+    size_cfg = back.get("size_text") or {}
     if size:
-        lines.append(f'TEXT {_rfid_d(20.0)},{_rfid_d(20.0)},"3",0,1,1,"S:{size}"')
+        lines.append(
+            f'TEXT {d(float(size_cfg.get("x_mm", 20.0)))},{d(float(size_cfg.get("y_mm", 20.0)))}'
+            f',"{size_cfg.get("font", "3")}",0,1,1,"S:{size}"'
+        )
 
-    cx1 = inx
-    cx2 = _rfid_d(18.0)
-    cy1 = _rfid_d(24.0)
-    cy2 = _rfid_d(27.0)
+    cx1 = d(float(charges.get("col1_x_mm", text_x)))
+    cx2 = d(float(charges.get("col2_x_mm", 18.0)))
+    cy1 = d(float(charges.get("row1_y_mm", 24.0)))
+    cy2 = d(float(charges.get("row2_y_mm", 27.0)))
+    charge_font = charges.get("font", "2")
+    max_items = int(charges.get("max_items", 4))
 
     addons = item.get("addons", [])
     top_charges = sorted(
         [(a.get("label", ""), a.get("amount", 0)) for a in addons if a.get("amount", 0) > 0],
         key=lambda x: x[1],
         reverse=True
-    )[:4]
+    )[:max_items]
 
     charge_positions = [(cx1, cy1), (cx2, cy1), (cx1, cy2), (cx2, cy2)]
     for i, (_label, amount) in enumerate(top_charges):
-        if i >= 4:
+        if i >= len(charge_positions):
             break
         cx, cy = charge_positions[i]
-        lines.append(f'TEXT {cx},{cy},"2",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
+        lines.append(f'TEXT {cx},{cy},"{charge_font}",0,1,1,"Rs:{_rfid_fmt_charge(amount)}"')
 
     body = "\n".join(lines)
-    rfid_cmd = f'RFID WRITE,0,H,0,12,EPC,"{epc}"\n' if encode_rfid else ""
-    tspl = f'''SIZE {RFID_LABEL_W_MM} mm,{RFID_LABEL_H_MM} mm
-GAP 0.18 inch,0 inch
+
+    size_w, size_h = (tspl_cfg.get("size_mm") or [RFID_LABEL_W_MM, RFID_LABEL_H_MM])[:2]
+    gap_w, gap_o = (tspl_cfg.get("gap_inch") or [0.18, 0.0])[:2]
+    ref_x, ref_y = (tspl_cfg.get("reference_mm") or [0.0, 0.0])[:2]
+    density = int(tspl_cfg.get("density", 12))
+    speed = int(tspl_cfg.get("speed", 3))
+    clear_buffer = "CLS\n" if tspl_cfg.get("clear_buffer", True) else ""
+    sets_a, sets_b = (tspl_cfg.get("print_sets") or [1, 1])[:2]
+
+    epc_len = int(epc_cfg.get("length_hex_chars", 12))
+    rfid_cmd = f'RFID WRITE,0,H,0,{epc_len},EPC,"{epc}"\n' if encode_rfid else ""
+
+    tspl = f'''SIZE {float(size_w)} mm,{float(size_h)} mm
+GAP {_num(gap_w)} inch,{_num(gap_o)} inch
 DIRECTION {direction}
-REFERENCE 0,0
-DENSITY 12
-SPEED 3
-CLS
-{rfid_cmd}{body}
-PRINT 1,1
+REFERENCE {_num(ref_x)},{_num(ref_y)}
+DENSITY {density}
+SPEED {speed}
+{clear_buffer}{rfid_cmd}{body}
+PRINT {_num(sets_a)},{_num(sets_b)}
 '''
     return tspl, epc
 
@@ -627,6 +707,39 @@ def _clean_required_text(value: object) -> str:
     return str(value or "").strip()
 
 
+def _huid_claim_mismatch_reason(entry: dict, stock_huid, item: StockItemCreate) -> str:
+    """Plain-language list of what differs between an imported HUID Manager
+    record and the piece it is being saved on.
+
+    The old message was "HUID changed in HUID Manager, reopen the search", which
+    told a shopkeeper nothing about which value to fix.
+    """
+    problems: list[str] = []
+    entry_purity = _clean_required_text(entry.get("purity"))
+    item_purity = _clean_required_text(huid_touch_for_stock(item.touch))
+    if entry_purity != item_purity:
+        problems.append(
+            f"purity is {entry_purity or '(blank)'} in HUID Manager but {item_purity or '(blank)'} on this item"
+        )
+    if round(float(entry.get("weight_grams") or 0), 3) != round(float(stock_huid.weight_grams or 0), 3):
+        problems.append(
+            f"weight is {entry.get('weight_grams') or 0}g in HUID Manager but {stock_huid.weight_grams or 0}g on this piece"
+        )
+    if _clean_required_text(entry.get("category")).casefold() != _clean_required_text(stock_huid.category).casefold():
+        problems.append(
+            f"category is '{entry.get('category') or ''}' in HUID Manager but '{stock_huid.category or ''}' on this piece"
+        )
+    if _clean_required_text(entry.get("centre")) != _clean_required_text(stock_huid.centre):
+        problems.append(
+            f"centre is '{entry.get('centre') or ''}' in HUID Manager but '{stock_huid.centre or ''}' on this piece"
+        )
+    if _clean_required_text(entry.get("issue_date")) != _clean_required_text(stock_huid.issue_date):
+        problems.append(
+            f"issue date is '{entry.get('issue_date') or ''}' in HUID Manager but '{stock_huid.issue_date or ''}' on this piece"
+        )
+    return "; ".join(problems) or "the details differ"
+
+
 def _validate_huid_manager_claims(item: StockItemCreate, entries: list[dict]) -> list[str]:
     """Confirm selected Manager records exactly match the stock HUID payload."""
     stock_huids: dict[str, object] = {}
@@ -658,7 +771,11 @@ def _validate_huid_manager_claims(item: StockItemCreate, entries: list[dict]) ->
         if not matches:
             raise HTTPException(
                 status_code=409,
-                detail=f"HUID {code} changed in HUID Manager. Reopen the search and import its latest details.",
+                detail=(
+                    f"HUID {code} was imported from HUID Manager, so it must be saved exactly as imported: "
+                    f"{_huid_claim_mismatch_reason(entry, stock_huid, item)}. "
+                    "Either match those details, or press 'Clear import' on that piece and type the HUID by hand."
+                ),
             )
         claimed_codes.append(code)
 
@@ -936,6 +1053,20 @@ async def _prepare_stock_create_data(item: StockItemCreate, current_user: dict) 
     item_data["supplier_tag_image_url"] = (
         _clean_required_text(item.supplier_tag_image_url) or None
     )
+    extras = [
+        url for url in (_clean_required_text(value) for value in (item.supplier_tag_image_urls or []))
+        if url and url != item_data["supplier_tag_image_url"]
+    ]
+    if not item_data["supplier_tag_image_url"] and extras:
+        item_data["supplier_tag_image_url"] = extras.pop(0)
+    item_data["supplier_tag_image_urls"] = extras[:1]
+    try:
+        item_data["supplier_tag_image_rotations"] = normalize_stock_image_rotations(
+            item.supplier_tag_image_rotations,
+            (1 if item_data["supplier_tag_image_url"] else 0) + len(extras),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     _apply_tag_print_decision(item_data, item.tag_print_intent, current_user["username"])
     if item_data.get("metal") == "Silver":
         # Silver is pre-sold by weight and never goes through the gold hallmarking trip.
@@ -1259,6 +1390,7 @@ async def list_stock_items(
     min_net_weight: Optional[float] = Query(None, ge=0, description="Minimum net weight in grams"),
     max_net_weight: Optional[float] = Query(None, ge=0, description="Maximum net weight in grams"),
     search: Optional[str] = Query(None, description="Search in product, category, HUID, supplier, or tag"),
+    set_group_id: Optional[str] = Query(None, max_length=60, description="Filter to one set / combination group"),
     current_user: dict = Depends(require_stock_view),
     firm_id: Optional[str] = Query(None, description="Firm whose sold tags may be viewed"),
 ):
@@ -1285,14 +1417,32 @@ async def list_stock_items(
         min_net_weight=min_net_weight,
         max_net_weight=max_net_weight,
         search=search,
+        set_group_id=set_group_id,
     )
 
     # Stock is shared, but sold tags belong to the invoice firm. Keep each firm's
     # sold history separate while leaving unsold inventory visible to both firms.
     if isinstance(firm_id, str) and firm_id:
         scoped_firm = verify_firm_access(firm_id.strip(), request)
-        sold_invoice_ids = [doc["id"] async for doc in database.db.invoices.find({"firm_id": scoped_firm}, {"id": 1})]
-        query = {"$and": [query, {"$or": [{"invoice_id": None}, {"invoice_id": {"$exists": False}}, {"invoice_id": {"$in": sold_invoice_ids}}]}]}
+        # Sold tags reference their invoice in TWO dialects: the finalize flow
+        # stores the internal UUID, while the admin "link existing invoice"
+        # (and IE1-clear) flows store the human-readable invoice number. Accept
+        # both, otherwise sold items linked by number stay invisible in the list.
+        sold_refs: list[str] = []
+        # firm_scope_filter, not {"firm_id": scoped_firm}. IE1 is the owner-wide
+        # view (IE1 + NJ + legacy unlabelled), so it must include NJ's invoices
+        # here too. Using the raw firm_id meant IE1 could not see an NJ-sold tag
+        # at all: invoice NJ/1/INV/0108 was not in sold_refs, so tag 14341 was
+        # filtered out of the owner's own list. NJ is unchanged by this, since
+        # firm_scope_filter("NJ") is still NJ + unlabelled.
+        async for doc in database.db.invoices.find(
+            firm_scope_filter(scoped_firm), {"id": 1, "invoice_number": 1}
+        ):
+            if doc.get("id"):
+                sold_refs.append(str(doc["id"]))
+            if doc.get("invoice_number"):
+                sold_refs.append(str(doc["invoice_number"]))
+        query = {"$and": [query, {"$or": [{"invoice_id": None}, {"invoice_id": {"$exists": False}}, {"invoice_id": {"$in": sold_refs}}]}]}
 
     # Get total count
     total = await database.db.stock_items.count_documents(query)
@@ -1402,9 +1552,12 @@ def _build_stock_list_query(
     min_net_weight: Optional[float] = None,
     max_net_weight: Optional[float] = None,
     search: Optional[str] = None,
+    set_group_id: Optional[str] = None,
 ) -> dict:
     """Build the paginated stock query in one place for API and regression tests."""
     query: dict = {"deleted_at": None}
+    if set_group_id:
+        query["set_group_id"] = set_group_id
     exact_fields = {
         "item_name": product,
         "category": category,
@@ -1418,6 +1571,9 @@ def _build_stock_list_query(
     }
     if status:
         query["status"] = status.value
+    else:
+        # A melted piece is off the shelf (like a sold one): ask for status=melted to see it.
+        query["status"] = {"$ne": StockStatus.MELTED.value}
     if location:
         query["location"] = location.value
     for field, value in exact_fields.items():
@@ -2089,7 +2245,8 @@ async def queue_rfid_print_job(
         await _sync_print_job_to_stock(existing, current_user["username"])
         return {"job": _public_mongo_document(existing), "already_queued": True}
 
-    tspl, epc = build_rfid_tspl(item)
+    profile = await label_profiles.get_profile(payload.profile)
+    tspl, epc = build_rfid_tspl(item, profile=profile)
     queue_meta = _PRINT_QUEUE_META.get() or {}
     now = queue_meta.get("created_at") or get_ist_now_isoformat()
     job = {
@@ -2099,6 +2256,7 @@ async def queue_rfid_print_job(
         "stock_item_id": str(item.get("id") or payload.tag_number),
         "printer": RFID_PRINTER_NAME,
         "command_language": "TSPL",
+        "label_profile": profile["profile"],
         "tspl": tspl,
         "rfid_epc": epc,
         "tag_print_reason": (
@@ -2358,12 +2516,17 @@ async def get_label_tspl(
     unavailable_reason = _stock_item_unavailable_reason(item)
     if unavailable_reason:
         raise HTTPException(status_code=400, detail=unavailable_reason)
-    tspl, epc = build_rfid_tspl(item)
+    profile = await label_profiles.get_profile()
+    tspl, epc = build_rfid_tspl(item, profile=profile)
     return {
         "tag_number": tag_number,
         "rfid_epc": epc,
         "tspl": tspl,
-        "label_size_mm": {"width": 68, "height": 26},
+        "label_profile": profile["profile"],
+        "label_size_mm": {
+            "width": (profile.get("tspl", {}).get("size_mm") or [103.0, 36.0])[0],
+            "height": (profile.get("tspl", {}).get("size_mm") or [103.0, 36.0])[1],
+        },
         "printer": "TSC TH340R",
         "verify_required": True,
     }
@@ -2660,6 +2823,45 @@ async def allow_no_tag_sale(
     return StockItem(**updated)
 
 
+# NOTE: this route must stay ABOVE GET /{tag_number}. FastAPI matches routes in
+# declaration order, so a one-segment /label-profiles would otherwise be
+# swallowed by the int-typed /{tag_number} route and fail with a 422.
+@router.get("/label-profiles")
+async def get_label_profiles(
+    current_user: dict = Depends(require_stock_view),
+):
+    """List every label/tag print profile, with the active one flagged."""
+    return {
+        "active": await label_profiles.get_active_profile_name(),
+        "profiles": await label_profiles.list_profiles(),
+    }
+
+
+@router.get("/by-invoice", response_model=List[StockItem])
+async def get_stock_linked_to_invoice(
+    request: Request,
+    invoice_number: str = Query(..., min_length=1, max_length=80),
+    firm_id: str = Query("NJ", description="Invoice firm (NJ or IE1)"),
+    current_user: dict = Depends(require_stock_view),
+):
+    """Return stock tags linked to a finalized invoice, including manual links."""
+    scoped_firm = verify_firm_access(firm_id, request)
+    invoice = await database.db.invoices.find_one({
+        "invoice_number": invoice_number.strip(),
+        "deleted_at": None,
+        **firm_scope_filter(scoped_firm),
+    }, {"id": 1, "invoice_number": 1})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    # Finalize-time sales use the UUID; the admin link flow uses invoice_number.
+    refs = [str(value) for value in (invoice.get("id"), invoice.get("invoice_number")) if value]
+    cursor = database.db.stock_items.find(
+        {"invoice_id": {"$in": refs}, "deleted_at": None}
+    ).sort("tag_number", 1)
+    return [StockItem(**item) async for item in cursor]
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -2806,8 +3008,9 @@ async def update_stock_item(
         "item_name", "category", "subcategory", "metal", "piece_count",
         "purity", "touch", "gross_weight_grams", "less_weight_grams",
         "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams",
+        "og_net_weight_grams",
         "making_code", "huid", "huids", "has_bis_hallmark", "size",
-        "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_id",
+        "image_urls", "image_rotations", "thumbnail_url", "supplier_tag_image_url", "supplier_tag_image_urls", "supplier_tag_image_rotations", "supplier_id",
         "supplier_name", "supplier_purity", "supplier_batch", "po_number", "batch_id",
     }
     if (
@@ -2843,6 +3046,11 @@ async def update_stock_item(
             source_addons, update_fields.get("piece_count", item.get("piece_count") or 1)
         )
         update_fields.update(_rollup_stock_addons(update_fields["addons"]))
+        if _copper_core_weight(update_fields["addons"]) > 0:
+            update_fields["huids"] = []
+            update_fields["huid"] = None
+            update_fields["hallmark_state"] = "stamped_no_huid"
+            update_fields["has_bis_hallmark"] = False
 
     required_staff_fields = {"supplier_id", "supplier_purity", "image_urls"}
     if (
@@ -2875,8 +3083,29 @@ async def update_stock_item(
                 update_fields.get("image_rotations", item.get("image_rotations") or []),
                 len(image_urls),
             )
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ValueError as vis:
+            raise HTTPException(status_code=422, detail=str(vis)) from vis
+
+    if any(key in update_fields for key in ("supplier_tag_image_url", "supplier_tag_image_urls", "supplier_tag_image_rotations")):
+        first = _clean_required_text(update_fields.get("supplier_tag_image_url", item.get("supplier_tag_image_url"))) or None
+        extras = [
+            url for url in (
+                _clean_required_text(value)
+                for value in (update_fields.get("supplier_tag_image_urls", item.get("supplier_tag_image_urls") or []) or [])
+            )
+            if url and url != first
+        ]
+        if not first and extras:
+            first = extras.pop(0)
+        update_fields["supplier_tag_image_url"] = first
+        update_fields["supplier_tag_image_urls"] = extras[:1]
+        try:
+            update_fields["supplier_tag_image_rotations"] = normalize_stock_image_rotations(
+                update_fields.get("supplier_tag_image_rotations", item.get("supplier_tag_image_rotations") or []),
+                (1 if first else 0) + len(extras),
+            )
+        except ValueError as vis:
+            raise HTTPException(status_code=422, detail=str(vis)) from vis
 
     update_fields["last_modified"] = get_ist_now_isoformat()
     update_fields["modified_by"] = current_user["username"]
@@ -2933,8 +3162,9 @@ async def update_stock_item(
             merged.get("gross_weight_grams", 0)
             - merged.get("less_weight_grams", 0)
             - merged.get("packaging_weight_grams", 0)
-            - merged.get("melting_ghat_grams", 0),
-            4
+            - merged.get("melting_ghat_grams", 0)
+            - _copper_core_weight(merged.get("addons") or []),
+            4,
         )
         if net_weight <= 0:
             raise HTTPException(
@@ -3017,6 +3247,33 @@ async def delete_stock_item(
             detail="Stock item changed while deleting. Refresh and try again.",
         )
 
+    # A deleted member leaves its set. Dissolve the set when fewer than two
+    # live unsold members remain, mirroring the sold-tag behavior.
+    deleted_set_group = item.get("set_group_id")
+    deleted_member_tags = [int(t) for t in (item.get("set_member_tags") or [])]
+    if deleted_set_group and deleted_member_tags:
+        await database.db.stock_items.update_one(
+            {"tag_number": tag_number},
+            {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+        )
+        live_members = await database.db.stock_items.find({
+            "tag_number": {"$in": deleted_member_tags},
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": ["sold", "melted"]},
+        }, {"tag_number": 1}).to_list(len(deleted_member_tags))
+        live_tags = sorted(int(doc["tag_number"]) for doc in live_members)
+        if len(live_tags) >= 2:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": live_tags}, "deleted_at": None},
+                {"$set": {"set_member_tags": live_tags}},
+            )
+        else:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": deleted_member_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+            )
+
     await create_audit_log(
         action="stock_delete",
         resource_type="stock_item",
@@ -3081,7 +3338,36 @@ _HUID_TOUCH_TO_PURITY = {"916": "916", "833": "833", "750": "750"}
 _HUID_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
 
 
-async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, current_user: dict) -> list[str]:
+async def _clear_huid_codes_from_stock(stock_item: dict, codes: set) -> list[str]:
+    """Mirror of billing._clear_huid_codes_from_stock for the link-sale path.
+
+    A HUID handed to the Manager must leave the piece so the same code is never
+    both offered for import and sitting on a sold tag.
+    """
+    if not codes or not stock_item:
+        return []
+    removed: list[str] = []
+    new_pieces: list = []
+    for piece in (stock_item.get("huids") or []):
+        code = str(piece.get("huid") or "").strip().upper()
+        if code and code in codes:
+            removed.append(code)
+            new_pieces.append({**piece, "huid": "", "issue_date": None, "centre": None,
+                               "category": None, "bis_july2026": False})
+        else:
+            new_pieces.append(piece)
+    if not removed:
+        return []
+    summary = ",".join(p["huid"] for p in new_pieces if p.get("huid")) or None
+    released = list(dict.fromkeys([*(stock_item.get("released_huids") or []), *removed]))
+    await database.db.stock_items.update_one(
+        {"id": stock_item.get("id")},
+        {"$set": {"huids": new_pieces, "huid": summary, "released_huids": released}},
+    )
+    return removed
+
+
+async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, current_user: dict, note: str | None = None) -> list[str]:
     """Add a linked sale's HUIDs to the HUID Manager library.
 
     Mirrors billing._push_sold_huids_to_manager rules: fully additive,
@@ -3118,7 +3404,7 @@ async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, c
                 "category": piece_category[:100],
                 "centre": piece.get("centre") or None,
                 "issue_date": piece.get("issue_date") or now.split("T")[0],
-                "notes": f"Auto-added from linked sale {invoice_number}",
+                "notes": note or f"Auto-added from linked sale {invoice_number}",
                 "created_by": current_user.get("username"),
                 "created_by_name": current_user.get("full_name"),
                 "created_at": now,
@@ -3132,12 +3418,99 @@ async def _push_linked_huids_to_manager(stock_item: dict, invoice_number: str, c
                 pushed.append(code)
             except Exception:
                 continue
+        # The HUID now lives in the Manager, so take it off the piece.
+        if pushed:
+            await _clear_huid_codes_from_stock(stock_item, set(pushed))
     except Exception as push_error:
         logging.warning(
             "HUID Manager push after linking tag %s to %s failed: %s",
             stock_item.get("tag_number"), invoice_number, push_error,
         )
     return pushed
+
+
+@router.post("/{tag_number}/huids/to-manager")
+async def push_stock_huids_to_manager(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Admin: copy a stock item's per-piece HUIDs into the HUID Manager library.
+
+    Sold IE1 items do this automatically at sale and link time. This lets an
+    admin do it on demand - for example when a piece came back from a cancelled
+    bill, or when HUIDs were typed in by hand and should be reusable on other
+    stock.
+
+    Additive and idempotent: HUIDs already in the library are left untouched,
+    and pieces issued on/after 1 July 2026 are skipped (the BIS portal keeps
+    their image, so they need admin review before an IE1 sale).
+    """
+    stock_item = await database.db.stock_items.find_one(
+        {"tag_number": tag_number, "deleted_at": None}
+    )
+    if not stock_item:
+        raise HTTPException(status_code=404, detail="Stock item not found")
+
+    codes = [
+        str(piece.get("huid") or "").strip().upper()
+        for piece in (stock_item.get("huids") or [])
+    ]
+    codes = [code for code in codes if code]
+    if not codes:
+        raise HTTPException(status_code=400, detail="This stock item has no HUID code to send")
+
+    source = stock_item.get("huid_source_invoice") or f"tag {tag_number}"
+    pushed = await _push_linked_huids_to_manager(stock_item, source, current_user)
+
+    # Explain the outcome per code, and warn when the same HUID already sits on
+    # another stock item (a HUID belongs to exactly one physical piece).
+    already: list[str] = []
+    skipped_bis: list[str] = []
+    for code in codes:
+        if code in pushed:
+            continue
+        if await database.db.huid_entries.find_one({"huid": code, "deleted_at": None}):
+            already.append(code)
+        else:
+            skipped_bis.append(code)
+
+    other_holders: dict[str, list[int]] = {}
+    for code in codes:
+        holders: list[int] = []
+        async for other in database.db.stock_items.find(
+            {
+                "huid": {"$regex": rf"(^|,\s*){re.escape(code)}\s*(,|$)", "$options": "i"},
+                "tag_number": {"$ne": tag_number},
+                "deleted_at": None,
+            },
+            {"tag_number": 1},
+        ):
+            holders.append(int(other["tag_number"]))
+        if holders:
+            other_holders[code] = sorted(holders)
+
+    await create_audit_log(
+        action="huid_manager_push",
+        resource_type="stock_item",
+        resource_id=str(tag_number),
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "pushed": pushed,
+            "already_in_manager": already,
+            "skipped_bis_july2026": skipped_bis,
+            "also_on_other_tags": other_holders,
+        },
+    )
+
+    return {
+        "tag_number": tag_number,
+        "pushed": pushed,
+        "already_in_manager": already,
+        "skipped_bis_july2026": skipped_bis,
+        "also_on_other_tags": other_holders,
+    }
 
 
 @router.get("/link-invoice/invoices")
@@ -3314,6 +3687,34 @@ async def link_stock_to_invoice(
     if result.modified_count != 1:
         raise HTTPException(status_code=409, detail="Stock item changed while linking — refresh and retry")
 
+    # The sold tag leaves any stock set it belonged to (mirrors POS finalize).
+    _set_group_id = stock_item.get("set_group_id")
+    _set_member_tags = [int(t) for t in (stock_item.get("set_member_tags") or [])]
+    if _set_group_id and _set_member_tags:
+        _remaining_docs = await database.db.stock_items.find({
+            "tag_number": {"$in": _set_member_tags},
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": ["sold", "melted"]},
+        }, {"tag_number": 1}).to_list(len(_set_member_tags))
+        _remaining_tags = sorted(int(doc["tag_number"]) for doc in _remaining_docs)
+        _sold_out_tags = sorted(set(_set_member_tags) - set(_remaining_tags))
+        if _sold_out_tags:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": _sold_out_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+            )
+        if len(_remaining_tags) >= 2:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": _remaining_tags}, "deleted_at": None},
+                {"$set": {"set_member_tags": _remaining_tags}},
+            )
+        else:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": _set_member_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+            )
+
     # Mirror finalize-time behaviour: on an IE1-style sale the piece's HUIDs
     # flow into the HUID Manager library so they can be reused on future stock.
     pushed_huids: list[str] = []
@@ -3417,6 +3818,363 @@ async def update_stock_status(
     )
 
     return {"message": f"Tag {tag_number}: status {old_status} → {new_status.value}"}
+
+
+MELT_NOTE_PREFIX = "Auto-added from IE1 melt"
+
+
+async def _require_melt_permission(current_user: dict) -> None:
+    if not user_has_permission(current_user, "stock.melt"):
+        raise HTTPException(status_code=403, detail="Only the owner can melt stock")
+
+
+@router.post("/{tag_number}/melt")
+async def melt_stock_item(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_stock_status),
+):
+    """Melt a piece: it leaves sellable stock and its HUIDs go to the HUID Manager.
+
+    Like an IE1 sale, the piece keeps its record but stops being stock. The
+    piece's HUIDs are moved with a note and cleared off the piece so the same
+    HUID is never in two places. Undo with POST /{tag}/unmelt.
+    """
+    await _require_melt_permission(current_user)
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    old_status = item.get("status")
+    if old_status == StockStatus.MELTED.value:
+        return {"message": f"Tag {tag_number} is already melted", "huid_moved": []}
+    if item.get("invoice_id") or old_status == StockStatus.SOLD.value:
+        raise HTTPException(status_code=409, detail="Sold stock cannot be melted")
+
+    now = get_ist_now_isoformat()
+    result = await database.db.stock_items.update_one(
+        {
+            "tag_number": tag_number,
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": old_status,
+        },
+        {"$set": {
+            "status": StockStatus.MELTED.value,
+            "melted_at": now,
+            "melted_by": current_user["username"],
+            "last_modified": now,
+            "modified_by": current_user["username"],
+        }},
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Status changed concurrently — refresh and retry")
+
+    note = f"{MELT_NOTE_PREFIX} · tag {tag_number} · {now.split('T')[0]}"
+    huid_moved = await _push_linked_huids_to_manager(item, f"melt tag {tag_number}", current_user, note=note)
+
+    await create_audit_log(
+        action="stock_melted",
+        resource_type="stock_item",
+        user=current_user,
+        details={
+            "tag_number": tag_number,
+            "old_status": old_status,
+            "huid_moved": huid_moved,
+            "huid_note": note,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"message": f"Tag {tag_number} melted", "huid_moved": huid_moved}
+
+
+@router.post("/{tag_number}/unmelt")
+async def unmelt_stock_item(
+    tag_number: int,
+    request: Request,
+    current_user: dict = Depends(require_stock_status),
+):
+    """Undo a melt: the piece returns to stock and its HUIDs come back from the Manager."""
+    await _require_melt_permission(current_user)
+    item = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    if item.get("status") != StockStatus.MELTED.value:
+        raise HTTPException(status_code=400, detail=f"Tag {tag_number} is not melted")
+
+    now = get_ist_now_isoformat()
+    result = await database.db.stock_items.update_one(
+        {"tag_number": tag_number, "deleted_at": None, "status": StockStatus.MELTED.value},
+        {"$set": {
+            "status": StockStatus.IN_STOCK.value,
+            "last_modified": now,
+            "modified_by": current_user["username"],
+        }, "$unset": {"melted_at": "", "melted_by": ""}},
+    )
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Status changed concurrently — refresh and retry")
+
+    huid_restored = await _pull_released_huids_back(item)
+
+    await create_audit_log(
+        action="stock_melt_undone",
+        resource_type="stock_item",
+        user=current_user,
+        details={"tag_number": tag_number, "huid_restored": huid_restored},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"message": f"Tag {tag_number} returned to stock", "huid_restored": huid_restored}
+
+
+# ============================================================================
+# SET / COMBINATION GROUPING (e.g. half set + tops sold together or separately)
+# ============================================================================
+
+class StockSetLinkRequest(BaseModel):
+    """Link two or more stock tags into one sellable set."""
+
+    tag_numbers: List[int] = Field(
+        ...,
+        min_length=1,
+        max_length=10,
+        description="Additional tag numbers to combine; the URL path tag is always included. At least 2 distinct tags are required overall.",
+    )
+    note: Optional[str] = Field(None, max_length=100, description="Optional label e.g. 'Half set + tops'")
+
+
+class StockSetUnlinkRequest(BaseModel):
+    """Remove the whole set link or just one member."""
+
+    tag_number: Optional[int] = Field(
+        None,
+        description="Remove only this tag from the set. Omit to dissolve the whole set.",
+    )
+
+
+class StockSetInfo(BaseModel):
+    """One set with its member items."""
+
+    set_group_id: str
+    note: Optional[str] = None
+    members: List[StockItem]
+
+
+def _generate_set_group_id(tag_numbers: List[int]) -> str:
+    """Deterministic, readable group id from sorted member tags, e.g. 'SET-14646-14647'."""
+    return "SET-" + "-".join(str(t) for t in sorted(tag_numbers))
+
+
+def _stock_set_atomic_write_filter(tag_number: int) -> dict:
+    return {
+        "tag_number": tag_number,
+        "deleted_at": None,
+        "invoice_id": None,
+        "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+    }
+
+
+@router.post("/{tag_number}/set-link", response_model=StockSetInfo)
+async def link_stock_set(
+    tag_number: int,
+    payload: StockSetLinkRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Combine stock tags into one set (e.g. half set + tops).
+
+    Every member gets the same set_group_id and the full member tag list, so
+    stock, POS, and reports can show the combination. Members stay sellable
+    separately; the set link is informational and never blocks billing.
+    """
+    all_tags = list({int(t) for t in payload.tag_numbers} | {int(tag_number)})
+    if len(all_tags) < 2:
+        raise HTTPException(status_code=400, detail="Pick at least 2 different tags to combine")
+    if len(all_tags) > 10:
+        raise HTTPException(status_code=400, detail="A set can combine at most 10 tags")
+
+    for tag in all_tags:
+        item = await database.db.stock_items.find_one({
+            "tag_number": tag,
+            "deleted_at": None,
+        })
+        if not item:
+            raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag}")
+        if item.get("invoice_id") or item.get("status") == StockStatus.SOLD.value:
+            raise HTTPException(status_code=409, detail=f"Tag {tag} is already sold and cannot join a set")
+
+    # Reject re-linking a tag that is already in a *different* set, so staff must
+    # unlink first instead of silently splitting an existing combination.
+    existing_ids = {
+        item.get("set_group_id")
+        for tag in all_tags
+        for item in [await database.db.stock_items.find_one({
+            "tag_number": tag,
+            "deleted_at": None,
+        }, {"set_group_id": 1})]
+        if item and item.get("set_group_id")
+    }
+    if len(existing_ids) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Some of these tags already belong to different sets. Unlink them first.",
+        )
+
+    set_group_id = existing_ids.pop() if existing_ids else _generate_set_group_id(all_tags)
+    note = (payload.note or "").strip()[:100] or None
+
+    # Collect every member already recorded under this group id (when extending
+    # an existing set) plus the newly requested tags, so the stored member list
+    # is a merge rather than a replacement.
+    existing_member_tags: set[int] = set(all_tags)
+    if set_group_id:
+        async for doc in database.db.stock_items.find(
+            {"set_group_id": set_group_id, "deleted_at": None}, {"tag_number": 1}
+        ):
+            try:
+                existing_member_tags.add(int(doc.get("tag_number")))
+            except (TypeError, ValueError):
+                continue
+    member_tags = sorted(existing_member_tags)
+    if len(member_tags) > 10:
+        raise HTTPException(status_code=400, detail="A set can combine at most 10 tags")
+
+    now = get_ist_now_isoformat()
+    updated = 0
+    for tag in member_tags:
+        result = await database.db.stock_items.update_one(
+            _stock_set_atomic_write_filter(tag),
+            {"$set": {
+                "set_group_id": set_group_id,
+                "set_member_tags": member_tags,
+                "set_note": note,
+                "last_modified": now,
+                "modified_by": current_user["username"],
+            }},
+        )
+        updated += result.modified_count
+    if updated != len(member_tags):
+        raise HTTPException(
+            status_code=409,
+            detail="A member changed state (sold/deleted) while linking. Refresh and retry.",
+        )
+
+    members = []
+    for tag in member_tags:
+        doc = await database.db.stock_items.find_one({"tag_number": tag, "deleted_at": None})
+        if doc:
+            members.append(StockItem(**doc))
+    members.sort(key=lambda m: m.tag_number)
+
+    await create_audit_log(
+        action="stock_set_link",
+        resource_type="stock_item",
+        user=current_user,
+        details={
+            "set_group_id": set_group_id,
+            "member_tags": member_tags,
+            "note": note,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    return StockSetInfo(set_group_id=set_group_id, note=note, members=members)
+
+
+@router.post("/{tag_number}/set-unlink")
+async def unlink_stock_set(
+    tag_number: int,
+    payload: StockSetUnlinkRequest,
+    request: Request,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Remove one tag from its set, or dissolve the whole set when no tag is given."""
+    anchor = await database.db.stock_items.find_one({
+        "tag_number": tag_number,
+        "deleted_at": None,
+    })
+    if not anchor:
+        raise HTTPException(status_code=404, detail=f"Stock item not found: tag {tag_number}")
+    set_group_id = anchor.get("set_group_id")
+    if not set_group_id:
+        raise HTTPException(status_code=409, detail=f"Tag {tag_number} is not part of a set")
+
+    member_tags = [int(t) for t in (anchor.get("set_member_tags") or [])] or [tag_number]
+    if payload.tag_number is not None:
+        if int(payload.tag_number) not in member_tags:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Tag {payload.tag_number} is not a member of set {set_group_id}",
+            )
+        remaining_tags = sorted(t for t in member_tags if t != int(payload.tag_number))
+    else:
+        remaining_tags = []
+
+    now = get_ist_now_isoformat()
+    # Dissolve the whole set when fewer than 2 members would remain — a one-piece
+    # "set" is meaningless and would linger as noise in the stock list.
+    targets_to_clear = member_tags if len(remaining_tags) < 2 else [int(payload.tag_number)]
+    for tag in targets_to_clear:
+        await database.db.stock_items.update_one(
+            {"tag_number": tag},
+            {"$set": {
+                "set_group_id": None,
+                "set_member_tags": [],
+                "set_note": None,
+                "last_modified": now,
+                "modified_by": current_user["username"],
+            }},
+        )
+    if len(remaining_tags) >= 2:
+        await database.db.stock_items.update_many(
+            {"tag_number": {"$in": remaining_tags}, "deleted_at": None},
+            {"$set": {
+                "set_member_tags": remaining_tags,
+                "last_modified": now,
+                "modified_by": current_user["username"],
+            }},
+        )
+
+    await create_audit_log(
+        action="stock_set_unlink",
+        resource_type="stock_item",
+        user=current_user,
+        details={
+            "set_group_id": set_group_id,
+            "removed_tag": payload.tag_number if payload.tag_number is not None else None,
+            "remaining_tags": remaining_tags,
+        },
+        ip_address=request.client.host if request.client else "unknown",
+    )
+
+    if len(remaining_tags) >= 2:
+        return {"message": f"Tag {payload.tag_number} removed from set {set_group_id}", "remaining_tags": remaining_tags}
+    return {"message": f"Set {set_group_id} dissolved", "remaining_tags": []}
+
+
+@router.get("/sets/{set_group_id}", response_model=StockSetInfo)
+async def get_stock_set(
+    set_group_id: str,
+    current_user: dict = Depends(require_stock_view),
+):
+    """Return every live item that carries this set group id."""
+    del current_user
+    docs = await database.db.stock_items.find({
+        "set_group_id": set_group_id,
+        "deleted_at": None,
+    }).sort("tag_number", 1).to_list(50)
+    if not docs:
+        raise HTTPException(status_code=404, detail=f"Set not found: {set_group_id}")
+    members = [StockItem(**doc) for doc in docs]
+    return StockSetInfo(
+        set_group_id=set_group_id,
+        note=next((m.set_note for m in members if m.set_note), None),
+        members=members,
+    )
 
 
 # ============================================================================
@@ -3676,6 +4434,206 @@ async def update_print_mode_setting(
         "updated_by": current_user["username"],
         "updated_at": now,
     }
+# ============================================================================
+# LABEL PROFILES - tag size + print settings per physical tag type
+# ============================================================================
+class LabelProfileActivateRequest(BaseModel):
+    name: str = Field(..., max_length=60)
+
+
+@router.get("/label-profiles/active")
+async def get_active_label_profile(
+    current_user: dict = Depends(require_stock_view),
+):
+    """Full settings of the profile that new print jobs will use."""
+    return await label_profiles.get_profile()
+
+
+@router.put("/label-profiles/active")
+async def set_active_label_profile(
+    payload: LabelProfileActivateRequest,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Choose which tag profile every new print job uses. Admin-only."""
+    try:
+        profile = await label_profiles.get_profile(payload.name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await label_profiles.set_active_profile_name(profile["profile"])
+    await create_audit_log(
+        action="label_profile_activated",
+        resource_type="system_setting",
+        resource_id=profile["profile"],
+        user=current_user,
+        details={"profile": profile["profile"]},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return await label_profiles.get_profile()
+
+
+class LabelProfileCreateRequest(BaseModel):
+    name: str = Field(..., max_length=60)
+    display_name: Optional[str] = Field(None, max_length=120)
+    copy_from: Optional[str] = Field(None, max_length=60)
+
+
+@router.post("/label-profiles")
+async def create_label_profile(
+    payload: LabelProfileCreateRequest,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Create a new tag by copying an existing one. Admin-only."""
+    try:
+        created = await label_profiles.create_profile(
+            payload.name,
+            copy_from=payload.copy_from,
+            display_name=payload.display_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_created",
+        resource_type="system_setting",
+        resource_id=created["profile"],
+        user=current_user,
+        details={"copy_from": payload.copy_from},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return created
+
+
+@router.delete("/label-profiles/{name}")
+async def delete_label_profile(
+    name: str,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Delete a tag that was created in the app. Admin-only."""
+    try:
+        await label_profiles.delete_profile(name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_deleted",
+        resource_type="system_setting",
+        resource_id=name,
+        user=current_user,
+        details={"profile": name},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return {"deleted": name}
+
+
+@router.get("/label-profiles/{name}")
+async def get_label_profile(
+    name: str,
+    current_user: dict = Depends(require_stock_view),
+):
+    """Full settings of one label profile."""
+    try:
+        return await label_profiles.get_profile(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.put("/label-profiles/{name}")
+async def update_label_profile(
+    name: str,
+    payload: dict,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Tune a profile's size / gap / direction / density / speed / EPC. Admin-only.
+
+    Saved as an override in settings; the shipped file defaults stay intact and
+    can be restored with the reset endpoint.
+    """
+    try:
+        updated = await label_profiles.save_profile_override(name, payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_updated",
+        resource_type="system_setting",
+        resource_id=name,
+        user=current_user,
+        details={"fields": sorted(payload.keys())},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return updated
+
+
+@router.post("/label-profiles/{name}/reset")
+async def reset_label_profile(
+    name: str,
+    request: Request,
+    current_user: dict = Depends(require_admin),
+):
+    """Discard UI overrides and fall back to the shipped file defaults. Admin-only."""
+    try:
+        restored = await label_profiles.clear_profile_override(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await create_audit_log(
+        action="label_profile_reset",
+        resource_type="system_setting",
+        resource_id=name,
+        user=current_user,
+        details={"profile": name},
+        ip_address=request.client.host if request.client else "unknown",
+    )
+    return restored
+
+
+class LabelPreviewRequest(BaseModel):
+    tag_number: int = Field(14001, ge=0, le=99_999_999)
+    item_name: str = Field("RING", max_length=20)
+    purity: str = Field("22K", max_length=8)
+    touch: str = Field("916", max_length=8)
+    metal: str = Field("gold", max_length=20)
+    gross_weight_grams: float = 2.329
+    net_weight_grams: float = 2.204
+    huid: str = Field("DKDIW9", max_length=16)
+    size: str = Field("20", max_length=12)
+
+
+@router.post("/label-profiles/{name}/preview")
+async def preview_label_profile(
+    name: str,
+    payload: Optional[LabelPreviewRequest] = None,
+    current_user: dict = Depends(require_stock_view),
+):
+    """Render a sample label's printer data for one profile.
+
+    Read-only: nothing is queued for printing and no stock item is touched. The
+    logo bitmap is omitted so the output stays human-readable. Use it to sanity
+    check a new tag's size / X-Y before printing real tags.
+    """
+    try:
+        profile = await label_profiles.get_profile(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    sample = (payload or LabelPreviewRequest()).model_dump()
+    tspl, epc = build_rfid_tspl(sample, profile=profile, include_logo=False)
+    size = (profile.get("tspl") or {}).get("size_mm") or [103.0, 36.0]
+    return {
+        "profile": profile["profile"],
+        "verified": bool(profile.get("verified")),
+        "rfid_epc": epc,
+        "size_mm": {"width": size[0], "height": size[1]},
+        "tspl": tspl,
+    }
+
+
 @router.post("/print-jobs/bulk")
 async def queue_rfid_print_jobs_bulk_from_existing(
     payload: BulkPrintRequest,
@@ -3738,7 +4696,8 @@ async def queue_rfid_print_jobs_bulk_from_existing(
         if not epc:
             epc = tag_number_to_epc(tag_num)
 
-        tspl, _ = build_rfid_tspl(item)
+        profile = await label_profiles.get_profile()
+        tspl, _ = build_rfid_tspl(item, profile=profile)
 
         job = {
             "id": str(uuid.uuid4()),

@@ -8,10 +8,10 @@ import { Label } from '../components/ui/label';
 import {
   ArrowLeft, CreditCard, Plus, DollarSign, Calendar,
   CheckCircle2, AlertCircle, Search, FileText, ExternalLink,
-  Clock, X, ChevronDown
+  Clock, X, ChevronDown, Bell
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { get, post } from '../utils/api';
+import { get, post, put } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 const fmtINR = (v) =>
@@ -41,6 +41,10 @@ const CustomerDebits = () => {
   const [activeTab, setActiveTab] = useState('debits');
   const [debits, setDebits] = useState([]);
   const [pendingInvoices, setPendingInvoices] = useState([]);
+  const [reminders, setReminders] = useState([]);
+  const [remindersLoading, setRemindersLoading] = useState(false);
+  const [showReminderForm, setShowReminderForm] = useState(false);
+  const [reminderForm, setReminderForm] = useState({ customer_id: '', customer_name: '', amount: '', due_date: '' });
   const [loading, setLoading] = useState(true);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -65,8 +69,56 @@ const CustomerDebits = () => {
 
   useEffect(() => {
     if (activeTab === 'debits') fetchDebits();
+    else if (activeTab === 'reminders') fetchReminders();
     else fetchPendingInvoices();
   }, [statusFilter, activeTab, currentFirmId]);
+
+  const fetchReminders = async () => {
+    setRemindersLoading(true);
+    try {
+      const data = await get(`/payment-reminders?page_size=100&firm_id=${currentFirmId}${statusFilter !== 'all' ? `&status=${statusFilter}` : ''}`);
+      // apiCall returns the axios response: body is in .data. The old page
+      // read data.items directly and silently rendered an empty list.
+      setReminders(data.data?.items || data.items || []);
+    } catch {
+      toast.error('Failed to load reminders');
+    } finally {
+      setRemindersLoading(false);
+    }
+  };
+
+  const handleCreateReminder = async (e) => {
+    e.preventDefault();
+    if (!reminderForm.customer_id) { toast.error('Select a customer from the search results'); return; }
+    if (!reminderForm.amount || parseFloat(reminderForm.amount) <= 0) { toast.error('Amount must be > 0'); return; }
+    if (!reminderForm.due_date) { toast.error('Pick a due date'); return; }
+    try {
+      await post('/payment-reminders', {
+        customer_id: reminderForm.customer_id,
+        due_date: reminderForm.due_date,
+        amount: parseFloat(reminderForm.amount),
+        reminder_type: 'custom',
+        firm_id: currentFirmId,
+      });
+      toast.success('Reminder created');
+      setShowReminderForm(false);
+      setReminderForm({ customer_id: '', customer_name: '', amount: '', due_date: '' });
+      setCustomerSearch('');
+      fetchReminders();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Failed to create reminder');
+    }
+  };
+
+  const handleReminderAction = async (reminderId, action) => {
+    try {
+      await put(`/payment-reminders/${reminderId}/${action}`);
+      toast.success(action === 'mark-paid' ? 'Marked paid' : 'Reminder cancelled');
+      fetchReminders();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || `Failed to ${action.replace('-', ' ')}`);
+    }
+  };
 
   const fetchDebits = async () => {
     setLoading(true);
@@ -163,6 +215,14 @@ const CustomerDebits = () => {
     );
   });
 
+  const filteredRemindersList = reminders.filter(r => {
+    const q = searchTerm.toLowerCase();
+    return (
+      r.customer_name?.toLowerCase().includes(q) ||
+      r.customer_id?.toLowerCase().includes(q)
+    );
+  });
+
   const debitsTotal = filteredDebits.reduce((s, d) => s + (d.remaining_amount || 0), 0);
   const invoicesTotal = filteredInvoices.reduce((s, i) => s + (i.balance_due || 0), 0);
 
@@ -197,6 +257,15 @@ const CustomerDebits = () => {
               New Udhar
             </Button>
           )}
+          {activeTab === 'reminders' && (
+            <Button
+              onClick={() => setShowReminderForm(!showReminderForm)}
+              className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white"
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              New Reminder
+            </Button>
+          )}
         </div>
       </div>
 
@@ -224,6 +293,17 @@ const CustomerDebits = () => {
           >
             <FileText className="h-4 w-4 inline mr-1.5 mb-0.5" />
             Invoice Balance Due
+          </button>
+          <button
+            onClick={() => { setActiveTab('reminders'); setSearchTerm(''); setStatusFilter('pending'); }}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'reminders'
+                ? 'bg-white dark:bg-gray-700 text-purple-600 dark:text-purple-400 shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800'
+            }`}
+          >
+            <Bell className="h-4 w-4 inline mr-1.5 mb-0.5" />
+            Reminders
           </button>
         </div>
       </div>
@@ -401,9 +481,9 @@ const CustomerDebits = () => {
                 className="pl-9"
               />
             </div>
-            {activeTab === 'debits' && (
+            {(activeTab === 'debits' || activeTab === 'reminders') && (
               <div className="flex gap-1.5 flex-wrap">
-                {['all', 'pending', 'partial', 'overdue', 'paid'].map(s => (
+                {(activeTab === 'reminders' ? ['all', 'pending', 'sent', 'paid', 'cancelled'] : ['all', 'pending', 'partial', 'overdue', 'paid']).map(s => (
                   <Button
                     key={s} size="sm"
                     variant={statusFilter === s ? 'default' : 'outline'}
@@ -445,6 +525,13 @@ const CustomerDebits = () => {
                       <h3 className="text-base font-bold text-slate-800 dark:text-white truncate">
                         {debit.customer_name}
                       </h3>
+                      {currentFirmId === 'IE1' && (
+                        <Badge className={debit.firm_id === 'IE1'
+                          ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 text-xs'
+                          : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 text-xs'}>
+                          {debit.firm_id === 'IE1' ? 'IE1' : 'NJ'}
+                        </Badge>
+                      )}
                       <StatusBadge status={debit.status} daysOld={days} />
                       {debit.due_date && new Date(debit.due_date) < new Date() && debit.status !== 'paid' && (
                         <Badge className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 text-xs">
@@ -488,6 +575,144 @@ const CustomerDebits = () => {
                       <DollarSign className="h-4 w-4 mr-1" />
                       Record Payment
                     </Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── REMINDERS TAB: create form ── */}
+      {activeTab === 'reminders' && showReminderForm && (
+        <div className="max-w-6xl mx-auto mb-5">
+          <Card className="p-5 bg-white/90 dark:bg-gray-800/90 border border-purple-100 dark:border-purple-900">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold dark:text-white">New Payment Reminder</h2>
+              <button onClick={() => setShowReminderForm(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateReminder}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div className="md:col-span-2 relative">
+                  <Label htmlFor="rem_customer">Customer *</Label>
+                  <Input
+                    id="rem_customer"
+                    value={reminderForm.customer_name}
+                    onChange={async (e) => {
+                      const q = e.target.value;
+                      setReminderForm(prev => ({ ...prev, customer_name: q, customer_id: '' }));
+                      if (q.length >= 2) {
+                        try {
+                          const res = await get(`/billing/customer-search?q=${encodeURIComponent(q)}`);
+                          setCustomerResults(res.data || []);
+                          setShowCustomerDropdown(true);
+                        } catch { setCustomerResults([]); }
+                      } else { setShowCustomerDropdown(false); }
+                    }}
+                    onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 150)}
+                    placeholder="Search customer by name or phone..."
+                    required
+                  />
+                  {showCustomerDropdown && customerResults.length > 0 && (
+                    <div className="absolute z-20 w-full bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-md shadow-lg mt-1 max-h-44 overflow-auto">
+                      {customerResults.map(c => (
+                        <button
+                          key={c.id} type="button"
+                          className="w-full text-left px-3 py-2 hover:bg-purple-50 dark:hover:bg-gray-700 text-sm border-b dark:border-gray-700 last:border-0"
+                          onClick={() => {
+                            setReminderForm(prev => ({ ...prev, customer_id: c.id, customer_name: c.name }));
+                            setCustomerSearch(c.name);
+                            setShowCustomerDropdown(false);
+                          }}
+                        >
+                          <div className="font-medium dark:text-white">{c.name}</div>
+                          <div className="text-xs text-gray-500">{c.contact}</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {reminderForm.customer_id && (
+                    <p className="text-xs text-green-600 mt-1">✓ Customer linked</p>
+                  )}
+                </div>
+                <div>
+                  <Label htmlFor="rem_amount">Amount (₹) *</Label>
+                  <Input
+                    id="rem_amount" type="number" step="0.01" min="0.01"
+                    value={reminderForm.amount}
+                    onChange={(e) => setReminderForm(prev => ({ ...prev, amount: e.target.value }))}
+                    placeholder="5000"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="rem_due">Due Date *</Label>
+                  <Input
+                    id="rem_due" type="date"
+                    value={reminderForm.due_date}
+                    onChange={(e) => setReminderForm(prev => ({ ...prev, due_date: e.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="bg-purple-600 hover:bg-purple-700">
+                  <Bell className="h-4 w-4 mr-1" />
+                  Create Reminder
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setShowReminderForm(false)}>Cancel</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* ── REMINDERS TAB list ── */}
+      {activeTab === 'reminders' && (
+        <div className="max-w-6xl mx-auto space-y-3">
+          {remindersLoading ? (
+            <Card className="p-12 bg-white/80 dark:bg-gray-800/90 text-center">
+              <p className="text-gray-500">Loading reminders…</p>
+            </Card>
+          ) : filteredRemindersList.length === 0 ? (
+            <Card className="p-12 bg-white/80 dark:bg-gray-800/90 text-center">
+              <Bell className="h-10 w-10 mx-auto text-gray-300 mb-3" />
+              <p className="text-gray-500">No reminders found</p>
+            </Card>
+          ) : filteredRemindersList.map(r => {
+            const amt = r.amount ?? r.amount_due ?? 0;
+            const isOverdue = r.due_date && new Date(r.due_date) < new Date(new Date().toDateString());
+            return (
+              <Card key={r.id} className="p-4 bg-white/90 dark:bg-gray-800/90 border border-gray-100 dark:border-gray-700">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <span className="font-bold text-slate-800 dark:text-white">{r.customer_name}</span>
+                      {r.status === 'pending' && (
+                        <Badge className={isOverdue ? 'bg-red-600 text-white text-xs' : 'bg-orange-500 text-white text-xs'}>
+                          {isOverdue ? 'Overdue' : 'Pending'}
+                        </Badge>
+                      )}
+                      {r.status === 'sent' && <Badge className="bg-blue-500 text-white text-xs">Sent</Badge>}
+                      {r.status === 'paid' && <Badge className="bg-green-600 text-white text-xs">Paid</Badge>}
+                      {r.status === 'cancelled' && <Badge className="bg-gray-400 text-white text-xs">Cancelled</Badge>}
+                      {r.reminder_type === 'installment' && <Badge className="bg-purple-100 text-purple-700 text-xs">Auto · Installment</Badge>}
+                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                      {fmtINR(amt)} · due {r.due_date ? new Date(r.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                    </div>
+                  </div>
+                  {['pending', 'sent', 'failed'].includes(r.status) && (
+                    <div className="flex gap-2 shrink-0">
+                      <Button size="sm" onClick={() => handleReminderAction(r.id, 'mark-paid')} className="bg-green-600 hover:bg-green-700 text-white">
+                        <CheckCircle2 className="h-3 w-3 mr-1" /> Paid
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => handleReminderAction(r.id, 'cancel')} className="text-gray-600">
+                        <X className="h-3 w-3 mr-1" /> Cancel
+                      </Button>
+                    </div>
                   )}
                 </div>
               </Card>

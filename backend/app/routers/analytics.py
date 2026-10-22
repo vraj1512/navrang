@@ -205,7 +205,9 @@ async def get_dashboard_metrics(
         raise HTTPException(status_code=500, detail="Failed to calculate dashboard metrics")
 @router.get("/analytics/sales-trend")
 async def get_sales_trend(
+    request: Request,
     period: str = "week",  # week, month, year
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -218,8 +220,13 @@ async def get_sales_trend(
     Returns:
         Daily/weekly/monthly aggregated entry data with fine and cash totals
     """
-    # Cache for 5 minutes
-    cache_key = f"analytics:sales_trend:{period}"
+    # Firm-scoped: this endpoint previously aggregated every firm's entries, so
+    # NJ staff saw the IE1 firm's sales. Same pattern as billing's today-stats.
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+
+    # Cache for 5 minutes. The key MUST include the firm or one firm's figures
+    # get served to the other for the whole TTL.
+    cache_key = f"analytics:sales_trend:{firm_id}:{period}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info(f"✓ Cache hit for sales trend {period}")
@@ -243,6 +250,7 @@ async def get_sales_trend(
                 "$match": {
                     "entry_date": {"$gte": start_date.isoformat()},
                     "deleted_at": None,
+                    **firm_scope_filter(firm_id),
                 }
             },
             {
@@ -309,7 +317,9 @@ async def get_sales_trend(
         raise HTTPException(status_code=500, detail="Failed to calculate sales trend")
 @router.get("/analytics/top-suppliers")
 async def get_top_suppliers(
+    request: Request,
     limit: int = 5,
+    firm_id: Optional[str] = Query("NJ"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -319,8 +329,13 @@ async def get_top_suppliers(
     Returns:
         List of suppliers with highest pending amounts
     """
-    # Cache for 5 minutes
-    cache_key = f"analytics:top_suppliers:{limit}"
+    # Firm-scoped like every other reporting endpoint. Suppliers themselves are a
+    # SHARED collection with no firm_id, so only the entries and settlements that
+    # carry the money are filtered - filtering suppliers would hide shared ones.
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+
+    # Cache for 5 minutes; firm must be in the key.
+    cache_key = f"analytics:top_suppliers:{firm_id}:{limit}"
     cached_result = await get_cached(cache_key)
     if cached_result:
         logging.info("✓ Cache hit for top suppliers")
@@ -340,6 +355,7 @@ async def get_top_suppliers(
             {"$match": {
                 "items": {"$exists": True, "$ne": []},
                 "deleted_at": None,
+                **firm_scope_filter(firm_id),
             }},
             {"$unwind": "$items"},
             {"$group": {
@@ -468,6 +484,7 @@ async def get_recent_activity(
             activity.append({
                 "type": "entry",
                 "id": entry['id'],
+                "firm_id": entry.get('firm_id') or "NJ",
                 "supplier_id": entry.get('supplier_id'),
                 "date": entry.get('entry_date', entry.get('created_at')),
                 "description": f"Jewellery entry with {len(entry.get('items', []))} items",
@@ -478,6 +495,7 @@ async def get_recent_activity(
             activity.append({
                 "type": "settlement",
                 "id": settlement['id'],
+                "firm_id": settlement.get('firm_id') or "NJ",
                 "supplier_id": settlement.get('supplier_id'),
                 "date": settlement.get('settlement_date', settlement.get('created_at')),
                 "description": f"{settlement.get('settlement_type', 'Settlement')} - {settlement.get('supplier_name', 'Unknown')}",
@@ -711,22 +729,25 @@ async def get_finance_metrics(
         return cached or {"today_collections": 0, "pending_receivables": 0, "overdue_installments": 0, "active_plans": 0, "today_reminders": 0, "cash_flow": 0}
 @router.get("/analytics/operations-metrics")
 async def get_operations_metrics(
+    request: Request,
+    firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """Operations hub dashboard metrics"""
-    cache_key = "analytics:operations_metrics"
+    firm_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
+    cache_key = f"analytics:operations_metrics:{firm_id or 'NJ'}"
     cached = await get_cached(cache_key)
     if cached:
         return cached
     try:
         today_start = get_ist_now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
-        pending_entries = await database.db.pending_approvals.count_documents({"status": "pending"})
+        pending_entries = await database.db.pending_approvals.count_documents({"status": "pending", **firm_scope})
 
         # Today's jewellery entries (production)
         today_production = 0
         today_entries = await database.db.jewellery_entries.find(
-            {"entry_date": {"$gte": today_start}, "deleted_at": None}
+            {"entry_date": {"$gte": today_start}, "deleted_at": None, **firm_scope}
         ).to_list(None)
         for entry in today_entries:
             for item in entry.get("items", []):
@@ -746,14 +767,14 @@ async def get_operations_metrics(
 
         # Today's settlements
         today_settlements = await database.db.settlements.count_documents(
-            {"settlement_date": {"$gte": today_start}, "deleted_at": None}
+            {"settlement_date": {"$gte": today_start}, "deleted_at": None, **firm_scope}
         )
 
         # Pending returns
         pending_returns = 0
         if hasattr(database.db, 'supplier_returns'):
             pending_returns = await database.db.supplier_returns.count_documents(
-                {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None}
+                {"status": {"$in": ["pending", "in_transit"]}, "deleted_at": None, **firm_scope}
             )
 
         result = {

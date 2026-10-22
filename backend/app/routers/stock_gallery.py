@@ -35,11 +35,27 @@ def _safe_remote_address(request=None):
         return "no-request"
 
 
-MAX_SHARE_ITEMS = 200
 MAX_PREVIEW_ITEMS = 1000
+# A share holds exactly what the public viewer can render. The old fixed 200
+# refused a legitimate "all pieces under 4g" slice of 492 while the viewer was
+# already built for 1000.
+MAX_SHARE_ITEMS = MAX_PREVIEW_ITEMS
 PUBLIC_IMAGE_TTL_SECONDS = 900
 SHARE_HISTORY_DAYS = 90
+# A 4-digit PIN is 10,000 guesses. Lock the share, not just the IP.
+PIN_MAX_ATTEMPTS = 5
+PIN_LOCKOUT_MINUTES = 15
 SHARE_TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{24,80}$")
+
+
+def _utc_iso(value):
+    """Mongo returns naive UTC. Without an offset the browser reads it as local
+    time, which showed a 7:11 pm link as 1:41 pm."""
+    if not value:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
 PIN_PATTERN = re.compile(r"^\d{4,6}$")
 PRICE_MODES = {"hidden", "live", "locked"}
 RULE_TYPES = {"item", "Fixed", "/g", "%"}
@@ -475,7 +491,7 @@ async def _build_public_payload(share: dict) -> dict:
         "items": items,
         "item_count": len(items),
         "original_item_count": len(tag_numbers),
-        "expires_at": share["expires_at"].isoformat(),
+        "expires_at": _utc_iso(share["expires_at"]),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "pricing": pricing,
     }
@@ -651,7 +667,7 @@ async def create_gallery_share(
         user=current_user,
         details={
             "item_count": len(document["tag_numbers"]),
-            "expires_at": document["expires_at"].isoformat(),
+            "expires_at": _utc_iso(document["expires_at"]),
             "price_mode": document["price_mode"],
             "pin_protected": bool(document.get("pin_hash")),
             "recipient_name": document.get("recipient_name"),
@@ -666,7 +682,7 @@ async def create_gallery_share(
         "share_path": share_path,
         "share_id": document["id"],
         "item_count": len(document["tag_numbers"]),
-        "expires_at": document["expires_at"].isoformat(),
+        "expires_at": _utc_iso(document["expires_at"]),
     }
 
 
@@ -705,11 +721,13 @@ async def list_gallery_shares(
             "item_count": len(tags),
             "available_count": available_count,
             "created_by": share.get("created_by"),
-            "created_at": share.get("created_at").isoformat() if share.get("created_at") else None,
-            "expires_at": share.get("expires_at").isoformat() if share.get("expires_at") else None,
-            "revoked_at": share.get("revoked_at").isoformat() if share.get("revoked_at") else None,
+            "created_at": _utc_iso(share.get("created_at")),
+            "expires_at": _utc_iso(share.get("expires_at")),
+            "revoked_at": _utc_iso(share.get("revoked_at")),
             "view_count": share.get("view_count", 0),
-            "last_viewed_at": share.get("last_viewed_at").isoformat() if share.get("last_viewed_at") else None,
+            "customer_selection": share.get("customer_selection") or [],
+            "customer_selection_at": _utc_iso(share.get("customer_selection_at")),
+            "last_viewed_at": _utc_iso(share.get("last_viewed_at")),
             "pin_protected": bool(share.get("pin_hash")),
             "price_mode": share.get("price_mode", "hidden"),
             "pricing_profile_id": share.get("pricing_profile_id"),
@@ -849,8 +867,28 @@ async def duplicate_gallery_share(
         "share_id": document["id"],
         "share_url": f"{Config.DELIVERY_BASE_URL.rstrip('/')}/stock-gallery/s/{token}",
         "item_count": len(document["tag_numbers"]),
-        "expires_at": document["expires_at"].isoformat(),
+        "expires_at": _utc_iso(document["expires_at"]),
     }
+
+
+@router.delete("/shares/{share_id}")
+async def delete_gallery_share(
+    share_id: str,
+    current_user: dict = Depends(require_stock_edit),
+):
+    """Erase a link for good. Revoked links stay in history; this removes the record."""
+    result = await database.db.stock_gallery_shares.delete_one({"id": share_id})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404, detail="Gallery link not found")
+    await create_audit_log(
+        action="delete",
+        resource_type="stock_gallery_share",
+        resource_id=share_id,
+        user=current_user,
+        details={"permanent": True},
+        ip_address=None,
+    )
+    return {"deleted": True}
 
 
 @router.get("/pricing-profiles")
@@ -981,6 +1019,38 @@ async def _load_public_share(token: str) -> dict:
     return share
 
 
+MAX_SELECTION_ITEMS = 50
+
+
+class GallerySelectionRequest(BaseModel):
+    tag_numbers: list[int] = Field(default_factory=list, max_length=MAX_SELECTION_ITEMS)
+    pin: Optional[str] = None
+
+
+@router.post("/public/{token}/selection")
+async def save_public_selection(token: str, payload: GallerySelectionRequest):
+    """The customer's shortlist, so the shop sees it in the gallery manager."""
+    share = await _load_public_share(token)
+    if share.get("pin_hash"):
+        if not payload.pin or not _verify_pin(
+            payload.pin, share.get("pin_salt", ""), share.get("pin_hash", "")
+        ):
+            raise HTTPException(status_code=403, detail="Incorrect gallery PIN")
+    # Trust boundary: only pieces actually in this share, never arbitrary tags.
+    allowed = set(share.get("tag_numbers") or [])
+    picked = [tag for tag in dict.fromkeys(payload.tag_numbers) if tag in allowed]
+    if not picked:
+        raise HTTPException(status_code=422, detail="No valid pieces selected")
+    await database.db.stock_gallery_shares.update_one(
+        {"id": share["id"]},
+        {"$set": {
+            "customer_selection": picked,
+            "customer_selection_at": datetime.now(timezone.utc),
+        }},
+    )
+    return {"saved": len(picked)}
+
+
 @router.get("/public/{token}")
 async def get_public_gallery(
     request: Request,
@@ -991,11 +1061,12 @@ async def get_public_gallery(
     _privacy_headers(response)
     share = await _load_public_share(token)
     if share.get("pin_hash"):
+        # Links get forwarded before the PIN is known, so nothing that names the
+        # customer rides along: title is free text and usually carries the name.
         return {
             "pin_required": True,
-            "title": share.get("title") or "Navrang Jewellers Collection",
-            "customer_label": share.get("customer_label"),
-            "expires_at": share["expires_at"].isoformat(),
+            "title": "Navrang Jewellers Collection",
+            "expires_at": _utc_iso(share["expires_at"]),
         }
     if not refresh:
         await _record_share_view(share)
@@ -1015,8 +1086,24 @@ async def unlock_public_gallery(
         if not payload.refresh:
             await _record_share_view(share)
         return await _build_public_payload(share)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    locked_until = share.get("pin_locked_until")
+    if locked_until is not None and locked_until.replace(tzinfo=None) > now:
+        raise HTTPException(status_code=429, detail="Too many incorrect attempts. Try again shortly.")
     if not PIN_PATTERN.fullmatch(payload.pin) or not _verify_pin(payload.pin, share.get("pin_salt", ""), share.get("pin_hash", "")):
+        attempts = int(share.get("pin_failed_attempts") or 0) + 1
+        update = {"pin_failed_attempts": attempts}
+        if attempts >= PIN_MAX_ATTEMPTS:
+            update = {
+                "pin_failed_attempts": 0,
+                "pin_locked_until": now + timedelta(minutes=PIN_LOCKOUT_MINUTES),
+            }
+        await database.db.stock_gallery_shares.update_one({"id": share["id"]}, {"$set": update})
         raise HTTPException(status_code=403, detail="Incorrect gallery PIN")
+    if share.get("pin_failed_attempts") or share.get("pin_locked_until"):
+        await database.db.stock_gallery_shares.update_one(
+            {"id": share["id"]}, {"$set": {"pin_failed_attempts": 0, "pin_locked_until": None}}
+        )
     if not payload.refresh:
         await _record_share_view(share)
     return await _build_public_payload(share)

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft, ChevronRight, Download, ImageOff, Minus, Plus, RefreshCw, RotateCw, X,
 } from 'lucide-react';
@@ -74,6 +74,26 @@ export default function StockImageViewer({
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [rotationOverrides, setRotationOverrides] = useState({});
+  const [showHint, setShowHint] = useState(true);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // On a phone the natural gesture is Back. Without a history entry that leaves
+  // the page entirely, so the photo viewer claims one and Back closes it.
+  useEffect(() => {
+    window.history.pushState({ njImageViewer: true }, '');
+    const onPop = () => closeRef.current?.();
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      if (window.history.state?.njImageViewer) window.history.back();
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowHint(false), 4000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const boundedIndex = Math.min(Math.max(initialIndex, 0), Math.max(normalizedImages.length - 1, 0));
@@ -214,6 +234,9 @@ export default function StockImageViewer({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-2 sm:p-5" role="presentation" onClick={onClose}>
+      <span aria-hidden className={`pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-white/95 px-4 py-2 text-center text-xs font-semibold text-[#5C0E1B] shadow-lg transition-opacity duration-700 ${showHint ? 'opacity-100' : 'opacity-0'}`}>
+        Tap ✕ or press Back to close
+      </span>
       <div className="flex max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label={title || 'Jewellery photos'} onClick={(event) => event.stopPropagation()}>
         <header className="flex min-h-14 items-center justify-between gap-3 border-b border-[#E7D9BE] px-3 py-2 sm:px-4">
           <div className="min-w-0">

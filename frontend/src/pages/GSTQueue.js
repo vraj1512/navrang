@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2, User, Plus,
   AlertCircle, Phone, CheckCircle, X, Printer, Share2, ArrowLeftRight } from 'lucide-react';
 import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { openPrintDocument } from '../utils/printDocument';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ConvertRevealTap from '../components/billing/ConvertRevealTap';
 import { useAuth } from '../contexts/AuthContext';
@@ -258,7 +259,7 @@ export default function GSTQueue() {
       <div className="flex border-b border-gray-200 bg-white">
         <button onClick={() => setTab('estimates')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-gray-500 hover:text-gray-700'}`}>
-          <ConvertRevealTap>Pending Estimates</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-amber-100 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
+          <ConvertRevealTap>Quotations</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-amber-100 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
         </button>
         <button onClick={() => setTab('outstanding')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${tab === 'outstanding' ? 'border-b-2 border-red-500 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -274,8 +275,8 @@ export default function GSTQueue() {
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 text-sm font-bold">{queue.length}</div>
               <div>
-                <h1 className="font-bold text-gray-900 text-xl">Pending Estimates</h1>
-                <p className="text-sm text-gray-500">Reorder before finalizing to control invoice number series</p>
+                <h1 className="font-bold text-gray-900 text-xl">Quotations</h1>
+                <p className="text-sm text-gray-500">Create, share, edit, and finalize saved customer quotes</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -300,16 +301,14 @@ export default function GSTQueue() {
               <button onClick={fetchQueue} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
                 <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
               </button>
-              <button onClick={() => navigate('/pos')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
-                <Plus size={16} /> New Invoice
+              <button onClick={() => navigate('/pos?mode=quotation')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+                <Plus size={16} /> New Quotation
               </button>
             </div>
           </div>
           <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
-            <span className="font-bold text-gray-900 text-base">Pending Estimates</span>
-            <button onClick={fetchQueue} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center">
-              <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
-            </button>
+            <span className="font-bold text-gray-900 text-base">Quotations</span>
+            <div className="flex gap-2"><button onClick={() => navigate('/pos?mode=quotation')} className="px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold">New</button><button onClick={fetchQueue} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center"><RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} /></button></div>
           </div>
           {queue.length > 0 && (
             <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-4 md:px-6 py-2.5">
@@ -329,8 +328,8 @@ export default function GSTQueue() {
             {!loading && queue.length === 0 && (
               <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                 <FileText size={32} className="mb-3 opacity-50" />
-                <span className="text-sm font-medium">No pending estimates</span>
-                <span className="text-xs mt-1">Save an invoice as "Estimate" from POS to see it here</span>
+                <span className="text-sm font-medium">No quotations yet</span>
+                <span className="text-xs mt-1">Create a quotation to save a customer price before finalizing.</span>
               </div>
             )}
             <div className="flex flex-col gap-3">
@@ -443,7 +442,7 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50">
                         <Lock size={11} /> {busy === item.id ? 'Finalizing...' : 'Finalize'}
                       </button>
-                      <button onClick={(e) => { e.stopPropagation(); navigate(`/pos?resume=${item.id}`); }}
+                      <button onClick={(e) => { e.stopPropagation(); navigate(`/pos?mode=quotation&resume=${item.id}`); }}
                         className="flex items-center gap-1.5 bg-blue-50 text-blue-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Plus size={11} /> Continue
                       </button>
@@ -455,7 +454,7 @@ export default function GSTQueue() {
                         className="flex items-center gap-1.5 bg-green-50 text-green-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Share2 size={11} /> Share
                       </button>
-                      <button onClick={(e) => { e.stopPropagation(); window.open(invoiceUrl, '_blank'); }}
+                      <button onClick={(e) => { e.stopPropagation(); openPrintDocument(invoiceUrl); }}
                         className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Invoice
                       </button>

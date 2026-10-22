@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import imageCompression from 'browser-image-compression';
 import apiClient, { get, post, put, postFormData, getApiFirmId, getApiFirmToken } from '../utils/api';
-import { compute21KRate } from '../utils/goldRates';
+import { openPrintDocument } from '../utils/printDocument';
+import { compute21KRate, roundQuotationRate } from '../utils/goldRates';
 import { makingBillableWeight } from '../utils/makingWeight';
 import {
-  X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine,
+  X, Printer, Plus, Trash2, CheckCircle, Search, Loader2, ScanLine, Copy,
   ArrowLeft, FileText, Diamond, Camera, Check, ChevronDown,
   AlertTriangle, Info, Link2, Share2, Pencil, Images, ChevronRight,
   ShoppingBag, TrendingUp, Wallet, Home,
@@ -21,6 +22,7 @@ import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionShe
 import { convertToApiUrl } from '../utils/imageUtils';
 import { appendPosItemImage, normalizePosItemImages, removePosItemImage, stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
+import { percentOfQuote } from '../utils/quoteCharges';
 import SplitRateEditor, { splitRateError } from '../components/SplitRateEditor';
 import { calculateSplitRate, serializeRateSplits } from '../utils/rateSplits';
 import {
@@ -30,6 +32,7 @@ import {
   netInvoicePayment,
   resolveCorrectionCreatedAt,
 } from '../utils/invoiceCorrectionCalculations';
+import { HALLMARK_RATE_PER_PIECE } from '../features/stock/posAddons';
 
 /*
  * POSNew — modern-luxe POS (Navrang Jewellers). Visual redesign only.
@@ -58,14 +61,16 @@ const ADDON_TYPES = [
   { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0 },
-  { type: 'Oxidise', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Oxodized', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
-  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 45 },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE },
+  { type: 'HM STAMP PROCESS CHECKING CARD', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0 },
 ];
 const ADDON_QUICK = ['Diamond', 'Kundan', 'Hallmark'];
-const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxidise', 'Color Painting', 'Other'];
+const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxodized', 'Color Painting', 'Other'];
+const HM_STAMP_PROCESS_CARD = 'HM STAMP PROCESS CHECKING CARD';
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const EMPTY_ITEM = {
   description: '', sub_description: '', huid: '', qty: 1, hsn: '71131910', purity: '22K',
@@ -74,7 +79,7 @@ const EMPTY_ITEM = {
   making_charge_amount: 0, addons: [], addons_total: 0, is_unstock: true, item_image: null, item_images: [],
   other_charges: 0,
   cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_value: 0,
-  ghat_type: null, ghat_value: '', ghat_amount: 0,
+  ghat_type: null, ghat_value: '', ghat_amount: 0, quote_clone_source_barcode: null,
 };
 const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
@@ -134,6 +139,19 @@ export function calcItem(item, taxMode = 'cgst_sgst') {
     sgst = sub * 0.015;
   }
   return { ...item, metal_value: metalValue, ghat_amount: ghatAmt, making_charge_amount: makingAmt, addons_total: addonsTotal, stone_charge: addonsTotal, other_charges: otherCharges, cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst, total_value_before_tax: sub, total_value: sub + cgst + sgst + igst };
+}
+
+export function recalculateHmProcessCharges(items, taxMode = 'cgst_sgst') {
+  const base = items.reduce((sum, item) => sum + calcItem({
+    ...item,
+    addons: (item.addons || []).filter(addon => addon.addon_type !== HM_STAMP_PROCESS_CARD),
+  }, taxMode).total_value_before_tax, 0);
+  return items.map(item => calcItem({
+    ...item,
+    addons: (item.addons || []).map(addon => addon.addon_type === HM_STAMP_PROCESS_CARD && addon.percent !== '' && addon.percent != null
+      ? { ...addon, amount: percentOfQuote(base, addon.percent) }
+      : addon),
+  }, taxMode));
 }
 function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 const initial = (s) => (s || '?').trim().charAt(0).toUpperCase();
@@ -241,7 +259,11 @@ const STYLES = `
 .posx .resultshead{ display:flex; align-items:center; justify-content:space-between; min-height:40px; padding:9px 13px; background:var(--card-2); border-bottom:1px solid var(--rule); }
 .posx .resultshead b{ font-size:12px; color:var(--ink-soft); font-weight:650; }
 .posx .resultshead span{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-mute); }
-.posx .resultsbody{ max-height:min(330px,48vh); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.posx .resultsbody{ max-height:min(400px,56vh); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; }
+.posx .resultsbody::-webkit-scrollbar{ width:8px; }
+.posx .resultsbody::-webkit-scrollbar-track{ background:transparent; }
+.posx .resultsbody::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:99px; border:2px solid var(--card); }
+.posx .resultsbody::-webkit-scrollbar-thumb:hover{ background:var(--gold); }
 .posx .resrow{ width:100%; min-height:68px; display:flex; align-items:center; gap:12px; padding:11px 13px; cursor:pointer; border:0; border-bottom:1px solid var(--rule-soft); background:var(--card); color:var(--ink); font-family:inherit; text-align:left; transition:background-color 140ms ease,transform 100ms ease-out; }
 .posx .resrow:last-child{ border-bottom:0; }
 .posx .resrow:hover, .posx .resrow:focus-visible{ background:var(--card-2); outline:0; }
@@ -301,7 +323,9 @@ const STYLES = `
 .posx .untagged-search .usinput{ display:flex; align-items:center; gap:9px; border:1px solid var(--rule); border-radius:12px; background:var(--card); padding:0 12px; }
 .posx .untagged-search .usinput svg{ width:16px; height:16px; color:var(--ink-mute); flex:none; }
 .posx .untagged-search .usinput input{ width:100%; border:0; outline:0; background:transparent; padding:11px 0; font-size:12.5px; font-family:inherit; }
-.posx .untagged-results{ position:absolute; z-index:25; left:0; right:0; top:calc(100% + 5px); border:1px solid var(--rule); background:var(--card); box-shadow:var(--sh); max-height:290px; overflow:auto; }
+.posx .untagged-results{ position:absolute; z-index:25; left:0; right:0; top:calc(100% + 5px); border:1px solid var(--rule); background:var(--card); box-shadow:var(--sh); max-height:min(400px,56vh); overflow:auto; -webkit-overflow-scrolling:touch; }
+.posx .untagged-results::-webkit-scrollbar{ width:8px; }
+.posx .untagged-results::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:99px; border:2px solid var(--card); }
 .posx .untagged-item{ width:100%; display:grid; grid-template-columns:42px 1fr auto; align-items:center; gap:10px; border:0; border-bottom:1px solid var(--rule-soft); background:transparent; padding:9px 11px; text-align:left; cursor:pointer; font-family:inherit; }
 .posx .untagged-item:last-child{ border-bottom:0; }
 .posx .untagged-item:hover{ background:var(--card-2); }
@@ -509,11 +533,17 @@ const STYLES = `
 /* ===== mobile responsiveness / snappiness ===== */
 .posx button, .posx a, .posx input, .posx select, .posx textarea, .posx .stepseg, .posx .row, .posx .resrow, .posx .itemcard, .posx .donelink, .posx .checkrow, .posx .photoslot{ -webkit-tap-highlight-color:transparent; }
 .posx button, .posx .stepseg, .posx .checkrow, .posx .photoslot, .posx .addchip, .posx .advchip{ touch-action:manipulation; }
-/* off-screen cards skip paint — big scroll win on long bills */
-.posx .card, .posx .itemcard{ content-visibility:auto; contain-intrinsic-size:auto 120px; }
+/* off-screen item cards skip paint — big scroll win on long bills.
+   Do NOT add .card here: content-visibility:auto implies contain:paint, which
+   clips absolutely-positioned dropdowns (customer/stock search results) that
+   overflow the card. Keeping it on .itemcard only preserves the perf win. */
+.posx .itemcard{ content-visibility:auto; contain-intrinsic-size:auto 120px; }
 /* step content fade — cheap, GPU */
 @keyframes posxstep{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
-.posx .stepcontent > *{ animation:posxstep .22s var(--ease) both; }
+/* fill-mode:backwards, NOT both — a filled transform keeps each card as a
+   stacking context, which hid the customer/stock search dropdowns behind the
+   next card. backwards lets the stack context drop once the 0.22s fade ends. */
+.posx .stepcontent > *{ animation:posxstep .22s var(--ease) backwards; }
 @media (prefers-reduced-motion:reduce){ .posx .stepcontent > *{ animation:none; } }
 `;
 
@@ -522,6 +552,7 @@ export default function POSNew() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const correctionRequested = searchParams.get('mode') === 'correction';
+  const quotationMode = searchParams.get('mode') === 'quotation';
   const [invoiceLoadState, setInvoiceLoadState] = useState(correctionRequested ? 'loading' : 'ready');
   const [resumeId, setResumeId] = useState(null);
   const [correctionInvoice, setCorrectionInvoice] = useState(null);
@@ -588,6 +619,19 @@ export default function POSNew() {
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);
   const [rateSource, setRateSource] = useState('cash');
+  const activeGoldRates = useMemo(() => {
+    if (!quotationMode || !goldRates) return goldRates;
+    return {
+      ...goldRates,
+      rate_24k: roundQuotationRate(goldRates.rate_24k),
+      rate_22k: roundQuotationRate(goldRates.rate_22k),
+      rate_22k_gst: roundQuotationRate(goldRates.rate_22k_gst),
+      rate_21k: roundQuotationRate(compute21KRate(goldRates.rate_24k)),
+      rate_20k: roundQuotationRate(goldRates.rate_20k),
+      rate_18k: roundQuotationRate(goldRates.rate_18k),
+      rate_14k: roundQuotationRate(goldRates.rate_14k),
+    };
+  }, [goldRates, quotationMode]);
   useEffect(() => {
     get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
     get('/settings/pos-gold-rate-source').then(r => setRateSource((r.data || r).source === 'gst' ? 'gst' : 'cash')).catch(() => {});
@@ -738,11 +782,11 @@ export default function POSNew() {
 
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
-    if (!goldRates || !editing.purity) return;
-    const purityMap = { '24K': goldRates.rate_24k, '22K': (rateSource === 'gst' ? (goldRates.rate_22k_gst || goldRates.rate_22k) : goldRates.rate_22k), '21K': compute21KRate(goldRates.rate_24k), '20K': goldRates.rate_20k, '18K': goldRates.rate_18k, '14K': goldRates.rate_14k };
+    if (!activeGoldRates || !editing.purity) return;
+    const purityMap = { '24K': activeGoldRates.rate_24k, '22K': (rateSource === 'gst' ? (activeGoldRates.rate_22k_gst || activeGoldRates.rate_22k) : activeGoldRates.rate_22k), '21K': activeGoldRates.rate_21k || compute21KRate(activeGoldRates.rate_24k), '20K': activeGoldRates.rate_20k, '18K': activeGoldRates.rate_18k, '14K': activeGoldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
-  }, [editing.purity, goldRates]); // eslint-disable-line
+  }, [editing.purity, activeGoldRates]); // eslint-disable-line
 
   // Auto-apply customer default ghat when purity changes on new items (verbatim)
   useEffect(() => {
@@ -966,7 +1010,7 @@ export default function POSNew() {
   // Barcode (verbatim behaviour)
   const [scanning, setScanning] = useState(false);
   const addTrackedStock = (stockItem, label) => {
-    const stockFields = stockToPosFields(stockItem, String(stockItem.tag_number), goldRates);
+    const stockFields = stockToPosFields(stockItem, String(stockItem.tag_number), activeGoldRates);
     const candidate = calcItem(normalizeInvoiceItemTracking({
       ...EMPTY_ITEM,
       ...stockFields,
@@ -979,6 +1023,21 @@ export default function POSNew() {
       return false;
     }
     setItems(previous => [...previous, candidate]);
+    // Set hint: when this tag belongs to a stock set (e.g. half set + tops),
+    // remind staff which partner tags are part of the combination.
+    const partnerTags = (stockItem.set_member_tags || [])
+      .map(Number)
+      .filter(t => t && t !== Number(stockItem.tag_number));
+    if (stockItem.set_group_id && partnerTags.length > 0) {
+      const inBill = new Set([...items.map(x => String(x.barcode || x.item_id || '')), String(stockItem.tag_number)]);
+      const missing = partnerTags.filter(t => !inBill.has(String(t)));
+      const membersText = partnerTags.map(t => `#${t}`).join(' + ');
+      if (missing.length === 0) {
+        toast.success(`Full set on this bill: ${membersText}`, { duration: 6000 });
+      } else {
+        toast.message(`Part of set ${membersText}${stockItem.set_note ? ` (${stockItem.set_note})` : ''}. Not yet on bill: ${missing.map(t => `#${t}`).join(', ')}`, { duration: 8000 });
+      }
+    }
     setScanMsg({ ok: true, text: label });
     toast.success(label);
     return true;
@@ -1035,6 +1094,18 @@ export default function POSNew() {
     setMoreOpen(false);
   };
   const updateAddon = (i, f, v) => { setEditing(p => { const a = p.addons.map((x, j) => { if (j !== i) return x; const u = { ...x, [f]: v }; const c = ADDON_TYPES.find(t => t.type === u.addon_type); if (f !== 'amount' && c && parseFloat(u.rate) > 0) { if (c.hasQty) u.amount = (parseInt(u.quantity) || 1) * (parseFloat(u.rate) || 0); } return u; }); return { ...p, addons: a }; }); };
+  const setHmProcessPercent = (i, value) => setEditing(current => {
+    const updated = {
+      ...current,
+      addons: current.addons.map((addon, index) => index === i
+        ? { ...addon, percent: value }
+        : addon),
+    };
+    const next = editIdx === null
+      ? [...items, updated]
+      : items.map((item, index) => index === editIdx ? updated : item);
+    return recalculateHmProcessCharges(next, taxMode)[editIdx === null ? next.length - 1 : editIdx];
+  });
   const rmAddon = i => setEditing(p => { const addons = p.addons.filter((_, j) => j !== i); return { ...p, addons, hsn: computeHSN(p.purity, addons) }; });
 
   const onPurity = (v) => setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) }));
@@ -1073,11 +1144,13 @@ export default function POSNew() {
     if (rateError) ie.metal_rate = rateError;
     setItemErrors(ie);
     if (Object.keys(ie).length) { toast.error('Fix the highlighted item fields'); return; }
+    const nextItems = editIdx !== null
+      ? items.map((item, index) => index === editIdx ? c : item)
+      : [...items, c];
+    setItems(recalculateHmProcessCharges(nextItems, taxMode));
     if (editIdx !== null) {
-      setItems(p => p.map((x, i) => i === editIdx ? c : x));
       setEditing({ ...EMPTY_ITEM }); toast.success('Updated');
     } else {
-      setItems(p => [...p, c]);
       // carry purity / rate / making to the next line (fast multi-item bills)
       setEditing({ ...EMPTY_ITEM, purity: c.purity, metal_rate: c.metal_rate, making_charge_type: c.making_charge_type, making_charge_rate: c.making_charge_rate });
       toast.success('Added');
@@ -1085,7 +1158,38 @@ export default function POSNew() {
     setEditIdx(null); setShowForm(false); setItemErrors({});
   };
   const editItem = useCallback((i) => { setEditing(normalizeInvoiceItemTracking(items[i])); setEditIdx(i); setShowForm(true); setItemErrors({}); }, [items]);
+  const cloneItem = useCallback((i) => {
+    const source = items[i];
+    const sourceBarcode = String(source.barcode || source.quote_clone_source_barcode || '').trim();
+    // A quotation clone is deliberately off-book: the same tag cannot be claimed twice on finalization.
+    setEditing(normalizeInvoiceItemTracking({
+      ...source,
+      item_id: null,
+      barcode: null,
+      huid: null,
+      is_unstock: true,
+      quote_clone_source_barcode: sourceBarcode || null,
+      rate_splits: [],
+      gross_weight: String(source.net_weight || source.gross_weight || ''),
+      less_weight: '0',
+      net_weight: String(source.net_weight || ''),
+    }));
+    setEditIdx(null);
+    setShowForm(true);
+    setItemErrors({});
+    toast.success('Quotation option copied. Edit any detail, including net weight.');
+  }, [items]);
   const rmItem = useCallback((i) => setItems(p => p.filter((_, j) => j !== i)), []);
+  const changeCloneNetWeight = value => setEditing(current => {
+    const net = Math.max(0, parseFloat(value) || 0);
+    const less = Math.max(0, parseFloat(current.less_weight) || 0);
+    return {
+      ...current,
+      net_weight: value,
+      gross_weight: value === '' ? '' : String(net + less),
+      rate_splits: current.rate_splits?.length ? [] : current.rate_splits,
+    };
+  });
 
   // Payments (verbatim)
   const addPay = () => setPayments(p => [...p, { mode: 'Cash', reference: '', amount: '' }]);
@@ -1098,12 +1202,13 @@ export default function POSNew() {
   };
 
   const nn = v => Math.max(0, parseFloat(v) || 0);
-  const buildItems = () => items.map(source => {
+  const buildItems = () => recalculateHmProcessCharges(items, taxMode).map(source => {
     const i = normalizeInvoiceItemTracking(source);
     return ({
       item_id: i.item_id, barcode: i.barcode,
       description: i.description, sub_description: i.sub_description, category: i.category || null,
       huid: isSecondFirmMode ? null : i.huid, huid_exempt: !!i.huid_exempt,
+      quote_clone_source_barcode: i.quote_clone_source_barcode || null,
       qty: parseInt(i.qty) || 1, hsn: i.hsn, purity: i.purity,
       gross_weight: nn(i.gross_weight), less_weight: nn(i.less_weight), net_weight: nn(i.net_weight),
       metal_rate: nn(i.metal_rate), rate_splits: serializeRateSplits(i.rate_splits), metal_value: nn(i.metal_value),
@@ -1113,7 +1218,7 @@ export default function POSNew() {
       addons: (i.addons || []).map(a => ({
         addon_type: a.addon_type, label: a.label || null,
         quantity: Math.max(0, parseInt(a.quantity) || 0),
-        weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount),
+        weight: nn(a.weight), rate: nn(a.rate), amount: nn(a.amount), percent: a.percent === '' || a.percent == null ? null : nn(a.percent),
       })),
       addons_total: nn(i.addons_total), stone_charge: nn(i.addons_total), other_charges: nn(i.other_charges),
       ghat_type: i.ghat_type || null, ghat_value: nn(i.ghat_value), ghat_amount: nn(i.ghat_amount),
@@ -1302,7 +1407,7 @@ export default function POSNew() {
       let invoiceId = resumeId;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); await put(`/invoices/${resumeId}/to-estimate`); }
       else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; await put(`/invoices/${invoiceId}/to-estimate`); }
-      toast.success('Estimate updated — go to Pending Bills to finalize');
+      toast.success('Quotation saved — open Quotations to review or finalize');
       reset();
       navigate('/gst-queue');
     } catch (err) { toast.error(err?.sanitizedMessage || 'Failed to save estimate'); }
@@ -1314,13 +1419,13 @@ export default function POSNew() {
     if (!finalInvoice?.id) return;
     const fid = getApiFirmId(), ftok = getApiFirmToken();
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
-    window.open(`${API}/api/invoices/${finalInvoice.id}/html${q}`, '_blank');
+    openPrintDocument(`${API}/api/invoices/${finalInvoice.id}/html${q}`);
   };
   const openCert = i => {
     if (!finalInvoice?.id) return;
     const fid = getApiFirmId(), ftok = getApiFirmToken();
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
-    window.open(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`, '_blank');
+    openPrintDocument(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`);
   };
   const shareWhatsApp = () => {
     const f = finalInvoice || {};
@@ -1343,7 +1448,7 @@ export default function POSNew() {
   const goldUp = (goldRates?.trend || (goldChange >= 0 ? 'up' : 'down')) !== 'down';
   const docLabel = correctionInvoice
     ? `Editing ${correctionInvoice.invoice_number}`
-    : (isSecondFirmMode ? 'Estimate' : 'Tax invoice');
+    : (quotationMode ? 'Quotation' : (isSecondFirmMode ? 'Estimate' : 'Tax invoice'));
   const totalNet = items.reduce((s, i) => s + (parseFloat(i.net_weight) || 0), 0);
   const railBalance = netPayable - totalPaid;
   const railBalRounded = Math.round(railBalance);
@@ -1369,6 +1474,7 @@ export default function POSNew() {
           <div className="itmeta">
             <span className="ptag">{it.purity}</span>
             <span className="wtag">{parseFloat(it.net_weight || 0).toFixed(3)} g net</span>
+            {it.quote_clone_source_barcode && <span className="obtag">Quote clone of #{it.quote_clone_source_barcode}</span>}
             {it.is_unstock && <span className="obtag">Off-book</span>}
             {!isSecondFirmMode && it.huid && <span className="wtag">HUID {it.huid}</span>}
           </div>
@@ -1377,13 +1483,14 @@ export default function POSNew() {
           <div className="itt">₹{fmtINR(it.total_value)}</div>
           <div className="itacts">
             <button className="minibtn" onClick={() => editItem(i)}><Pencil /></button>
+            {quotationMode && <button className="minibtn" onClick={() => cloneItem(i)} title="Clone as fully editable quotation option" aria-label="Clone as quotation option"><Copy /></button>}
             <button className="minibtn del" onClick={() => rmItem(i)}><Trash2 /></button>
           </div>
         </div>
       </div>
       );
     })
-  ), [items, isSecondFirmMode, editItem, rmItem]);
+  ), [items, isSecondFirmMode, quotationMode, editItem, cloneItem, rmItem]);
 
   // Memoized total rail — no dependency on `editing`, so item-editor typing never re-renders it
   const railEl = useMemo(() => (
@@ -1574,7 +1681,7 @@ export default function POSNew() {
       <header className="apphead">
         <button className="iconbtn press" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft /></button>
         <div className="htitle">
-          <div className="h">{correctionInvoice ? `Edit ${correctionInvoice.invoice_number}` : 'New bill'}</div>
+          <div className="h">{correctionInvoice ? `Edit ${correctionInvoice.invoice_number}` : quotationMode ? 'New quotation' : 'New bill'}</div>
           <div className="m">
             <span className={`modechip${isSecondFirmMode ? ' ie1' : ''}`}>{currentFirmId || 'NJ'}</span>
             <span className="doc">{docLabel}</span>
@@ -1842,11 +1949,11 @@ export default function POSNew() {
           {step === 'items' && (
             <>
               <div className="ratestrip">
-                <div className="ru"><div className="rk">24K · 999</div><div className="rv">₹{fmtINR(goldRates?.rate_24k || 0)}<small>/g</small></div></div>
+                <div className="ru"><div className="rk">24K · 999</div><div className="rv">₹{fmtINR(activeGoldRates?.rate_24k || 0)}<small>/g</small></div></div>
                 <div className="rsep" />
-                <div className="ru"><div className="rk">22K · 916</div><div className="rv">₹{fmtINR(goldRates?.rate_22k || 0)}<small>/g</small>{goldChange !== 0 && <span className={`rd ${goldUp ? 'up' : 'down'}`}>{goldUp ? '▲' : '▼'}{fmtINR(Math.abs(goldChange))}</span>}</div></div>
+                <div className="ru"><div className="rk">22K · 916</div><div className="rv">₹{fmtINR(activeGoldRates?.rate_22k || 0)}<small>/g</small>{goldChange !== 0 && <span className={`rd ${goldUp ? 'up' : 'down'}`}>{goldUp ? '▲' : '▼'}{fmtINR(Math.abs(goldChange))}</span>}</div></div>
                 <div className="rsep" />
-                <div className="ru"><div className="rk">18K · 750</div><div className="rv">₹{fmtINR(goldRates?.rate_18k || 0)}<small>/g</small></div></div>
+                <div className="ru"><div className="rk">18K · 750</div><div className="rv">₹{fmtINR(activeGoldRates?.rate_18k || 0)}<small>/g</small></div></div>
                 <div className="rlock">{goldRates?.last_updated ? `Locked ${new Date(goldRates.last_updated).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Rate not set'}<br /><b>{goldRates?.market_name || 'Junagadh'}</b></div>
               </div>
 
@@ -1896,7 +2003,7 @@ export default function POSNew() {
                   <div className={`field${itemErrors.gross_weight ? ' err' : ''}`}><label>Gross wt (g) <span className="req">*</span></label><input className="mono" type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} placeholder="0.000" /></div>
                   <div className="field"><label>Less wt (g)</label><input className="mono" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} placeholder="0.000" /></div>
                 </div>
-                <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g) · auto</label><input className="mono" value={editing.net_weight} readOnly />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
+                <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g){editing.quote_clone_source_barcode ? ' · editable quotation option' : ' · auto'}</label><input className="mono" type={editing.quote_clone_source_barcode ? 'number' : undefined} step={editing.quote_clone_source_barcode ? '0.001' : undefined} value={editing.net_weight} readOnly={!editing.quote_clone_source_barcode} onChange={editing.quote_clone_source_barcode ? e => changeCloneNetWeight(e.target.value) : undefined} />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
                 <div style={{ marginTop: 12 }}><SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} /></div>
 
                 <div className="sec-h" style={{ marginTop: 14 }}>
@@ -1932,16 +2039,18 @@ export default function POSNew() {
                 </div>
 
                 <div className="field">
-                  <label>Other charges (₹)</label>
+                  <label>Other item charges (₹)</label>
                   <input className="mono" type="number" min="0" value={editing.other_charges || ''}
                     onChange={e => setEditing(p => ({ ...p, other_charges: e.target.value }))}
                     placeholder="Packing, repair, delivery, etc." />
+                  <div className="fhint">Fixed charge for this item. It is added to the bill and is taxable for NJ.</div>
                 </div>
 
                 <div className="addonzone">
                   <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-soft)' }}>Additional charges / add-ons</label>
                   <div className="chiprow" style={{ marginTop: 8 }}>
                     {ADDON_QUICK.map(t => <button key={t} className="addchip" onClick={() => addAddon(t)}><Plus />{t}</button>)}
+                    {isSecondFirmMode && <button className="addchip" onClick={() => addAddon(HM_STAMP_PROCESS_CARD)}><Plus />HM stamp card</button>}
                     <div className="moremenu">
                       <button className="addchip more" onClick={() => setMoreOpen(o => !o)}><Plus />More charges<ChevronDown /></button>
                       {moreOpen && <div className="morepop">{ADDON_MORE.map(t => <button key={t} onClick={() => addAddon(t)}>{t}</button>)}</div>}
@@ -1955,6 +2064,7 @@ export default function POSNew() {
                         {c.hasQty && <input className="mono ain" type="number" min="1" value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} placeholder="Qty" />}
                         {c.hasWeight && <input className="mono ain" type="number" step="0.001" value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} placeholder="Wt g" />}
                         {(c.hasWeight || c.hasQty) && <input className="mono ain" type="number" value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} placeholder="Rate" />}
+                        {isSecondFirmMode && a.addon_type === HM_STAMP_PROCESS_CARD && <input className="mono ain" type="number" min="0" step="0.01" value={a.percent || ''} onChange={e => setHmProcessPercent(i, e.target.value)} placeholder="% quote" title="Percentage of the whole quotation before this HM charge" />}
                         <input className="mono aamt" type="number" value={a.amount} onChange={e => updateAddon(i, 'amount', e.target.value)} placeholder="₹ Amount" />
                         <button className="axo" onClick={() => rmAddon(i)}><X /></button>
                       </div>
@@ -1989,7 +2099,7 @@ export default function POSNew() {
 
                 <div className={`itemsource ${normalizedEditing.is_unstock ? 'manual' : 'tracked'}`}>
                   {normalizedEditing.is_unstock ? <ShoppingBag /> : <ScanLine />}
-                  <span>{normalizedEditing.is_unstock ? 'Manual item · no barcode' : `Stock tag #${normalizedEditing.barcode}`}</span>
+                  <span>{normalizedEditing.quote_clone_source_barcode ? `Quotation clone of stock tag #${normalizedEditing.quote_clone_source_barcode} · fully editable` : normalizedEditing.is_unstock ? 'Manual item · no barcode' : `Stock tag #${normalizedEditing.barcode}`}</span>
                 </div>
 
                 <div className="pricebreakdown" aria-label="Item price breakdown">
@@ -2154,7 +2264,7 @@ export default function POSNew() {
             {step === 'items' && <button className="btn btn-wine wide" onClick={() => goStep('payment')} disabled={!items.length}>Continue to payment</button>}
             {step === 'payment' && (
               <>
-                {!correctionInvoice && <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>}
+                {!correctionInvoice && <button className="btn btn-outline" onClick={saveEstimate} disabled={submitting}>{quotationMode ? 'Save quotation' : isSecondFirmMode ? 'Save draft' : 'Save as estimate'}</button>}
                 <button className="btn btn-gold" onClick={checkout} disabled={submitting}>
                   {submitting
                     ? <><span className="spinner" />Working…</>

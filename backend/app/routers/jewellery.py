@@ -2,9 +2,9 @@
 Jewellery Entries API Routes
 Jewellery entry management with supplier validation
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Body
 from app.utils.datetime_utils import get_ist_now_isoformat
-from typing import Union
+from typing import List, Union
 import logging
 from app.utils.image_utils import extract_r2_key_from_url  # 🚨 P0 FIX: Proper URL parsing for security
 
@@ -15,7 +15,12 @@ from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
-from app.dependencies import get_current_user, require_role, require_jewellery_access, verify_firm_access, firm_scope_filter
+from app.dependencies import (
+    get_current_user, require_role, require_jewellery_access, verify_firm_access,
+    firm_scope_filter, firm_document_guard,
+)
+
+_entry_guard = firm_document_guard("jewellery_entries", "entry_id")
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 from app.utils.audit import create_audit_log
@@ -175,6 +180,8 @@ async def get_jewellery_entries(
     page: int = 1,
     page_size: int = 50,
     supplier_id: str = None,
+    start_date: str = None,
+    end_date: str = None,
     _: dict = Depends(require_jewellery_access),
     request: Request = None,
     firm_id: str = Query("NJ", description="Verified firm context")
@@ -186,6 +193,13 @@ async def get_jewellery_entries(
     if supplier_id:
         # FIXED: supplier_id is in items array, not at entry level
         query["items.supplier_id"] = supplier_id
+    if start_date or end_date:
+        entry_date = {}
+        if start_date:
+            entry_date["$gte"] = start_date
+        if end_date:
+            entry_date["$lte"] = end_date
+        query["entry_date"] = entry_date
 
     result = await paginate_results(
         collection=database.db.jewellery_entries,
@@ -353,12 +367,111 @@ async def update_jewellery_entry(
         # SECURITY: Don't leak internal error details to client
         raise HTTPException(status_code=500, detail="Failed to update jewellery entry. Please try again.")
 
+@router.post("/jewellery-entries/{entry_id}/attach-images")
+async def attach_jewellery_entry_images(
+    entry_id: str,
+    request: Request,
+    image_urls: List[str] = Body(..., description="Uploaded jewellery/voucher image URLs to append"),
+    field: str = Query("voucher_images", description="Which list to append to: voucher_images or jewellery_images"),
+    firm_id: str = Query("NJ", description="Verified firm context"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """
+    Attach uploaded image(s) to an EXISTING jewellery entry.
+
+    Used from the Ledger after the entry is made/approved: the admin
+    photographs the physical voucher or jewellery and attaches it after the
+    fact. Appends to the per-item jewellery_images[] lists or the entry's
+    voucher_images[] list. Hard cap: 10 voucher images, 10 per item
+    (matches JewelleryEntryCreate limits).
+    """
+    if field not in ("voucher_images", "jewellery_images"):
+        raise HTTPException(status_code=400, detail="field must be 'voucher_images' or 'jewellery_images'")
+    if not isinstance(image_urls, list) or not image_urls:
+        raise HTTPException(status_code=400, detail="image_urls must be a non-empty list")
+
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request) if request else "NJ"
+    entry = await database.db.jewellery_entries.find_one(
+        {"$and": [firm_scope_filter(verified_firm_id), {"id": entry_id, "status": {"$ne": "deleted"}}]}
+    )
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+
+    cleaned = []
+    for u in image_urls:
+        if not isinstance(u, str) or not u.strip():
+            raise HTTPException(status_code=400, detail="image_urls must contain URL strings")
+        cleaned.append(u.strip())
+
+    MAX_IMAGES = 10
+    now_iso = get_ist_now_isoformat()
+    supplier_ids = list({i.get("supplier_id") for i in entry.get("items", []) if i.get("supplier_id")})
+
+    if field == "voucher_images":
+        existing = entry.get("voucher_images") or []
+        if entry.get("voucher_image") and entry.get("voucher_image") not in existing:
+            existing = existing + [entry["voucher_image"]]
+        if len(existing) + len(cleaned) > MAX_IMAGES:
+            raise HTTPException(status_code=400, detail=f"Maximum {MAX_IMAGES} voucher images per entry (currently {len(existing)})")
+        new_list = existing + cleaned
+        update_fields = {
+            "voucher_images": new_list,
+            "voucher_image": entry.get("voucher_image") or new_list[0],
+            "last_modified": now_iso,
+            "modified_by": current_user.get("username"),
+        }
+        await database.db.jewellery_entries.update_one({"id": entry_id}, {"$set": update_fields})
+    else:
+        # Per-item jewellery images: attach to EVERY item in the entry
+        # (entries are per-supplier batches; item-level targeting comes later
+        # if ever needed). Existing images are preserved per item.
+        items = entry.get("items", [])
+        updated_items = []
+        for item in items:
+            imgs = list(item.get("jewellery_images") or [])
+            if item.get("jewellery_image") and item.get("jewellery_image") not in imgs:
+                imgs.append(item["jewellery_image"])
+            if len(imgs) + len(cleaned) > MAX_IMAGES:
+                raise HTTPException(status_code=400, detail=f"Maximum {MAX_IMAGES} jewellery images per item (currently {len(imgs)})")
+            new_imgs = imgs + cleaned
+            updated = dict(item)
+            updated["jewellery_images"] = new_imgs
+            if not updated.get("jewellery_image"):
+                updated["jewellery_image"] = new_imgs[0]
+            updated_items.append(updated)
+        await database.db.jewellery_entries.update_one(
+            {"id": entry_id},
+            {"$set": {"items": updated_items, "last_modified": now_iso, "modified_by": current_user.get("username")}}
+        )
+
+    try:
+        await create_audit_log(
+            action="jewellery_entry_images_attached",
+            resource_type="jewellery_entry",
+            resource_id=entry_id,
+            user=current_user,
+            details={"field": field, "attached": cleaned, "count": len(cleaned)},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    except Exception as audit_error:
+        logging.warning("Jewellery image-attach audit failed for %s: %s", entry_id, audit_error)
+
+    for supplier_id in supplier_ids:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+    await invalidate_cache("ledger:*")
+
+    target = "voucher image(s)" if field == "voucher_images" else "jewellery image(s)"
+    return {"message": f"Attached {len(cleaned)} {target}", "entry_id": entry_id}
+
+
 @router.delete("/jewellery-entries/{entry_id}")
 async def delete_jewellery_entry(
     entry_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
     request: Request = None,
-    firm_id: str = Query("NJ", description="Verified firm context")
+    firm_id: str = Query("NJ", description="Verified firm context"),
+    _: None = Depends(_entry_guard)
 ):
     """Soft-delete jewellery entry and its associated images from R2"""
     # Get entry first (needed for audit log details and image cleanup)

@@ -98,12 +98,32 @@ async def _is_referenced_by_stock_item(image_key: str) -> bool:
                     {"image_urls": {"$in": references}},
                     {"thumbnail_url": {"$in": references}},
                     {"supplier_tag_image_url": {"$in": references}},
+                    {"supplier_tag_image_urls": {"$in": references}},
                 ]},
             ]
         },
         {"_id": 1},
     )
     return linked is not None
+
+
+async def _is_known_object(object_key: str) -> bool:
+    """Only sign bucket keys the application registered or still references.
+
+    A syntactically valid key is not proof the caller may read it. Without this
+    check every signed-URL endpoint is an authenticated R2 signing oracle: any
+    logged-in user could sign an arbitrary object key.
+    """
+    upload = await database.db.file_uploads.find_one(
+        {"key": object_key},
+        {"_id": 0, "key": 1},
+    )
+    return bool(
+        upload
+        or await _is_referenced_by_jewellery_entry(object_key)
+        or await _is_referenced_by_invoice(object_key)
+        or await _is_referenced_by_stock_item(object_key)
+    )
 
 
 @router.post("/upload")
@@ -339,16 +359,7 @@ async def serve_image(
         # obtain a signed URL for it. Every application upload is registered
         # before its URL is returned; reject unknown bucket objects instead of
         # turning this endpoint into an authenticated R2 signing oracle.
-        upload = await database.db.file_uploads.find_one(
-            {"key": image_key},
-            {"_id": 0, "key": 1},
-        )
-        if (
-            not upload
-            and not await _is_referenced_by_jewellery_entry(image_key)
-            and not await _is_referenced_by_invoice(image_key)
-            and not await _is_referenced_by_stock_item(image_key)
-        ):
+        if not await _is_known_object(image_key):
             raise HTTPException(status_code=404, detail="Image not found")
 
         # Generate presigned URL (signing only, no file transfer)
@@ -725,7 +736,10 @@ async def get_signed_url(
     try:
         # Extract object key from URL
         object_key = extract_r2_key_from_url(file_url)
-        
+
+        if not await _is_known_object(object_key):
+            raise HTTPException(status_code=404, detail="File not found")
+
         # Generate signed URL
         signed_url = generate_presigned_url(object_key, expires_in)
         
@@ -814,6 +828,8 @@ async def get_signed_urls_batch(
         
         for file_url in file_urls:
             object_key = extract_r2_key_from_url(file_url)
+            if not await _is_known_object(object_key):
+                raise HTTPException(status_code=404, detail=f"File not found: {object_key}")
             signed_url = generate_presigned_url(object_key, expires_in)
             
             signed_urls.append({

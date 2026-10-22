@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { get, post, patch } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import TagProfileSettings from '../components/TagProfileSettings';
 import { ArrowLeft, Printer, Hash, AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 
 /**
@@ -180,6 +181,9 @@ export default function StockSystemSettings() {
             </p>
           )}
         </section>
+
+        {/* TAG / LABEL SIZE + PROFILE */}
+        <TagProfileSettings />
 
         {/* BULK PRINT TAGS */}
         <section className="bg-white border border-slate-200 rounded-xl p-4">

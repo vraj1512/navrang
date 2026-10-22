@@ -2,36 +2,35 @@ import {
   applyPurityPreset, applySupplierWastage, buildStockPayload, calculateOldStockChargeAllocation, cleanHuidsForPayload, computeNetWeight,
   getStockRowIssues, getTagPrintDecision, getTagPrintRecommendation, grossWeightPerPiece, hasCanonicalPurityPreset, huidPurityForStockTouch, inferPhysicalPieceCount, inferPieceCount, normalizeHuidCode,
   huidManagerEntryIds, normalizePurityPreset, prepareImportedHuidSlots,
-  makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierWastageFor, validateStockRow,
-  removeBatchDraftRow,
+  makeHuidSlot, normalizeRestoredBatchRows, resizeHuids, slotFromHuidManagerEntry, syncHuidSlots, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, validateStockRow,
+  removeBatchDraftRow, duplicateStockRow,
 } from './stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, MORE_ADDON_TYPES, makeAddon, recalcAddon } from './posAddons';
 
-test('shows Oxidise in quick charges and the requested polish choices under More', () => {
-  expect(COMMON_ADDONS).toContain('Oxidise');
-  expect(COMMON_ADDONS).not.toContain('Copy Rhodium');
-  expect(ADDON_TYPES.some(({ type }) => type === 'Copy Rhodium')).toBe(false);
-  expect(MORE_ADDON_TYPES.map(({ type }) => type)).toEqual(expect.arrayContaining([
-    'Oxidise + Dull Polish', 'Dull Polish',
-  ]));
+test('shows corrected addon names and Copper Core Pipe in quick charges', () => {
+  expect(COMMON_ADDONS).toContain('Oxodized');
+  expect(COMMON_ADDONS).toContain('Copper Core Pipe');
+  expect(ADDON_TYPES.some(({ type }) => type === 'Swarovski')).toBe(true);
+  expect(ADDON_TYPES.some(({ type }) => type === 'Copper Core Pipe')).toBe(true);
+  expect(MORE_ADDON_TYPES.map(({ type }) => type)).toEqual(expect.arrayContaining(['Poto', 'Moti']));
 });
 
-test('splits old-stock value 70/30 and keeps hallmark fixed at 45 per piece', () => {
+test('splits old-stock value 70/30 and keeps hallmark fixed at 75 per piece', () => {
   expect(calculateOldStockChargeAllocation(0.25, 15000, 1)).toEqual({
-    metalValue: 3750, pieceCount: 1, Diamond: 2625, Rhodium: 1125, Hallmark: 45,
+    metalValue: 3750, pieceCount: 1, Diamond: 2625, Rhodium: 1125, Hallmark: 75,
   });
-  expect(calculateOldStockChargeAllocation(0.25, 15000, 2).Hallmark).toBe(90);
-  expect(calculateOldStockChargeAllocation(0.25, 15000, 3).Hallmark).toBe(135);
+  expect(calculateOldStockChargeAllocation(0.25, 15000, 2).Hallmark).toBe(150);
+  expect(calculateOldStockChargeAllocation(0.25, 15000, 3).Hallmark).toBe(225);
 });
 
 test('creates Hallmark from the current physical piece count', () => {
-  expect(makeAddon('Hallmark', inferPieceCount('TOPS', 'EARINGS'))).toMatchObject({ quantity: 2, rate: 45, amount: 90 });
-  expect(makeAddon('Hallmark', 3)).toMatchObject({ quantity: 3, rate: 45, amount: 135 });
+  expect(makeAddon('Hallmark', inferPieceCount('TOPS', 'EARINGS'))).toMatchObject({ quantity: 2, rate: 75, amount: 150 });
+  expect(makeAddon('Hallmark', 3)).toMatchObject({ quantity: 3, rate: 75, amount: 225 });
 });
 
-test('prevents hallmark rate and amount from changing away from 45 per piece', () => {
+test('prevents hallmark rate and amount from changing away from 75 per piece', () => {
   expect(recalcAddon({ addon_type: 'Hallmark', quantity: 2, rate: 999, amount: 999 }, 'amount', 500)).toMatchObject({
-    quantity: 2, rate: 45, amount: 90,
+    quantity: 2, rate: 75, amount: 150,
   });
 });
 
@@ -112,8 +111,14 @@ test('only accepts a complete canonical POS purity tuple', () => {
   expect(huidPurityForStockTouch('916')).toBe('916');
 });
 
-test('calculates net weight exactly once from physical weights', () => {
-  expect(computeNetWeight(completeRow)).toBe(9.65);
+test('subtracts Copper Core Pipe weight from gold net weight exactly once', () => {
+  expect(computeNetWeight({ ...completeRow, addons: [{ addon_type: 'Copper Core Pipe', weight: 2 }] })).toBe(7.65);
+  expect(buildStockPayload({ ...completeRow, addons: [{ addon_type: 'Copper Core Pipe', weight: 2, quantity: 1, amount: 0 }], huids: [{ huid: 'ABC123' }] }, { batch_id: 'B-1', supplier_batch: '', po_number: '' }, null)).toMatchObject({
+    net_weight_grams: 7.65,
+    huids: [],
+    huid_manager_entry_ids: [],
+    hallmark_state: 'stamped_no_huid',
+  });
 });
 
 test('blocks a stock row when deductions reduce net weight to zero', () => {
@@ -135,11 +140,11 @@ test('blocks a stock row when deductions reduce net weight to zero', () => {
 test('repairs piece count and Hallmark when restoring an old TOPS batch draft', () => {
   const [restored] = normalizeRestoredBatchRows([{
     category: 'TOPS', item_name: 'EARINGS', piece_count: 1, huids: [{ huid: 'QRP11S' }, { huid: 'QM3NLF' }],
-    addons: [{ addon_type: 'Hallmark', quantity: 1, rate: 45, amount: 45 }],
+    addons: [{ addon_type: 'Hallmark', quantity: 1, rate: 75, amount: 75 }],
   }]);
   expect(restored.piece_count).toBe(2);
   expect(restored.huids).toHaveLength(2);
-  expect(restored.addons[0]).toMatchObject({ quantity: 2, rate: 45, amount: 90 });
+  expect(restored.addons[0]).toMatchObject({ quantity: 2, rate: 75, amount: 150 });
 });
 
 test('keeps legacy FastAPI validation objects out of restored batch JSX', () => {
@@ -217,6 +222,31 @@ test('builds a backend stock payload with batch, supplier and numeric values', (
   expect(payload.idempotency_key).toBeUndefined();
 });
 
+test('keeps the first supplier tag photo plus one extra for the back', () => {
+  expect(supplierTagUrlsFromItem({
+    supplier_tag_image_url: '/api/images/tag-front.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg', '/api/images/tag-front.jpg', ''],
+  })).toEqual(['/api/images/tag-front.jpg', '/api/images/tag-back.jpg']);
+  expect(supplierTagFieldsFromUrls(['/api/images/tag-front.jpg', '/api/images/tag-back.jpg', '/api/images/extra.jpg'])).toEqual({
+    supplier_tag_image_url: '/api/images/tag-front.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+  });
+  expect(buildStockPayload(
+    {
+      ...completeRow,
+      supplier_tag_image_url: '/api/images/tag-front.jpg',
+      supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+      supplier_tag_image_rotations: [90, 180],
+    },
+    { batch_id: 'STK-20260721-TEST' },
+    { id: 'supplier-1', name: 'Rajkot Gold Works' },
+  )).toMatchObject({
+    supplier_tag_image_url: '/api/images/tag-front.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+    supplier_tag_image_rotations: [90, 180],
+  });
+});
+
 test('recommends tags below 2g or with HUID and keeps exactly 2g untagged by default', () => {
   expect(getTagPrintRecommendation({ gross_weight_grams: '1.999', huids: [] })).toMatchObject({
     recommended: true, reason: 'under_2g',
@@ -257,7 +287,7 @@ test('rolls batch addons into charge fields exactly like single-item entry', () 
     ...completeRow,
     addons: [
       { addon_type: 'Diamond', label: 'Diamond', quantity: 2, weight: 0.1, rate: 500, amount: 1000 },
-      { addon_type: 'Hallmark', label: 'Hallmark', quantity: 1, weight: 0, rate: 45, amount: 45 },
+      { addon_type: 'Hallmark', label: 'Hallmark', quantity: 1, weight: 0, rate: 75, amount: 75 },
       { addon_type: 'Kundan', label: 'Kundan work', quantity: 1, weight: 0, rate: 0, amount: 300 },
     ],
   };
@@ -267,7 +297,7 @@ test('rolls batch addons into charge fields exactly like single-item entry', () 
     { id: 'supplier-1', name: 'Rajkot Gold Works' },
   );
   expect(payload.diamond_charges).toBe(1000);
-  expect(payload.hallmark_charges).toBe(45);
+  expect(payload.hallmark_charges).toBe(75);
   expect(payload.other_charges).toBe(300);
   expect(payload.other_charges_desc).toBe('Kundan work:300');
   expect(payload.addons).toHaveLength(3);
@@ -443,7 +473,7 @@ test('rejects malformed and duplicate HUIDs on a row', () => {
   expect(validateStockRow(dupes, { imagesRequired: false })).toBe('Two pieces have the same HUID');
 });
 
-test('canonicalizes hallmark to 45 times the physical piece count in payloads', () => {
+test('canonicalizes hallmark to 75 times the physical piece count in payloads', () => {
   const payload = buildStockPayload({
     ...completeRow,
     piece_count: 3,
@@ -454,8 +484,8 @@ test('canonicalizes hallmark to 45 times the physical piece count in payloads', 
   }, { batch_id: 'NJ-260724-01', supplier_batch: '', po_number: '' }, { id: 's1', name: 'X' });
 
   expect(payload.addons).toHaveLength(1);
-  expect(payload.addons[0]).toMatchObject({ quantity: 3, rate: 45, amount: 135 });
-  expect(payload.hallmark_charges).toBe(135);
+  expect(payload.addons[0]).toMatchObject({ quantity: 3, rate: 75, amount: 225 });
+  expect(payload.hallmark_charges).toBe(225);
 });
 
 test('includes piece count and cleaned HUIDs in the payload', () => {
@@ -474,4 +504,43 @@ test('includes piece count and cleaned HUIDs in the payload', () => {
   expect(payload.huids[0].category).toBe('Ring');
   expect(payload.huid_manager_entry_ids).toEqual(['manager-7']);
   expect(payload.piece_count_auto).toBeUndefined();
+});
+
+test('OG weight: included when toggled on and filled, cleared otherwise', () => {
+  const batch = { batch_id: 'NJ-TEST', supplier_batch: '', po_number: '' };
+  const supplier = { id: 's1', name: 'X' };
+  // duplicateStockRow → makeBlankStockRow needs crypto.randomUUID, unavailable in jsdom
+  const realCrypto = global.crypto;
+  if (!global.crypto?.randomUUID) {
+    global.crypto = { randomUUID: () => 'test-uuid' };
+  }
+
+  // Toggled on with a value → sent through as a number
+  const withOg = buildStockPayload(
+    { ...completeRow, use_og_weight: true, og_net_weight_grams: '16.410' },
+    batch, supplier,
+  );
+  expect(withOg.og_net_weight_grams).toBe(16.41);
+  expect(withOg.use_og_weight).toBeUndefined();
+  // Selling NW untouched
+  expect(withOg.net_weight_grams).toBe(computeNetWeight(completeRow));
+
+  // Toggle off → explicitly cleared to null (unsets a previously saved OG)
+  const withoutOg = buildStockPayload(
+    { ...completeRow, use_og_weight: false, og_net_weight_grams: '16.410' },
+    batch, supplier,
+  );
+  expect(withoutOg.og_net_weight_grams).toBeNull();
+
+  // Toggle on but empty → also cleared
+  const emptyOg = buildStockPayload(
+    { ...completeRow, use_og_weight: true, og_net_weight_grams: '' },
+    batch, supplier,
+  );
+  expect(emptyOg.og_net_weight_grams).toBeNull();
+
+  // Duplicating a row with OG carries the toggle and value forward
+  const dup = duplicateStockRow({ ...completeRow, use_og_weight: true, og_net_weight_grams: '16.410' });
+  expect(dup.use_og_weight).toBe(true);
+  expect(dup.og_net_weight_grams).toBe('16.410');
 });

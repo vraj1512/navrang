@@ -31,6 +31,7 @@ from .supplier_purge import router as supplier_purge_router
 
 # 📦 ORDER MANAGEMENT SYSTEM
 from .gold_rates import router as gold_rates_router
+from .radhika_market import router as radhika_market_router
 from .orders import router as orders_router
 from .order_templates import router as order_templates_router  # Phase 16
 from .inventory import router as inventory_router  # Phase 17
@@ -79,6 +80,7 @@ from .einvoice import router as einvoice_router
 
 # ⚙️ APP SETTINGS
 from .settings import router as settings_router
+from .insights import router as insights_router
 
 # 🖼️ R2 IMAGE GALLERY
 from .r2_images import router as r2_images_router
@@ -124,6 +126,7 @@ __all__ = [
     "supplier_purge_router",
     # ORDER MANAGEMENT
     "gold_rates_router",
+    "radhika_market_router",
     "orders_router",
     "order_templates_router",  # Phase 16
     "inventory_router",  # Phase 17
@@ -157,6 +160,7 @@ __all__ = [
     "bring_back_challan_router",
     # APP SETTINGS
     "settings_router",
+    "insights_router",
     # R2 IMAGE GALLERY
     "r2_images_router",
     # HUID MANAGER

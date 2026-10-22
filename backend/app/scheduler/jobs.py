@@ -254,6 +254,9 @@ async def create_payment_reminders():
                 "reminder_type": "installment",
                 "status": "pending",
                 "retry_count": 0,
+                # Firm context from the plan so IE1 reminders show in the IE1
+                # dues list (missing/None is treated as NJ by the firm filter).
+                "firm_id": plan.get("firm_id") or "NJ",
                 "created_at": get_ist_now_isoformat()
             }
 
@@ -628,3 +631,58 @@ async def run_book_consistency_check():
         )
     except Exception as exc:
         logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
+
+
+@with_job_lock("refresh_rag_index", ttl=600)
+async def refresh_rag_index():
+    """Rebuild the AI-search (RAG) index so the assistant always sees current data.
+
+    Without this the index drifts: the assistant answers 'how many customers'
+    from a stale snapshot (e.g. 154 of 285). A full rebuild of ~1k docs takes a
+    few seconds, so running it several times a day is cheap and keeps every
+    answer grounded in live records.
+    """
+    job_name = "refresh_rag_index"
+    logging.info("[AUDIT:START] Job=%s", job_name)
+    try:
+        from app.services import rag_service
+
+        result = await rag_service.run_initial_index(force=True)
+        total = sum(int(v) for v in (result or {}).values() if isinstance(v, (int, float)))
+        logging.info("[RAG] index refreshed: %s (total=%s)", result, total)
+        await database.db.system_consistency_checks.insert_one({
+            "id": str(uuid.uuid4()),
+            "checked_at": get_ist_now_isoformat(),
+            "check": "rag_index_refresh",
+            "healthy": True,
+            "indexed": result or {},
+            "message": f"AI search index rebuilt ({total} records).",
+        })
+        logging.info("[AUDIT:END] Job=%s indexed=%s", job_name, total)
+        return result
+    except Exception as exc:
+        logging.error("[AUDIT:ERROR] Job=%s error=%s", job_name, exc, exc_info=True)
+        return {}
+
+
+
+@with_job_lock("radhika_market_snapshot", ttl=180)
+async def radhika_market_snapshot_job():
+    """Snapshot Radhika's full market table into `radhika_snapshots` (one doc per day).
+
+    Never raises: a Radhika outage must not disturb the scheduler.
+    """
+    job_name = "radhika_market_snapshot"
+    try:
+        from app.services.radhika_market_service import snapshot_radhika
+
+        snapshot = await snapshot_radhika(database.db) or {}
+        items = snapshot.get("items") or {}
+        logging.info(
+            "[AUDIT:END] Job=%s date=%s items=%s fetch_count=%s",
+            job_name, snapshot.get("date"), len(items), snapshot.get("fetch_count"),
+        )
+        return {"date": snapshot.get("date"), "item_count": len(items)}
+    except Exception as exc:
+        logging.warning("[AUDIT:ERROR] Job=%s error=%s", job_name, exc)
+        return {}

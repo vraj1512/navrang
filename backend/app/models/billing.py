@@ -35,6 +35,7 @@ class ItemAddon(BaseModel):
     weight: float = Field(default=0.0, ge=0)
     rate: float = Field(default=0.0, ge=0)
     amount: float = Field(default=0.0, ge=0)
+    percent: Optional[float] = Field(default=None, ge=0)
 
 
 class RateSplit(BaseModel):
@@ -81,6 +82,7 @@ class InvoiceLineItem(BaseModel):
     huid: Optional[str] = None
     huid_exempt: bool = False  # BIS-exempt (e.g. silver, copper alloy, jadtar) — excluded from missing-HUID compliance check
     is_unstock: bool = False  # off-book item, don't track in inventory
+    quote_clone_source_barcode: Optional[str] = None  # Source tag copied into a fully editable quotation option
     item_image: Optional[str] = None  # URL to item image in R2
     item_images: List[str] = Field(default_factory=list, max_length=5)  # Primary stock photo + optional POS photos
 

@@ -13,7 +13,8 @@ import {
   Calendar,
   Scale,
   HandCoins,
-  User
+  User,
+  ImagePlus
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 
@@ -39,6 +40,7 @@ const TimelineEntry = ({
   onDelete,
   onDownloadPDF,
   onViewImage,
+  onAttachImages,
   backendUrl
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -53,6 +55,7 @@ const TimelineEntry = ({
   const isSettlement = type === 'settlement';
   const isSupplierReturn = type === 'return';
   const isPending = entry.status === 'pending';
+  const canAttachImages = Boolean(onAttachImages) && !entry.isPendingApproval && !isPending;
 
   // Generate short ID from full ID
   const getShortId = () => {
@@ -438,24 +441,27 @@ const TimelineEntry = ({
         <div className="flex items-center justify-between flex-wrap gap-3">
           {/* Image & Voucher Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Jewellery Images */}
-            {!isSettlement && entry.items?.map((item, idx) => (
-              item.jewellery_image && (
+            {/* Jewellery Images — render ALL attached photos per item
+                (jewellery_images[] list, falling back to legacy single
+                jewellery_image for old entries) */}
+            {!isSettlement && entry.items?.map((item, idx) => {
+              const itemImages = (item.jewellery_images?.length ? item.jewellery_images : (item.jewellery_image ? [item.jewellery_image] : []));
+              return itemImages.map((img, imgIdx) => (
                 <Button
-                  key={`img-${idx}`}
+                  key={`img-${idx}-${imgIdx}`}
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
-                    const imgUrl = convertToApiUrl(item.jewellery_image);
-                    onViewImage && onViewImage(imgUrl, `Item ${idx + 1}`);
+                    const imgUrl = convertToApiUrl(img);
+                    onViewImage && onViewImage(imgUrl, itemImages.length > 1 ? `Item ${idx + 1} · Photo ${imgIdx + 1}` : `Item ${idx + 1}`);
                   }}
                   className="bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <ImageIcon className="w-3 h-3 mr-1" />
-                  Item {idx + 1}
+                  {itemImages.length > 1 ? `Item ${idx + 1}·${imgIdx + 1}` : `Item ${idx + 1}`}
                 </Button>
-              )
-            ))}
+              ));
+            })}
 
             {/* Voucher Images */}
             {!isSettlement && entry.voucher_images?.length > 0 ? (
@@ -524,20 +530,25 @@ const TimelineEntry = ({
               </div>
             ) : null}
 
-            {/* Settlement Voucher/PDF */}
-            {isSettlement && entry.voucher_image && (
-              <Button
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const imgUrl = convertToApiUrl(entry.voucher_image);
-                  onViewImage && onViewImage(imgUrl, 'Settlement Voucher');
-                }}
-                className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
-              >
-                <FileText className="w-3 h-3 mr-1" />
-                Voucher
-              </Button>
+            {/* Settlement Voucher/PDF — supports multiple voucher images
+                (new settlements store voucher_images[]; older ones only
+                voucher_image, so fall back to it) */}
+            {isSettlement && (entry.voucher_images?.length > 0 || entry.voucher_image) && (
+              (entry.voucher_images?.length > 0 ? entry.voucher_images : [entry.voucher_image]).map((img, idx, arr) => (
+                <Button
+                  key={`settlement-voucher-${idx}`}
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const imgUrl = convertToApiUrl(img);
+                    onViewImage && onViewImage(imgUrl, arr.length > 1 ? `Settlement Voucher ${idx + 1}` : 'Settlement Voucher');
+                  }}
+                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                >
+                  <FileText className="w-3 h-3 mr-1" />
+                  {arr.length > 1 ? `Voucher ${idx + 1}` : 'Voucher'}
+                </Button>
+              ))
             )}
             {isSettlement && (
               <Button
@@ -587,6 +598,20 @@ const TimelineEntry = ({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2">
+            {canAttachImages && (
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAttachImages && onAttachImages(entry, isSettlement ? 'settlement' : 'entry');
+                }}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-4 py-2 font-semibold"
+                title="Upload voucher or jewellery photos onto this record"
+              >
+                <ImagePlus className="w-4 h-4 mr-1" />
+                {isSettlement ? 'Voucher' : 'Photos'}
+              </Button>
+            )}
             {!isPending && !isSupplierReturn && (
               <Button
                 size="sm"
@@ -645,20 +670,21 @@ const TimelineEntry = ({
                     )}
                   </div>
                 </div>
-                {item.jewellery_image && (
+                {(item.jewellery_images?.length ? item.jewellery_images : (item.jewellery_image ? [item.jewellery_image] : [])).map((img, imgIdx, arr) => (
                   <Button
+                    key={`detail-img-${imgIdx}`}
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const imgUrl = convertToApiUrl(item.jewellery_image);
-                      onViewImage && onViewImage(imgUrl, `${item.item_description || `Item ${idx + 1}`}`);
+                      const imgUrl = convertToApiUrl(img);
+                      onViewImage && onViewImage(imgUrl, arr.length > 1 ? `${item.item_description || `Item ${idx + 1}`} · Photo ${imgIdx + 1}` : (item.item_description || `Item ${idx + 1}`));
                     }}
-                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold"
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold mr-2"
                   >
                     <ImageIcon className="w-4 h-4 mr-2" />
-                    View Image
+                    {arr.length > 1 ? `Photo ${imgIdx + 1}` : 'View Image'}
                   </Button>
-                )}
+                ))}
               </div>
 
               {/* Main Weight & Purity Grid */}

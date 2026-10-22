@@ -1116,7 +1116,7 @@ class SeuicUhfScanner private constructor(
         const val MAX_CONTINUOUS_IDLE_MS = 10_000L
         const val MIN_LOCATE_WINDOW_MS = 100L
         const val MAX_LOCATE_WINDOW_MS = 2_000L
-        const val MAX_BATCH_TAGS = 500
+        const val MAX_BATCH_TAGS = 5000
         const val INVENTORY_POLL_INTERVAL_MS = 25L
         const val LOCATE_CYCLE_MS = 100L
         const val LOCATE_UPDATE_INTERVAL_MS = 100L

@@ -1,94 +1,82 @@
 {
+  "id": "/?source=pwa",
   "short_name": "NJ",
   "name": "NJ - Navrang Jewellers",
   "description": "Business Management System for Navrang Jewellers - Jewelry inventory, customer ledger, supplier management",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
-    },
-    {
-      "src": "logo72.png",
+      "src": "nj-app-icon.png",
+      "sizes": "180x180",
       "type": "image/png",
-      "sizes": "72x72",
       "purpose": "any"
     },
     {
-      "src": "logo96.png",
-      "type": "image/png",
-      "sizes": "96x96",
-      "purpose": "any"
-    },
-    {
-      "src": "logo128.png",
-      "type": "image/png",
-      "sizes": "128x128",
-      "purpose": "any"
-    },
-    {
-      "src": "logo144.png",
-      "type": "image/png",
-      "sizes": "144x144",
-      "purpose": "any"
-    },
-    {
-      "src": "logo152.png",
-      "type": "image/png",
-      "sizes": "152x152",
-      "purpose": "any"
-    },
-    {
-      "src": "logo192.png",
-      "type": "image/png",
+      "src": "icon-app-192.png",
       "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "logo192.png",
+      "src": "icon-app-512.png",
+      "sizes": "512x512",
       "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "maskable-192.png",
       "sizes": "192x192",
+      "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "logo384.png",
-      "type": "image/png",
-      "sizes": "384x384",
-      "purpose": "any"
-    },
-    {
-      "src": "logo512.png",
-      "type": "image/png",
+      "src": "maskable-512.png",
       "sizes": "512x512",
-      "purpose": "any"
-    },
-    {
-      "src": "logo512.png",
       "type": "image/png",
-      "sizes": "512x512",
       "purpose": "maskable"
     }
   ],
   "start_url": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone"
+  ],
   "theme_color": "#D4AF37",
-  "background_color": "#FFF8F0",
-  "orientation": "portrait-primary",
+  "background_color": "#000000",
+  "orientation": "any",
   "scope": "/",
-  "categories": ["business", "productivity", "finance"],
-  "lang": "en-US",
+  "categories": [
+    "business",
+    "productivity",
+    "finance"
+  ],
+  "lang": "en-IN",
   "dir": "ltr",
   "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "shortcuts": [
     {
-      "name": "New Entry",
-      "short_name": "New",
-      "description": "Add new jewellery entry",
-      "url": "/jewellery-entry?source=shortcut",
+      "name": "New Bill (POS)",
+      "short_name": "POS",
+      "description": "Open the counter billing screen",
+      "url": "/pos",
       "icons": [
         {
-          "src": "logo192.png",
+          "src": "icon-app-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Invoices",
+      "short_name": "Invoices",
+      "description": "Search past bills",
+      "url": "/invoices",
+      "icons": [
+        {
+          "src": "icon-app-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -97,37 +85,15 @@
     {
       "name": "Customers",
       "short_name": "Customers",
-      "description": "View customer ledger",
-      "url": "/customer-ledger?source=shortcut",
+      "description": "Customer ledger and details",
+      "url": "/customers",
       "icons": [
         {
-          "src": "logo192.png",
+          "src": "icon-app-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
       ]
-    },
-    {
-      "name": "Suppliers",
-      "short_name": "Suppliers",
-      "description": "View supplier ledger",
-      "url": "/supplier-ledger?source=shortcut",
-      "icons": [
-        {
-          "src": "logo192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "logo512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "NJ - Navrang Jewellers Dashboard"
     }
   ]
 }

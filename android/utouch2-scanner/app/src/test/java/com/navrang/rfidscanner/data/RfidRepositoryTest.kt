@@ -88,4 +88,17 @@ class RfidRepositoryTest {
         assertTrue(failure is HttpException)
         assertEquals(409, (failure as HttpException).code())
     }
+
+    @Test fun numericSearchFallsBackToTextSearchWhenTagNumberIsMissing() = runTest {
+        val stock = """{"id":"14001","tag_number":14001,"item_name":"Test Ring","category":"Ring","purity":"22K","touch":"916","gross_weight_grams":2.0,"net_weight_grams":2.0,"making_code":"A","status":"in_stock","location":"showroom"}"""
+        server.enqueue(MockResponse().setResponseCode(404).setHeader("Content-Type", "application/json").setBody("""{"detail":"not found"}"""))
+        server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("""{"items":[$stock],"total":1,"page":1,"page_size":20,"total_pages":1}"""))
+        val repository = RfidRepository(ApiClient(server.url("api/").toString()).api)
+
+        val items = repository.search("14001")
+
+        assertEquals(listOf(14001L), items.map { it.tagNumber })
+        assertEquals("/api/stock/14001", server.takeRequest().path)
+        assertTrue(server.takeRequest().path!!.startsWith("/api/stock?page=1&page_size=20"))
+    }
 }

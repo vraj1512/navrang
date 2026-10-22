@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import apiClient from "../utils/api";
+import apiClient, { postFormData } from "../utils/api";
 import { API } from "../App";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -9,7 +9,6 @@ import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { Card } from "../components/ui/card";
 import { toast } from "sonner";
-import imageCompression from "browser-image-compression";
 import BulkEntryHelper from "../components/BulkEntryHelper";
 import ImageBrowser from "../components/ImageBrowser";
 import { convertToApiUrl } from "../utils/imageUtils";
@@ -316,61 +315,31 @@ const JewelleryEntry = () => {
     validateField(field, value, index);
   };
 
-  const compressImage = async (file) => {
-    const options = {
-      maxSizeMB: 1,
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-      quality: 0.85,
-      preserveExif: false,
-    };
-
-    try {
-      const compressedFile = await imageCompression(file, options);
-      return compressedFile;
-    } catch (error) {
-      console.error('Error compressing image:', error);
-      toast.error("Image compression failed, using original");
-      return file;
-    }
-  };
-
   const handleImageUpload = async (index, file, type) => {
     if (!file) return;
 
     const loadingToastId = toast.loading("Compressing image...");
 
     try {
-      const compressedFile = await compressImage(file);
       toast.loading("Uploading to cloud...", { id: loadingToastId });
 
+      // postFormData compresses the image centrally, then uploads it.
       const formData = new FormData();
-      const finalFile = new File(
-        [compressedFile],
-        file.name,
-        {
-          type: file.type,
-          lastModified: Date.now()
-        }
-      );
+      formData.append("file", file, file.name || "image.jpg");
 
-      formData.append("file", finalFile);
-
-      const response = await apiClient.post('/upload', formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
+      const response = await postFormData('/upload', formData);
 
       // CRITICAL FIX: Convert relative API URL to full URL for preview
       // Backend returns: "/api/images/filename.jpg"
       // Frontend needs: "https://api.nj.zexus.co/api/images/filename.jpg"
-      const imageUrl = response.data.url;
+      const imageUrl = response.url || response.filename;
       const fullImageUrl = convertToApiUrl(imageUrl);
 
       if (type === "voucher") {
         // Add to voucher images array
-        setVoucherImages(prev => [...prev, response.data.url]);
+        setVoucherImages(prev => [...prev, imageUrl]);
         setVoucherPreviews(prev => [...prev, fullImageUrl]);  // Use full URL for preview
-        validateField("voucherImages", [...voucherImages, response.data.url]);
+        validateField("voucherImages", [...voucherImages, imageUrl]);
         markFieldTouched("voucherImages");
         toast.success(`✅ Voucher page ${voucherImages.length + 1} uploaded!`, { id: loadingToastId });
       } else {
@@ -384,12 +353,12 @@ const JewelleryEntry = () => {
           return;
         }
 
-        updatedItems[index].jewellery_images = [...currentImages, response.data.url];
+        updatedItems[index].jewellery_images = [...currentImages, imageUrl];
         updatedItems[index].jewellery_previews = [...currentPreviews, fullImageUrl];
 
         // Legacy support (keep first image as main)
         if (!updatedItems[index].jewellery_image) {
-          updatedItems[index].jewellery_image = response.data.url;
+          updatedItems[index].jewellery_image = imageUrl;
           updatedItems[index].jewellery_preview = fullImageUrl;
         }
 

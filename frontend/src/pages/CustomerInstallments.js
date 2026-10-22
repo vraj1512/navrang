@@ -45,6 +45,10 @@ const CustomerInstallments = () => {
   const [installmentPayments, setInstallmentPayments] = useState([]);
   const [customerDebits, setCustomerDebits] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Edit-plan modal (total amount + schedule fields)
+  const [showEditPlanModal, setShowEditPlanModal] = useState(false);
+  const [editPlanForm, setEditPlanForm] = useState({ total_amount: '', installment_amount: '', frequency: 'monthly', due_day: '', start_date: '' });
+  const [editPlanSaving, setEditPlanSaving] = useState(false);
 
   // Pagination and search state
   const [currentPage, setCurrentPage] = useState(1);
@@ -646,6 +650,52 @@ const CustomerInstallments = () => {
     setShowReminderModal(true);
   };
 
+  // Edit plan: open modal prefilled from the plan
+  const openEditPlanModal = (plan) => {
+    setEditPlanForm({
+      total_amount: String(plan.total_amount ?? ''),
+      installment_amount: String(plan.installment_amount ?? ''),
+      frequency: plan.frequency || 'monthly',
+      due_day: String(plan.due_day ?? ''),
+      start_date: (plan.start_date || '').slice(0, 10),
+    });
+    setShowEditPlanModal(true);
+  };
+
+  const handleSavePlanEdit = async () => {
+    if (!selectedPlan || editPlanSaving) return;
+    const total = parseFloat(editPlanForm.total_amount);
+    const perInst = parseFloat(editPlanForm.installment_amount);
+    if (!total || total <= 0) { toast.error('Total amount must be > 0'); return; }
+    if (!perInst || perInst <= 0) { toast.error('Installment amount must be > 0'); return; }
+    const paid = parseFloat(selectedPlan.paid_amount || 0);
+    if (total < paid) { toast.error(`Total cannot be less than already paid (₹${paid.toLocaleString('en-IN')})`); return; }
+
+    setEditPlanSaving(true);
+    try {
+      await put(`/installment-plans/${selectedPlan.id}`, {
+        total_amount: total,
+        installment_amount: perInst,
+        frequency: editPlanForm.frequency,
+        due_day: parseInt(editPlanForm.due_day, 10) || undefined,
+        start_date: editPlanForm.start_date || undefined,
+      });
+      toast.success('Plan updated — future installments rescheduled');
+      setShowEditPlanModal(false);
+      await fetchPlanDetails(selectedPlan.id);
+      if (selectedCustomer) {
+        await fetchCustomerData(selectedCustomer.id);
+        // refresh the plan summary object (total/paid fields) in place
+        const res = await get(`/installment-plans/${selectedPlan.id}`);
+        setSelectedPlan(res.data || res);
+      }
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to update plan'));
+    } finally {
+      setEditPlanSaving(false);
+    }
+  };
+
   const handleSaveReminder = async () => {
     if (!followUpDate) {
       toast.error('Please select a follow-up date');
@@ -653,22 +703,28 @@ const CustomerInstallments = () => {
     }
 
     try {
-      const endpoint = followUpTarget.type === 'debit'
-        ? `/customer-debits/${followUpTarget.data.id}`
-        : `/installment-plans/${followUpTarget.data.id}`;
-
-      await put(endpoint, { follow_up_date: followUpDate });
-      toast.success(`Reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
-
-      setShowReminderModal(false);
-
       if (followUpTarget.type === 'debit') {
+        await put(`/customer-debits/${followUpTarget.data.id}`, { follow_up_date: followUpDate });
+        toast.success(`Reminder set for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
+        setShowReminderModal(false);
         await fetchCustomerDebits(selectedCustomer.id);
       } else {
-        await fetchCustomerData(selectedCustomer.id);
+        // Plans have no follow_up_date field — create a REAL payment reminder
+        // the scheduler/notifications system understands instead of a silent
+        // no-op PUT.
+        await post('/payment-reminders', {
+          customer_id: followUpTarget.data.customer_id || selectedCustomer.id,
+          installment_plan_id: followUpTarget.data.id,
+          due_date: followUpDate,
+          amount: parseFloat(followUpTarget.data.installment_amount) || 0,
+          reminder_type: 'custom',
+          firm_id: currentFirmId,
+        });
+        toast.success(`Reminder created for ${new Date(followUpDate).toLocaleDateString('en-IN')}`);
+        setShowReminderModal(false);
       }
     } catch (error) {
-      toast.error('Failed to set reminder');
+      toast.error(getApiErrorMessage(error, 'Failed to set reminder'));
     }
   };
 
@@ -821,6 +877,13 @@ const CustomerInstallments = () => {
                   <p className="text-[13px] text-[#6B7280]">{selectedCustomer.name}</p>
                 </div>
               </div>
+              <button
+                onClick={() => openEditPlanModal(selectedPlan)}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
+                title="Edit plan amount / schedule"
+              >
+                <Edit2 className="w-5 h-5 text-[#6B7280]" />
+              </button>
               <button
                 onClick={() => openReminderModal('plan', selectedPlan)}
                 className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
@@ -2011,6 +2074,96 @@ const CustomerInstallments = () => {
       )}
 
       {/* Reminder Modal */}
+      {showEditPlanModal && selectedPlan && (
+        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => !editPlanSaving && setShowEditPlanModal(false)} />
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+            </div>
+            <div className="px-5 pb-2 pt-2">
+              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Edit Installment Plan</h3>
+              <p className="text-[13px] text-[#9CA3AF] mt-0.5">
+                {selectedPlan.description || 'Plan'} · already paid {formatCurrency(selectedPlan.paid_amount || 0)}
+              </p>
+            </div>
+            <div className="px-5 pb-8 space-y-4">
+              <div>
+                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Total Amount (₹) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={editPlanForm.total_amount}
+                  onChange={(e) => setEditPlanForm({ ...editPlanForm, total_amount: e.target.value })}
+                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[15px] font-semibold text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  placeholder="50000"
+                />
+                <p className="text-[11px] text-[#9CA3AF] mt-1">
+                  Cannot be less than already paid ({formatCurrency(selectedPlan.paid_amount || 0)}). Past payments are kept; future installments are rescheduled.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Per Installment (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editPlanForm.installment_amount}
+                    onChange={(e) => setEditPlanForm({ ...editPlanForm, installment_amount: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Frequency</label>
+                  <select
+                    value={editPlanForm.frequency}
+                    onChange={(e) => setEditPlanForm({ ...editPlanForm, frequency: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30"
+                  >
+                    <option value="monthly">Monthly</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="yearly">Yearly</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Due Day</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={editPlanForm.due_day}
+                    onChange={(e) => setEditPlanForm({ ...editPlanForm, due_day: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Start Date</label>
+                  <input
+                    type="date"
+                    value={editPlanForm.start_date}
+                    onChange={(e) => setEditPlanForm({ ...editPlanForm, start_date: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30"
+                  />
+                </div>
+              </div>
+              <button
+                onClick={handleSavePlanEdit}
+                disabled={editPlanSaving}
+                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all active:scale-[0.98] ${
+                  editPlanSaving
+                    ? 'bg-[#E5E1DB] text-[#9CA3AF] cursor-not-allowed'
+                    : 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white shadow-lg shadow-[#D4A843]/25'
+                }`}
+              >
+                {editPlanSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showReminderModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowReminderModal(false)} />

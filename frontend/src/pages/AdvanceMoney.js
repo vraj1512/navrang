@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, Wallet, CheckCircle, ArrowDownCircle, Receipt, Search, X } from 'lucide-react';
-import { get, post, put, getApiFirmId, getApiFirmToken } from '../utils/api';
+import { get, post, put, del, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
@@ -24,6 +25,8 @@ const remainingForAdvance = advance => {
 export default function AdvanceMoney() {
   const navigate = useNavigate();
   const { currentFirmId } = useSecondFirm();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [advances, setAdvances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
@@ -81,7 +84,6 @@ export default function AdvanceMoney() {
 
   const handleSubmit = async () => {
     if (!form.customer_name.trim()) return toast.error('Customer name required');
-    if (!form.customer_id) return toast.error('Select an existing customer');
     if (!form.amount || parseFloat(form.amount) <= 0) return toast.error('Amount must be > 0');
 
     if (!createAdvanceKeyRef.current) {
@@ -90,7 +92,9 @@ export default function AdvanceMoney() {
     setSubmitting(true);
     try {
       await post('/advances', {
-        customer_id: form.customer_id,
+        // customer_id empty => backend resolves-or-creates a walk-in customer
+        // from the name + optional phone (new-customer support)
+        customer_id: form.customer_id || undefined,
         customer_name: form.customer_name.trim(),
         customer_phone: form.customer_phone.trim() || undefined,
         amount: parseFloat(form.amount),
@@ -180,6 +184,31 @@ export default function AdvanceMoney() {
     const fid = getApiFirmId();
     const q = (fid && fid !== 'NJ') ? `?firm_id=${fid}&firm_token=${ftok}` : '';
     window.open(`${process.env.REACT_APP_BACKEND_URL}/api/advances/${adv.id}/receipt${q}`, '_blank');
+  };
+
+  // PERMANENT delete (admin only): typed code embeds the amount so a huge
+  // advance cannot be wiped by reflex. Server audits every deletion.
+  const permanentDelete = async (adv) => {
+    const remaining = remainingForAdvance(adv);
+    const code = `DELETE ${Math.round(remaining)}`;
+    const typed = window.prompt(
+      `PERMANENTLY DELETE this advance?\n\n`
+      + `Customer: ${adv.customer_name}\n`
+      + `Amount: ₹${(adv.amount || 0).toLocaleString('en-IN')} (remaining ₹${remaining.toLocaleString('en-IN')})\n\n`
+      + `This CANNOT be undone. The record is removed from the database.\n`
+      + `Type exactly: ${code}`,
+    );
+    if (typed === null) return;
+    if (typed.trim() !== code) { toast.error('Confirmation code did not match. Nothing was deleted.'); return; }
+    try {
+      const fid = getApiFirmId();
+      const q = (fid && fid !== 'NJ') ? `?firm_id=${fid}` : '';
+      await del(`/advances/${adv.id}/permanent${q}`);
+      toast.success(`Advance for ${adv.customer_name} permanently deleted`);
+      fetchAdvances();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Delete failed; the advance is untouched');
+    }
   };
 
   // KPIs
@@ -311,6 +340,7 @@ export default function AdvanceMoney() {
                   adv.status === 'Used' ? 'bg-blue-100 text-blue-600' :
                   'bg-gray-100 text-gray-600'
                 }`}>{adv.status}</span>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${adv.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>{adv.firm_id === 'IE1' ? 'IE1' : 'NJ'}</span>
                 {adv.used_in_invoices?.length > 0 && (
                   <span className="text-[10px] text-gray-400">Used in {adv.used_in_invoices.length} invoice{adv.used_in_invoices.length !== 1 ? 's' : ''}</span>
                 )}
@@ -322,6 +352,11 @@ export default function AdvanceMoney() {
                 {adv.status === 'Active' && (
                   <button onClick={() => handleUse(adv)} className="flex items-center gap-1.5 border border-amber-400 text-amber-700 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-amber-50">
                     <ArrowDownCircle size={12} /> Use
+                  </button>
+                )}
+                {isAdmin && (
+                  <button onClick={() => permanentDelete(adv)} className="flex items-center gap-1.5 border border-red-200 text-red-600 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-red-50">
+                    <X size={12} /> Delete
                   </button>
                 )}
                 <button onClick={() => openReceipt(adv)} className="flex items-center gap-1.5 bg-slate-100 text-slate-600 font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-slate-200">
@@ -456,10 +491,16 @@ export default function AdvanceMoney() {
                     ))}
                   </div>
                 )}
-                {form.customer_id && (
+                {form.customer_id ? (
                   <div className="mt-1 flex items-center gap-2">
                     <span className="text-xs text-emerald-600 font-semibold">✓ Existing customer linked</span>
                     <button onClick={() => setForm({ ...form, customer_id: '', customer_phone: '' })} className="text-xs text-gray-400 hover:text-gray-600">Clear</button>
+                  </div>
+                ) : (
+                  <div className="mt-1.5 flex items-start gap-2 bg-emerald-50 border border-emerald-100 rounded-lg px-2.5 py-2">
+                    <span className="text-[11px] text-emerald-700 leading-snug">
+                      <b>New customer?</b> Just type the name above and leave it unlinked — the customer record is created automatically with this advance.
+                    </span>
                   </div>
                 )}
               </div>

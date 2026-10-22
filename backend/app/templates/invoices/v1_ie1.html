@@ -1,5 +1,7 @@
 <!DOCTYPE html><html lang="gu"><head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>{{ inv.invoice_number }} — Invoice</title>
 <!-- Non-blocking Google Fonts: page renders immediately with system fonts, Google Fonts swap in when ready -->
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
@@ -172,7 +174,9 @@
 
   @page{size:A4;margin:0;}
   @media print{
-    body{background:white;}
+    html{background:#fff!important;color-scheme:light;}
+    body{background:#fff!important;color:#111;}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     /* Sheet kept at 210mm × 297mm with margin 0 — non-zero margin combined
        with WeasyPrint silently rejecting calc() caused ~10mm right-edge clip. */
     .sheet{margin:0;box-shadow:none;}
@@ -187,6 +191,7 @@
 
 <div class="toolbar">
   <span style="padding:6px 4px;">Invoice</span>
+  <button type="button" onclick="goBack()" aria-label="Back to the app">&#8592; Back</button>
   <button class="accent" onclick="window.print()">Print / Save PDF</button>
 </div>
 
@@ -416,4 +421,17 @@
   </div>
 
 </div>
+<script>
+  /* This document is sometimes opened by navigating the app itself — an
+     installed iOS PWA has no tabs, so window.open() does nothing there and
+     in-place navigation is the only way to reach the print view. That leaves
+     the user one tap from their invoice with no browser Back button, so the
+     toolbar carries its own. window.close() covers the case where we were
+     opened as a real tab; history.back() covers the PWA navigation. */
+  function goBack() {
+    if (window.history.length > 1) { window.history.back(); return; }
+    try { window.close(); } catch (e) { /* some browsers refuse */ }
+    window.location.assign('/');
+  }
+</script>
 </body></html>

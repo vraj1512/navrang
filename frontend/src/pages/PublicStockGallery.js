@@ -54,6 +54,14 @@ function ProductImage({ src, alt, rotation = 0 }) {
   return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover transition duration-300 hover:scale-[1.03]" style={{ transform: `rotate(${rotation}deg)` }} />;
 }
 
+// Round bands let a buyer self-select by budget instead of scrolling 500 pieces.
+const PRICE_BANDS = {
+  u25: [0, 25000],
+  '25-50': [25000, 50000],
+  '50-100': [50000, 100000],
+  '100+': [100000, Infinity],
+};
+
 export default function PublicStockGallery() {
   const { token } = useParams();
   const [gallery, setGallery] = useState(null);
@@ -65,6 +73,12 @@ export default function PublicStockGallery() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [preview, setPreview] = useState(null);
+  const [openedOnce, setOpenedOnce] = useState(false);
+  const [purity, setPurity] = useState('');
+  const [priceBand, setPriceBand] = useState('');
+  const [sort, setSort] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const [sent, setSent] = useState('');
   const unlockedPin = useRef('');
 
   useEffect(() => {
@@ -102,8 +116,12 @@ export default function PublicStockGallery() {
     const interval = gallery.pricing?.mode === 'live' ? 5 * 60 * 1000 : 10 * 60 * 1000;
     const timer = setInterval(() => {
       loadGallery({ refresh: true, pinValue: unlockedPin.current }).catch((requestError) => {
-        setError(requestError?.response?.data?.detail || 'This gallery is no longer available.');
-        setGallery(null);
+        // A dropped signal is not a dead link: only a 404/410 replaces the page.
+        const status = requestError?.response?.status;
+        if (status === 404 || status === 410) {
+          setError(requestError?.response?.data?.detail || 'This gallery is no longer available.');
+          setGallery(null);
+        }
       });
     }, interval);
     return () => clearInterval(timer);
@@ -118,15 +136,50 @@ export default function PublicStockGallery() {
   }
 
   const categories = useMemo(() => Array.from(new Set((gallery?.items || []).map((item) => item.category).filter(Boolean))).sort(), [gallery]);
+  const purities = useMemo(() => Array.from(new Set((gallery?.items || []).map((item) => item.purity).filter(Boolean))).sort(), [gallery]);
+  const priceOf = (item) => Number(item?.estimate?.estimated_total || 0);
   const filteredItems = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (gallery?.items || []).filter((item) => {
+    const rows = (gallery?.items || []).filter((item) => {
       if (category && String(item.category).toLowerCase() !== category.toLowerCase()) return false;
+      if (purity && String(item.purity || '') !== purity) return false;
+      if (priceBand) {
+        const [low, high] = PRICE_BANDS[priceBand] || [0, Infinity];
+        const price = Number(item?.estimate?.estimated_total || 0);
+        if (price < low || price >= high) return false;
+      }
       if (!needle) return true;
       return [item.item_name, item.category, item.purity, item.tag_number, item.size]
         .some((value) => String(value || '').toLowerCase().includes(needle));
     });
-  }, [category, gallery, search]);
+    if (sort === 'price-low') rows.sort((a, b) => priceOf(a) - priceOf(b));
+    if (sort === 'price-high') rows.sort((a, b) => priceOf(b) - priceOf(a));
+    if (sort === 'weight') rows.sort((a, b) => Number(a.net_weight_grams || 0) - Number(b.net_weight_grams || 0));
+    if (sort === 'weight-high') rows.sort((a, b) => Number(b.net_weight_grams || 0) - Number(a.net_weight_grams || 0));
+    if (sort === 'category') rows.sort((a, b) => String(a.category || '').localeCompare(String(b.category || '')) || priceOf(a) - priceOf(b));
+    return rows;
+  }, [category, gallery, priceBand, purity, search, sort]);
+
+  function toggleSelect(tag) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(tag)) next.delete(tag); else next.add(tag);
+      return next;
+    });
+  }
+
+  async function sendSelection() {
+    if (!selected.size) return;
+    try {
+      await post(`/stock-gallery/public/${token}/selection`, {
+        tag_numbers: Array.from(selected),
+        ...(unlockedPin.current ? { pin: unlockedPin.current } : {}),
+      });
+      setSent(`Sent - the shop can see your ${selected.size} selected pieces.`);
+    } catch (requestError) {
+      setSent(requestError?.response?.data?.detail || 'Could not send your selection. Try again.');
+    }
+  }
 
   if (loading) {
     return <main className="min-h-[100dvh] bg-[#F6F4F1] px-3 py-6"><div className="mx-auto max-w-6xl"><div className="mb-6 h-16 w-64 animate-pulse rounded bg-[#E9E4DE]" /><PublicGallerySkeleton /></div></main>;
@@ -182,14 +235,56 @@ export default function PublicStockGallery() {
 
         <div className="sticky top-0 z-20 -mx-3 border-y border-[#E4DDD4] bg-[#F6F4F1]/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4"><div className="flex gap-2"><label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#D9D0C6] bg-white px-3 focus-within:border-[#9C7530]"><Search size={17} className="shrink-0 text-[#93857B]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this collection" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#A89C93]" />{search && <button type="button" onClick={() => setSearch('')} className="rounded p-1 text-[#93857B]" aria-label="Clear search"><X size={15} /></button>}</label><select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 max-w-[45%] rounded-lg border border-[#D9D0C6] bg-white px-3 text-sm outline-none focus:border-[#9C7530]"><option value="">All types</option>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value)}</option>)}</select></div></div>
 
-        {filteredItems.length === 0 ? <div className="flex min-h-[40vh] flex-col items-center justify-center text-center text-[#766A61]"><ImageOff size={36} className="mb-3 text-[#B2A69D]" /><p className="font-semibold text-[#453930]">No items match</p><button type="button" onClick={() => { setSearch(''); setCategory(''); }} className="mt-2 text-sm font-semibold text-[#7A1A2C] hover:underline">Show all pieces</button></div> : (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          <select value={purity} onChange={(event) => setPurity(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#9C7530]" aria-label="Filter by karat">
+            <option value="">All karats</option>
+            {purities.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={priceBand} onChange={(event) => setPriceBand(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#9C7530]" aria-label="Filter by budget">
+            <option value="">Any budget</option>
+            <option value="u25">Under 25,000</option>
+            <option value="25-50">25,000 to 50,000</option>
+            <option value="50-100">50,000 to 1,00,000</option>
+            <option value="100+">Above 1,00,000</option>
+          </select>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#9C7530]" aria-label="Sort pieces">
+            <option value="">Recommended</option>
+            <option value="price-low">Price: low to high</option>
+            <option value="price-high">Price: high to low</option>
+            <option value="category">Group by type</option>
+            <option value="weight">Lightest first</option>
+            <option value="weight-high">Heaviest first</option>
+          </select>
+        </div>
+        <p className="mt-2 text-[11px] text-[#8E7E72]">
+          Showing {filteredItems.length} of {gallery.items.length} pieces
+          {gallery.expires_at ? ` \u00b7 your selection is held until ${new Date(gallery.expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}
+        </p>
+        {!openedOnce && filteredItems.length > 0 && (
+          <p className="mb-3 animate-pulse text-center text-xs font-semibold text-[#7A1A2C]">Tap a photo to see it larger</p>
+        )}
+        {filteredItems.length === 0 ? <div className="flex min-h-[40vh] flex-col items-center justify-center text-center text-[#766A61]"><ImageOff size={36} className="mb-3 text-[#B2A69D]" /><p className="font-semibold text-[#453930]">No items match</p><button type="button" onClick={() => { setSearch(''); setCategory(''); setPurity(''); setPriceBand(''); setSort(''); }} className="mt-2 text-sm font-semibold text-[#7A1A2C] hover:underline">Show all pieces</button></div> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{filteredItems.map((item) => { const imageEntries = getStockImageEntries(item).map((entry) => ({ url: entry.reference, rotation: entry.rotation })); const imageUrl = imageEntries[0]?.url; return (
-            <article key={item.tag_number} className="overflow-hidden rounded-lg border border-[#E2DBD2] bg-white"><button type="button" onClick={() => imageUrl && setPreview({ item, imageEntries })} className="relative block aspect-square w-full overflow-hidden bg-[#EEEAE5]" aria-label={`View ${item.item_name}`}><ProductImage src={imageUrl} alt={item.item_name} rotation={imageEntries[0]?.rotation || 0} /><span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>{imageEntries.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageEntries.length} photos</span>}{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-2 left-2 max-w-[70%] truncate rounded bg-white/75 px-2 py-1 text-[9px] font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</button><div className="p-3"><h2 className="truncate text-sm font-semibold" title={item.item_name}>{item.item_name}</h2><p className="mt-1 truncate text-xs text-[#71645B]">{categoryLabel(item.category)} · {item.purity}{item.size ? ` · Size ${item.size}` : ''}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-1"><p className="text-sm font-semibold text-[#5C0E1B]">{formatWeight(item.net_weight_grams)}</p>{item.estimate && <p className="text-right text-sm font-bold text-[#245C39]">{formatINR(item.estimate.estimated_total)}<span className="block text-[9px] font-medium text-[#718078]">estimated incl. GST</span></p>}</div><PriceBreakdown breakdown={item.estimate?.breakdown} /></div></article>
+            <article key={item.tag_number} className="overflow-hidden rounded-lg border border-[#E2DBD2] bg-white"><button type="button" onClick={() => { if (!imageUrl) return; setOpenedOnce(true); setPreview({ item, imageEntries }); }} className="relative block aspect-square w-full overflow-hidden bg-[#EEEAE5]" aria-label={`View ${item.item_name}`}><ProductImage src={imageUrl} alt={item.item_name} rotation={imageEntries[0]?.rotation || 0} /><span className="absolute right-2 top-2 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] font-semibold text-white">#{item.tag_number}</span>{imageEntries.length > 1 && <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white">{imageEntries.length} photos</span>}{gallery.watermark_customer && gallery.customer_label && <span className="absolute bottom-2 left-2 max-w-[70%] truncate rounded bg-white/75 px-2 py-1 text-[9px] font-semibold uppercase text-[#5C0E1B] backdrop-blur">For {gallery.customer_label}</span>}</button><div className="p-3"><h2 className="truncate text-sm font-semibold" title={item.item_name}>{item.item_name}</h2><p className="mt-1 truncate text-xs text-[#71645B]">{categoryLabel(item.category)} · {item.purity}{item.size ? ` · Size ${item.size}` : ''}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-1"><p className="text-sm font-semibold text-[#5C0E1B]">{formatWeight(item.net_weight_grams)}</p><button type="button" onClick={() => toggleSelect(item.tag_number)} className={`rounded-md border px-2 py-1 text-[10px] font-bold ${selected.has(item.tag_number) ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#D9D0C6] text-[#5C4A3F]'}`}>{selected.has(item.tag_number) ? 'Selected' : 'Select'}</button>{item.estimate && <p className="text-right text-sm font-bold text-[#245C39]">{formatINR(item.estimate.estimated_total)}<span className="block text-[9px] font-medium text-[#718078]">estimated incl. GST</span></p>}</div><PriceBreakdown breakdown={item.estimate?.breakdown} /></div></article>
           ); })}</div>
         )}
 
         <footer className="mt-10 border-t border-[#DED6CC] pt-5 text-center text-xs leading-5 text-[#7B6F66]">{pricing.mode === 'hidden' ? 'Availability can change after this gallery is shared. Please contact the shop for pricing.' : pricing.disclaimer}</footer>
       </div>
+
+      {sent && <p className="mt-4 rounded-lg bg-[#243B2E] px-3 py-2 text-center text-xs font-semibold text-white">{sent}</p>}
+
+      {selected.size > 0 && !preview && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E4DDD4] bg-white/95 px-3 py-3 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-[#5C4A3F]">{selected.size} selected</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setSelected(new Set())} className="rounded-lg border border-[#D9D0C6] px-3 py-2 text-xs font-semibold text-[#5C4A3F]">Clear</button>
+              <button type="button" onClick={sendSelection} className="rounded-lg bg-[#5C0E1B] px-4 py-2 text-xs font-bold text-white">Send to shop</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {preview && (
         <StockImageViewer

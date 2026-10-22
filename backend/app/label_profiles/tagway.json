@@ -1,0 +1,62 @@
+{
+  "profile": "tagway",
+  "display_name": "Tagway jewellery tag",
+  "verified": false,
+  "updated": "2026-09-29",
+  "notes": "CLONE of srk_tags. STARTING POINT ONLY. Tagway media differs, so size / gap / direction / EPC length / RFID write must be re-confirmed on the shop printer. Keep verified=false until a real print + scan test passes.",
+  "TODO_TUNE": [
+    "Confirm tag size -> tspl.size_mm",
+    "Confirm gap/pitch -> tspl.gap_inch",
+    "Confirm feed orientation -> tspl.direction",
+    "Confirm chip EPC memory; adjust epc_encoding.length_hex_chars if > 12",
+    "Confirm the tag has a TID (needed for verify-after-print)",
+    "Re-check layout X/Y positions on the real tag",
+    "Print 5, scan each with UTouch2, confirm chip == label, then set verified=true"
+  ],
+  "vendor": { "name": "Tagway", "location": "Dubai", "contact": "Sunny Dey", "gstin": null, "price_per_pc_inr": null, "order_qty": null },
+  "tag": {
+    "chip": "UNCONFIRMED (Tagway T12 family - Alien Higgs 10 per earlier notes)",
+    "protocol": "ISO/IEC 18000-6C, EPCglobal Class 1 Gen 2",
+    "epc_written_bits": 48,
+    "epc_memory_bits": 96,
+    "tid_bits": null,
+    "user_bits": null,
+    "frequency_mhz": "860-960",
+    "physical": { "label_length_mm": null, "label_width_mm": null, "liner_width_mm": null, "label_pitch_mm": null, "core_id_inch": null }
+  },
+  "printer": { "name": "TSC_TH340R", "queue": "TSC_TH340_Series", "dpi": 300 },
+  "tspl": {
+    "size_mm": [103.0, 36.0],
+    "gap_inch": [0.18, 0.0],
+    "gap_mm_paper_mode": [0.0, 0.0],
+    "direction": 1,
+    "reference_mm": [0.0, 0.0],
+    "density": 12,
+    "speed": 3,
+    "clear_buffer": true,
+    "print_sets": [1, 1]
+  },
+  "epc_encoding": {
+    "scheme": "12 hex chars (48-bit EPC)",
+    "prefix_hex": "4E4A",
+    "prefix_ascii": "NJ",
+    "new_stock_tag_number_start": 14000,
+    "max_tag_number": 99999999,
+    "length_hex_chars": 12,
+    "rule": "if tag_number >= start -> prefix + zero-padded 8-digit tag_number; else format(tag_number, '012X')",
+    "example_tag_14001": "4E4A00014001",
+    "rfid_write_command": "RFID WRITE,0,H,0,12,EPC,\"<epc>\""
+  },
+  "layout": {
+    "unit": "mm, from label top-left, TSPL rotation 0",
+    "text_x_mm": 3.9,
+    "front": { "start_y_mm": 3.0, "line_step_mm": 3.1, "font": "3" },
+    "back": {
+      "huid": { "x_mm": 3.9, "y_mm": 17.0, "font": "3" },
+      "barcode": { "x_mm": 3.9, "y_mm": 20.0, "type": "128", "height": 34, "narrow": 2, "wide": 2 },
+      "size_text": { "x_mm": 20.0, "y_mm": 20.0, "font": "3" },
+      "charges": { "col1_x_mm": 3.9, "col2_x_mm": 18.0, "row1_y_mm": 24.0, "row2_y_mm": 27.0, "font": "2", "max_items": 4 }
+    }
+  },
+  "logo": { "path": "app/templates/invoices/assets/nj-logo-small.png", "width_mm": 7.0, "x_mm": 19.5, "y_mm": 5.0, "max_height_mm": 14.0, "threshold": 180, "crop_px": 2 }
+}

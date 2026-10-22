@@ -68,7 +68,7 @@ def test_bulk_print_job_has_bridge_fields_and_syncs_stock(monkeypatch):
     print_jobs = SimpleNamespace(insert_one=AsyncMock())
     monkeypatch.setattr(stock.database, "db", SimpleNamespace(settings=settings, stock_items=stock_items, print_jobs=print_jobs))
     monkeypatch.setattr(stock, "_stock_item_unavailable_reason", lambda item: None)
-    monkeypatch.setattr(stock, "build_rfid_tspl", lambda item: ("TSPL", "unused"))
+    monkeypatch.setattr(stock, "build_rfid_tspl", lambda item, **kwargs: ("TSPL", "unused"))
     sync = AsyncMock()
     audit = AsyncMock()
     monkeypatch.setattr(stock, "_sync_print_job_to_stock", sync)

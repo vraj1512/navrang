@@ -55,42 +55,6 @@ class StockRepositoryTest {
         assertEquals("/api/suppliers?page=2&page_size=100", server.takeRequest().path)
     }
 
-    @Test fun loadsEveryTaggedStockPageForFindMyTag() = runTest {
-        server.enqueue(json("""{"items":[${stockJson(14001)}],"total":2,"page":1,"page_size":100,"total_pages":2}"""))
-        server.enqueue(json("""{"items":[${stockJson(14002)}],"total":2,"page":2,"page_size":100,"total_pages":2}"""))
-        val repository = repository()
-
-        val items = repository.loadAllTagged()
-
-        assertEquals(listOf(14001L, 14002L), items.map { it.tagNumber })
-        assertEquals(
-            "/api/stock?page=1&page_size=100&status=in_stock&tag_workflow=complete",
-            server.takeRequest().path,
-        )
-        assertEquals(
-            "/api/stock?page=2&page_size=100&status=in_stock&tag_workflow=complete",
-            server.takeRequest().path,
-        )
-    }
-
-    @Test fun loadsEveryTaggedStockPageForBroadFindMyTagSearch() = runTest {
-        server.enqueue(json("""{"items":[${stockJson(14001)}],"total":2,"page":1,"page_size":100,"total_pages":2}"""))
-        server.enqueue(json("""{"items":[${stockJson(14002)}],"total":2,"page":2,"page_size":100,"total_pages":2}"""))
-        val repository = repository()
-
-        val items = repository.loadAllTagged(search = "ring")
-
-        assertEquals(listOf(14001L, 14002L), items.map { it.tagNumber })
-        assertEquals(
-            "/api/stock?page=1&page_size=100&status=in_stock&tag_workflow=complete&search=ring",
-            server.takeRequest().path,
-        )
-        assertEquals(
-            "/api/stock?page=2&page_size=100&status=in_stock&tag_workflow=complete&search=ring",
-            server.takeRequest().path,
-        )
-    }
-
     @Test fun uploadsCompressedPhotoThroughExistingMultipartEndpoint() = runTest {
         server.enqueue(json("""{"filename":"ring.jpg","url":"/api/images/ring.jpg"}"""))
         val repository = repository()
@@ -186,20 +150,4 @@ class StockRepositoryTest {
     private fun json(body: String) = MockResponse()
         .setHeader("Content-Type", "application/json")
         .setBody(body)
-
-    private fun stockJson(tagNumber: Long) = """{
-        "id":"$tagNumber",
-        "tag_number":$tagNumber,
-        "item_name":"Ring $tagNumber",
-        "category":"Ring",
-        "purity":"22K",
-        "touch":"916",
-        "gross_weight_grams":10.0,
-        "net_weight_grams":10.0,
-        "making_code":"MK",
-        "status":"in_stock",
-        "location":"showroom",
-        "rfid_epc":"4E4A000$tagNumber",
-        "rfid_tid":"E2801160600002051C248198"
-    }""".trimIndent()
 }

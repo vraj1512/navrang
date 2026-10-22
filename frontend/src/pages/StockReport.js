@@ -26,8 +26,8 @@ function groupRows(rows, key) {
 }
 
 function downloadCsv(rows) {
-  const headers = ['Tag', 'Item', 'Category', 'Subcategory', 'Purity', 'Touch', 'Status', 'Pieces', 'Gross grams', 'Less grams', 'Packaging grams', 'Ghat grams', 'Net grams', 'Fine grams', 'Batch', 'Supplier', 'Location', 'Shelf', 'Storage box', 'BIS Hallmark'];
-  const values = rows.map((row) => [row.tag_number, row.item_name, row.category, row.subcategory, row.purity, row.touch, row.status, row.piece_count, row.gross_weight_grams, row.less_weight_grams, row.packaging_weight_grams, row.melting_ghat_grams, row.net_weight_grams, row.fine_weight_grams, row.batch_id, row.supplier_name, row.location, row.shelf, row.storage_location_name, row.has_bis_hallmark ? 'Yes' : 'No']);
+  const headers = ['Tag', 'Item', 'Category', 'Subcategory', 'Purity', 'Touch', 'Status', 'Pieces', 'Gross grams', 'Less grams', 'Packaging grams', 'Ghat grams', 'Net grams', 'OG grams', 'Fine grams', 'Batch', 'Supplier', 'Location', 'Shelf', 'Storage box', 'BIS Hallmark'];
+  const values = rows.map((row) => [row.tag_number, row.item_name, row.category, row.subcategory, row.purity, row.touch, row.status, row.piece_count, row.gross_weight_grams, row.less_weight_grams, row.packaging_weight_grams, row.melting_ghat_grams, row.net_weight_grams, row.og_net_weight_grams != null && Number(row.og_net_weight_grams) > 0 ? row.og_net_weight_grams : '', row.fine_weight_grams, row.batch_id, row.supplier_name, row.location, row.shelf, row.storage_location_name, row.has_bis_hallmark ? 'Yes' : 'No']);
   const csv = [headers, ...values].map((line) => line.map((value) => { const text = String(value ?? ''); return /[",\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text; }).join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a'); link.href = url; link.download = 'navrang-gold-stock-report.csv'; link.click(); URL.revokeObjectURL(url);
@@ -83,6 +83,23 @@ export default function StockReport() {
   const bisCount = filteredItems.filter((row) => row.has_bis_hallmark).length;
 
   return <div className="p-4 md:p-8 space-y-6 max-w-[1480px] mx-auto print:p-0"><header className="flex flex-wrap items-start justify-between gap-4"><div><button type="button" onClick={() => navigate('/command-center')} className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-3 print:hidden"><ArrowLeft size={16} />Back to Command Center</button><div className="flex items-center gap-2"><ShieldCheck className="text-emerald-600" size={22} /><h1 className="text-2xl md:text-3xl font-bold text-gray-900">Gold Stock Study</h1></div><p className="text-sm text-gray-500 mt-1">Owner and CA review | Current gold stock excluding sold and melted pieces | Generated {new Date(report.generated_at).toLocaleString('en-IN')}</p></div><div className="flex gap-2 print:hidden"><button onClick={() => window.print()} className="inline-flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 text-sm font-medium"><Printer size={16} />Print</button><button onClick={() => downloadCsv(filteredItems)} className="inline-flex items-center gap-2 border border-gray-300 rounded-md px-3 py-2 text-sm font-medium"><Download size={16} />CSV</button><button onClick={refresh} disabled={busy} className="inline-flex items-center gap-2 bg-gray-900 text-white rounded-md px-3 py-2 text-sm font-medium"><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Refresh</button></div></header>
+
+    {report.data_quality_warnings && report.data_quality_warnings.length > 0 && (
+      <section className="bg-amber-50 border border-amber-200 rounded-lg p-4 print:block">
+        <div className="flex items-start gap-3">
+          <AlertTriangle size={20} className="text-amber-600 mt-0.5 flex-shrink-0" />
+          <div>
+            <h3 className="text-sm font-semibold text-amber-900 mb-1">CA Review: Data Quality Notes</h3>
+            <ul className="text-sm text-amber-800 space-y-1">
+              {report.data_quality_warnings.map((w, i) => (
+                <li key={i}>• {w.message}</li>
+              ))}
+            </ul>
+            <p className="text-xs text-amber-700 mt-2">These items are included in weight totals but may need documentation review.</p>
+          </div>
+        </div>
+      </section>
+    )}
 
     <section className="bg-white border border-gray-200 rounded-lg p-4 print:hidden"><div className="flex items-center gap-2 text-sm font-semibold text-gray-800 mb-3"><Filter size={16} />Study filters</div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><Select label="Purity" value={purityFilter} onChange={setPurityFilter} options={purities} /><Select label="Status" value={statusFilter} onChange={setStatusFilter} options={statuses} labels={statuses.map(statusLabel)} /><Select label="Category" value={categoryFilter} onChange={setCategoryFilter} options={categories} /></div></section>
 

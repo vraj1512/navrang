@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import StockImageField from '../features/stock/StockImageField';
+import { supplierTagFieldsFromUrls, supplierTagUrlsFromItem } from '../features/stock/stockBatchUtils';
 import { get, patch } from '../utils/api';
 
 const inputCls = 'h-12 w-full rounded-xl border border-[#E7D9BE] bg-white px-3 text-base text-[#1F1612] outline-none transition focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15';
@@ -20,7 +21,9 @@ export default function StockPhotoCapture() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [imageUrls, setImageUrls] = useState([]);
-  const [supplierTagImage, setSupplierTagImage] = useState('');
+  const [imageRotations, setImageRotations] = useState([]);
+  const [supplierTagImages, setSupplierTagImages] = useState([]);
+  const [supplierTagRotations, setSupplierTagRotations] = useState([]);
 
   async function findProduct(event) {
     event?.preventDefault();
@@ -35,7 +38,9 @@ export default function StockPhotoCapture() {
       const found = response.data || response;
       setItem(found);
       setImageUrls(found.image_urls || []);
-      setSupplierTagImage(found.supplier_tag_image_url || '');
+      setImageRotations(found.image_rotations || []);
+      setSupplierTagImages(supplierTagUrlsFromItem(found));
+      setSupplierTagRotations(found.supplier_tag_image_rotations || []);
     } catch (error) {
       setItem(null);
       toast.error(error?.response?.data?.detail || `Tag #${tagNumber} was not found`);
@@ -48,15 +53,21 @@ export default function StockPhotoCapture() {
     if (!item) return;
     setSaving(true);
     try {
+      const tagFields = supplierTagFieldsFromUrls(supplierTagImages);
       const response = await patch(`/stock/${item.tag_number}`, {
         image_urls: imageUrls,
+        image_rotations: imageRotations.slice(0, imageUrls.length),
         thumbnail_url: imageUrls[0] || null,
-        supplier_tag_image_url: supplierTagImage || null,
+        supplier_tag_image_url: tagFields.supplier_tag_image_url || null,
+        supplier_tag_image_urls: tagFields.supplier_tag_image_urls,
+        supplier_tag_image_rotations: supplierTagRotations.slice(0, supplierTagImages.length),
       });
       const updated = response.data || response;
       setItem(updated);
       setImageUrls(updated.image_urls || []);
-      setSupplierTagImage(updated.supplier_tag_image_url || '');
+      setImageRotations(updated.image_rotations || []);
+      setSupplierTagImages(supplierTagUrlsFromItem(updated));
+      setSupplierTagRotations(updated.supplier_tag_image_rotations || []);
       toast.success(`Photos saved to tag #${updated.tag_number}`);
     } catch (error) {
       toast.error(error?.response?.data?.detail || 'Could not save photos');
@@ -116,16 +127,22 @@ export default function StockPhotoCapture() {
                 <StockImageField
                   label="Jewellery photos"
                   value={imageUrls}
+                  rotations={imageRotations}
                   multiple
                   capture
                   onChange={setImageUrls}
+                  onRotationsChange={setImageRotations}
                 />
                 <StockImageField
                   label="Supplier tag photo"
-                  value={supplierTagImage}
+                  value={supplierTagImages}
+                  rotations={supplierTagRotations}
                   showOptional
+                  multiple
+                  max={2}
                   capture
-                  onChange={setSupplierTagImage}
+                  onChange={setSupplierTagImages}
+                  onRotationsChange={setSupplierTagRotations}
                 />
               </div>
             </section>

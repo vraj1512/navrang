@@ -28,8 +28,8 @@ from app.dependencies import (
     require_role,
     require_admin_or_staff,
     require_admin,
+    request_firm,
     verify_firm_access,
-    firm_scope_filter,
 )
 from app.models.user import UserRole
 from app.permissions import user_has_permission
@@ -42,6 +42,7 @@ from app.models.billing import (
     InvoiceStatus,
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.invoice_pii import identity_numbers_for_pdf
 from app.utils.money_utils import calculate_making_weight, money_round, to_decimal
 from app.utils.stock_purity import huid_touch_for_stock
 
@@ -315,6 +316,18 @@ def _invoice_firm_filter(firm_id: str) -> dict:
     return {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
 
 
+def _session_firm(firm_id: Optional[str], request: Request) -> str:
+    """Which firm's invoices this request is allowed to see.
+
+    The session decides, not the query string. ?firm_id defaulted to "NJ", so an
+    IE1 session that omitted it was shown NJ's invoices (127 of them, live). The
+    firm token always wins, so a stale ?firm_id=NJ cannot widen the view either.
+    Asking for ?firm_id=IE1 without a firm token still raises 403.
+    """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    return "IE1" if request_firm(request) == "IE1" else firm_id
+
+
 def _infer_invoice_tax_mode(invoice: dict) -> str:
     if (invoice.get("firm_id") or "NJ") == "IE1":
         return "none"
@@ -480,6 +493,10 @@ def _recalculate_invoice_money(
             addon["weight"] = _round_money(_money(addon.get("weight"), "Addon weight"))
             addon["rate"] = _round_money(_money(addon.get("rate"), "Addon rate"))
             addon["amount"] = _round_money(_money(addon.get("amount"), "Addon amount"))
+            if addon.get("percent") is not None:
+                addon["percent"] = _round_money(_money(addon.get("percent"), "Addon percent"))
+            else:
+                addon.pop("percent", None)
             normalized_addons.append(addon)
         if normalized_addons:
             addons_total = sum(addon["amount"] for addon in normalized_addons)
@@ -727,6 +744,7 @@ from app.utils.audit import create_audit_log
 
 @router.get("/billing/today-stats")
 async def get_today_stats(
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(get_current_user)
 ):
@@ -734,7 +752,7 @@ async def get_today_stats(
     from app.utils.datetime_utils import get_ist_now as _get_ist
     today_start = _get_ist().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
-    firm_id = firm_id or "NJ"
+    firm_id = verify_firm_access(firm_id or "NJ", request)
     if firm_id == "IE1":
         firm_filter = _invoice_firm_filter("IE1")
     else:
@@ -794,11 +812,9 @@ async def get_customer_mini360(
     firm_id = firm_id or "NJ"
     if firm_id == "IE1":
         inv_firm_filter = _invoice_firm_filter("IE1")
-        adv_firm_filter = firm_scope_filter("IE1")
     else:
         _nj_or = [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]
         inv_firm_filter = {"$or": _nj_or}
-        adv_firm_filter = {"$or": _nj_or}
 
     recent_invoices = []
     async for inv in database.db.invoices.find(
@@ -818,8 +834,13 @@ async def get_customer_mini360(
     total_purchases = total_pipeline[0] if total_pipeline else {"total": 0, "count": 0}
 
     advance_balance = 0
+    # Deliberately firm-agnostic (owner decision 2026-09-29): advances are usable
+    # across firms, so the "advance available" figure the POS shows must include
+    # the customer's advances from every firm. This matches CustomersPage and the
+    # now firm-agnostic finalize allocation. Invoices above stay strictly
+    # firm-scoped.
     async for adv in database.db.advances.find(
-        {"customer_id": customer_id, "status": "Active", **adv_firm_filter}
+        {"customer_id": customer_id, "status": "Active"}
     ):
         advance_balance += adv.get("remaining_amount", adv.get("amount", 0))
 
@@ -952,7 +973,7 @@ async def search_customers_for_billing(
     q: str = Query(..., min_length=2, description="Search by name, phone, or WhatsApp"),
     current_user: dict = Depends(get_current_user)
 ):
-    """Search customers for POS billing — returns top 10 matches"""
+    """Search customers for POS billing — returns ALL matching customers (name A→Z)"""
     safe_q = re.escape(q.strip())
     query = {
         "deleted_at": None,
@@ -961,7 +982,7 @@ async def search_customers_for_billing(
             {"contact": {"$regex": safe_q, "$options": "i"}},
         ]
     }
-    cursor = database.db.customers.find(query).sort("name", 1).limit(10)
+    cursor = database.db.customers.find(query).sort("name", 1)
     results = []
     async for doc in cursor:
         # Owner directive: staff make bills and need the customer's KYC to pre-fill,
@@ -994,6 +1015,7 @@ async def search_customers_for_billing(
 @router.post("/invoices/draft")
 async def create_draft_invoice(
     invoice_data: InvoiceCreate,
+    request: Request,
     current_user: dict = Depends(require_billing_create)
 ):
     """Create a new draft invoice. Reusing an idempotency key returns the same draft."""
@@ -1021,7 +1043,13 @@ async def create_draft_invoice(
     _validate_invoice_stock_lines(invoice_dict.get("items", []))
     _assert_no_forged_cashfree_payments([], invoice_dict.get("payments", []))
     # Ensure firm_id is always stored; default to "NJ" if not provided
-    invoice_dict["firm_id"] = (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None) or invoice_dict.get("firm_id") or "NJ"
+    # Same hole as orders: the IE1 middleware only guards the query string, so a
+    # body firm_id of "IE1" bypassed the firm token. Verify before storing.
+    invoice_dict["firm_id"] = verify_firm_access(
+        (invoice_data.firm_id if hasattr(invoice_data, "firm_id") and invoice_data.firm_id else None)
+        or invoice_dict.get("firm_id") or "NJ",
+        request,
+    )
     # Remove invoice_number when null so the sparse unique index skips this document.
     # MongoDB 8 indexes documents with { invoice_number: null } even under sparse=True;
     # only absent fields are skipped. Drafts/estimates have no number yet — omit the field.
@@ -1074,6 +1102,7 @@ async def create_draft_invoice(
 
 @router.get("/invoices/search")
 async def search_invoices(
+    request: Request,
     q: Optional[str] = Query(None, description="Search by invoice number or customer name"),
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_billing_view)
@@ -1089,11 +1118,7 @@ async def search_invoices(
         {"items": {"$elemMatch": {"huid": {"$regex": re.escape(p), "$options": "i"}}}}
         for p in huid_parts_q
     ]
-    firm_id = firm_id or "NJ"
-    if firm_id == "IE1":
-        firm_clause = _invoice_firm_filter("IE1")
-    else:
-        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_clause = _invoice_firm_filter(_session_firm(firm_id, request))
     query = {
         "status": InvoiceStatus.FINALIZED.value,
         "$and": [
@@ -1124,15 +1149,12 @@ async def search_invoices(
 
 @router.get("/invoices/queue")
 async def get_quotation_queue(
+    request: Request,
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_billing_view)
 ):
     """Get all Estimate invoices pending finalization, ordered by queue_order"""
-    firm_id = firm_id or "NJ"
-    if firm_id == "IE1":
-        firm_clause = _invoice_firm_filter("IE1")
-    else:
-        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_clause = _invoice_firm_filter(_session_firm(firm_id, request))
     cursor = database.db.invoices.find(
         {
             "status": InvoiceStatus.ESTIMATE.value,
@@ -1153,6 +1175,7 @@ async def get_quotation_queue(
 
 @router.get("/invoices")
 async def list_invoices(
+    request: Request,
     status: Optional[str] = None,
     search: Optional[str] = None,
     date_from: Optional[str] = None,
@@ -1169,11 +1192,7 @@ async def list_invoices(
     """List all invoices with optional status, search, and date filters"""
     # Exclude soft-deleted invoices. Use $and so search-$or doesn't overwrite this.
     soft_delete_clause = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
-    firm_id = firm_id or "NJ"
-    if firm_id == "IE1":
-        firm_clause = _invoice_firm_filter("IE1")
-    else:
-        firm_clause = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    firm_clause = _invoice_firm_filter(_session_firm(firm_id, request))
     query: dict = {}
     if status:
         query["status"] = status
@@ -1255,6 +1274,10 @@ async def list_invoices(
         results.append({
             "id": doc.get("id", ""),
             "invoice_number": doc.get("invoice_number"),
+            # The card picks its IE1/NJ badge, its Move button and whether Delete
+            # is allowed from this. Leaving it out made every IE1 invoice render
+            # as NJ, which also exposed the unsafe Delete on finalized IE1 bills.
+            "firm_id": doc.get("firm_id") or "NJ",
             "status": doc.get("status", ""),
             "customer_name": doc.get("customer_name", ""),
             "customer_whatsapp": doc.get("customer_whatsapp", ""),
@@ -1305,8 +1328,7 @@ async def get_invoice(
         raise HTTPException(status_code=404, detail="Invoice not found")
     # Firm isolation: prevent NJ users from seeing IE1 invoices and vice versa.
     # An NJ user who somehow has an IE1 UUID must not be able to retrieve it.
-    firm_id = firm_id or "NJ"
-    firm_id = verify_firm_access(firm_id, request)
+    firm_id = _session_firm(firm_id, request)
     inv_firm = invoice.get("firm_id") or "NJ"
     if firm_id == "IE1":
         if inv_firm != "IE1":
@@ -1349,6 +1371,24 @@ async def _restore_invoice_stock_in_session(invoice: dict, *, session) -> None:
             raise HTTPException(
                 status_code=409,
                 detail=f"Stock tag {item['barcode']} is no longer linked to this invoice",
+            )
+        # The piece is back in the shop, so pull the HUIDs it released to the
+        # HUID Manager back onto it. This is data tidiness, not money or stock
+        # safety, so it must never break the restore transaction: skip it when
+        # there is nothing to pull and log any failure instead of raising.
+        try:
+            restored_stock = await database.db.stock_items.find_one(
+                {"id": str(item["barcode"])},
+                {"id": 1, "huids": 1, "released_huids": 1},
+                session=session,
+            )
+            if restored_stock and restored_stock.get("released_huids"):
+                await _pull_released_huids_back(restored_stock, session=session)
+        except Exception as huid_restore_error:
+            logging.warning(
+                "HUID Manager pull-back after restoring tag %s failed: %s",
+                item.get("barcode"),
+                huid_restore_error,
             )
 
 
@@ -1404,16 +1444,67 @@ async def _restore_one_advance_in_session(
     invoice_id: str,
     restore_amount: float,
     *,
+    invoice: dict,
     session,
+    firm_id: Optional[str] = None,
 ) -> None:
-    advance = await database.db.advances.find_one(
-        {"id": advance_id, "used_in_invoices": invoice_id},
-        session=session,
-    )
-    if not advance:
+    advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+    if not advance or invoice_id not in list(advance.get("used_in_invoices") or []):
+        # Owner policy: advances fully consumed by a finalized bill are purged.
+        # When such a bill is cancelled, return the money by recreating the
+        # advance (or topping up a previously recreated one) so cancellation
+        # never breaks and no customer money is lost.
+        from pymongo.errors import DuplicateKeyError as _DupKeyError
+        if not advance:
+            recreated = {
+                "id": advance_id,
+                "customer_id": invoice.get("customer_id") if invoice else None,
+                "customer_name": (invoice or {}).get("customer_name"),
+                # Prefer the firm recorded on the invoice's advance_breakdown (the
+                # advance's ORIGINAL firm). Since advances may cross firms, falling
+                # back to the invoice's firm alone would return the money to the
+                # wrong firm whenever a cross-firm advance had been purged.
+                "firm_id": firm_id or (invoice or {}).get("firm_id") or "NJ",
+                "amount": restore_amount,
+                "used_amount": 0.0,
+                "remaining_amount": restore_amount,
+                "status": "Active",
+                "payment_method": "Unknown",
+                "notes": "Auto-recreated during bill cancellation; original advance was purged after full use",
+                "recreated_for_invoices": [invoice_id],
+                "created_at": get_ist_now_isoformat(),
+                "updated_at": get_ist_now_isoformat(),
+                "used_in_invoices": [],
+                "usage_records": [],
+            }
+            try:
+                await database.db.advances.insert_one(recreated, session=session)
+                return
+            except _DupKeyError:
+                advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+                if not advance:
+                    raise
+        # Advance exists (recreated earlier) but this invoice is not linked:
+        # top it up with this bill's restore amount.
+        topup = await database.db.advances.find_one_and_update(
+            {"id": advance_id, "used_in_invoices": {"$ne": invoice_id}},
+            {
+                "$inc": {"amount": restore_amount, "remaining_amount": restore_amount},
+                "$addToSet": {"recreated_for_invoices": invoice_id},
+                "$set": {
+                    "status": "Active",
+                    "updated_at": get_ist_now_isoformat(),
+                },
+                "$unset": {"archived_at": ""},
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
+        if topup:
+            return
         raise HTTPException(
             status_code=409,
-            detail=f"Advance {advance_id} is no longer linked to this invoice",
+            detail=f"Advance {advance_id} changed while restoring this invoice",
         )
     remaining_after, used_after = _advance_restore_values(advance, restore_amount)
     balance_match: dict = {
@@ -1445,6 +1536,7 @@ async def _restore_one_advance_in_session(
                 "status": "Active",
                 "updated_at": get_ist_now_isoformat(),
             },
+            "$unset": {"archived_at": ""},
         },
         session=session,
     )
@@ -1459,6 +1551,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
     """Restore each linked advance once and remove retry identities for this invoice."""
     invoice_id = invoice["id"]
     totals_by_advance: dict[str, float] = {}
+    firms_by_advance: dict[str, str] = {}
     for entry in invoice.get("advance_breakdown", []):
         advance_id = str(entry.get("advance_id") or "").strip()
         try:
@@ -1471,6 +1564,10 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
         if not math.isfinite(running_total):
             raise HTTPException(status_code=409, detail="Invoice has a non-finite advance breakdown")
         totals_by_advance[advance_id] = round(running_total, 2)
+        # First recorded firm wins; entries are per advance and stable.
+        entry_firm = str(entry.get("firm_id") or "").strip()
+        if entry_firm and advance_id not in firms_by_advance:
+            firms_by_advance[advance_id] = entry_firm
 
     if totals_by_advance:
         try:
@@ -1492,7 +1589,9 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
                 advance_id,
                 invoice_id,
                 restore_amount,
+                invoice=invoice,
                 session=session,
+                firm_id=firms_by_advance.get(advance_id),
             )
         return
 
@@ -1520,6 +1619,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
         advance_id,
         invoice_id,
         legacy_amount,
+        invoice=invoice,
         session=session,
     )
 
@@ -1624,12 +1724,18 @@ async def _allocate_invoice_advances_in_session(
         if not updated:
             continue
         if float(updated.get("remaining_amount", 0) or 0) <= 0.005:
-            await database.db.advances.update_one(
-                {"id": advance["id"]},
-                {"$set": {"status": "Used", "updated_at": get_ist_now_isoformat()}},
+            # Owner policy: fully consumed advances are purged immediately.
+            await database.db.advances.delete_one(
+                {"id": advance["id"], "remaining_amount": {"$lte": 0.005}},
                 session=session,
             )
-        breakdown.append({"advance_id": advance["id"], "amount": deduct})
+        # Same as the finalize path: record the source firm so a cancellation
+        # recreates the advance in the right firm.
+        breakdown.append({
+            "advance_id": advance["id"],
+            "amount": deduct,
+            "firm_id": advance.get("firm_id") or "NJ",
+        })
         remaining = _round_money(remaining - deduct)
 
     if remaining > 0.005:
@@ -1947,6 +2053,7 @@ async def _delete_finalized_invoice_in_transaction(
     invoice_id: str,
     firm_id: str,
     current_user: dict,
+    restore_stock: bool,
     *,
     session,
 ) -> dict:
@@ -1981,14 +2088,30 @@ async def _delete_finalized_invoice_in_transaction(
                 detail="Resolve the Cashfree payment request before cancelling this invoice.",
             )
 
-    await _restore_invoice_stock_in_session(invoice, session=session)
-    await _restore_invoice_advances_in_session(invoice, session=session)
+    if restore_stock:
+        await _restore_invoice_stock_in_session(invoice, session=session)
+        await _restore_invoice_advances_in_session(invoice, session=session)
     for linked_id in invoice.get("connected_bills", []):
         await database.db.invoices.update_one(
             {"id": linked_id},
             {"$pull": {"connected_bills": invoice_id}},
             session=session,
         )
+
+    # Audit log
+    await create_audit_log(
+        action="delete",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "invoice_number": invoice.get("invoice_number"),
+            "grand_total": invoice.get("grand_total"),
+            "customer_name": invoice.get("customer_name"),
+            "stock_restored": restore_stock,
+            "advance_amount": invoice.get("advance_amount") or 0,
+        }
+    )
 
     result = await database.db.invoices.update_one(
         {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
@@ -2028,6 +2151,7 @@ async def delete_invoice(
     invoice_id: str,
     request: Request,
     firm_id: Optional[str] = Query("NJ"),
+    restore_stock: bool = Query(True, description="Return stock to in_stock status (false keeps it sold)"),
     current_user: dict = Depends(require_billing_view)
 ):
     """Delete invoice with full cleanup.
@@ -2035,6 +2159,10 @@ async def delete_invoice(
     BUG 7 FIX: Staff can only delete DRAFT/ESTIMATE invoices.
     Deleting a FINALIZED invoice (with sequential number, stock marked sold,
     advances deducted) is a significant financial action — admin-only.
+    
+    restore_stock parameter:
+    - true (default): Returns stock to in_stock and restores advances
+    - false: Keeps stock as sold, only marks invoice as cancelled
     """
     existing = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
     if not existing:
@@ -2090,6 +2218,7 @@ async def delete_invoice(
                         invoice_id,
                         firm_id,
                         current_user,
+                        restore_stock,
                         session=active_session,
                     )
                 )
@@ -2645,7 +2774,11 @@ async def _correct_finalized_invoice_in_transaction(
         if correction.items is not None
         else copy.deepcopy(existing.get("items") or [])
     )
-    _validate_invoice_stock_lines(proposed_items)
+    # Validate only when the request supplies new items. Stored items on legacy
+    # invoices (finalized before the Jul-2026 stock hardening) legitimately
+    # carry is_unstock=False with no barcode and must pass through untouched.
+    if correction.items is not None:
+        _validate_invoice_stock_lines(proposed_items)
     if firm_id == "IE1":
         old_restricted = {
             item["barcode"]
@@ -3773,25 +3906,12 @@ async def reset_invoice_counter(
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Reset invoice sequential counter for a given firm. Only allowed when no finalized invoices exist (or force=true)."""
+    """Set the next invoice number for a firm. Refuses to reuse any issued number unless force=true."""
     firm_id = (firm_id or "NJ").strip()
     if firm_id not in _VALID_INVOICE_FIRMS:
         raise HTTPException(status_code=400, detail="Invalid firm.")
     firm_id = verify_firm_access(firm_id, request)
     counter_key = f"invoice_number_{firm_id}"
-    if not force:
-        if firm_id == "IE1":
-            count = await database.db.invoices.count_documents({"status": InvoiceStatus.FINALIZED.value, "firm_id": "IE1"})
-        else:
-            count = await database.db.invoices.count_documents({
-                "status": InvoiceStatus.FINALIZED.value,
-                "$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}],
-            })
-        if count > 0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Cannot reset: {count} finalized invoice(s) exist for firm {firm_id}. Use force=true to override (dangerous)."
-            )
 
     # Never reuse a number already present on an invoice or marked consumed by audit.
     # The explicit force flag remains the only opt-in for an exceptional correction.
@@ -3924,7 +4044,18 @@ async def swap_invoice_numbers(
 # ── Finalize Invoice ──────────────────────────────────────────────────────────
 
 def _invoice_stock_barcodes(items: list[dict]) -> list[str]:
-    _validate_invoice_stock_lines(items)
+    """Read tracked barcodes from invoice items. Pure lookup — no validation.
+
+    This used to call _validate_invoice_stock_lines as a hidden side effect,
+    which bricked corrections and splits of every invoice finalized before the
+    Jul-2026 stock hardening: their stored items legitimately carry
+    is_unstock=False with no barcode, so reading old items raised 422
+    ("must be explicitly marked off-book or include a stock tag").
+
+    Callers that accept NEW user-supplied items must validate explicitly with
+    _validate_invoice_stock_lines first (draft create, invoice update,
+    correction, and finalization all already do).
+    """
     barcodes = []
     seen = set()
     for item in items:
@@ -3985,6 +4116,45 @@ async def _claim_invoice_stock_items_in_session(
                 ),
             )
         claimed.append(barcode)
+    # Sold tags leave any stock set they belonged to. When fewer than two unsold
+    # pieces remain, dissolve the set so stale "sold together" hints never show.
+    set_groups: dict[str, list[int]] = {}
+    for barcode in claimed:
+        doc = await database.db.stock_items.find_one(
+            {"id": barcode}, {"set_group_id": 1, "set_member_tags": 1}, session=session,
+        )
+        if doc and doc.get("set_group_id"):
+            group_id = str(doc["set_group_id"])
+            members = set(set_groups.get(group_id, [])) | {int(barcode)}
+            members.update(int(t) for t in (doc.get("set_member_tags") or []))
+            set_groups[group_id] = sorted(members)
+    for group_id, member_tags in set_groups.items():
+        remaining = await database.db.stock_items.find({
+            "tag_number": {"$in": member_tags},
+            "deleted_at": None,
+            "invoice_id": None,
+            "status": {"$nin": ["sold", "melted"]},
+        }, {"tag_number": 1}, session=session).to_list(len(member_tags) or 1)
+        remaining_tags = sorted(int(doc["tag_number"]) for doc in remaining)
+        sold_out_tags = sorted(set(member_tags) - set(remaining_tags))
+        if sold_out_tags:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": sold_out_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+                session=session,
+            )
+        if len(remaining_tags) >= 2:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": remaining_tags}, "deleted_at": None},
+                {"$set": {"set_member_tags": remaining_tags}},
+                session=session,
+            )
+        else:
+            await database.db.stock_items.update_many(
+                {"tag_number": {"$in": member_tags}},
+                {"$set": {"set_group_id": None, "set_member_tags": [], "set_note": None}},
+                session=session,
+            )
     return claimed
 
 
@@ -4167,9 +4337,81 @@ _HUID_TOUCH_TO_PURITY = {"916": "916", "833": "833", "750": "750"}
 _HUID_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
 
 
-async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None:
-    """Copy each sold piece's HUID into the HUID Manager library on an IE1 sale.
+async def _clear_huid_codes_from_stock(stock: dict, codes: set, *, session=None) -> list:
+    """Take already-released HUID codes off a stock item's pieces.
 
+    Owner rule: a HUID lives in exactly one place. Once it is handed to the
+    HUID Manager it must leave the piece, otherwise the same HUID sits on a sold
+    product AND is offered for import - a duplicate. The codes are remembered in
+    released_huids so a cancelled sale can pull them back.
+    """
+    if not codes or not stock:
+        return []
+    removed: list = []
+    new_pieces: list = []
+    for piece in (stock.get("huids") or []):
+        code = str(piece.get("huid") or "").strip().upper()
+        if code and code in codes:
+            removed.append(code)
+            new_pieces.append({**piece, "huid": "", "issue_date": None, "centre": None,
+                               "category": None, "bis_july2026": False})
+        else:
+            new_pieces.append(piece)
+    if not removed:
+        return []
+    summary = ",".join(p["huid"] for p in new_pieces if p.get("huid")) or None
+    released = list(dict.fromkeys([*(stock.get("released_huids") or []), *removed]))
+    await database.db.stock_items.update_one(
+        {"id": stock.get("id")},
+        {"$set": {"huids": new_pieces, "huid": summary, "released_huids": released}},
+        session=session,
+    )
+    return removed
+
+
+async def _pull_released_huids_back(stock: dict, *, session=None) -> list:
+    """On a cancelled sale, bring a piece's released HUIDs back from the Manager.
+
+    A code that is no longer in the Manager has already been used by another
+    product; it is deliberately left there so one HUID never ends up on two
+    pieces.
+    """
+    codes = [str(c).strip().upper() for c in (stock.get("released_huids") or []) if c]
+    if not codes:
+        return []
+    restored: list = []
+    for code in codes:
+        entry = await database.db.huid_entries.find_one(
+            {"huid": code, "deleted_at": None}, {"id": 1}, session=session
+        )
+        if not entry:
+            continue
+        await database.db.huid_entries.delete_one({"id": entry["id"]}, session=session)
+        restored.append(code)
+    pieces = list(stock.get("huids") or [])
+    pool = list(restored)
+    for index, piece in enumerate(pieces):
+        if pool and not str(piece.get("huid") or "").strip():
+            pieces[index] = {**piece, "huid": pool.pop(0)}
+    summary = ",".join(p["huid"] for p in pieces if p.get("huid")) or None
+    if restored:
+        await database.db.stock_items.update_one(
+            {"id": stock.get("id")},
+            {"$set": {"huids": pieces, "huid": summary}, "$unset": {"released_huids": ""}},
+            session=session,
+        )
+    else:
+        await database.db.stock_items.update_one(
+            {"id": stock.get("id")}, {"$unset": {"released_huids": ""}}, session=session
+        )
+    return restored
+
+
+async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None:
+    """Move each sold piece's HUID into the HUID Manager library on an IE1 sale.
+
+    Owner rule: on an IE1 sale the piece's HUID goes to the HUID Manager so
+    another product can use it, and it leaves the piece - never in two places.
     Fully additive and error-swallowed: never touches financial fields, never
     raises, and is idempotent (a HUID already in the library is left untouched).
     NJ sales are skipped because the HUID already prints on the NJ invoice.
@@ -4185,6 +4427,7 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
             stock = await database.db.stock_items.find_one({"id": barcode})
             if not stock:
                 continue
+            pushed_for_stock: list = []
             touch = str(stock.get("touch") or "").strip()
             purity = _HUID_TOUCH_TO_PURITY.get(huid_touch_for_stock(touch))
             category = str(stock.get("category") or "Uncategorised").strip() or "Uncategorised"
@@ -4222,8 +4465,12 @@ async def _push_sold_huids_to_manager(invoice: dict, current_user: dict) -> None
                 }
                 try:
                     await database.db.huid_entries.insert_one(doc)
+                    pushed_for_stock.append(code)
                 except Exception:
                     continue
+            # The HUID now lives in the Manager, so take it off the piece.
+            if pushed_for_stock:
+                await _clear_huid_codes_from_stock(stock, set(pushed_for_stock))
     except Exception as huid_error:
         logging.warning(
             "HUID Manager push after sale of invoice %s failed: %s",
@@ -4283,20 +4530,17 @@ async def _finalize_invoice_in_transaction(
     advance_breakdown: list[dict] = []
     if requested_advance > 0:
         customer_id = existing["customer_id"]
-        advance_firm_filter = (
-            {"firm_id": "IE1"}
-            if invoice_firm == "IE1"
-            else {"$or": [
-                {"firm_id": "NJ"},
-                {"firm_id": None},
-                {"firm_id": {"$exists": False}},
-            ]}
-        )
+        # Owner decision (2026-09-29): advances are usable ACROSS firms, so this
+        # query is deliberately firm-agnostic. It used to filter to the invoice's
+        # own firm, which contradicted both the owner's rule and the shared
+        # allocator in _allocate_invoice_advances_in_session (which never filtered).
+        # Each advance still carries firm_id, and the breakdown snapshot below
+        # records it, so cancelling the bill returns the money to the firm it
+        # actually came from.
         active_advances = await database.db.advances.find(
             {
                 "customer_id": customer_id,
                 "status": "Active",
-                **advance_firm_filter,
             },
             session=session,
         ).sort("created_at", 1).to_list(None)
@@ -4355,7 +4599,6 @@ async def _finalize_invoice_in_transaction(
                     "status": "Active",
                     "remaining_amount": {"$gte": deduct},
                     "used_in_invoices": {"$ne": invoice_id},
-                    **advance_firm_filter,
                 },
                 {
                     "$inc": {"remaining_amount": -deduct, "used_amount": deduct},
@@ -4368,12 +4611,18 @@ async def _finalize_invoice_in_transaction(
             if not updated_advance:
                 continue
             if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
-                await database.db.advances.update_one(
-                    {"id": advance["id"]},
-                    {"$set": {"status": "Used"}},
+                # Owner policy: fully consumed advances are purged immediately.
+                await database.db.advances.delete_one(
+                    {"id": advance["id"], "remaining_amount": {"$lte": 0}},
                     session=session,
                 )
-            advance_breakdown.append({"advance_id": advance["id"], "amount": deduct})
+            # Record the source firm so a later cancellation recreates the advance
+            # in the firm it came from, not the invoice's firm.
+            advance_breakdown.append({
+                "advance_id": advance["id"],
+                "amount": deduct,
+                "firm_id": advance.get("firm_id") or "NJ",
+            })
             remaining_to_deduct = round(remaining_to_deduct - deduct, 2)
 
         if remaining_to_deduct > 0:
@@ -5005,6 +5254,216 @@ async def connect_bills(
     return {"message": f"Connected {inv1.get('invoice_number', invoice_id)} ↔ {inv2.get('invoice_number', target_id)}"}
 
 
+
+
+async def _restore_deleted_invoice_in_transaction(
+    invoice_id: str,
+    firm_id: str,
+    restore_stock_as_sold: bool,
+    current_user: dict,
+    *,
+    session,
+) -> dict:
+    """Restore a soft-deleted invoice and optionally re-mark stock as sold."""
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    
+    invoice = await database.db.invoices.find_one(
+        {"id": invoice_id, "deleted_at": {"$ne": None}, "status": InvoiceStatus.CANCELLED.value},
+        session=session,
+    )
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Deleted invoice not found")
+    
+    invoice_firm = invoice.get("firm_id") or "NJ"
+    if (firm_id == "IE1" and invoice_firm != "IE1") or (firm_id != "IE1" and invoice_firm == "IE1"):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    # Verify stock can be re-sold if requested
+    if restore_stock_as_sold:
+        for item in invoice.get("items", []):
+            if not item.get("barcode") or item.get("is_unstock", False):
+                continue
+            stock = await database.db.stock_items.find_one(
+                {"id": str(item["barcode"]), "deleted_at": None},
+                session=session
+            )
+            if not stock:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Stock tag {item['barcode']} no longer exists"
+                )
+            if stock.get("status") not in ["in_stock", "pending_hallmark"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Stock tag {item['barcode']} is {stock.get('status')}, cannot be marked as sold"
+                )
+            # Check if already sold in another invoice
+            if stock.get("invoice_id") and stock.get("invoice_id") != invoice_id:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Stock tag {item['barcode']} is already sold in another invoice"
+                )
+    
+    # Verify advances can be re-deducted
+    for entry in invoice.get("advance_breakdown", []):
+        advance_id = entry.get("advance_id")
+        amount_to_deduct = float(entry.get("amount", 0))
+        if amount_to_deduct <= 0:
+            continue
+        
+        advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+        if not advance:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Advance {advance_id} no longer exists, cannot restore invoice"
+            )
+        
+        remaining = float(advance.get("remaining_amount", 0))
+        if remaining < amount_to_deduct:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Advance {advance_id} only has ₹{remaining:.2f} remaining, need ₹{amount_to_deduct:.2f}"
+            )
+    
+    # Restore the invoice
+    result = await database.db.invoices.update_one(
+        {"id": invoice_id, "deleted_at": {"$ne": None}},
+        {
+            "$unset": {"deleted_at": "", "deleted_by_username": ""},
+            "$set": {
+                "status": InvoiceStatus.FINALIZED.value,
+                "updated_at": get_ist_now_isoformat(),
+            }
+        },
+        session=session,
+    )
+    
+    if result.modified_count != 1:
+        raise HTTPException(status_code=409, detail="Invoice changed while being restored")
+    
+    # Re-mark stock as sold if requested
+    if restore_stock_as_sold:
+        for item in invoice.get("items", []):
+            if not item.get("barcode") or item.get("is_unstock", False):
+                continue
+            
+            await database.db.stock_items.update_one(
+                {"id": str(item["barcode"]), "deleted_at": None},
+                {
+                    "$set": {
+                        "status": "sold",
+                        "invoice_id": invoice_id,
+                        "sold_at": invoice.get("finalized_at") or get_ist_now_isoformat(),
+                        "last_modified": get_ist_now_isoformat(),
+                    }
+                },
+                session=session,
+            )
+    
+    # Re-deduct advances
+    for entry in invoice.get("advance_breakdown", []):
+        advance_id = entry.get("advance_id")
+        amount_to_deduct = float(entry.get("amount", 0))
+        if amount_to_deduct <= 0:
+            continue
+        
+        advance = await database.db.advances.find_one({"id": advance_id}, session=session)
+        old_remaining = float(advance.get("remaining_amount", 0))
+        old_used = float(advance.get("used_amount", 0))
+        
+        new_remaining = old_remaining - amount_to_deduct
+        new_used = old_used + amount_to_deduct
+        
+        used_in = list(advance.get("used_in_invoices") or [])
+        if invoice_id not in used_in:
+            used_in.append(invoice_id)
+        
+        await database.db.advances.update_one(
+            {"id": advance_id},
+            {
+                "$set": {
+                    "remaining_amount": new_remaining,
+                    "used_amount": new_used,
+                    "used_in_invoices": used_in,
+                    "updated_at": get_ist_now_isoformat(),
+                }
+            },
+            session=session,
+        )
+    
+    # Audit log
+    await create_audit_log(
+        action="restore",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "invoice_number": invoice.get("invoice_number"),
+            "grand_total": invoice.get("grand_total"),
+            "customer_name": invoice.get("customer_name"),
+            "stock_restored_as_sold": restore_stock_as_sold,
+            "advance_amount": invoice.get("advance_amount") or 0,
+        }
+    )
+    
+    return await database.db.invoices.find_one({"id": invoice_id}, session=session)
+
+
+@router.post("/invoices/{invoice_id}/restore")
+async def restore_deleted_invoice(
+    invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    restore_stock_as_sold: bool = Query(True, description="Re-mark stock items as sold"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """
+    Restore a soft-deleted invoice.
+    
+    Admin-only. Restores the invoice to finalized status and:
+    - If restore_stock_as_sold=true: re-marks stock as sold (default)
+    - If restore_stock_as_sold=false: leaves stock as in_stock
+    - Always re-deducts advances
+    
+    Fails if:
+    - Stock is already sold in another invoice
+    - Advances don't have enough balance
+    - Stock items were deleted
+    """
+    firm_id = (firm_id or "NJ").strip()
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    
+    firm_id = verify_firm_access(firm_id, request)
+    
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice restore transaction is unavailable")
+    
+    try:
+        async with await client.start_session() as session:
+            restored = await session.with_transaction(
+                lambda active_session: _restore_deleted_invoice_in_transaction(
+                    invoice_id,
+                    firm_id,
+                    restore_stock_as_sold,
+                    current_user,
+                    session=active_session,
+                )
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Invoice restore transaction failed for %s", invoice_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Restore failed safely; no changes were made. Please try again.",
+        ) from exc
+    
+    return sanitize_doc(restored)
+
+
 @router.delete("/invoices/{invoice_id}/connect/{target_id}")
 async def disconnect_bills(
     invoice_id: str,
@@ -5147,6 +5606,9 @@ async def download_invoice_pdf(
 
         return 'Rupees ' + ' '.join(parts) + ' Only'
 
+    aadhar_for_pdf, pan_for_pdf = identity_numbers_for_pdf(
+        invoice, invoice.get("customer_aadhar"), invoice.get("customer_pan")
+    )
     invoice_data = {
         "invoice_number": invoice.get("invoice_number", "DRAFT"),
         "created_at": str(invoice.get("created_at", "")),
@@ -5157,8 +5619,8 @@ async def download_invoice_pdf(
         "customer_state": invoice.get("customer_state", ""),
         "customer_pincode": invoice.get("customer_pincode", ""),
         "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
-        "customer_aadhar": invoice.get("customer_aadhar"),
-        "customer_pan": invoice.get("customer_pan"),
+        "customer_aadhar": aadhar_for_pdf,
+        "customer_pan": pan_for_pdf,
         "customer_father_name": invoice.get("customer_father_name"),
         "customer_prefix": invoice.get("customer_prefix", ""),
         "items": [
@@ -5402,12 +5864,13 @@ async def get_invoice_html(
         making = float(item.get("making_charge_amount", 0) or 0)
         metal_val = float(item.get("metal_value", 0) or 0)
         addons_total = float(item.get("addons_total", 0) or 0)
+        other_charges = float(item.get("other_charges", 0) or 0)
         ghat_type = item.get("ghat_type")
         ghat_value = float(item.get("ghat_value", 0) or 0)
         ghat_amount = float(item.get("ghat_amount", 0) or 0)
 
-        # Subtotal = metal + ghat + making + addons (before tax)
-        pre_tax = metal_val + ghat_amount + making + addons_total
+        # Subtotal = metal + ghat + making + all item charges (before tax)
+        pre_tax = metal_val + ghat_amount + making + addons_total + other_charges
 
         addons_formatted = []
         for addon in item.get("addons", []):
@@ -5421,6 +5884,13 @@ async def get_invoice_html(
                 "addon_type": addon.get("addon_type", ""),
                 "calc_text": calc_text,
                 "amount_formatted": fmt_inr(amt),
+            })
+        if other_charges > 0:
+            addons_formatted.append({
+                "label": "Other item charges",
+                "addon_type": "Other",
+                "calc_text": "flat charge",
+                "amount_formatted": fmt_inr(other_charges),
             })
 
         raw_rate_parts = item.get("rate_splits") or []
@@ -5569,6 +6039,7 @@ async def get_invoice_html(
             aadhar = "X" * (len(aadhar) - 4) + aadhar[-4:]
         if len(pan) >= 5:
             pan = "X" * 5 + pan[5:]
+    aadhar, pan = identity_numbers_for_pdf(invoice, aadhar, pan)
 
     # ── e-Invoice (IRP) QR + IRN — only on B2B invoices already e-invoiced ──
     einv_irn = invoice.get("irn") or ""
@@ -5826,3 +6297,119 @@ async def generate_certificate(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
+
+class InvoicePaymentDueDateUpdate(BaseModel):
+    """Set the promised payment date on a finalized invoice (no money changes)."""
+    expected_updated_at: str = Field(..., min_length=1)
+    payment_due_date: Optional[str] = Field(None, description="ISO date YYYY-MM-DD, or null to clear")
+
+
+@router.patch("/invoices/{invoice_id}/payment-due-date")
+async def update_invoice_payment_due_date(
+    invoice_id: str,
+    body: InvoicePaymentDueDateUpdate,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_billing_view),
+):
+    """Update only payment_due_date on a finalized invoice, atomically.
+
+    Permission is billing.edit_finalized because this rewrites a finalized
+    document (a revision is recorded). Money fields are untouched by design:
+    this is a reminder-scheduling field, not a payment.
+    """
+    if not user_has_permission(current_user, "billing.edit_finalized"):
+        raise HTTPException(status_code=403, detail="Finalized invoice correction permission is required")
+    firm_id = verify_firm_access((firm_id or "NJ").strip(), request)
+    if firm_id not in _VALID_INVOICE_FIRMS:
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+
+    date_value = (body.payment_due_date or "").strip() or None
+    if date_value is not None:
+        from datetime import date as _date
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_value):
+            raise HTTPException(status_code=422, detail="Date must be in YYYY-MM-DD format")
+        try:
+            _date.fromisoformat(date_value)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Date is not a valid calendar date") from exc
+
+    client = database.get_mongo_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Invoice safety transaction is unavailable")
+    idempotency_key = (request.headers.get("Idempotency-Key") or "").strip()
+    try:
+        async with await client.start_session() as session:
+            async def apply(active):
+                existing = await database.db.invoices.find_one(
+                    {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
+                    session=active,
+                )
+                if not existing:
+                    raise HTTPException(status_code=404, detail="Finalized invoice not found")
+                if (existing.get("firm_id") or "NJ") != firm_id:
+                    raise HTTPException(status_code=404, detail="Invoice not found")
+                if existing.get("updated_at") != body.expected_updated_at:
+                    raise HTTPException(status_code=409, detail="Invoice changed after you opened it. Refresh and try again.")
+                now = get_ist_now_isoformat()
+                updated = await database.db.invoices.find_one_and_update(
+                    {
+                        "id": invoice_id,
+                        "deleted_at": None,
+                        "status": InvoiceStatus.FINALIZED.value,
+                        "updated_at": existing.get("updated_at"),
+                    },
+                    {"$set": {
+                        "payment_due_date": date_value,
+                        "revision": int(existing.get("revision", 0) or 0) + 1,
+                        "updated_at": now,
+                    }},
+                    return_document=True,
+                    session=active,
+                )
+                if not updated:
+                    raise HTTPException(status_code=409, detail="Invoice changed while saving. Try again.")
+                if idempotency_key:
+                    from pymongo.errors import DuplicateKeyError as _DupKeyError
+                    try:
+                        await database.db.invoice_revisions.insert_one({
+                            "id": str(uuid.uuid4()),
+                            "invoice_id": invoice_id,
+                            "operation": "payment_due_date_update",
+                            "idempotency_key": idempotency_key,
+                            "request_fingerprint": _invoice_operation_fingerprint({
+                                "payment_due_date": date_value,
+                            }),
+                            "before": {"payment_due_date": existing.get("payment_due_date")},
+                            "after": {"payment_due_date": date_value},
+                            "performed_by": str(current_user.get("id", current_user.get("_id", ""))),
+                            "created_at": now,
+                        }, session=active)
+                    except _DupKeyError:
+                        pass
+                return updated
+
+            updated = await session.with_transaction(apply)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.exception("Payment due date update failed for invoice %s", invoice_id)
+        raise HTTPException(status_code=500, detail="Date update failed safely; nothing was changed") from exc
+
+    try:
+        await create_audit_log(
+            action="update_payment_due_date",
+            resource_type="invoice",
+            resource_id=invoice_id,
+            user=current_user,
+            firm_id=firm_id,
+            details={
+                "invoice_number": updated.get("invoice_number"),
+                "payment_due_date": date_value,
+            },
+        )
+    except Exception as audit_error:
+        logging.warning("Post-commit due-date audit failed for %s: %s", invoice_id, audit_error)
+
+    return sanitize_doc(updated)

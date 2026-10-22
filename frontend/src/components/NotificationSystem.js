@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import apiClient from '../utils/api';
+import { setAppBadge } from '../utils/pwaEnhancements';
 
 const NotificationSystem = () => {
   const { user, isAdmin } = useAuth();
@@ -37,6 +38,7 @@ const NotificationSystem = () => {
 
       notificationCountRef.current = newCount;
       setNotificationCount(newCount);
+      setAppBadge(newCount);  // red dot on the installed app icon
     } catch (error) {
       console.error('Error fetching notification count:', error);
       // Don't show error toast - just silently fail

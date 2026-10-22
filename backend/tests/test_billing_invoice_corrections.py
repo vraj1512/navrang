@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError
 
@@ -902,3 +903,59 @@ def test_missing_selected_customer_id_is_not_replaced_by_new_identity(monkeypatc
 
     assert customer_id == "deleted-customer"
     assert state.customers == []
+
+
+# ── Legacy invoice readability (Jul-2026 stock-hardening regression) ─────────
+#
+# Invoices finalized before the stock hardening legitimately store items with
+# is_unstock=False and no barcode. The stock-line validator must only ever run
+# on NEW user-supplied items; stored data must always stay readable, or
+# corrections and HUID pushes of every pre-July invoice 422 forever.
+
+
+def _legacy_unstocked_item():
+    item = _item("A", 1, 100)
+    item["barcode"] = None
+    item["item_id"] = None
+    item["is_unstock"] = False
+    return item
+
+
+def test_barcode_reader_does_not_validate_stored_items():
+    assert billing._invoice_stock_barcodes([_legacy_unstocked_item()]) == []
+
+
+def test_correction_of_legacy_invoice_with_untagged_stored_items(monkeypatch):
+    state = _install(monkeypatch)
+    state.invoices[0]["items"] = [_legacy_unstocked_item()]
+
+    updated = _run_correction(state, notes="corrected after the fact")
+
+    assert updated["notes"] == "corrected after the fact"
+    assert [item["is_unstock"] for item in updated["items"]] == [False]
+
+
+def test_correction_still_rejects_new_untagged_items_from_request(monkeypatch):
+    state = _install(monkeypatch)
+    bad = _legacy_unstocked_item()
+    bad["description"] = "New user-typed line"
+
+    with pytest.raises(HTTPException) as excinfo:
+        _run_correction(state, items=[bad])
+    assert "must be explicitly marked off-book" in str(excinfo.value.detail)
+
+
+def test_huid_push_skips_legacy_untagged_items_without_422(monkeypatch):
+    state = _install(monkeypatch)
+    called = {"stock_lookups": 0}
+
+    async def fake_find_one(query, *_args, **_kwargs):
+        called["stock_lookups"] += 1
+        return None
+
+    monkeypatch.setattr(billing.database.db, "stock_items", SimpleNamespace(find_one=fake_find_one))
+    invoice = {"firm_id": "IE1", "items": [_legacy_unstocked_item()]}
+
+    asyncio.run(billing._push_sold_huids_to_manager(invoice, {"id": "admin-1", "role": "admin"}))
+
+    assert called["stock_lookups"] == 0

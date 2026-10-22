@@ -238,9 +238,11 @@ const STYLES = `
 .tc-root .hdr-btn svg{width:16px;height:16px;}
 
 /* pipeline bar */
-.tc-root .pipeline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
-.tc-root .pipeline::-webkit-scrollbar{display:none;}
-.tc-root .pipe-tabs{display:flex;gap:6px;flex:1;min-width:0;}
+.tc-root .pipeline{display:flex;align-items:center;gap:8px;margin:12px 0 4px;}
+/* Tabs scroll inside their own box. The scroll must NOT live on .pipeline:
+   that let the pills spill out and paint under the weather/clock chips. */
+.tc-root .pipe-tabs{display:flex;gap:6px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.tc-root .pipe-tabs::-webkit-scrollbar{display:none;}
 .tc-root .pipe-btn{font-family:inherit;font-size:12px;font-weight:600;padding:8px 13px;border-radius:999px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink-mute);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .2s,border-color .2s,color .2s;flex:none;}
 .tc-root .pipe-btn:hover{background:var(--card-2);color:var(--ink-soft);}
 .tc-root .pipe-btn.active{background:var(--wine);color:#F3E6CC;border-color:var(--wine);}

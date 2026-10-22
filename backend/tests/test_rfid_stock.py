@@ -314,7 +314,7 @@ def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
             addons=[
                 {"addon_type": "Diamond", "label": "Diamond", "quantity": 2, "weight": 0.2, "rate": 500, "amount": 1000},
                 {"addon_type": "Rhodium", "label": "Rhodium", "quantity": 1, "weight": 0, "rate": 0, "amount": 250},
-                {"addon_type": "Hallmark", "label": "BIS hallmark", "quantity": 1, "weight": 0, "rate": 45, "amount": 45},
+                {"addon_type": "Hallmark", "label": "BIS hallmark", "quantity": 1, "weight": 0, "rate": 75, "amount": 75},
                 {"addon_type": "Kundan", "label": "Kundan work", "quantity": 1, "weight": 0, "rate": 0, "amount": 300},
                 {"addon_type": "Special Labour", "label": "Jali setting", "quantity": 1, "weight": 0, "rate": 0, "amount": 125},
             ],
@@ -324,7 +324,7 @@ def test_stock_addons_roll_up_legacy_charge_totals_for_create(monkeypatch):
 
     assert prepared["diamond_charges"] == 1000.0
     assert prepared["rhodium_charges"] == 250.0
-    assert prepared["hallmark_charges"] == 45.0
+    assert prepared["hallmark_charges"] == 75.0
     assert prepared["other_charges"] == 425.0
     assert prepared["other_charges_desc"] == "Kundan work:300, Jali setting:125"
     assert len(prepared["addons"]) == 5
@@ -336,7 +336,7 @@ def test_stock_addon_update_refreshes_totals_and_legacy_patch_preserves_them(mon
         status="in_stock",
         diamond_charges=100,
         rhodium_charges=20,
-        hallmark_charges=45,
+        hallmark_charges=75,
         other_charges=80,
         other_charges_desc="Polish:80",
     )
@@ -795,6 +795,26 @@ def test_staff_stock_create_allows_missing_supplier_tag_photo(monkeypatch):
 
     assert prepared["image_urls"] == ["https://img.example/ring.jpg"]
     assert prepared["supplier_tag_image_url"] is None
+    assert prepared["supplier_tag_image_urls"] == []
+    assert prepared["supplier_tag_image_rotations"] == []
+
+
+def test_staff_stock_create_keeps_optional_front_and_back_supplier_tag_photos(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    prepared = asyncio.run(stock._prepare_stock_create_data(
+        stock_create(
+            image_urls=["https://img.example/ring.jpg"],
+            supplier_tag_image_url=" https://img.example/tag-front.jpg ",
+            supplier_tag_image_urls=[" https://img.example/tag-back.jpg ", "https://img.example/tag-front.jpg"],
+            supplier_tag_image_rotations=[90, 180],
+        ),
+        current_user={"id": "staff-1", "username": "vivek", "role": "staff"},
+    ))
+
+    assert prepared["supplier_tag_image_url"] == "https://img.example/tag-front.jpg"
+    assert prepared["supplier_tag_image_urls"] == ["https://img.example/tag-back.jpg"]
+    assert prepared["supplier_tag_image_rotations"] == [90, 180]
 
 
 def test_staff_gold_stock_normalizes_legacy_making_to_per_gram(monkeypatch):
@@ -1129,6 +1149,72 @@ def test_staff_cannot_mark_or_restore_melted_stock(monkeypatch):
         ))
     assert generic_patch.value.status_code == 403
     collection.update_one.assert_not_awaited()
+
+
+def test_melt_is_owner_only(monkeypatch):
+    monkeypatch.setattr(stock.database, "db", SimpleNamespace())
+
+    with pytest.raises(stock.HTTPException) as denied:
+        asyncio.run(stock.melt_stock_item(
+            14888,
+            request=SimpleNamespace(client=None),
+            current_user={"username": "vivek", "role": "staff"},
+        ))
+
+    assert denied.value.status_code == 403
+
+
+def test_melt_moves_huid_to_manager_and_unmelt_restores_it(monkeypatch):
+    item = stock_item(14888, status="in_stock", huids=[{"huid": "AB12CD", "weight_grams": 5.0}])
+    stock_items = SimpleNamespace(
+        find_one=AsyncMock(return_value=item),
+        update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)),
+    )
+    huid_entries = SimpleNamespace(
+        find_one=AsyncMock(return_value=None),
+        insert_one=AsyncMock(),
+        delete_one=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        stock.database,
+        "db",
+        SimpleNamespace(stock_items=stock_items, huid_entries=huid_entries),
+    )
+    monkeypatch.setattr(stock, "create_audit_log", AsyncMock())
+
+    melted = asyncio.run(stock.melt_stock_item(
+        14888,
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vraj", "role": "admin"},
+    ))
+
+    assert melted["huid_moved"] == ["AB12CD"]
+    inserted = huid_entries.insert_one.await_args.args[0]
+    assert inserted["huid"] == "AB12CD"
+    assert inserted["notes"].startswith("Auto-added from IE1 melt")
+    status_update, clear_update = stock_items.update_one.await_args_list
+    assert status_update.args[1]["$set"]["status"] == "melted"
+    assert clear_update.args[1]["$set"]["huids"][0]["huid"] == ""
+    melt_call_count = len(stock_items.update_one.await_args_list)
+
+    stock_items.find_one.return_value = {
+        **item,
+        "status": "melted",
+        "huids": [{"huid": ""}],
+        "released_huids": ["AB12CD"],
+    }
+    huid_entries.find_one.return_value = {"id": "entry-1"}
+
+    undone = asyncio.run(stock.unmelt_stock_item(
+        14888,
+        request=SimpleNamespace(client=None),
+        current_user={"username": "vraj", "role": "admin"},
+    ))
+
+    assert undone["huid_restored"] == ["AB12CD"]
+    assert huid_entries.delete_one.await_args.args[0] == {"id": "entry-1"}
+    unmelt_status = stock_items.update_one.await_args_list[melt_call_count].args[1]["$set"]
+    assert unmelt_status["status"] == "in_stock"
 
 
 def test_stock_list_filters_inventory_fields_and_search(monkeypatch):

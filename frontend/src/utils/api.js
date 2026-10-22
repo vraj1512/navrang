@@ -1,6 +1,9 @@
 import axios from 'axios';
+import { compressFormDataImages } from './imageCompress';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || (
+  process.env.NODE_ENV === 'test' ? 'http://test.invalid' : ''
+);
 
 // --- Second Firm (IE1) support ---
 // Module-level mutable variable so SecondFirmContext can flip it at runtime.
@@ -218,6 +221,19 @@ export const del = (url, opts) => apiCall('DELETE', url, null, opts);
 // when default headers are present. fetch lets the browser set it correctly.
 export const postFormData = async (url, formData) => {
   try {
+    // Shrink any images in the form BEFORE they hit the wire. This is the
+    // single chokepoint for every multipart upload in the app (stock photos,
+    // invoice photos, POS item photos, ledger attachments, supplier cards), so
+    // putting it here covers all callers without touching parts of the
+    // financial flows. Falls back to the original FormData on any problem.
+    let body = formData;
+    try {
+      body = await compressFormDataImages(formData);
+    } catch (compressError) {
+      console.warn('[postFormData] image compression skipped:', compressError?.message || compressError);
+      body = formData;
+    }
+
     // Build fetch headers — include X-Firm-Token if IE1 mode is active so the
     // backend IE1FirmAccessMiddleware allows the request through.
     const fetchHeaders = {
@@ -229,7 +245,7 @@ export const postFormData = async (url, formData) => {
     }
     const response = await fetch(`${API_BASE_URL}/api${url}`, {
       method: 'POST',
-      body: formData,
+      body,
       credentials: 'include',
       headers: fetchHeaders,
     });

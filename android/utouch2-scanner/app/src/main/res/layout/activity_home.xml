@@ -90,46 +90,40 @@
             <TextView style="@style/Text.Eyebrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TODAY'S OPERATIONS" />
 
             <Button
-                android:id="@+id/add_stock_button"
+                android:id="@+id/verify_button"
                 style="@style/Button.Primary"
                 android:layout_height="64dp"
-                android:text="01   Add stock item" />
-
-            <Button
-                android:id="@+id/verify_button"
-                style="@style/Button.Secondary"
-                android:layout_height="64dp"
-                android:text="02   Attach &amp; verify one tag" />
+                android:text="01   Attach &amp; verify one tag" />
 
             <Button
                 android:id="@+id/verify_batch_button"
                 style="@style/Button.Secondary"
                 android:layout_height="64dp"
-                android:text="03   Verify printed batch" />
+                android:text="02   Verify printed batch" />
 
             <Button
                 android:id="@+id/name_location_button"
                 style="@style/Button.Secondary"
                 android:layout_height="64dp"
-                android:text="04   Name tray or box" />
+                android:text="03   Name tray or box" />
 
             <Button
                 android:id="@+id/tally_button"
                 style="@style/Button.Secondary"
                 android:layout_height="64dp"
-                android:text="05   Daily whole-shop tally" />
+                android:text="04   Daily whole-shop tally" />
 
             <Button
                 android:id="@+id/find_button"
                 style="@style/Button.Secondary"
                 android:layout_height="64dp"
-                android:text="06   Find my tag" />
+                android:text="05   Find my tag" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
-                android:text="Add products with supplier terms and photos, print and verify attached tags, name trays and boxes, count the shop, and locate products."
+                android:text="Attach and verify printed tags, name trays and boxes, count the shop, and locate products."
                 android:textColor="@color/muted"
                 android:textSize="14sp"
                 android:lineSpacingExtra="3dp" />

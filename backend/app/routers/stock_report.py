@@ -62,7 +62,7 @@ def _touch_value(raw: Any, purity: str) -> float:
 
 
 def _round_row(row: dict) -> dict:
-    for key in ("gross_weight_grams", "less_weight_grams", "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams", "fine_weight_grams"):
+    for key in ("gross_weight_grams", "less_weight_grams", "packaging_weight_grams", "melting_ghat_grams", "net_weight_grams", "og_net_weight_grams", "fine_weight_grams"):
         row[key] = round(float(row.get(key) or 0), 3)
     return row
 
@@ -111,6 +111,7 @@ async def get_stock_report(
             "packaging_weight_grams": {"$convert": {"input": "$packaging_weight_grams", "to": "double", "onError": 0, "onNull": 0}},
             "melting_ghat_grams": {"$convert": {"input": "$melting_ghat_grams", "to": "double", "onError": 0, "onNull": 0}},
             "net_weight_grams": {"$convert": {"input": "$net_weight_grams", "to": "double", "onError": 0, "onNull": 0}},
+            "og_net_weight_grams": {"$convert": {"input": "$og_net_weight_grams", "to": "double", "onError": 0, "onNull": 0}},
         }},
         {"$group": {
             "_id": {"purity": "$purity", "touch": "$touch", "status": "$status", "category": "$category"},
@@ -121,13 +122,14 @@ async def get_stock_report(
             "packaging_weight_grams": {"$sum": "$packaging_weight_grams"},
             "melting_ghat_grams": {"$sum": "$melting_ghat_grams"},
             "net_weight_grams": {"$sum": "$net_weight_grams"},
+            "og_net_weight_grams": {"$sum": "$og_net_weight_grams"},
         }},
         {"$sort": {"_id.purity": 1, "_id.touch": 1, "_id.category": 1, "_id.status": 1}},
     ]
     grouped = await database.db.stock_items.aggregate(pipeline).to_list(length=None)
     rows = []
     purity_totals = {}
-    totals = {"item_count": 0, "piece_count": 0, "gross_weight_grams": 0.0, "less_weight_grams": 0.0, "packaging_weight_grams": 0.0, "melting_ghat_grams": 0.0, "net_weight_grams": 0.0, "fine_weight_grams": 0.0}
+    totals = {"item_count": 0, "piece_count": 0, "gross_weight_grams": 0.0, "less_weight_grams": 0.0, "packaging_weight_grams": 0.0, "melting_ghat_grams": 0.0, "net_weight_grams": 0.0, "og_net_weight_grams": 0.0, "fine_weight_grams": 0.0}
     for doc in grouped:
         key = doc.get("_id") or {}
         purity = str(key.get("purity") or "Unknown")
@@ -144,6 +146,7 @@ async def get_stock_report(
             "packaging_weight_grams": doc.get("packaging_weight_grams", 0),
             "melting_ghat_grams": doc.get("melting_ghat_grams", 0),
             "net_weight_grams": doc.get("net_weight_grams", 0),
+            "og_net_weight_grams": doc.get("og_net_weight_grams", 0),
         }
         row["fine_weight_grams"] = float(row["net_weight_grams"] or 0) * touch / 1000.0
         row = _round_row(row)
@@ -160,7 +163,7 @@ async def get_stock_report(
         "_id": 0, "tag_number": 1, "barcode": 1, "item_name": 1, "category": 1,
         "subcategory": 1, "purity": 1, "touch": 1, "status": 1, "piece_count": 1,
         "gross_weight_grams": 1, "less_weight_grams": 1, "packaging_weight_grams": 1,
-        "melting_ghat_grams": 1, "net_weight_grams": 1, "batch_id": 1,
+        "melting_ghat_grams": 1, "net_weight_grams": 1, "og_net_weight_grams": 1, "batch_id": 1,
         "supplier_name": 1, "location": 1, "shelf": 1, "storage_location_name": 1,
         "has_bis_hallmark": 1,
     }
@@ -185,6 +188,7 @@ async def get_stock_report(
             "packaging_weight_grams": float(item.get("packaging_weight_grams") or 0),
             "melting_ghat_grams": float(item.get("melting_ghat_grams") or 0),
             "net_weight_grams": float(item.get("net_weight_grams") or 0),
+            "og_net_weight_grams": float(item.get("og_net_weight_grams") or 0),
             "batch_id": item.get("batch_id") or "",
             "supplier_name": item.get("supplier_name") or "",
             "location": item.get("location") or "",
@@ -194,6 +198,31 @@ async def get_stock_report(
         }
         detail["fine_weight_grams"] = detail["net_weight_grams"] * touch / 1000.0
         item_details.append(_round_row(detail))
+    
+    # Data quality warnings for CA compliance
+    warnings = []
+    missing_supplier = await database.db.stock_items.count_documents({
+        **active_match,
+        "$or": [{"supplier_name": {"$exists": False}}, {"supplier_name": None}, {"supplier_name": ""}]
+    })
+    if missing_supplier > 0:
+        warnings.append({
+            "type": "missing_supplier",
+            "count": missing_supplier,
+            "message": f"{missing_supplier} items missing supplier name"
+        })
+    
+    missing_batch = await database.db.stock_items.count_documents({
+        **active_match,
+        "$or": [{"batch_id": {"$exists": False}}, {"batch_id": None}, {"batch_id": ""}]
+    })
+    if missing_batch > 0:
+        warnings.append({
+            "type": "missing_batch",
+            "count": missing_batch,
+            "message": f"{missing_batch} items missing batch ID"
+        })
+    
     return {
         "generated_at": get_ist_now_isoformat(),
         "scope": "current_gold_stock_excluding_sold_and_melted",
@@ -201,4 +230,5 @@ async def get_stock_report(
         "by_purity": [_round_row(value) for value in purity_totals.values()],
         "details": rows,
         "item_details": item_details,
+        "data_quality_warnings": warnings,
     }

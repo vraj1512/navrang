@@ -151,7 +151,7 @@ export const registerBiometric = async (deviceName = null) => {
  * @param {string} username - Username for authentication
  * @returns {Promise<{success: boolean, user?: object, error?: string}>}
  */
-export const loginBiometric = async (username) => {
+export const loginBiometric = async (username, location = null) => {
   try {
     // Check if WebAuthn is supported
     if (!isWebAuthnSupported()) {
@@ -204,7 +204,14 @@ export const loginBiometric = async (username) => {
       `${API_BASE_URL}/api/auth/webauthn/login/complete`,
       {
         credential,
-        challenge: options.challenge
+        challenge: options.challenge,
+        // Same location fields the password form sends. Biometric sign-in was the
+        // only login path that never sent a position, so enabling the login
+        // geofence left it as the unguarded way in.
+        ...(location && typeof location.latitude === "number" && typeof location.longitude === "number"
+          ? { latitude: location.latitude, longitude: location.longitude,
+              ...(typeof location.accuracy === "number" ? { accuracy: location.accuracy } : {}) }
+          : {}),
       },
       { withCredentials: true, headers: CSRF_HEADERS }
     );
@@ -296,7 +303,7 @@ export const deleteCredential = async (credentialId) => {
  * Device finds the credential automatically using Face ID / fingerprint / PIN
  * @returns {Promise<{success: boolean, user?: object, cancelled?: boolean, error?: string}>}
  */
-export const loginBiometricDiscoverable = async () => {
+export const loginBiometricDiscoverable = async (location = null) => {
   try {
     if (!isWebAuthnSupported()) {
       return { success: false, error: 'not_supported' };
@@ -325,7 +332,17 @@ export const loginBiometricDiscoverable = async () => {
     // Verify with backend
     const verificationResponse = await axios.post(
       `${API_BASE_URL}/api/auth/webauthn/login/complete`,
-      { credential, challenge: options.challenge },
+      {
+        credential,
+        challenge: options.challenge,
+        // Same location fields the password form sends. Biometric sign-in was the
+        // only login path that never sent a position, so enabling the login
+        // geofence left it as the unguarded way in.
+        ...(location && typeof location.latitude === "number" && typeof location.longitude === "number"
+          ? { latitude: location.latitude, longitude: location.longitude,
+              ...(typeof location.accuracy === "number" ? { accuracy: location.accuracy } : {}) }
+          : {}),
+      },
       { withCredentials: true, headers: CSRF_HEADERS }
     );
 

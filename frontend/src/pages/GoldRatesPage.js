@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertCircle, ChevronLeft, RefreshCw, TrendingDown, TrendingUp, Globe } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post, put } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -74,6 +75,413 @@ function TrendChart({ rates }) {
   );
 }
 
+// Helper to format numbers with proper locale
+function formatNumber(value, options = {}) {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  return Number(value).toLocaleString('en-IN', options);
+}
+
+// OHLC Card Component
+function OHLCCard({ label, value, color }) {
+  return (
+    <div className="rounded-lg border border-gray-100 bg-white px-3 py-2">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{label}</div>
+      <div className={`text-lg font-bold tabular-nums ${color}`}>
+        {value || '—'}
+      </div>
+    </div>
+  );
+}
+
+// Market Item Display Component
+function MarketItem({ label, value, unit, subtitle, highlight = false, netChange }) {
+  const showChange = netChange != null && Number.isFinite(Number(netChange));
+  const isPositive = showChange && Number(netChange) >= 0;
+  
+  return (
+    <div className={`bg-white px-6 py-4 ${highlight ? 'border-l-4 border-amber-500' : ''}`}>
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</div>
+        {showChange && (
+          <div className={`inline-flex items-center gap-1 text-xs font-semibold ${
+            isPositive ? 'text-emerald-700' : 'text-red-600'
+          }`}>
+            {isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+            {isPositive ? '+' : ''}{formatNumber(netChange, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
+        )}
+      </div>
+      <div className={`text-2xl font-bold tabular-nums ${highlight ? 'text-amber-800' : 'text-gray-900'}`}>
+        {value || '—'}
+      </div>
+      {subtitle && <div className="text-xs text-gray-500 mt-1">{subtitle}</div>}
+    </div>
+  );
+}
+
+// Radhika Live Market Section Component
+function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selectedRange, loadingHistory }) {
+  if (!radhikaData) {
+    return (
+      <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-amber-50 to-orange-50">
+            <Globe size={20} className="text-amber-700" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Radhika Live Market</h2>
+            <p className="text-xs text-gray-500">Real-time market feed · Updated continuously</p>
+          </div>
+        </div>
+        <div className="py-8 text-center text-sm text-gray-400">No market data available</div>
+      </section>
+    );
+  }
+
+  const items = radhikaData.items || {};
+  const lastUpdated = radhikaData.updated_at ? formatUpdatedAt(radhikaData.updated_at) : radhikaData.date;
+  const isStale = radhikaData.stale === true;
+
+  // Hero items
+  const goldUSD = items['GOLD$'] || {};
+  const usdInr = items['$'] || {};
+  const silverChorsa = items['1k-98.2'] || {};
+  const silver999 = items['1k999'] || {};
+
+  // Prepare chart data from history
+  const chartData = history.map(h => {
+    const hItems = h.items || {};
+    return {
+      date: h.date,
+      shortDate: new Date(h.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+      goldUSD: hItems['GOLD$']?.ltp || hItems['Gold']?.ltp || null,
+      usdInr: hItems['$']?.ltp || null,
+    };
+  }).filter(d => d.goldUSD !== null || d.usdInr !== null);
+
+  const CustomTooltip = ({ active, payload }) => {
+    if (!active || !payload || !payload.length) return null;
+    const data = payload[0].payload;
+    return (
+      <div className="rounded-lg border border-[#E8E0D2] bg-white px-3 py-2 shadow-lg">
+        <div className="text-xs font-semibold text-gray-900 mb-1">{data.date}</div>
+        {payload.map((entry, idx) => (
+          <div key={idx} className="text-xs text-gray-700">
+            <span className="font-medium">{entry.name}:</span>{' '}
+            {entry.dataKey === 'goldUSD' 
+              ? `$${formatNumber(entry.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              : `₹${formatNumber(entry.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            }
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white overflow-hidden">
+      {/* Header */}
+      <div className="border-b border-[#E8E0D2] bg-gradient-to-r from-amber-50 to-orange-50 px-6 py-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
+              <Globe size={20} className="text-amber-700" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Radhika Live Market</h2>
+              <p className="text-xs text-gray-600">Real-time market feed · Updated continuously</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {isStale && (
+              <span className="text-xs font-semibold text-orange-600 bg-orange-50 px-2 py-1 rounded">Stale</span>
+            )}
+            {lastUpdated && (
+              <div className="text-xs text-gray-500">Updated {lastUpdated}</div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Hero Numbers - 4 key items */}
+      <div className="border-b border-[#E8E0D2] bg-gradient-to-b from-white to-amber-50/30 px-6 py-5">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* GOLD$ (USD/oz) - Hero #1 */}
+          <div className="border-l-4 border-amber-500 pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Gold Spot</div>
+            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+              ${goldUSD.ltp ? formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">USD per troy ounce</div>
+            {goldUSD.net_change != null && (
+              <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
+                Number(goldUSD.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+              }`}>
+                {Number(goldUSD.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                {Number(goldUSD.net_change) >= 0 ? '+' : ''}${formatNumber(goldUSD.net_change, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            )}
+          </div>
+
+          {/* $ (USD/INR) - Hero #2 */}
+          <div className="border-l-4 border-amber-500 pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">USD / INR</div>
+            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+              ₹{usdInr.ltp ? formatNumber(usdInr.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">Exchange rate</div>
+            {usdInr.net_change != null && (
+              <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
+                Number(usdInr.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+              }`}>
+                {Number(usdInr.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                {Number(usdInr.net_change) >= 0 ? '+' : ''}₹{formatNumber(usdInr.net_change, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            )}
+          </div>
+
+          {/* 1k-98.2 (Silver Chorsa) - Hero #3 */}
+          <div className="border-l-4 border-amber-500 pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Silver Chorsa</div>
+            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+              ₹{silverChorsa.ltp ? formatNumber(silverChorsa.ltp, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '—'}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">INR per kg · 98.2% purity</div>
+            {silverChorsa.net_change != null && (
+              <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
+                Number(silverChorsa.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+              }`}>
+                {Number(silverChorsa.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                {Number(silverChorsa.net_change) >= 0 ? '+' : ''}₹{formatNumber(silverChorsa.net_change, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              </div>
+            )}
+          </div>
+
+          {/* 1k999 (999 Silver) - Hero #4 */}
+          <div className="border-l-4 border-amber-500 pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Silver 999</div>
+            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+              ₹{silver999.ltp ? formatNumber(silver999.ltp, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '—'}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">INR per kg · 99.9% purity</div>
+            {silver999.net_change != null && (
+              <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
+                Number(silver999.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+              }`}>
+                {Number(silver999.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                {Number(silver999.net_change) >= 0 ? '+' : ''}₹{formatNumber(silver999.net_change, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* OHLC Strip for Gold */}
+        {goldUSD.ltp && (
+          <div className="mt-6">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Gold Spot OHLC</div>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <OHLCCard label="Open" value={goldUSD.open ? `$${formatNumber(goldUSD.open, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-gray-700" />
+              <OHLCCard label="High" value={goldUSD.high ? `$${formatNumber(goldUSD.high, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-emerald-700" />
+              <OHLCCard label="Low" value={goldUSD.low ? `$${formatNumber(goldUSD.low, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-red-600" />
+              <OHLCCard label="Close" value={goldUSD.close ? `$${formatNumber(goldUSD.close, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-amber-800" />
+              <OHLCCard label="LTP" value={goldUSD.ltp ? `$${formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-amber-800" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Gold Items */}
+      <div className="border-b border-[#E8E0D2]">
+        <div className="bg-[#FAF8F3] px-6 py-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Gold</h3>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E8E0D2]">
+          {['10g', '92', '22c', '20c', '18c', '14c', '9c', 'GST', '(92)', '(22c)', '(20c)', '(18c)', '(14c)', '(9c)', 'Gold', 'GoldM'].map(key => {
+            const item = items[key];
+            if (!item || !item.ltp) return null;
+            return (
+              <MarketItem
+                key={key}
+                label={key}
+                value={`₹${formatNumber(item.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                subtitle={`Buy: ${item.buy ? '₹' + formatNumber(item.buy, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'} · Sell: ${item.sell ? '₹' + formatNumber(item.sell, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}`}
+                netChange={item.net_change}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Silver Items */}
+      <div className="border-b border-[#E8E0D2]">
+        <div className="bg-[#FAF8F3] px-6 py-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Silver</h3>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E8E0D2]">
+          {['SILVER$', '999GST', 'Silver', 'SilverM'].map(key => {
+            const item = items[key];
+            if (!item || !item.ltp) return null;
+            return (
+              <MarketItem
+                key={key}
+                label={key}
+                value={key === 'SILVER$' ? `$${formatNumber(item.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `₹${formatNumber(item.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                subtitle={`Buy: ${item.buy ? (key === 'SILVER$' ? '$' : '₹') + formatNumber(item.buy, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'} · Sell: ${item.sell ? (key === 'SILVER$' ? '$' : '₹') + formatNumber(item.sell, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}`}
+                netChange={item.net_change}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Indices */}
+      <div className="border-b border-[#E8E0D2]">
+        <div className="bg-[#FAF8F3] px-6 py-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Indices</h3>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E8E0D2]">
+          {['$-INDEX', 'SENSEX', 'NIFTY', 'BANKNIFTY', 'D-JONES', 'NASDAQ'].map(key => {
+            const item = items[key];
+            if (!item || !item.ltp) return null;
+            return (
+              <MarketItem
+                key={key}
+                label={key}
+                value={formatNumber(item.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                netChange={item.net_change}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Commodities */}
+      <div className="border-b border-[#E8E0D2]">
+        <div className="bg-[#FAF8F3] px-6 py-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Commodities</h3>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E8E0D2]">
+          {['GNEW', 'GMINI', 'SNEW', 'SMINI', 'CR$', 'CrudeOil', 'C-OILNEW', 'Copper', 'COPPERNEW', 'Zinc', 'Lead', 'NaturalGas', 'Aluminium'].map(key => {
+            const item = items[key];
+            if (!item || !item.ltp) return null;
+            return (
+              <MarketItem
+                key={key}
+                label={key}
+                value={key.includes('$') || key.includes('CR') ? `$${formatNumber(item.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `₹${formatNumber(item.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                netChange={item.net_change}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Charts Section */}
+      {chartData.length > 0 && (
+        <div className="border-t border-[#E8E0D2] px-6 py-5 bg-[#FAF8F3]">
+          {/* Range Selector */}
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-bold text-gray-900">Price Trends</h3>
+            <div className="inline-flex rounded-lg border border-[#E8E0D2] bg-white p-1">
+              {[
+                { label: '30D', value: 30 },
+                { label: '90D', value: 90 },
+                { label: '1Y', value: 365 },
+              ].map(({ label, value }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onRangeChange(value)}
+                  disabled={loadingHistory}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    selectedRange === value
+                      ? 'bg-amber-700 text-white'
+                      : 'text-gray-600 hover:text-gray-900'
+                  } disabled:opacity-50`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Gold Price Chart */}
+          {chartData.some(d => d.goldUSD !== null) && (
+            <div className="mb-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Gold Spot (USD/oz)</div>
+              <ResponsiveContainer width="100%" height={200}>
+                <AreaChart data={chartData}>
+                  <defs>
+                    <linearGradient id="goldGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#B58A3A" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#B58A3A" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <XAxis 
+                    dataKey="shortDate" 
+                    tick={{ fontSize: 11, fill: '#9A8674' }}
+                    stroke="#E7DCC6"
+                    tickLine={false}
+                  />
+                  <YAxis 
+                    tick={{ fontSize: 11, fill: '#9A8674' }}
+                    stroke="#E7DCC6"
+                    tickLine={false}
+                    tickFormatter={(value) => `$${value.toLocaleString('en-US')}`}
+                    domain={['dataMin - 50', 'dataMax + 50']}
+                  />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Area 
+                    type="monotone" 
+                    dataKey="goldUSD" 
+                    stroke="#B58A3A" 
+                    strokeWidth={2}
+                    fill="url(#goldGradient)" 
+                    name="Gold"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* USD/INR Chart */}
+          {chartData.some(d => d.usdInr !== null) && (
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">USD/INR Exchange Rate</div>
+              <ResponsiveContainer width="100%" height={160}>
+                <LineChart data={chartData}>
+                  <XAxis 
+                    dataKey="shortDate" 
+                    tick={{ fontSize: 11, fill: '#9A8674' }}
+                    stroke="#E7DCC6"
+                    tickLine={false}
+                  />
+                  <YAxis 
+                    tick={{ fontSize: 11, fill: '#9A8674' }}
+                    stroke="#E7DCC6"
+                    tickLine={false}
+                    tickFormatter={(value) => `₹${value.toFixed(0)}`}
+                    domain={['dataMin - 1', 'dataMax + 1']}
+                  />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Line 
+                    type="monotone" 
+                    dataKey="usdInr" 
+                    stroke="#5C0E1B" 
+                    strokeWidth={2}
+                    dot={false}
+                    name="USD/INR"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function GoldRatesPage() {
   const navigate = useNavigate();
   const [savedRates, setSavedRates] = useState(null);
@@ -84,6 +492,14 @@ export default function GoldRatesPage() {
   const [syncError, setSyncError] = useState('');
   const [rateSource, setRateSource] = useState('cash');
   const [savingSource, setSavingSource] = useState(false);
+
+  // Radhika market state
+  const [radhikaData, setRadhikaData] = useState(null);
+  const [radhikaHistory, setRadhikaHistory] = useState([]);
+  const [radhikaRange, setRadhikaRange] = useState(365);
+  const [loadingRadhika, setLoadingRadhika] = useState(true);
+  const [loadingRadhikaHistory, setLoadingRadhikaHistory] = useState(false);
+
   const { user } = useAuth();
 
   const loadSaved = useCallback(async ({ showLoading = false } = {}) => {
@@ -100,14 +516,14 @@ export default function GoldRatesPage() {
     } else if (todayResult.reason?.response?.status === 404) {
       setSavedRates(null);
     } else {
-      nextError = friendlyError(todayResult.reason, 'Could not load today’s gold rates.');
+      nextError = friendlyError(todayResult.reason, "Could not load today's gold rates.");
     }
 
     if (historyResult.status === 'fulfilled') {
       const data = historyResult.value.data || historyResult.value;
       setHistory(data.rates || []);
     } else {
-      nextError = nextError || friendlyError(historyResult.reason, 'Could not load gold rate history.');
+      nextError = nextError || friendlyError(historyResult.reason, "Could not load gold rate history.");
     }
     if (sourceResult?.status === 'fulfilled') {
       const data = sourceResult.value.data || sourceResult.value;
@@ -117,11 +533,57 @@ export default function GoldRatesPage() {
     setLoading(false);
   }, []);
 
+  const loadRadhikaRates = useCallback(async () => {
+    setLoadingRadhika(true);
+    try {
+      const [todayResult, historyResult] = await Promise.allSettled([
+        get('/radhika/rates'),
+        get(`/radhika/history?limit=${radhikaRange}`),
+      ]);
+
+      if (todayResult.status === 'fulfilled') {
+        const data = todayResult.value.data || todayResult.value;
+        setRadhikaData(data);
+      } else if (todayResult.reason?.response?.status === 401) {
+        console.warn('Radhika rates: authentication required');
+        setRadhikaData(null);
+      }
+
+      if (historyResult.status === 'fulfilled') {
+        const data = historyResult.value.data || historyResult.value;
+        setRadhikaHistory(data.snapshots || []);
+      }
+    } catch (error) {
+      console.warn('Radhika rates not available:', error);
+    } finally {
+      setLoadingRadhika(false);
+    }
+  }, [radhikaRange]);
+
+  const handleRadhikaRangeChange = async (newRange) => {
+    if (newRange === radhikaRange) return;
+    setRadhikaRange(newRange);
+    setLoadingRadhikaHistory(true);
+    try {
+      const result = await get(`/radhika/history?limit=${newRange}`);
+      const data = result.data || result;
+      setRadhikaHistory(data.snapshots || []);
+    } catch (error) {
+      console.warn('Failed to load Radhika history:', error);
+    } finally {
+      setLoadingRadhikaHistory(false);
+    }
+  };
+
   useEffect(() => {
     loadSaved({ showLoading: true });
-    const intervalId = window.setInterval(() => loadSaved(), REFRESH_INTERVAL_MS);
+    loadRadhikaRates();
+    const intervalId = window.setInterval(() => {
+      loadSaved();
+      loadRadhikaRates();
+    }, REFRESH_INTERVAL_MS);
     return () => window.clearInterval(intervalId);
-  }, [loadSaved]);
+  }, [loadSaved, loadRadhikaRates]);
 
   async function syncNow() {
     setSyncing(true);
@@ -133,7 +595,7 @@ export default function GoldRatesPage() {
       await loadSaved();
       toast.success('Gold rates updated from Radhika');
     } catch (error) {
-      const message = friendlyError(error, 'Could not update rates from Radhika. Try again.');
+      const message = friendlyError(error, "Could not update rates from Radhika. Try again.");
       setSyncError(message);
       toast.error(message);
     } finally {
@@ -149,7 +611,7 @@ export default function GoldRatesPage() {
       toast.success('POS rate source saved');
     } catch (error) {
       setRateSource(source === 'gst' ? 'cash' : 'gst');
-      toast.error(friendlyError(error, 'Could not save POS rate preference.'));
+      toast.error(friendlyError(error, "Could not save POS rate preference."));
     } finally {
       setSavingSource(false);
     }
@@ -170,7 +632,7 @@ export default function GoldRatesPage() {
               </button>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-bold text-gray-900 md:text-xl">Gold Rate Manager</h1>
-                <p className="truncate text-xs text-gray-500">Radhika Live · Cash and GST</p>
+                <p className="truncate text-xs text-gray-500">Radhika Live · International Markets</p>
               </div>
             </div>
             <button type="button" onClick={syncNow} disabled={syncing} className="inline-flex h-10 items-center gap-2 rounded-lg bg-amber-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
@@ -181,6 +643,18 @@ export default function GoldRatesPage() {
         </header>
 
         <main className="mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6">
+          {/* Radhika Live Market Section - NEW */}
+          {!loadingRadhika && (
+            <RadhikaLiveMarketSection 
+              radhikaData={radhikaData}
+              history={radhikaHistory}
+              onRangeChange={handleRadhikaRangeChange}
+              selectedRange={radhikaRange}
+              loadingHistory={loadingRadhikaHistory}
+            />
+          )}
+
+          {/* Shop Rates Section */}
           <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             {RATE_CARDS.map((card) => (
               <div key={card.key} className="rounded-lg border border-[#E8E0D2] bg-white p-4">
@@ -204,9 +678,9 @@ export default function GoldRatesPage() {
           )}
 
           <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
-            <div className="font-semibold text-gray-900">{savedRates ? 'Today’s rate is ready' : 'No rate saved yet'}</div>
+            <div className="font-semibold text-gray-900">{savedRates ? "Today's rate is ready" : "No rate saved yet"}</div>
             <div className="mt-1 text-xs text-gray-500">
-              {lastUpdated ? `Last updated ${lastUpdated}` : 'Use Update now to fetch today’s Radhika rates.'}
+              {lastUpdated ? `Last updated ${lastUpdated}` : "Use Update now to fetch today's Radhika rates."}
             </div>
             <div className="mt-1 text-xs text-gray-500">Checks for new rates every 5 minutes.</div>
           </section>

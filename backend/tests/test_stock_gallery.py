@@ -139,12 +139,14 @@ def test_r2_orphan_scan_includes_all_stock_image_fields():
         "image_urls": ["/api/images/front.jpg", "/api/images/side.jpg"],
         "thumbnail_url": "/api/images/front.jpg",
         "supplier_tag_image_url": "/api/images/tag.jpg",
+        "supplier_tag_image_urls": ["/api/images/tag-back.jpg"],
     })
 
     assert references == [
         "/api/images/front.jpg",
         "/api/images/side.jpg",
         "/api/images/tag.jpg",
+        "/api/images/tag-back.jpg",
     ]
 
 
@@ -174,6 +176,7 @@ def test_r2_orphan_scan_collects_every_saved_multi_photo_stock_key(monkeypatch):
         ],
         "thumbnail_url": "/api/images/stock/front.jpg",
         "supplier_tag_image_url": "/api/images/stock/tag.jpg",
+        "supplier_tag_image_urls": ["/api/images/stock/tag-back.jpg"],
     }])
     monkeypatch.setattr(
         r2_images.database,
@@ -202,6 +205,7 @@ def test_r2_orphan_scan_collects_every_saved_multi_photo_stock_key(monkeypatch):
         "stock/front.jpg",
         "stock/side.jpg",
         "stock/tag.jpg",
+        "stock/tag-back.jpg",
     }.issubset(references)
 
 
@@ -404,3 +408,75 @@ def test_share_state_accepts_naive_mongo_expiry_dates():
         {"expires_at": (now - timedelta(minutes=1)).replace(tzinfo=None)},
         now,
     ) == "expired"
+
+
+def test_share_cap_covers_what_the_public_viewer_renders():
+    # A share the viewer would truncate is acceptable; a share the viewer can
+    # render but the API refuses is not. 492 pieces under 4g hit the old 200.
+    assert stock_gallery.MAX_SHARE_ITEMS == stock_gallery.MAX_PREVIEW_ITEMS
+    assert stock_gallery.MAX_SHARE_ITEMS >= 500
+
+
+def test_pin_attempts_lock_the_share(monkeypatch):
+    # A 4-digit PIN is 10,000 guesses; the share must lock, not just the IP.
+    from fastapi import HTTPException, Response
+
+    written = {}
+
+    class _Shares:
+        async def update_one(self, flt, update):
+            written.update(update["$set"])
+
+    class _Db:
+        db = SimpleNamespace(stock_gallery_shares=_Shares())
+
+    share = {"id": "s1", "pin_hash": "h", "pin_salt": "s", "pin_failed_attempts": 4}
+
+    async def _load(token):
+        return dict(share)
+
+    monkeypatch.setattr(stock_gallery, "_load_public_share", _load)
+    monkeypatch.setattr(stock_gallery, "_verify_pin", lambda *a: False)
+    monkeypatch.setattr(stock_gallery, "database", _Db())
+
+    payload = SimpleNamespace(pin="1234", refresh=False)
+    with pytest.raises(HTTPException) as failed:
+        asyncio.run(stock_gallery.unlock_public_gallery(None, Response(), "t" * 32, payload))
+    assert failed.value.status_code == 403
+    assert written["pin_failed_attempts"] == 0
+    assert written["pin_locked_until"] > datetime.utcnow()
+
+    # While locked, a correct-looking attempt is refused without touching the PIN.
+    share["pin_locked_until"] = datetime.utcnow() + timedelta(minutes=5)
+    with pytest.raises(HTTPException) as locked:
+        asyncio.run(stock_gallery.unlock_public_gallery(None, Response(), "t" * 32, payload))
+    assert locked.value.status_code == 429
+
+
+def test_pin_screen_does_not_name_the_customer(monkeypatch):
+    # The link is forwarded before the PIN is known, so the customer's name and
+    # the free-text title stay hidden until the PIN is entered.
+    from fastapi import Response
+
+    share = {
+        "id": "s1",
+        "pin_hash": "h",
+        "pin_salt": "s",
+        "title": "Mehta ji wedding set",
+        "customer_label": "Mehta ji",
+        "expires_at": datetime.utcnow(),
+    }
+
+    async def _load(token):
+        return dict(share)
+
+    monkeypatch.setattr(stock_gallery, "_load_public_share", _load)
+
+    payload = asyncio.run(
+        stock_gallery.get_public_gallery(None, Response(), "t" * 32, False)
+    )
+
+    assert payload["pin_required"] is True
+    assert payload["title"] == "Navrang Jewellers Collection"
+    assert "customer_label" not in payload
+    assert "Mehta" not in str(payload)

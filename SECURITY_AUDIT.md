@@ -7,6 +7,56 @@
 
 ---
 
+## Status update — 2026-10-22
+
+Re-verified against the live host. Several claims below are outdated or were
+wrong when written; read this section first.
+
+### Corrections (not true today)
+
+- **#1 Production secrets committed in Git (CRITICAL) — false.** Across all
+  2,669 commits, `backend/.env` and `frontend/.env` were committed once during
+  scaffolding with only `mongodb://localhost`, `test_database` and
+  `CORS_ORIGINS=*`. No live secret is in history. The GitHub repo is private.
+- **#5 Many routers have no rate limits — a global limit exists.** Measured:
+  599 requests passed, then 429. Login is separately capped at 5/minute.
+- **#6 Redis exposed without authentication — not present.** `nj-redis` runs
+  with `--requirepass` and publishes no host port.
+- **#7 MongoDB port bound to localhost — tighter than described.** `--auth`,
+  `--keyFile`, replica set, no published port.
+- **#14 No security headers — present.** HSTS preload, nosniff, frame DENY,
+  referrer policy, applied by app middleware.
+- **#15 CORS `allow_credentials` with cross-site origins — fine.** Origins are
+  an explicit allowlist, not `*`.
+- **#2/#3/#4 stored XSS in invoice, delivery and reconciliation — escaped.**
+  No `|safe` in invoice templates, no raw-HTML sinks in the frontend, delivery
+  and gold-purchase renderers use `html_escape`.
+
+### Shipped on 2026-10-22
+
+- Receipt lookup by receipt number was not firm-scoped (`0f0963ed`).
+- PIN-protected gallery returned the customer's name before PIN entry (`0f0963ed`).
+- WebAuthn login ignored `credentials_invalidated_at` (`dddd8410`).
+- ReportLab parsed user text in hallmark dispatch and invoice HSN, giving blind
+  SSRF and local file read (`3d6e9ad8`).
+- R2 signed-URL endpoints signed arbitrary object keys (`8169419b`).
+- `.env` and four backups were world-readable; now `600`.
+- The firm hash is no longer in the public JS bundle.
+
+### Still open
+
+- OpenAI key is routed through `api.openai.fans`, a third-party proxy. Rotate it.
+- `api.nj.zexus.co` resolves straight to the origin IP `140.245.215.236`, so the
+  Cloudflare proxy and WAF are bypassable for the API subdomain.
+- ~~A `test` user with admin role exists.~~ Disabled 2026-10-22. It had never
+  logged in. Re-enable with `is_active: true` on that user if it is ever needed.
+- `starlette==0.37.2` carries CVE-2024-47874; fixing needs a FastAPI bump.
+- Stock-gallery share create, edit and duplicate require only `stock.view`.
+- Customer KYC (`aadhar`, `pan`) is returned unmasked by
+  `GET /billing/customer-search` and `GET /customers/{id}`.
+
+---
+
 ## Executive Summary (ELI5)
 
 Think of your ERP like a jewellery shop with a strong front door but a few open windows.  

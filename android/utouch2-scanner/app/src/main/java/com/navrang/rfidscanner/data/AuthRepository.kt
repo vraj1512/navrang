@@ -36,7 +36,7 @@ class AuthRepository(
 
     suspend fun login(username: String, password: String, rememberMe: Boolean): UserDto {
         cookies.clear()
-        val response = api.login(LoginRequest(username.trim(), password, rememberMe = true))
+        val response = api.login(LoginRequest(username.trim(), password, rememberMe = rememberMe))
         check(cookies.hasSession()) { "Login did not establish a secure cookie session." }
         requireScannerPermissions(response.user)
         currentUser = response.user

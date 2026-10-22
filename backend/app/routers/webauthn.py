@@ -703,6 +703,25 @@ async def login_complete(
                 detail="User not found"
             )
 
+        # Login geofence. The password path already checked this; biometric
+        # sign-in skipped it entirely, so a block geofence did not cover the
+        # fastest way in. Same service, same decision, same audit trail.
+        from app.services.login_geofence_service import check_login_location
+        client_ip = request.client.host if request.client else "unknown"
+        location_allowed, location_detail = await check_login_location(
+            user,
+            verification.latitude,
+            verification.longitude,
+            verification.accuracy,
+            client_ip,
+        )
+        if not location_allowed:
+            raise HTTPException(
+                status_code=403,
+                detail=location_detail.get("message")
+                or "Sign-in is not allowed from this location. Please contact the owner.",
+            )
+
         # Check if user is soft-deleted
         if user.get("deleted_at") is not None:
             await create_audit_log(
@@ -788,6 +807,10 @@ async def login_complete(
             is_active=user.get("is_active", True),
             allowed_login_start=user.get("allowed_login_start"),
             allowed_login_end=user.get("allowed_login_end"),
+            login_geofence_exempt_until=user.get("login_geofence_exempt_until"),
+            login_geofence_exempt_reason=user.get("login_geofence_exempt_reason"),
+            login_geofence_exempt_by=user.get("login_geofence_exempt_by"),
+            login_geofence_exempt_at=user.get("login_geofence_exempt_at"),
             biometric_enabled=user.get("biometric_enabled", False),
             webauthn_credentials=user.get("webauthn_credentials", []),
             created_at=user["created_at"],

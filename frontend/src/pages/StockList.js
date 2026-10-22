@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Filter, ImageOff, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Combine, Filter, ImageOff, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, Unlink, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -135,9 +135,17 @@ export default function StockList() {
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [printingTags, setPrintingTags] = useState(() => new Set());
+  const [tagProfiles, setTagProfiles] = useState([]);
+  const [printProfile, setPrintProfile] = useState('');
   const [recentBatches, setRecentBatches] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
   const [noTagBusy, setNoTagBusy] = useState(() => new Set());
+  // Set / combination modal state
+  const [setModal, setSetModal] = useState(null); // { item } when open
+  const [setTagInput, setSetTagInput] = useState('');
+  const [setNote, setSetNote] = useState('');
+  const [setSaving, setSetSaving] = useState(false);
+  const [setBusy, setSetBusy] = useState(() => new Set());
   // Admin invoice-link modal state
   const [linkModal, setLinkModal] = useState(null); // { item } when open
   const [linkInvoiceNumber, setLinkInvoiceNumber] = useState('');
@@ -240,6 +248,18 @@ export default function StockList() {
       .catch(() => { /* stock list remains usable if batch history is unavailable */ });
   }, []);
 
+  // Load tag/label profiles so the print button targets the tag roll you loaded.
+  useEffect(() => {
+    get('/stock/label-profiles')
+      .then((res) => {
+        const profiles = res.data?.profiles || [];
+        setTagProfiles(profiles);
+        const active = profiles.find((p) => p.is_active) || profiles[0];
+        if (active) setPrintProfile(active.profile);
+      })
+      .catch(() => { /* printing still uses the server's active profile */ });
+  }, []);
+
   async function changeStatus(tagNumber, newStatus) {
     try {
       await post(`/stock/${tagNumber}/status`, { new_status: newStatus });
@@ -253,7 +273,10 @@ export default function StockList() {
   async function printLabel(tagNumber) {
     setPrintingTags((current) => new Set(current).add(tagNumber));
     try {
-      const res = await post('/stock/print-queue', { tag_number: Number(tagNumber) });
+      const res = await post('/stock/print-queue', {
+        tag_number: Number(tagNumber),
+        ...(printProfile ? { profile: printProfile } : {}),
+      });
       const data = res.data || res;
       if (!data?.job?.id && !data?.job_id && !data?.id) throw new Error('Print queue did not return a job');
       toast.success('RFID tag queued for printer. Scan after printing to verify.');
@@ -293,6 +316,63 @@ export default function StockList() {
       setNoTagBusy((current) => {
         const next = new Set(current);
         next.delete(tagNumber);
+        return next;
+      });
+    }
+  }
+
+  function openSetModal(item) {
+    setSetModal({ item });
+    setSetTagInput('');
+    setSetNote(item.set_note || '');
+  }
+
+  async function submitSetLink(e) {
+    e.preventDefault();
+    if (!setModal) return;
+    const anchorTag = setModal.item.tag_number;
+    const extraTags = setTagInput
+      .split(/[\s,]+/)
+      .map((t) => parseInt(t, 10))
+      .filter((t) => Number.isInteger(t) && t > 0);
+    const unique = [...new Set([anchorTag, ...extraTags])];
+    if (unique.length < 2) {
+      toast.error('Enter at least one more tag number to combine');
+      return;
+    }
+    setSetSaving(true);
+    try {
+      const res = await post(`/stock/${anchorTag}/set-link`, { tag_numbers: unique, note: setNote.trim() || null });
+      const data = res.data || res;
+      toast.success(data?.message || `Combined ${unique.length} tags into one set`);
+      setSetModal(null);
+      load();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Could not combine tags');
+    } finally {
+      setSetSaving(false);
+    }
+  }
+
+  async function unlinkSet(item) {
+    const members = (item.set_member_tags || []).filter((t) => t !== item.tag_number);
+    const message = members.length >= 2
+      ? `Remove tag ${item.tag_number} from the set? Tags ${members.join(', ')} stay combined.`
+      : `Break the set? Tags ${(item.set_member_tags || [item.tag_number]).join(', ')} become standalone again.`;
+    if (!window.confirm(message)) return;
+    setSetBusy((current) => new Set(current).add(item.tag_number));
+    try {
+      const body = members.length >= 2 ? { tag_number: item.tag_number } : {};
+      const res = await post(`/stock/${item.tag_number}/set-unlink`, body);
+      const data = res.data || res;
+      toast.success(data?.message || 'Set updated');
+      load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not update the set');
+    } finally {
+      setSetBusy((current) => {
+        const next = new Set(current);
+        next.delete(item.tag_number);
         return next;
       });
     }
@@ -536,6 +616,18 @@ export default function StockList() {
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
           </select>
+          {canPrintStock && tagProfiles.length > 0 && (
+            <label className="inline-flex items-center gap-1 bg-white border rounded-lg px-2 py-2 text-sm" title="Which tag roll is loaded in the printer">
+              <Printer size={15} className="text-gray-400" />
+              <select value={printProfile} onChange={(e) => setPrintProfile(e.target.value)} className="outline-none bg-transparent text-sm">
+                {tagProfiles.map((p) => (
+                  <option key={p.profile} value={p.profile}>
+                    {p.display_name || p.profile}{p.is_active ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'}`}>
             <Filter size={15} /> More filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
           </button>
@@ -592,6 +684,11 @@ export default function StockList() {
                     </div>
                     <div className="text-xs text-gray-500 mt-0.5">
                       {it.category} · {it.purity} · net {fmtWeight(it.net_weight_grams)}
+                      {Number(it.og_net_weight_grams) > 0 && (
+                        <span className="ml-1.5 inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800" title="OG weight: actual metal weight without bed/stones (internal only)">
+                          OG {fmtWeight(it.og_net_weight_grams)}
+                        </span>
+                      )}
                       {it.huid ? ` · HUID ${it.huid}` : ''}
                       {it.location ? ` · ${it.location}` : ''}
                       {it.shelf ? ` (${it.shelf})` : ''}
@@ -599,6 +696,25 @@ export default function StockList() {
                     {(it.supplier_name || it.wastage_percent !== undefined) && (
                       <div className="mt-1 text-[11px] text-[#7A685C]">
                         {it.supplier_name || 'No supplier'} · supplier wastage {Number(it.wastage_percent || 0)}%
+                      </div>
+                    )}
+                    {it.set_group_id && (it.set_member_tags || []).length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-[11px] font-semibold text-violet-800">
+                          <Combine size={12} /> Set · {(it.set_member_tags || []).map((t) => `#${t}`).join(' + ')}
+                        </span>
+                        {it.set_note && <span className="text-[11px] text-violet-700">{it.set_note}</span>}
+                        {canEditStock && !it.invoice_id && it.status !== 'sold' && (
+                          <button
+                            type="button"
+                            onClick={() => unlinkSet(it)}
+                            disabled={setBusy.has(it.tag_number)}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-violet-700 hover:bg-violet-50 disabled:opacity-40"
+                            title="Remove from set"
+                          >
+                            <Unlink size={12} /> Unlink
+                          </button>
+                        )}
                       </div>
                     )}
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#7A685C]">
@@ -641,6 +757,16 @@ export default function StockList() {
                           aria-label={`Allow selling tag ${it.tag_number} in POS without its RFID tag`}
                         >
                           <Tags size={16} />
+                        </button>
+                      )}
+                      {canEditStock && !it.invoice_id && it.status !== 'sold' && (
+                        <button
+                          onClick={() => openSetModal(it)}
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-violet-50 text-violet-700"
+                          title={it.set_group_id ? 'Edit set combination' : 'Combine into set'}
+                          aria-label={`${it.set_group_id ? 'Edit set combination for' : 'Combine'} tag ${it.tag_number}`}
+                        >
+                          <Combine size={16} />
                         </button>
                       )}
                       {canEditStock && (
@@ -759,6 +885,51 @@ export default function StockList() {
                 <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="flex-1 rounded-lg border border-gray-300 py-2 text-sm hover:bg-gray-50 disabled:opacity-40">Cancel</button>
                 <button type="submit" disabled={linkSaving || !linkInvoiceNumber.trim()} className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-40">
                   {linkSaving ? 'Linking…' : 'Link & mark sold'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {setModal && setModal.item && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !setSaving && setSetModal(null)}>
+          <div className="w-full max-w-md rounded-t-2xl bg-white p-4 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-base font-semibold"><Combine size={18} className="text-violet-600" /> Combine into set · tag #{setModal.item.tag_number}</h2>
+              <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="rounded p-1 hover:bg-gray-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="mb-3 rounded-lg bg-violet-50 border border-violet-200 p-2.5 text-xs text-violet-900">
+              <div className="font-semibold">{setModal.item.item_name} · {setModal.item.purity}</div>
+              <div className="mt-1">Link these tags as one sellable set (e.g. half set + tops). Each piece still sells separately at its own price. Selling one member removes it from the set.</div>
+              {setModal.item.set_group_id && (
+                <div className="mt-1">Current set: <b>{(setModal.item.set_member_tags || []).map((t) => `#${t}`).join(' + ')}</b>. Entering new tags re-creates the set with them.</div>
+              )}
+            </div>
+            <form onSubmit={submitSetLink} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-600">Other tag numbers * <span className="text-gray-400">(comma or space separated, excluding #{setModal.item.tag_number})</span></label>
+                <input
+                  value={setTagInput}
+                  onChange={(e) => setSetTagInput(e.target.value)}
+                  placeholder={`e.g. ${setModal.item.tag_number + 1}, ${setModal.item.tag_number + 2}`}
+                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm font-mono"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-600">Set label (optional)</label>
+                <input
+                  value={setNote}
+                  onChange={(e) => setSetNote(e.target.value)}
+                  placeholder="e.g. Half set + tops"
+                  maxLength={100}
+                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"
+                />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="flex-1 rounded-lg border border-gray-300 py-2 text-sm hover:bg-gray-50 disabled:opacity-40">Cancel</button>
+                <button type="submit" disabled={setSaving || !setTagInput.trim()} className="flex-1 rounded-lg bg-violet-600 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-40">
+                  {setSaving ? 'Combining…' : 'Combine tags'}
                 </button>
               </div>
             </form>

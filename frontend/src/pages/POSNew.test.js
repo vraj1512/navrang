@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { get } from '../utils/api';
-import POSNew, { calcItem, normalizeInvoiceItemTracking } from './POSNew';
+import POSNew, { calcItem, normalizeInvoiceItemTracking, recalculateHmProcessCharges } from './POSNew';
 
 
 const mockNavigate = jest.fn();
@@ -75,6 +75,16 @@ describe('POS item entry calculations', () => {
     expect(taxFree.total_value_before_tax).toBe(2150);
     expect(taxFree.cgst_amount + taxFree.sgst_amount + taxFree.igst_amount).toBe(0);
     expect(taxFree.total_value).toBe(2150);
+  });
+
+  test('recalculates HM process charges when the quotation base changes', () => {
+    const items = recalculateHmProcessCharges([
+      { description: 'Ring', net_weight: 2, metal_rate: 1000, addons: [] },
+      { description: 'Tops', net_weight: 1, metal_rate: 1000, addons: [{ addon_type: 'HM STAMP PROCESS CHECKING CARD', percent: 1.5, amount: 0 }] },
+    ], 'none');
+
+    expect(items[1].addons[0].amount).toBe(45);
+    expect(items[1].total_value_before_tax).toBe(1045);
   });
 });
 

@@ -67,6 +67,10 @@ class StockAddon(BaseModel):
     amount: float = Field(0.0, ge=0)
 
 
+def copper_core_weight(addons: List[StockAddon]) -> float:
+    return sum(addon.weight for addon in addons if str(addon.addon_type).strip().lower() in {"copper core", "copper core pipe"})
+
+
 class StockHuid(BaseModel):
     """One physical piece's Hallmark Unique ID and its hallmarking details.
 
@@ -104,6 +108,16 @@ class StockItemBase(BaseModel):
     packaging_weight_grams: float = Field(0.0, ge=0, description="Thread, box, fastener — non-piece materials (optional)")
     melting_ghat_grams: float = Field(0.0, ge=0, description="Gold dust/powder lost during casting, charged by some suppliers (optional)")
     net_weight_grams: float = Field(0.0, ge=0, description="Auto-calculated: gross - less - packaging - melting_ghat. Pure gold weight.")
+    og_net_weight_grams: Optional[float] = Field(
+        None,
+        ge=0,
+        description=(
+            "OG (original) net weight: the true metal weight without bed/stones, kept for "
+            "internal records when a supplier's stated NW differs (e.g. antique purchases). "
+            "Informational only — selling NW, tags, POS and invoices never use this value. "
+            "None means not recorded."
+        ),
+    )
 
     # Making Charges (fixed shop decisions — locked at stock entry)
     # Gold rate is NOT stored here. It is fetched live at POS (today's rate).
@@ -142,6 +156,8 @@ class StockItemBase(BaseModel):
     image_rotations: List[int] = Field(default_factory=list, description="Clockwise quarter-turn orientation for each product image")
     thumbnail_url: Optional[str] = Field(None, description="Thumbnail image URL")
     supplier_tag_image_url: Optional[str] = Field(None, description="Photo of the supplier's physical tag")
+    supplier_tag_image_urls: List[str] = Field(default_factory=list, description="Extra supplier tag photos, such as the back")
+    supplier_tag_image_rotations: List[int] = Field(default_factory=list, description="Clockwise quarter-turn orientation for supplier tag photos")
 
     # Status & Location
     status: StockStatus = Field(StockStatus.PENDING_HALLMARK, description="Current status. Default is pending_hallmark for new supplier pieces. Import tool sets in_stock directly.")
@@ -161,6 +177,25 @@ class StockItemBase(BaseModel):
 
     # Additional Info
     notes: Optional[str] = Field(None, description="Any additional notes")
+
+    # Set / combination grouping (e.g. half set + tops sold together or separately)
+    set_group_id: Optional[str] = Field(
+        None,
+        max_length=60,
+        description=(
+            "Shared identifier linking pieces that form one sellable set "
+            "(e.g. half set 14646 + tops 14647). None when the piece is standalone."
+        ),
+    )
+    set_member_tags: List[int] = Field(
+        default_factory=list,
+        description="All tag numbers in the set, including this item's own tag. Empty when standalone.",
+    )
+    set_note: Optional[str] = Field(
+        None,
+        max_length=100,
+        description="Optional human label for the set, e.g. 'Half set + tops'",
+    )
 
 
 HUID_CODE_PATTERN = __import__("re").compile(r"^[A-Z0-9]{6}$")
@@ -248,6 +283,10 @@ class StockItemCreate(StockItemBase):
 
     @model_validator(mode="after")
     def calculate_and_validate_net_weight(self):
+        # One canonical spelling prevents Ring/RING and Mangalsutra/MANGALSUTRA
+        # from becoming separate categories in every stock-entry workflow.
+        self.item_name = " ".join(self.item_name.split()).upper()
+        self.category = " ".join(self.category.split()).upper()
         normalized_manager_ids = [str(value or "").strip() for value in self.huid_manager_entry_ids]
         if any(not value for value in normalized_manager_ids):
             raise ValueError("HUID Manager entry IDs cannot be blank")
@@ -266,13 +305,22 @@ class StockItemCreate(StockItemBase):
             self.gross_weight_grams
             - self.less_weight_grams
             - self.packaging_weight_grams
-            - self.melting_ghat_grams,
+            - self.melting_ghat_grams
+            - copper_core_weight(self.addons),
             4,
         )
         if net_weight <= 0:
             raise ValueError("Net weight must be greater than zero after deductions")
         self.net_weight_grams = net_weight
+        # Zero is never a meaningful OG weight; treat it as "not recorded".
+        if self.og_net_weight_grams is not None and self.og_net_weight_grams <= 0:
+            self.og_net_weight_grams = None
         self.huids = normalize_stock_huids(self.huids)
+        if copper_core_weight(self.addons) > 0:
+            self.huids = []
+            self.huid = None
+            self.hallmark_state = "stamped_no_huid"
+            self.has_bis_hallmark = False
         self.image_rotations = normalize_stock_image_rotations(self.image_rotations, len(self.image_urls))
         derived = derive_huid_string(self.huids, self.huid)
         if derived:
@@ -410,6 +458,7 @@ class StockItemUpdate(BaseModel):
     packaging_weight_grams: Optional[float] = Field(None, ge=0)
     melting_ghat_grams: Optional[float] = Field(None, ge=0)
     net_weight_grams: Optional[float] = Field(None, ge=0)
+    og_net_weight_grams: Optional[float] = Field(None, ge=0, description="OG net weight (true metal weight without bed/stones) for internal records; informational only")
     making_code: Optional[str] = None
     making_charges: Optional[float] = Field(None, ge=0)
     making_charge_type: Optional[Literal["Fixed", "/g", "%"]] = None
@@ -430,6 +479,8 @@ class StockItemUpdate(BaseModel):
     image_rotations: Optional[List[int]] = None
     thumbnail_url: Optional[str] = None
     supplier_tag_image_url: Optional[str] = None
+    supplier_tag_image_urls: Optional[List[str]] = None
+    supplier_tag_image_rotations: Optional[List[int]] = None
     status: Optional[StockStatus] = None
     location: Optional[StockLocation] = None
     shelf: Optional[str] = None
@@ -445,6 +496,9 @@ class StockItemUpdate(BaseModel):
     batch_id: Optional[str] = None
     storage_location_name: Optional[str] = None
     notes: Optional[str] = None
+    set_group_id: Optional[str] = Field(None, max_length=60)
+    set_member_tags: Optional[List[int]] = None
+    set_note: Optional[str] = Field(None, max_length=100)
     rfid_epc: Optional[str] = None
     rfid_tid: Optional[str] = None
     rfid_encoded_at: Optional[str] = None
@@ -533,6 +587,11 @@ class PrintQueueRequest(BaseModel):
     copies: int = Field(1, ge=1, le=1)
     force_reprint: bool = False
     reason: Optional[str] = None
+    profile: Optional[str] = Field(
+        None,
+        max_length=60,
+        description="Label profile name to print with. Defaults to the active profile.",
+    )
 
 
 class BulkPrintQueueRequest(BaseModel):

@@ -15,6 +15,7 @@ PUBLIC_PATHS: Iterable[str] = {
     "/api/health/version",  # 🔒 FIX: Public version endpoint (no sensitive data)
     "/api/ping",  # 🔒 FIX: Public connectivity check
     "/api/auth/login",
+    "/api/auth/login-policy",  # Public boolean: does sign-in need a location?
     "/api/auth/logout",
     "/api/auth/webauthn/login/options",  # 🔐 WebAuthn login - user is logging in (not authenticated yet)
     "/api/auth/webauthn/login/complete",  # 🔐 WebAuthn login completion - user is logging in
