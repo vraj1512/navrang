@@ -1061,10 +1061,11 @@ async def get_public_gallery(
     _privacy_headers(response)
     share = await _load_public_share(token)
     if share.get("pin_hash"):
+        # Links get forwarded before the PIN is known, so nothing that names the
+        # customer rides along: title is free text and usually carries the name.
         return {
             "pin_required": True,
-            "title": share.get("title") or "Navrang Jewellers Collection",
-            "customer_label": share.get("customer_label"),
+            "title": "Navrang Jewellers Collection",
             "expires_at": _utc_iso(share["expires_at"]),
         }
     if not refresh:
