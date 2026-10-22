@@ -241,7 +241,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       const url = res.url || res.filename;
       if (!url) throw new Error('No URL returned');
       const newItems = detail.items.map((it, i) => i === idx ? { ...it, item_image: url } : it);
-      await put(`/invoices/${invoice.id}`, { items: newItems });
+      await apiClient.patch(`/invoices/${invoice.id}/items/${idx}/image`, { image_url: url });
       setDetail(prev => ({ ...prev, items: newItems }));
       toast.success('Invoice photo saved', { id: toastId });
     } catch (e) {
@@ -254,7 +254,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     if (pickerItemIdx === null || !detail?.items) return;
     const newItems = detail.items.map((it, i) => i === pickerItemIdx ? { ...it, item_image: url } : it);
     try {
-      await put(`/invoices/${invoice.id}`, { items: newItems });
+      await apiClient.patch(`/invoices/${invoice.id}/items/${pickerItemIdx}/image`, { image_url: url });
       setDetail(prev => ({ ...prev, items: newItems }));
       toast.success('Photo attached from gallery');
     } catch (e) {
