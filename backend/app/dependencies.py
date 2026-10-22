@@ -348,6 +348,18 @@ def request_firm(request: Request) -> str:
         return "NJ"
 
 
+def session_firm(firm_id: Optional[str], request: Request) -> str:
+    """Which firm's data this request may see.
+
+    The session decides, not the query string. ?firm_id defaulted to "NJ", so an
+    IE1 session that omitted it was shown NJ's data. The firm token always wins,
+    so a stale ?firm_id=NJ cannot widen the view either. Asking for IE1 without
+    a firm token still raises 403.
+    """
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    return "IE1" if request_firm(request) == "IE1" else firm_id
+
+
 def require_document_firm(document: dict, request: Request, detail: str = "Not found") -> None:
     """Writes never cross firms; legacy rows without firm_id belong to NJ."""
     if (document.get("firm_id") or "NJ") != request_firm(request):
