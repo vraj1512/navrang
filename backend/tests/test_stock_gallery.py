@@ -451,3 +451,32 @@ def test_pin_attempts_lock_the_share(monkeypatch):
     with pytest.raises(HTTPException) as locked:
         asyncio.run(stock_gallery.unlock_public_gallery(None, Response(), "t" * 32, payload))
     assert locked.value.status_code == 429
+
+
+def test_pin_screen_does_not_name_the_customer(monkeypatch):
+    # The link is forwarded before the PIN is known, so the customer's name and
+    # the free-text title stay hidden until the PIN is entered.
+    from fastapi import Response
+
+    share = {
+        "id": "s1",
+        "pin_hash": "h",
+        "pin_salt": "s",
+        "title": "Mehta ji wedding set",
+        "customer_label": "Mehta ji",
+        "expires_at": datetime.utcnow(),
+    }
+
+    async def _load(token):
+        return dict(share)
+
+    monkeypatch.setattr(stock_gallery, "_load_public_share", _load)
+
+    payload = asyncio.run(
+        stock_gallery.get_public_gallery(None, Response(), "t" * 32, False)
+    )
+
+    assert payload["pin_required"] is True
+    assert payload["title"] == "Navrang Jewellers Collection"
+    assert "customer_label" not in payload
+    assert "Mehta" not in str(payload)
