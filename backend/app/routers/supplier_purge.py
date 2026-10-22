@@ -125,6 +125,7 @@ async def _source_still_referenced_elsewhere(supplier_id: str, src_key: str) -> 
             {"image_urls": {"$elemMatch": {"$regex": pattern}}},
             {"thumbnail_url": {"$regex": pattern}},
             {"supplier_tag_image_url": {"$regex": pattern}},
+            {"supplier_tag_image_urls": {"$elemMatch": {"$regex": pattern}}},
         ]
     }, {"_id": 1})
     if stock_hit:

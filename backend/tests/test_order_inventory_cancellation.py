@@ -6,6 +6,13 @@ from unittest.mock import AsyncMock
 import pytest
 
 
+class _FirmRequest:
+    """Minimal Request stand-in: verify_firm_access only reads headers and
+    query params, and returns immediately for the NJ firm."""
+    headers: dict = {}
+    query_params: dict = {}
+
+
 os.environ.setdefault(
     "JWT_SECRET_KEY",
     "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
@@ -133,6 +140,8 @@ def test_soft_cancel_does_not_mutate_order_when_inventory_rate_is_invalid(monkey
     with pytest.raises(orders.HTTPException) as error:
         asyncio.run(orders.cancel_order(
             "order-1",
+            request=_FirmRequest(),
+            firm_id="NJ",
             force=False,
             reason="Customer cancelled this order",
             current_user=current_user(),
@@ -158,6 +167,8 @@ def test_soft_cancel_retry_does_not_replay_inventory_release(monkeypatch):
     with pytest.raises(RuntimeError, match="injected order update failure"):
         asyncio.run(orders.cancel_order(
             "order-1",
+            request=_FirmRequest(),
+            firm_id="NJ",
             force=False,
             reason="Customer cancelled this order",
             current_user=current_user(),
@@ -165,6 +176,8 @@ def test_soft_cancel_retry_does_not_replay_inventory_release(monkeypatch):
 
     result = asyncio.run(orders.cancel_order(
         "order-1",
+        request=_FirmRequest(),
+        firm_id="NJ",
         force=False,
         reason="Customer cancelled this order",
         current_user=current_user(),

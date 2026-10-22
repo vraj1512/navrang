@@ -34,8 +34,7 @@ const SettlementForm = () => {
   const [amount, setAmount] = useState("");
   const [ratePerGram, setRatePerGram] = useState("11150");
   const [notes, setNotes] = useState("");
-  const [voucherImage, setVoucherImage] = useState("");
-  const [voucherPreview, setVoucherPreview] = useState("");
+  const [voucherImages, setVoucherImages] = useState([]);
   const [uploadingVoucher, setUploadingVoucher] = useState(false);
   const [insuranceValue, setInsuranceValue] = useState("");
   const [selectedCourier, setSelectedCourier] = useState("");
@@ -152,57 +151,58 @@ const SettlementForm = () => {
     }
   };
 
-  const handleVoucherImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const MAX_VOUCHER_IMAGES = 20;
 
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    if (!validTypes.includes(file.type)) {
-      toast.error('Please upload a valid image (JPEG, PNG, or WebP)');
+  const handleVoucherImageUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';  // reset so the same file(s) can be picked again
+    if (!files.length) return;
+
+    if (voucherImages.length + files.length > MAX_VOUCHER_IMAGES) {
+      toast.error(`Maximum ${MAX_VOUCHER_IMAGES} vouchers allowed`);
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image size must be less than 10MB');
-      return;
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    for (const f of files) {
+      if (!validTypes.includes(f.type)) {
+        toast.error(`${f.name}: please use JPEG, PNG, or WebP images`);
+        return;
+      }
+      if (f.size > 10 * 1024 * 1024) {
+        toast.error(`${f.name} is larger than 10MB`);
+        return;
+      }
     }
 
     setUploadingVoucher(true);
-    const loadingToastId = toast.loading("Compressing image...");
+    const uploaded = [];
+    const loadingToastId = toast.loading(`Compressing ${files.length} image${files.length > 1 ? 's' : ''}...`);
 
     try {
-      const compressedFile = await compressImage(file);
-      toast.loading("Uploading to cloud...", { id: loadingToastId });
-
-      const finalFile = new File(
-        [compressedFile],
-        file.name,
-        {
-          type: file.type,
-          lastModified: Date.now()
-        }
-      );
-
-      const formData = new FormData();
-      formData.append('file', finalFile);
-
-      const response = await apiClient.post('/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-
-      // CRITICAL FIX: Convert relative API URL to full URL for preview
-      // Backend returns: "/api/images/filename.jpg"
-      // Frontend needs: "https://api.nj.zexus.co/api/images/filename.jpg"
-      const imageUrl = response.data.url;
-      const fullImageUrl = convertToApiUrl(imageUrl);
-
-      setVoucherImage(imageUrl);
-      setVoucherPreview(fullImageUrl);  // Use full URL for preview
-      toast.success('✅ Voucher uploaded & compressed!', { id: loadingToastId });
+      for (let i = 0; i < files.length; i++) {
+        toast.loading(`Uploading voucher ${i + 1} of ${files.length}...`, { id: loadingToastId });
+        const compressedFile = await compressImage(files[i]);
+        const finalFile = new File(
+          [compressedFile],
+          files[i].name,
+          { type: files[i].type, lastModified: Date.now() }
+        );
+        const formData = new FormData();
+        formData.append('file', finalFile);
+        const response = await apiClient.post('/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        uploaded.push(response.data.url);
+      }
+      setVoucherImages(prev => [...prev, ...uploaded]);
+      toast.success(`✅ ${uploaded.length} voucher${uploaded.length > 1 ? 's' : ''} uploaded & compressed!`, { id: loadingToastId });
     } catch (error) {
       console.error('Error uploading voucher:', error);
       const errorMsg = error.response?.data?.detail || error.message || "Unknown error";
       toast.error(`Failed to upload voucher: ${errorMsg}`, { id: loadingToastId });
+      // Keep whatever succeeded before the failure
+      if (uploaded.length) setVoucherImages(prev => [...prev, ...uploaded]);
     } finally {
       setUploadingVoucher(false);
     }
@@ -306,7 +306,8 @@ const SettlementForm = () => {
         rate_per_gram: settlementType === "rate_cut" ? parseFloat(ratePerGram) || null : null,
         cash_paid: settlementType === "money" ? parseFloat(amount) : null,
         notes: notes || null,
-        voucher_image: voucherImage || null,
+        voucher_image: voucherImages[0] || null,  // legacy field: ledger/PDF paths read this
+        voucher_images: voucherImages,  // full list (new multi-voucher support)
         // Only include insurance_value and courier if both are provided
         ...(insuranceValue && effectiveCourier && {
           insurance_value: parseFloat(insuranceValue),
@@ -375,8 +376,7 @@ const SettlementForm = () => {
       setAmount("");
       setRatePerGram("11150");
       setNotes("");
-      setVoucherImage("");
-      setVoucherPreview("");
+      setVoucherImages([]);
       setInsuranceValue("");
       setSelectedCourier("");
 
@@ -750,18 +750,19 @@ const SettlementForm = () => {
                     Settlement Voucher/Receipt (Optional)
                   </Label>
                   <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
-                    Upload voucher or receipt if supplier provided one
+                    Upload one or more vouchers or receipts (select multiple files at once, up to {MAX_VOUCHER_IMAGES})
                   </p>
 
                   <label className="cursor-pointer block">
                     <div className="flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl hover:border-amber-500 dark:hover:border-amber-500 transition-all">
                       <Upload className="w-12 h-12 text-gray-400 dark:text-gray-500 mb-2" />
-                      <span className="text-sm text-gray-600 dark:text-gray-300 font-medium">Click to upload voucher</span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">PNG, JPG up to 10MB</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-300 font-medium">Click to upload vouchers</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">PNG, JPG up to 10MB each — select multiple</span>
                     </div>
                     <input
                       type="file"
                       accept="image/jpeg,image/jpg,image/png,image/webp"
+                      multiple
                       onChange={handleVoucherImageUpload}
                       disabled={uploadingVoucher}
                       className="hidden"
@@ -778,26 +779,26 @@ const SettlementForm = () => {
                     </div>
                   )}
 
-                  {voucherPreview && (
-                    <div className="mt-4 relative inline-block">
-                      <img
-                        src={voucherPreview}
-                        alt="Voucher"
-                        className="max-w-full h-auto rounded-lg border-2 border-amber-500 shadow-md"
-                      />
-                      <div className="absolute -top-2 -right-2 bg-amber-600 rounded-full p-2">
-                        <Check className="w-4 h-4 text-white" />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVoucherImage("");
-                          setVoucherPreview("");
-                        }}
-                        className="absolute -top-2 -left-2 bg-red-600 hover:bg-red-700 text-white p-2 rounded-full transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                  {voucherImages.length > 0 && (
+                    <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {voucherImages.map((img, idx) => (
+                        <div key={`${img}-${idx}`} className="relative">
+                          <img
+                            src={convertToApiUrl(img)}
+                            alt={`Voucher ${idx + 1}`}
+                            className="w-full h-24 object-cover rounded-lg border-2 border-amber-500 shadow-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setVoucherImages(prev => prev.filter((_, i) => i !== idx))}
+                            disabled={uploadingVoucher}
+                            className="absolute -top-2 -right-2 bg-red-600 hover:bg-red-700 text-white p-1 rounded-full transition-colors"
+                            title="Remove"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -930,10 +931,19 @@ const SettlementForm = () => {
                     )}
                   </div>
 
-                  {voucherPreview && (
+                  {voucherImages.length > 0 && (
                     <div className="mt-4">
-                      <p className="text-sm text-gray-600 dark:text-gray-400 font-medium mb-2">Voucher Image:</p>
-                      <img src={voucherPreview} alt="Voucher" className="w-full max-w-sm rounded-lg border border-gray-200 dark:border-gray-700" />
+                      <p className="text-sm text-gray-600 dark:text-gray-400 font-medium mb-2">Voucher Images ({voucherImages.length}):</p>
+                      <div className="grid grid-cols-3 gap-2 max-w-sm">
+                        {voucherImages.map((img, idx) => (
+                          <img
+                            key={`review-${idx}`}
+                            src={convertToApiUrl(img)}
+                            alt={`Voucher ${idx + 1}`}
+                            className="w-full h-20 object-cover rounded-lg border border-gray-200 dark:border-gray-700"
+                          />
+                        ))}
+                      </div>
                     </div>
                   )}
 

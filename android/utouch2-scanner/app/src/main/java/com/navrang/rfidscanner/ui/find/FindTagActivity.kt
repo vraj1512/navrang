@@ -43,7 +43,6 @@ import kotlin.math.roundToInt
 
 class FindTagActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFindTagBinding
-    private var allItems: List<StockItemDto> = emptyList()
     private var target: StockItemDto? = null
     private var locateJob: Job? = null
     private var scannerOwnerToken = 0L
@@ -84,60 +83,37 @@ class FindTagActivity : AppCompatActivity() {
         }
         binding.locateButton.setOnClickListener { toggleLocating() }
         binding.changeTargetButton.setOnClickListener { clearTarget() }
-        loadTaggedStock()
-    }
-
-    private fun loadTaggedStock() {
-        binding.resultStatus.text = "Loading tagged stock…"
-        lifecycleScope.launch {
-            runCatching { container.stockRepository.loadAllTagged() }
-                .onSuccess { items ->
-                    allItems = items.filter { !it.rfidEpc.isNullOrBlank() }
-                    renderCategories(allItems)
-                    renderProducts(allItems)
-                }
-                .onFailure { binding.resultStatus.text = "Could not load tagged stock."; showError(it) }
-        }
+        binding.resultStatus.text = "Enter a tag number, HUID, or name."
     }
 
     private fun search(query: String) {
-        if (query.isBlank()) { renderProducts(allItems); return }
+        if (query.isBlank()) {
+            binding.productContainer.removeAllViews()
+            binding.resultStatus.text = "Enter a tag number, HUID, or name."
+            return
+        }
         binding.searchButton.busy(true)
         binding.resultStatus.text = "Searching ERP…"
         lifecycleScope.launch {
-            runCatching { container.stockRepository.loadAllTagged(search = query) }
-                .onSuccess(::renderProducts)
+            runCatching { container.rfidRepository.search(query) }
+                .onSuccess { items ->
+                    val matches = items.take(20)
+                    renderProducts(matches)
+                    if (matches.size == 1) selectTarget(matches.single())
+                }
                 .onFailure { binding.resultStatus.text = "Search failed."; showError(it) }
             binding.searchButton.busy(false)
-        }
-    }
-
-    private fun renderCategories(items: List<StockItemDto>) {
-        binding.categoryContainer.removeAllViews()
-        val categories = listOf("All") + items.map { it.category }.filter(String::isNotBlank).distinct().sorted()
-        categories.forEach { category ->
-            val button = Button(this).apply {
-                text = category
-                isAllCaps = false
-                minHeight = dp(52)
-                setTextColor(ContextCompat.getColor(context, R.color.maroon))
-                backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.surface))
-                setOnClickListener {
-                    renderProducts(if (category == "All") allItems else allItems.filter { it.category == category })
-                }
-            }
-            binding.categoryContainer.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(52)).apply { marginEnd = dp(8) })
         }
     }
 
     private fun renderProducts(items: List<StockItemDto>) {
         binding.productContainer.removeAllViews()
         binding.resultStatus.text = when {
-            items.isEmpty() -> "No attached RFID products match this search."
+            items.isEmpty() -> "No product matched. Check the tag number."
             items.size == 1 -> "1 tagged product"
             else -> "${items.size} tagged products"
         }
-        items.forEach { item -> binding.productContainer.addView(productRow(item)) }
+        items.take(20).forEach { item -> binding.productContainer.addView(productRow(item)) }
     }
 
     private fun productRow(item: StockItemDto): View {
@@ -209,7 +185,7 @@ class FindTagActivity : AppCompatActivity() {
         binding.locateButton.text = "Stop searching"
         binding.signalLabel.text = "SCANNING"
         binding.signalLabel.setTextColor(color(R.color.muted))
-        binding.rssiValue.text = "Sweep the reader — moving signal means you're close."
+        binding.rssiValue.text = "Sweep nearby boxes. Faster beep means this stack."
 
         locateJob = lifecycleScope.launch {
             runCatching {
@@ -261,7 +237,11 @@ class FindTagActivity : AppCompatActivity() {
         if (signal == null || smoothedRssi == null) {
             binding.signalLabel.text = if (isLocating) "SCANNING" else "READY"
             binding.signalLabel.setTextColor(color(R.color.muted))
-            binding.rssiValue.text = "Sweep the reader through each display shelf."
+            binding.rssiValue.text = if (isLocating) {
+                "Sweep nearby boxes. Faster beep means this stack."
+            } else {
+                "Press the trigger. Faster beep means this stacked box."
+            }
             binding.signalMeter.progress = 0
             binding.signalMeter.progressTintList = ColorStateList.valueOf(color(R.color.muted))
             return
@@ -343,26 +323,26 @@ class FindTagActivity : AppCompatActivity() {
     ) {
         COLD(
             "COLD",
-            "Keep moving — you're far away.",
+            "Wrong stack. Move to the next box.",
             R.color.signal_amber,
             1_200, 80,
         ),
         WARMER(
             "WARMER",
-            "Getting closer — slow down and sweep.",
+            "This stack. Open nearby boxes.",
             R.color.gold,
             600, 100,
         ),
         HOT(
             "HOT",
-            "Very close — check nearby items.",
+            "Open this box.",
             R.color.signal_green,
             250, 120,
             vibrate = true, vibrateDurationMs = 60,
         ),
         FOUND(
             "FOUND",
-            "Tag is right here!",
+            "In this box. Take it out.",
             R.color.signal_green,
             150, 140,
             vibrate = true, vibrateDurationMs = 100,

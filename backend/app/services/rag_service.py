@@ -269,7 +269,10 @@ async def _model_normalize_query(query: str) -> str:
     if not _GUJARATI_RE.search(query):
         return query
     deterministic = _deterministic_gujarati_normalize(query)
-    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED or not Config.OPENAI_API_KEY:
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED:
+        return deterministic
+    from app.services.ai_provider_service import effective_provider
+    if not (await effective_provider()).get("configured"):
         return deterministic
     key = hashlib.sha256(query.encode('utf-8')).hexdigest()
     cached = _QUERY_NORMALIZE_CACHE.get(key)
@@ -279,7 +282,6 @@ async def _model_normalize_query(query: str) -> str:
     try:
         text = await asyncio.wait_for(
             _openai_text(
-                model=Config.OPENAI_RAG_FAST_MODEL,
                 max_output_tokens=120,
                 reasoning_effort="none",
                 instructions=(
@@ -545,43 +547,69 @@ _COLLECTION_CONFIG: dict = {
 }
 
 # ---------------------------------------------------------------------------
-# OpenAI client (lazy-init, optional OpenAI-compatible base URL)
-# ---------------------------------------------------------------------------
-_openai_client = None
+# OpenAI-compatible client (lazy-init). Credentials come from the UI-saved
+# provider settings first, then environment variables. Works with ANY
+# OpenAI-compatible endpoint (NousResearch, OpenAI, Groq, vLLM, ...).
+_openai_clients: dict = {}
 
-def _get_openai():
-    global _openai_client
-    if _openai_client is None:
+
+async def _get_openai():
+    """Return an AsyncOpenAI client for the effective provider (cached)."""
+    from app.services.ai_provider_service import effective_provider
+
+    provider = await effective_provider()
+    cache_key = (provider["api_key"], provider["base_url"])
+    client = _openai_clients.get(cache_key)
+    if client is None:
         from openai import AsyncOpenAI
-        kwargs = {"api_key": Config.OPENAI_API_KEY}
-        if Config.OPENAI_COMPATIBLE_BASE_URL_ENABLED and Config.OPENAI_BASE_URL:
-            kwargs["base_url"] = Config.OPENAI_BASE_URL
-        elif Config.OPENAI_BASE_URL:
-            logger.warning(
-                "Ignoring OPENAI_BASE_URL because OPENAI_COMPATIBLE_BASE_URL_ENABLED is false"
-            )
-        _openai_client = AsyncOpenAI(**kwargs)
-    return _openai_client
+
+        kwargs = {"api_key": provider["api_key"]}
+        if provider["base_url"]:
+            kwargs["base_url"] = provider["base_url"]
+        client = AsyncOpenAI(**kwargs)
+        _openai_clients.clear()
+        _openai_clients[cache_key] = client
+    return client
+
+
+async def _effective_model(model: Optional[str] = None) -> str:
+    """Resolve the model to use: explicit arg > saved provider setting > env."""
+    from app.services.ai_provider_service import effective_provider
+
+    if model:
+        return model
+    provider = await effective_provider()
+    return provider.get("model") or Config.OPENAI_RAG_FAST_MODEL
 
 
 async def _openai_text(
     *,
-    model: str,
+    model: Optional[str] = None,
     instructions: str,
     prompt: str,
     max_output_tokens: int,
     reasoning_effort: str = "none",
 ) -> str:
-    """Generate one text response through OpenAI's Responses API."""
-    response = await _get_openai().responses.create(
-        model=model,
-        instructions=instructions,
-        input=prompt,
-        max_output_tokens=max_output_tokens,
-        reasoning={"effort": reasoning_effort},
-        store=False,
+    """Generate one text response via the OpenAI-compatible chat completions API.
+
+    Chat completions (not the Responses API) is the portable choice: every
+    OpenAI-compatible provider implements it, while /responses is OpenAI-only.
+    """
+    client = await _get_openai()
+    resolved_model = await _effective_model(model)
+    messages = []
+    if instructions:
+        messages.append({"role": "system", "content": instructions})
+    messages.append({"role": "user", "content": prompt})
+    response = await client.chat.completions.create(
+        model=resolved_model,
+        messages=messages,
+        max_tokens=max_output_tokens,
     )
-    return (response.output_text or "").strip()
+    choices = getattr(response, "choices", None) or []
+    if not choices:
+        return ""
+    return (choices[0].message.content or "").strip()
 
 # ---------------------------------------------------------------------------
 # Index a single document — stores tokenized text in MongoDB
@@ -860,7 +888,6 @@ async def _hyde_bm25(query: str, firm_id: str, top_k: int) -> list:
         return []
     try:
         hypo_text = await _openai_text(
-            model=Config.OPENAI_RAG_FAST_MODEL,
             max_output_tokens=150,
             reasoning_effort="none",
             instructions="Generate one hypothetical invoice metadata line for retrieval. Output only that line.",
@@ -1235,6 +1262,7 @@ async def _structured_search_invoices(intent: dict, firm_id: str, top_k: int) ->
                 "source_id": doc.get("id") or str(doc.get("_id", "")),
                 "metadata": {"collection": "invoices", "id": doc.get("id"),
                              "label": doc.get("invoice_number") or "Draft",
+                             "created_at": doc.get("created_at"),
                              "firm_id": doc.get("firm_id") or "NJ"},
                 "score": 1.0,
             })
@@ -1520,12 +1548,14 @@ def _retrieval_is_weak(chunks: list, intent: dict) -> bool:
 
 
 async def _model_rewrite_for_retrieval(query: str) -> str:
-    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED or not Config.OPENAI_API_KEY:
+    if not Config.RAG_AUXILIARY_MODEL_CALLS_ENABLED:
+        return query
+    from app.services.ai_provider_service import effective_provider
+    if not (await effective_provider()).get("configured"):
         return query
     try:
         rewritten = await asyncio.wait_for(
             _openai_text(
-                model=Config.OPENAI_RAG_FAST_MODEL,
                 max_output_tokens=180,
                 reasoning_effort="none",
                 instructions=(
@@ -1587,6 +1617,7 @@ _SYSTEM_PROMPT = """You are Henry, the senior business intelligence analyst for 
 STRICT RULES:
 1. Answer ONLY from the provided context records. Do NOT use your general knowledge.
 2. If the answer is not in the context, say exactly: "Mujhe yeh information context mein nahi mili. Please manually check karo."
+2b. EXCEPTION — zero-record filtered results: when the context contains a "[ZERO RECORDS MATCHED]" block, the filter ran correctly and simply found no matching records. Say that plainly in the user's language (for example "Aaj koi bill finalize nahi hua."). If recent records are shown below that block, name them as the latest available. In this case do NOT tell the user to check manually and do NOT use the rule-2 sentence.
 3. Always mention which record(s) you used (Invoice number, customer name, etc.).
 4. Numbers must be exact — never round or estimate.
 5. Never reveal Aadhar, PAN, or other masked PII (shown as ****).
@@ -1608,7 +1639,7 @@ FORMATTING RULES FOR LIST/DETAIL QUERIES:
 12. NEVER say "GST details not available" if cgst/sgst/igst fields are present in the context record, even if they are 0.
 13. For cash/bank payment questions, show cash_received, bank_received, and payment_class for every invoice, then total the cash and bank columns separately."""
 
-def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None) -> str:
+def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = None, totals_block: str = "", empty_note: str = "") -> str:
     context_text = ""
     for i, chunk in enumerate(chunks, 1):
         coll = chunk.get("collection", "")
@@ -1635,7 +1666,183 @@ def _build_prompt(query: str, chunks: list, normalized_query: Optional[str] = No
     normalized_line = ""
     if normalized_query and normalized_query != query:
         normalized_line = f"Search-normalized question used for retrieval: {normalized_query}\n"
-    return f"Context records:\n{context_text}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
+    totals_section = f"\n{totals_block}\n" if totals_block else ""
+    # An empty-result note goes FIRST so even a small model reads it before the
+    # records, instead of skimming to the rule-2 fallback.
+    empty_section = f"{empty_note}\n\n" if empty_note else ""
+    return f"{empty_section}Context records:\n{context_text}{totals_section}\nOriginal question: {query}\n{normalized_line}\nAnswer:"
+
+
+async def _live_totals_block(firm_id: str = "NJ") -> str:
+    """Exact live counts from the database.
+
+    The assistant only sees the top-N retrieved chunks, so 'how many / total'
+    questions used to answer from those few records (e.g. "8 customers").
+    This block gives the model the true system totals to answer counts with.
+    """
+    try:
+        db = get_database()
+        if db is None:
+            return ""
+        base = {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]}
+        customers = await db.customers.count_documents(base)
+        suppliers = await db.suppliers.count_documents(base)
+        invoices = await db.invoices.count_documents({**base, "status": {"$ne": "Cancelled"}})
+        finalized = await db.invoices.count_documents({**base, "status": "Finalized"})
+        entries = await db.jewellery_entries.count_documents(base)
+        settlements = await db.settlements.count_documents(base)
+        advances = await db.advances.count_documents({"status": "Active"})
+        stock_available = await db.stock_items.count_documents(
+            {**base, "status": {"$nin": ["sold", "melted"]}}
+        )
+        stock_sold = await db.stock_items.count_documents({**base, "status": "sold"})
+
+        # Today's numbers matter for "aaj"/"today" questions: a top-N record
+        # sample cannot tell the model whether anything happened today.
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+
+        _ist = _tz(_td(hours=5, minutes=30))
+        _today = _dt.now(_ist).date()
+        today_iso = _today.isoformat()
+        tomorrow_iso = (_today + _td(days=1)).isoformat()
+        today_range = {"$gte": today_iso, "$lt": tomorrow_iso}
+        invoices_today = await db.invoices.count_documents({**base, "created_at": today_range})
+        finalized_today = await db.invoices.count_documents(
+            {**base, "status": "Finalized", "created_at": today_range}
+        )
+        return (
+            "--- [SYSTEM TOTALS: exact live counts from the database] ---\n"
+            f"Today's date (IST): {today_iso}\n"
+            f"Total customers: {customers}\n"
+            f"Total suppliers: {suppliers}\n"
+            f"Total invoices (excluding cancelled): {invoices} (finalized: {finalized})\n"
+            f"Invoices created today ({today_iso}): {invoices_today}\n"
+            f"Invoices finalized today ({today_iso}): {finalized_today}\n"
+            f"Total jewellery entries: {entries}\n"
+            f"Total settlements: {settlements}\n"
+            f"Active customer advances: {advances}\n"
+            f"Stock items currently available: {stock_available}\n"
+            f"Stock items sold: {stock_sold}\n"
+            "When the question asks how many / total / count, answer from these exact "
+            "system totals, not from the small sample of context records. For 'aaj'/'today' "
+            "questions use the 'created today' and 'finalized today' lines above."
+        )
+    except Exception as exc:
+        logger.warning("Live totals block failed: %s", exc)
+        return ""
+
+
+def _empty_result_note(intent: dict) -> str:
+    """Explain a zero-record structured result to the model in plain words.
+
+    A filtered query that matches nothing is a real answer ("aaj koi bill
+    finalize nahi hua"), not a retrieval failure. Without this note the model
+    saw only empty context and fell back to "please check manually".
+    """
+    bits = []
+    if intent.get("collection"):
+        bits.append(f"collection={intent['collection']}")
+    if intent.get("status"):
+        bits.append(f"status={intent['status']}")
+    if intent.get("date_from") or intent.get("date_to"):
+        bits.append(f"date range {intent.get('date_from')} .. {intent.get('date_to')}")
+    if intent.get("customer_name"):
+        bits.append(f"customer~{intent['customer_name']}")
+    if intent.get("balance_due"):
+        bits.append("balance_due>0")
+    filt = ", ".join(bits) if bits else "the parsed filter"
+    return (
+        "--- [ZERO RECORDS MATCHED] ---\n"
+        f"The precise database query for this question ({filt}) returned NO records.\n"
+        "ANSWER INSTRUCTION: begin your answer by stating plainly, in the user's "
+        "language, that no matching record was found for this filter (for example "
+        "\"Aaj koi bill finalize nahi hua.\"). Do NOT reply with \"Mujhe yeh "
+        "information context mein nahi mili\" and do NOT tell the user to check "
+        "manually. Any records listed above are the most recent matching records "
+        "WITHOUT the date filter, given only as latest context; mention them as the "
+        "latest available if useful."
+    )
+
+
+async def _recent_context_chunks(intent: dict, firm_id: str, limit: int = 5) -> list:
+    """Most recent records matching the intent, ignoring any date filter.
+
+    Used when an exact date-bounded query returns nothing, so the model can say
+    "none today; the latest were ..." instead of dead-ending.
+    """
+    relaxed = dict(intent)
+    relaxed["date_from"] = None
+    relaxed["date_to"] = None
+    relaxed["aggregation"] = False
+    relaxed["structured"] = True
+    if not relaxed.get("sort"):
+        relaxed["sort"] = ("created_at", -1)
+    try:
+        return await _structured_search(relaxed, firm_id, limit)
+    except Exception as exc:
+        logger.warning("Recent-context fallback failed: %s", exc)
+        return []
+
+
+# Phrases a model uses when it gives up. Only consulted when the filter itself
+# matched nothing, so a legitimate rule-2 answer elsewhere is unaffected.
+_DEADEND_MARKERS = (
+    "manually check",
+    "context mein nahi mili",
+    "not available in the context",
+    "please check manually",
+)
+
+
+def _deterministic_empty_answer(intent: dict, chunks: list) -> str:
+    """Factual answer for a filtered query that matched nothing.
+
+    The owner chooses the model in Settings and may pick a small one that
+    ignores the [ZERO RECORDS MATCHED] instruction and replies with the rule-2
+    dead-end. This guarantees a useful answer regardless of model quality.
+    """
+    coll = intent.get("collection") or "invoices"
+    status = intent.get("status")
+    df, dt = intent.get("date_from"), intent.get("date_to")
+    today_iso = _today_iso()
+
+    period = ""
+    if df or dt:
+        if df and df <= today_iso and (not dt or dt > today_iso):
+            period = f"Aaj ({today_iso})"
+        else:
+            period = f"{(df or '')[:10]} se {(dt or '')[:10]} ke beech"
+
+    if coll == "invoices" and status == "Finalized":
+        core = "koi bill finalize nahi hua"
+    elif coll == "invoices":
+        core = "koi bill nahi mila"
+    elif status:
+        core = f"koi {status} {coll} nahi mila"
+    else:
+        core = f"koi matching {coll} record nahi mila"
+
+    if period:
+        msg = f"{period} {core}."
+    else:
+        msg = core[0].upper() + core[1:] + "."
+
+    latest = ""
+    for c in chunks:
+        meta = c.get("metadata") or {}
+        label = meta.get("label")
+        if not label:
+            continue
+        when = (meta.get("created_at") or "")[:10]
+        what = "finalized bill" if (coll == "invoices" and status == "Finalized") else coll
+        latest = f" Sabse recent {what}: {label}"
+        if when:
+            latest += f" ({when})"
+        latest += "."
+        break
+
+    return (msg + latest).strip()
+
 
 # ---------------------------------------------------------------------------
 # Main: ask(query) → answer string
@@ -1647,39 +1854,50 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
     Returns {answer, sources, chunk_count, model}.
     Model routing: Terra for aggregation/detail queries, Luna for simple lookups.
     """
-    if not Config.OPENAI_API_KEY:
+    # Configuration check: honour the UI-saved provider first, then .env. The
+    # old env-only check blocked AI search for owners who configured everything
+    # from Settings without setting env vars.
+    from app.services.ai_provider_service import effective_provider
+
+    provider = await effective_provider()
+    if not provider.get("configured"):
         return {
-            "answer": "AI search not configured. Set OPENAI_API_KEY in .env.",
+            "answer": "AI search is not configured. Open Settings → AI Assistant and set the API URL, key and model.",
             "sources": [], "chunk_count": 0, "model": "none",
         }
 
     chunks, intent = await search(query, firm_id=firm_id, top_k=8)
 
+    # NEVER dead-end on empty retrieval. For a filtered question ("aaj ke
+    # finalized bills?") an empty result IS the answer, and the model must be
+    # the one to say so. Previously this returned "Koi relevant records nahi
+    # mila" and never called the model at all. Now: fall back to the most recent
+    # matching records for context and tell the model the filter matched zero.
+    empty_note = ""
     if not chunks:
-        return {
-            "answer": "Koi relevant records nahi mila. Please check manually.",
-            "sources": [], "chunk_count": 0, "model": "none",
-        }
+        chunks = await _recent_context_chunks(intent, firm_id)
+        empty_note = _empty_result_note(intent)
 
-    prompt = _build_prompt(query, chunks, intent.get("normalized_query"))
+    totals_block = await _live_totals_block(firm_id)
+    prompt = _build_prompt(
+        query, chunks, intent.get("normalized_query"),
+        totals_block=totals_block, empty_note=empty_note,
+    )
 
-    # Smart model routing: complex detail/range queries use Terra, while simple
-    # lookups can use Luna for lower latency and cost.
     is_complex = bool(
         intent.get("aggregation")
         or intent.get("multiple_invoices")
         or len(chunks) > 8
     )
-    if use_fast_model and not is_complex:
-        model = Config.OPENAI_RAG_FAST_MODEL
-    else:
-        model = Config.OPENAI_RAG_MODEL
+    # The model is whatever the owner selected in Settings (falls back to env).
+    model = provider.get("model") or (
+        Config.OPENAI_RAG_FAST_MODEL if use_fast_model and not is_complex else Config.OPENAI_RAG_MODEL
+    )
 
     max_tok = 8192 if is_complex else 2048
 
     try:
         raw_text = await _openai_text(
-            model=model,
             instructions=_SYSTEM_PROMPT,
             prompt=prompt,
             max_output_tokens=max_tok,
@@ -1701,10 +1919,19 @@ async def ask(query: str, firm_id: str = "NJ", use_fast_model: bool = True) -> d
         # NEVER let stripping blank out the answer: if cleaning removed
         # everything, fall back to the raw text rather than showing nothing.
         answer_text = cleaned or raw_text or "Mujhe yeh information context mein nahi mili. Please manually check karo."
+
+        # The filter matched zero records and the model still gave up (small
+        # models often ignore the instruction): answer deterministically from
+        # the filter itself rather than showing a dead-end.
+        if empty_note:
+            if not answer_text.strip() or any(m in answer_text.lower() for m in _DEADEND_MARKERS):
+                answer_text = _deterministic_empty_answer(intent, chunks)
+                logger.info("RAG zero-record: used deterministic answer")
     except Exception as e:
         logger.error(f"RAG OpenAI call error: {e}")
         return {
-            "answer": "OpenAI service error. Please try again.",
+            "answer": "AI model call failed. Please try again; if it keeps failing, "
+                      "check Settings → AI Assistant (API URL, key and model).",
             "sources": [], "chunk_count": len(chunks), "model": model,
         }
 
@@ -1774,7 +2001,6 @@ async def generate_suggestions(firm_id: str = "NJ") -> list:
         )
 
         raw = await _openai_text(
-            model=Config.OPENAI_RAG_FAST_MODEL,
             max_output_tokens=300,
             reasoning_effort="none",
             instructions="Return only the requested JSON array, with no markdown or explanation.",

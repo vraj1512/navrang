@@ -2,13 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../../utils/api';
+import { openPrintDocument } from '../../utils/printDocument';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
+import JewelleryCardsModal from './JewelleryCardsModal';
 import CashfreeCollectionSheet from './CashfreeCollectionSheet';
+import SplitCollectionModal from './SplitCollectionModal';
 import InvoiceSplitModal from './InvoiceSplitModal';
 import {
   canAdminEditFinalizedInvoice,
@@ -34,10 +37,11 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const canDeleteFinalized = hasModuleAccess('billing.delete_finalized');
   const canManageEstimates = hasModuleAccess('billing.manage_estimates');
   const canFinalize = hasModuleAccess('billing.finalize');
-  const { ie1Aware } = useSecondFirm();
+  const { ie1Aware, currentFirmId } = useSecondFirm();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [linkedStock, setLinkedStock] = useState(null);
   const [showEinvoice, setShowEinvoice] = useState(false);
   const [irnDraft, setIrnDraft] = useState({ irn: '', ack_no: '', ack_date: '', signed_qr: '' });
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
@@ -46,13 +50,28 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [pickerItemIdx, setPickerItemIdx] = useState(null);
   const [previewItemIdx, setPreviewItemIdx] = useState(null);
   const [showCashfree, setShowCashfree] = useState(false);
+  const [showSplitCollect, setShowSplitCollect] = useState(false);
+  const [showDueDate, setShowDueDate] = useState(false);
+  const [dueDateDraft, setDueDateDraft] = useState('');
+  const [dueDateBusy, setDueDateBusy] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
+  const [showCards, setShowCards] = useState(false);
+  // Invoice delete: when the bill was made from stock items the admin chooses
+  // whether those pieces go back to stock or stay sold.
+  const [deleteChoice, setDeleteChoice] = useState(null);
 
   useEffect(() => {
     if (open && !detail) {
       get(`/invoices/${invoice.id}`).then(r => setDetail(r.data || r)).catch(err => { console.error('Failed to fetch invoice detail:', err); });
     }
   }, [open, invoice.id, detail]);
+  useEffect(() => {
+    if (open && linkedStock === null && invoice.invoice_number) {
+      get(`/stock/by-invoice?invoice_number=${encodeURIComponent(invoice.invoice_number)}`)
+        .then(r => setLinkedStock(r.data || r || []))
+        .catch(() => setLinkedStock([]));
+    }
+  }, [open, invoice.invoice_number, linkedStock]);
   const s = STATUS[invoice.status] || STATUS.Draft;
   const SI = s.icon;
   const splitBlockReason = getInvoiceSplitBlockReason(invoice);
@@ -64,6 +83,22 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       const idempKey = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString();
       await apiClient.put(`/invoices/${invoice.id}/finalize`, {}, { headers: { 'Idempotency-Key': idempKey } });
       toast.success('Finalized!'); onRefresh?.();
+      // One-tap online collection: right after an NJ invoice is finalized with a
+      // balance, offer to mint a Cashfree payment link (customer pays on
+      // navrangjewellers.co.in; link shareable to WhatsApp). Skipped silently for
+      // IE1, walk-ins without a saved customer+phone, or zero-balance invoices.
+      if (CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && invoice.customer_id && Number(invoice.balance_due || 0) > 0.5) {
+        const phone = String(invoice.customer_whatsapp || invoice.customer_phone || '').replace(/\D/g, '');
+        if (phone.length === 10 || phone.length === 12) {
+          setTimeout(() => {
+            if (window.confirm(`Create a secure payment link for ₹${Number(invoice.balance_due).toLocaleString('en-IN')} so ${invoice.customer_name || 'the customer'} can pay online (WhatsApp · UPI · card)?`)) {
+              apiClient.post(`/cashfree/invoices/${invoice.id}/requests`, { amount: Number(invoice.balance_due), expires_in_hours: 168 })
+                .then(() => { toast.success('Payment link created — share it from the Cashfree panel'); setShowCashfree(true); })
+                .catch((err) => toast.error(err?.response?.data?.detail || 'Could not create payment link'));
+            }
+          }, 400);
+        }
+      }
     }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
   };
@@ -95,13 +130,74 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     }
     catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); } finally { setBusy(false); }
   };
+  // Payment due date: lightweight promise-date for reminders. Never touches money.
+  const saveDueDate = async (clear = false) => {
+    if (dueDateBusy) return;
+    const value = clear ? null : (dueDateDraft || null);
+    setDueDateBusy(true);
+    try {
+      // Fresh copy of the invoice for a conflict-free expected_updated_at.
+      const r = await get(`/invoices/${invoice.id}`);
+      const fresh = r.data || r;
+      const idempKey = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      await apiClient.patch(`/invoices/${invoice.id}/payment-due-date`, {
+        expected_updated_at: fresh.updated_at,
+        payment_due_date: value,
+      }, { headers: { 'Idempotency-Key': idempKey } });
+      toast.success(value ? `Due date set: ${new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Due date removed');
+      setShowDueDate(false);
+      setDetail(null);
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save due date');
+    } finally {
+      setDueDateBusy(false);
+    }
+  };
   const remove = async () => {
     if (busy) return;
-    if (!window.confirm('Delete? Cannot undo.')) return;
     setBusy(true);
-    try { await del(`/invoices/${invoice.id}`); toast.success('Deleted'); onRefresh?.(); }
-    catch (e) { toast.error(e?.response?.data?.detail || 'Failed'); }
-    finally { setBusy(false); }
+    try {
+      // Need the line items to know whether real stock is attached. The list
+      // card may only carry a summary, so fetch the invoice when unsure.
+      let full = invoice;
+      if (!Array.isArray(invoice.items)) {
+        try {
+          const r = await get(`/invoices/${invoice.id}`);
+          full = r.data || r;
+        } catch { /* fall back to the card's own copy */ }
+      }
+      const stockItems = (full.items || []).filter((it) => !it.is_unstock && (it.barcode || it.item_id));
+      if (stockItems.length > 0) {
+        setDeleteChoice({ items: stockItems });
+        return;
+      }
+      if (!window.confirm('Delete? Cannot undo.')) return;
+      await del(`/invoices/${invoice.id}`);
+      toast.success('Deleted');
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  // restoreStock = true  -> products go back to stock
+  // restoreStock = false -> products stay sold
+  const confirmDelete = async (restoreStock) => {
+    setDeleteChoice(null);
+    setBusy(true);
+    try {
+      await del(`/invoices/${invoice.id}?restore_stock=${restoreStock ? 'true' : 'false'}`);
+      toast.success(restoreStock
+        ? 'Invoice deleted \u00b7 products back in stock'
+        : 'Invoice deleted \u00b7 products stay sold');
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Failed');
+    } finally {
+      setBusy(false);
+    }
   };
   // IE1 cleanup: permanently clear a finalized bill WITHOUT restoring anything.
   // Stock stays SOLD, advance money stays deducted — the sale really happened.
@@ -201,6 +297,11 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
               <span className="text-sm font-bold text-slate-900 truncate">{invoice.invoice_number || 'DRAFT'}</span>
+              {currentFirmId === 'IE1' && (
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+                  {invoice.firm_id === 'IE1' ? 'IE1' : 'NJ'}
+                </span>
+              )}
               <span className={`text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${s.bg} ${s.text}`}><SI size={9} />{invoice.status}</span>
               {invoice.customer_gstin && (
                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.irn ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`} title={invoice.irn ? `IRN: ${invoice.irn}` : `GSTIN: ${invoice.customer_gstin}`}>
@@ -238,12 +339,15 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
-              <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`,'_blank');}}/>
+              <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`);}}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
-              <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';window.open(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`,'_blank');}}/>
+              <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`);}}/>
               {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
               {canEditFinalized && !splitBlockReason && (invoice.items_count || detail?.items?.length || 0) > 1 && <Btn icon={Scissors} label="Split" onClick={openSplit} color="amber"/>}
-              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Cashfree'} onClick={() => setShowCashfree(true)} color="amber"/>}
+              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Collect Online'} onClick={() => setShowCashfree(true)} color="amber"/>}
+              {canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={CalendarClock} label={invoice.payment_due_date ? `Due ${new Date(invoice.payment_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Date'} onClick={() => { setDueDateDraft(invoice.payment_due_date ? String(invoice.payment_due_date).slice(0, 10) : ''); setShowDueDate(true); }} color="slate"/>}
+              {/* Split pay: record cash/UPI parts, then a secure link for the rest */}
+              {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={Wallet} label="Split Pay" onClick={() => setShowSplitCollect(true)} color="blue"/>}
               {invoice.customer_gstin && user?.role === 'admin' && (
                 <Btn icon={ReceiptIcon}
                   label={invoice.irn ? `IRN ${invoice.irn.substring(0,6)}…` : 'E-Invoice'}
@@ -388,6 +492,16 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           </div>}
           {detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Items</span>
+                <button
+                  type="button"
+                  onClick={() => setShowCards(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  <Share2 size={11} /> Card
+                </button>
+              </div>
               {detail.items.map((item, idx) => {
                 const canEditHuid = user?.role === 'admin' && invoice.status === 'Finalized';
                 const showHuidWarn = canEditHuid && !item.huid && !item.huid_exempt && (parseFloat(item.net_weight) || 0) > 2 && !/copper|jadtar/i.test(`${item.description || ''} ${item.sub_description || ''}`);
@@ -451,6 +565,20 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     </div>
                   </div>
                 );
+              })}
+            </div>
+          )}
+          {linkedStock?.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 mb-1.5 text-[10px] font-semibold text-indigo-700"><Package size={11} />Linked stock</div>
+              {linkedStock.map(stock => {
+                const image = stock.thumbnail_url || stock.image_urls?.[0];
+                const imageSrc = image && (image.startsWith('http') ? image : `${process.env.REACT_APP_BACKEND_URL}${image}`);
+                return <button key={stock.tag_number} type="button" onClick={() => navigate(`/stock/${stock.tag_number}/edit`)} className="w-full flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-indigo-50 transition-colors">
+                  {imageSrc ? <img src={imageSrc} alt="" className="w-10 h-10 rounded-md object-cover border border-slate-200" /> : <span className="w-10 h-10 rounded-md bg-slate-100 text-slate-400 flex items-center justify-center"><Package size={15} /></span>}
+                  <span className="flex-1 min-w-0"><span className="block truncate text-[11px] font-semibold text-slate-700">{stock.item_name || stock.category || 'Stock item'}</span><span className="block text-[10px] text-slate-500">Tag #{stock.tag_number} · {stock.purity} · GW {stock.gross_weight_grams}g · NW {stock.net_weight_grams}g</span>{stock.weight_link_reason && <span className="block truncate text-[9px] text-amber-700">{stock.weight_link_reason}</span>}</span>
+                  <ExternalLink size={13} className="text-indigo-500 flex-shrink-0" />
+                </button>;
               })}
             </div>
           )}
@@ -618,6 +746,44 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           admin={user?.role === 'admin'}
         />
       )}
+      {showSplitCollect && (
+        <SplitCollectionModal
+          invoice={detail || invoice}
+          onClose={() => setShowSplitCollect(false)}
+          onUpdated={() => { setDetail(null); onRefresh?.(); }}
+          onOpenCashfree={() => setShowCashfree(true)}
+        />
+      )}
+      {showDueDate && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setShowDueDate(false)}>
+          <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">Payment due date</h3>
+              <p className="text-[11px] text-slate-500">{invoice.invoice_number} · reminder date for the pending amount</p>
+            </div>
+            <input
+              type="date"
+              value={dueDateDraft}
+              onChange={(e) => setDueDateDraft(e.target.value)}
+              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-amber-400"
+            />
+            <div className="mt-4 flex gap-2">
+              {invoice.payment_due_date && (
+                <button onClick={() => saveDueDate(true)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-red-200 text-xs font-semibold text-red-600 disabled:opacity-50">Remove</button>
+              )}
+              <button onClick={() => setShowDueDate(false)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+              <button onClick={() => saveDueDate(false)} disabled={dueDateBusy || !dueDateDraft} className="h-10 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white disabled:opacity-50">Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showCards && (
+        <JewelleryCardsModal
+          invoiceId={invoice.id}
+          onClose={() => setShowCards(false)}
+          onSent={() => onRefresh?.()}
+        />
+      )}
       {showSplit && detail && (
         <InvoiceSplitModal
           invoice={detail}
@@ -628,6 +794,65 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             onRefresh?.();
           }}
         />
+      )}
+      {deleteChoice && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setDeleteChoice(null)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-start gap-2">
+              <Trash2 size={18} className="mt-0.5 shrink-0 text-red-600" />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Delete {invoice.invoice_number || 'this bill'}?
+                </h3>
+                <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                  This bill was made from stock items. Choose what happens to the pieces.
+                </p>
+              </div>
+            </div>
+
+            <ul className="my-3 max-h-40 overflow-y-auto rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">
+              {deleteChoice.items.map((it, i) => (
+                <li key={`${it.barcode || it.item_id || i}`} className="flex justify-between gap-2 py-0.5">
+                  <span className="truncate">{it.description || it.item_name || 'Item'}</span>
+                  <span className="shrink-0 font-mono text-slate-500">tag {it.barcode || it.item_id}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => confirmDelete(true)}
+                disabled={busy}
+                className="w-full rounded-xl bg-emerald-600 px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Delete bill + put pieces back in stock
+                <span className="mt-0.5 block text-[10px] font-normal text-white/80">
+                  They become available to sell again.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmDelete(false)}
+                disabled={busy}
+                className="w-full rounded-xl bg-red-600 px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Delete bill + keep pieces sold
+                <span className="mt-0.5 block text-[10px] font-normal text-white/80">
+                  Use when the sale really happened and the goods did not come back.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteChoice(null)}
+                disabled={busy}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

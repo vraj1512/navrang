@@ -8,6 +8,7 @@ from typing import Optional
 import hashlib
 import hmac
 import logging
+import time
 from pydantic import BaseModel
 
 # Import dependencies from app/
@@ -35,6 +36,17 @@ async def get_user_from_db(username: str):
 # Get config values
 ACCESS_TOKEN_EXPIRE_MINUTES = Config.ACCESS_TOKEN_EXPIRE_MINUTES
 ENVIRONMENT = Config.ENVIRONMENT
+
+
+@router.get("/auth/login-policy")
+async def login_policy():
+    """Public login page hint: should we ask the device for its location?
+
+    Exposes only a boolean — never the shop's coordinates or radius.
+    """
+    from app.services.login_geofence_service import is_location_required
+
+    return {"location_required": await is_location_required()}
 
 
 @router.post("/auth/login", response_model=LoginResponse)
@@ -132,6 +144,25 @@ async def login(request: Request, response: Response, user_data: UserLogin):
                 detail="Login not available at this time. Please contact admin."
             )
 
+    # Login location restriction — same placement rule as the hours check: only
+    # after the password is verified, so an attacker cannot use the 403 to learn
+    # which usernames exist. Default OFF; enforced only when an admin turns it on.
+    from app.services.login_geofence_service import check_login_location
+
+    location_allowed, location_detail = await check_login_location(
+        user,
+        user_data.latitude,
+        user_data.longitude,
+        user_data.accuracy,
+        client_ip,
+    )
+    if not location_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail=location_detail.get("message")
+            or "Sign-in is not allowed from this location. Please contact the owner.",
+        )
+
     # Check if user has MFA enabled
     mfa_required = user.get("mfa_enabled", False)
     mfa_verified = False  # Will be True after MFA verification (future implementation)
@@ -163,7 +194,7 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         action="login_success",
         resource_type="authentication",
         user=user,
-        details={"remember_me": user_data.remember_me, "token_expires_minutes": token_expires.total_seconds() / 60},
+        details={"remember_me": user_data.remember_me, "token_expires_minutes": token_expires.total_seconds() / 60, "login_location": location_detail.get("outcome")},
         ip_address=client_ip
     )
 
@@ -206,6 +237,10 @@ async def login(request: Request, response: Response, user_data: UserLogin):
         is_active=user.get("is_active", True),
         allowed_login_start=user.get("allowed_login_start"),
         allowed_login_end=user.get("allowed_login_end"),
+        login_geofence_exempt_until=user.get("login_geofence_exempt_until"),
+        login_geofence_exempt_reason=user.get("login_geofence_exempt_reason"),
+        login_geofence_exempt_by=user.get("login_geofence_exempt_by"),
+        login_geofence_exempt_at=user.get("login_geofence_exempt_at"),
         biometric_enabled=user.get("biometric_enabled", False),
         webauthn_credentials=user.get("webauthn_credentials", []),
         created_at=user["created_at"],
@@ -280,6 +315,10 @@ async def get_me(request: Request, current_user: dict = Depends(get_current_user
         is_active=current_user.get("is_active", True),
         allowed_login_start=current_user.get("allowed_login_start"),
         allowed_login_end=current_user.get("allowed_login_end"),
+        login_geofence_exempt_until=current_user.get("login_geofence_exempt_until"),
+        login_geofence_exempt_reason=current_user.get("login_geofence_exempt_reason"),
+        login_geofence_exempt_by=current_user.get("login_geofence_exempt_by"),
+        login_geofence_exempt_at=current_user.get("login_geofence_exempt_at"),
         biometric_enabled=current_user.get("biometric_enabled", False),
         webauthn_credentials=current_user.get("webauthn_credentials", []),
         created_at=current_user["created_at"],
@@ -333,7 +372,12 @@ async def logout(
     # 🔒 SESSION MANAGEMENT: Mark current session as inactive
     try:
         from app.utils.security import hash_string
-        token_hash = hash_string(access_token)[:16] if access_token else None
+        # Must be the FULL hash: sessions are stored keyed by hash_string(token)
+        # in session_service.create_authenticated_session, and validated the same
+        # way. Truncating to 16 chars matched no session, so logout only took
+        # effect via the token blacklist (Redis). With Redis down, or a worker
+        # that never saw the blacklist write, the token stayed valid until exp.
+        token_hash = hash_string(access_token) if access_token else None
 
         if token_hash:
             await database.db.sessions.update_one(
@@ -358,6 +402,43 @@ class FirmVerifyRequest(BaseModel):
     passcode: str
 
 
+# Per-user lockout, in Mongo so all gunicorn workers and restarts share it.
+# The in-process dict is only a fallback when the database is unreachable.
+_FIRM_FAILS: dict[str, list[float]] = {}
+_FIRM_FAIL_LIMIT = 5
+_FIRM_LOCK_SECONDS = 15 * 60
+
+
+def _recent(hits: list[float], now: float) -> list[float]:
+    return [t for t in hits if now - t < _FIRM_LOCK_SECONDS]
+
+
+async def _firm_lock_remaining(user_id: str) -> int:
+    """Seconds the user must wait before trying the passcode again (0 = free)."""
+    now = time.time()
+    try:
+        doc = await database.db.firm_failures.find_one({"user_id": user_id})
+        hits = _recent(list((doc or {}).get("at") or []), now)
+    except Exception:
+        hits = _recent(_FIRM_FAILS.get(user_id, []), now)
+    if len(hits) < _FIRM_FAIL_LIMIT:
+        return 0
+    return max(1, int(_FIRM_LOCK_SECONDS - (now - min(hits))))
+
+
+async def _record_firm_failure(user_id: str) -> None:
+    now = time.time()
+    _FIRM_FAILS[user_id] = _recent(_FIRM_FAILS.get(user_id, []), now) + [now]
+    try:
+        await database.db.firm_failures.update_one(
+            {"user_id": user_id},
+            {"$push": {"at": {"$each": [now], "$slice": -2 * _FIRM_FAIL_LIMIT}}},
+            upsert=True,
+        )
+    except Exception:
+        pass
+
+
 @router.post("/auth/verify-firm")
 # 🔒 6-digit passcode brute-force from a logged-in session is otherwise ~1M tries.
 @limiter.limit("3/minute")
@@ -377,9 +458,17 @@ async def verify_firm_access(
     if not expected_hash:
         raise HTTPException(status_code=404, detail="Firm access not configured on this server.")
 
+    locked_for = await _firm_lock_remaining(current_user["id"])
+    if locked_for:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many wrong firm codes. Try again in {max(1, locked_for // 60)} minute(s).",
+        )
+
     input_hash = hashlib.sha256(body.passcode.encode()).hexdigest()
 
     if not hmac.compare_digest(input_hash, expected_hash):
+        await _record_firm_failure(current_user["id"])
         await create_audit_log(
             action="firm_verify_failed",
             resource_type="authentication",
@@ -387,6 +476,12 @@ async def verify_firm_access(
             details={"reason": "invalid_passcode"},
         )
         raise HTTPException(status_code=400, detail="Invalid firm code.")
+
+    _FIRM_FAILS.pop(current_user["id"], None)
+    try:
+        await database.db.firm_failures.delete_one({"user_id": current_user["id"]})
+    except Exception:
+        pass
 
     firm_token = create_access_token(
         data={

@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import uuid
+from datetime import datetime, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -19,9 +20,13 @@ from app.scheduler.jobs import (
     cleanup_old_cache,
     cleanup_delivered_entries,
     run_book_consistency_check,
+    refresh_rag_index,
+    radhika_market_snapshot_job,
 )
 from app.scheduler.heartbeat import (
+    WATCHDOG_ID,
     attach_listeners,
+    record_job_status,
     run_watchdog,
 )
 from app.services.scheduled_reminders import (
@@ -154,18 +159,51 @@ async def setup_scheduler() -> AsyncIOScheduler:
         replace_existing=True
     )
 
+    # Auto-reindex the AI search index every 4 hours so the assistant always
+    # answers from current data (a full rebuild of ~1k docs takes seconds).
+    scheduler.add_job(
+        refresh_rag_index,
+        "interval",
+        hours=4,
+        id="refresh_rag_index",
+        replace_existing=True,
+    )
+
+    # Radhika market data snapshot - every 15 min during market hours
+    scheduler.add_job(
+        radhika_market_snapshot_job,
+        CronTrigger(hour="9-23", minute="*/15", timezone="Asia/Kolkata"),
+        id="radhika_market_snapshot",
+        replace_existing=True
+    )
+
     # Watchdog (review #6): every 15 minutes, verify all jobs' heartbeats are
     # fresh and alert admins when one is overdue. The watchdog records its
     # own heartbeat, so a dead worker also becomes visible (via /api/health)
     # instead of the whole scheduler failing silently.
+    # next_run_time=now: an interval trigger's FIRST run is one interval away,
+    # so after every restart the watchdog had no heartbeat for 15 minutes while
+    # /health still measured it against a 45 minute limit carried over from
+    # before the restart. The result was a degraded /health for up to 15 minutes
+    # after each deploy, which aborted the deploy's own health gate.
     scheduler.add_job(
         run_watchdog,
         "interval",
         minutes=15,
+        next_run_time=datetime.now(timezone.utc),
         kwargs={"redis": cache_service.redis_client},
         id="scheduler_watchdog",
         replace_existing=True,
     )
+    # Stamp the watchdog's own heartbeat at startup, before the scheduler runs.
+    # Without this /health measured a restarted worker against the previous run
+    # and reported "stale" for the few seconds between container up and the job
+    # finishing - enough for a deploy's own health gate to abort.
+    try:
+        await record_job_status(cache_service.redis_client, WATCHDOG_ID, "starting")
+    except Exception as exc:  # noqa: BLE001 - never block startup
+        logging.warning("Could not stamp startup heartbeat: %s", exc)
+
     attach_listeners(scheduler, lambda: cache_service.redis_client)
 
     return scheduler

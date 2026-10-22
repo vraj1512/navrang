@@ -545,16 +545,20 @@ async def delete_installment_plan(
             detail=f"Cannot delete installment plan - it has {payments_count} payment(s) recorded. Deleting would cause permanent financial data loss. Please contact admin to archive instead of delete."
         )
 
-    # HIGH PRIORITY FIX: Check for pending payment reminders (prevent orphaned reminders)
-    reminders_count = await database.db.payment_reminders.count_documents({
-        "installment_plan_id": plan_id,
-        "status": {"$in": ["pending", "sent"]}  # Only check active reminders
-    })
-    if reminders_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete installment plan - it has {reminders_count} pending payment reminder(s). Please mark reminders as paid/cancelled first."
-        )
+    # Payment reminders: auto-cancel pending ones for this plan instead of
+    # blocking the delete. Reminders are notifications, not financial records —
+    # leaving them pending would keep re-spawning via the scheduler, and the
+    # old "resolve them first" behavior dead-ended the owner (reminders can
+    # only be marked paid, which corrupts nothing but is semantically wrong
+    # for a deleted plan).
+    reminders_result = await database.db.payment_reminders.update_many(
+        {"installment_plan_id": plan_id, "status": {"$in": ["pending", "sent", "failed"]}},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": get_ist_now_isoformat(),
+            "cancelled_reason": "installment_plan_deleted",
+        }}
+    )
 
     # Soft-delete plan (never hard-delete financial records)
     soft_delete_result = await database.db.installment_plans.update_one(

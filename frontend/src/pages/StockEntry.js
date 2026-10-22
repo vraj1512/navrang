@@ -14,7 +14,8 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   DEFAULT_SILVER_SELLING_PERCENT, PURITY_PRESETS, calculateOldStockChargeAllocation, cleanHuidsForPayload,
   hasCanonicalPurityPreset, huidManagerEntryIds, huidPurityForStockTouch, inferPhysicalPieceCount, isSilverRow,
-  normalizePurityPreset, prepareImportedHuidSlots, supplierWastageFor, syncHuidSlots, validateStockRow,
+  normalizePurityPreset, prepareImportedHuidSlots, supplierTagFieldsFromUrls, supplierTagUrlsFromItem, supplierWastageFor, syncHuidSlots, validateStockRow,
+  isCopperCoreRow, copperCoreWeight,
 } from '../features/stock/stockBatchUtils';
 import { ADDON_TYPES, COMMON_ADDONS, HALLMARK_RATE_PER_PIECE, MORE_ADDON_TYPES, addonsTotal, makeAddon, recalcAddon, rollUpAddonCharges } from '../features/stock/posAddons';
 import useHuidCategories from '../features/stock/useHuidCategories';
@@ -29,20 +30,21 @@ const LOCATION_OPTIONS = ['showroom', 'vault', 'karigar', 'other'];
 // Net weight = gross - less - packaging - melting_ghat (mirrors backend auto-calc).
 function computeNet(f) {
   const n = (x) => Number(x) || 0;
-  const net = n(f.gross_weight_grams) - n(f.less_weight_grams) - n(f.packaging_weight_grams) - n(f.melting_ghat_grams);
+  const net = n(f.gross_weight_grams) - n(f.less_weight_grams) - n(f.packaging_weight_grams) - n(f.melting_ghat_grams) - copperCoreWeight(f);
   return net > 0 ? Number(net.toFixed(3)) : 0;
 }
 
 const BLANK = {
   item_name: '', category: '', subcategory: '', metal: 'Gold', purity: '22K', touch: '916', melting: '',
   gross_weight_grams: '', less_weight_grams: '', packaging_weight_grams: '', melting_ghat_grams: '',
+  use_og_weight: false, og_net_weight_grams: '',
   making_code: '', making_charges: '', diamond_charges: '', rhodium_charges: '',
   making_charge_type: '/g', making_charge_rate: '', wastage_percent: '', wastage_auto_filled: false,
   hallmark_charges: '', other_charges: '', other_charges_desc: '',
   huid: '', huids: [], piece_count: 1, hallmark_state: 'stamped_no_huid', has_bis_hallmark: false, size: '',
   status: 'pending_hallmark', location: 'showroom', shelf: '',
   supplier_id: '', supplier_name: '', supplier_purity: '92', supplier_batch: '', po_number: '', notes: '',
-  image_urls: [], image_rotations: [], supplier_tag_image_url: '', addons: [],
+  image_urls: [], image_rotations: [], supplier_tag_image_url: '', supplier_tag_image_urls: [], supplier_tag_image_rotations: [], addons: [],
 };
 
 const Field = ({ label, children, className = '' }) => (
@@ -149,7 +151,7 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
                 {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" disabled={allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
                 {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
                 <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark'} className={inputCls + ' px-2 font-mono font-semibold disabled:bg-gray-100 disabled:text-gray-500'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
-                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title="Split value 70% Diamond and 30% Rhodium; add Hallmark at ₹45 per piece"><Calculator size={15} /> Calculate</button>}
+                {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title={`Split value 70% Diamond and 30% Rhodium; add Hallmark at ₹${HALLMARK_RATE_PER_PIECE} per piece`}><Calculator size={15} /> Calculate</button>}
                 <button type="button" onClick={() => onRemoveAddon(index)} aria-label={`Remove ${addon.label || addon.addon_type} charge`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={17} strokeWidth={2.2} /></button>
               </div>
             );
@@ -218,7 +220,8 @@ function SingleStockEntry({ tagNumber }) {
   const createKeyRef = useRef(crypto.randomUUID());
 
   const set = (k) => (e) => {
-    const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (['item_name', 'category'].includes(k)) v = v.toUpperCase();
     setF((prev) => {
       if (k === 'metal') {
         const next = {
@@ -232,9 +235,13 @@ function SingleStockEntry({ tagNumber }) {
           less_weight_grams: prev.less_weight_grams,
           packaging_weight_grams: prev.packaging_weight_grams,
           melting_ghat_grams: prev.melting_ghat_grams,
+          use_og_weight: prev.use_og_weight || Number(prev.og_net_weight_grams) > 0,
+          og_net_weight_grams: prev.og_net_weight_grams,
           image_urls: prev.image_urls,
           image_rotations: prev.image_rotations,
           supplier_tag_image_url: prev.supplier_tag_image_url,
+          supplier_tag_image_urls: prev.supplier_tag_image_urls,
+          supplier_tag_image_rotations: prev.supplier_tag_image_rotations,
           notes: prev.notes,
         };
         if (isSilverRow(next)) {
@@ -272,6 +279,15 @@ function SingleStockEntry({ tagNumber }) {
 
   const changeMetal = (value) => set('metal')({ target: { value } });
 
+  const setPieceCount = (piece_count) => setF((current) => ({
+    ...current,
+    piece_count,
+    huids: isSilverRow(current) ? [] : syncHuidSlots(current.huids, piece_count, {
+      grossWeightGrams: current.gross_weight_grams,
+      category: current.category,
+    }),
+  }));
+
   async function applyCategoryDefaults() {
     const metal = f.metal || 'Gold';
     const category = String(f.category || '').trim();
@@ -303,6 +319,8 @@ function SingleStockEntry({ tagNumber }) {
     const pieceCount = inferPhysicalPieceCount(prefill);
     const silver = isSilverRow(prefill);
     const purityPreset = silver ? null : normalizePurityPreset(prefill);
+    const importedAddons = normalizeAddonsForForm(prefill);
+    const importedCopperWeight = copperCoreWeight({ addons: importedAddons });
     setPurityImportIssue(silver || purityPreset ? '' : (
       prefill?.purity_import_issue
       || 'This old purity is not available in POS. Choose the correct POS purity before saving.'
@@ -311,12 +329,17 @@ function SingleStockEntry({ tagNumber }) {
       ...BLANK,
       ...prefill,
       metal: silver ? 'Silver' : (prefill?.metal || 'Gold'),
-      addons: normalizeAddonsForForm(prefill),
+      addons: importedAddons.map((addon) => (
+        isCopperCoreRow({ addons: [addon] }) ? { ...addon, weight: 0 } : addon
+      )),
+      less_weight_grams: Number(prefill?.less_weight_grams || 0) + importedCopperWeight || '',
       batch_id: undefined,
       supplier_id: '',
       supplier_name: '',
       image_urls: [],
       supplier_tag_image_url: '',
+      supplier_tag_image_urls: [],
+      supplier_tag_image_rotations: [],
       making_charge_type: prefill?.making_charge_type || 'Fixed',
       making_charge_rate: prefill?.making_charge_rate ?? prefill?.making_charges ?? '',
       supplier_purity: silver ? '' : (purityPreset?.supplierPurity || ''),
@@ -377,6 +400,8 @@ function SingleStockEntry({ tagNumber }) {
             ...item,
             addons: normalizeAddonsForForm(item),
             piece_count: pieceCount,
+            use_og_weight: Number(item.og_net_weight_grams) > 0,
+            og_net_weight_grams: item.og_net_weight_grams ?? '',
             huids: syncHuidSlots(item.huids, pieceCount, {
               grossWeightGrams: item.gross_weight_grams,
               category: item.category,
@@ -495,7 +520,13 @@ function SingleStockEntry({ tagNumber }) {
         amount: addonType === 'Hallmark' ? quantity * HALLMARK_RATE_PER_PIECE : (Number(addon.amount) || 0),
       };
     });
-    const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(f) };
+    const normalizedForWeight = { ...f, addons };
+    const p = { ...f, ...rollUpAddonCharges(addons), addons, net_weight_grams: computeNet(normalizedForWeight) };
+    // OG weight is informational only: send it when toggled on and filled, otherwise clear it.
+    p.og_net_weight_grams = f.use_og_weight && String(f.og_net_weight_grams ?? '').trim() !== ''
+      ? Number(f.og_net_weight_grams)
+      : null;
+    delete p.use_og_weight;
     delete p.rfid_epc;
     delete p.rfid_tid;
     delete p.rfid_encoded_at;
@@ -511,10 +542,14 @@ function SingleStockEntry({ tagNumber }) {
       p.supplier_purity = null;
       p.melting = Number(f.melting) || 0;
     } else {
-      p.huids = cleanHuidsForPayload(f.huids, f.category);
+      p.huids = isCopperCoreRow(f) ? [] : cleanHuidsForPayload(f.huids, f.category);
       // Keep Manager record IDs separate from the public HUID slot payload so the
       // backend can atomically consume exactly the entries selected for this item.
-      p.huid_manager_entry_ids = huidManagerEntryIds(f.huids);
+      p.huid_manager_entry_ids = isCopperCoreRow(f) ? [] : huidManagerEntryIds(f.huids);
+      if (isCopperCoreRow(f)) {
+        p.hallmark_state = 'stamped_no_huid';
+        p.has_bis_hallmark = false;
+      }
       if (p.huids.some((slot) => slot.huid)) {
         p.hallmark_state = 'huid_done';
         p.has_bis_hallmark = true;
@@ -530,6 +565,8 @@ function SingleStockEntry({ tagNumber }) {
       p.melting = null;
     }
     p.batch_id = null;
+    Object.assign(p, supplierTagFieldsFromUrls(supplierTagUrlsFromItem(f)));
+    p.supplier_tag_image_rotations = (f.supplier_tag_image_rotations || []).slice(0, supplierTagUrlsFromItem(f).length);
     if (!isEdit && existingRfidTag) p.tag_print_intent = 'existing_tag';
     if (isMunimImport) p.migration_source = { type: 'munim_import', munim_ref: munimRef };
     numKeys.forEach((k) => { p[k] = Number(p[k]) || 0; });
@@ -542,17 +579,27 @@ function SingleStockEntry({ tagNumber }) {
   function addAddon(type) {
     setF((current) => {
       if (type === 'Hallmark' && (current.addons || []).some((addon) => addon.addon_type === 'Hallmark')) return current;
-      return { ...current, addons: [...(current.addons || []), makeAddon(type, current.piece_count)] };
+      const addons = [...(current.addons || []), makeAddon(type, current.piece_count)];
+      return {
+        ...current,
+        addons,
+        ...(isCopperCoreRow({ addons }) ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
     });
   }
 
   function updateAddon(index, field, value) {
-    setF((current) => ({
-      ...current,
-      addons: (current.addons || []).map((addon, addonIndex) => (
+    setF((current) => {
+      const addons = (current.addons || []).map((addon, addonIndex) => (
         addonIndex === index ? recalcAddon(addon, field, value) : addon
-      )),
-    }));
+      ));
+      const copperCore = isCopperCoreRow({ addons });
+      return {
+        ...current,
+        addons,
+        ...(copperCore ? { huids: [], huid: '', hallmark_state: 'stamped_no_huid', has_bis_hallmark: false } : {}),
+      };
+    });
   }
 
   function removeAddon(index) {
@@ -582,7 +629,7 @@ function SingleStockEntry({ tagNumber }) {
       });
       return { ...current, addons: next };
     });
-    toast.success(`₹${metalValue.toLocaleString('en-IN')} split 70/30; Hallmark ₹${allocation.Hallmark} at ₹45 per piece`);
+    toast.success(`₹${metalValue.toLocaleString('en-IN')} split 70/30; Hallmark ₹${allocation.Hallmark} at ₹${HALLMARK_RATE_PER_PIECE} per piece`);
   }
 
   function validate() {
@@ -890,6 +937,19 @@ function SingleStockEntry({ tagNumber }) {
             )}
             <Field label="Size"><input className={inputCls} value={f.size || ''} onChange={set('size')} placeholder="16 / S / M / L" /></Field>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#9A8674]">QUANTITY</span>
+            {[['BANGLE', 1], ['BANGLES', 2], ['4 BANGLES', 4]].map(([label, count]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setPieceCount(count)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${Number(f.piece_count) === count ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#E7D9BE] bg-[#FFFDF8] text-[#5C0E1B] hover:border-[#B58A3A]'}`}
+              >
+                {label} ({count})
+              </button>
+            ))}
+          </div>
           </section>
 
           <section>
@@ -902,6 +962,24 @@ function SingleStockEntry({ tagNumber }) {
             <Field label="Melting ghat"><input type="number" step="0.001" className={inputCls} value={f.melting_ghat_grams} onChange={set('melting_ghat_grams')} /></Field>
           </div>
           <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
+
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-[#5C4A3F]">
+            <input
+              type="checkbox"
+              checked={!!f.use_og_weight}
+              onChange={(e) => set('use_og_weight')({ target: { type: 'checkbox', checked: e.target.checked } })}
+              className="h-4 w-4 accent-[#5C0E1B]"
+            />
+            <span className="font-medium">Save OG weight</span>
+            <span className="text-xs text-gray-500">(actual metal weight without bed — for your hisab, not used on tags or bills)</span>
+          </label>
+          {f.use_og_weight && (
+            <div className="mt-2 max-w-xs">
+              <Field label="OG Net weight (g)" hint="True weight without bed/stones, e.g. 16.410">
+                <input type="number" min="0" step="0.001" className={inputCls} value={f.og_net_weight_grams || ''} onChange={set('og_net_weight_grams')} />
+              </Field>
+            </div>
+          )}
 
           {!isSilverRow(f) && (
             <>
@@ -919,23 +997,25 @@ function SingleStockEntry({ tagNumber }) {
           )}
           </section>
 
+          {!isSilverRow(f) && !isCopperCoreRow(f) && (
+            <PiecesHuidSection
+              pieceCount={f.piece_count}
+              huids={f.huids}
+              category={f.category}
+              itemName={f.item_name}
+              autoApplied={false}
+              enableHuidManagerImport={!isEdit}
+              grossWeightGrams={f.gross_weight_grams}
+              purity={huidPurityForStockTouch(f.touch)}
+              huidCategories={huidCategories}
+              categoriesLoading={huidCategoriesLoading}
+              categoriesError={huidCategoriesError}
+              huidManagerEntryIdsInUse={huidManagerEntryIds(f.huids)}
+              onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
+            />
+          )}
           {!isSilverRow(f) && (
             <>
-              <PiecesHuidSection
-                pieceCount={f.piece_count}
-                huids={f.huids}
-                category={f.category}
-                itemName={f.item_name}
-                autoApplied={false}
-                enableHuidManagerImport={!isEdit}
-                grossWeightGrams={f.gross_weight_grams}
-                purity={huidPurityForStockTouch(f.touch)}
-                huidCategories={huidCategories}
-                categoriesLoading={huidCategoriesLoading}
-                categoriesError={huidCategoriesError}
-                onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
-              />
-
               <HallmarkStatusSection
                 hallmarkState={f.hallmark_state || 'not_hallmarked'}
                 hasBisHallmark={!!f.has_bis_hallmark}
@@ -943,6 +1023,11 @@ function SingleStockEntry({ tagNumber }) {
                 onChange={(patch) => setF((current) => ({ ...current, ...patch }))}
               />
             </>
+          )}
+          {!isSilverRow(f) && isCopperCoreRow(f) && (
+            <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+              Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
+            </div>
           )}
 
           <section>
@@ -980,7 +1065,16 @@ function SingleStockEntry({ tagNumber }) {
               onChange={(value) => setF((current) => ({ ...current, image_urls: value, thumbnail_url: value[0] || null }))}
               onRotationsChange={(value) => setF((current) => ({ ...current, image_rotations: value }))}
             />
-            <StockImageField label="Supplier tag photo" showOptional value={f.supplier_tag_image_url || ''} onChange={(value) => setF((current) => ({ ...current, supplier_tag_image_url: value }))} />
+            <StockImageField
+              label="Supplier tag photo"
+              showOptional
+              multiple
+              max={2}
+              value={supplierTagUrlsFromItem(f)}
+              rotations={f.supplier_tag_image_rotations || []}
+              onChange={(urls) => setF((current) => ({ ...current, ...supplierTagFieldsFromUrls(urls) }))}
+              onRotationsChange={(value) => setF((current) => ({ ...current, supplier_tag_image_rotations: value }))}
+            />
           </div>
           </section>
 

@@ -57,6 +57,7 @@ from app.routers import (
     supplier_purge_router,
     # 📦 ORDER MANAGEMENT SYSTEM
     gold_rates_router,
+    radhika_market_router,
     orders_router,
     order_templates_router,  # Phase 16
     inventory_router,  # Phase 17
@@ -92,6 +93,7 @@ from app.routers import (
     bring_back_challan_router,
     # ⚙️ APP SETTINGS
     settings_router,
+    insights_router,
     # 🖼️ R2 IMAGE GALLERY
     r2_images_router,
     # 🏅 HUID MANAGER
@@ -101,6 +103,7 @@ from app.routers import (
 )
 from app.routers.stock_tally import router as stock_tally_router
 from app.routers.stock_import import router as stock_import_router
+from app.routers.jewellery_cards import router as jewellery_cards_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -388,6 +391,7 @@ app.include_router(supplier_purge_router, prefix="/api")
 
 # 📦 ORDER MANAGEMENT SYSTEM
 app.include_router(gold_rates_router, prefix="/api")
+app.include_router(radhika_market_router, prefix="/api")  # Radhika market data
 app.include_router(orders_router, prefix="/api")
 app.include_router(order_templates_router, prefix="/api")  # Phase 16: Order Templates
 app.include_router(inventory_router, prefix="/api")  # Phase 17: Inventory Integration
@@ -427,6 +431,7 @@ app.include_router(ai_agent_router, prefix="/api/ai-agent")
 app.include_router(advance_router, prefix="/api")
 app.include_router(gold_purchase_router, prefix="/api")
 app.include_router(einvoice_router, prefix="/api")
+app.include_router(jewellery_cards_router, prefix="/api")
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")
@@ -436,6 +441,7 @@ app.include_router(bring_back_challan_router, prefix="/api")
 
 # ⚙️ APP SETTINGS
 app.include_router(settings_router, prefix="/api")
+app.include_router(insights_router, prefix="/api")
 
 # 🖼️ R2 IMAGE GALLERY (read-only, presigned URLs, firm-scoped)
 app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])

@@ -1,0 +1,317 @@
+// Navrang Jewellers — versioned, plain-English changelog.
+// Structure mirrors the Gattuwala ERP "What's New" tab:
+//   { version, date, title, changes: [{ emoji, what, eli5 }] }
+// `eli5` = explain like I'm 5 — no jargon, real-life comparison.
+// Newest entries go at the bottom; the Updates page reverses them for display.
+
+const CHANGELOG = [
+  {
+    version: 'v1.0.0',
+    date: '2026-08-01',
+    title: 'The ERP Takes Shape',
+    changes: [
+      {
+        emoji: '🧾',
+        what: 'Billing and POS',
+        eli5: 'The counter where you make bills. Pick items, add gold rate, print the bill — like a super-fast calculator that remembers everything.',
+      },
+      {
+        emoji: '📦',
+        what: 'Stock with RFID tags',
+        eli5: 'Every piece of jewellery gets a tag number, like a roll number in school. You can find any piece by its number.',
+      },
+      {
+        emoji: '🔁',
+        what: 'Challans and delivery',
+        eli5: 'When gold goes out to a karigar and comes back, both trips are written down — so nothing is ever "lost in transit".',
+      },
+      {
+        emoji: '👥',
+        what: 'Customers, suppliers and advances',
+        eli5: 'One address book for everyone. If a customer pays money in advance, we remember it — like a shop deposit box with their name on it.',
+      },
+    ],
+  },
+  {
+    version: 'v1.1.0',
+    date: '2026-09-10',
+    title: 'Owner Tools and Cashfree',
+    changes: [
+      {
+        emoji: '💳',
+        what: 'Online payment links (Cashfree)',
+        eli5: 'Your customer gets a secure link and pays by UPI or card. The money comes to your account — like a card machine that works over WhatsApp.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Money is only marked paid when it truly is',
+        eli5: 'A screen or a screenshot can never mark a bill paid. Only after the money actually reaches your bank (with a bank reference) does an admin post it. Like not handing over gold until the cash is physically in the drawer.',
+      },
+      {
+        emoji: '📊',
+        what: 'Gold stock study for your CA',
+        eli5: 'A printable page showing exactly how much gold you hold, split by purity, with net and fine weight — the sheet you hand to your accountant.',
+      },
+      {
+        emoji: '✨',
+        what: 'AI search (ask your data questions)',
+        eli5: 'You type a question in plain language — "how many customers do I have?" — and the computer answers from your own records.',
+      },
+    ],
+  },
+  {
+    version: 'v1.2.0',
+    date: '2026-09-25',
+    title: 'Advances, Print Charges and Cleanups',
+    changes: [
+      {
+        emoji: '🗑️',
+        what: 'Used-up advances disappear',
+        eli5: 'When a customer\'s advance money is fully used by a bill, that empty entry vanishes from the list — like tearing up a used-up coupon instead of keeping the torn bits in your drawer.',
+      },
+      {
+        emoji: '✅',
+        what: 'Advance money always comes back if a bill is cancelled',
+        eli5: 'If you cancel that bill later, the system automatically re-creates the advance with the exact money returned. Nothing is ever lost.',
+      },
+      {
+        emoji: '🧮',
+        what: 'Every advance shows in one list',
+        eli5: 'You used to miss an advance if you were looking at a different screen. Now every advance shows in one list, each clearly marked with the counter it came from.',
+      },
+      {
+        emoji: '🖨️',
+        what: 'BIS hallmark charge updated to ₹75',
+        eli5: 'The government raised the hallmark fee, so the app now charges the new rate automatically.',
+      },
+    ],
+  },
+  {
+    version: 'v1.3.0',
+    date: '2026-09-27',
+    title: 'Bug Hunt: Things That Were Quietly Broken',
+    changes: [
+      {
+        emoji: '🔍',
+        what: 'Sold items now appear when you search them',
+        eli5: 'Some sold pieces were invisible in the Stock list because the app wrote down their bill in two different ways. It now understands both — like a clerk who can read both the bill number and the account number.',
+      },
+      {
+        emoji: '📥',
+        what: 'Ledger export (CSV / Excel) fixed',
+        eli5: 'The download button for your supplier ledger used to fail every single time. It works now.',
+      },
+      {
+        emoji: '📆',
+        what: 'Monthly CA report fixed',
+        eli5: 'The monthly summary used to work once and then crash. It now runs reliably every time you open it.',
+      },
+      {
+        emoji: '🧹',
+        what: 'October 2025 test junk removed',
+        eli5: 'Fake test records from when the app was being built were sitting in your books. Removed — but I checked carefully first and kept 4 real records that were mixed in with them.',
+      },
+    ],
+  },
+  {
+    version: 'v1.4.0',
+    date: '2026-09-28',
+    title: 'AI Search Actually Works Now',
+    changes: [
+      {
+        emoji: '🧠',
+        what: 'AI search memory refreshed',
+        eli5: 'The AI was answering from a half-empty notebook — it could only see 154 of your 285 customers. I refilled the notebook with everything, and set it to refill itself automatically every 4 hours.',
+      },
+      {
+        emoji: '🔢',
+        what: 'Count questions give the true number',
+        eli5: 'Ask "how many customers?" and it now answers "285" instead of counting the few papers it happened to be holding.',
+      },
+      {
+        emoji: '🔌',
+        what: 'Use any AI provider you like',
+        eli5: 'Settings → AI Assistant. Type your AI service web address and key, press "Fetch models" to see the full list (hundreds), pick one, press Test. No technician needed.',
+      },
+      {
+        emoji: '🤖',
+        what: 'Right model name shown',
+        eli5: 'The app used to claim it was using a model it wasn\'t. Now it tells you the truth about which brain is answering.',
+      },
+    ],
+  },
+  {
+    version: 'v1.5.0',
+    date: '2026-09-28',
+    title: 'Business Insights — Eight New Owner Screens',
+    changes: [
+      {
+        emoji: '🩺',
+        what: 'Data Health',
+        eli5: 'A health check-up for your books: are any sold pieces pointing at bills that no longer exist? Is the AI index fresh? Green ticks mean all good.',
+      },
+      {
+        emoji: '⏳',
+        what: 'Stock Ageing and Dead Stock',
+        eli5: 'Shows how long each unsold piece has been sitting. Anything older than 90 days is listed as "dead stock" — like a shopkeeper noticing which items have been on the shelf since last Diwali.',
+      },
+      {
+        emoji: '👯',
+        what: 'Duplicate Bill Detector',
+        eli5: 'Flags when the same customer was billed the same amount twice within a few days — a safety net against accidentally charging someone twice.',
+      },
+      {
+        emoji: '🏭',
+        what: 'Supplier Activity',
+        eli5: 'Which supplier sent how much, how much has been settled, and when they last sent something. One table instead of hunting through papers.',
+      },
+      {
+        emoji: '💵',
+        what: 'Cash Check',
+        eli5: 'Shows how much cash you collected by each payment method and how much was deposited — like counting the drawer at closing time.',
+      },
+      {
+        emoji: '📜',
+        what: 'Activity Log',
+        eli5: 'Who did what and when — a visitor book for the whole system.',
+      },
+      {
+        emoji: '🔎',
+        what: 'Quick Search',
+        eli5: 'One search box for customers, suppliers, bills and stock tags. Type a name or number and everything related appears at once.',
+      },
+      {
+        emoji: '📋',
+        what: 'This What\'s New tab',
+        eli5: 'Every update written in plain language, newest first with a LATEST tag — so you always know what changed and why it matters.',
+      },
+    ],
+  },
+  {
+    version: 'v1.6.0',
+    date: '2026-09-28',
+    title: 'AI Search Answers Even When There Is Nothing to Show',
+    changes: [
+      {
+        emoji: '🤖',
+        what: 'AI Search no longer gives up silently',
+        eli5: 'Before, if you asked "Aaj ke finalized bills kaun se hain?" and no bill was finalised that day, the app said "Koi relevant records nahi mila. Please check manually." — and never actually asked the AI. It now answers properly: "Aaj koi bill finalize nahi hua", and tells you the latest bill instead. Like a shop assistant who says "no sales today, but yesterday\'s last bill was number 116" instead of shrugging.',
+      },
+      {
+        emoji: '🧮',
+        what: 'AI knows today\'s numbers',
+        eli5: 'The assistant is now told exactly how many bills were made today and how many were finalised today, straight from the books — so "aaj" questions get a real number, not a guess.',
+      },
+      {
+        emoji: '🔤',
+        what: 'All embedding models now appear in Settings',
+        eli5: 'The AI Assistant settings list was hiding most of the "embedding" models (the ones that help search understand meaning) because their names did not contain the word "embed" — models like baai/bge-m3, gte and e5 were invisible. They all show up now (about 34 of them), so you can pick the one you actually wanted.',
+      },
+    ],
+  },
+  {
+    version: 'v1.7.0',
+    date: '2026-09-28',
+    title: 'HUID Manager Import in Stock Items Now Works Properly',
+    changes: [
+      {
+        emoji: '🔁',
+        what: 'A HUID you already imported can no longer be picked again',
+        eli5: 'Say a piece set has 3 pieces. You imported HUID ABC123 into piece 1, then opened Find HUID again for piece 2 \u2014 ABC123 was still being offered. If you picked it a second time, the one HUID ended up on two pieces and saving failed, so the HUID was never moved out of the HUID Manager and came back again and again. Now once a HUID is imported, it shows as already used and cannot be chosen twice.',
+      },
+      {
+        emoji: '🔒',
+        what: 'Only HUIDs matching the item purity are offered',
+        eli5: 'A 22K stock item can only be given a 916 (22K) HUID. Before, you could switch the filter and pick a HUID of the wrong purity \u2014 which the system can never accept, so the whole bill failed at the last step with a confusing message. Now the purity is fixed to the item, so only valid HUIDs can be picked.',
+      },
+      {
+        emoji: '💬',
+        what: 'Clear messages when an imported HUID detail does not match',
+        eli5: 'Earlier, if something did not match, the message was \u201cHUID changed in HUID Manager. Reopen the search\u201d \u2014 which tells you nothing. Now it says exactly what is different, for example \u201cweight is 2.673g in HUID Manager but 2.7g on this piece\u201d, and tells you to either match it or press Clear import and type the HUID by hand.',
+      },
+    ],
+  },
+  {
+    version: 'v1.8.0',
+    date: '2026-09-28',
+    title: 'Choose What Happens to Stock When You Cancel a Bill',
+    changes: [
+      {
+        emoji: '\u2753',
+        what: 'Deleting a bill made from stock items now asks you first',
+        eli5: 'When a bill used real tagged pieces, deleting it now shows a question with two clear choices: "Delete bill + put pieces back in stock" or "Delete bill + keep pieces sold". Before, it silently always put the pieces back in stock \u2014 even when the sale really happened and the goods never came back, which wrongly put them up for sale again. It also lists the affected tag numbers so you can see exactly which pieces are involved.',
+      },
+      {
+        emoji: '\uD83D\uDCE4',
+        what: 'Send a piece\u2019s HUIDs to the HUID Manager on demand',
+        eli5: 'A pendant set that came back from a cancelled bill still held its HUID numbers. There is now a way to send those HUIDs into the HUID Manager library so they can be used again on other stock. Some sales already did this automatically; now you can do it yourself whenever you need to.',
+      },
+      {
+        emoji: '\u26A0\uFE0F',
+        what: 'Warns when the same HUID sits on two pieces',
+        eli5: 'A HUID number belongs to exactly one physical piece. When sending HUIDs to the Manager, the system now tells you if any of those numbers are already used on another tag, so two pieces cannot quietly share one HUID.',
+      },
+    ],
+  },
+  {
+    version: 'v1.9.0',
+    date: '2026-09-29',
+    title: 'The Bill Now Says the Same Hallmark Charge We Actually Charge',
+    changes: [
+      {
+        emoji: '\uD83D\uDD16',
+        what: 'Hallmark charge is \u20B975 per piece everywhere, including the printed bill',
+        eli5: 'The government hallmarking fee is \u20B975 per piece. The system was already charging \u20B975 \u2014 but the small print at the bottom of the bill still said \u201cHallmarking charges Rs. 45/- per piece\u201d. So the paper and the books disagreed. Now the charge, the settings and the printed line all come from one single number, so they can never drift apart again. If the government changes the fee, it is now changed in exactly one place.',
+      },
+      {
+        emoji: '\uD83D\uDCB0',
+        what: 'Advance money can be used on any bill, not just where it was received',
+        eli5: 'When a customer pays money in advance, that money used to be locked to the counter where it was taken. If the same customer later bought something at the other counter, the advance could not be applied and you had to settle it by hand. Now the advance can be used on any bill for that customer. Two protections stay exactly as they were: the money can only ever be used for the SAME customer, and only against a bill that really exists. Nothing can be spent twice.',
+      },
+      {
+        emoji: '\uD83D\uDEE1\uFE0F',
+        what: 'Updating the app is now much safer',
+        eli5: 'Updates used to be a hand-typed sequence of commands, and one wrong step once nearly damaged the database. There is now a single command that checks everything first (is the server healthy, is there enough memory, is any work unfinished), takes a restore point before touching anything, and checks the shop is working afterwards. If anything looks wrong it stops and tells you, instead of carrying on. Going back to the previous version takes under a minute and needs no rebuilding.',
+      },
+    ],
+  },
+  {
+    version: 'v2.0.0',
+    date: '2026-10-14',
+    title: 'Turn a Pile of Exhibition Cards into Suppliers',
+    changes: [
+      {
+        emoji: '\uD83D\uDCF8',
+        what: 'Photograph visiting cards and they become supplier records',
+        eli5: 'At an exhibition you come back with a hundred cards. Instead of typing each one, you take a photo of each card. The computer reads the firm name, the person, the phone number, the GST number and the address by itself, and you just check it and press save. The reading happens on our own server, so it costs nothing per card.',
+      },
+      {
+        emoji: '\uD83D\uDD04',
+        what: 'Both sides of the card are read and combined',
+        eli5: 'A card has two sides and the information is split between them \u2014 the firm and the person are usually on the front, the address and GST number on the back. The app now takes a photo of each side and joins the two together into one supplier. If the two sides disagree about something important like the GST number, it keeps one and asks you to check rather than quietly guessing.',
+      },
+      {
+        emoji: '\uD83D\uDCBE',
+        what: 'Cards lying sideways on a table are read properly',
+        eli5: 'A card photographed on a wooden table, with the writing going up the picture instead of across it, used to come out as complete nonsense \u2014 the app would fill the form with rubbish like \u201cSS RSA EESSESA\u201d and show you a hundred meaningless lines to label. The app now finds the card, throws away the table, straightens it, and reads it. That same card now correctly reads \u201cSatvam Gold\u201d, with the right phone number and address.',
+      },
+      {
+        emoji: '\uD83D\uDEE1\uFE0F',
+        what: 'An unclear photo now says so, instead of inventing details',
+        eli5: 'If a photo is too dark or too blurred to read, the app now tells you plainly and asks you to take it again. Before, it would guess \u2014 and a guessed firm name or phone number that looks real is far more dangerous than an empty box. For the same reason a GST number is never guessed: either it passes its own built-in check or the app leaves it blank for you.',
+      },
+      {
+        emoji: '\u26A1',
+        what: 'Photos are shrunk before they are sent',
+        eli5: 'A phone photo is huge, so sending it over shop Wi-Fi is slow. Every photo the app uploads \u2014 bills, stock, ledger pages, cards \u2014 is now shrunk in the phone first, which makes uploading noticeably quicker. This also fixed a real fault: the server was refusing any photo bigger than about one megabyte, which is why uploading a card photo failed with a \u201cload error\u201d.',
+      },
+      {
+        emoji: '\uD83D\uDCDD',
+        what: 'Booth number, what they make and their rates are actually saved',
+        eli5: 'When you capture a card you can note the booth number, tick what the supplier makes, and write down their quoted making charge and wastage. Those notes were being thrown away when saving, so they were never really there. They save properly now, along with the full text the camera read from the card, so nothing from the card is lost.',
+      },
+    ],
+  },
+];
+
+export default CHANGELOG;

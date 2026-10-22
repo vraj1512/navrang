@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FFFFFF"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/brand"
+            android:textColor="#B8860B"
+            android:textStyle="bold"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/status_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/loading"
+            android:textColor="#8A8078"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <TableLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:stretchColumns="1">
+
+        <TableRow>
+            <TextView style="@style/WidgetLabel" android:text="@string/label_gold_10g" />
+            <TextView android:id="@+id/gold_10g" style="@style/WidgetValue" />
+        </TableRow>
+
+        <TableRow>
+            <TextView style="@style/WidgetLabel" android:text="@string/label_gold_usd" />
+            <TextView android:id="@+id/gold_usd" style="@style/WidgetValue" />
+        </TableRow>
+
+        <TableRow>
+            <TextView style="@style/WidgetLabel" android:text="@string/label_usd_inr" />
+            <TextView android:id="@+id/usd_inr" style="@style/WidgetValue" />
+        </TableRow>
+
+        <TableRow>
+            <TextView style="@style/WidgetLabel" android:text="@string/label_silver_999" />
+            <TextView android:id="@+id/silver_999" style="@style/WidgetValue" />
+        </TableRow>
+
+        <TableRow>
+            <TextView style="@style/WidgetLabel" android:text="@string/label_chorsa" />
+            <TextView android:id="@+id/chorsa" style="@style/WidgetValue" />
+        </TableRow>
+    </TableLayout>
+</LinearLayout>

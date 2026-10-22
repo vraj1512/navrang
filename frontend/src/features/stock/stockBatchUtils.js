@@ -1,4 +1,14 @@
-import { HALLMARK_RATE_PER_PIECE, rollUpAddonCharges } from './posAddons';
+import { HALLMARK_RATE_PER_PIECE, canonicalAddonType, rollUpAddonCharges } from './posAddons';
+
+export function isCopperCoreRow(row = {}) {
+  return (row.addons || []).some((addon) => canonicalAddonType(addon?.addon_type) === 'Copper Core Pipe');
+}
+
+export function copperCoreWeight(row = {}) {
+  return (row.addons || []).reduce((total, addon) => (
+    canonicalAddonType(addon?.addon_type) === 'Copper Core Pipe' ? total + (Number(addon.weight) || 0) : total
+  ), 0);
+}
 
 export function calculateOldStockChargeAllocation(weight, rate, pieceCount = 1) {
   const numericWeight = Number(weight) || 0;
@@ -229,6 +239,23 @@ export function cleanHuidsForPayload(huids, fallbackCategory = '') {
   }));
 }
 
+export function supplierTagUrlsFromItem(item = {}) {
+  const extras = Array.isArray(item.supplier_tag_image_urls) ? item.supplier_tag_image_urls : [];
+  return [item.supplier_tag_image_url, ...extras]
+    .map((url) => String(url || '').trim())
+    .filter(Boolean)
+    .filter((url, index, urls) => urls.indexOf(url) === index)
+    .slice(0, 2);
+}
+
+export function supplierTagFieldsFromUrls(urls = []) {
+  const cleaned = (urls || []).map((url) => String(url || '').trim()).filter(Boolean).slice(0, 2);
+  return {
+    supplier_tag_image_url: cleaned[0] || '',
+    supplier_tag_image_urls: cleaned.slice(1),
+  };
+}
+
 export function makeBlankStockRow(defaults = {}) {
   const isSilver = String(defaults.metal || '').trim() === 'Silver';
   const preset = isSilver ? null : PURITY_PRESETS[0];
@@ -254,6 +281,8 @@ export function makeBlankStockRow(defaults = {}) {
     less_weight_grams: '',
     packaging_weight_grams: '',
     melting_ghat_grams: '',
+    use_og_weight: false,
+    og_net_weight_grams: '',
     making_code: '',
     making_charges: isSilver ? '0' : '',
     making_charge_type: isSilver ? 'Fixed' : '/g',
@@ -277,6 +306,8 @@ export function makeBlankStockRow(defaults = {}) {
     image_urls: [],
     image_rotations: [],
     supplier_tag_image_url: '',
+    supplier_tag_image_urls: [],
+    supplier_tag_image_rotations: [],
     notes: '',
     ...defaults,
   };
@@ -341,6 +372,8 @@ export function duplicateStockRow(row) {
     less_weight_grams: row.less_weight_grams,
     packaging_weight_grams: row.packaging_weight_grams,
     melting_ghat_grams: row.melting_ghat_grams,
+    use_og_weight: Boolean(row.use_og_weight || Number(row.og_net_weight_grams) > 0),
+    og_net_weight_grams: row.og_net_weight_grams,
     making_code: row.making_code,
     making_charges: row.making_charges,
     making_charge_type: row.making_charge_type,
@@ -368,7 +401,8 @@ export function computeNetWeight(row) {
   return Math.max(0, Number((n(row.gross_weight_grams)
     - n(row.less_weight_grams)
     - n(row.packaging_weight_grams)
-    - n(row.melting_ghat_grams)).toFixed(3)));
+    - n(row.melting_ghat_grams)
+    - copperCoreWeight(row)).toFixed(3)));
 }
 
 function wastageKeys(purity) {
@@ -448,6 +482,7 @@ export function getStockRowIssues(row, { imagesRequired = false } = {}) {
     }
     return issues;
   }
+  if (isCopperCoreRow(row)) return issues;
   const codes = (row.huids || []).map((slot) => normalizeHuidCode(slot.huid)).filter(Boolean);
   const managerPurityMismatch = (row.huids || []).some((slot) => (
     slot?._huid_manager_entry_id
@@ -486,7 +521,7 @@ export function buildStockPayload(row, batch, supplier) {
     if (isHallmark) hallmarkAdded = true;
     const quantity = isHallmark ? pieceCount : (parseInt(addon.quantity, 10) || 0);
     return [{
-      addon_type: addon.addon_type,
+      addon_type: canonicalAddonType(addon.addon_type),
       label: addon.label || addon.addon_type,
       quantity,
       weight: Number(addon.weight) || 0,
@@ -495,28 +530,33 @@ export function buildStockPayload(row, batch, supplier) {
     }];
   });
   const rollup = rollUpAddonCharges(addons);
+  const ogEntered = row.use_og_weight && String(row.og_net_weight_grams ?? '').trim() !== '';
   const payload = {
     ...row,
     ...rollup,
     addons,
     piece_count: pieceCount,
-    huids: silver ? [] : cleanHuidsForPayload(row.huids, row.category),
-    huid_manager_entry_ids: silver ? [] : huidManagerEntryIds(row.huids),
+    huids: silver || isCopperCoreRow(row) ? [] : cleanHuidsForPayload(row.huids, row.category),
+    huid_manager_entry_ids: silver || isCopperCoreRow(row) ? [] : huidManagerEntryIds(row.huids),
     batch_id: batch.batch_id,
     supplier_id: supplier?.id || null,
     supplier_name: supplier?.name || null,
     supplier_batch: batch.supplier_batch || null,
     po_number: batch.po_number || null,
     supplier_purity: silver ? null : Number(row.supplier_purity),
+    melting: silver ? (Number(row.melting) || 0) : null,
     net_weight_grams: computeNetWeight(row),
+    og_net_weight_grams: ogEntered ? Number(row.og_net_weight_grams) : null,
     thumbnail_url: row.image_urls?.[0] || null,
     image_rotations: (row.image_rotations || []).slice(0, row.image_urls?.length || 0),
+    ...supplierTagFieldsFromUrls(supplierTagUrlsFromItem(row)),
+    supplier_tag_image_rotations: (row.supplier_tag_image_rotations || []).slice(0, supplierTagUrlsFromItem(row).length),
     tag_print_intent: getTagPrintDecision(row).intent,
   };
   [
     'client_id', 'idempotency_key', 'create_status', 'created_tag_number',
     'create_error', 'piece_count_auto', 'wastage_auto_filled',
-    'print_selected',
+    'print_selected', 'use_og_weight',
   ].forEach((key) => delete payload[key]);
   numberFields.forEach((key) => { payload[key] = Number(payload[key]) || 0; });
   const makingRate = Number(payload.making_charge_rate || payload.making_charges) || 0;
@@ -527,6 +567,9 @@ export function buildStockPayload(row, batch, supplier) {
     payload.hallmark_state = 'not_hallmarked';
     payload.has_bis_hallmark = false;
     payload.status = 'in_stock';
+  } else if (isCopperCoreRow(row)) {
+    payload.hallmark_state = 'stamped_no_huid';
+    payload.has_bis_hallmark = false;
   } else {
     const cleanedHuids = payload.huids || [];
     const hasAnyHuid = cleanedHuids.some((slot) => slot.huid);
@@ -593,21 +636,21 @@ export function loadCatalogSuggestions(type) {
   const seen = new Set();
   const merged = [];
   for (const v of [...saved, ...defaults]) {
-    const key = String(v).trim().toLowerCase();
+    const key = String(v).trim().toUpperCase();
     if (key && !seen.has(key)) {
       seen.add(key);
-      merged.push(String(v).trim());
+      merged.push(key);
     }
   }
   return merged;
 }
 
 export function saveCatalogEntry(type, value) {
-  const trimmed = String(value || '').trim();
+  const trimmed = String(value || '').trim().toUpperCase();
   if (!trimmed || trimmed.length > 80) return;
   const local = readLocalCatalog();
   const existing = local[type] || [];
-  if (!existing.some((v) => v.toLowerCase() === trimmed.toLowerCase())) {
+  if (!existing.some((v) => String(v).trim().toUpperCase() === trimmed)) {
     local[type] = [trimmed, ...existing].slice(0, 150);
     try { localStorage.setItem(CATALOG_LS_KEY, JSON.stringify(local)); } catch { /* storage full */ }
   }

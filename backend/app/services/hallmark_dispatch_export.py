@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import requests
 from app.config import Config
 from app.services.r2_service import get_r2_client
+from app.services.pdf_generator import sanitize_pdf_text
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -169,8 +170,8 @@ def generate_hallmark_dispatch_pdf(dispatch: dict) -> bytes:
         Spacer(1, 3 * mm),
         Table([
             ["Dispatch", dispatch.get("dispatch_number", ""), "Date", dispatch.get("dispatch_date", ""), "Status", str(dispatch.get("status", "")).replace("_", " ").title()],
-            ["Centres", Paragraph(centre_summary, small), "Phones", Paragraph(phone_summary, small), "Reference", dispatch.get("reference") or ""],
-            ["Addresses", Paragraph(address_summary, small), "Batches", Paragraph(", ".join(dispatch.get("batch_ids") or []), small), "Totals", f"{item_count} products / {piece_count} pieces / {gross:.3f}g gross / {net:.3f}g net"],
+            ["Centres", Paragraph(sanitize_pdf_text(centre_summary), small), "Phones", Paragraph(sanitize_pdf_text(phone_summary), small), "Reference", dispatch.get("reference") or ""],
+            ["Addresses", Paragraph(sanitize_pdf_text(address_summary), small), "Batches", Paragraph(sanitize_pdf_text(", ".join(dispatch.get("batch_ids") or [])), small), "Totals", f"{item_count} products / {piece_count} pieces / {gross:.3f}g gross / {net:.3f}g net"],
         ], colWidths=[18*mm, 54*mm, 17*mm, 46*mm, 19*mm, 102*mm], style=[
             ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#B99E68")),
             ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F5EEDC")),
@@ -200,7 +201,7 @@ def generate_hallmark_dispatch_pdf(dispatch: dict) -> bytes:
         if photo is None:
             photo = Paragraph(f'<link href="{escape(row["photo_url"], quote=True)}">Open</link>', small) if row["photo_url"] else "No"
         rows.append([
-            photo, row["tag"], row["centre"], Paragraph(str(row["item"]), small), Paragraph(str(row["category"]), small),
+            photo, row["tag"], row["centre"], Paragraph(sanitize_pdf_text(str(row["item"])), small), Paragraph(sanitize_pdf_text(str(row["category"])), small),
             row["purity"], row["piece"], f"{row['gross']:.3f}", f"{row['net']:.3f}", row["original_huid_weight"], row["actual"], row["huid"], row["issue_date"], row["dispatch_date"],
         ])
     table = Table(rows, repeatRows=1, colWidths=[35*mm, 14*mm, 16*mm, 27*mm, 23*mm, 16*mm, 11*mm, 15*mm, 15*mm, 18*mm, 15*mm, 18*mm, 21*mm, 21*mm])
@@ -220,7 +221,7 @@ def generate_hallmark_dispatch_pdf(dispatch: dict) -> bytes:
     ]))
     story.append(table)
     if dispatch.get("notes"):
-        story.extend([Spacer(1, 3 * mm), Paragraph(f"Notes: {dispatch['notes']}", small)])
+        story.extend([Spacer(1, 3 * mm), Paragraph(f"Notes: {sanitize_pdf_text(str(dispatch['notes']))}", small)])
     doc.build(story)
     return output.getvalue()
 

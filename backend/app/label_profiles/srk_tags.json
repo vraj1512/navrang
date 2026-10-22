@@ -1,0 +1,73 @@
+{
+  "profile": "srk_tags",
+  "display_name": "SRK / Radical Global jewellery label",
+  "verified": true,
+  "updated": "2026-09-29",
+  "notes": "CURRENT shop-verified setup. Geometry mirrors the values that were confirmed on the shop TH340 printer. Change only after re-testing on hardware.",
+  "vendor": {
+    "name": "SRK Innovations / Radical Global (same company)",
+    "location": "Nagpur",
+    "gstin": "27BRIPK3539G1ZN",
+    "price_per_pc_inr": 5.75,
+    "order_qty": 2000
+  },
+  "tag": {
+    "chip": "Alien Higgs 10",
+    "protocol": "ISO/IEC 18000-6C, EPC Class1 Gen2",
+    "epc_written_bits": 48,
+    "epc_memory_bits": 128,
+    "tid_bits": 96,
+    "user_bits": 32,
+    "frequency_mhz": "860-960",
+    "physical": {
+      "label_length_mm": 36.0,
+      "label_width_mm": 71.0,
+      "liner_width_mm": 80.0,
+      "label_pitch_mm": 40.005,
+      "core_id_inch": 1.0
+    }
+  },
+  "printer": { "name": "TSC_TH340R", "queue": "TSC_TH340_Series", "dpi": 300 },
+  "tspl": {
+    "size_mm": [103.0, 36.0],
+    "gap_inch": [0.18, 0.0],
+    "gap_mm_paper_mode": [0.0, 0.0],
+    "direction": 1,
+    "reference_mm": [0.0, 0.0],
+    "density": 12,
+    "speed": 3,
+    "clear_buffer": true,
+    "print_sets": [1, 1]
+  },
+  "epc_encoding": {
+    "scheme": "12 hex chars (48-bit EPC)",
+    "prefix_hex": "4E4A",
+    "prefix_ascii": "NJ",
+    "new_stock_tag_number_start": 14000,
+    "max_tag_number": 99999999,
+    "length_hex_chars": 12,
+    "rule": "if tag_number >= start -> prefix + zero-padded 8-digit tag_number; else format(tag_number, '012X')",
+    "example_tag_14001": "4E4A00014001",
+    "rfid_write_command": "RFID WRITE,0,H,0,12,EPC,\"<epc>\""
+  },
+  "layout": {
+    "unit": "mm, from label top-left, TSPL rotation 0",
+    "text_x_mm": 3.9,
+    "front": { "start_y_mm": 3.0, "line_step_mm": 3.1, "font": "3" },
+    "back": {
+      "huid": { "x_mm": 3.9, "y_mm": 17.0, "font": "3" },
+      "barcode": { "x_mm": 3.9, "y_mm": 20.0, "type": "128", "height": 34, "narrow": 2, "wide": 2 },
+      "size_text": { "x_mm": 20.0, "y_mm": 20.0, "font": "3" },
+      "charges": { "col1_x_mm": 3.9, "col2_x_mm": 18.0, "row1_y_mm": 24.0, "row2_y_mm": 27.0, "font": "2", "max_items": 4 }
+    }
+  },
+  "logo": {
+    "path": "app/templates/invoices/assets/nj-logo-small.png",
+    "width_mm": 7.0,
+    "x_mm": 19.5,
+    "y_mm": 5.0,
+    "max_height_mm": 14.0,
+    "threshold": 180,
+    "crop_px": 2
+  }
+}

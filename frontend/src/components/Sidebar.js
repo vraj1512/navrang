@@ -32,6 +32,7 @@ import {
   ChevronDown,
   X,
   ShieldCheck,
+  Activity,
   Calculator,
   Truck,
   Tag,
@@ -41,6 +42,7 @@ import {
   Camera,
   Printer,
   LayoutGrid,
+  Flame,
 } from 'lucide-react';
 
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
@@ -53,7 +55,7 @@ export const navConfig = [
     children: [
       { label: 'New Bill', icon: ShoppingCart, path: '/pos', module: 'billing.create' },
       { label: 'Invoices', icon: FileText, path: '/invoices', module: 'billing.view' },
-      { label: 'Pending Bills', icon: Clock, path: '/gst-queue', module: 'billing.manage_estimates' },
+      { label: 'Quotations', icon: Clock, path: '/gst-queue', module: 'billing.manage_estimates' },
       { label: 'Advance Money', icon: Wallet, path: '/advance-money', module: 'customer_finance' },
     ],
   },
@@ -76,7 +78,7 @@ export const navConfig = [
       { label: 'Segments', icon: BarChart2, path: '/customer-segments', module: 'customers' },
       { label: 'Debits', icon: CreditCard, path: '/customer-debits', module: 'customers' },
       { label: 'Installments', icon: Calendar, path: '/customer-installments', module: 'installments' },
-      { label: 'Payment Reminders', icon: Bell, path: '/payment-reminders', module: 'installments' },
+      { label: 'Dues & Reminders', icon: Bell, path: '/customer-debits', module: 'customers' },
     ],
   },
   {
@@ -92,6 +94,8 @@ export const navConfig = [
       { label: 'HUID Manager', icon: Tag, path: '/huid-manager', module: 'huid' },
       { label: 'Stock Gallery', icon: Images, path: '/stock/gallery', module: 'inventory_read' },
       { label: 'Shared Galleries', icon: Share2, path: '/stock/gallery/shares', module: 'inventory_read' },
+      // Owner-only, and only while the IE1 firm is active.
+      { label: 'Melting', icon: Flame, path: '/ie1/melting', adminOnly: true, ie1Only: true },
       { label: 'Import Old Stock', icon: ArrowLeftRight, path: '/stock/import', module: 'stock_import' },
       { label: 'Stock System Settings', icon: Printer, path: '/stock-system-settings', adminOnly: true },
     ],
@@ -146,6 +150,7 @@ export const navConfig = [
       { label: 'Trash', icon: Trash2, path: '/trash', adminOnly: true },
       { label: 'AI Safety', icon: ShieldCheck, path: '/ai-safety', module: 'audit_logs_view' },
       { label: 'API Credits', icon: Zap, path: '/api-credits', adminOnly: true },
+      { label: 'Business Insights', icon: Activity, path: '/insights' },
       { label: 'Settings', icon: Settings, path: '/settings' },
       { label: 'Updates', icon: Bell, path: '/updates' },
     ],
@@ -185,6 +190,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const allowedModules = user?.effective_permissions || user?.allowed_modules || [];
   const visibleNav = useMemo(() => {
     const canSee = (item) => {
+      if (item.ie1Only && !isSecondFirmMode) return false;
       if (item.adminOnly) return isAdmin;
       if (item.roles && !item.roles.includes(user?.role)) return false;
       if (item.module && !isAdmin && !hasModuleAccess?.(item.module)) return false;
@@ -202,7 +208,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       })
       .filter(Boolean);
     // hasModuleAccess is a stable function ref from AuthContext — intentionally omitted
-  }, [isAdmin, user?.role, allowedModules.join(',')]);
+  }, [isAdmin, user?.role, isSecondFirmMode, allowedModules.join(',')]);
 
   const handleVersionClick = () => {
     const newCount = clickCount + 1;
@@ -252,7 +258,9 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         className={[
           'flex flex-col bg-white text-[#1F1612] flex-shrink-0',
           // Mobile: fixed drawer, pad bottom so content clears the bottom nav bar
-          'fixed inset-y-0 left-0 z-50 w-72 pb-24',
+          // pt: fixed elements escape the safe-area padding on .App, so an
+          // installed iOS PWA put the logo and close button under the clock.
+          'fixed inset-y-0 left-0 z-50 w-72 pb-24 pt-[env(safe-area-inset-top)]',
           'transition-transform duration-300 ease-in-out',
           isOpen ? 'translate-x-0' : '-translate-x-full',
           // Desktop: permanent sidebar, no bottom nav so remove the padding

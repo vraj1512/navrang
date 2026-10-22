@@ -106,7 +106,12 @@ class TallyActivity : AppCompatActivity() {
                     val resumable = items.firstOrNull {
                         it.locationScope == "all" && it.status in setOf("active", "in_progress")
                     }
-                    if (resumable == null) beginCreateTally() else resume(resumable.id)
+                    if (resumable == null) {
+                        render(null)
+                        binding.status.text = "No active tally. Tap Start new daily tally when you are ready."
+                    } else {
+                        resume(resumable.id)
+                    }
                 }
                 .onFailure { showError(it) }
             binding.resumeButton.busy(false)
@@ -383,7 +388,7 @@ class TallyActivity : AppCompatActivity() {
         val adapter = MissingItemsAdapter { tagNumber ->
             dialog.dismiss()
             val intent = Intent(this, VerifyActivity::class.java)
-            intent.putExtra("TAG_NUMBER", tagNumber)
+            intent.putExtra(VerifyActivity.EXTRA_TAG_NUMBER, tagNumber)
             startActivity(intent)
         }
         sheetBinding.missingItemsRecycler.adapter = adapter
@@ -454,7 +459,9 @@ class TallyActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        isScanning = false
+        if (isScanning) {
+            container.scanner.requestStop()
+        }
         val ownerToken = scannerOwnerToken
         container.scanner.disarm(ownerToken)
         lifecycleScope.launch(Dispatchers.IO) {

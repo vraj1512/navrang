@@ -4,7 +4,7 @@ Data Export API Routes
 PHASE 4 & 5: PDF generation and CSV/Excel exports
 Supports streaming for large datasets to prevent OOM.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Request
 from fastapi.responses import Response, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from datetime import datetime
@@ -16,7 +16,7 @@ import os as _os
 from app import database
 
 from app.models.user import UserRole
-from app.dependencies import require_role
+from app.dependencies import require_role, verify_firm_access, firm_scope_filter
 from app.services.pdf_generator import generate_settlement_pdf
 from app.services.export_service import (
     export_ledger_csv,
@@ -111,6 +111,8 @@ async def export_settlement_pdf(
         raise HTTPException(status_code=500, detail="Failed to generate PDF. Please contact support if this persists.")
 @router.get("/exports/ledger/csv")
 async def export_ledger_to_csv(
+    request: Request,
+    firm_id: str = Query("NJ", description="Firm scope for the ledger"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -123,7 +125,7 @@ async def export_ledger_to_csv(
         from app.routers.ledger import get_ledger
 
         # Get ledger summaries
-        ledger_items = await get_ledger(current_user)
+        ledger_items = await get_ledger(request, current_user, firm_id)
 
         # Convert Pydantic models to dicts with proper field names
         ledger_data = []
@@ -157,6 +159,8 @@ async def export_ledger_to_csv(
         raise HTTPException(status_code=500, detail="Failed to export CSV. Please contact support if this persists.")
 @router.get("/exports/ledger/excel")
 async def export_ledger_to_excel(
+    request: Request,
+    firm_id: str = Query("NJ", description="Firm scope for the ledger"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -168,7 +172,7 @@ async def export_ledger_to_excel(
         from app.routers.ledger import get_ledger
 
         # Get ledger summaries
-        ledger_items = await get_ledger(current_user)
+        ledger_items = await get_ledger(request, current_user, firm_id)
 
         # Convert Pydantic models to dicts with proper field names
         ledger_data = []
@@ -253,7 +257,9 @@ async def export_customers_to_csv(
         raise HTTPException(status_code=500, detail="Failed to export customers. Please contact support if this persists.")
 @router.get("/exports/settlements/csv")
 async def export_settlements_to_csv(
+    request: Request,
     supplier_id: str = None,
+    firm_id: str = "NJ",
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
 ):
     """
@@ -261,7 +267,7 @@ async def export_settlements_to_csv(
     Optional supplier_id filter. Uses streaming for large datasets.
     """
     try:
-        query = {}
+        query = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
         if supplier_id:
             query["supplier_id"] = supplier_id
         

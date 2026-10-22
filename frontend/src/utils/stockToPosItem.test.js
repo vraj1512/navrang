@@ -35,6 +35,11 @@ describe('stockToPosFields images', () => {
     });
   });
 
+  test('imports tops and earrings as a pair quantity', () => {
+    expect(stockToPosFields({ tag_number: 14060, item_name: 'Gold Tops' }, '14060', null).qty).toBe(2);
+    expect(stockToPosFields({ tag_number: 14061, item_name: 'Gold Ring' }, '14061', null).qty).toBe(1);
+  });
+
   test('prices scanned legacy 21K stock at 87.5% of the live 24K rate', () => {
     const fields = stockToPosFields({
       tag_number: 14054,

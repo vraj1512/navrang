@@ -10,6 +10,7 @@ import {
   Percent, RotateCcw, Pencil, ArrowLeft, Home, Share2, Camera, Images
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { HALLMARK_RATE_PER_PIECE } from '../features/stock/posAddons';
 import { toast } from 'sonner';
 import BillingPipeline from '../components/billing/BillingPipeline';
 import CustomerMini360 from '../components/billing/CustomerMini360';
@@ -47,10 +48,10 @@ const ADDON_TYPES = [
   { type: 'Poto', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
   { type: 'Moti', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
   { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
-  { type: 'Oxidise', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
+  { type: 'Oxodized', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
   { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
   { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
-  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: 45, color: 'bg-orange-50 text-orange-600' },
+  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE, color: 'bg-orange-50 text-orange-600' },
   { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
 ];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };

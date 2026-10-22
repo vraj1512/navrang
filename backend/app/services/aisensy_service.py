@@ -1,0 +1,235 @@
+"""AiSensy WhatsApp campaign API client for payment-link delivery.
+
+AiSensy exposes a single campaign endpoint (see
+https://wiki.aisensy.com/en/articles/11501889-api-reference-docs):
+
+    POST https://backend.aisensy.com/campaign/t1/api/v2
+    {
+      "apiKey": "...",
+      "campaignName": "...",
+      "destination": "+919876543210",
+      "userName": "Ramesh",
+      "templateParams": ["https://...", "INV-123", "1000"],
+      "tags": ["cashfree-payment-link"],
+      "attributes": {...}
+    }
+
+The endpoint returns HTTP 200 with a plain body on success. Templates are
+approved inside the AiSensy dashboard (owner's job during onboarding); this
+client fills `templateParams` as [payment link, invoice number, amount], which
+matches the recommended template wording stored in the .env.example comment.
+"""
+
+from __future__ import annotations
+
+import logging
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any
+
+import httpx
+
+from app.config import Config
+
+
+class AiSensyError(Exception):
+    """Raised when a WhatsApp send cannot be completed."""
+
+    def __init__(self, message: str, status_code: int = 502):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def aisensy_configured() -> bool:
+    """True only when an API key is set and the channel is switched on."""
+    return bool(Config.AISENSY_ENABLED and Config.AISENSY_API_KEY)
+
+
+def aisensy_reminder_configured() -> bool:
+    """True when reminders have their own approved campaign as well."""
+    return aisensy_configured() and bool(Config.AISENSY_REMINDER_CAMPAIGN)
+
+
+def aisensy_order_configured() -> bool:
+    """True when order updates have their own approved campaign."""
+    return aisensy_configured() and bool(Config.AISENSY_ORDER_CAMPAIGN)
+
+
+def money(value: Any) -> str:
+    try:
+        amount = Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        amount = Decimal("0.00")
+    if amount == amount.to_integral_value():
+        return f"₹{amount:,.0f}"
+    return f"₹{amount:,.2f}"
+
+
+def build_payment_link_text(
+    *,
+    customer_name: str,
+    invoice_number: str,
+    amount: Any,
+    public_url: str,
+) -> str:
+    """Human-readable preview of the message the customer will receive.
+
+    Keep this in sync with the approved WhatsApp template wording; the preview
+    is shown to staff in the app and stored in the audit trail.
+    """
+    return (
+        f"{Config.AISENSY_SENDER_NAME}\n"
+        f"Hello {customer_name}, please pay {money(amount)} for invoice "
+        f"{invoice_number} securely here: {public_url}"
+    )
+
+
+def _normalize_destination(phone: str) -> str:
+    """E.164-ish for AiSensy: 10 digits mean India, anything longer keeps its country code."""
+    raw = str(phone or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not raw.startswith("+") and len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) == 10:
+        return f"+91{digits}"
+    return f"+{digits}"
+
+
+async def send_payment_link(
+    *,
+    destination: str,
+    user_name: str,
+    invoice_number: str,
+    amount: Any,
+    public_url: str,
+) -> dict:
+    """Send the approved utility template via the AiSensy campaign API.
+
+    Returns dict with keys: sent (bool), status (int), provider_ref (str|None),
+    message_preview (str). Raises AiSensyError on any failure.
+    """
+    if not aisensy_configured():
+        raise AiSensyError(
+            "WhatsApp sending is not configured yet. Add AISENSY_ENABLED=true and "
+            "AISENSY_API_KEY to the backend environment after AiSensy onboarding.",
+            status_code=503,
+        )
+
+    preview = build_payment_link_text(
+        customer_name=user_name or "Customer",
+        invoice_number=str(invoice_number or ""),
+        amount=amount,
+        public_url=public_url,
+    )
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": Config.AISENSY_PAYMENT_LINK_CAMPAIGN,
+        "destination": _normalize_destination(destination),
+        "userName": user_name or "Customer",
+        "source": "navrang-erp",
+        "templateParams": [public_url, str(invoice_number or ""), money(amount)],
+        "tags": ["cashfree-payment-link"],
+        "attributes": {
+            "last_payment_link": public_url,
+            "last_payment_link_invoice": str(invoice_number or ""),
+            "last_payment_link_amount": money(amount),
+        },
+    }
+
+    result = await _post_campaign(payload)
+    result["message_preview"] = preview
+    return result
+
+
+async def _post_campaign(payload: dict) -> dict:
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0)) as client:
+            response = await client.post(Config.AISENSY_BASE_URL, json=payload)
+    except httpx.HTTPError as exc:
+        raise AiSensyError(f"Could not reach AiSensy: {exc}", status_code=502) from exc
+
+    body_text = (response.text or "").strip()
+    if not 200 <= response.status_code < 300:
+        safe_body = body_text.replace(Config.AISENSY_API_KEY, "***") if Config.AISENSY_API_KEY else body_text
+        logging.getLogger(__name__).warning(
+            "AiSensy send failed status=%s body=%s", response.status_code, safe_body[:200]
+        )
+        raise AiSensyError(
+            f"AiSensy rejected the message (HTTP {response.status_code}). "
+            "Check the campaign name, template approval, and API key.",
+            status_code=502,
+        )
+
+    return {
+        "sent": True,
+        "status": response.status_code,
+        "provider_ref": body_text[:200] or None,
+    }
+
+
+async def send_payment_reminder(
+    *,
+    destination: str,
+    user_name: str,
+    amount: Any,
+    due_date: str,
+) -> dict:
+    """Send the approved reminder template: params [name, amount, due date]."""
+    if not aisensy_reminder_configured():
+        raise AiSensyError(
+            "Reminder sending is not configured. Set AISENSY_REMINDER_CAMPAIGN "
+            "after the reminder template is approved.",
+            status_code=503,
+        )
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": Config.AISENSY_REMINDER_CAMPAIGN,
+        "destination": _normalize_destination(destination),
+        "userName": user_name or "Customer",
+        "source": "navrang-erp",
+        "templateParams": [user_name or "Customer", money(amount), str(due_date or "")],
+        "tags": ["payment-reminder"],
+        "attributes": {
+            "last_reminder_amount": money(amount),
+            "last_reminder_due_date": str(due_date or ""),
+        },
+    }
+    result = await _post_campaign(payload)
+    result["message_preview"] = (
+        f"{Config.AISENSY_SENDER_NAME}: payment reminder for {money(amount)} "
+        f"due {due_date or 'soon'}"
+    )
+    return result
+
+
+async def send_order_update(
+    *,
+    destination: str,
+    user_name: str,
+    order_number: str,
+    status_text: str,
+) -> dict:
+    """Send the approved order template: params [name, order number, status]."""
+    if not aisensy_order_configured():
+        raise AiSensyError(
+            "Order updates are not configured. Set AISENSY_ORDER_CAMPAIGN after the "
+            "order template is approved.",
+            status_code=503,
+        )
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": Config.AISENSY_ORDER_CAMPAIGN,
+        "destination": _normalize_destination(destination),
+        "userName": user_name or "Customer",
+        "source": "navrang-erp",
+        "templateParams": [user_name or "Customer", str(order_number or ""), str(status_text or "")],
+        "tags": ["order-update"],
+        "attributes": {"last_order_number": str(order_number or "")},
+    }
+    result = await _post_campaign(payload)
+    result["message_preview"] = f"{Config.AISENSY_SENDER_NAME}: order {order_number} — {status_text}"
+    return result

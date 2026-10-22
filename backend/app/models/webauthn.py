@@ -121,6 +121,11 @@ class AuthenticationVerification(BaseModel):
     """
     credential: dict = Field(..., description="Credential from navigator.credentials.get()")
     challenge: str = Field(..., description="Original challenge")
+    # Location, so biometric sign-in obeys the same login geofence as the
+    # password form. Same fields and meaning as UserLogin.
+    latitude: Optional[float] = Field(None, description="Client latitude")
+    longitude: Optional[float] = Field(None, description="Client longitude")
+    accuracy: Optional[float] = Field(None, description="Accuracy in metres")
 
     class Config:
         extra = "ignore"

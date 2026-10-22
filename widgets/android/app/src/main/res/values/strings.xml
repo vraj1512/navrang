@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Navrang Rates</string>
+    <string name="brand">NAVRANG</string>
+    <string name="loading">refreshing…</string>
+    <string name="label_gold_10g">Gold 10g</string>
+    <string name="label_gold_usd">Gold $/oz</string>
+    <string name="label_usd_inr">USD/INR</string>
+    <string name="label_silver_999">Silver 999/kg</string>
+    <string name="label_chorsa">Chorsa/kg</string>
+</resources>

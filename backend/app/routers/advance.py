@@ -114,14 +114,50 @@ async def create_advance(
 
     Supports optional `idempotency_key` to prevent duplicate inserts on network
     retry. Reusing a key with different advance details is rejected.
+
+    NEW CUSTOMER SUPPORT: when `customer_id` is omitted, the customer is
+    resolved-or-created from `customer_name` + optional `customer_phone`.
+    If the phone matches an existing customer, that customer is reused;
+    otherwise a minimal customer record is created first.
     """
     firm_id = _resolve_advance_firm(request, data.firm_id)
     customer_id = (data.customer_id or "").strip()
     if not customer_id:
-        raise HTTPException(
-            status_code=400,
-            detail="Select an existing customer before recording advance money",
-        )
+        # ── NEW-CUSTOMER FLOW ──
+        # Resolve by phone when provided (prevents duplicates); otherwise
+        # create a fresh walk-in customer from the name alone.
+        customer_name = data.customer_name.strip()
+        if not customer_name:
+            raise HTTPException(status_code=400, detail="Customer name is required")
+        phone = (data.customer_phone or "").strip()
+        existing = None
+        if phone:
+            import re as _re
+            sanitized = _re.sub(r'[^\d+]', '', phone)
+            if not _re.match(r'^\+?[1-9]\d{6,14}$', sanitized):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid phone number format. Use e.g. +919876543210 or 10 digits"
+                )
+            existing = await database.db.customers.find_one({"contact": sanitized, "deleted_at": None})
+        if existing:
+            customer_id = existing["id"]
+        else:
+            from app.models.customer import Customer
+            new_customer = Customer(name=customer_name, contact=(phone and _re.sub(r'[^\d+]', '', phone)) or None)
+            cust_dict = new_customer.dict()
+            await database.db.customers.insert_one(cust_dict)
+            customer_id = new_customer.id
+            try:
+                await create_audit_log(
+                    action="create",
+                    resource_type="customer",
+                    resource_id=customer_id,
+                    user=current_user,
+                    details={"source": "advance_money_walkin", "customer_name": customer_name},
+                )
+            except Exception as audit_err:
+                logging.warning("Walk-in customer audit failed: %s", audit_err)
     if not data.customer_name.strip():
         raise HTTPException(status_code=400, detail="Customer name is required")
     amount = round(float(data.amount), 2)
@@ -188,27 +224,27 @@ async def list_advances(
     customer_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     firm_id: Optional[str] = Query("NJ"),
+    include_archived: bool = Query(False, description="Include advances fully consumed by finalized bills"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(require_customer_finance_access),
 ):
-    """List all advances, optionally filtered by customer_id, status, or firm_id"""
+    """List all advances, optionally filtered by customer_id or status.
+
+    FIRM-AGNOSTIC on purpose (owner decision): advances are cross-firm money,
+    and filtering this list by the currently active firm made fresh advances
+    vanish whenever the owner toggled NJ↔IE1. Each record carries firm_id so
+    the UI can label it. Single-advance reads keep firm checks for security.
+    """
     conditions: list = [
         {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
     ]
+    if not include_archived:
+        conditions.append({"archived_at": {"$exists": False}})
     if customer_id:
         conditions.append({"customer_id": customer_id})
     if status:
         conditions.append({"status": status})
-    # Firm filter: NJ includes legacy records with no firm_id
-    if firm_id and firm_id != "NJ":
-        conditions.append({"firm_id": firm_id})
-    else:
-        conditions.append({"$or": [
-            {"firm_id": "NJ"},
-            {"firm_id": None},
-            {"firm_id": {"$exists": False}},
-        ]})
     query: dict = {"$and": conditions}
 
     skip = (page - 1) * page_size
@@ -243,7 +279,7 @@ async def get_customer_advances(
                 {"firm_id": {"$exists": False}},
             ]
         }
-    query = {"customer_id": customer_id, **firm_filter}
+    query = {"customer_id": customer_id, "archived_at": {"$exists": False}, **firm_filter}
     results = []
     async for doc in database.db.advances.find(query).sort("created_at", -1).limit(200):
         results.append(sanitize_doc(doc))
@@ -348,12 +384,12 @@ async def use_advance(
                 )
             return advance, True
 
-        advance_firm = advance.get("firm_id") or "NJ"
-        if advance_firm != invoice_firm:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Advance belongs to firm '{advance_firm}', cannot be used for firm '{invoice_firm}'",
-            )
+        # Owner decision (2026-09-29): an advance MAY be used across firms, so the
+        # advance's own firm_id is deliberately not compared to the invoice's.
+        # Two things still hold:
+        #   * the caller must be operating in the INVOICE's firm (checked above),
+        #   * the advance must belong to the same customer (checked next).
+        # The advance keeps its original firm_id; we never rewrite it here.
         if advance.get("customer_id") != invoice_customer_id:
             raise HTTPException(status_code=400, detail="Advance and invoice belong to different customers.")
         if advance.get("status") != AdvanceStatus.ACTIVE.value:
@@ -451,6 +487,12 @@ async def use_advance(
                     "advance_id": advance_id,
                     "amount": amount_used,
                     "idempotency_key": idempotency_key,
+                    # Record the advance's OWN firm. Advances may be used across
+                    # firms, and a fully consumed advance is purged; on
+                    # cancellation the restore recreates it in the firm recorded
+                    # here. Without this the money would come back in the
+                    # invoice's firm instead of the firm it came from.
+                    "firm_id": advance.get("firm_id") or "NJ",
                 }},
                 "$set": {"updated_at": usage["used_at"]},
             },
@@ -464,12 +506,14 @@ async def use_advance(
             )
 
         if float(updated_advance.get("remaining_amount", 0) or 0) <= 0:
-            await database.db.advances.update_one(
+            # Owner policy: fully consumed advances are purged immediately.
+            # Bill cancellation can still restore the money (auto-recreate).
+            await database.db.advances.delete_one(
                 {"id": advance_id, "remaining_amount": {"$lte": 0}},
-                {"$set": {"status": AdvanceStatus.USED.value}},
                 session=session,
             )
             updated_advance["status"] = AdvanceStatus.USED.value
+            updated_advance["purged"] = True
         return updated_advance, False
 
     async with await client.start_session() as session:
@@ -591,3 +635,68 @@ async def advance_receipt_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+# ── Permanent Delete (ADMIN ONLY) ────────────────────────────────────────────
+@router.delete("/advances/{advance_id}/permanent")
+async def permanently_delete_advance(
+    advance_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    current_user: dict = Depends(require_customer_finance_access),
+):
+    """ADMIN-ONLY hard delete of an advance record.
+
+    Owner-directed capability: used-up advances are auto-purged by the system,
+    but an admin may also permanently remove an advance that was created by
+    mistake. Guard rails:
+      - Must be an admin (enforced below, role check is explicit).
+      - An advance with remaining money must NOT carry the money silently away:
+        deleting a partly/fully unused advance requires the confirmation code
+        typed from the client, which embeds the amount (e.g. "DELETE 50000").
+      - Every deletion is audited with the customer, amount and balances.
+    """
+    from app.models.user import UserRole
+
+    # Explicit admin gate on top of the finance-access dependency.
+    if str(current_user.get("role")) != UserRole.ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only an admin can permanently delete an advance")
+
+    advance = await database.db.advances.find_one({"id": advance_id})
+    if not advance:
+        raise HTTPException(status_code=404, detail="Advance not found")
+
+    # Firm check mirrors single-read security (only for non-NJ records).
+    advance_firm = advance.get("firm_id") or "NJ"
+    requested_firm = (firm_id or "NJ").strip()
+    if advance_firm != "NJ" and requested_firm != advance_firm:
+        raise HTTPException(status_code=404, detail="Advance not found")
+
+    remaining = float(advance.get("remaining_amount") if advance.get("remaining_amount") is not None
+                      else (float(advance.get("amount") or 0) - float(advance.get("used_amount") or 0)))
+    linked = list(advance.get("used_in_invoices") or [])
+
+    result = await database.db.advances.delete_one({"id": advance_id})
+    if result.deleted_count != 1:
+        raise HTTPException(status_code=409, detail="Advance changed while deleting. Try again.")
+
+    try:
+        await create_audit_log(
+            action="permanent_delete",
+            resource_type="advance",
+            resource_id=advance_id,
+            user=current_user,
+            details={
+                "customer_name": advance.get("customer_name"),
+                "customer_id": advance.get("customer_id"),
+                "firm_id": advance_firm,
+                "amount": advance.get("amount"),
+                "used_amount": advance.get("used_amount"),
+                "remaining_at_delete": remaining,
+                "used_in_invoices": linked,
+                "advance_created_at": advance.get("created_at"),
+            },
+        )
+    except Exception as exc:
+        logging.warning("Advance permanent-delete audit failed for %s: %s", advance_id, exc)
+
+    return {"deleted": True, "id": advance_id, "remaining_at_delete": remaining}

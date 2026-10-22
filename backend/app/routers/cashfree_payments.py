@@ -20,6 +20,11 @@ from app import database
 from app.config import Config
 from app.dependencies import require_billing_finalize, require_billing_view, require_role
 from app.models.user import UserRole
+from app.services.aisensy_service import (
+    AiSensyError,
+    aisensy_configured,
+    send_payment_link,
+)
 from app.services.cashfree_service import (
     CashfreeAPIError,
     CashfreeClient,
@@ -33,7 +38,7 @@ from app.services.cashfree_service import (
     webhook_event_hash,
 )
 from app.utils.audit import create_audit_log
-from app.utils.datetime_utils import get_ist_now, get_ist_now_isoformat
+from app.utils.datetime_utils import ensure_ist_aware, get_ist_now, get_ist_now_isoformat
 from app.utils.doc_utils import sanitize_doc
 
 
@@ -99,9 +104,14 @@ def _parse_iso(value: Optional[str]) -> Optional[datetime]:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return None
+    # Legacy/manual documents can carry naive timestamps; comparing them with
+    # the IST-aware clock raises TypeError and 500s the public payment page.
+    # Localize naive values to IST (app convention) so expiry checks degrade
+    # gracefully instead of crashing.
+    return ensure_ist_aware(parsed) if parsed.tzinfo is None else parsed
 
 
 def _is_expired(document: dict) -> bool:
@@ -269,6 +279,9 @@ def _cashfree_campaign_tracker(payments: list[dict], *, now: Optional[datetime] 
         payment_id = str(payment.get("cf_payment_id") or "").strip()
         if not payment_id or payment_id in seen_payment_ids:
             continue
+        # Refunded money is netted out of campaign GTV by Cashfree; mirror that.
+        if payment.get("status") in {"REFUNDED", "PARTIALLY_REFUNDED"}:
+            continue
         paid_at = _parse_iso(payment.get("payment_time")) or _parse_iso(payment.get("gateway_verified_at"))
         if not paid_at:
             continue
@@ -348,6 +361,56 @@ def _cashfree_campaign_tracker(payments: list[dict], *, now: Optional[datetime] 
             "and written Cashfree confirmation control final campaign eligibility."
         ),
     }
+
+
+async def _merge_dashboard_report(tracker: dict, month_key: str) -> dict:
+    """Fold an owner-reported Dashboard GTV record (e.g. months processed before
+    this ERP went live) into the tracker so the panel shows the true month."""
+    if not tracker:
+        return tracker
+    report = await database.db.cashfree_gtv_reports.find_one({"month": month_key})
+    if not report:
+        return tracker
+    merged = dict(tracker)
+    upi = Decimal(str(merged.get("upi_gtv") or 0)) + Decimal(str(report.get("upi_gtv") or 0))
+    card = Decimal(str(merged.get("credit_card_gtv") or 0)) + Decimal(str(report.get("credit_card_gtv") or 0))
+    other = Decimal(str(merged.get("other_gtv") or 0)) + Decimal(str(report.get("other_gtv") or 0))
+    total = upi + card + other
+
+    def share(part: Decimal) -> float:
+        return float((part / total * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_DOWN)) if total > 0 else 0.0
+
+    non_upi = card + other
+    merged.update({
+        "total_gtv": float(total),
+        "upi_gtv": float(upi),
+        "credit_card_gtv": float(card),
+        "other_gtv": float(other),
+        "non_upi_gtv": float(non_upi),
+        "upi_share": share(upi),
+        "credit_card_share": share(card),
+        "non_upi_share": share(non_upi),
+        "remaining_to_account_review": float(max(_CAMPAIGN_ACCOUNT_REVIEW_GTV - total, Decimal("0.00"))),
+        "remaining_free_gtv": float(max(_CAMPAIGN_MONTHLY_GTV_CAP - total, Decimal("0.00"))),
+        "account_review_progress": min(round(float(total / _CAMPAIGN_ACCOUNT_REVIEW_GTV * Decimal("100")), 2), 100.0),
+        "monthly_cap_progress": min(round(float(total / _CAMPAIGN_MONTHLY_GTV_CAP * Decimal("100")), 2), 100.0),
+        "checkpoint_reached": total >= _CAMPAIGN_ACCOUNT_REVIEW_GTV,
+        "official_upi_minimum_met": total == 0 or (upi / total * Decimal("100")) >= _CAMPAIGN_MIN_UPI_SHARE,
+        "rm_credit_card_review_required": total >= _CAMPAIGN_ACCOUNT_REVIEW_GTV and (card / total * Decimal("100")) >= _CAMPAIGN_RM_CREDIT_CARD_REVIEW_SHARE,
+        "monthly_cap_exceeded": total > _CAMPAIGN_MONTHLY_GTV_CAP,
+        "dashboard_reported": {
+            "upi_gtv": float(report.get("upi_gtv") or 0),
+            "credit_card_gtv": float(report.get("credit_card_gtv") or 0),
+            "note": report.get("note"),
+            "updated_by": report.get("updated_by"),
+            "updated_at": report.get("updated_at"),
+        },
+        "source_note": (
+            f"Includes owner-reported Cashfree Dashboard totals for {tracker.get('month')}. "
+            "Cashfree Dashboard and written Cashfree confirmation control final campaign eligibility."
+        ),
+    })
+    return merged
 
 
 def _settlement_proof(
@@ -1191,6 +1254,7 @@ async def list_invoice_payment_requests(
             "public_url": _public_url(token) if token else None,
         })
     campaign_tracker = None
+    reported_month_tracker = None
     if current_user.get("role") == UserRole.ADMIN.value:
         now = get_ist_now()
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -1198,22 +1262,123 @@ async def list_invoice_payment_requests(
             next_month = month_start.replace(year=now.year + 1, month=1)
         else:
             next_month = month_start.replace(month=now.month + 1)
-        campaign_payments = await database.db.cashfree_payment_requests.find({
-            "firm_id": "NJ",
-            "cf_payment_id": {"$type": "string", "$gt": ""},
-            "gateway_verified_at": {
-                "$gte": month_start.isoformat(),
-                "$lt": next_month.isoformat(),
-            },
-        }).sort("gateway_verified_at", -1).to_list(5000)
-        campaign_tracker = _cashfree_campaign_tracker(campaign_payments, now=now)
+
+        async def month_rows(start_dt, end_dt):
+            return await database.db.cashfree_payment_requests.find({
+                "firm_id": "NJ",
+                "cf_payment_id": {"$type": "string", "$gt": ""},
+                "gateway_verified_at": {
+                    "$gte": start_dt.isoformat(),
+                    "$lt": end_dt.isoformat(),
+                },
+            }).sort("gateway_verified_at", -1).to_list(5000)
+
+        campaign_tracker = _cashfree_campaign_tracker(await month_rows(month_start, next_month), now=now)
+        current_month_key = month_start.strftime("%Y-%m")
+        campaign_tracker = await _merge_dashboard_report(campaign_tracker, current_month_key)
+        # Owner-reported months processed before this ERP went live (e.g. August).
+        latest_report = await database.db.cashfree_gtv_reports.find_one(
+            {"month": {"$ne": current_month_key}}, sort=[("month", -1)]
+        )
+        if latest_report:
+            year, mon = (int(part) for part in str(latest_report["month"]).split("-"))
+            rep_start = now.replace(year=year, month=mon, day=1, hour=0, minute=0, second=0, microsecond=0)
+            if mon == 12:
+                rep_next = rep_start.replace(year=year + 1, month=1)
+            else:
+                rep_next = rep_start.replace(month=mon + 1)
+            reported_month_tracker = _cashfree_campaign_tracker(await month_rows(rep_start, rep_next), now=now)
+            reported_month_tracker = await _merge_dashboard_report(reported_month_tracker, latest_report["month"])
     return {
         "requests": result,
         "cashfree_enabled": Config.CASHFREE_ENABLED,
         "payment_posting_enabled": Config.CASHFREE_PAYMENT_POSTING_ENABLED,
         "refunds_enabled": Config.CASHFREE_REFUNDS_ENABLED,
         "release_policy": Config.CASHFREE_RELEASE_POLICY,
+        "whatsapp_enabled": aisensy_configured(),
         "campaign_tracker": campaign_tracker,
+        "reported_month_tracker": reported_month_tracker,
+    }
+
+
+@router.post("/requests/{request_id}/send-whatsapp")
+async def send_request_whatsapp(
+    request_id: str,
+    request: Request,
+    current_user: dict = Depends(require_billing_finalize),
+):
+    """Send the active payment link to the customer's WhatsApp via AiSensy.
+
+    Only ACTIVE requests can be delivered (a cancelled/expired/paid request has
+    nothing left to pay). Re-sending is allowed so a staff member can retry a
+    message the customer says they never received.
+    """
+    doc = await database.db.cashfree_payment_requests.find_one({
+        "id": request_id,
+        "firm_id": "NJ",
+    })
+    if not doc:
+        raise HTTPException(status_code=404, detail="Payment request not found")
+    if doc.get("status") != "ACTIVE":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only an active payment request can be sent (current status: {doc.get('status')})",
+        )
+
+    phone = _normalize_phone(doc.get("customer_phone"))
+    if not phone:
+        raise HTTPException(
+            status_code=400,
+            detail="This request has no valid 10-digit customer phone to message",
+        )
+
+    token = decrypt_public_token(doc.get("token_ciphertext", ""))
+    if not token:
+        raise HTTPException(status_code=409, detail="Payment link for this request is unavailable")
+    public_url = _public_url(token)
+
+    try:
+        result = await send_payment_link(
+            destination=phone,
+            user_name=str(doc.get("customer_name") or ""),
+            invoice_number=str(doc.get("invoice_number") or ""),
+            amount=doc.get("requested_amount"),
+            public_url=public_url,
+        )
+    except AiSensyError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    now_iso = get_ist_now_isoformat()
+    await database.db.cashfree_payment_requests.update_one(
+        {"id": request_id},
+        {
+            "$set": {
+                "whatsapp_last_sent_at": now_iso,
+                "whatsapp_last_sent_by": str(current_user.get("id") or current_user.get("_id") or ""),
+            },
+            "$inc": {"whatsapp_send_count": 1},
+        },
+    )
+    await create_audit_log(
+        action="cashfree_whatsapp_sent",
+        resource_type="cashfree_payment_request",
+        resource_id=request_id,
+        user=current_user,
+        details={
+            "invoice_id": doc.get("invoice_id"),
+            "invoice_number": doc.get("invoice_number"),
+            "amount": doc.get("requested_amount"),
+            "destination_phone_suffix": f"***{phone[-4:]}",
+            "provider": "aisensy",
+        },
+        ip_address=request.client.host if request.client else None,
+        firm_id="NJ",
+    )
+    return {
+        "sent": True,
+        "message_preview": result["message_preview"],
+        "sent_at": now_iso,
+        "public_url": public_url,
     }
 
 

@@ -8,19 +8,37 @@ from typing import Optional
 import logging
 
 from app import database
-from app.models.notification import PaymentReminder, PaymentReminderCreate
+from app.models.notification import PaymentReminder, PaymentReminderCreate, reminder_display_amount
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.utils.audit import create_audit_log
-from app.dependencies import require_role
+from app.dependencies import require_role, firm_document_guard
+
+_reminder_guard = firm_document_guard("payment_reminders", "reminder_id")
 from app.services.whatsapp_service import (
     send_whatsapp_message,
     NotificationType,
     validate_phone_number
 )
+from app.services.aisensy_service import (
+    AiSensyError,
+    aisensy_reminder_configured,
+    send_payment_reminder,
+)
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+
+
+def _resolve_firm(request: Request) -> str:
+    """Resolve firm context exactly like advance.py: query param wins, NJ is
+    the default, IE1 requires a valid short-lived X-Firm-Token (verified via
+    verify_firm_access)."""
+    from app.dependencies import verify_firm_access
+    firm_id = request.query_params.get("firm_id", "NJ") or "NJ"
+    if firm_id not in ("NJ", "IE1"):
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    return verify_firm_access(firm_id, request)
 def _safe_remote_address(request=None):
     """Return client IP when a Request is available, otherwise a safe fallback."""
     try:
@@ -52,7 +70,8 @@ async def create_payment_reminder(
         amount=reminder.amount,
         reminder_type=reminder.reminder_type,
         status="pending",
-        retry_count=0
+        retry_count=0,
+        firm_id=_resolve_firm(request),
     )
 
     await database.db.payment_reminders.insert_one(reminder_obj.dict())
@@ -88,6 +107,11 @@ async def get_pending_reminders(
 
     # Transform to PaymentReminder models
     result["items"] = [PaymentReminder(**reminder).dict() for reminder in result["items"]]
+    # Scheduler docs store the payable amount in `amount_due` (amount=None).
+    # Fill `amount` from the fallback so every row renders a value client-side.
+    for item in result["items"]:
+        if item.get("amount") is None:
+            item["amount"] = reminder_display_amount(item)
     return result
 
 @router.get("/payment-reminders/due-today")
@@ -126,7 +150,8 @@ async def mark_reminder_sent(
     reminder_id: str,
     notification_type: str,  # "whatsapp" or "push"
     success: bool = True,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """
     Mark reminder as sent (or failed)
@@ -191,23 +216,62 @@ async def mark_reminder_sent(
 @router.put("/payment-reminders/{reminder_id}/mark-paid")
 async def mark_reminder_paid(
     reminder_id: str,
-    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """Mark reminder as paid"""
+    reminder = await database.db.payment_reminders.find_one({"id": reminder_id})
+    if not reminder:
+        raise HTTPException(status_code=404, detail="Reminder not found")
     result = await database.db.payment_reminders.update_one(
         {"id": reminder_id},
         {"$set": {"status": "paid"}}
     )
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Reminder not found")
+
+    # If this reminder is tied to an installment schedule, mark the schedule
+    # paid too — otherwise the plan still shows it pending and the scheduler
+    # re-creates a fresh reminder for the same due amount tomorrow.
+    schedule_id = reminder.get("schedule_id")
+    if schedule_id:
+        await database.db.installment_schedules.update_one(
+            {"id": schedule_id, "status": {"$in": ["pending", "overdue", "partial"]}},
+            {"$set": {"status": "paid", "paid_at": get_ist_now_isoformat()}},
+        )
+
     return {"message": "Reminder marked as paid"}
+
+
+@router.put("/payment-reminders/{reminder_id}/cancel")
+async def cancel_reminder(
+    reminder_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
+):
+    """Cancel a reminder (no longer relevant — customer paid outside the app,
+    plan deleted, entered by mistake, etc.). Cancelled reminders never send."""
+    result = await database.db.payment_reminders.update_one(
+        {"id": reminder_id, "status": {"$in": ["pending", "sent", "failed"]}},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": get_ist_now_isoformat(),
+        }}
+    )
+    if result.modified_count == 0:
+        existing = await database.db.payment_reminders.find_one({"id": reminder_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Reminder not found")
+        return {"message": "Reminder was already resolved", "status": existing.get("status")}
+    return {"message": "Reminder cancelled"}
 
 
 @router.post("/payment-reminders/{reminder_id}/send")
 async def send_payment_reminder(
     request: Request,
     reminder_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF])),
+    __: None = Depends(_reminder_guard)
 ):
     """
     Send payment reminder via WhatsApp/SMS
@@ -231,7 +295,8 @@ async def send_payment_reminder(
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
-    phone = customer.get("phone")
+    # Customers store the number as `contact`; older records used `phone`.
+    phone = customer.get("contact") or customer.get("phone") or customer.get("whatsapp")
     if not phone:
         raise HTTPException(status_code=400, detail="Customer phone number not found")
 
@@ -273,11 +338,23 @@ Navrang Jewellers"""
     send_result = {"success": False}
 
     if reminder_type in ["whatsapp", "both"]:
-        send_result = await send_whatsapp_message(
-            phone=phone_cleaned,
-            message=message,
-            notification_type=NotificationType.PAYMENT_REMINDER
-        )
+        if aisensy_reminder_configured():
+            try:
+                result = await send_payment_reminder(
+                    destination=phone_cleaned,
+                    user_name=customer_name,
+                    amount=amount,
+                    due_date=str(due_date or ""),
+                )
+                send_result = {"success": True, "provider": "aisensy", **result}
+            except AiSensyError as exc:
+                send_result = {"success": False, "provider": "aisensy", "error": str(exc)}
+        else:
+            send_result = await send_whatsapp_message(
+                phone=phone_cleaned,
+                message=message,
+                notification_type=NotificationType.PAYMENT_REMINDER
+            )
     elif reminder_type == "sms":
         # SMS service not implemented yet, log for now
         logging.warning(f"SMS not implemented, would send to {phone_cleaned}: {message[:50]}...")

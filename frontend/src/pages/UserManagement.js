@@ -59,6 +59,60 @@ const UserManagement = () => {
     requires_approval: true
   });
 
+  // Time-boxed "sign in from anywhere" pass (customer's house, hallmark centre).
+  const [passHours, setPassHours] = useState('8');
+  const [passReason, setPassReason] = useState('');
+  const [passBusy, setPassBusy] = useState(false);
+
+  const grantLocationPass = async () => {
+    const userId = userPermissions.user_id;
+    const hours = Number(passHours);
+    if (!userId || !Number.isFinite(hours) || hours <= 0) {
+      toast.error('Choose how long the pass should last');
+      return;
+    }
+    setPassBusy(true);
+    try {
+      const response = await post(`/users/${userId}/login-exemption`, {
+        hours,
+        reason: passReason.trim() || undefined,
+      });
+      const data = response.data || response;
+      setUserPermissions(prev => ({
+        ...prev,
+        login_geofence_exempt_until: data.login_geofence_exempt_until || prev.login_geofence_exempt_until,
+        login_geofence_exempt_reason: passReason.trim() || prev.login_geofence_exempt_reason,
+      }));
+      setPassReason('');
+      toast.success(data.message || 'Location pass granted');
+      fetchUsers?.();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Could not grant the pass');
+    } finally {
+      setPassBusy(false);
+    }
+  };
+
+  const revokeLocationPass = async () => {
+    const userId = userPermissions.user_id;
+    if (!userId) return;
+    setPassBusy(true);
+    try {
+      const response = await del(`/users/${userId}/login-exemption`);
+      const data = response?.data || response;
+      setUserPermissions(prev => ({
+        ...prev,
+        login_geofence_exempt_until: null,
+        login_geofence_exempt_reason: null,
+      }));
+      toast.success(data?.message || 'Location pass removed');
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Could not remove the pass');
+    } finally {
+      setPassBusy(false);
+    }
+  };
+
   // Available modules for assignment - Readable IDs
   const FALLBACK_MODULE_GROUPS = [
     {
@@ -989,6 +1043,82 @@ const UserManagement = () => {
                     ✓ Login allowed: {userPermissions.allowed_login_start} - {userPermissions.allowed_login_end} IST
                   </p>
                 )}
+              </div>
+
+              {/* Location pass — staff working away from the shop */}
+              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">
+                <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-1">Sign in from anywhere</h4>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                  If sign-in is limited to the shop, give a time-boxed pass for a customer visit
+                  or a hallmarking-centre run. It expires on its own.
+                </p>
+                {(() => {
+                  const until = userPermissions.login_geofence_exempt_until;
+                  const active = until && new Date(until) > new Date();
+                  return (
+                    <div className="mb-3 rounded-lg p-3 text-sm bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-300">
+                      {active ? (
+                        <>
+                          <div className="font-semibold">Pass active until {new Date(until).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                          {userPermissions.login_geofence_exempt_reason && (
+                            <div className="text-xs mt-0.5">{userPermissions.login_geofence_exempt_reason}</div>
+                          )}
+                          <div className="text-xs mt-0.5">Granted by {userPermissions.login_geofence_exempt_by || 'admin'}</div>
+                          <button
+                            type="button"
+                            onClick={revokeLocationPass}
+                            disabled={passBusy}
+                            className="mt-2 text-xs font-semibold underline underline-offset-2 disabled:opacity-60"
+                          >
+                            End it now
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-gray-600 dark:text-gray-300">No pass — this user can only sign in inside the shop area.</span>
+                      )}
+                    </div>
+                  );
+                })()}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="passHours" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
+                      Allow for
+                    </Label>
+                    <select
+                      id="passHours"
+                      value={passHours}
+                      onChange={(e) => setPassHours(e.target.value)}
+                      className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                    >
+                      <option value="2">2 hours</option>
+                      <option value="4">4 hours</option>
+                      <option value="8">8 hours (a full day)</option>
+                      <option value="24">24 hours</option>
+                      <option value="72">3 days</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label htmlFor="passReason" className="text-gray-900 dark:text-gray-100 font-medium mb-2 block">
+                      Reason (optional)
+                    </Label>
+                    <Input
+                      id="passReason"
+                      value={passReason}
+                      onChange={(e) => setPassReason(e.target.value)}
+                      placeholder="e.g. customer house, hallmark centre"
+                      maxLength={200}
+                      className="w-full dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  onClick={grantLocationPass}
+                  disabled={passBusy}
+                  className="mt-3"
+                >
+                  {passBusy ? 'Working…' : 'Allow sign-in from anywhere'}
+                </Button>
               </div>
 
               <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border dark:border-gray-700">

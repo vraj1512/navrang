@@ -15,6 +15,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
 import PageLoader from "./components/PageLoader";
 import ScrollToTop from "./components/ScrollToTop";
+import InstallAppPrompt from "./components/InstallAppPrompt";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
@@ -59,6 +60,7 @@ const SettlementForm = lazy(() => import("./pages/SettlementForm"));
 const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
 const PurgeModule = lazy(() => import("./pages/PurgeModule"));
 const SupplierPurge = lazy(() => import("./pages/SupplierPurge"));
+const SupplierCardCapture = lazy(() => import("./pages/SupplierCardCapture"));
 const SupplierGallery = lazy(() => import("./pages/SupplierGallery"));
 const UserManagement = lazy(() => import("./pages/UserManagement"));
 const CustomerInstallments = lazy(() => import("./pages/CustomerInstallments"));
@@ -91,7 +93,6 @@ const TrackOrder = lazy(() => import("./pages/TrackOrder"));
 
 // 💳 Customer Finance
 const CustomerDebits = lazy(() => import("./pages/CustomerDebits"));
-const PaymentReminders = lazy(() => import("./pages/PaymentReminders"));
 
 
 
@@ -105,6 +106,7 @@ const StockImportCatalog = lazy(() => import("./pages/StockImportCatalog"));
 const StockPhotoCapture = lazy(() => import("./pages/StockPhotoCapture"));
 const StockBatchDetail = lazy(() => import("./features/stock/StockBatchDetail"));
 const HUIDManager = lazy(() => import("./pages/HUIDManager"));
+const IE1Melting = lazy(() => import("./pages/IE1Melting"));
 const HallmarkDispatch = lazy(() => import("./pages/HallmarkDispatch"));
 
 // 🔧 Admin Tools - NEW MODULES
@@ -112,6 +114,7 @@ const CustomersPage = lazy(() => import("./pages/CustomersPage"));
 const CustomerSegmentsPage = lazy(() => import("./pages/CustomerSegmentsPage"));
 const GoldRatesPage = lazy(() => import('./pages/GoldRatesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const BusinessInsights = lazy(() => import('./pages/BusinessInsights'));
 const ExportCenterPage = lazy(() => import("./pages/ExportCenterPage"));
 const ApiCredits = lazy(() => import("./pages/ApiCredits"));
 const AISafetyPage = lazy(() => import("./pages/AISafetyPage"));
@@ -161,6 +164,7 @@ function App() {
               <AuthProvider>
                 <BrowserRouter>
                   <ScrollToTop />
+                  <InstallAppPrompt />
                   <Suspense fallback={<PageLoader />}>
                     <Routes>
                       {/* Public Routes */}
@@ -311,6 +315,14 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['suppliers']}>
                             <SupplierMaster />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/supplier-card-capture"
+                        element={
+                          <ProtectedRoute requiredModules={['suppliers']}>
+                            <SupplierCardCapture />
                           </ProtectedRoute>
                         }
                       />
@@ -615,8 +627,9 @@ function App() {
                       <Route
                         path="/payment-reminders"
                         element={
-                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['installments']}>
-                            <PaymentReminders />
+                          <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['installments', 'customers']}>
+                            {/* Reminders merged into the unified Dues hub */}
+                            <Navigate to="/customer-debits" replace />
                           </ProtectedRoute>
                         }
                       />
@@ -737,6 +750,16 @@ function App() {
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['huid']}>
                             <HUIDManager />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* IE1 melting — owner only, IE1 firm view only */}
+                      <Route
+                        path="/ie1/melting"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <IE1Melting />
                           </ProtectedRoute>
                         }
                       />
@@ -959,6 +982,16 @@ function App() {
                         element={
                           <ProtectedRoute>
                             <SettingsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Business Insights: health, ageing, duplicates, audit, search */}
+                      <Route
+                        path="/insights"
+                        element={
+                          <ProtectedRoute>
+                            <BusinessInsights />
                           </ProtectedRoute>
                         }
                       />

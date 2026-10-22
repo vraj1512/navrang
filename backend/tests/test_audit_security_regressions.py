@@ -410,4 +410,4 @@ def test_financial_analytics_exclude_soft_deleted_records():
     assert "dashboard_metrics:{verified_firm_id}" in dashboard_source
     assert "deleted_at" in top_supplier_source
     assert '"deleted_at": None, **firm_filter' in finance_source
-    assert '{"entry_date": {"$gte": today_start}, "deleted_at": None}' in operations_source
+    assert '{"entry_date": {"$gte": today_start}, "deleted_at": None, **firm_scope}' in operations_source

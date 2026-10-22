@@ -3,7 +3,7 @@ Purge Router - Data cleanup for settled suppliers
 
 Handles permanent deletion of all data for suppliers with zero balance.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from typing import Optional
 from app import database
 from app.models.user import UserRole
@@ -341,6 +341,8 @@ async def purge_supplier(
         raise HTTPException(status_code=500, detail=f"Failed to purge supplier data: {str(e)}")
 @router.get("/verify/data-integrity")
 async def verify_data_integrity(
+    request: Request,
+    firm_id: str = Query("NJ", description="Firm scope for the ledger comparison"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
     """
@@ -483,9 +485,15 @@ async def verify_data_integrity(
         # 4. Check for ledger discrepancies (compare DB counts with ledger API)
         from app.routers.ledger import get_ledger
         try:
-            ledger = await get_ledger(current_user)
+            ledger = await get_ledger(request, current_user, firm_id)
 
             for ledger_entry in ledger:
+                # get_ledger returns Pydantic models on a cache miss but plain
+                # dicts on a cache hit - normalise so both work here.
+                if not isinstance(ledger_entry, dict):
+                    ledger_entry = (
+                        ledger_entry.dict() if hasattr(ledger_entry, "dict") else dict(vars(ledger_entry))
+                    )
                 supplier_id = ledger_entry['supplier_id']
 
                 # Count actual entries in DB for this supplier
@@ -673,20 +681,34 @@ async def purge_rejected_approvals(
 
 ALLOWED_TRASH_COLLECTIONS = [
     "invoices", "users", "customers", "suppliers", "orders",
-    "cash_flow_entries", "order_templates", "supplier_returns", "bring_back_challans"
+    "cash_flow_entries", "order_templates", "supplier_returns", "bring_back_challans",
+    "stock_items", "jewellery_entries", "huid_entries", "settlements",
+    "cash_deposits", "installment_plans",
 ]
 
-# Collection metadata: (type label, primary label field, secondary label field)
+# Collection metadata:
+# (type label, primary label field, secondary label field, extra field,
+#  deleted-by field, where-was-it fields)
+# deleted-by field: each collection stamps the deleter differently —
+#   invoices: deleted_by_username; stock items: modified_by (stock delete
+#   stamps it); jewellery/HUID/settlements/deposits/plans: deleted_by.
+# where fields: shown so the owner knows where the thing was when deleted.
 _TRASH_COLLECTION_META = {
-    "invoices":         ("Invoice",         "invoice_number", "customer_name",  "grand_total"),
-    "users":            ("User",            "name",           "phone",          "role"),
-    "customers":        ("Customer",        "name",           "phone",          None),
-    "suppliers":        ("Supplier",        "name",           "phone",          None),
-    "orders":           ("Order",           "order_number",   "customer_name",  None),
-    "cash_flow_entries": ("Cash Flow",      "description",    "amount",         "type"),
-    "order_templates":  ("Order Template",  "name",           None,             None),
-    "supplier_returns": ("Supplier Return", "supplier_name",  "id",             None),
-    "bring_back_challans": ("Bring Back Challan", "challan_number", "supplier_name", None),
+    "invoices":         ("Invoice",         "invoice_number", "customer_name",  "grand_total", "deleted_by_username", ["firm_id"]),
+    "users":            ("User",            "name",           "phone",          "role",        "deleted_by", []),
+    "customers":        ("Customer",        "name",           "phone",          None,          "deleted_by", []),
+    "suppliers":        ("Supplier",        "name",           "phone",          None,          "deleted_by", []),
+    "orders":           ("Order",           "order_number",   "customer_name",  None,          "deleted_by", []),
+    "cash_flow_entries": ("Cash Flow",      "description",    "amount",         "type",        "deleted_by", []),
+    "order_templates":  ("Order Template",  "name",           None,             None,          "deleted_by", []),
+    "supplier_returns": ("Supplier Return", "supplier_name",  "id",             None,          "deleted_by", []),
+    "bring_back_challans": ("Bring Back Challan", "challan_number", "supplier_name", None,     "deleted_by", []),
+    "stock_items":      ("Stock Item",      "item_name",      "category",       "net_weight_grams", "modified_by", ["location", "storage_location_name", "shelf"]),
+    "jewellery_entries": ("Jewellery Entry", "entry_date", "created_by_name", "status", "deleted_by", ["entry_date"]),
+    "huid_entries":     ("HUID Entry",      "huid",           "category",       "weight_grams","deleted_by", ["centre", "issue_date"]),
+    "settlements":      ("Settlement",      "settlement_date","amount",         None,          "deleted_by", ["courier"]),
+    "cash_deposits":    ("Cash Deposit",    "deposit_date",   "amount",         "bank_account","deleted_by", []),
+    "installment_plans": ("Installment Plan", "customer_name","installment_amount", "remaining_amount", "deleted_by", ["firm_id"]),
 }
 @router.get("/trash")
 async def get_trash(
@@ -703,14 +725,14 @@ async def get_trash(
         firm_filter = {"firm_id": firm_id}
 
     # Collections that are firm-scoped and require firm filter in trash
-    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans", "installment_plans", "settlements"}
 
     items = []
     by_type = {}
 
     for collection_name in ALLOWED_TRASH_COLLECTIONS:
         meta = _TRASH_COLLECTION_META[collection_name]
-        type_label, primary_field, secondary_field, extra_field = meta
+        type_label, primary_field, secondary_field, extra_field, who_field, where_fields = meta
 
         collection = database.db[collection_name]
         # Apply firm filter for firm-scoped collections; others are NJ-only/shared
@@ -732,6 +754,20 @@ async def get_trash(
                 sub_parts.append(str(record.get(extra_field)))
             sub_label = ", ".join(sub_parts) if sub_parts else ""
 
+            who = record.get(who_field)
+            if who is None:
+                # fallbacks: some deletes stamp a differently-named field
+                for fallback in ("deleted_by_username", "deleted_by", "modified_by"):
+                    v = record.get(fallback)
+                    if v and str(v).strip() and str(v) != "None":
+                        who = str(v)
+                        break
+            where_bits = []
+            for w in where_fields:
+                v = record.get(w)
+                if v not in (None, "", [], {}):
+                    where_bits.append(f"{w.replace('_', ' ')}: {v}")
+
             items.append({
                 "id": record.get("id"),
                 "collection": collection_name,
@@ -739,6 +775,8 @@ async def get_trash(
                 "label": label,
                 "sub_label": sub_label,
                 "deleted_at": record.get("deleted_at"),
+                "deleted_by": who,
+                "where": where_bits or [],
             })
             count += 1
 
@@ -754,6 +792,7 @@ async def get_trash(
 async def permanent_delete_one(
     collection: str,
     record_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -763,7 +802,7 @@ async def permanent_delete_one(
     if collection not in ALLOWED_TRASH_COLLECTIONS:
         raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
 
-    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans", "installment_plans", "settlements"}
 
     coll = database.db[collection]
     query = {"id": record_id, "deleted_at": {"$ne": None}}
@@ -784,11 +823,28 @@ async def permanent_delete_one(
     if result.deleted_count == 0:
         raise HTTPException(status_code=409, detail="Record was restored or already removed. Refresh and try again.")
 
+    # Audit every permanent delete: soft-deleted records are recoverable from
+    # backups, but ONLY if we know they were removed. The Sep-22 incident
+    # (30 records hard-deleted with zero trace) happened because this had
+    # no logging at all.
+    try:
+        await create_audit_log(
+            action="trash_permanent_delete",
+            resource_type=collection,
+            resource_id=record_id,
+            user=current_user,
+            details={"collection": collection, "record": record},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    except Exception as audit_error:
+        logging.warning("Trash permanent-delete audit failed for %s/%s: %s", collection, record_id, audit_error)
+
     return {"message": "Permanently deleted", "id": record_id, "collection": collection}
 @router.post("/trash/{collection}/{record_id}/restore")
 async def restore_record(
     collection: str,
     record_id: str,
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
@@ -798,7 +854,7 @@ async def restore_record(
     if collection not in ALLOWED_TRASH_COLLECTIONS:
         raise HTTPException(status_code=400, detail=f"Collection '{collection}' is not allowed")
 
-    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans", "installment_plans", "settlements"}
 
     coll = database.db[collection]
     query = {"id": record_id, "deleted_at": {"$ne": None}}
@@ -812,7 +868,27 @@ async def restore_record(
     if not record:
         raise HTTPException(status_code=404, detail="Record not found or not soft-deleted")
 
+    # Safety guard: a stock item that was sold or invoiced must never be
+    # blindly restored to live stock — that would double-count inventory.
+    if collection == "stock_items":
+        if record.get("status") == "sold":
+            raise HTTPException(status_code=409, detail="Item is marked sold; restoring it to stock would double-count inventory")
+        if record.get("invoice_id"):
+            raise HTTPException(status_code=409, detail="Item is linked to an invoice; clear that link first")
+
     await coll.update_one({"id": record_id}, {"$set": {"deleted_at": None}})
+
+    try:
+        await create_audit_log(
+            action="trash_restore",
+            resource_type=collection,
+            resource_id=record_id,
+            user=current_user,
+            details={"collection": collection, "record": record},
+            ip_address=request.client.host if request.client else "unknown",
+        )
+    except Exception as audit_error:
+        logging.warning("Trash restore audit failed for %s/%s: %s", collection, record_id, audit_error)
 
     return {"message": "Restored successfully", "id": record_id, "collection": collection}
 @router.delete("/trash/empty")
@@ -829,7 +905,7 @@ async def empty_trash(
     else:
         firm_filter = {"firm_id": firm_id}
 
-    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans"}
+    FIRM_SCOPED_COLLECTIONS = {"invoices", "orders", "cash_flow_entries", "bring_back_challans", "installment_plans", "settlements"}
 
     deleted_counts = {}
     total = 0

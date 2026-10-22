@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from app.dependencies import get_current_user, require_role
+from app.dependencies import get_current_user, require_role, verify_firm_access
 from app.models.user import UserRole
 from app.services import rag_service
 
@@ -81,10 +81,14 @@ async def ask_question(
     if not body.query.strip():
         raise HTTPException(400, "Query cannot be empty")
 
+    # Middleware only gates ?firm_id=IE1 in the query string, so a body firm_id
+    # would otherwise read IE1 data without the firm passcode.
+    firm_id = verify_firm_access(body.firm_id or "NJ", request)
+
     try:
         result = await rag_service.ask(
             query=body.query.strip(),
-            firm_id=body.firm_id or "NJ",
+            firm_id=firm_id,
             use_fast_model=body.fast,
         )
         return result

@@ -2,14 +2,16 @@
 Notifications API Routes
 Unified notifications for approvals and payment reminders
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.utils.datetime_utils import get_ist_now
 from typing import Optional
 import logging
 
 from app import database
 from app.models.user import UserRole
-from app.dependencies import require_approvals_access, require_role
+from app.dependencies import (
+    require_approvals_access, require_role, verify_firm_access, firm_scope_filter,
+)
 from app.utils.audit import create_audit_log
 
 
@@ -120,6 +122,7 @@ async def trigger_notification_refresh(
         raise HTTPException(status_code=500, detail=f"Failed to trigger refresh: {str(e)}")
 @router.get("/notifications")
 async def get_all_notifications(
+    request: Request,
     firm_id: Optional[str] = Query("NJ", description="Firm ID (NJ or IE1)"),
     _: dict = Depends(require_approvals_access)
 ):
@@ -131,8 +134,11 @@ async def get_all_notifications(
         else:
             firm_filter = {"firm_id": firm_id}
 
-        # Get pending approvals (approvals are NJ-only/shared — no firm filter)
-        approvals_cursor = database.db.pending_approvals.find({"status": "pending"}).sort("submitted_at", -1)
+        approval_scope = firm_scope_filter(verify_firm_access(firm_id or "NJ", request))
+        # Get pending approvals for this firm view (IE1 includes NJ, and each row says which).
+        approvals_cursor = database.db.pending_approvals.find(
+            {"status": "pending", **approval_scope}
+        ).sort("submitted_at", -1)
         approvals = await approvals_cursor.to_list(length=100)
 
         # Get pending payment reminders (due today or overdue), scoped to firm
@@ -154,6 +160,7 @@ async def get_all_notifications(
                     "submitted_by": approval.get("submitted_by"),
                     "submitted_by_name": approval.get("submitted_by_name"),
                     "submitted_at": approval.get("submitted_at"),
+                    "firm_id": approval.get("firm_id") or "NJ",
                     "data": approval.get("data", {}),
                     "priority": "high" if approval.get("type") == "settlement" else "medium"
                 }
@@ -169,6 +176,7 @@ async def get_all_notifications(
                     "amount": reminder.get("amount"),
                     "reminder_type": reminder.get("reminder_type"),
                     "status": reminder.get("status"),
+                    "firm_id": reminder.get("firm_id") or "NJ",
                     "priority": "urgent" if reminder.get("reminder_type") == "overdue" else "normal"
                 }
                 for reminder in reminders

@@ -734,3 +734,82 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 .hub-dashboard::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
 }
+
+/* Fixed bars escape the safe-area padding on .App, so they need their own.
+   OrderDetail already used this class name but nothing defined it. */
+.safe-area-inset-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+.safe-area-inset-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+/* ── Printing is always light ───────────────────────────────────────────────
+   Paper has no dark mode. Printing an app screen while the dark theme is on
+   produced unreadable pages: dark backgrounds either flood the page with ink
+   or get dropped by the browser, and iOS/Safari additionally applies its own
+   dark rendering to anything that does not pin a light palette.
+
+   This only touches the .dark class, so light-theme printing is unchanged.
+   The values below are the light palette copied from :root above. */
+@media print {
+  html,
+  html.dark,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    color-scheme: light !important;
+  }
+
+  html.dark {
+    --background: 0 0% 100%;
+    --foreground: 19 27% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 19 27% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 19 27% 10%;
+    --primary: 350 74% 21%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 39 51% 47%;
+    --secondary-foreground: 19 27% 10%;
+    --muted: 43 49% 92%;
+    --muted-foreground: 26 15% 47%;
+    --accent: 43 49% 92%;
+    --accent-foreground: 350 74% 21%;
+    --destructive: 0 75% 31%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 146 55% 27%;
+    --success-foreground: 0 0% 100%;
+    --warning: 39 51% 47%;
+    --warning-foreground: 19 27% 10%;
+    --info: 199 89% 30%;
+    --info-foreground: 0 0% 100%;
+    --border: 40 39% 76%;
+    --input: 40 39% 76%;
+    --ring: 350 74% 21%;
+    --app-bg: #fff;
+  }
+
+  /* Shadows print as grey mud; drop them. Backgrounds and colours must survive
+     the browser's "background graphics" default being off. */
+  html.dark *,
+  html * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* Jewellery cards sheet: one authored entrance, skipped when motion is reduced. */
+@keyframes nj-sheet-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.nj-sheet { animation: nj-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .nj-sheet { animation: none; }
+}
