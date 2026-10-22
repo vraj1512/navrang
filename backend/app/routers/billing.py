@@ -42,6 +42,7 @@ from app.models.billing import (
     InvoiceStatus,
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.utils.invoice_pii import identity_numbers_for_pdf
 from app.utils.money_utils import calculate_making_weight, money_round, to_decimal
 from app.utils.stock_purity import huid_touch_for_stock
 
@@ -3905,25 +3906,12 @@ async def reset_invoice_counter(
     firm_id: Optional[str] = Query("NJ"),
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
-    """Reset invoice sequential counter for a given firm. Only allowed when no finalized invoices exist (or force=true)."""
+    """Set the next invoice number for a firm. Refuses to reuse any issued number unless force=true."""
     firm_id = (firm_id or "NJ").strip()
     if firm_id not in _VALID_INVOICE_FIRMS:
         raise HTTPException(status_code=400, detail="Invalid firm.")
     firm_id = verify_firm_access(firm_id, request)
     counter_key = f"invoice_number_{firm_id}"
-    if not force:
-        if firm_id == "IE1":
-            count = await database.db.invoices.count_documents({"status": InvoiceStatus.FINALIZED.value, "firm_id": "IE1"})
-        else:
-            count = await database.db.invoices.count_documents({
-                "status": InvoiceStatus.FINALIZED.value,
-                "$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}],
-            })
-        if count > 0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Cannot reset: {count} finalized invoice(s) exist for firm {firm_id}. Use force=true to override (dangerous)."
-            )
 
     # Never reuse a number already present on an invoice or marked consumed by audit.
     # The explicit force flag remains the only opt-in for an exceptional correction.
@@ -5618,6 +5606,9 @@ async def download_invoice_pdf(
 
         return 'Rupees ' + ' '.join(parts) + ' Only'
 
+    aadhar_for_pdf, pan_for_pdf = identity_numbers_for_pdf(
+        invoice, invoice.get("customer_aadhar"), invoice.get("customer_pan")
+    )
     invoice_data = {
         "invoice_number": invoice.get("invoice_number", "DRAFT"),
         "created_at": str(invoice.get("created_at", "")),
@@ -5628,8 +5619,8 @@ async def download_invoice_pdf(
         "customer_state": invoice.get("customer_state", ""),
         "customer_pincode": invoice.get("customer_pincode", ""),
         "customer_phone": invoice.get("customer_whatsapp") or invoice.get("customer_phone", ""),
-        "customer_aadhar": invoice.get("customer_aadhar"),
-        "customer_pan": invoice.get("customer_pan"),
+        "customer_aadhar": aadhar_for_pdf,
+        "customer_pan": pan_for_pdf,
         "customer_father_name": invoice.get("customer_father_name"),
         "customer_prefix": invoice.get("customer_prefix", ""),
         "items": [
@@ -6048,6 +6039,7 @@ async def get_invoice_html(
             aadhar = "X" * (len(aadhar) - 4) + aadhar[-4:]
         if len(pan) >= 5:
             pan = "X" * 5 + pan[5:]
+    aadhar, pan = identity_numbers_for_pdf(invoice, aadhar, pan)
 
     # ── e-Invoice (IRP) QR + IRN — only on B2B invoices already e-invoiced ──
     einv_irn = invoice.get("irn") or ""
