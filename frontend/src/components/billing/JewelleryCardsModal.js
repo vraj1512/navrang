@@ -13,6 +13,7 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
     const [loading, setLoading] = useState(true);
     const [busyItem, setBusyItem] = useState(null);
     const [replaced, setReplaced] = useState({});
+    const [proceed, setProceed] = useState(false);
 
     useEffect(() => {
         let alive = true;
@@ -89,13 +90,24 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
 
                 {loading && <div className="p-6 text-center text-xs text-slate-500">Loading items…</div>}
 
-                {!loading && data && !data.trackable && (
-                    <div className="p-6 text-center text-xs text-slate-500">
-                        Tracking starts with invoices created from 22 Oct 2026. This bill is older, so cards are not tracked for it.
+                {!loading && data && !data.trackable && !proceed && (
+                    <div className="p-5 text-center">
+                        <p className="text-xs text-slate-600">
+                            This bill is older than 22 Oct 2026, so cards were never tracked for it.
+                            Did you already send its cards manually?
+                        </p>
+                        <div className="mt-4 flex gap-2">
+                            <button onClick={onClose} className="h-10 flex-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">
+                                Yes, already issued
+                            </button>
+                            <button onClick={() => setProceed(true)} className="h-10 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white">
+                                Not yet — send now
+                            </button>
+                        </div>
                     </div>
                 )}
 
-                {!loading && data && data.trackable && (
+                {!loading && data && (data.trackable || proceed) && (
                     <>
                         {data.missing_images > 0 && (
                             <div className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
