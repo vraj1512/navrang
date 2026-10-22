@@ -2423,6 +2423,55 @@ async def clear_ie1_invoice(
 
 # ── Update Draft/Estimate Invoice ─────────────────────────────────────────────
 
+class InvoiceItemImageUpdate(BaseModel):
+    image_url: Optional[str] = None
+
+
+@router.patch("/invoices/{invoice_id}/items/{item_index}/image")
+async def set_invoice_item_image(
+    invoice_id: str,
+    item_index: int,
+    payload: InvoiceItemImageUpdate,
+    request: Request,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Attach or replace one item photo, including on a finalized bill.
+
+    Staff may do this: it touches a single image field and no money. Editing the
+    whole invoice needs billing.edit_finalized, which is why the old full-document
+    PUT failed for staff on any finalized bill.
+    """
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    firm_id = verify_firm_access(invoice.get("firm_id") or "NJ", request)
+    if invoice.get("status") == "Finalizing":
+        raise HTTPException(status_code=409, detail="Invoice is being finalized and cannot be edited")
+
+    items = invoice.get("items") or []
+    if item_index < 0 or item_index >= len(items):
+        raise HTTPException(status_code=400, detail="Item not found on this invoice")
+
+    url = (payload.image_url or "").strip() or None
+    await database.db.invoices.update_one(
+        {"id": invoice_id},
+        {"$set": {f"items.{item_index}.item_image": url, "updated_at": get_ist_now_isoformat()}},
+    )
+    await create_audit_log(
+        action="invoice_item_image_set",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "firm_id": firm_id,
+            "invoice_number": invoice.get("invoice_number"),
+            "item_index": item_index,
+            "has_image": bool(url),
+        },
+    )
+    return {"item_index": item_index, "image_url": url}
+
+
 @router.put("/invoices/{invoice_id}")
 async def update_draft_invoice(
     invoice_id: str,
