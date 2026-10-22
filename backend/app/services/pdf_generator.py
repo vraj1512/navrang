@@ -3310,7 +3310,7 @@ def generate_challan_pdf(challan_data: dict, qr_url: str) -> bytes:
                 Paragraph(str(idx), val_st),
                 Paragraph(sanitize_pdf_text(item.get('description', ''), 'notes'), val_st),
                 Paragraph(sanitize_pdf_text(item.get('purity', ''), 'notes'), val_st),
-                Paragraph(str(item.get('hsn', '7113')), val_st),
+                Paragraph(sanitize_pdf_text(str(item.get('hsn', '7113'))), val_st),
                 Paragraph(f"{sanitize_pdf_number(item.get('gross_weight', 0)):.3f}", val_st),
                 Paragraph(f"{sanitize_pdf_number(item.get('net_weight', 0)):.3f}", val_st),
                 Paragraph(f"{sanitize_pdf_number(item.get('taxable_value', 0)):,.2f}", val_st),
