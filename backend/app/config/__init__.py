@@ -192,6 +192,20 @@ class Config:
     AISENSY_ORDER_CAMPAIGN: str = os.getenv('AISENSY_ORDER_CAMPAIGN', '')
     # Business name used in fallback in-app text and the log-safe audit trail.
     AISENSY_SENDER_NAME: str = os.getenv('AISENSY_SENDER_NAME', 'Navrang Jewellers')
+    # Google review request campaign: params [customer name]. Defaults are the two
+    # live campaigns; override only if they are renamed in AiSensy.
+    AISENSY_REVIEW_ENGLISH_CAMPAIGN: str = os.getenv(
+        'AISENSY_REVIEW_ENGLISH_CAMPAIGN',
+        'GOOGLE MAP REVIEWS ENGLISH',
+    )
+    AISENSY_REVIEW_GUJARATI_CAMPAIGN: str = os.getenv(
+        'AISENSY_REVIEW_GUJARATI_CAMPAIGN',
+        'GOOGLE MAP REVIEWS GUJARATI',
+    )
+    AISENSY_REVIEW_LINK: str = os.getenv(
+        'AISENSY_REVIEW_LINK',
+        'https://g.page/r/CchiW9Lj6uiqEAE/review',
+    )
     CASHFREE_RELEASE_POLICY: str = os.getenv(
         'CASHFREE_RELEASE_POLICY', 'settled'
     ).strip().lower()
