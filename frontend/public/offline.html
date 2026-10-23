@@ -11,10 +11,13 @@
             body {
                 margin: 0; min-height: 100vh; background: #000;
                 color: #F3E6CC; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-                display: grid; place-items: center; padding: 24px;
+                display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px;
                 padding-bottom: max(24px, env(safe-area-inset-bottom));
             }
-            .card { width: min(420px, 100%); text-align: center; animation: nj-card-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+            /* width:100% + max-width, not min(420px, 100%): inside an auto-sized
+               grid track the percentage resolved against an indefinite width and
+               the card pushed past the right edge on a 390-430px phone. */
+            .card { width: 100%; max-width: 420px; text-align: center; animation: nj-card-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
             @keyframes nj-card-in {
                 from { opacity: 0; transform: translateY(8px); }
                 to   { opacity: 1; transform: translateY(0); }

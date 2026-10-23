@@ -166,7 +166,7 @@ const STYLES = `
 .tc-root .prog .pn small{color:var(--ink-mute);font-weight:500;font-size:11px;}
 .tc-root .prog .pv{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:12px;color:var(--gold-deep);flex:none;}
 .tc-root .prog .track{height:10px;border-radius:6px;background:var(--rule-soft);overflow:hidden;}
-.tc-root .prog .track i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--gold-deep),var(--gold));transition:width .8s var(--ease);}
+.tc-root .prog .track i{display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,var(--gold-deep),var(--gold));transform-origin:left;transition:transform var(--motion-dur-slow) var(--motion-ease-in-out);}
 
 /* rows */
 .tc-root .row{display:flex;align-items:center;gap:13px;padding:12px 12px;border-radius:15px;cursor:pointer;border:1.5px solid transparent;transition:background .2s var(--ease),transform .18s var(--ease);user-select:none;}
@@ -611,7 +611,7 @@ export default function TheCounter() {
                         <span className="pn">{o.customer_name || 'Order'} <small>· {o.order_number || ''}</small></span>
                         <span className="pv">{pct}%</span>
                       </div>
-                      <div className="track"><i style={{ width: `${pct}%` }} /></div>
+                      <div className="track"><i style={{ transform: `scaleX(${Math.min(100, pct) / 100})` }} /></div>
                     </div>
                   );
                 })}
