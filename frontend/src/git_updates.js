@@ -2597,7 +2597,30 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(firms): lock the IE1 passcode per user, label cross-firm rows",commit:"f2e06df"},
     {type:"fix",title:"fix(firms): keep invoices strictly one firm each way",commit:"714c341"},
     {type:"fix",title:"fix(firms): gate AI search body firm_id behind the firm token",commit:"3d97ac0"},
-    {type:"fix",title:"fix(firms): block cross-firm writes, scope leaked reports, share lockout",commit:"a62a72e"}
+    {type:"fix",title:"fix(firms): block cross-firm writes, scope leaked reports, share lockout",commit:"a62a72e"},
+    {type:"feat",title:"feat(gallery): budget, karat and sort filters on the customer page",commit:"031fabf"},
+    {type:"feat",title:"feat(gallery): group by type and heaviest-first sorts",commit:"ba487eb"},
+    {type:"feat",title:"feat(stock-gallery): customer shortlist sent straight to the portal",commit:"d464923"},
+    {type:"fix",title:"fix(stock-gallery): PIN lockout, no page teardown on a blip, no tag resend on rename",commit:"1cb43ea"}
+  ]},
+  {date:"2026-10-22",updates:[
+    {type:"feat",title:"feat(cards): send invoice lines as jewellery cards, with sent tracking",commit:"c66ac8e"},
+    {type:"feat",title:"feat(cards): let an older bill send cards, after asking if it was done manually",commit:"c78a08c"},
+    {type:"feat",title:"feat(cards): resend a sent card; restyle the sheet to the app's luxe system",commit:"52d68c6"},
+    {type:"fix",title:"fix(invoices): staff can attach item photos on a finalized bill",commit:"f266edd"},
+    {type:"fix",title:"fix(billing): IE1 bills never print Aadhaar or PAN",commit:"ee3f507"},
+    {type:"fix",title:"fix(auth): drop biometric credentials when a password changes",commit:"dddd841"},
+    {type:"fix",title:"fix(orders): scope receipt lookup to the caller's firm",commit:"434cbdd"}
+  ]},
+  {date:"2026-10-23",updates:[
+    {type:"feat",title:"feat(reviews): ask for a Google review from inside the invoice",commit:"480e915"},
+    {type:"feat",title:"feat(pos): ask for a review from the bill-complete screen, and the missing addon buttons",commit:"55dba09"},
+    {type:"feat",title:"feat(whatsapp): record AiSensy delivery verdicts on review asks",commit:"c6707fa"},
+    {type:"fix",title:"fix(whatsapp): refuse a second review ask inside 24h",commit:"61e9e84"},
+    {type:"feat",title:"feat(motion): one motion system for the whole ERP",commit:"65e97c7"},
+    {type:"fix",title:"fix(auth): device-lock login waits for the shop location",commit:"3ae4413"},
+    {type:"fix",title:"fix(invoices): set bill dates from the CA sales register",commit:"b6d707a"},
+    {type:"fix",title:"fix(pwa): bump the static cache so the new offline card reaches installed apps",commit:"5252a40"}
   ]}
 ];
 export default GIT_UPDATES;
