@@ -58,6 +58,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [showCards, setShowCards] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const [reviewBusy, setReviewBusy] = useState('');
+  const [reviewLog, setReviewLog] = useState([]);
+
+  const loadReviewLog = () => {
+    get(`/invoices/${invoice.id}/review-request`)
+      .then(r => setReviewLog((r.data || r)?.requests || []))
+      .catch(() => setReviewLog([]));
+  };
   // Invoice delete: when the bill was made from stock items the admin chooses
   // whether those pieces go back to stock or stay sold.
   const [deleteChoice, setDeleteChoice] = useState(null);
@@ -66,6 +73,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     if (open && !detail) {
       get(`/invoices/${invoice.id}`).then(r => setDetail(r.data || r)).catch(err => { console.error('Failed to fetch invoice detail:', err); });
     }
+    if (open) loadReviewLog();
   }, [open, invoice.id, detail]);
   useEffect(() => {
     if (open && linkedStock === null && invoice.invoice_number) {
@@ -236,6 +244,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       const d = r.data || r;
       toast.success(`Review request sent — ${d.campaign}`);
       setShowReview(false);
+      loadReviewLog();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not send review request');
     } finally {
@@ -516,9 +525,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     <button
                       type="button"
                       onClick={() => setShowReview(true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-100"
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                        reviewLog.length
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      }`}
                     >
-                      <Star size={11} /> Ask for review
+                      <Star size={11} />
+                      {reviewLog.length ? `Review sent ×${reviewLog.length}` : 'Ask for review'}
                     </button>
                   )}
                   <button
@@ -812,6 +826,23 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             <p className="mt-1 text-[11px] leading-snug text-slate-500">
               Sends to {invoice.customer_name || 'this customer'} on WhatsApp. Pick the language.
             </p>
+            <div className="mt-3 rounded-xl bg-slate-50 p-2.5 text-[11px]">
+              <div className="font-semibold text-slate-700">Already asked</div>
+              {reviewLog.length === 0 ? (
+                <div className="mt-1 text-slate-500">Nothing sent yet for this bill.</div>
+              ) : (
+                <ul className="mt-1 space-y-1">
+                  {reviewLog.map(r => (
+                    <li key={`${r.language}-${r.sent_at}`} className="flex items-center justify-between gap-2">
+                      <span className="font-semibold capitalize text-slate-700">{r.language}</span>
+                      <span className="text-slate-500">
+                        {String(r.sent_at || '').slice(0, 16).replace('T', ' ')} · {r.sent_by || '—'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div className="mt-4 space-y-2">
               <button
                 onClick={() => sendReviewRequest('english')}

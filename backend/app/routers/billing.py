@@ -2524,11 +2524,56 @@ async def request_invoice_review(
             "greeting": result.get("message_preview"),
         },
     )
+
+    # One row per invoice+language, so reopening the bill shows what was already
+    # asked and in which campaign. Upsert: re-sending refreshes the timestamp.
+    sent_at = get_ist_now_isoformat()
+    await database.db.review_requests.replace_one(
+        {"invoice_id": invoice_id, "language": body.language},
+        {
+            "invoice_id": invoice_id,
+            "invoice_number": invoice.get("invoice_number"),
+            "firm_id": firm_id,
+            "customer_name": name,
+            "phone": phone,
+            "language": body.language,
+            "campaign": result.get("campaign"),
+            "provider_ref": result.get("provider_ref"),
+            "sent_at": sent_at,
+            "sent_by": current_user.get("username") or current_user.get("id"),
+        },
+        upsert=True,
+    )
+
     return {
         "sent": True,
         "campaign": result.get("campaign"),
+        "sent_at": sent_at,
         "provider_ref": result.get("provider_ref"),
     }
+
+
+@router.get("/invoices/{invoice_id}/review-request")
+async def invoice_review_history(
+    invoice_id: str,
+    request: Request,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Which review asks already went out for this invoice."""
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    verify_firm_access(invoice.get("firm_id") or "NJ", request)
+
+    rows = []
+    async for doc in database.db.review_requests.find({"invoice_id": invoice_id}).sort("sent_at", -1):
+        rows.append({
+            "language": doc.get("language"),
+            "campaign": doc.get("campaign"),
+            "sent_at": doc.get("sent_at"),
+            "sent_by": doc.get("sent_by"),
+        })
+    return {"invoice_id": invoice_id, "requests": rows}
 
 
 @router.put("/invoices/{invoice_id}")

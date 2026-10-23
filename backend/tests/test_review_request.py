@@ -49,3 +49,76 @@ def test_review_needs_a_switched_on_channel_but_defaults_are_live():
     assert Config.AISENSY_REVIEW_LINK == "https://g.page/r/CchiW9Lj6uiqEAE/review"
     # Off in tests because no key is set.
     assert aisensy_review_configured() is False
+
+
+def test_history_reads_back_what_was_sent(monkeypatch):
+    """Reopening a bill must show which asks already went out."""
+    import asyncio
+    from types import SimpleNamespace
+    from app.routers import billing
+
+    class Cursor:
+        def __init__(self, rows):
+            self.rows = rows
+        def sort(self, *_a, **_k):
+            return self
+        def __aiter__(self):
+            self._it = iter(self.rows)
+            return self
+        async def __anext__(self):
+            try:
+                return next(self._it)
+            except StopIteration:
+                raise StopAsyncIteration
+
+    async def invoice_fetch(*_a, **_k):
+        return {"id": "inv-9", "firm_id": "NJ", "invoice_number": "NJ/1/INV/0123", "deleted_at": None}
+
+    sent = [
+        {"language": "gujarati", "campaign": "GOOGLE MAP REVIEWS GUJARATI",
+         "sent_at": "2026-10-23T10:00:00+05:30", "sent_by": "vraj"},
+        {"language": "english", "campaign": "GOOGLE MAP REVIEWS ENGLISH",
+         "sent_at": "2026-10-23T09:00:00+05:30", "sent_by": "radhika"},
+    ]
+
+    monkeypatch.setattr(billing, "database", SimpleNamespace(db=SimpleNamespace(
+        invoices=SimpleNamespace(find_one=invoice_fetch),
+        review_requests=SimpleNamespace(find=lambda *_a, **_k: Cursor(sent)),
+    )))
+    monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, request: firm_id)
+
+    result = asyncio.run(billing.invoice_review_history(
+        invoice_id="inv-9", request=None,
+        current_user={"username": "x"},
+    ))
+
+    assert result["invoice_id"] == "inv-9"
+    assert {r["language"] for r in result["requests"]} == {"english", "gujarati"}
+
+
+def test_empty_history_is_an_empty_list(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from app.routers import billing
+
+    async def invoice_fetch(*_a, **_k):
+        return {"id": "inv-1", "firm_id": "NJ", "deleted_at": None}
+
+    monkeypatch.setattr(billing, "database", SimpleNamespace(db=SimpleNamespace(
+        invoices=SimpleNamespace(find_one=invoice_fetch),
+        review_requests=SimpleNamespace(find=lambda *_a, **_k: iter([]) if False else _EmptyCursor()),
+    )))
+    monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, request: firm_id)
+
+    result = asyncio.run(billing.invoice_review_history(
+        invoice_id="inv-1", request=None, current_user={"username": "x"}))
+    assert result["requests"] == []
+
+
+class _EmptyCursor:
+    def sort(self, *_a, **_k):
+        return self
+    def __aiter__(self):
+        return self
+    async def __anext__(self):
+        raise StopAsyncIteration
