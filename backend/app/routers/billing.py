@@ -2501,6 +2501,25 @@ async def request_invoice_review(
     if not phone:
         raise HTTPException(status_code=400, detail="This customer has no WhatsApp or phone number.")
 
+    # Meta error 131049 is a per-user cap on marketing templates: a second
+    # marketing message inside the window is dropped after we already paid for it.
+    from datetime import timedelta
+    from app.utils.datetime_utils import get_ist_now
+    _cutoff = (get_ist_now() - timedelta(hours=24)).isoformat()
+    recent = await database.db.review_requests.find_one(
+        {"phone": phone, "sent_at": {"$gte": _cutoff}},
+        {"sent_at": 1},
+    )
+    if recent:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "A review message already went to this number in the last 24 hours. "
+                "Meta allows only one marketing template per customer per day, so the "
+                "second one would be dropped. Try again tomorrow."
+            ),
+        )
+
     name = str(invoice.get("customer_name") or "").strip()
     try:
         result = await send_review_request(
