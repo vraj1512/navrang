@@ -2,7 +2,7 @@ import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { dialogVariants, overlayVariants } from '@/lib/motion';
+import { dialogVariants, overlayVariants } from '../../lib/motion';
 import './DialogV2.css';
 
 const Dialog = DialogPrimitive.Root;

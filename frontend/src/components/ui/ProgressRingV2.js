@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { DURATION, EASE_IN_OUT } from '@/lib/motion';
+import { DURATION, EASE_IN_OUT } from '../../lib/motion';
 import './ProgressRingV2.css';
 
 const ProgressRing = ({
