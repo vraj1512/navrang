@@ -19,7 +19,7 @@
  * register() call in src/utils/notifications.js, then redeploy frontend.
  */
 
-const CACHE_NAME = 'navrang-static-v5';  // v5: offline card uses the light icon
+const CACHE_NAME = 'navrang-static-v6';  // v6: offline card fits the phone width
 
 // Precache ONLY the offline shell. Real HTML is never cached (see fetch below).
 const OFFLINE_URL = '/offline.html';
