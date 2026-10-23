@@ -30,6 +30,7 @@ export default function WhatsAppSettings() {
           <ul className="mt-2 space-y-0.5 text-xs text-gray-600">
             <li>Payment links: {status.payment_link_campaign || '—'}</li>
             <li>Payment reminders: {status.reminders_ready ? status.reminder_campaign : 'not configured'}</li>
+            <li>Order updates: {status.orders_ready ? status.order_campaign : 'not configured'}</li>
           </ul>
         )}
         <p className="mt-2 text-[11px] text-gray-400">

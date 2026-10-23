@@ -167,7 +167,7 @@ async def get_ai_provider(current_user: dict = Depends(require_admin)):
 async def get_whatsapp_status(current_user: dict = Depends(require_admin)):
     """AiSensy connection status. Never returns the API key."""
     from app.config import Config
-    from app.services.aisensy_service import aisensy_configured, aisensy_reminder_configured
+    from app.services.aisensy_service import aisensy_configured, aisensy_order_configured, aisensy_reminder_configured
 
     return {
         "enabled": aisensy_configured(),
@@ -175,6 +175,8 @@ async def get_whatsapp_status(current_user: dict = Depends(require_admin)):
         "payment_link_campaign": Config.AISENSY_PAYMENT_LINK_CAMPAIGN if aisensy_configured() else None,
         "reminder_campaign": Config.AISENSY_REMINDER_CAMPAIGN or None,
         "reminders_ready": aisensy_reminder_configured(),
+        "order_campaign": Config.AISENSY_ORDER_CAMPAIGN or None,
+        "orders_ready": aisensy_order_configured(),
         "api_key_set": bool(Config.AISENSY_API_KEY),
     }
 
