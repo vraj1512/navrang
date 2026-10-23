@@ -2,6 +2,7 @@ import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { dialogVariants, overlayVariants } from '@/lib/motion';
 import './DialogV2.css';
 
 const Dialog = DialogPrimitive.Root;
@@ -51,10 +52,10 @@ const DialogContent = React.forwardRef(
         <AnimatePresence>
           <DialogOverlay asChild>
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              variants={overlayVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
             />
           </DialogOverlay>
           <DialogPrimitive.Content
@@ -64,10 +65,10 @@ const DialogContent = React.forwardRef(
             {...props}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.15 }}
+              variants={dialogVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
             >
               {/* Header - Fixed at top */}
               {(title || showClose) && (

@@ -55,7 +55,11 @@ const ConfirmDialog = ({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent role="alertdialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-description">
+      <AlertDialogContent
+        role="alertdialog"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-description"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle id="confirm-dialog-title" className="text-gray-900 dark:text-gray-100">
             {title}

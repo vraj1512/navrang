@@ -12,7 +12,7 @@
 
 .progress-ring-background,
 .progress-ring-progress {
-  transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: stroke-dashoffset var(--motion-dur-slow) var(--motion-ease-in-out);
 }
 
 /* Center Content */

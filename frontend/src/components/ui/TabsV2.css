@@ -17,9 +17,10 @@
   color: #6b7280;
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
   white-space: nowrap;
   position: relative;
+  isolation: isolate;
 }
 
 .tabs-trigger:hover {
@@ -27,12 +28,31 @@
   background: rgba(0, 0, 0, 0.05);
 }
 
-.tabs-trigger[data-state='active'] {
-  color: #6200EE;
+.tabs-trigger::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
   background: white;
   box-shadow:
     0 1px 3px rgba(0,0,0,0.12),
     0 1px 2px rgba(0,0,0,0.24);
+  opacity: 0;
+  transform: scaleX(0.96);
+  transition:
+    opacity var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out);
+  pointer-events: none;
+}
+
+.tabs-trigger[data-state='active'] {
+  color: #6200EE;
+}
+
+.tabs-trigger[data-state='active']::before {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .tabs-trigger:focus-visible {
@@ -48,6 +68,17 @@
 
 .tabs-content:focus-visible {
   outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs-trigger,
+  .tabs-trigger::before {
+    transition: none;
+  }
+
+  .tabs-trigger::before {
+    transform: none;
+  }
 }
 
 /* Mobile adjustments */

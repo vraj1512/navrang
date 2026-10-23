@@ -106,7 +106,10 @@
   cursor: pointer;
   padding: 6px;
   border-radius: 6px;
-  transition: all 0.15s ease;
+  transition:
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
   display: flex;
   align-items: center;
   justify-content: center;

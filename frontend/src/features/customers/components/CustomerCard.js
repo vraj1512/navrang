@@ -1,16 +1,12 @@
 import React from 'react';
 import { User, Phone, MapPin } from 'lucide-react';
-import { motion } from 'framer-motion';
 import './CustomerCard.css';
 
 const CustomerCard = ({ customer, isSelected, onClick }) => {
   return (
-    <motion.div
-      className={`customer-card ${isSelected ? 'customer-card-selected' : ''}`}
+    <div
+      className={`customer-card m-lift ${isSelected ? 'customer-card-selected' : ''}`}
       onClick={onClick}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ duration: 0.15 }}
     >
       {/* Avatar */}
       <div className="customer-card-avatar">
@@ -38,7 +34,7 @@ const CustomerCard = ({ customer, isSelected, onClick }) => {
 
       {/* Selected Indicator */}
       {isSelected && <div className="customer-card-indicator" />}
-    </motion.div>
+    </div>
   );
 };
 

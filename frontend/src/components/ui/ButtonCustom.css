@@ -9,11 +9,20 @@
   border-radius: 8px;
   border: none;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-press) var(--motion-ease-out);
   outline: none;
   position: relative;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.btn:active:not(.btn-disabled) {
+  transform: scale(0.97);
 }
 
 .btn:focus-visible {
@@ -125,6 +134,16 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+
+  .btn:active:not(.btn-disabled) {
+    transform: none;
   }
 }
 

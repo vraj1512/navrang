@@ -7,6 +7,7 @@ import {
   Package, Sparkles, HandCoins, PackageX, CheckSquare,
   Users, TrendingUp, Clock, ArrowRight, RefreshCw, ShoppingCart
 } from 'lucide-react';
+import './ActivityFeed.css';
 
 /**
  * 🔥 LIVE ACTIVITY FEED - REAL DATA
@@ -181,14 +182,14 @@ const ActivityFeed = () => {
 
       {/* Activity List */}
       {activities.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-2 m-stagger activity-feed-list">
           {activities.slice(0, 5).map((activity) => {
             const Icon = getIcon(activity.icon);
             return (
               <button
                 key={activity.id}
                 onClick={() => navigate(activity.path)}
-                className={`w-full group ${activity.bgColor} rounded-xl p-3 md:p-4 hover:scale-[1.02] transition-all duration-200 border-2 border-transparent hover:border-emerald-400 dark:hover:border-emerald-600 text-left`}
+                className={`w-full group ${activity.bgColor} rounded-xl p-3 md:p-4 border-2 border-transparent hover:border-emerald-400 dark:hover:border-emerald-600 text-left transition-[background-color,border-color] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)]`}
               >
                 <div className="flex items-center gap-3">
                   {/* Time */}

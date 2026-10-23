@@ -22,7 +22,7 @@ export default function AppLayout({ children, hideBottomNavigation = false }) {
       {/* Backdrop — mobile only, closes drawer on tap */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          className="m-backdrop fixed inset-0 z-40 bg-black/50 md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}

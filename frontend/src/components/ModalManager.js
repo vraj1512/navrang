@@ -158,13 +158,13 @@ const ModalWrapper = ({ modal, zIndex, onClose, isTop }) => {
   return (
     <div
       ref={backdropRef}
-      className={`modal-backdrop ${isAnimating ? 'modal-entering' : 'modal-entered'} ${!isTop ? 'modal-inactive' : ''}`}
+      className={`modal-backdrop m-backdrop ${isAnimating ? 'modal-entering' : 'modal-entered'} ${!isTop ? 'modal-inactive' : ''}`}
       style={{ zIndex }}
       onClick={handleBackdropClick}
     >
       <div
         ref={contentRef}
-        className={`modal-wrapper ${sizeClasses[modal.options.size]} ${modal.options.className}`}
+        className={`modal-wrapper m-pop ${sizeClasses[modal.options.size]} ${modal.options.className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {modal.content}

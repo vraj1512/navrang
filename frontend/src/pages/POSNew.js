@@ -275,7 +275,10 @@ const STYLES = `
 .posx .resrow .rphone{ font-family:'JetBrains Mono',monospace; color:var(--ink-soft); }
 .posx .resrow .rlocation{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .posx .resrow .rnext{ width:17px; height:17px; flex:none; color:var(--ink-mute); transition:transform 140ms ease-out,color 140ms ease; }
-.posx .resrow:hover .rnext, .posx .resrow:focus-visible .rnext{ color:var(--gold-deep); transform:translateX(2px); }
+.posx .resrow:focus-visible .rnext{ color:var(--gold-deep); transform:translateX(2px); }
+@media (hover:hover) and (pointer:fine){
+  .posx .resrow:hover .rnext{ color:var(--gold-deep); transform:translateX(2px); }
+}
 .posx .resultempty{ padding:22px 16px 24px; text-align:center; }
 .posx .resultempty .remptyicon{ width:36px; height:36px; margin:0 auto 9px; display:grid; place-items:center; border-radius:10px; background:var(--card-2); color:var(--ink-mute); }
 .posx .resultempty .remptyicon svg{ width:17px; height:17px; }
@@ -1571,7 +1574,7 @@ export default function POSNew() {
         <div className="body">
           <div className="stepcontent">
             <div className="done">
-              <div className="donehero">
+              <div className="donehero m-pop">
                 <div className="donecheck"><CheckCircle /></div>
                 <div className="donek">{correctionInvoice ? 'Finalized invoice updated' : (isSecondFirmMode ? 'Estimate saved' : 'Tax invoice generated')}</div>
                 <div className="donetitle mono">{f.invoice_number || (isSecondFirmMode ? 'Estimate' : 'Invoice')}</div>

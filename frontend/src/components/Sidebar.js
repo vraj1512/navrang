@@ -261,7 +261,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           // pt: fixed elements escape the safe-area padding on .App, so an
           // installed iOS PWA put the logo and close button under the clock.
           'fixed inset-y-0 left-0 z-50 w-72 pb-24 pt-[env(safe-area-inset-top)]',
-          'transition-transform duration-300 ease-in-out',
+          'transition-transform [transition-duration:var(--motion-dur-drawer)] [transition-timing-function:var(--motion-ease-drawer)] motion-reduce:transition-none',
           isOpen ? 'translate-x-0' : '-translate-x-full',
           // Desktop: permanent sidebar, no bottom nav so remove the padding
           'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto md:pb-0 md:border-r md:border-[#F0E8D6]',

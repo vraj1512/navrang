@@ -256,7 +256,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 setShowResults(true);
               }
             }}
-            className="w-80 pl-12 pr-24 py-3 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base shadow-lg"
+            className="w-80 pl-12 pr-24 py-3 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base shadow-lg"
           />
           <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
             {searchQuery && (
@@ -294,7 +294,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                   placeholder="Search invoices, customers, modules..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-10 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all text-base"
+                  className="w-full pl-12 pr-10 py-4 bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base"
                 />
                 {searchQuery && (
                   <button
@@ -331,7 +331,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                               handleModuleClick(module);
                               setIsMobileSearchOpen(false);
                             }}
-                            className="w-full flex items-center gap-3 px-4 py-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-all"
+                            className="w-full flex items-center gap-3 px-4 py-4 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700 transition-[background-color,border-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                           >
                             <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 rounded-xl">
                               <Icon className="h-5 w-5 text-white" />
@@ -358,7 +358,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                         <button
                           key={inv.id}
                           onClick={() => { navigate('/invoices'); setSearchQuery(''); setShowResults(false); setIsMobileSearchOpen(false); }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-emerald-50 text-left transition-colors"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-emerald-50 text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                         >
                           <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
                             <Receipt size={14} className="text-emerald-600" />
@@ -380,7 +380,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                         <button
                           key={c.id}
                           onClick={() => { navigate(`/customer/${c.id}`); setSearchQuery(''); setShowResults(false); setIsMobileSearchOpen(false); }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-blue-50 text-left transition-colors"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-blue-50 text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                         >
                           <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
                             <Users size={14} className="text-blue-600" />
@@ -426,9 +426,10 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
             top: `${dropdownPosition.top}px`,
             left: `${dropdownPosition.left}px`,
             width: `${dropdownPosition.width}px`,
-            zIndex: 9999
+            zIndex: 9999,
+            transformOrigin: 'top center'
           }}
-          className="bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto"
+          className="m-pop bg-white dark:bg-gray-800 border-2 border-slate-200 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto"
         >
           {(filteredModules.length > 0 || invoiceResults.length > 0 || customerResults.length > 0) ? (
             <div className="p-2">
@@ -446,7 +447,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                       <button
                         key={`${module.category}-${module.title}`}
                         onClick={() => handleModuleClick(module)}
-                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all ${
+                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-[background-color,border-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] ${
                           isSelected
                             ? 'bg-emerald-50 dark:bg-emerald-900/20 border-2 border-emerald-400 dark:border-emerald-600'
                             : 'hover:bg-slate-50 dark:hover:bg-gray-700/50 border-2 border-transparent'
@@ -485,7 +486,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                     <button
                       key={inv.id}
                       onClick={() => { navigate('/invoices'); setShowResults(false); setSearchQuery(''); }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-emerald-50 text-left transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-emerald-50 text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                     >
                       <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
                         <Receipt size={14} className="text-emerald-600" />
@@ -507,7 +508,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                     <button
                       key={c.id}
                       onClick={() => { navigate(`/customer/${c.id}`); setShowResults(false); setSearchQuery(''); }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-blue-50 text-left transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-blue-50 text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                     >
                       <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
                         <Users size={14} className="text-blue-600" />

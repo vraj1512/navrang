@@ -1,0 +1,5 @@
+/* A finished stagger entrance keeps its final transform while it fills,
+   which would shadow the press feedback on every row. Let it stop filling. */
+.activity-feed-list.m-stagger > * {
+  animation-fill-mode: backwards;
+}

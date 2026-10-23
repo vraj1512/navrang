@@ -68,7 +68,7 @@ const DashboardKPIs = () => {
   if (!loading && !kpis) return null; // Don't show skeleton forever if endpoint missing
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 m-stagger">
       {tiles.map((tile) => (
         <div
           key={tile.label}

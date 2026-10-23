@@ -1,5 +1,6 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { DURATION, EASE_IN_OUT } from '@/lib/motion';
 import './ProgressRingV2.css';
 
 const ProgressRing = ({
@@ -24,6 +25,7 @@ const ProgressRing = ({
   };
 
   const color = statusColors[status] || statusColors.default;
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <div className={`progress-ring ${className || ''}`} style={{ width: size, height: size }}>
@@ -52,7 +54,7 @@ const ProgressRing = ({
           cy={size / 2}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
+          transition={{ duration: prefersReducedMotion ? 0 : DURATION.slow, ease: EASE_IN_OUT }}
         />
       </svg>
       {/* Center content */}

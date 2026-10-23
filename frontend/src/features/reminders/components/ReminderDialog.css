@@ -44,7 +44,9 @@
   border: 2px solid #d1d5db;
   border-radius: 8px;
   outline: none;
-  transition: all 0.2s;
+  transition:
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
   font-family: inherit;
   resize: vertical;
 }

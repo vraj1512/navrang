@@ -82,7 +82,7 @@ const CustomerSidebar = ({ onAddCustomer }) => {
       </div>
 
       {/* Customer List */}
-      <div className="customer-list">
+      <div className="customer-list m-stagger">
         {isLoading ? (
           <div className="customer-list-loading">
             {[1, 2, 3, 4, 5].map((i) => (

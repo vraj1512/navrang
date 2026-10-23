@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import './CardV2.css';
 
 const Card = React.forwardRef(
@@ -21,22 +20,13 @@ const Card = React.forwardRef(
     const hoverClass = hover ? 'card-hover' : '';
     const interactiveClass = isInteractive ? 'card-interactive' : '';
 
-    const CardComponent = isInteractive ? motion.div : 'div';
-
-    const motionProps = isInteractive
-      ? {
-          whileHover: { scale: 1.02 },
-          whileTap: { scale: 0.98 },
-          transition: { duration: 0.2 },
-        }
-      : {};
+    const CardComponent = 'div';
 
     return (
       <CardComponent
         ref={ref}
         className={`card ${elevationClass} ${hoverClass} ${interactiveClass} ${className || ''}`}
         onClick={onClick}
-        {...motionProps}
         {...props}
       >
         {children}

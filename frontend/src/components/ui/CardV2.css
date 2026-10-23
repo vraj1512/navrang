@@ -3,7 +3,9 @@
   background: white;
   border-radius: 12px;
   overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 /* Elevation levels (Material Design) */
@@ -46,7 +48,6 @@
   box-shadow:
     0 10px 20px rgba(0,0,0,0.19),
     0 6px 6px rgba(0,0,0,0.23);
-  transform: translateY(-2px);
 }
 
 /* Interactive card (clickable) */
@@ -55,8 +56,25 @@
   user-select: none;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .card-interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
 .card-interactive:active {
-  transform: translateY(1px);
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: box-shadow var(--motion-dur-fast) linear;
+  }
+
+  .card-interactive:hover,
+  .card-interactive:active {
+    transform: none;
+  }
 }
 
 /* Card Header */

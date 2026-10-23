@@ -32,7 +32,11 @@
   border: 2px solid #e2e8f0;
   border-radius: 8px;
   outline: none;
-  transition: all 0.2s ease;
+  transition:
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
   font-family: inherit;
   cursor: pointer;
   appearance: none;
