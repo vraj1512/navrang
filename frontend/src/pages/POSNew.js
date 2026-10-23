@@ -61,6 +61,9 @@ const ADDON_TYPES = [
   { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Copper Core Pipe', hasWeight: false, hasQty: false, defaultRate: 0 },
+  { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0 },
   { type: 'Oxodized', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0 },
@@ -68,8 +71,8 @@ const ADDON_TYPES = [
   { type: 'HM STAMP PROCESS CHECKING CARD', hasWeight: false, hasQty: false, defaultRate: 0 },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0 },
 ];
-const ADDON_QUICK = ['Diamond', 'Kundan', 'Hallmark'];
-const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Rhodium', 'Oxodized', 'Color Painting', 'Other'];
+const ADDON_QUICK = ['Diamond', 'Kundan', 'Rhodium', 'Hallmark'];
+const ADDON_MORE = ['Swaroski', 'Poto', 'Moti', 'Stone', 'Dull Polish', 'Copper Core Pipe', 'Oxodized', 'Color Painting', 'Other'];
 const HM_STAMP_PROCESS_CARD = 'HM STAMP PROCESS CHECKING CARD';
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const EMPTY_ITEM = {
@@ -588,6 +591,7 @@ export default function POSNew() {
   const [paymentDueDate, setPaymentDueDate] = useState('');
   const [notes, setNotes] = useState('');
   const [finalInvoice, setFinalInvoice] = useState(null);
+  const [reviewBusy, setReviewBusy] = useState('');
   const [showCashfree, setShowCashfree] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [connectQ, setConnectQ] = useState('');
@@ -1430,6 +1434,19 @@ export default function POSNew() {
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
     openPrintDocument(`${API}/api/invoices/${finalInvoice.id}/certificate/${i}${q}`);
   };
+  const askReview = async (language) => {
+    if (!finalInvoice?.id || reviewBusy) return;
+    setReviewBusy(language);
+    try {
+      const r = await apiClient.post(`/invoices/${finalInvoice.id}/review-request`, { language });
+      toast.success(`Review request sent — ${(r.data || r).campaign}`);
+      setReviewBusy('');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not send review request');
+      setReviewBusy('');
+    }
+  };
+
   const shareWhatsApp = () => {
     const f = finalInvoice || {};
     const amt = fmtINR(f.grand_total != null ? f.grand_total : grandTotal);
@@ -1588,6 +1605,16 @@ export default function POSNew() {
                 <div className="doneacts">
                   <button className="btn btn-gold" onClick={openPDF}><Printer />Print</button>
                   <button className="btn btn-outline" onClick={shareWhatsApp}><Share2 />Share</button>
+                  {!isSecondFirmMode && finalInvoice?.id && (
+                    <button className="btn btn-outline" disabled={!!reviewBusy} onClick={() => askReview('gujarati')}>
+                      <CheckCircle />{reviewBusy === 'gujarati' ? 'Sending…' : 'Ask review'}
+                    </button>
+                  )}
+                  {!isSecondFirmMode && finalInvoice?.id && (
+                    <button className="btn btn-outline" disabled={!!reviewBusy} onClick={() => askReview('english')}>
+                      <CheckCircle />{reviewBusy === 'english' ? 'Sending…' : 'Review · EN'}
+                    </button>
+                  )}
                   {CASHFREE_UI_ENABLED && !isSecondFirmMode && Number(bal) > 0.5 && <button className="btn btn-gold" onClick={() => setShowCashfree(true)}><Wallet />Collect online</button>}
                   <button className="btn btn-wine full3" onClick={correctionInvoice ? () => navigate('/invoices', { replace: true }) : reset}>
                     {correctionInvoice ? <><FileText />Back to invoices</> : <><Plus />New bill</>}
