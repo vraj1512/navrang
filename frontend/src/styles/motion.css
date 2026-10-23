@@ -51,9 +51,13 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Entering a route (whole-ERP page transition) ────────────── */
+/* ── Entering a route (whole-ERP page transition) ──────────────
+   Opacity only, deliberately. A transform here would turn this wrapper
+   into the containing block for every `position: fixed` descendant
+   (bottom nav, sidebar, search panel) for the length of the animation,
+   which makes them jump. The pages already carry their own rise. */
 .m-page {
-  animation: m-enter var(--motion-dur-base) var(--motion-ease-out) backwards;
+  animation: m-enter-fade var(--motion-dur-base) var(--motion-ease-out) backwards;
 }
 
 /* ── Generic entrances ──────────────────────────────────────── */
