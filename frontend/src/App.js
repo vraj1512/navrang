@@ -16,6 +16,7 @@ import BiometricSetupModal from "./components/BiometricSetupModal";
 import PageLoader from "./components/PageLoader";
 import ScrollToTop from "./components/ScrollToTop";
 import InstallAppPrompt from "./components/InstallAppPrompt";
+import RouteTransition from "./components/RouteTransition";
 
 // Lazy Load Pages
 const Login = lazy(() => import("./auth/Login"));
@@ -166,6 +167,7 @@ function App() {
                   <ScrollToTop />
                   <InstallAppPrompt />
                   <Suspense fallback={<PageLoader />}>
+                    <RouteTransition>
                     <Routes>
                       {/* Public Routes */}
                       <Route path="/login" element={<Login />} />
@@ -999,6 +1001,7 @@ function App() {
                       {/* Default redirect */}
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
+                    </RouteTransition>
                   </Suspense>
 
                   {/* Toast notifications */}

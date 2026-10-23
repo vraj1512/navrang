@@ -63,8 +63,10 @@ html {
 /* Prevent double-tap zoom on interactive elements */
 button, a { touch-action: manipulation; }
 
-/* Native-feel press physics on touch devices */
-button, [role="button"], a { transition: transform 0.12s ease; }
+/* Native-feel press physics (touch and pointer alike) */
+button, [role="button"], a {
+  transition: transform var(--motion-dur-press, 120ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
 
 @media (hover: none) and (pointer: coarse) {
   button:active, [role="button"]:active, a:active, .pressable:active { transform: scale(0.97); }
@@ -120,7 +122,7 @@ button, [role="button"], a { transition: transform 0.12s ease; }
 }
 
 .fade-in {
-  animation: fadeIn 0.3s ease-in-out;
+  animation: fadeIn var(--motion-dur-base, 200ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 /* 🎨 Phase 1: Status Badges - Emerald Theme */
@@ -167,7 +169,10 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   padding: 1.5rem;
   box-shadow: 0 1px 3px 0 hsl(var(--primary)/0.1), 0 1px 2px 0 hsl(var(--primary)/0.06);
   border: 1px solid hsl(var(--border));
-  transition: all 0.3s ease;
+  transition:
+    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    border-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .dark .jewellery-card {
@@ -175,10 +180,12 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   border-color: hsl(var(--border));
 }
 
-.jewellery-card:hover {
-  box-shadow: 0 10px 15px -3px hsl(var(--primary)/0.1), 0 4px 6px -2px hsl(var(--primary)/0.05);
-  transform: translateY(-2px);
-  border-color: hsl(var(--primary));
+@media (hover: hover) and (pointer: fine) {
+  .jewellery-card:hover {
+    box-shadow: 0 10px 15px -3px hsl(var(--primary)/0.1), 0 4px 6px -2px hsl(var(--primary)/0.05);
+    transform: translateY(-2px);
+    border-color: hsl(var(--primary));
+  }
 }
 
 .dark .jewellery-card:hover {
@@ -199,7 +206,10 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   font-size: 1.125rem;
   border: none;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition:
+    background-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   box-shadow: 0 2px 4px 0 hsl(var(--primary)/0.2);
 
   /* Better tap on mobile */
@@ -208,10 +218,12 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   user-select: none;
 }
 
-.btn-primary:hover {
-  background: hsl(160 84% 35%);  /* Darker emerald */
-  transform: translateY(-2px);
-  box-shadow: 0 4px 6px -1px hsl(var(--primary)/0.3);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    background: hsl(160 84% 35%);  /* Darker emerald */
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px hsl(var(--primary)/0.3);
+  }
 }
 
 .btn-primary:active {
@@ -228,14 +240,19 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   font-size: 1.125rem;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition:
+    background-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   box-shadow: 0 2px 4px 0 hsl(var(--secondary)/0.2);
 }
 
-.btn-secondary:hover {
-  background: hsl(45 93% 42%);  /* Darker gold */
-  transform: translateY(-2px);
-  box-shadow: 0 4px 6px -1px hsl(var(--secondary)/0.3);
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover {
+    background: hsl(45 93% 42%);  /* Darker gold */
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px hsl(var(--secondary)/0.3);
+  }
 }
 
 .btn-danger {
@@ -246,14 +263,19 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   font-weight: 600;
   border: none;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition:
+    background-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   box-shadow: 0 2px 4px 0 hsl(var(--destructive)/0.2);
 }
 
-.btn-danger:hover {
-  background: hsl(0 72% 45%);  /* Darker red */
-  transform: translateY(-2px);
-  box-shadow: 0 4px 6px -1px hsl(var(--destructive)/0.3);
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover {
+    background: hsl(0 72% 45%);  /* Darker red */
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px hsl(var(--destructive)/0.3);
+  }
 }
 
 /* 🎨 Phase 1: Input Styles - Emerald Theme */
@@ -264,7 +286,10 @@ button, [role="button"], a { transition: transform 0.12s ease; }
   border-radius: var(--radius);
   font-size: 1.125rem;
   font-family: 'Inter', sans-serif;
-  transition: all 0.3s ease;
+  transition:
+    border-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   background: hsl(var(--background));
   color: hsl(var(--foreground));
 }
@@ -321,15 +346,21 @@ select.input-field {
   border-radius: 1rem;
   border: 2px solid rgba(255, 255, 255, 0.25);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition:
+    background-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    border-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   backdrop-filter: blur(10px);
 }
 
-.back-button:hover {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.4);
-  transform: translateX(-6px);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .back-button:hover {
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.4);
+    transform: translateX(-6px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+  }
 }
 
 /* Mobile-First Responsive Design */
