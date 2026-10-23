@@ -1,0 +1,145 @@
+/* ============================================================
+   Navrang motion system — one source of truth.
+
+   Rules this file encodes:
+   • Transform + opacity only. Nothing here animates layout.
+   • Entrances are ease-out; on-screen movement is ease-in-out.
+   • UI motion stays at or under 300ms.
+   • Every entrance starts from a visible small offset, never scale(0).
+   • Fill mode is `backwards`, so once the entrance ends the element goes
+     back to its cascaded transform and hover/press utilities still work.
+   • Reduced motion still gets a fade, just no movement.
+
+   Use the utilities instead of writing a new transition per screen.
+   ============================================================ */
+
+:root {
+  /* Curves */
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Durations */
+  --motion-dur-press: 120ms;
+  --motion-dur-fast: 160ms;
+  --motion-dur-base: 200ms;
+  --motion-dur-slow: 260ms;
+  --motion-dur-drawer: 320ms;
+
+  /* Distances */
+  --motion-rise: 8px;
+  --motion-stagger-step: 40ms;
+}
+
+@keyframes m-enter {
+  from { opacity: 0; transform: translateY(var(--motion-rise)); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes m-enter-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes m-pop {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes m-sheet-up {
+  from { opacity: 0; transform: translateY(100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Entering a route (whole-ERP page transition) ────────────── */
+.m-page {
+  animation: m-enter var(--motion-dur-base) var(--motion-ease-out) backwards;
+}
+
+/* ── Generic entrances ──────────────────────────────────────── */
+.m-enter      { animation: m-enter var(--motion-dur-base) var(--motion-ease-out) backwards; }
+.m-enter-fast { animation: m-enter var(--motion-dur-fast) var(--motion-ease-out) backwards; }
+.m-fade-in    { animation: m-enter-fade var(--motion-dur-base) var(--motion-ease-out) backwards; }
+.m-pop        { animation: m-pop var(--motion-dur-fast) var(--motion-ease-out) backwards; }
+.m-sheet      { animation: m-sheet-up var(--motion-dur-drawer) var(--motion-ease-drawer) backwards; }
+
+/* ── List / grid stagger ────────────────────────────────────
+   Add .m-stagger to the container; direct children enter in order.
+   Capped at 8 steps so a 200-row table never waits 8 seconds.  */
+.m-stagger > * {
+  animation: m-enter var(--motion-dur-base) var(--motion-ease-out) backwards;
+}
+.m-stagger > :nth-child(1) { animation-delay: 0ms; }
+.m-stagger > :nth-child(2) { animation-delay: var(--motion-stagger-step); }
+.m-stagger > :nth-child(3) { animation-delay: calc(var(--motion-stagger-step) * 2); }
+.m-stagger > :nth-child(4) { animation-delay: calc(var(--motion-stagger-step) * 3); }
+.m-stagger > :nth-child(5) { animation-delay: calc(var(--motion-stagger-step) * 4); }
+.m-stagger > :nth-child(6) { animation-delay: calc(var(--motion-stagger-step) * 5); }
+.m-stagger > :nth-child(7) { animation-delay: calc(var(--motion-stagger-step) * 6); }
+.m-stagger > :nth-child(n+8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
+
+/* ── Press feedback ─────────────────────────────────────────
+   Fired on every tap, so it is fast and small: 120ms, 3% shrink. */
+.m-press {
+  transition: transform var(--motion-dur-press) var(--motion-ease-out);
+}
+.m-press:active:not([disabled]):not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+button:not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.97);
+  transition: transform var(--motion-dur-press) var(--motion-ease-out);
+}
+
+/* ── Hover lift for clickable cards ─────────────────────────
+   Opt-in only: never put this on data the user is reading.      */
+.m-lift {
+  transition:
+    transform var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .m-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(60, 40, 20, 0.10), 0 2px 6px rgba(60, 40, 20, 0.06);
+  }
+}
+.m-lift:active {
+  transform: scale(0.99);
+}
+
+/* ── Drawer backdrop ────────────────────────────────────────── */
+.m-backdrop {
+  animation: m-enter-fade var(--motion-dur-base) var(--motion-ease-out) backwards;
+}
+
+/* ── Reduced motion ─────────────────────────────────────────
+   Keep the fade that explains a state change, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+
+  .m-page,
+  .m-enter,
+  .m-enter-fast,
+  .m-pop,
+  .m-sheet,
+  .m-stagger > *,
+  .m-backdrop {
+    animation: m-enter-fade var(--motion-dur-fast) linear backwards !important;
+  }
+
+  .m-press,
+  button:not(:disabled):not([aria-disabled="true"]) {
+    transition: none;
+  }
+
+  .m-press:active:not([disabled]),
+  button:not(:disabled):not([aria-disabled="true"]):active,
+  .m-lift:hover,
+  .m-lift:active {
+    transform: none !important;
+  }
+
+  .m-lift { transition: box-shadow var(--motion-dur-fast) linear; }
+}
