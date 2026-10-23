@@ -43,6 +43,9 @@ const Login = () => {
   // The auto-trigger effect runs once, so it would capture a stale `coords`.
   // Mirror the latest position into a ref for it to read.
   const coordsRef = useRef(coords);
+  // Resolves once the fence check is done. The auto-triggered device-lock sign-in
+  // awaits this, so it never fires before GPS has answered.
+  const locationReadyRef = useRef(Promise.resolve(true));
 
   const checkLocation = async () => {
     setLocationState('requesting');
@@ -65,11 +68,11 @@ const Login = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    locationReadyRef.current = (async () => {
       const policy = await fetchLoginPolicy();
-      if (cancelled || !policy.location_required) return;
+      if (cancelled || !policy.location_required) return true;
       setLocationRequired(true);
-      await checkLocation();
+      return await checkLocation();
     })();
     return () => { cancelled = true; };
   }, []);
@@ -77,6 +80,14 @@ const Login = () => {
   // On mount: check device support, then auto-trigger if previously enrolled
   useEffect(() => {
     const init = async () => {
+      // Device-lock carries the same position the password form would. Without
+      // this wait, GPS is still pending and the server rejects the sign-in even
+      // for staff standing inside the shop.
+      const locationReady = await locationReadyRef.current;
+      if (!locationReady) {
+        setPhase('form');
+        return;
+      }
       const supported = await isPlatformAuthenticatorAvailable();
       setBiometricSupported(supported);
       if (supported) {
@@ -235,7 +246,7 @@ const Login = () => {
   if (showEnrollPrompt) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8 text-center">
+        <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8 text-center m-enter">
           <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-green-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
             <Fingerprint className="w-10 h-10 text-white animate-pulse" />
           </div>
@@ -250,7 +261,7 @@ const Login = () => {
           <button
             onClick={handleEnrollYes}
             disabled={enrollLoading}
-            className="w-full py-4 px-6 bg-gradient-to-r from-emerald-500 to-green-500 text-white font-semibold rounded-2xl shadow-lg hover:from-emerald-600 hover:to-green-600 transition-all mb-3 flex items-center justify-center gap-2 disabled:opacity-70"
+            className="w-full py-4 px-6 bg-gradient-to-r from-emerald-500 to-green-500 text-white font-semibold rounded-2xl shadow-lg transition-[box-shadow,transform] duration-150 [transition-timing-function:var(--motion-ease-out)] mb-3 flex items-center justify-center gap-2 disabled:opacity-70"
           >
             {enrollLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -275,7 +286,7 @@ const Login = () => {
   // -- MAIN LOGIN FORM --
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm mx-auto">
+      <div className="w-full max-w-sm mx-auto m-enter">
         {/* Logo / Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-500 to-green-600 rounded-2xl shadow-lg mb-4">
@@ -301,7 +312,7 @@ const Login = () => {
                 onChange={handleChange}
                 required
                 autoComplete="username"
-                className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
+                className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
                 placeholder="Enter your username"
               />
             </div>
@@ -319,7 +330,7 @@ const Login = () => {
                   onChange={handleChange}
                   required
                   autoComplete="current-password"
-                  className="w-full px-4 py-3 pr-12 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
+                  className="w-full px-4 py-3 pr-12 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
                   placeholder="Enter your password"
                 />
                 <button
@@ -379,7 +390,7 @@ const Login = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-500 to-green-500 text-white font-semibold rounded-xl shadow-md hover:from-emerald-600 hover:to-green-600 transition-all flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
+              className="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-500 to-green-500 text-white font-semibold rounded-xl shadow-md hover:from-emerald-600 hover:to-green-600 transition-colors flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
             >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
               {isLoading ? 'Signing in...' : 'Sign in'}
@@ -399,7 +410,7 @@ const Login = () => {
                 type="button"
                 onClick={handleDeviceLockLogin}
                 disabled={biometricLoading}
-                className="w-full py-3.5 px-6 border-2 border-emerald-200 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 font-semibold rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                className="w-full py-3.5 px-6 border-2 border-emerald-200 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 font-semibold rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
               >
                 {biometricLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
