@@ -20,15 +20,15 @@
   --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Durations */
-  --motion-dur-press: 120ms;
-  --motion-dur-fast: 160ms;
-  --motion-dur-base: 200ms;
-  --motion-dur-slow: 260ms;
-  --motion-dur-drawer: 320ms;
+  --motion-dur-press: 80ms;
+  --motion-dur-fast: 100ms;
+  --motion-dur-base: 130ms;
+  --motion-dur-slow: 160ms;
+  --motion-dur-drawer: 200ms;
 
   /* Distances */
   --motion-rise: 8px;
-  --motion-stagger-step: 40ms;
+  --motion-stagger-step: 25ms;
 }
 
 @keyframes m-enter {

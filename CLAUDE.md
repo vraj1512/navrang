@@ -286,7 +286,7 @@ components/                    # Shared UI, plus components/ui/ (shadcn/Radix ki
   utilities (`m-page`, `m-enter`, `m-pop`, `m-sheet`, `m-stagger`, `m-press`, `m-lift`,
   `m-backdrop`); `lib/motion.js` mirrors them for framer-motion callers. Never type a
   `cubic-bezier` or a duration into a component — import it. Rules: transform/opacity only,
-  ease-out on entrances, 120–260ms for UI, never `scale(0)`, never `transition: all`, hover
+  ease-out on entrances, 80–200ms for UI, never `scale(0)`, never `transition: all`, hover
   motion behind `@media (hover: hover) and (pointer: fine)`, and `prefers-reduced-motion`
   keeps the fade but drops the movement. Tailwind's `duration-[var(--…)]` and
   `ease-[var(--…)]` are **not emitted** by this build (tailwindcss-animate makes them

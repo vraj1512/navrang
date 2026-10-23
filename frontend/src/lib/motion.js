@@ -15,11 +15,11 @@ export const EASE_DRAWER = [0.32, 0.72, 0, 1];
 
 /** Seconds, because framer-motion speaks seconds. */
 export const DURATION = {
-  press: 0.12,
-  fast: 0.16,
-  base: 0.2,
-  slow: 0.26,
-  drawer: 0.32,
+  press: 0.08,
+  fast: 0.1,
+  base: 0.13,
+  slow: 0.16,
+  drawer: 0.2,
 };
 
 /** Apple-style spring: easier to reason about than mass/stiffness. */
