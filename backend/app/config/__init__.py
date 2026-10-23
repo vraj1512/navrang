@@ -192,6 +192,8 @@ class Config:
     AISENSY_ORDER_CAMPAIGN: str = os.getenv('AISENSY_ORDER_CAMPAIGN', '')
     # Business name used in fallback in-app text and the log-safe audit trail.
     AISENSY_SENDER_NAME: str = os.getenv('AISENSY_SENDER_NAME', 'Navrang Jewellers')
+    # Shared secret AiSensy must send with delivery webhooks. Empty = webhook off.
+    AISENSY_WEBHOOK_SECRET: str = os.getenv('AISENSY_WEBHOOK_SECRET', '')
     # Google review request campaign: params [customer name]. Defaults are the two
     # live campaigns; override only if they are renamed in AiSensy.
     AISENSY_REVIEW_ENGLISH_CAMPAIGN: str = os.getenv(

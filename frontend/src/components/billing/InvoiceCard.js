@@ -833,10 +833,15 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               ) : (
                 <ul className="mt-1 space-y-1">
                   {reviewLog.map(r => (
-                    <li key={`${r.language}-${r.sent_at}`} className="flex items-center justify-between gap-2">
+                    <li key={`${r.language}-${r.sent_at}`} className="flex items-start justify-between gap-2">
                       <span className="font-semibold capitalize text-slate-700">{r.language}</span>
-                      <span className="text-slate-500">
+                      <span className="text-right text-slate-500">
                         {String(r.sent_at || '').slice(0, 16).replace('T', ' ')} · {r.sent_by || '—'}
+                        {r.delivery_status && r.delivery_status !== 'delivered' && (
+                          <span className="mt-0.5 block text-[10px] font-semibold text-red-600">
+                            {r.delivery_status}{r.delivery_reason ? ` — ${r.delivery_reason}` : ''}
+                          </span>
+                        )}
                       </span>
                     </li>
                   ))}
