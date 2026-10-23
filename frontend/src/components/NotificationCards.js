@@ -19,13 +19,19 @@ import { useNavigate } from 'react-router-dom';
 
 const AUTO_DISMISS_MS = 6000;
 const MAX_CARDS = 4;
+const EXIT_MS = 200;
 
 const NotificationCards = () => {
   const [cards, setCards] = useState([]);
+  const [entered, setEntered] = useState({});
   const navigate = useNavigate();
 
   const dismiss = useCallback((id) => {
-    setCards((prev) => prev.filter((c) => c.id !== id));
+    // Mark for exit first so the card transitions out, then unmount it.
+    setCards((prev) => prev.map((c) => (c.id === id ? { ...c, exiting: true } : c)));
+    window.setTimeout(() => {
+      setCards((prev) => prev.filter((c) => c.id !== id));
+    }, EXIT_MS);
   }, []);
 
   useEffect(() => {
@@ -44,14 +50,46 @@ const NotificationCards = () => {
     return () => window.removeEventListener('nj_notify_card', onCard);
   }, [dismiss]);
 
+  // Flip cards to their shown state on the next frame so the CSS transition runs.
+  useEffect(() => {
+    if (!cards.length) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      setEntered((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        cards.forEach((c) => {
+          if (!next[c.id]) { next[c.id] = true; changed = true; }
+        });
+        return changed ? next : prev;
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [cards]);
+
   if (!cards.length) return null;
 
   return createPortal(
     <>
       <style>{`
-        @keyframes njCardIn {
-          from { opacity: 0; transform: translateY(-12px) scale(0.98); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
+        .nj-card {
+          opacity: 0;
+          transform: translateY(8px);
+          transition:
+            opacity var(--motion-dur-base) var(--motion-ease-out),
+            transform var(--motion-dur-base) var(--motion-ease-out);
+        }
+        .nj-card[data-shown='true'] {
+          opacity: 1;
+          transform: translateY(0);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .nj-card,
+          .nj-card[data-shown='true'] {
+            transform: none;
+          }
+          .nj-card {
+            transition: opacity var(--motion-dur-fast) linear;
+          }
         }
       `}</style>
       <div
@@ -71,6 +109,8 @@ const NotificationCards = () => {
         {cards.map((c) => (
           <div
             key={c.id}
+            className="nj-card"
+            data-shown={entered[c.id] && !c.exiting ? 'true' : 'false'}
             onClick={() => {
               dismiss(c.id);
               if (c.url) navigate(c.url);
@@ -86,7 +126,6 @@ const NotificationCards = () => {
               background: 'rgba(255,255,255,0.97)',
               border: '1px solid rgba(0,0,0,0.08)',
               boxShadow: '0 8px 28px rgba(0,0,0,0.18)',
-              animation: 'njCardIn 0.18s ease-out',
               backdropFilter: 'blur(8px)',
             }}
           >

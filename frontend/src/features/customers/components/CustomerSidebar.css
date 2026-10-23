@@ -46,8 +46,13 @@
 }
 
 .add-customer-btn:hover {
-  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .add-customer-btn:hover {
+    transform: translateY(-1px);
+  }
 }
 
 /* Search Area */
@@ -91,7 +96,10 @@
   border-radius: 10px;
   background-color: #f8fafc;
   color: #0f172a;
-  transition: all 0.2s ease;
+  transition:
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .dark .search-input {
@@ -129,6 +137,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+/* A finished stagger entrance keeps its final transform while it fills,
+   which would shadow the hover lift on each card. Let it stop filling. */
+.customer-list.m-stagger > * {
+  animation-fill-mode: backwards;
 }
 
 /* Scrollbar styling */
@@ -180,7 +194,9 @@
   color: #6366f1;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    color var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .dark .clear-search-btn {

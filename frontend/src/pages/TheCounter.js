@@ -512,7 +512,7 @@ export default function TheCounter() {
             </div>
           </section>
 
-          <section className="stats">
+          <section className="stats m-stagger">
             <div className="stat reveal">
               <div className="sh"><span className="lbl">Bills Today</span><span className="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M8 8 H16 M8 12 H16 M8 16 H13" /></svg></span></div>
               <div className="val">{todayCount}</div>
@@ -703,7 +703,7 @@ export default function TheCounter() {
           <div className="panel-h"><h3>Quick actions</h3></div>
           <div className="qa-grid">
             {QUICK_ACTIONS.map(({ label, path, icon }) => (
-              <button key={label} className="qa-btn" onClick={() => navigate(path)}>
+              <button key={label} className="qa-btn m-lift" onClick={() => navigate(path)}>
                 {icon}
                 <span>{label}</span>
               </button>

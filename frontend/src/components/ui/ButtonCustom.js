@@ -28,9 +28,6 @@ const Button = React.forwardRef(
         type={type}
         className={`btn ${variantClass} ${sizeClass} ${fullWidthClass} ${disabledClass} ${className || ''}`}
         disabled={disabled || loading}
-        whileHover={!disabled && !loading ? { scale: 1.02 } : {}}
-        whileTap={!disabled && !loading ? { scale: 0.98 } : {}}
-        transition={{ duration: 0.15 }}
         {...props}
       >
         {loading && (

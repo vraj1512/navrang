@@ -1,5 +1,6 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { DURATION, EASE_OUT } from '@/lib/motion';
 import './ProgressBarV2.css';
 
 const ProgressBar = ({
@@ -20,6 +21,7 @@ const ProgressBar = ({
   };
 
   const color = statusColors[status] || statusColors.default;
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <div className={`progress-bar-container ${className || ''}`}>
@@ -36,10 +38,10 @@ const ProgressBar = ({
       <div className="progress-bar-track" style={{ height: `${height}px` }}>
         <motion.div
           className="progress-bar-fill"
-          style={{ backgroundColor: color }}
-          initial={{ width: 0 }}
-          animate={{ width: `${normalizedProgress}%` }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
+          style={{ backgroundColor: color, transformOrigin: 'left center' }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: normalizedProgress / 100 }}
+          transition={{ duration: prefersReducedMotion ? 0 : DURATION.slow, ease: EASE_OUT }}
         />
       </div>
     </div>

@@ -441,7 +441,7 @@ const Dashboard = () => {
               <button
                 key={a.path}
                 onClick={() => navigate(a.path)}
-                className="group flex flex-col items-center justify-center p-3 sm:p-3.5 bg-white dark:bg-white/[0.03] rounded-xl border border-slate-200 dark:border-white/10 hover:shadow-md hover:border-emerald-300 dark:hover:border-emerald-700 active:scale-[0.96] transition-all touch-manipulation"
+                className="group flex flex-col items-center justify-center p-3 sm:p-3.5 bg-white dark:bg-white/[0.03] rounded-xl border border-slate-200 dark:border-white/10 hover:shadow-md hover:border-emerald-300 dark:hover:border-emerald-700 m-lift touch-manipulation"
               >
                 <div className={`w-10 h-10 rounded-xl ${a.color} flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform`}>
                   <a.icon className="w-5 h-5 text-white" />
@@ -474,7 +474,7 @@ const Dashboard = () => {
             </p>
           </div>
           {showSummary && todaySummary && (
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 flex-wrap m-stagger">
               {[
                 { l: 'Bills',    v: todaySummary.todayCount,                              tone: 'emerald' },
                 { l: 'Amount',   v: `₹${(todaySummary.todayAmount / 100000).toFixed(2)}L`, tone: 'blue' },
@@ -602,7 +602,7 @@ const Dashboard = () => {
                     <button
                       key={hub.path}
                       onClick={() => navigate(hub.path)}
-                      className="group/h relative overflow-hidden bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-3 sm:p-3.5 hover:shadow-md active:scale-[0.97] transition-all text-left flex flex-col gap-2 touch-manipulation min-h-[80px]"
+                      className="group/h relative overflow-hidden bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-3 sm:p-3.5 hover:shadow-md m-lift text-left flex flex-col gap-2 touch-manipulation min-h-[80px]"
                     >
                       <div className={`absolute -top-5 -right-5 w-14 h-14 rounded-full bg-gradient-to-br ${hub.color} opacity-[0.08] dark:opacity-[0.15]`} />
                       <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg ${hub.bgTone} ${hub.tone} grid place-items-center group-hover/h:scale-110 transition-transform relative z-10`}>

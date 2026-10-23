@@ -39,7 +39,7 @@ const InstallmentGrid = ({
   }
 
   return (
-    <div className="installment-grid">
+    <div className="installment-grid m-stagger">
       {plans.map((plan) => (
         <InstallmentCard
           key={plan.id}

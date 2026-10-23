@@ -62,10 +62,8 @@ const StatCard: React.FC<StatCardProps> = ({
       onKeyDown={isClickable ? (e) => e.key === 'Enter' && onClick?.() : undefined}
       className={[
         'bg-white rounded-card-lg border border-slate-100 p-4 sm:p-5 flex flex-col gap-3',
-        'shadow-card transition-all duration-200',
-        isClickable
-          ? 'cursor-pointer hover:shadow-card-hover hover:-translate-y-0.5 active:scale-[0.98]'
-          : '',
+        'shadow-card',
+        isClickable ? 'cursor-pointer m-lift' : '',
         className,
       ].join(' ')}
     >

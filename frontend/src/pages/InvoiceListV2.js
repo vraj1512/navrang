@@ -23,6 +23,13 @@ const COLORS = {
     rule: '#E7DCC6',
 };
 
+const LIST_STYLES = `
+.inv-rows > *{ transition: background-color var(--motion-dur-press) var(--motion-ease-out); }
+@media (hover:hover) and (pointer:fine){
+  .inv-rows > *:hover{ background-color: #FBF8F1; }
+}
+`;
+
 /* ─── Export Modal (v2 Heritage Style) ─────────────────────────────────── */
 function ExportModal({ onClose, currentFirmId }) {
     const todayStr = new Date().toISOString().split('T')[0];
@@ -76,7 +83,7 @@ function ExportModal({ onClose, currentFirmId }) {
                 <div className="flex rounded-full p-1 mb-4" style={{ backgroundColor: '#F1ECE3' }}>
                     {[['date', 'By Date Range'], ['number', 'By Invoice #']].map(([val, lbl]) => (
                         <button key={val} onClick={() => setMode(val)}
-                            className="flex-1 py-2 rounded-full text-xs font-semibold transition-all"
+                            className="flex-1 py-2 rounded-full text-xs font-semibold transition-colors"
                             style={mode === val ? { backgroundColor: '#5C0E1B', color: '#F3E6CC' } : { color: '#5C4A3F' }}>
                             {lbl}
                         </button>
@@ -244,8 +251,12 @@ function CaPackModal({ onClose, currentFirmId }) {
                                     <span>{job.progress} / {job.total}</span><span>{pct}%</span>
                                 </div>
                                 <div className="w-full h-2.5 rounded-full" style={{ backgroundColor: '#F1ECE3' }}>
-                                    <div className="h-2.5 rounded-full transition-all duration-300"
-                                        style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #9C7530, #B58A3A)' }} />
+                                    <div className="h-2.5 w-full rounded-full origin-left"
+                                        style={{
+                                            transform: `scaleX(${pct / 100})`,
+                                            transition: 'transform var(--motion-dur-slow) var(--motion-ease-in-out)',
+                                            background: 'linear-gradient(90deg, #9C7530, #B58A3A)',
+                                        }} />
                                 </div>
                             </div>
                         )}
@@ -321,6 +332,15 @@ export default function InvoiceListV2() {
     const [showCaPack, setShowCaPack] = useState(false);
     const [repairing, setRepairing] = useState(false);
     const [resetting, setResetting] = useState(false);
+    const [staggerList, setStaggerList] = useState(true);
+
+    // Entrance runs once, on the first populated list only. Filter, search,
+    // sort and page changes must stay still.
+    useEffect(() => {
+        if (loading || invoices.length === 0 || !staggerList) return undefined;
+        const t = setTimeout(() => setStaggerList(false), 600);
+        return () => clearTimeout(t);
+    }, [loading, invoices.length, staggerList]);
     const pageRef = useRef(0);
     const reqIdRef = useRef(0);
     const searchDebounceRef = useRef(null);
@@ -427,6 +447,7 @@ export default function InvoiceListV2() {
 
     return (
         <AppLayout>
+            <style>{LIST_STYLES}</style>
             {/* ── Today Strip — wine header with iOS safe-area support ── */}
             <div className="relative overflow-hidden"
                 style={{
@@ -536,13 +557,13 @@ export default function InvoiceListV2() {
             {user?.role === 'admin' && (
                 <div className="hidden md:flex items-center gap-2 px-6 py-3 border-b" style={{ borderColor: COLORS.rule, backgroundColor: COLORS.card2 }}>
                     <button onClick={() => setShowExport(true)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         <Download size={14} /> Excel export
                     </button>
                     {currentFirmId !== 'IE1' && (
                         <button onClick={() => setShowCaPack(true)}
-                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
                             style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                             <Download size={14} /> CA Pack <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>ZIP</span>
                         </button>
@@ -556,17 +577,17 @@ export default function InvoiceListV2() {
                             toast.success((r.data || r).message || 'Fixed');
                             fetchInvoices();
                         } catch (e) { toast.error(getApiErrorMessage(e, 'Failed')); }
-                    }} className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all"
+                    }} className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
                     </button>
                     <button onClick={handleResetCounter} disabled={resetting}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         <Hash size={14} /> {resetting ? 'Resetting…' : 'Reset invoice #'}
                     </button>
                     <button onClick={handleRepairCounter} disabled={repairing}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
                         <Hash size={14} /> {repairing ? 'Checking…' : 'Fix missing invoice #'} <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Safe</span>
                     </button>
@@ -615,7 +636,7 @@ export default function InvoiceListV2() {
                 <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
                     {STATUS_FILTERS.map(f => (
                         <button key={f.value} onClick={() => { setStatusFilter(f.value); setPage(0); }}
-                            className="flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition-all whitespace-nowrap"
+                            className="flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition-colors whitespace-nowrap"
                             style={statusFilter === f.value
                                 ? { backgroundColor: COLORS.wine, color: '#F3E6CC', boxShadow: '0 3px 8px rgba(92,14,27,0.2)' }
                                 : { backgroundColor: COLORS.card, border: `1px solid ${COLORS.rule}`, color: COLORS.inkSoft }}>
@@ -628,7 +649,7 @@ export default function InvoiceListV2() {
                 {/* Tool Row — Date filter + HUID */}
                 <div className="flex gap-2 overflow-x-auto no-scrollbar mb-2 items-center">
                     <button onClick={() => setDateOpen(v => !v)}
-                        className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all"
+                        className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors"
                         style={dateFilter ? { backgroundColor: COLORS.gold, color: '#241608', borderColor: 'transparent' }
                             : dateOpen ? { backgroundColor: COLORS.card2, border: `1px solid ${COLORS.rule}`, color: COLORS.inkSoft }
                                 : { backgroundColor: COLORS.card2, border: `1px solid ${COLORS.rule}`, color: COLORS.inkSoft }}>
@@ -638,7 +659,7 @@ export default function InvoiceListV2() {
                     </button>
                     {currentFirmId !== 'IE1' && (
                         <button onClick={() => { setMissingHuid(v => !v); setPage(0); }}
-                            className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
+                            className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
                             style={missingHuid
                                 ? { backgroundColor: COLORS.gold, color: '#241608', border: 'none' }
                                 : { backgroundColor: COLORS.card2, border: `1.5px solid ${COLORS.gold}`, color: '#9C7530' }}>
@@ -654,7 +675,7 @@ export default function InvoiceListV2() {
                         <div className="flex gap-2 flex-wrap mb-2">
                             {DATE_FILTERS.map(f => (
                                 <button key={f.value} onClick={() => { setDateFilter(f.value); if (f.value !== 'custom') setDateOpen(false); }}
-                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all"
+                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors"
                                     style={dateFilter === f.value
                                         ? { backgroundColor: COLORS.wine, color: '#F3E6CC', borderColor: 'transparent' }
                                         : { backgroundColor: COLORS.card2, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
@@ -693,7 +714,7 @@ export default function InvoiceListV2() {
                         { key: 'balance_due', label: 'Balance' },
                     ].map(({ key, label }) => (
                         <button key={key} onClick={() => handleSort(key)}
-                            className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border"
+                            className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border"
                             style={sortBy === key
                                 ? { backgroundColor: COLORS.wine, color: '#F3E6CC', borderColor: 'transparent' }
                                 : { backgroundColor: 'transparent', borderColor: 'transparent', color: COLORS.inkSoft }}>
@@ -713,7 +734,7 @@ export default function InvoiceListV2() {
                         <span className="text-[10px] font-bold uppercase tracking-wider mr-1" style={{ color: COLORS.inkMute }}>Per page</span>
                         {[15, 20, 40, 100, 0].map(n => (
                             <button key={n} onClick={() => { setPageSize(n); setPage(0); }}
-                                className="px-2 py-1.5 rounded-lg text-[11px] font-semibold font-mono border transition-all"
+                                className="px-2 py-1.5 rounded-lg text-[11px] font-semibold font-mono border transition-colors"
                                 style={pageSize === n
                                     ? { backgroundColor: COLORS.wine, color: '#F3E6CC', borderColor: 'transparent' }
                                     : { backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
@@ -774,7 +795,7 @@ export default function InvoiceListV2() {
 
                 {/* Invoice Cards List */}
                 {!loading && invoices.length > 0 && (
-                    <div className="space-y-2.5">
+                    <div className={`space-y-2.5 inv-rows${staggerList ? ' m-stagger' : ''}`}>
                         {invoices.map(inv => (
                             <InvoiceCard
                                 key={inv.id}
@@ -806,7 +827,7 @@ export default function InvoiceListV2() {
                             .map((item, idx) => item === '…'
                                 ? <span key={`e${idx}`} className="text-xs px-1" style={{ color: COLORS.inkMute }}>…</span>
                                 : <button key={item} onClick={() => setPage(item)}
-                                    className="w-9 h-9 rounded-lg text-xs font-semibold font-mono border transition-all"
+                                    className="w-9 h-9 rounded-lg text-xs font-semibold font-mono border transition-colors"
                                     style={item === page
                                         ? { backgroundColor: COLORS.wine, color: '#F3E6CC', borderColor: 'transparent' }
                                         : { backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>

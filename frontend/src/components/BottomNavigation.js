@@ -70,13 +70,16 @@ const BottomNavigation = () => {
               onClick={() => handleNav(path)}
               aria-label={label}
               className={[
-                'flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl transition-colors no-tap-highlight no-min-tap',
+                'flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap',
+                'transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]',
+                'active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active ? 'text-[#9C7530]' : 'text-[#9A8674] active:text-[#5C4A3F]',
               ].join(' ')}
             >
               {id === 'pos' ? (
                 <div className={[
-                  'w-14 h-14 rounded-2xl flex items-center justify-center transition-colors -mt-8 mb-0.5 border-4 border-white',
+                  'w-14 h-14 rounded-2xl flex items-center justify-center -mt-8 mb-0.5 border-4 border-white',
+                  'transition-colors [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] motion-reduce:transition-none',
                   active
                     ? 'bg-[#B58A3A] text-[#241608] shadow-[0_10px_22px_rgba(150,110,40,0.4)]'
                     : 'bg-[#5C0E1B] text-[#EBDCB6] shadow-[0_10px_22px_rgba(92,14,27,0.4)]',
@@ -84,7 +87,7 @@ const BottomNavigation = () => {
                   <Icon className="w-6 h-6" />
                 </div>
               ) : (
-                <Icon className={`w-5 h-5 transition-transform ${active ? 'scale-110' : ''}`} strokeWidth={active ? 2.2 : 1.8} />
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
               )}
               <span className={`text-[10px] font-semibold leading-none ${active ? '' : 'font-medium'} ${id === 'pos' ? 'text-[#9C7530]' : ''}`}>
                 {label}
@@ -97,7 +100,7 @@ const BottomNavigation = () => {
         <button
           onClick={openSidebar}
           aria-label="Open menu"
-          className="flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl transition-colors no-tap-highlight no-min-tap relative text-[#9A8674] active:text-[#5C4A3F]"
+          className="flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap relative text-[#9A8674] active:text-[#5C4A3F] transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <div className="relative">
             <Menu className="w-5 h-5" strokeWidth={1.8} />

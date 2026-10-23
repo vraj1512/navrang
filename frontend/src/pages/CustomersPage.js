@@ -157,6 +157,15 @@ export default function CustomersPage() {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [repairing, setRepairing] = useState(false);
+  const [staggerList, setStaggerList] = useState(true);
+
+  // Entrance runs once, on the first list render only. Later search/filter
+  // renders must not move rows the merchant is already reading.
+  useEffect(() => {
+    if (loading || !staggerList) return undefined;
+    const t = setTimeout(() => setStaggerList(false), 600);
+    return () => clearTimeout(t);
+  }, [loading, staggerList]);
 
   const fetchCustomers = async () => {
     try {
@@ -254,7 +263,7 @@ export default function CustomersPage() {
           <div className="text-sm text-gray-500">{customers.length} customers · tap Edit to update details</div>
         </div>
         <button onClick={handleRepairMissing} disabled={repairing}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50"
           title="Adds any customer who appears on finalized bills but is missing from the directory">
           <UserPlus size={14} /> {repairing ? 'Scanning…' : 'Add missing customers'}
         </button>
@@ -276,12 +285,16 @@ export default function CustomersPage() {
           <div className="flex justify-center py-16 text-gray-400 text-sm">Loading customers...</div>
         )}
 
-        <div className="flex flex-col gap-3">
+        <div className={`flex flex-col gap-3${staggerList ? ' m-stagger' : ''}`}>
           {filtered.map((c, idx) => {
             const id = c.id || c._id;
             const isEditing = editingId === id;
             return (
-              <div key={id || idx} className={`bg-white rounded-2xl border shadow-sm p-4 transition-all ${isEditing ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-gray-100'}`}>
+              <div
+                key={id || idx}
+                className={`bg-white rounded-2xl border shadow-sm p-4 ${isEditing ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-gray-100 hover:bg-slate-50'}`}
+                style={{ transition: 'background-color var(--motion-dur-press) var(--motion-ease-out)' }}
+              >
                 {/* Top row */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">

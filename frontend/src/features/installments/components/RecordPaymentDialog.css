@@ -56,7 +56,9 @@
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   outline: none;
-  transition: all 0.2s ease;
+  transition:
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
   font-family: inherit;
   resize: vertical;
   min-height: 50px;

@@ -6,7 +6,11 @@
   border-radius: 12px;
   background-color: #ffffff;
   border: 2px solid transparent;
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out);
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -15,7 +19,6 @@
 .customer-card:hover {
   background-color: #f8fafc;
   border-color: #e2e8f0;
-  transform: translateX(2px);
 }
 
 .customer-card-selected {

@@ -27,7 +27,8 @@
     0 0 0 1px rgba(212, 175, 55, 0.1);
 
   /* Smooth animations */
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color var(--motion-dur-base) var(--motion-ease-out),
+    box-shadow var(--motion-dur-base) var(--motion-ease-out);
 }
 
 .bottom-nav-container {
@@ -59,7 +60,9 @@
   cursor: pointer;
 
   /* Smooth transitions */
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color var(--motion-dur-press) var(--motion-ease-out),
+    background-color var(--motion-dur-press) var(--motion-ease-out),
+    transform var(--motion-dur-press) var(--motion-ease-out);
 
   /* Better tap response */
   -webkit-tap-highlight-color: transparent;
@@ -74,7 +77,6 @@
 /* Icon */
 .nav-icon {
   font-size: 1.5rem;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Label */
@@ -93,7 +95,7 @@
 }
 
 .nav-item.active .nav-icon {
-  transform: scale(1.1);
+  opacity: 1;
 }
 
 /* Hover/Touch State (for devices that support hover) */
@@ -101,13 +103,12 @@
   .nav-item:hover {
     background: rgba(255, 255, 255, 0.15);
     color: white;
-    transform: translateY(-2px);
   }
 }
 
 /* Touch/Active State (for mobile) */
 .nav-item:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
   background: rgba(255, 255, 255, 0.3);
 }
 
