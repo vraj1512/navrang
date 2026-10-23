@@ -54,6 +54,32 @@ def aisensy_order_configured() -> bool:
     return aisensy_configured() and bool(Config.AISENSY_ORDER_CAMPAIGN)
 
 
+def aisensy_review_configured() -> bool:
+    """True when the Google review campaigns are reachable."""
+    return bool(
+        aisensy_configured()
+        and Config.AISENSY_REVIEW_ENGLISH_CAMPAIGN
+        and Config.AISENSY_REVIEW_GUJARATI_CAMPAIGN
+        and Config.AISENSY_REVIEW_LINK
+    )
+
+
+REVIEW_LANGUAGES = {"english": "ENGLISH", "gujarati": "GUJARATI"}
+
+
+def review_greeting(customer_name: str) -> str:
+    """First + last name only — the middle part is a father's name or initial.
+
+    Real data: 156 of 161 IE1 customers are two words ('Samatbhai Parmar') and
+    stay as they are. The five three-word ones ('Manishaben Prakashbhai Basiya',
+    'Dhansukhbhai B Paghdal') drop the middle, matching how a person is greeted.
+    """
+    parts = str(customer_name or "").split()
+    if len(parts) >= 3:
+        parts = [parts[0], parts[-1]]
+    return " ".join(parts) or "Customer"
+
+
 def money(value: Any) -> str:
     try:
         amount = Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -232,4 +258,45 @@ async def send_order_update(
     }
     result = await _post_campaign(payload)
     result["message_preview"] = f"{Config.AISENSY_SENDER_NAME}: order {order_number} — {status_text}"
+    return result
+
+
+async def send_review_request(
+    *,
+    destination: str,
+    user_name: str,
+    language: str = "english",
+) -> dict:
+    """Ask for a Google review: one param, the customer's first + last name.
+
+    The template itself carries the review link, so templateParams is just the
+    greeting — the approved template's single {{1}}.
+    """
+    if not aisensy_review_configured():
+        raise AiSensyError(
+            "Google review sending is not configured. Check AISENSY_ENABLED, the API "
+            "key, and the two review campaign names.",
+            status_code=503,
+        )
+
+    key = str(language or "english").strip().lower()
+    suffix = REVIEW_LANGUAGES.get(key)
+    if not suffix:
+        raise AiSensyError(f"Unknown review language: {language}", status_code=400)
+    campaign = getattr(Config, f"AISENSY_REVIEW_{suffix}_CAMPAIGN")
+    greeting = review_greeting(user_name)
+
+    payload = {
+        "apiKey": Config.AISENSY_API_KEY,
+        "campaignName": campaign,
+        "destination": _normalize_destination(destination),
+        "userName": greeting,
+        "source": "navrang-erp",
+        "templateParams": [greeting],
+        "tags": ["google-review"],
+        "attributes": {"review_language": key},
+    }
+    result = await _post_campaign(payload)
+    result["message_preview"] = f"{greeting} — review request ({key})"
+    result["campaign"] = campaign
     return result

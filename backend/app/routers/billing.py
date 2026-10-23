@@ -2472,6 +2472,65 @@ async def set_invoice_item_image(
     return {"item_index": item_index, "image_url": url}
 
 
+class ReviewRequest(BaseModel):
+    language: str = "english"
+
+
+@router.post("/invoices/{invoice_id}/review-request")
+async def request_invoice_review(
+    invoice_id: str,
+    body: ReviewRequest,
+    request: Request,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Send the Google review request for this invoice's customer.
+
+    Ask after the bill, so only a finalized invoice qualifies.
+    """
+    from app.services.aisensy_service import AiSensyError, send_review_request
+
+    invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    firm_id = verify_firm_access(invoice.get("firm_id") or "NJ", request)
+
+    if invoice.get("status") != InvoiceStatus.FINALIZED.value:
+        raise HTTPException(status_code=400, detail="Ask for a review only after the bill is finalized.")
+
+    phone = str(invoice.get("customer_whatsapp") or invoice.get("customer_phone") or "").strip()
+    if not phone:
+        raise HTTPException(status_code=400, detail="This customer has no WhatsApp or phone number.")
+
+    name = str(invoice.get("customer_name") or "").strip()
+    try:
+        result = await send_review_request(
+            destination=phone,
+            user_name=name,
+            language=body.language,
+        )
+    except AiSensyError as exc:
+        raise HTTPException(status_code=exc.status_code or 502, detail=str(exc))
+
+    await create_audit_log(
+        action="review_request_sent",
+        resource_type="invoice",
+        resource_id=invoice_id,
+        user=current_user,
+        details={
+            "firm_id": firm_id,
+            "invoice_number": invoice.get("invoice_number"),
+            "language": body.language,
+            "campaign": result.get("campaign"),
+            "greeting": result.get("message_preview"),
+        },
+    )
+    return {
+        "sent": True,
+        "campaign": result.get("campaign"),
+        "provider_ref": result.get("provider_ref"),
+    }
+
+
 @router.put("/invoices/{invoice_id}")
 async def update_draft_invoice(
     invoice_id: str,

@@ -5,7 +5,7 @@ import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../.
 import { openPrintDocument } from '../../utils/printDocument';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink, Star } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
@@ -56,6 +56,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [dueDateBusy, setDueDateBusy] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
   const [showCards, setShowCards] = useState(false);
+  const [showReview, setShowReview] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState('');
   // Invoice delete: when the bill was made from stock items the admin chooses
   // whether those pieces go back to stock or stay sold.
   const [deleteChoice, setDeleteChoice] = useState(null);
@@ -226,6 +228,21 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
     catch (e) { toast.error(e?.response?.data?.detail || 'Clear failed'); }
     finally { setBusy(false); }
   };
+  const sendReviewRequest = async (language) => {
+    if (reviewBusy) return;
+    setReviewBusy(language);
+    try {
+      const r = await apiClient.post(`/invoices/${invoice.id}/review-request`, { language });
+      const d = r.data || r;
+      toast.success(`Review request sent — ${d.campaign}`);
+      setShowReview(false);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not send review request');
+    } finally {
+      setReviewBusy('');
+    }
+  };
+
   const uploadItemImage = async (idx, file) => {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast.error('Image too large (max 10MB)'); return; }
@@ -494,13 +511,24 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             <div className="mt-2 pt-2 border-t border-slate-100">
               <div className="mb-1 flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Items</span>
-                <button
-                  type="button"
-                  onClick={() => setShowCards(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <Share2 size={11} /> Card
-                </button>
+                <div className="flex gap-1.5">
+                  {invoice.status === 'Finalized' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReview(true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-100"
+                    >
+                      <Star size={11} /> Ask for review
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowCards(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Share2 size={11} /> Card
+                  </button>
+                </div>
               </div>
               {detail.items.map((item, idx) => {
                 const canEditHuid = user?.role === 'admin' && invoice.status === 'Finalized';
@@ -774,6 +802,39 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <button onClick={() => setShowDueDate(false)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
               <button onClick={() => saveDueDate(false)} disabled={dueDateBusy || !dueDateDraft} className="h-10 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white disabled:opacity-50">Save</button>
             </div>
+          </div>
+        </div>
+      )}
+      {showReview && (
+        <div className="fixed inset-0 z-[66] flex items-center justify-center bg-black/55 p-4" onClick={() => !reviewBusy && setShowReview(false)}>
+          <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-sm font-bold text-slate-900">Ask for a Google review</h3>
+            <p className="mt-1 text-[11px] leading-snug text-slate-500">
+              Sends to {invoice.customer_name || 'this customer'} on WhatsApp. Pick the language.
+            </p>
+            <div className="mt-4 space-y-2">
+              <button
+                onClick={() => sendReviewRequest('english')}
+                disabled={!!reviewBusy}
+                className="h-11 w-full rounded-xl bg-slate-900 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {reviewBusy === 'english' ? 'Sending…' : 'English campaign'}
+              </button>
+              <button
+                onClick={() => sendReviewRequest('gujarati')}
+                disabled={!!reviewBusy}
+                className="h-11 w-full rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 disabled:opacity-50"
+              >
+                {reviewBusy === 'gujarati' ? 'Sending…' : 'Gujarati campaign'}
+              </button>
+            </div>
+            <button
+              onClick={() => setShowReview(false)}
+              disabled={!!reviewBusy}
+              className="mt-3 h-9 w-full rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
