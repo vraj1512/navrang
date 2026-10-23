@@ -186,7 +186,7 @@ function DataTable<T>({
                     key={key}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={[
-                      'group transition-[background-color] [transition-duration:120ms] [transition-timing-function:var(--motion-ease-out)]',
+                      'group transition-[background-color] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)]',
                       idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white',
                       onRowClick ? 'cursor-pointer hover:bg-emerald-50/50' : '',
                     ].join(' ')}

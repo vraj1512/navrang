@@ -15,7 +15,7 @@ export const EASE_DRAWER = [0.32, 0.72, 0, 1];
 
 /** Seconds, because framer-motion speaks seconds. */
 export const DURATION = {
-  press: 0.08,
+  press: 0.1,
   fast: 0.1,
   base: 0.13,
   slow: 0.16,

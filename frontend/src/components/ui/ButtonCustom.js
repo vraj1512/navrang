@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import './ButtonCustom.css';
 
 const Button = React.forwardRef(
@@ -23,7 +22,7 @@ const Button = React.forwardRef(
     const disabledClass = disabled || loading ? 'btn-disabled' : '';
 
     return (
-      <motion.button
+      <button
         ref={ref}
         type={type}
         className={`btn ${variantClass} ${sizeClass} ${fullWidthClass} ${disabledClass} ${className || ''}`}
@@ -36,7 +35,7 @@ const Button = React.forwardRef(
           </svg>
         )}
         {children}
-      </motion.button>
+      </button>
     );
   }
 );
