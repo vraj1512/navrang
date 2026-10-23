@@ -201,7 +201,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 
 .animate-fadeIn {
   /* 600ms was slow enough to feel like a loading state. */
-  animation: fadeIn var(--motion-dur-base, 200ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+  animation: fadeIn var(--motion-dur-base) var(--motion-ease-out) forwards;
   opacity: 0;
 }
 
@@ -360,8 +360,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   border-radius: 20px;
   box-shadow: var(--glass-shadow);
   transition:
-    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out);
   position: relative;
   overflow: hidden;
 }
@@ -381,7 +381,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   );
   /* Shine sweep on the compositor: translateX, not left. */
   transform: translateX(-100%);
-  transition: transform var(--motion-dur-slow, 260ms) var(--motion-ease-in-out, cubic-bezier(0.77, 0, 0.175, 1));
+  transition: transform var(--motion-dur-slow) var(--motion-ease-in-out);
   pointer-events: none;
 }
 
@@ -460,8 +460,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   color: #0a1628;
   cursor: pointer;
   transition:
-    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out);
   box-shadow: var(--gold-glow);
   position: relative;
   overflow: hidden;
@@ -481,7 +481,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
     transparent
   );
   transform: translateX(-100%);
-  transition: transform var(--motion-dur-slow, 260ms) var(--motion-ease-in-out, cubic-bezier(0.77, 0, 0.175, 1));
+  transition: transform var(--motion-dur-slow) var(--motion-ease-in-out);
   pointer-events: none;
 }
 
@@ -543,9 +543,9 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   border: 1px solid var(--glass-border);
   cursor: pointer;
   transition:
-    background-color var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    background-color var(--motion-dur-fast) var(--motion-ease-out),
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out);
   min-height: 140px;
 }
 
@@ -621,8 +621,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   border-radius: 16px;
   padding: 16px;
   transition:
-    box-shadow var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--motion-dur-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .kpi-card:active {

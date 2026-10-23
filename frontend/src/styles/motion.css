@@ -19,8 +19,9 @@
   --motion-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Durations */
-  --motion-dur-press: 80ms;
+  /* Durations. Floor of each row in the motion duration table:
+     press 100, hover 100, entrance/pop 130, morph 160, drawer 200. */
+  --motion-dur-press: 100ms;
   --motion-dur-fast: 100ms;
   --motion-dur-base: 130ms;
   --motion-dur-slow: 160ms;
@@ -28,7 +29,7 @@
 
   /* Distances */
   --motion-rise: 8px;
-  --motion-stagger-step: 25ms;
+  --motion-stagger-step: 30ms;
 }
 
 @keyframes m-enter {
@@ -64,7 +65,7 @@
 .m-enter      { animation: m-enter var(--motion-dur-base) var(--motion-ease-out) backwards; }
 .m-enter-fast { animation: m-enter var(--motion-dur-fast) var(--motion-ease-out) backwards; }
 .m-fade-in    { animation: m-enter-fade var(--motion-dur-base) var(--motion-ease-out) backwards; }
-.m-pop        { animation: m-pop var(--motion-dur-fast) var(--motion-ease-out) backwards; }
+.m-pop        { animation: m-pop var(--motion-dur-base) var(--motion-ease-out) backwards; }
 .m-sheet      { animation: m-sheet-up var(--motion-dur-drawer) var(--motion-ease-drawer) backwards; }
 
 /* ── List / grid stagger ────────────────────────────────────
@@ -83,7 +84,7 @@
 .m-stagger > :nth-child(n+8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
 
 /* ── Press feedback ─────────────────────────────────────────
-   Fired on every tap, so it is fast and small: 120ms, 3% shrink. */
+   Fired on every tap, so it is fast and small: 100ms, 3% shrink. */
 .m-press {
   transition: transform var(--motion-dur-press) var(--motion-ease-out);
 }

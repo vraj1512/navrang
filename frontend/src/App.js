@@ -1,6 +1,7 @@
 import React, { useEffect, useState, Suspense, lazy } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 import UpdateGate from "./components/UpdateGate";
 import NotificationCards from "./components/NotificationCards";
@@ -158,6 +159,9 @@ function App() {
 
   return (
     <ErrorBoundary>
+      {/* reducedMotion=user: framer animates inline styles, which the
+          prefers-reduced-motion CSS guard cannot override. */}
+      <MotionConfig reducedMotion="user">
       <div className="App">
         <PanicProvider>
           <SecondFirmProvider>
@@ -1056,6 +1060,7 @@ function App() {
           </SecondFirmProvider>
         </PanicProvider>
       </div>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }
