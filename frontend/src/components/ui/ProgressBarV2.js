@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import { DURATION, EASE_OUT } from '../../lib/motion';
 import './ProgressBarV2.css';
 
 const ProgressBar = ({
