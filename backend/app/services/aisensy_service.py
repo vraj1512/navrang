@@ -22,6 +22,7 @@ matches the recommended template wording stored in the .env.example comment.
 
 from __future__ import annotations
 
+import json
 import logging
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
@@ -188,9 +189,18 @@ async def _post_campaign(payload: dict) -> dict:
             status_code=502,
         )
 
+    # AiSensy answers {"success":"true","submitted_message_id":"..."}; that id is
+    # what its delivery webhook comes back with.
+    message_id = None
+    try:
+        message_id = json.loads(body_text).get("submitted_message_id") or None
+    except (ValueError, AttributeError):
+        message_id = None
+
     return {
         "sent": True,
         "status": response.status_code,
+        "message_id": message_id,
         "provider_ref": body_text[:200] or None,
     }
 

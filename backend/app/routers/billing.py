@@ -2538,6 +2538,7 @@ async def request_invoice_review(
             "phone": phone,
             "language": body.language,
             "campaign": result.get("campaign"),
+            "message_id": result.get("message_id"),
             "provider_ref": result.get("provider_ref"),
             "sent_at": sent_at,
             "sent_by": current_user.get("username") or current_user.get("id"),
@@ -2572,6 +2573,8 @@ async def invoice_review_history(
             "campaign": doc.get("campaign"),
             "sent_at": doc.get("sent_at"),
             "sent_by": doc.get("sent_by"),
+            "delivery_status": doc.get("delivery_status"),
+            "delivery_reason": doc.get("delivery_reason"),
         })
     return {"invoice_id": invoice_id, "requests": rows}
 
