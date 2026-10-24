@@ -120,3 +120,33 @@ def test_history_is_empty_when_nothing_was_sent(monkeypatch):
         invoice_id="inv-1", request=None, current_user={"username": "x"}))
 
     assert result["requests"] == []
+
+
+def test_sends_are_spaced_out(monkeypatch):
+    """A 24-second burst got 13 of 17 messages rejected by Meta's throttle."""
+    import asyncio
+    import time
+    from app.services import aisensy_service as svc
+
+    monkeypatch.setattr(svc, "MIN_SEND_GAP_SECONDS", 0.25)
+    monkeypatch.setattr(svc, "_last_send_at", 0.0)
+
+    async def run():
+        t0 = time.monotonic()
+        waits = [await svc._pacing_wait(), await svc._pacing_wait(), await svc._pacing_wait()]
+        return time.monotonic() - t0, waits
+
+    elapsed, waits = asyncio.run(run())
+
+    # First send never waits; the next two must be pushed back by the gap.
+    assert waits[0] == 0.0
+    assert waits[1] >= 0.25
+    assert waits[2] >= 0.25
+    assert elapsed >= 0.5
+
+
+def test_pacing_is_configurable():
+    from app.services.aisensy_service import MIN_SEND_GAP_SECONDS
+
+    # 3 minutes is the shipped default; tune down only when Meta is healthy again.
+    assert MIN_SEND_GAP_SECONDS == 180.0
