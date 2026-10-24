@@ -190,6 +190,28 @@ def test_red_quality_says_stop_not_carry_on():
     assert "pausing" in quality_advice("RED").lower()
 
 
+def test_green_with_an_unknown_cap_does_not_say_send_freely():
+    """Meta answers 200 with no body for messaging_limit_tier on this number.
+    Claiming a healthy free-for-all next to an unpublished ceiling is advice
+    nobody can act on."""
+    advice = quality_advice("GREEN", cap_known=False)
+    assert "send freely" not in advice.lower()
+    assert "few hundred" in advice.lower()
+
+
+def test_green_with_a_known_cap_may_say_send_freely():
+    assert "send freely" in quality_advice("GREEN", cap_known=True).lower()
+
+
+def test_unknown_tier_never_becomes_a_zero_cap_that_blocks_everything():
+    """daily_cap None must drop out of the hard-cap minimum, not clamp the
+    campaign to zero recipients."""
+    from app.routers.whatsapp_campaigns import _daily_cap_from_limits
+
+    assert _daily_cap_from_limits({"daily_cap": None}) == 0
+    assert _daily_cap_from_limits(None) == 0
+
+
 # ── router guards: nothing sends by accident ────────────────────────────────
 
 def test_mappings_must_cover_every_variable():

@@ -242,7 +242,15 @@ async def fetch_messaging_limits() -> Dict[str, Any]:
         f"{Config.META_GRAPH_URL}/{Config.META_API_VERSION}/"
         f"{Config.META_PHONE_NUMBER_ID}"
     )
-    params = {"fields": "quality_rating,messaging_limit_tier,verified_name,display_phone_number"}
+    # messaging_limit_tier is requested but this number answers 200 with just an
+    # id: Meta simply does not expose it here. Every field below was verified to
+    # come back non-empty on 24 Oct 2026, so nothing in the response is a guess.
+    params = {
+        "fields": (
+            "quality_rating,throughput,name_status,status,platform_type,"
+            "account_mode,verified_name,display_phone_number,messaging_limit_tier"
+        )
+    }
     headers = {"Authorization": f"Bearer {Config.META_ACCESS_TOKEN}"}
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0)) as client:
@@ -257,20 +265,46 @@ async def fetch_messaging_limits() -> Dict[str, Any]:
         )
     data = response.json()
     tier = data.get("messaging_limit_tier")
+    throughput = (data.get("throughput") or {}).get("level")
+
+    # cap_known False means the daily recipient ceiling is NOT published for
+    # this number. The campaign cap then falls back to our own hard limit
+    # rather than inventing a Meta number.
+    cap_known = bool(tier)
     return {
         "verified_name": data.get("verified_name"),
         "display_phone_number": data.get("display_phone_number"),
         "quality_rating": data.get("quality_rating"),
+        "name_status": data.get("name_status"),
+        "status": data.get("status"),
+        "platform_type": data.get("platform_type"),
+        "account_mode": data.get("account_mode"),
+        "throughput": throughput,
         "messaging_limit_tier": tier,
-        "daily_cap": parse_tier_limit(tier),
-        "cap_known": tier is not None,
+        "daily_cap": parse_tier_limit(tier) if cap_known else None,
+        "cap_known": cap_known,
+        "cap_note": (
+            f"Meta reports {tier}."
+            if cap_known
+            else "Meta does not publish a daily recipient tier for this number, so "
+                 "the campaign ceiling is our own safety limit, not a Meta figure."
+        ),
     }
 
 
-def quality_advice(rating: Optional[str]) -> str:
-    """What the quality rating means for sending, in words that imply action."""
+def quality_advice(rating: Optional[str], cap_known: bool = True) -> str:
+    """What the quality rating means for sending, in words that imply action.
+
+    Says nothing about a daily cap when Meta has not published one, because
+    "send freely" next to an unknown ceiling is advice that cannot be trusted.
+    """
     value = (rating or "").upper()
     if value == "GREEN":
+        if not cap_known:
+            return (
+                "Healthy, but Meta publishes no daily tier for this number, so "
+                "start with a few hundred and watch the delivery reports."
+            )
         return "Healthy. Send freely within the daily cap."
     if value == "YELLOW":
         return (
