@@ -55,6 +55,13 @@ async def _record_optout(phone: str, raw_text: str) -> None:
 @router.post("/webhook")
 async def webhook_receive(request: Request):
     raw = await request.body()
+    if not Config.META_APP_SECRET:
+        # Mirrors the AiSensy webhook: with no secret we would accept anyone's
+        # forged "delivered" and stamp fake truth onto real review requests.
+        raise HTTPException(
+            status_code=503,
+            detail="META_APP_SECRET is not set; webhook disabled until it is.",
+        )
     if not verify_signature(request.headers.get("x-hub-signature-256", ""), raw):
         raise HTTPException(status_code=401, detail="Invalid Meta signature")
 
