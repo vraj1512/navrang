@@ -311,9 +311,13 @@ def test_presence_rules_are_narrow(monkeypatch):
     from app.routers import whatsapp_meta
 
     stored = {}
+    query = {}
 
     class FakeColl:
-        async def update_one(self, query, update, **kw):
+        async def update_one(self, q, update, **kw):
+            query.clear()
+            query.update(q)
+            stored.clear()
             stored.update(update["$set"])
 
     monkeypatch.setattr(whatsapp_meta.database, "db",
@@ -327,7 +331,8 @@ def test_presence_rules_are_narrow(monkeypatch):
         assert stored.get("has_whatsapp") is expect_presence, label
         if expect_name:
             assert stored.get("wa_name") == expect_name, label
-        assert stored["phone"] == "9429159819", label
+        # the phone is the lookup key, kept in the query not the update
+        assert query["phone"] == "9429159819", label
 
     stored.clear()
     import asyncio as aio
