@@ -55,6 +55,45 @@ async def _record_optout(phone: str, raw_text: str) -> None:
     )
 
 
+async def _remember_number(record: dict) -> None:
+    """Build a local answer to "is this number on WhatsApp, and whose is it?".
+
+    Meta exposes no endpoint for that (all five candidates return error 100/2500),
+    so we learn it from the authoritative signals we already receive: any delivery
+    status proves presence, error 470 proves absence, and an inbound carries the
+    profile name Meta will never give us outbound.
+    """
+    phone = str(record.get("phone") or "").strip()
+    if not phone:
+        return
+    digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
+    if not digits:
+        return
+
+    update: Dict[str, object] = {"last_seen_at": record.get("received_at")}
+    has_whatsapp: Optional[bool] = None
+    if record.get("kind") == "inbound":
+        has_whatsapp = True
+        if record.get("profile_name"):
+            update["wa_name"] = record["profile_name"]
+    elif record.get("kind") == "status" and record.get("status") in ("sent", "delivered", "read"):
+        has_whatsapp = True
+    elif record.get("kind") == "status" and record.get("status") == "failed":
+        # 470 = not registered on WhatsApp. Other failures say nothing about presence.
+        if record.get("error_code") == 470:
+            has_whatsapp = False
+    if has_whatsapp is not None:
+        update["has_whatsapp"] = has_whatsapp
+        update["presence_source"] = record.get("status") or record.get("message_type") or "inbound"
+
+    try:
+        await database.db.whatsapp_numbers.update_one(
+            {"phone": digits}, {"$set": update}, upsert=True
+        )
+    except Exception as exc:  # noqa: BLE001 - never fail Meta's callback over our bookkeeping
+        logger.warning("could not update whatsapp number %s: %s", digits, exc)
+
+
 @router.post("/webhook")
 async def webhook_receive(request: Request):
     raw = await request.body()
@@ -112,6 +151,8 @@ async def webhook_receive(request: Request):
             await _record_optout(record["phone"] or "", text)
             logger.info("whatsapp opt-out recorded for %s", record["phone"])
 
+    await _remember_number(record)
+
     return {"ok": True, "kind": record["kind"], "matched": matched}
 
 
@@ -150,6 +191,45 @@ async def whatsapp_optouts(current_user: dict = Depends(require_admin)):
     async for doc in database.db.whatsapp_optouts.find({}, {"_id": 0}).sort("opted_out_at", -1).limit(500):
         rows.append(doc)
     return {"optouts": rows}
+
+
+@router.get("/lookup")
+async def whatsapp_lookup(
+    phone: str = Query(...),
+    current_user: dict = Depends(require_billing_view),
+):
+    """POS asks this when a number is typed. Format validity is ours; presence and
+    name come only from what Meta has actually told us about that number."""
+    digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
+    valid = len(digits) == 10 and digits[0] in "6789"
+    if not valid:
+        return {"phone": digits, "valid": False, "has_whatsapp": None, "wa_name": None,
+                "reason": "Indian mobile numbers are 10 digits starting 6, 7, 8 or 9"}
+
+    row = await database.db.whatsapp_numbers.find_one({"phone": digits}, {"_id": 0})
+    opted_out = await database.db.whatsapp_optouts.find_one({"phone": {"$in": [digits, phone]}}, {"_id": 0})
+    if not row:
+        return {"phone": digits, "valid": True, "has_whatsapp": None, "wa_name": None,
+                "opted_out": bool(opted_out),
+                "reason": "Not seen yet — Meta tells us the truth once a message is sent or received"}
+    return {
+        "phone": digits,
+        "valid": True,
+        "has_whatsapp": row.get("has_whatsapp"),
+        "wa_name": row.get("wa_name"),
+        "presence_source": row.get("presence_source"),
+        "last_seen_at": row.get("last_seen_at"),
+        "opted_out": bool(opted_out),
+    }
+
+
+@router.get("/numbers")
+async def whatsapp_numbers_list(current_user: dict = Depends(require_admin)):
+    """Every number Meta has confirmed or denied, newest first."""
+    rows = []
+    async for doc in database.db.whatsapp_numbers.find({}, {"_id": 0}).sort("last_seen_at", -1).limit(500):
+        rows.append(doc)
+    return {"numbers": rows}
 
 
 async def is_opted_out(phone: str) -> bool:

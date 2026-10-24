@@ -36,6 +36,21 @@ function EditForm({ customer, onSave, onCancel, saving }) {
     community: customer.community || '',
   });
 
+  // Ask the server once the number is complete. Meta has no "is this on WhatsApp"
+  // endpoint, so this reports only what our webhook has actually been told.
+  const [waCheck, setWaCheck] = useState(null);
+  useEffect(() => {
+    const p = (form.contact || '').replace(/\D/g, '');
+    if (p.length !== 10) { setWaCheck(null); return; }
+    let alive = true;
+    const t = setTimeout(() => {
+      get(`/whatsapp/lookup?phone=${p}`)
+        .then(r => { if (alive) setWaCheck(r.data || r); })
+        .catch(() => { if (alive) setWaCheck(null); });
+    }, 500);
+    return () => { alive = false; clearTimeout(t); };
+  }, [form.contact]);
+
   const f = (field, val) => setForm(p => ({ ...p, [field]: val }));
 
   return (
@@ -87,6 +102,24 @@ function EditForm({ customer, onSave, onCancel, saving }) {
       <input value={form.contact} onChange={e => f('contact', e.target.value.replace(/\D/g, '').slice(0, 10))}
         placeholder="WhatsApp / Phone" inputMode="numeric" maxLength={10}
         className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+      {waCheck && (
+        <div className="-mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+          {!waCheck.valid ? (
+            <span className="rounded bg-red-50 px-2 py-0.5 font-semibold text-red-700">Invalid number</span>
+          ) : waCheck.has_whatsapp === false ? (
+            <span className="rounded bg-red-50 px-2 py-0.5 font-semibold text-red-700">Not on WhatsApp</span>
+          ) : waCheck.has_whatsapp === true ? (
+            <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+              ✓ WhatsApp{waCheck.wa_name ? ` · ${waCheck.wa_name}` : ''}
+            </span>
+          ) : (
+            <span className="rounded bg-gray-100 px-2 py-0.5 font-semibold text-gray-500">Not checked yet</span>
+          )}
+          {waCheck.opted_out && (
+            <span className="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-700">Asked to stop</span>
+          )}
+        </div>
+      )}
 
       {/* Address */}
       <input value={form.address} onChange={e => f('address', e.target.value)}
