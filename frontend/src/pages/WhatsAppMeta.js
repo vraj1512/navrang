@@ -75,7 +75,7 @@ export default function WhatsAppMetaPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [c, e, o] = await Promise.all([
+      const [c, e, o, m, n] = await Promise.all([
         get('/whatsapp/config'),
         get('/whatsapp/events?limit=60'),
         get('/whatsapp/optouts'),
