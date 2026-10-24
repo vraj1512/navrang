@@ -8,6 +8,7 @@ import { MessageCircle, CheckCircle2, AlertTriangle, ShieldOff, RefreshCw, Plug 
 import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import WhatsAppTemplates from '../components/WhatsAppTemplates';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -387,9 +388,12 @@ export default function WhatsAppMetaPage() {
             )}
           </section>
 
+          <WhatsAppTemplates />
+
           <p className="mt-4 text-[11px] leading-relaxed" style={{ color: T.mute }}>
-            AiSensy campaigns still send through AiSensy and are paced 3 minutes apart, because Meta
-            throttles bursts. Delivery feedback from Meta lands here for anything sent on the direct lane.
+            Templates are now written and approved from here, so AiSensy is only needed for campaigns.
+            Those still send through AiSensy and are paced 3 minutes apart, because Meta throttles
+            bursts. Delivery feedback lands here for anything sent on the direct lane.
           </p>
         </div>
       </div>
