@@ -239,7 +239,9 @@ export default function WhatsAppCampaigns() {
                   color: limits.quality_rating === 'RED' ? T.owed
                     : limits.quality_rating === 'YELLOW' ? T.warnFg : T.paid,
                 }}>
-            {limits.quality_rating || 'Unrated'} · {limits.throughput || limits.messaging_limit_tier || 'unknown'}
+            {limits.remaining !== null && limits.remaining !== undefined
+              ? `${limits.remaining} left today`
+              : `${limits.quality_rating || 'Unrated'} · ${limits.throughput || 'unknown'}`}
           </span>
         )}
 
@@ -254,9 +256,13 @@ export default function WhatsAppCampaigns() {
         </button>
       </div>
 
-      {limits?.advice && (
+      {limits && (
         <div className="px-5 py-2" style={{ backgroundColor: T.bg }}>
-          <p className="text-[10px]" style={{ color: T.soft }}>{limits.advice}</p>
+          <p className="text-[10px]" style={{ color: T.soft }}>
+            {limits.remaining !== null && limits.remaining !== undefined
+              ? `${limits.used_24h || 0} of ${limits.daily_cap} unique people messaged in the last ${limits.window_hours || 24}h, so ${limits.remaining} can still be reached.`
+              : limits.advice}
+          </p>
           {limits.cap_note && (
             <p className="mt-0.5 text-[10px]" style={{ color: T.mute }}>{limits.cap_note}</p>
           )}
