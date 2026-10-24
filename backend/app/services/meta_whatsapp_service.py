@@ -46,13 +46,13 @@ def _not_configured() -> str:
 
 def to_e164(phone: str) -> str:
     """+91 for 10 digits. Meta prepends our own country code when the plus is
-    missing, which silently misroutes — so always emit a plus."""
-    raw = str(phone or "").strip()
-    digits = "".join(ch for ch in raw if ch.isdigit())
+    missing, which silently misroutes — so always emit a plus. A number that is
+    already 12 digits already carries its country code, so never strip it."""
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
     if len(digits) == 11 and digits.startswith("0"):
         digits = digits[1:]
-    if len(digits) == 12 and digits.startswith("91"):
-        digits = digits[2:]
+    if len(digits) == 10:
+        return f"+91{digits}"
     return f"+{digits}" if digits else ""
 
 
