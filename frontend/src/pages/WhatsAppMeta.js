@@ -37,6 +37,7 @@ export default function WhatsAppMetaPage() {
   const [config, setConfig] = useState(null);
   const [events, setEvents] = useState([]);
   const [optouts, setOptouts] = useState([]);
+  const [mm, setMm] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -46,10 +47,12 @@ export default function WhatsAppMetaPage() {
         get('/whatsapp/config'),
         get('/whatsapp/events?limit=60'),
         get('/whatsapp/optouts'),
+        get('/whatsapp/mm-status'),
       ]);
       setConfig((c.data || c));
       setEvents((e.data || e).events || []);
       setOptouts((o.data || o).optouts || []);
+      setMm((m.data || m));
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not load WhatsApp status'));
     } finally {
@@ -239,6 +242,63 @@ export default function WhatsAppMetaPage() {
               </ul>
             )}
           </section>
+
+          {/* ── Marketing Messages migration ──────────────────────────── */}
+          {mm && (
+            <section className="mt-4 rounded-2xl p-5" style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold" style={{ color: T.ink }}>Marketing Messages migration</h2>
+                  <p className="mt-0.5 text-[11px]" style={{ color: T.mute }}>
+                    Marketing templates move to the new endpoint by {mm.deadline}. Payment links and reminders are unaffected.
+                  </p>
+                </div>
+                <span className="rounded-full px-2.5 py-1 text-[10px] font-bold"
+                      style={{ backgroundColor: mm.mm_enabled ? '#E4EFE8' : '#F6EDDD',
+                               color: mm.mm_enabled ? T.paid : '#7A5A18' }}>
+                  {mm.mm_enabled ? 'Routing on' : 'Routing off'}
+                </span>
+              </div>
+
+              {mm.error ? (
+                <p className="mt-3 text-[11px]" style={{ color: T.owed }}>{mm.error}</p>
+              ) : (
+                <ul className="mt-3 space-y-1 text-[11px]" style={{ color: T.soft }}>
+                  <li>Terms status: <b style={{ color: T.ink }}>{mm.onboarding || 'not started'}</b></li>
+                  <li>Accept at: {mm.accept_terms_url}</li>
+                </ul>
+              )}
+
+              {mm.templates?.length > 0 && (
+                <div className="mt-3 overflow-hidden rounded-xl" style={{ border: `1px solid ${T.line}` }}>
+                  <table className="w-full text-[11px]">
+                    <thead>
+                      <tr style={{ backgroundColor: T.bg, color: T.mute }}>
+                        <th className="px-3 py-1.5 text-left font-semibold">Template</th>
+                        <th className="px-3 py-1.5 text-left font-semibold">Category</th>
+                        <th className="px-3 py-1.5 text-left font-semibold">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {mm.templates.map((t, i) => (
+                        <tr key={`${t.name}-${i}`} style={{ borderTop: `1px solid ${T.line}` }}>
+                          <td className="px-3 py-1.5 font-mono" style={{ color: T.ink }}>{t.name}</td>
+                          <td className="px-3 py-1.5">
+                            <span className="rounded px-1.5 py-0.5 font-semibold"
+                                  style={{ backgroundColor: (t.correct_category || t.category) === 'MARKETING' ? '#F6EDDD' : '#E4EFE8',
+                                           color: (t.correct_category || t.category) === 'MARKETING' ? '#7A5A18' : T.paid }}>
+                              {t.correct_category || t.category || 'unknown'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-1.5" style={{ color: T.soft }}>{t.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
 
           <p className="mt-4 text-[11px] leading-relaxed" style={{ color: T.mute }}>
             AiSensy campaigns still send through AiSensy and are paced 3 minutes apart, because Meta

@@ -224,6 +224,10 @@ class Config:
     META_WEBHOOK_VERIFY_TOKEN: str = os.getenv('META_WEBHOOK_VERIFY_TOKEN', '')
     # Days we may still free-form message a customer who already wrote to us.
     META_SERVICE_WINDOW_HOURS: int = int(os.getenv('META_SERVICE_WINDOW_HOURS', '24'))
+    # Marketing templates must move to /marketing_messages before 13 Oct 2027.
+    # OFF until the MM API terms are accepted in the App Dashboard, because
+    # sending there first is rejected with error 131063.
+    META_MM_API_ENABLED: bool = os.getenv('META_MM_API_ENABLED', 'false').lower() in ('true', '1', 'yes')
     CASHFREE_RELEASE_POLICY: str = os.getenv(
         'CASHFREE_RELEASE_POLICY', 'settled'
     ).strip().lower()

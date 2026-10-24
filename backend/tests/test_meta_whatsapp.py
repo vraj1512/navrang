@@ -363,3 +363,51 @@ def test_lookup_rejects_bad_format_before_touching_meta(monkeypatch):
     out = asyncio.run(whatsapp_meta.whatsapp_lookup(phone="12345"))
     assert out["valid"] is False
     assert out["has_whatsapp"] is None
+
+
+def test_marketing_routes_to_mm_only_when_enabled(monkeypatch):
+    """Marketing goes to /marketing_messages only after the terms are accepted;
+    sending there first is rejected by Meta with 131063."""
+    from app.config import Config
+    from app.services import meta_whatsapp_service as svc
+
+    seen = {}
+
+    class FakeResp:
+        status_code = 200
+        text = '{"messages":[{"id":"wamid.x"}],"contacts":[{"wa_id":"919429159819"}]}'
+
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, **k):
+            seen["url"] = url
+            return FakeResp()
+
+    monkeypatch.setattr(svc, "meta_configured", lambda: True)
+    monkeypatch.setattr(svc, "_pair_pace", lambda: _noop())
+    monkeypatch.setattr(svc.httpx, "AsyncClient", FakeClient)
+
+    import asyncio
+
+    # flag OFF: even a marketing template must stay on /messages
+    monkeypatch.setattr(Config, "META_MM_API_ENABLED", False)
+    asyncio.run(svc.send({"type": "template"}, category="marketing"))
+    assert seen["url"].endswith("/messages"), seen["url"]
+
+    # flag ON: marketing moves, utility does not
+    monkeypatch.setattr(Config, "META_MM_API_ENABLED", True)
+    asyncio.run(svc.send({"type": "template"}, category="marketing"))
+    assert seen["url"].endswith("/marketing_messages"), seen["url"]
+
+    asyncio.run(svc.send({"type": "template"}, category="utility"))
+    assert seen["url"].endswith("/messages"), seen["url"]
+
+    # no category declared -> stays on /messages (safe default)
+    asyncio.run(svc.send({"type": "text"}))
+    assert seen["url"].endswith("/messages"), seen["url"]
+
+
+async def _noop():
+    return 0.0

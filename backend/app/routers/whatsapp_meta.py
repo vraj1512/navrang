@@ -19,6 +19,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
+import httpx
+
 from app import database
 from app.config import Config
 from app.dependencies import require_admin, require_billing_view
@@ -233,6 +235,53 @@ async def whatsapp_numbers_list(current_user: dict = Depends(require_admin)):
     async for doc in database.db.whatsapp_numbers.find({}, {"_id": 0}).sort("last_seen_at", -1).limit(500):
         rows.append(doc)
     return {"numbers": rows}
+
+
+@router.get("/mm-status")
+async def mm_status(current_user: dict = Depends(require_admin)):
+    """Marketing Messages migration state: onboarding, flag, and each template's
+    real category. Read-only; never returns the token."""
+    out = {
+        "mm_enabled": Config.META_MM_API_ENABLED,
+        "deadline": "2027-10-13",
+        "onboarding": None,
+        "accept_terms_url": "App Dashboard > WhatsApp > Quickstart > Improve ROI with Marketing Messages API",
+        "templates": [],
+        "error": None,
+    }
+    if not meta_configured():
+        out["error"] = "Direct Meta lane not configured"
+        return out
+
+    headers = {"Authorization": f"Bearer {Config.META_ACCESS_TOKEN}"}
+    base = f"{Config.META_GRAPH_URL}/{Config.META_API_VERSION}"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=8.0)) as client:
+            waba = await client.get(
+                f"{base}/{Config.META_BUSINESS_ACCOUNT_ID}",
+                params={"fields": "marketing_messages_onboarding_status"}, headers=headers,
+            )
+            tpl = await client.get(
+                f"{base}/{Config.META_BUSINESS_ACCOUNT_ID}/message_templates",
+                params={"fields": "name,status,language,category,correct_category", "limit": 60},
+                headers=headers,
+            )
+    except httpx.HTTPError as exc:
+        out["error"] = f"Could not reach Meta: {exc}"
+        return out
+
+    if waba.status_code < 300:
+        out["onboarding"] = (waba.json() or {}).get("marketing_messages_onboarding_status")
+    if tpl.status_code < 300:
+        for t in (tpl.json() or {}).get("data", []):
+            out["templates"].append({
+                "name": t.get("name"),
+                "status": t.get("status"),
+                "language": t.get("language"),
+                "category": t.get("category"),
+                "correct_category": t.get("correct_category"),
+            })
+    return out
 
 
 async def is_opted_out(phone: str) -> bool:
