@@ -68,6 +68,11 @@ export default function WhatsAppCampaigns() {
   const [limits, setLimits] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
+  const [segments, setSegments] = useState([]);
+  const [segmentId, setSegmentId] = useState('');
+  const [segName, setSegName] = useState('');
+  const [segDays, setSegDays] = useState('');
+  const [segMin, setSegMin] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [open, setOpen] = useState(false);
@@ -82,11 +87,13 @@ export default function WhatsAppCampaigns() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [l, t, c] = await Promise.all([
+      const [l, t, c, sg] = await Promise.all([
         get('/whatsapp/campaigns/limits').catch(() => null),
         get('/whatsapp/templates').catch(() => null),
         get('/whatsapp/campaigns'),
+        get('/whatsapp/segments').catch(() => null),
       ]);
+      if (sg) setSegments((sg.data || sg).segments || []);
       if (l) setLimits(l.data || l);
       if (t) {
         const d = t.data || t;
@@ -137,7 +144,41 @@ export default function WhatsAppCampaigns() {
     language,
     category: selected?.category || 'MARKETING',
     mappings,
+    segment_id: segmentId || undefined,
   });
+
+  const saveSegment = async () => {
+    const rules = {};
+    if (segDays.trim()) rules.last_days = Number(segDays);
+    if (segMin.trim()) rules.min_total = Number(segMin);
+    if (!segName.trim() || Object.keys(rules).length === 0) {
+      toast.error('Give the audience a name and at least one rule');
+      return;
+    }
+    setBusy('segment');
+    try {
+      const r = await post('/whatsapp/segments', { name: segName.trim(), firm_id: firmId, rules });
+      const d = r.data || r;
+      toast.success(`Saved. It reaches ${d.count} customers today.`);
+      setSegName(''); setSegDays(''); setSegMin('');
+      await loadAll();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not save the audience'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const removeSegment = async (id) => {
+    if (!window.confirm('Delete this saved audience? Campaigns already sent are unaffected.')) return;
+    try {
+      await del(`/whatsapp/segments/${id}`);
+      if (segmentId === id) setSegmentId('');
+      await loadAll();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not delete'));
+    }
+  };
 
   const countAudience = async () => {
     setBusy('count');
@@ -302,6 +343,49 @@ export default function WhatsAppCampaigns() {
                 {templates.length === 0 && <option value="gu">gu</option>}
               </select>
             </label>
+          </div>
+
+          <div className="rounded-xl p-3" style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: T.mute }}>
+              Who gets it
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <select style={{ ...inputStyle, flex: '1 1 180px' }} value={segmentId}
+                      onChange={(e) => { setSegmentId(e.target.value); setAudience(null); }}>
+                <option value="">Everyone in {firmId} with a number</option>
+                {segments.map((sg) => (
+                  <option key={sg.id} value={sg.id}>
+                    {sg.name} ({sg.last_count ?? 0})
+                  </option>
+                ))}
+              </select>
+              {segmentId && (
+                <button type="button" onClick={() => removeSegment(segmentId)}
+                        className="rounded-full px-2 py-1 text-[10px] font-semibold"
+                        style={{ backgroundColor: T.badBg, color: T.owed }}>
+                  Delete audience
+                </button>
+              )}
+            </div>
+            {segments.length === 0 && (
+              <p className="mt-1 text-[10px]" style={{ color: T.mute }}>
+                No saved audiences yet. Save one below and it becomes reusable.
+              </p>
+            )}
+
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <input style={{ ...inputStyle, flex: '1 1 130px' }} value={segName}
+                     onChange={(e) => setSegName(e.target.value)} placeholder="Audience name" />
+              <input style={{ ...inputStyle, width: 96 }} value={segDays}
+                     onChange={(e) => setSegDays(e.target.value)} placeholder="Last N days" />
+              <input style={{ ...inputStyle, width: 110 }} value={segMin}
+                     onChange={(e) => setSegMin(e.target.value)} placeholder="Min total" />
+              <button type="button" onClick={saveSegment} disabled={busy === 'segment'}
+                      className="rounded-full px-3 py-1.5 text-[10px] font-bold"
+                      style={{ backgroundColor: T.sunk, color: T.soft }}>
+                {busy === 'segment' ? 'Saving' : 'Save audience'}
+              </button>
+            </div>
           </div>
 
           {selected?.body_text && (

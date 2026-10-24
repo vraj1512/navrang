@@ -35,6 +35,7 @@ from app.services.meta_whatsapp_service import (
     template_payload,
     meta_configured,
 )
+from app.services.whatsapp_segments import build_clauses
 from app.services.whatsapp_campaigns import (
     DEFAULT_GAP_SECONDS,
     is_plausible_indian_mobile,
@@ -75,6 +76,7 @@ class CampaignSpec(BaseModel):
     category: str = "MARKETING"
     mappings: List[VariableMapping] = Field(default_factory=list)
     city: Optional[str] = None
+    segment_id: Optional[str] = None
     gap_seconds: float = DEFAULT_GAP_SECONDS
     max_recipients: int = DEFAULT_MAX_RECIPIENTS
 
@@ -197,12 +199,30 @@ def _daily_cap_from_limits(limits: Optional[Dict[str, Any]]) -> int:
     return cap if cap is not None else 0
 
 
-async def _gather_customers(firm_id: str, city: Optional[str], limit: int) -> List[Dict[str, Any]]:
+async def _segment_clauses(segment_id: Optional[str]) -> List[Dict[str, Any]]:
+    """Turn a saved segment into extra invoice clauses. Unknown id is an error,
+    never a silent fall back to everyone."""
+    if not segment_id:
+        return []
+    doc = await database.db.whatsapp_segments.find_one({"id": segment_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="That segment no longer exists.")
+    return build_clauses(doc.get("rules") or {})
+
+
+async def _gather_customers(
+    firm_id: str,
+    city: Optional[str],
+    limit: int,
+    segment_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     """Audience comes from invoices, because customers rows carry no firm_id.
 
     Duplicates across a customer's many invoices are collapsed later by phone.
     """
-    query = audience_filter(firm_id=firm_id, city=city)
+    base = audience_filter(firm_id=firm_id, city=city)
+    extra = await _segment_clauses(segment_id)
+    query = {"$and": [base] + extra} if extra else base
     projection = {
         "_id": 0,
         "customer_id": 1,
@@ -268,7 +288,7 @@ async def preview_audience(
         )
 
     mappings = _check_mappings(spec.mappings, _variable_count(shaped))
-    customers = await _gather_customers(spec.firm_id, spec.city, spec.max_recipients)
+    customers = await _gather_customers(spec.firm_id, spec.city, spec.max_recipients, spec.segment_id)
     plan = plan_audience(
         customers,
         await _opted_out_keys(),
@@ -416,7 +436,7 @@ async def create_campaign(
         default=DEFAULT_MAX_RECIPIENTS,
     )
 
-    customers = await _gather_customers(spec.firm_id, spec.city, hard_cap)
+    customers = await _gather_customers(spec.firm_id, spec.city, hard_cap, spec.segment_id)
     plan = plan_audience(
         customers,
         await _opted_out_keys(),
@@ -461,6 +481,7 @@ async def create_campaign(
         "language": spec.language,
         "category": shaped.get("category") or spec.category,
         "mappings": mappings,
+        "segment_id": spec.segment_id,
         "gap_seconds": max(spec.gap_seconds, MIN_GAP_SECONDS),
         "status": "draft",
         "total": len(rows),
