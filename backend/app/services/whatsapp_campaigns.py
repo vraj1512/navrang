@@ -125,15 +125,17 @@ def missing_parameters(parameters: List[str]) -> List[int]:
     return [i + 1 for i, value in enumerate(parameters) if not str(value or "").strip()]
 
 
-def audience_filter(
-    firm_id: str,
-    include_without_phone: bool = False,
-    city: Optional[str] = None,
-) -> Dict[str, Any]:
-    """Mongo query for a firm's reachable customers.
+def audience_filter(firm_id: str, city: Optional[str] = None) -> Dict[str, Any]:
+    """Mongo query for one firm's reachable audience, read from INVOICES.
 
-    NJ owns rows with no firm_id at all from before firms existed, so those are
-    treated as NJ. IE1 must never see them.
+    Not from the customers collection. Measured on 24 Oct 2026: all 322 customer
+    rows have no firm_id at all, while invoices carry NJ (96), IE1 (185) and a
+    legacy untagged 38. Using customers meant IE1 matched nobody and NJ matched
+    everyone, so an NJ campaign would have messaged IE1's customers. Invoices
+    are the only table that knows which firm a person actually transacted with.
+
+    NJ also owns the untagged legacy invoices, matching how the rest of the app
+    treats rows from before firms existed. IE1 must never see them.
     """
     clauses: List[Dict[str, Any]] = []
     if firm_id == "NJ":
@@ -148,14 +150,26 @@ def audience_filter(
         )
     else:
         clauses.append({"firm_id": firm_id})
-
-    clauses.append({"deleted_at": None})
-    if not include_without_phone:
-        clauses.append({"contact": {"$nin": [None, ""]}})
     if city:
-        clauses.append({"city": city})
+        clauses.append({"customer_city": city})
 
     return {"$and": clauses} if len(clauses) > 1 else clauses[0]
+
+
+def invoice_to_contact(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Shape one invoice into the row plan_audience expects.
+
+    customer_whatsapp is the number the shop actually uses; customer_phone is
+    the fallback for older invoices that predate the WhatsApp field.
+    """
+    return {
+        "id": doc.get("customer_id"),
+        "name": doc.get("customer_name"),
+        "contact": doc.get("customer_whatsapp") or doc.get("customer_phone") or "",
+        "city": doc.get("customer_city"),
+        "village": doc.get("customer_village"),
+        "business_name": doc.get("customer_business_name"),
+    }
 
 
 def phone_key(contact: str) -> str:

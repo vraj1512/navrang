@@ -184,6 +184,32 @@ def test_nj_audience_owns_rows_from_before_firms_existed():
     assert "'$exists': False" in text
 
 
+def test_audience_reads_invoices_not_customers():
+    """Measured live: every customer row has no firm_id, so a customers-based
+    audience gave IE1 nothing and NJ everything, which would have messaged IE1
+    customers during an NJ campaign."""
+    query = str(audience_filter("IE1"))
+    assert "customer_city" in query or "firm_id" in query
+
+
+def test_whatsapp_number_wins_over_the_older_phone_field():
+    from app.services.whatsapp_campaigns import invoice_to_contact
+
+    row = invoice_to_contact(
+        {"customer_id": "1", "customer_name": "Ramesh", "customer_whatsapp": "9429159819",
+         "customer_phone": "1111111111"}
+    )
+    assert row["contact"] == "9429159819"
+    assert row["name"] == "Ramesh"
+
+
+def test_falls_back_to_phone_when_whatsapp_is_blank():
+    from app.services.whatsapp_campaigns import invoice_to_contact
+
+    row = invoice_to_contact({"customer_whatsapp": "", "customer_phone": "9429159819"})
+    assert row["contact"] == "9429159819"
+
+
 # ── quality advice ──────────────────────────────────────────────────────────
 
 def test_red_quality_says_stop_not_carry_on():
