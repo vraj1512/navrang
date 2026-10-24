@@ -106,11 +106,13 @@ function EditForm({ customer, onSave, onCancel, saving }) {
         <div className="-mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
           {!waCheck.valid ? (
             <span className="rounded bg-red-50 px-2 py-0.5 font-semibold text-red-700">Invalid number</span>
-          ) : waCheck.has_whatsapp === false ? (
-            <span className="rounded bg-red-50 px-2 py-0.5 font-semibold text-red-700">Not on WhatsApp</span>
           ) : waCheck.has_whatsapp === true ? (
             <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
               ✓ WhatsApp{waCheck.wa_name ? ` · ${waCheck.wa_name}` : ''}
+            </span>
+          ) : waCheck.undeliverable ? (
+            <span className="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-700" title={waCheck.undeliverable_reason || ''}>
+              Undeliverable (blocked or off WhatsApp)
             </span>
           ) : (
             <span className="rounded bg-gray-100 px-2 py-0.5 font-semibold text-gray-500">Not checked yet</span>
