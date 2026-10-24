@@ -37,6 +37,7 @@ const BringBackChallanForm = lazy(() => import("./pages/BringBackChallanForm"));
 const BringBackChallanDetail = lazy(() => import("./pages/BringBackChallanDetail"));
 const InvoiceList = lazy(() => import("./pages/InvoiceListV2"));
 const Updates = lazy(() => import("./pages/Updates"));
+const WhatsAppMeta = lazy(() => import("./pages/WhatsAppMeta"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
 const TheCounter = lazy(() => import("./pages/TheCounter"));
@@ -630,6 +631,15 @@ function App() {
                       />
 
                       {/* Payment Reminders */}
+                      <Route
+                        path="/whatsapp"
+                        element={
+                          <ProtectedRoute requiredRoles={['admin']}>
+                            <WhatsAppMeta />
+                          </ProtectedRoute>
+                        }
+                      />
+
                       <Route
                         path="/payment-reminders"
                         element={

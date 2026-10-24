@@ -208,6 +208,22 @@ class Config:
         'AISENSY_REVIEW_LINK',
         'https://g.page/r/CchiW9Lj6uiqEAE/review',
     )
+
+    # ============ META WHATSAPP CLOUD API (direct, optional) ============
+    # AiSensy stays the sender for campaigns. This lane exists for what AiSensy
+    # cannot do: webhooks (delivery truth), service messages inside the 24h
+    # window, interactive buttons/lists, and account analytics. All inert until
+    # META_ACCESS_TOKEN + META_PHONE_NUMBER_ID are both set.
+    META_API_VERSION: str = os.getenv('META_API_VERSION', 'v26.0')
+    META_ACCESS_TOKEN: str = os.getenv('META_ACCESS_TOKEN', '')
+    META_PHONE_NUMBER_ID: str = os.getenv('META_PHONE_NUMBER_ID', '')
+    META_BUSINESS_ACCOUNT_ID: str = os.getenv('META_BUSINESS_ACCOUNT_ID', '')
+    META_APP_SECRET: str = os.getenv('META_APP_SECRET', '')
+    META_GRAPH_URL: str = os.getenv('META_GRAPH_URL', 'https://graph.facebook.com')
+    # Empty = the webhook runs without signature checks (dev only).
+    META_WEBHOOK_VERIFY_TOKEN: str = os.getenv('META_WEBHOOK_VERIFY_TOKEN', '')
+    # Days we may still free-form message a customer who already wrote to us.
+    META_SERVICE_WINDOW_HOURS: int = int(os.getenv('META_SERVICE_WINDOW_HOURS', '24'))
     CASHFREE_RELEASE_POLICY: str = os.getenv(
         'CASHFREE_RELEASE_POLICY', 'settled'
     ).strip().lower()

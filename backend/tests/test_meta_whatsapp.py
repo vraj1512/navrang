@@ -1,0 +1,221 @@
+"""Payload shapes are asserted against Meta's documented request format.
+
+These builders are pure functions so they can be verified without a token: a
+wrong `type` or a missing `interactive.action` only ever fails on a live
+customer otherwise.
+"""
+
+import hashlib
+import hmac
+import json
+import os
+
+os.environ.setdefault("JWT_SECRET_KEY", "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2")
+os.environ.setdefault("R2_ACCOUNT_ID", "dummy_id")
+os.environ.setdefault("R2_ACCESS_KEY_ID", "dummy_key")
+os.environ.setdefault("R2_SECRET_ACCESS_KEY", "dummy_secret")
+os.environ.setdefault("R2_BUCKET_NAME", "dummy_bucket")
+os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
+os.environ.setdefault("DB_NAME", "test_db")
+
+from app.services.meta_whatsapp_service import (
+    cta_url_payload,
+    flow_payload,
+    image_payload,
+    list_payload,
+    location_payload,
+    meta_configured,
+    parse_webhook,
+    reply_buttons_payload,
+    template_payload,
+    text_payload,
+    to_e164,
+    verify_signature,
+)
+
+
+# ── phone format: Meta prepends our country code when + is missing ────────────
+
+def test_ten_digit_indian_number_gets_plus_91():
+    assert to_e164("9876543210") == "+919876543210"
+
+
+def test_existing_country_code_is_not_doubled():
+    assert to_e164("+919876543210") == "+919876543210"
+    assert to_e164("919876543210") == "+919876543210"
+
+
+def test_landline_style_zero_prefix_is_stripped():
+    assert to_e164("09876543210") == "+919876543210"
+
+
+# ── message payloads match Meta's documented body ─────────────────────────────
+
+def test_text_payload_shape():
+    p = text_payload("9876543210", "Hello", preview_url=True)
+    assert p["messaging_product"] == "whatsapp"
+    assert p["recipient_type"] == "individual"
+    assert p["to"] == "+919876543210"
+    assert p["type"] == "text"
+    assert p["text"] == {"preview_url": True, "body": "Hello"}
+
+
+def test_template_payload_with_parameters():
+    p = template_payload("9876543210", "payment_link", "hi", ["Namaste", "1000"])
+    assert p["type"] == "template"
+    assert p["template"]["name"] == "payment_link"
+    assert p["template"]["language"]["code"] == "hi"
+    assert p["template"]["components"][0]["type"] == "body"
+    assert [x["text"] for x in p["template"]["components"][0]["parameters"]] == ["Namaste", "1000"]
+
+
+def test_cta_url_button_payload():
+    p = cta_url_payload("9876543210", "Your bill is ready", "View bill", "https://x/b/1")
+    assert p["type"] == "interactive"
+    assert p["interactive"]["type"] == "cta_url"
+    assert p["interactive"]["action"]["name"] == "cta_url"
+    assert p["interactive"]["action"]["display_text"] == "View bill"
+    assert p["interactive"]["action"]["url"] == "https://x/b/1"
+
+
+def test_reply_buttons_cap_at_three_per_metas_rule():
+    many = [{"id": f"b{i}", "title": f"T{i}"} for i in range(5)]
+    p = reply_buttons_payload("9876543210", "Pay now?", many)
+    buttons = p["interactive"]["action"]["buttons"]
+    assert len(buttons) == 3
+    assert buttons[0] == {"type": "reply", "id": "b0", "title": "T0"}
+
+
+def test_list_payload_sections_survive_untouched():
+    sections = [{"title": "Help", "rows": [{"id": "rate", "title": "Gold rate"}]}]
+    p = list_payload("9876543210", "Pick one", "Menu", sections)
+    assert p["interactive"]["type"] == "list"
+    assert p["interactive"]["action"]["button"] == "Menu"
+    assert p["interactive"]["action"]["sections"] == sections
+
+
+def test_image_payload_uses_link_key():
+    p = image_payload("9876543210", "https://cdn/x.jpg", "A ring")
+    assert p["type"] == "image"
+    assert p["image"] == {"link": "https://cdn/x.jpg", "caption": "A ring"}
+
+
+def test_location_payload_coordinates():
+    p = location_payload("9876543210", 23.0225, 72.5714, "Navrang", "Junagadh")
+    assert p["location"] == {"latitude": 23.0225, "longitude": 72.5714,
+                             "name": "Navrang", "address": "Junagadh"}
+
+
+def test_flow_payload_keeps_flow_id():
+    p = flow_payload("9876543210", "Book appointment", "flow-42")
+    assert p["interactive"]["action"]["name"] == "flow"
+    assert p["interactive"]["action"]["flow_id"] == "flow-42"
+
+
+def test_payloads_serialize_to_json():
+    for p in (text_payload("1", "x"), cta_url_payload("1", "b", "t", "u")):
+        assert json.loads(json.dumps(p)) == p
+
+
+# ── webhook signature (Meta: X-Hub-Signature-256) ─────────────────────────────
+
+def test_signature_matches_meta_algorithm(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "META_APP_SECRET", "shhh")
+    body = b'{"object":"whatsapp_business_account"}'
+    digest = hmac.new(b"shhh", body, hashlib.sha256).hexdigest()
+    assert verify_signature(f"sha256={digest}", body) is True
+
+
+def test_wrong_signature_is_rejected(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "META_APP_SECRET", "shhh")
+    assert verify_signature("sha256=deadbeef", b"{}") is False
+    assert verify_signature("", b"{}") is False
+
+
+def test_no_secret_means_dev_mode(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "META_APP_SECRET", "")
+    assert verify_signature("sha256=nope", b"{}") is True
+
+
+# ── webhook parsing: Meta sends two shapes on one field ───────────────────────
+
+STATUS_PAYLOAD = {
+    "object": "whatsapp_business_account",
+    "entry": [{
+        "id": "102290129340398",
+        "changes": [{
+            "field": "messages",
+            "value": {
+                "messaging_product": "whatsapp",
+                "metadata": {"phone_number_id": "106540352242922"},
+                "statuses": [{
+                    "id": "wamid.HBgLMTY0Njcw",
+                    "status": "failed",
+                    "timestamp": "1749416383",
+                    "recipient_id": "919876543210",
+                    "errors": [{"code": 470, "title": "Recipient not on WhatsApp"}],
+                }],
+            },
+        }],
+    }],
+}
+
+INBOUND_PAYLOAD = {
+    "object": "whatsapp_business_account",
+    "entry": [{
+        "id": "102290129340398",
+        "changes": [{
+            "field": "messages",
+            "value": {
+                "messaging_product": "whatsapp",
+                "metadata": {"phone_number_id": "106540352242922"},
+                "contacts": [{"profile": {"name": "Mahek Khokhar"}, "wa_id": "919876543210"}],
+                "messages": [{
+                    "from": "919876543210",
+                    "id": "wamid.HBg1NjQ2",
+                    "timestamp": "1749416383",
+                    "type": "text",
+                    "text": {"body": "STOP"},
+                }],
+            },
+        }],
+    }],
+}
+
+
+def test_status_payload_reports_the_failure_code_that_was_invisible_before():
+    rec = parse_webhook(STATUS_PAYLOAD)
+    assert rec["kind"] == "status"
+    assert rec["status"] == "failed"
+    assert rec["error_code"] == 470
+    assert rec["message_id"] == "wamid.HBgLMTY0Njcw"
+    assert rec["phone"] == "919876543210"
+
+
+def test_inbound_payload_carries_customer_text_and_name():
+    rec = parse_webhook(INBOUND_PAYLOAD)
+    assert rec["kind"] == "inbound"
+    assert rec["text"] == "STOP"
+    assert rec["profile_name"] == "Mahek Khokhar"
+    assert rec["message_type"] == "text"
+
+
+def test_unknown_object_is_ignored():
+    assert parse_webhook({"object": "page"})["kind"] is None
+
+
+# ── configuration gate ────────────────────────────────────────────────────────
+
+def test_direct_lane_is_inert_until_both_credentials_exist(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "META_ACCESS_TOKEN", "")
+    monkeypatch.setattr(Config, "META_PHONE_NUMBER_ID", "")
+    assert meta_configured() is False
+    monkeypatch.setattr(Config, "META_ACCESS_TOKEN", "EAAabc")
+    monkeypatch.setattr(Config, "META_PHONE_NUMBER_ID", "")
+    assert meta_configured() is False
+    monkeypatch.setattr(Config, "META_PHONE_NUMBER_ID", "12345")
+    assert meta_configured() is True

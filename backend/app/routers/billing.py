@@ -2501,6 +2501,15 @@ async def request_invoice_review(
     if not phone:
         raise HTTPException(status_code=400, detail="This customer has no WhatsApp or phone number.")
 
+    # Opt-in outranks this button: someone who wrote STOP must never be sent to,
+    # by any campaign. Meta requires it and it is also the law.
+    from app.routers.whatsapp_meta import is_opted_out
+    if await is_opted_out(phone):
+        raise HTTPException(
+            status_code=409,
+            detail="This customer asked to stop receiving messages. Remove the opt-out first to contact them.",
+        )
+
     # Meta error 131049 is a per-user cap on marketing templates: a second
     # marketing message inside the window is dropped after we already paid for it.
     from datetime import timedelta
