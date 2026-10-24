@@ -188,6 +188,61 @@ def is_plausible_indian_mobile(key: str) -> bool:
     return len(key) == 10 and key[0] in "6789"
 
 
+# A run that looks like a phone number: it starts and ends with a digit and may
+# carry +, spaces, dashes, dots or parentheses in between. Used to pull numbers
+# out of pasted CSV fields without trusting the column layout.
+_CANDIDATE_RE = re.compile(r"[+\d][\d\s\-().]*\d")
+
+# Pasted numbers are at most 13 digits once +91 or a leading 0 is included. A run
+# with more digits than that is several numbers jammed together (e.g. two
+# numbers separated by a space) and gets split so neither is lost.
+_MAX_CANDIDATE_DIGITS = 13
+
+
+def _phone_candidates(cell: str) -> List[str]:
+    """Every phone-shaped run inside one CSV field or line."""
+    out: List[str] = []
+    for run in _CANDIDATE_RE.findall(str(cell or "")):
+        if sum(1 for ch in run if ch.isdigit()) > _MAX_CANDIDATE_DIGITS:
+            out.extend(part for part in re.split(r"\s+", run) if any(ch.isdigit() for ch in part))
+        else:
+            out.append(run)
+    return out
+
+
+def extract_phone_numbers(text: str) -> Dict[str, Any]:
+    """Pull clean, unique Indian mobile numbers out of pasted text.
+
+    Accepts either a pasted CSV or one number per line, with or without a header
+    row. Header cells carry no digits so they simply produce no candidate, which
+    is why no header detection is needed. Every candidate is normalised with
+    phone_key and kept only when is_plausible_indian_mobile says so; duplicates
+    collapse to one. `rejected` counts phone-shaped tokens that failed the
+    plausibility check, so the operator can see that their paste was read but
+    that some rows are unusable. Nothing here sends anything.
+    """
+    numbers: List[str] = []
+    seen = set()
+    rejected = 0
+
+    for raw_line in str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if not raw_line.strip():
+            continue
+        cells = raw_line.split(",") if "," in raw_line else [raw_line]
+        for cell in cells:
+            for token in _phone_candidates(cell):
+                key = phone_key(token)
+                if not is_plausible_indian_mobile(key):
+                    rejected += 1
+                    continue
+                if key in seen:
+                    continue
+                seen.add(key)
+                numbers.append(key)
+
+    return {"numbers": numbers, "count": len(numbers), "rejected": rejected}
+
+
 def plan_audience(
     customers: List[Dict[str, Any]],
     opted_out: set,

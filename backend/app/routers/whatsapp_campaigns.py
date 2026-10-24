@@ -20,11 +20,14 @@ continues from whatever is still queued rather than re-sending from the top.
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import database
@@ -38,6 +41,7 @@ from app.services.meta_whatsapp_service import (
 from app.services.whatsapp_segments import build_clauses
 from app.services.whatsapp_campaigns import (
     DEFAULT_GAP_SECONDS,
+    extract_phone_numbers,
     is_plausible_indian_mobile,
     phone_key,
     DEFAULT_MAX_RECIPIENTS,
@@ -86,6 +90,10 @@ class TestSendSpec(BaseModel):
     language: str = "gu"
     to: str
     mappings: List[VariableMapping] = Field(default_factory=list)
+
+
+class ImportSpec(BaseModel):
+    csv_text: str = ""
 
 
 async def _ensure_indexes() -> None:
@@ -197,6 +205,59 @@ def _daily_cap_from_limits(limits: Optional[Dict[str, Any]]) -> int:
         return 0
     cap = limits.get("daily_cap")
     return cap if cap is not None else 0
+
+
+async def _used_last_24h() -> Optional[int]:
+    """Distinct people already messaged inside the quota window, or None.
+
+    Imported inside the function to avoid a circular import with
+    whatsapp_insights. A failure to read the counter returns None (unknown)
+    rather than 0, so a lookup problem never invents a full day of free quota.
+    """
+    try:
+        from app.routers.whatsapp_insights import QUOTA_WINDOW_HOURS, unique_recipients_since
+    except Exception:  # noqa: BLE001 - insights import must not break campaigns
+        return None
+    try:
+        return int(await unique_recipients_since(QUOTA_WINDOW_HOURS))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _remaining_quota(limits: Optional[Dict[str, Any]], used: Optional[int]) -> Optional[int]:
+    """How many recipients the 24h window still allows, or None when unknown.
+
+    `daily_cap` is the ceiling. Without subtracting what has already gone out
+    today, a 1000-person campaign can start with only 200 left and spend two
+    days of quota in one run. None means "we could not read it": an unpublished
+    tier (daily_cap falsy) or an unreadable counter, never a confident zero.
+    """
+    if not limits:
+        return None
+    cap = limits.get("daily_cap")
+    if not cap:
+        return None
+    if used is None:
+        return None
+    return quota_remaining(cap, used)
+
+
+def _campaign_hard_cap(
+    daily_cap: Optional[int], remaining: Optional[int], requested: int
+) -> int:
+    """The real ceiling for one campaign, in recipients.
+
+    The remaining quota binds when it is known. An unknown remaining (None) or
+    an unpublished ceiling (0/None) drops out of the minimum instead of clamping
+    the campaign to zero, which is what keeps a missing number from blocking
+    every send while still never exceeding a figure we can read.
+    """
+    candidates = [int(requested or 0) or DEFAULT_MAX_RECIPIENTS, DEFAULT_MAX_RECIPIENTS]
+    if daily_cap:
+        candidates.append(int(daily_cap))
+    if remaining is not None:
+        candidates.append(int(remaining))
+    return min(candidates)
 
 
 async def _segment_clauses(segment_id: Optional[str]) -> List[Dict[str, Any]]:
@@ -323,6 +384,22 @@ async def preview_audience(
     }
 
 
+@router.post("/import")
+async def import_numbers(
+    spec: ImportSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """Turn a pasted list of numbers into a clean, deduped audience.
+
+    Acceptance of pasted CSV or one-per-line is the whole point: the operator
+    copies a column out of a spreadsheet and gets back the numbers that are
+    actually sendable. Nothing is sent and nothing is stored here; the caller
+    uses the returned numbers for a test send or a campaign.
+    """
+    _require_lane()
+    return extract_phone_numbers(spec.csv_text)
+
+
 @router.get("")
 async def list_campaigns(
     limit: int = Query(50, ge=1, le=200),
@@ -361,6 +438,58 @@ async def campaign_detail(
             {"campaign_id": campaign_id, "status": status}
         )
     return {"campaign": campaign, "counts": counts, "recent": recent}
+
+
+@router.get("/{campaign_id}/export")
+async def export_campaign(
+    campaign_id: str,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Download the materialised recipient rows as CSV.
+
+    Read-only and billing-view level: it exposes only what the campaign detail
+    screen already shows, but in a form an operator can open in a spreadsheet.
+    Rows are streamed so a 1000-recipient campaign does not have to be held in
+    memory at once.
+    """
+    campaign = await database.db.whatsapp_campaigns.find_one({"id": campaign_id}, {"_id": 0, "id": 1})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found.")
+
+    async def rows():
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+
+        def drain() -> str:
+            chunk = buffer.getvalue()
+            buffer.seek(0)
+            buffer.truncate(0)
+            return chunk
+
+        writer.writerow(["phone", "customer_name", "status", "error", "sent_at"])
+        yield drain()
+
+        cursor = database.db.whatsapp_campaign_recipients.find(
+            {"campaign_id": campaign_id},
+            {"_id": 0, "phone": 1, "customer_name": 1, "status": 1, "error": 1, "sent_at": 1},
+        )
+        async for doc in cursor:
+            writer.writerow(
+                [
+                    doc.get("phone") or "",
+                    doc.get("customer_name") or "",
+                    doc.get("status") or "",
+                    doc.get("error") or "",
+                    doc.get("sent_at") or "",
+                ]
+            )
+            yield drain()
+
+    return StreamingResponse(
+        rows(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="campaign-{campaign_id}.csv"'},
+    )
 
 
 # ── test send ────────────────────────────────────────────────────────────────
@@ -431,10 +560,27 @@ async def create_campaign(
         limits = None
 
     daily_cap = _daily_cap_from_limits(limits)
-    hard_cap = min(
-        [c for c in (daily_cap, spec.max_recipients, DEFAULT_MAX_RECIPIENTS) if c],
-        default=DEFAULT_MAX_RECIPIENTS,
-    )
+    # The ceiling alone would let a 1000-person campaign start with only 200 of
+    # today's quota left. Subtract what has already gone out; fall back to the
+    # ceiling only when the remaining figure cannot be read (None), so an
+    # unknown number never clamps the campaign to zero.
+    remaining = _remaining_quota(limits, await _used_last_24h())
+    if remaining is not None and remaining <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Today's 24-hour messaging quota is used up. Wait for the window "
+                "to roll over before starting another campaign."
+            ),
+        )
+    hard_cap = _campaign_hard_cap(daily_cap, remaining, spec.max_recipients)
+    ceiling_cap = _campaign_hard_cap(daily_cap, None, spec.max_recipients)
+    quota_note = None
+    if remaining is not None and hard_cap < ceiling_cap:
+        quota_note = (
+            f"Audience reduced to {hard_cap} recipients by today's remaining quota "
+            f"({remaining} left in the 24-hour window)."
+        )
 
     customers = await _gather_customers(spec.firm_id, spec.city, hard_cap, spec.segment_id)
     plan = plan_audience(
@@ -502,6 +648,8 @@ async def create_campaign(
         "will_send": campaign["queued"],
         "skipped_for_missing_values": campaign["skipped"],
         "daily_cap": daily_cap,
+        "remaining_quota": remaining,
+        "quota_note": quota_note,
         "message": "Draft ready. Nothing has been sent. Send a test, then start it.",
     }
 
