@@ -289,3 +289,66 @@ def test_webhook_verify_returns_raw_challenge_not_json(monkeypatch):
     assert resp.status_code == 200
     assert resp.media_type == "text/plain"
     assert resp.body == b"1158201444"
+
+
+def _registry_cases():
+    """The only three signals that prove WhatsApp presence or its absence."""
+    return [
+        # inbound carries the profile name Meta never gives us outbound
+        ("inbound with name", {"kind": "inbound", "profile_name": "Mahek Parmar",
+                               "phone": "919429159819"}, True, "Mahek Parmar"),
+        ("delivered proves presence", {"kind": "status", "status": "delivered",
+                                       "phone": "919429159819"}, True, None),
+        ("read proves presence", {"kind": "status", "status": "read",
+                                  "phone": "919429159819"}, True, None),
+        ("470 proves absence", {"kind": "status", "status": "failed", "error_code": 470,
+                                "phone": "919429159819"}, False, None),
+    ]
+
+
+def test_presence_rules_are_narrow(monkeypatch):
+    """Presence is only claimed from a signal that actually proves it."""
+    from app.routers import whatsapp_meta
+
+    stored = {}
+
+    class FakeColl:
+        async def update_one(self, query, update, **kw):
+            stored.update(update["$set"])
+
+    monkeypatch.setattr(whatsapp_meta.database, "db",
+                        type("D", (), {"whatsapp_numbers": FakeColl()})())
+
+    # 470 = absent; a different failure proves nothing, so has_whatsapp must not be written
+    for label, record, expect_presence, expect_name in _registry_cases():
+        stored.clear()
+        import asyncio as aio
+        aio.run(whatsapp_meta._remember_number(record))
+        assert stored.get("has_whatsapp") is expect_presence, label
+        if expect_name:
+            assert stored.get("wa_name") == expect_name, label
+        assert stored["phone"] == "9429159819", label
+
+    stored.clear()
+    import asyncio as aio
+    aio.run(whatsapp_meta._remember_number(
+        {"kind": "status", "status": "failed", "error_code": 409, "phone": "919429159819"}))
+    assert "has_whatsapp" not in stored, "a non-470 failure says nothing about presence"
+
+
+def test_lookup_rejects_bad_format_before_touching_meta(monkeypatch):
+    import asyncio
+    from app.routers import whatsapp_meta
+
+    monkeypatch.setattr(whatsapp_meta, "require_billing_view", lambda: None)
+
+    class Coll:
+        async def find_one(self, *a, **k):
+            raise AssertionError("must not query for an invalid number")
+
+    monkeypatch.setattr(whatsapp_meta.database, "db",
+                        type("D", (), {"whatsapp_numbers": Coll(), "whatsapp_optouts": Coll()})())
+
+    out = asyncio.run(whatsapp_meta.whatsapp_lookup(phone="12345"))
+    assert out["valid"] is False
+    assert out["has_whatsapp"] is None
