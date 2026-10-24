@@ -49,6 +49,7 @@ from app.services.whatsapp_campaigns import (
     missing_parameters,
     plan_audience,
     quality_advice,
+    quota_remaining,
 )
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -231,6 +232,13 @@ async def campaign_limits(current_user: dict = Depends(require_billing_view)):
     limits["advice"] = quality_advice(
         limits.get("quality_rating"), bool(limits.get("cap_known"))
     )
+    # What is actually left today: the ceiling minus distinct people already
+    # messaged in the last 24h. Both lanes count, replies included.
+    from app.routers.whatsapp_insights import QUOTA_WINDOW_HOURS, unique_recipients_since
+    used = await unique_recipients_since(QUOTA_WINDOW_HOURS)
+    limits["used_24h"] = used
+    limits["remaining"] = quota_remaining(limits.get("daily_cap"), used)
+    limits["window_hours"] = QUOTA_WINDOW_HOURS
     limits["variable_sources"] = [
         {"code": code, "label": label} for code, label in VARIABLE_SOURCES.items()
     ]

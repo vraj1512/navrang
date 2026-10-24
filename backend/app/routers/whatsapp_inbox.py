@@ -76,8 +76,25 @@ async def _conversation_meta(phone: str) -> Dict[str, Any]:
     return doc or {}
 
 
+def phone_variants(key: str) -> list:
+    """Every shape a phone may already be stored as.
+
+    phone_key is written on new events, but rows that arrived before that
+    existed carry Meta's raw form (919429159819). Matching both means the
+    history is visible before any backfill runs.
+    """
+    return [key, f"+91{key}", f"91{key}", f"0{key}"]
+
+
+def inbound_match(key: str) -> Dict[str, Any]:
+    return {
+        "kind": "inbound",
+        "$or": [{"phone_key": key}, {"phone": {"$in": phone_variants(key)}}],
+    }
+
+
 async def _count_unread(phone: str, last_read_at: Optional[str]) -> int:
-    query: Dict[str, Any] = {"kind": "inbound", "phone": phone}
+    query = inbound_match(phone)
     if last_read_at:
         query["received_at"] = {"$gt": last_read_at}
     return await database.db.whatsapp_events.count_documents(query)
@@ -95,7 +112,8 @@ async def list_conversations(
         {"$sort": {"received_at": -1}},
         {
             "$group": {
-                "_id": "$phone",
+                # phone_key when present, raw phone for rows that predate it.
+                "_id": {"$ifNull": ["$phone_key", "$phone"]},
                 "last_text": {"$first": "$text"},
                 "last_at": {"$first": "$received_at"},
                 "wa_name": {"$first": "$profile_name"},
@@ -103,16 +121,40 @@ async def list_conversations(
             }
         },
         {"$sort": {"last_at": -1}},
-        {"$limit": limit * 2},
+        {"$limit": limit * 3},
     ]
 
-    threads = [doc async for doc in database.db.whatsapp_events.aggregate(pipeline)]
+    raw_threads = [doc async for doc in database.db.whatsapp_events.aggregate(pipeline)]
+
+    # A person can land in two groups if some of their events carry phone_key and
+    # older ones do not. Normalising and merging here keeps one thread per person
+    # without needing a migration to have run first.
+    merged: Dict[str, Dict[str, Any]] = {}
+    for thread in raw_threads:
+        key = thread_key(thread.get("_id"))
+        if not key:
+            continue
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = {
+                "phone": key,
+                "last_text": thread.get("last_text"),
+                "last_at": thread.get("last_at"),
+                "wa_name": thread.get("wa_name"),
+                "count": thread.get("count") or 0,
+            }
+        else:
+            existing["count"] += thread.get("count") or 0
+            if str(thread.get("last_at") or "") > str(existing["last_at"] or ""):
+                existing["last_text"] = thread.get("last_text")
+                existing["last_at"] = thread.get("last_at")
+                existing["wa_name"] = thread.get("wa_name") or existing["wa_name"]
+
+    threads = sorted(merged.values(), key=lambda t: str(t["last_at"] or ""), reverse=True)
 
     rows: List[Dict[str, Any]] = []
     for thread in threads:
-        phone = thread_key(thread.get("_id"))
-        if not phone:
-            continue
+        phone = thread["phone"]
         meta = await _conversation_meta(phone)
         if status != "all" and (meta.get("status") or "open") != status:
             continue
@@ -149,8 +191,9 @@ async def get_thread(
     inbound = [
         doc
         async for doc in database.db.whatsapp_events.find(
-            {"kind": "inbound", "phone": key},
-            {"_id": 0, "text": 1, "received_at": 1, "message_id": 1, "profile_name": 1},
+            inbound_match(key),
+            {"_id": 0, "text": 1, "received_at": 1, "message_id": 1, "profile_name": 1,
+             "phone_key": 1, "phone": 1},
         ).sort("received_at", 1)
     ]
     outbound = [
@@ -208,7 +251,7 @@ async def reply(
         )
 
     last_inbound = await database.db.whatsapp_events.find_one(
-        {"kind": "inbound", "phone": key},
+        inbound_match(key),
         {"_id": 0, "received_at": 1},
         sort=[("received_at", -1)],
     )

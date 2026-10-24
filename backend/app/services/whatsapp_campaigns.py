@@ -262,7 +262,8 @@ async def fetch_messaging_limits() -> Dict[str, Any]:
     params = {
         "fields": (
             "quality_rating,throughput,name_status,status,platform_type,"
-            "account_mode,verified_name,display_phone_number,messaging_limit_tier"
+            "account_mode,verified_name,display_phone_number,health_status,"
+            "whatsapp_business_manager_messaging_limit,messaging_limit_tier"
         )
     }
     headers = {"Authorization": f"Bearer {Config.META_ACCESS_TOKEN}"}
@@ -278,8 +279,13 @@ async def fetch_messaging_limits() -> Dict[str, Any]:
             f"{(response.text or '')[:200]}"
         )
     data = response.json()
-    tier = data.get("messaging_limit_tier")
+    # The field that actually carries the ceiling is
+    # whatsapp_business_manager_messaging_limit (verified live: TIER_2K on this
+    # number). messaging_limit_tier answers 200 with only an id, so it is kept
+    # only as a fallback.
+    tier = data.get("whatsapp_business_manager_messaging_limit") or data.get("messaging_limit_tier")
     throughput = (data.get("throughput") or {}).get("level")
+    health = data.get("health_status") or {}
 
     # cap_known False means the daily recipient ceiling is NOT published for
     # this number. The campaign cap then falls back to our own hard limit
@@ -294,11 +300,12 @@ async def fetch_messaging_limits() -> Dict[str, Any]:
         "platform_type": data.get("platform_type"),
         "account_mode": data.get("account_mode"),
         "throughput": throughput,
+        "can_send": health.get("can_send_message"),
         "messaging_limit_tier": tier,
         "daily_cap": parse_tier_limit(tier) if cap_known else None,
         "cap_known": cap_known,
         "cap_note": (
-            f"Meta reports {tier}."
+            f"Meta allows {parse_tier_limit(tier):,} unique customers per 24 hours ({tier})."
             if cap_known
             else "Meta does not publish a daily recipient tier for this number, so "
                  "the campaign ceiling is our own safety limit, not a Meta figure."
@@ -331,3 +338,14 @@ def quality_advice(rating: Optional[str], cap_known: bool = True) -> str:
             "content before sending to anyone large."
         )
     return "Meta has not rated this number yet. Roughly 500 messages gives it enough to judge."
+
+
+def quota_remaining(cap, used):
+    """How many more unique customers can be messaged in this 24h window.
+
+    None cap means Meta reported unlimited, so remaining is unknown rather than
+    zero. A cap we could not read also yields None, never a confident 0.
+    """
+    if cap is None:
+        return None
+    return max(0, int(cap) - int(used or 0))

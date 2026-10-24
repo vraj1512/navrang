@@ -11,12 +11,13 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Activity, AlertTriangle, CheckCircle2, FileText, Megaphone,
+  Activity, AlertTriangle, BarChart3, CheckCircle2, FileText, Megaphone,
   MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff,
 } from 'lucide-react';
 import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import WhatsAppInsights from '../components/WhatsAppInsights';
 import WhatsAppInbox from '../components/WhatsAppInbox';
 import WhatsAppTemplates from '../components/WhatsAppTemplates';
 import WhatsAppCampaigns from '../components/WhatsAppCampaigns';
@@ -35,6 +36,7 @@ const T = {
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 const TABS = [
+  { id: 'insights', label: 'Insights', icon: BarChart3 },
   { id: 'inbox', label: 'Inbox', icon: MessageSquare },
   { id: 'campaigns', label: 'Campaigns', icon: Megaphone },
   { id: 'templates', label: 'Templates', icon: FileText },
@@ -81,7 +83,7 @@ function CardHead({ icon: Icon, iconColor, title, count, children }) {
 }
 
 export default function WhatsAppMetaPage() {
-  const [active, setActive] = useState('inbox');
+  const [active, setActive] = useState('insights');
   const [config, setConfig] = useState(null);
 
   const [status, setStatus] = useState(null);
@@ -213,6 +215,7 @@ export default function WhatsAppMetaPage() {
             })}
           </nav>
 
+          {active === 'insights' && <WhatsAppInsights />}
           {active === 'inbox' && <WhatsAppInbox />}
           {active === 'campaigns' && <WhatsAppCampaigns />}
           {active === 'templates' && <WhatsAppTemplates />}

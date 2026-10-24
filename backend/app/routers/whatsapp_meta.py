@@ -25,6 +25,7 @@ from app import database
 from app.config import Config
 from app.dependencies import require_admin, require_billing_view
 from app.services.meta_whatsapp_service import meta_configured, parse_webhook, verify_signature
+from app.services.whatsapp_inbox_service import thread_key
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 router = APIRouter(prefix="/whatsapp", tags=["WhatsApp"])
@@ -123,6 +124,9 @@ async def webhook_receive(request: Request):
         return {"ok": True, "ignored": True}
 
     record["received_at"] = get_ist_now_isoformat()
+    # Meta sends '919429159819'. Threads, opt-outs and campaigns all key on the
+    # 10-digit form, so store it once here instead of normalising on every read.
+    record["phone_key"] = thread_key(record.get("phone"))
     # Meta retries a non-200 for up to 7 days and warns deliveries can duplicate.
     if record["message_id"] and record["status"]:
         dupe = await database.db.whatsapp_events.find_one({
