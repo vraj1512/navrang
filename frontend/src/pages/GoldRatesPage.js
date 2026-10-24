@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { get, post, put } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
-import BottomNavigation from '../components/BottomNavigation';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -739,7 +738,6 @@ export default function GoldRatesPage() {
           </section>
         </main>
       </div>
-      <BottomNavigation />
     </AppLayout>
   );
 }

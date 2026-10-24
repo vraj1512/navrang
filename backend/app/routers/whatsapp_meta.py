@@ -171,6 +171,12 @@ async def webhook_receive(request: Request):
         if text and any(text.startswith(w) or text == w for w in STOP_WORDS):
             await _record_optout(record["phone"] or "", text)
             logger.info("whatsapp opt-out recorded for %s", record["phone"])
+        else:
+            # Answer keywords only after the opt-out branch, so a stop message is
+            # never met with a cheerful automatic reply. The runner swallows its
+            # own failures: a webhook must never fail because a rule misbehaved.
+            from app.services.whatsapp_automation_runner import maybe_auto_reply
+            await maybe_auto_reply(record.get("phone"), record.get("text"))
 
     await _remember_number(record)
 

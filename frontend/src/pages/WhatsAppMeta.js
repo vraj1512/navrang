@@ -12,11 +12,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity, AlertTriangle, BarChart3, CheckCircle2, FileText, Megaphone,
-  MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff,
+  MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff, Zap,
 } from 'lucide-react';
 import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import WhatsAppAutomations from '../components/WhatsAppAutomations';
 import WhatsAppInsights from '../components/WhatsAppInsights';
 import WhatsAppInbox from '../components/WhatsAppInbox';
 import WhatsAppTemplates from '../components/WhatsAppTemplates';
@@ -40,6 +41,7 @@ const TABS = [
   { id: 'inbox', label: 'Inbox', icon: MessageSquare },
   { id: 'campaigns', label: 'Campaigns', icon: Megaphone },
   { id: 'templates', label: 'Templates', icon: FileText },
+  { id: 'automations', label: 'Automations', icon: Zap },
   { id: 'status', label: 'Status', icon: Activity },
 ];
 
@@ -219,6 +221,7 @@ export default function WhatsAppMetaPage() {
           {active === 'inbox' && <WhatsAppInbox />}
           {active === 'campaigns' && <WhatsAppCampaigns />}
           {active === 'templates' && <WhatsAppTemplates />}
+          {active === 'automations' && <WhatsAppAutomations />}
 
           {active === 'status' && (
             <div className="mt-4 space-y-4">
