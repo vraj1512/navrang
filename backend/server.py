@@ -108,6 +108,7 @@ from app.routers.aisensy_webhook import router as aisensy_webhook_router
 from app.routers.whatsapp_meta import router as whatsapp_meta_router
 from app.routers.whatsapp_templates import router as whatsapp_templates_router
 from app.routers.whatsapp_campaigns import router as whatsapp_campaigns_router
+from app.routers.whatsapp_inbox import router as whatsapp_inbox_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -440,6 +441,7 @@ app.include_router(aisensy_webhook_router, prefix="/api")
 app.include_router(whatsapp_meta_router, prefix="/api")
 app.include_router(whatsapp_templates_router, prefix="/api")
 app.include_router(whatsapp_campaigns_router, prefix="/api")
+app.include_router(whatsapp_inbox_router, prefix="/api")
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")

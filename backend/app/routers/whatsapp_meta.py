@@ -149,6 +149,20 @@ async def webhook_receive(request: Request):
         matched = result.matched_count
 
     if record["kind"] == "inbound":
+        # Keep the conversation row's name fresh. The display name only ever
+        # arrives on an inbound message, never from a lookup.
+        if record.get("profile_name") and record.get("phone"):
+            try:
+                await database.db.whatsapp_conversations.update_one(
+                    {"phone": record["phone"]},
+                    {"$set": {"wa_name": record["profile_name"],
+                              "updated_at": record["received_at"]},
+                     "$setOnInsert": {"status": "open",
+                                      "created_at": record["received_at"]}},
+                    upsert=True,
+                )
+            except Exception as exc:  # noqa: BLE001 - never make Meta retry for this
+                logger.warning("could not upsert conversation: %s", exc)
         text = (record.get("text") or "").strip().lower()
         if text and any(text.startswith(w) or text == w for w in STOP_WORDS):
             await _record_optout(record["phone"] or "", text)
