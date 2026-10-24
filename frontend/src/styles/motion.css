@@ -70,7 +70,11 @@
 
 /* ── List / grid stagger ────────────────────────────────────
    Add .m-stagger to the container; direct children enter in order.
-   Capped at 8 steps so a 200-row table never waits 8 seconds.  */
+   Only the first 8 rows animate AT ALL — beyond that, no animation.
+   Each animating transform promotes that child to its own compositor
+   layer, so a 500-row customer list would promote 500 layers at once.
+   That is fine on desktop and janks iOS/Android PWAs. Capping the delay
+   alone does not cap layer promotion; the animation itself must stop. */
 .m-stagger > * {
   animation: m-enter var(--motion-dur-base) var(--motion-ease-out) backwards;
 }
@@ -81,7 +85,8 @@
 .m-stagger > :nth-child(5) { animation-delay: calc(var(--motion-stagger-step) * 4); }
 .m-stagger > :nth-child(6) { animation-delay: calc(var(--motion-stagger-step) * 5); }
 .m-stagger > :nth-child(7) { animation-delay: calc(var(--motion-stagger-step) * 6); }
-.m-stagger > :nth-child(n+8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
+.m-stagger > :nth-child(8) { animation-delay: calc(var(--motion-stagger-step) * 7); }
+.m-stagger > :nth-child(n+9) { animation: none; }
 
 /* ── Press feedback ─────────────────────────────────────────
    Fired on every tap, so it is fast and small: 100ms, 3% shrink. */
@@ -133,6 +138,8 @@ button:not(:disabled):not([aria-disabled="true"]):active {
   .m-backdrop {
     animation: m-enter-fade var(--motion-dur-fast) linear backwards !important;
   }
+  /* Even the reduced-motion fade must not promote a layer per row. */
+  .m-stagger > :nth-child(n+9) { animation: none !important; }
 
   .m-press,
   button:not(:disabled):not([aria-disabled="true"]) {
