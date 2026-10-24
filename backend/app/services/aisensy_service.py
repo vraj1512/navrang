@@ -22,8 +22,11 @@ matches the recommended template wording stored in the .env.example comment.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import os
+import time
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
@@ -170,7 +173,31 @@ async def send_payment_link(
     return result
 
 
+# Meta throttles bursts. 17 sends inside one hour at a 24-second gap got 13
+# rejected with "not delivered to maintain healthy ecosystem engagement" — that
+# is Meta's own ban-warning wording, not an AiSensy failure. Space sends out.
+MIN_SEND_GAP_SECONDS = float(os.getenv("AISENSY_MIN_SEND_GAP_SECONDS", "180"))
+_send_lock = asyncio.Lock()
+_last_send_at = 0.0
+
+
+async def _pacing_wait() -> float:
+    """Block until this send is far enough after the previous one. Returns seconds waited."""
+    global _last_send_at
+    async with _send_lock:
+        wait = MIN_SEND_GAP_SECONDS - (time.monotonic() - _last_send_at)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        _last_send_at = time.monotonic()
+        return max(0.0, wait)
+
+
 async def _post_campaign(payload: dict) -> dict:
+    waited = await _pacing_wait()
+    if waited > 0:
+        logging.getLogger(__name__).info(
+            "AiSensy pacing: waited %.0fs (campaign=%s)", waited, payload.get("campaignName")
+        )
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0)) as client:
             response = await client.post(Config.AISENSY_BASE_URL, json=payload)
