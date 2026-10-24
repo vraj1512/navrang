@@ -1,5 +1,5 @@
 /**
- * WhatsApp direct lane (Meta Cloud API) — status, delivery truth, opt-outs.
+ * WhatsApp direct lane (Meta Cloud API): status, delivery truth, opt-outs.
  * AiSensy still sends campaigns; this page shows what Meta reports back.
  * Design tokens: app/DESIGN.md (cream field, gold accent, wine primary).
  */
@@ -11,7 +11,10 @@ import AppLayout from '../components/AppLayout';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
-  ink: '#1F1612', soft: '#5C4A3F', mute: '#8A7565',
+  ink: '#1F1612', soft: '#5C4A3F',
+  // #806C5D not DESIGN.md's #8A7565: that one fails WCAG AA at 10px (3.98:1 on
+  // cream, needs 4.5). Darkened just enough to pass, still below ink-soft.
+  mute: '#806C5D',
   gold: '#B58A3A', wine: '#5C0E1B', line: '#ECE5DA',
   paid: '#1F6A3F', owed: '#8A1414',
 };
@@ -52,7 +55,7 @@ const STATUS_STYLE = {
 };
 
 function Chip({ status }) {
-  const s = STATUS_STYLE[status] || { bg: T.sunk, fg: T.soft, label: status || '—' };
+  const s = STATUS_STYLE[status] || { bg: T.sunk, fg: T.soft, label: status || 'Unknown' };
   return (
     <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide"
           style={{ backgroundColor: s.bg, color: s.fg }}>
@@ -166,7 +169,7 @@ export default function WhatsAppMetaPage() {
                   ].join('\n')}</pre>
                 </div>
                 <p className="mt-3 text-[11px]" style={{ color: T.mute }}>
-                  Do not use the token shown in API Setup — it dies in 24 hours. Generate a
+                  Do not use the token shown in API Setup. It dies in 24 hours. Generate a
                   system-user token with <b>whatsapp_business_messaging</b> and
                   <b> whatsapp_business_management</b>, expiry <b>Never</b>.
                 </p>
@@ -238,7 +241,7 @@ export default function WhatsAppMetaPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[11px] tabular-nums" style={{ color: T.soft }}>
-                          {e.phone || '—'}
+                          {e.phone || 'No number'}
                         </span>
                         {e.profile_name && (
                           <span className="truncate text-[11px]" style={{ color: T.mute }}>· {e.profile_name}</span>
