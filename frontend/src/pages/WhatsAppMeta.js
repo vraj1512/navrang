@@ -66,6 +66,7 @@ export default function WhatsAppMetaPage() {
   const [events, setEvents] = useState([]);
   const [optouts, setOptouts] = useState([]);
   const [mm, setMm] = useState(null);
+  const [numbers, setNumbers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -76,11 +77,13 @@ export default function WhatsAppMetaPage() {
         get('/whatsapp/events?limit=60'),
         get('/whatsapp/optouts'),
         get('/whatsapp/mm-status'),
+        get('/whatsapp/numbers'),
       ]);
       setConfig((c.data || c));
       setEvents((e.data || e).events || []);
       setOptouts((o.data || o).optouts || []);
       setMm((m.data || m));
+      setNumbers((n.data || n)?.numbers || []);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not load WhatsApp status'));
     } finally {
@@ -346,6 +349,40 @@ export default function WhatsAppMetaPage() {
             </section>
             </Shell>
           )}
+
+          {/* ── Numbers Meta has told us about ──────────────────────────── */}
+          <section className="mt-4 rounded-2xl overflow-hidden" style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+            <div className="flex items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${T.line}` }}>
+              <MessageCircle size={14} style={{ color: T.gold }} />
+              <h2 className="text-sm font-bold" style={{ color: T.ink }}>Numbers we can reach</h2>
+              <span className="ml-auto text-[11px] tabular-nums" style={{ color: T.mute }}>{numbers.length}</span>
+            </div>
+            {numbers.length === 0 ? (
+              <p className="px-5 py-6 text-center text-[11px]" style={{ color: T.mute }}>
+                Nothing yet. Every number Meta confirms or refuses is listed here after the first message.
+              </p>
+            ) : (
+              <ul className="divide-y" style={{ borderColor: T.line }}>
+                {numbers.map(n => (
+                  <li key={n.phone} className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+                    <span className="font-mono text-xs tabular-nums" style={{ color: T.soft }}>{n.phone}</span>
+                    {n.wa_name && <span className="truncate text-[11px]" style={{ color: T.mute }}>{n.wa_name}</span>}
+                    <span className="ml-auto rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                          style={n.undeliverable
+                            ? { backgroundColor: '#F6E4E4', color: '#8A1414' }
+                            : n.has_whatsapp
+                              ? { backgroundColor: '#E4EFE8', color: '#1F6A3F' }
+                              : { backgroundColor: T.sunk, color: T.mute }}>
+                      {n.undeliverable ? 'Undeliverable' : n.has_whatsapp ? 'On WhatsApp' : 'Unknown'}
+                    </span>
+                    <span className="w-[92px] text-right text-[10px] tabular-nums" style={{ color: T.mute }}>
+                      {String(n.last_seen_at || '').slice(5, 16).replace('T', ' ')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <p className="mt-4 text-[11px] leading-relaxed" style={{ color: T.mute }}>
             AiSensy campaigns still send through AiSensy and are paced 3 minutes apart, because Meta
