@@ -43,6 +43,7 @@ import {
   Printer,
   LayoutGrid,
   Flame,
+  MessageCircle,
 } from 'lucide-react';
 
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
@@ -135,6 +136,9 @@ export const navConfig = [
       { label: 'Approvals', icon: Bell, path: '/notifications', module: 'approvals_manage' },
     ],
   },
+  // The route is ProtectedRoute requiredRoles={['admin']}, so this is gated the
+  // same way. A staff-visible entry would only bounce them back to the dashboard.
+  { label: 'WhatsApp', icon: MessageCircle, path: '/whatsapp', adminOnly: true },
   {
     label: 'Admin & System',
     icon: ShieldCheck,
