@@ -44,6 +44,7 @@ from app.services.whatsapp_campaigns import (
     VARIABLE_SOURCES,
     audience_filter,
     build_parameters,
+    invoice_to_contact,
     fetch_messaging_limits,
     missing_parameters,
     plan_audience,
@@ -196,13 +197,24 @@ def _daily_cap_from_limits(limits: Optional[Dict[str, Any]]) -> int:
 
 
 async def _gather_customers(firm_id: str, city: Optional[str], limit: int) -> List[Dict[str, Any]]:
+    """Audience comes from invoices, because customers rows carry no firm_id.
+
+    Duplicates across a customer's many invoices are collapsed later by phone.
+    """
     query = audience_filter(firm_id=firm_id, city=city)
+    projection = {
+        "_id": 0,
+        "customer_id": 1,
+        "customer_name": 1,
+        "customer_whatsapp": 1,
+        "customer_phone": 1,
+        "customer_city": 1,
+        "customer_village": 1,
+        "customer_business_name": 1,
+    }
     rows: List[Dict[str, Any]] = []
-    async for doc in database.db.customers.find(
-        query,
-        {"_id": 0, "id": 1, "name": 1, "contact": 1, "city": 1, "village": 1, "business_name": 1},
-    ).limit(max(limit * 3, 3000)):
-        rows.append(doc)
+    async for doc in database.db.invoices.find(query, projection).limit(max(limit * 6, 6000)):
+        rows.append(invoice_to_contact(doc))
     return rows
 
 
