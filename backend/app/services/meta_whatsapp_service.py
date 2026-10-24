@@ -172,17 +172,31 @@ async def _pair_pace() -> float:
         return max(0.0, wait)
 
 
-async def send(payload: Dict[str, Any], tags: Optional[List[str]] = None) -> Dict[str, Any]:
-    """POST one message. Returns Meta's accept response, not delivery proof."""
+async def send(
+    payload: Dict[str, Any],
+    tags: Optional[List[str]] = None,
+    category: Optional[str] = None,
+) -> Dict[str, Any]:
+    """POST one message. Returns Meta's accept response, not delivery proof.
+
+    Routing is per-template category, not a per-send flag: marketing templates go
+    to /marketing_messages once the MM API terms are accepted, everything else
+    stays on /messages. META_MM_API_ENABLED guards it because sending marketing
+    there before acceptance is rejected with 131063.
+    """
     if not meta_configured():
         raise ValueError(_not_configured())
+
+    path = "messages"
+    if category == "marketing" and Config.META_MM_API_ENABLED:
+        path = "marketing_messages"
 
     body = dict(payload)
     if tags:
         body["tags"] = tags
 
     await _pair_pace()
-    url = f"{Config.META_GRAPH_URL}/{Config.META_API_VERSION}/{Config.META_PHONE_NUMBER_ID}/messages"
+    url = f"{Config.META_GRAPH_URL}/{Config.META_API_VERSION}/{Config.META_PHONE_NUMBER_ID}/{path}"
     headers = {
         "Authorization": f"Bearer {Config.META_ACCESS_TOKEN}",
         "Content-Type": "application/json",
