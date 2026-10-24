@@ -239,7 +239,7 @@ export default function WhatsAppCampaigns() {
                   color: limits.quality_rating === 'RED' ? T.owed
                     : limits.quality_rating === 'YELLOW' ? T.warnFg : T.paid,
                 }}>
-            {limits.quality_rating || 'Unrated'} · {limits.messaging_limit_tier || 'no tier'}
+            {limits.quality_rating || 'Unrated'} · {limits.throughput || limits.messaging_limit_tier || 'unknown'}
           </span>
         )}
 
@@ -255,9 +255,12 @@ export default function WhatsAppCampaigns() {
       </div>
 
       {limits?.advice && (
-        <p className="px-5 py-2 text-[10px]" style={{ backgroundColor: T.bg, color: T.soft }}>
-          {limits.advice}
-        </p>
+        <div className="px-5 py-2" style={{ backgroundColor: T.bg }}>
+          <p className="text-[10px]" style={{ color: T.soft }}>{limits.advice}</p>
+          {limits.cap_note && (
+            <p className="mt-0.5 text-[10px]" style={{ color: T.mute }}>{limits.cap_note}</p>
+          )}
+        </div>
       )}
 
       {open && (

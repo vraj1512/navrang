@@ -216,7 +216,9 @@ async def campaign_limits(current_user: dict = Depends(require_billing_view)):
         limits = await fetch_messaging_limits()
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    limits["advice"] = quality_advice(limits.get("quality_rating"))
+    limits["advice"] = quality_advice(
+        limits.get("quality_rating"), bool(limits.get("cap_known"))
+    )
     limits["variable_sources"] = [
         {"code": code, "label": label} for code, label in VARIABLE_SOURCES.items()
     ]
