@@ -1,0 +1,150 @@
+"""Meta WhatsApp webhooks: delivery truth and inbound messages.
+
+AiSensy already reports campaign delivery (`/webhooks/aisensy`). This is the
+direct Meta lane: Meta itself calls us back with sent/delivered/read/failed
+plus the actual error code, and with anything a customer writes to us.
+
+The `messages` field carries two shapes on one endpoint — status updates for
+our outgoing messages and inbound messages from customers. Both land in
+`whatsapp_events`; statuses also stamp the matching `review_requests` row so a
+green "Sent" can be corrected to "failed (470)".
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from app import database
+from app.config import Config
+from app.dependencies import require_admin, require_billing_view
+from app.services.meta_whatsapp_service import meta_configured, parse_webhook, verify_signature
+from app.utils.datetime_utils import get_ist_now_isoformat
+
+router = APIRouter(prefix="/whatsapp", tags=["WhatsApp"])
+logger = logging.getLogger(__name__)
+
+# Words that mean stop. Customer writes beat anything we were about to send.
+STOP_WORDS = {"stop", "stop", "unsubscribe", "optout", "opt-out", "no thanks", "band karo", "બંધ કરો"}
+
+
+@router.get("/webhook")
+async def webhook_verify(request: Request):
+    """Meta's one-time challenge. `hub.verify_token` must match ours."""
+    params = request.query_params
+    mode = params.get("hub.mode")
+    token = params.get("hub.verify_token")
+    challenge = params.get("hub.challenge")
+    if mode == "subscribe" and token and token == Config.META_WEBHOOK_VERIFY_TOKEN:
+        return challenge or ""
+    raise HTTPException(status_code=403, detail="Verification token mismatch")
+
+
+async def _record_optout(phone: str, raw_text: str) -> None:
+    """A customer saying stop must stick everywhere, immediately."""
+    await database.db.whatsapp_optouts.replace_one(
+        {"phone": phone},
+        {"phone": phone, "reason": raw_text[:200], "opted_out_at": get_ist_now_isoformat()},
+        upsert=True,
+    )
+
+
+@router.post("/webhook")
+async def webhook_receive(request: Request):
+    raw = await request.body()
+    if not verify_signature(request.headers.get("x-hub-signature-256", ""), raw):
+        raise HTTPException(status_code=401, detail="Invalid Meta signature")
+
+    try:
+        payload = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Webhook body is not JSON")
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+
+    record = parse_webhook(payload)
+    if not record["kind"]:
+        # Meta pings subscribe/hub events too; a 200 keeps it from retrying forever.
+        return {"ok": True, "ignored": True}
+
+    record["received_at"] = get_ist_now_isoformat()
+    # Meta retries a non-200 for up to 7 days and warns deliveries can duplicate.
+    if record["message_id"] and record["status"]:
+        dupe = await database.db.whatsapp_events.find_one({
+            "message_id": record["message_id"], "status": record["status"],
+        })
+        if dupe:
+            return {"ok": True, "kind": record["kind"], "duplicate": True}
+    try:
+        await database.db.whatsapp_events.insert_one(dict(record))
+    except Exception as exc:  # noqa: BLE001 - never make Meta retry 7 days for our write failure
+        logger.warning("could not store whatsapp event: %s", exc)
+
+    matched = 0
+    if record["kind"] == "status" and record["message_id"]:
+        update = {
+            "delivery_status": record["status"],
+            "delivery_error_code": record["error_code"],
+            "delivery_reason": record["error_title"],
+            "delivery_updated_at": record["received_at"],
+        }
+        result = await database.db.review_requests.update_one(
+            {"message_id": record["message_id"]}, {"$set": update}
+        )
+        matched = result.matched_count
+
+    if record["kind"] == "inbound":
+        text = (record.get("text") or "").strip().lower()
+        if text and any(text.startswith(w) or text == w for w in STOP_WORDS):
+            await _record_optout(record["phone"] or "", text)
+            logger.info("whatsapp opt-out recorded for %s", record["phone"])
+
+    return {"ok": True, "kind": record["kind"], "matched": matched}
+
+
+# ── management endpoints (ERP side) ───────────────────────────────────────────
+
+@router.get("/config")
+async def whatsapp_config(current_user: dict = Depends(require_admin)):
+    """What the direct lane can and cannot do right now. Never returns a token."""
+    return {
+        "configured": meta_configured(),
+        "phone_number_id_set": bool(Config.META_PHONE_NUMBER_ID),
+        "app_secret_set": bool(Config.META_APP_SECRET),
+        "business_account_id_set": bool(Config.META_BUSINESS_ACCOUNT_ID),
+        "webhook_verify_token_set": bool(Config.META_WEBHOOK_VERIFY_TOKEN),
+        "api_version": Config.META_API_VERSION,
+    }
+
+
+@router.get("/events")
+async def whatsapp_events(
+    limit: int = 50,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Raw webhook feed — delivery truth, newest first."""
+    limit = max(1, min(limit, 200))
+    rows = []
+    async for doc in database.db.whatsapp_events.find({}, {"_id": 0}).sort("received_at", -1).limit(limit):
+        rows.append(doc)
+    return {"events": rows}
+
+
+@router.get("/optouts")
+async def whatsapp_optouts(current_user: dict = Depends(require_admin)):
+    """Customers who told us to stop. Never message these."""
+    rows = []
+    async for doc in database.db.whatsapp_optouts.find({}, {"_id": 0}).sort("opted_out_at", -1).limit(500):
+        rows.append(doc)
+    return {"optouts": rows}
+
+
+async def is_opted_out(phone: str) -> bool:
+    """Used by every sender. Opt-out outranks any send request."""
+    if not phone:
+        return False
+    digits = "".join(ch for ch in str(phone) if ch.isdigit())[-10:]
+    return await database.db.whatsapp_optouts.find_one({"phone": {"$in": [digits, str(phone)]}}) is not None

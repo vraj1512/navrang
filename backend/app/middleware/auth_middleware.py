@@ -21,6 +21,7 @@ PUBLIC_PATHS: Iterable[str] = {
     "/api/auth/webauthn/login/complete",  # 🔐 WebAuthn login completion - user is logging in
     "/api/delivery",  # 📦 DELIVERY: Landing page for manual voucher entry
     "/api/cashfree/webhooks",  # Signed Cashfree server-to-server notifications
+    "/api/whatsapp/webhook",  # Meta Cloud API: signature-verified delivery + inbound
 }
 
 # Public path prefixes (any path starting with these is public)

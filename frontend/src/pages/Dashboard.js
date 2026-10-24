@@ -17,7 +17,7 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronRight, Wallet, Truck, Clock, CheckCircle, AlertCircle
+  Fingerprint, Trash2, ChevronRight, Wallet, Truck, Clock, CheckCircle, AlertCircle, MessageCircle
 } from 'lucide-react';
 import AppLayout from '../components/AppLayout';
 
@@ -269,6 +269,7 @@ const Dashboard = () => {
     { label: 'Ledger',                path: '/ledger',                  icon: BarChart3,   color: 'text-cyan-600',    category: 'Finance' },
     { label: 'Master Ledger',         path: '/master-ledger-analytics', icon: BarChart3,   color: 'text-indigo-600',  category: 'Finance' },
     { label: 'Payment Reminders',     path: '/payment-reminders',       icon: Bell,        color: 'text-orange-600',  category: 'Finance' },
+    { label: 'WhatsApp',               path: '/whatsapp',                icon: MessageCircle, color: 'text-emerald-700', category: 'Finance' },
     { label: 'Reports',               path: '/reports',                 icon: BarChart3,   color: 'text-violet-600',  category: 'Finance' },
     // Other
     { label: 'Jewellery Card',        path: '/jewellery-card',          icon: Camera,      color: 'text-pink-600',    category: 'Other' },

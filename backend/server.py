@@ -105,6 +105,7 @@ from app.routers.stock_tally import router as stock_tally_router
 from app.routers.stock_import import router as stock_import_router
 from app.routers.jewellery_cards import router as jewellery_cards_router
 from app.routers.aisensy_webhook import router as aisensy_webhook_router
+from app.routers.whatsapp_meta import router as whatsapp_meta_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -434,6 +435,7 @@ app.include_router(gold_purchase_router, prefix="/api")
 app.include_router(einvoice_router, prefix="/api")
 app.include_router(jewellery_cards_router, prefix="/api")
 app.include_router(aisensy_webhook_router, prefix="/api")
+app.include_router(whatsapp_meta_router, prefix="/api")
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")
