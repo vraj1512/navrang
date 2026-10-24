@@ -17,6 +17,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
 
 from app import database
 from app.config import Config
@@ -39,7 +40,9 @@ async def webhook_verify(request: Request):
     token = params.get("hub.verify_token")
     challenge = params.get("hub.challenge")
     if mode == "subscribe" and token and token == Config.META_WEBHOOK_VERIFY_TOKEN:
-        return challenge or ""
+        # Must be raw text. A JSON-quoted string makes Meta report
+        # "callback URL or verify token couldn't be validated".
+        return Response(content=challenge or "", media_type="text/plain", status_code=200)
     raise HTTPException(status_code=403, detail="Verification token mismatch")
 
 

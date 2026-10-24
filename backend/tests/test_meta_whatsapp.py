@@ -267,3 +267,25 @@ def test_webhook_rejects_a_bad_signature(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         asyncio.run(whatsapp_meta.webhook_receive(FakeReq()))
     assert exc.value.status_code == 401
+
+
+def test_webhook_verify_returns_raw_challenge_not_json(monkeypatch):
+    """Meta refuses a JSON-quoted challenge: 'callback URL or verify token
+    couldn't be validated'. It must be text/plain with the bare value."""
+    import asyncio
+    from app.config import Config
+    from app.routers import whatsapp_meta
+
+    monkeypatch.setattr(Config, "META_WEBHOOK_VERIFY_TOKEN", "s3cret")
+
+    class FakeReq:
+        query_params = {
+            "hub.mode": "subscribe",
+            "hub.verify_token": "s3cret",
+            "hub.challenge": "1158201444",
+        }
+
+    resp = asyncio.run(whatsapp_meta.webhook_verify(FakeReq()))
+    assert resp.status_code == 200
+    assert resp.media_type == "text/plain"
+    assert resp.body == b"1158201444"
