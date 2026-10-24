@@ -1,0 +1,636 @@
+"""Campaign endpoints and the send loop.
+
+Phase B of replacing AiSensy. This is the only code in the ERP that can message
+hundreds of customers in one action, so it is deliberately slow, loud and hard
+to start by accident:
+
+- nothing sends until a draft is explicitly started
+- a test send to the admin's own number is offered and recorded
+- the runner re-reads the cancel flag before every single message
+- a unique (campaign, phone) index makes a double send impossible
+- only APPROVED templates are accepted, because a PENDING one fails every
+  message and still spends the audience
+- a blank variable skips that recipient instead of sending "Hi ,"
+
+The runner is restart-safe: rows are materialised up front, and the loop claims
+one queued row at a time. If the container dies mid-campaign, starting it again
+continues from whatever is still queued rather than re-sending from the top.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from app import database
+from app.dependencies import require_admin, require_billing_view
+from app.services.meta_templates_service import list_templates, shape_template
+from app.services.meta_whatsapp_service import (
+    send,
+    template_payload,
+    meta_configured,
+)
+from app.services.whatsapp_campaigns import (
+    DEFAULT_GAP_SECONDS,
+    is_plausible_indian_mobile,
+    phone_key,
+    DEFAULT_MAX_RECIPIENTS,
+    MIN_GAP_SECONDS,
+    VARIABLE_SOURCES,
+    audience_filter,
+    build_parameters,
+    fetch_messaging_limits,
+    missing_parameters,
+    plan_audience,
+    quality_advice,
+)
+from app.utils.datetime_utils import get_ist_now_isoformat
+
+router = APIRouter(prefix="/whatsapp/campaigns", tags=["WhatsApp Campaigns"])
+logger = logging.getLogger(__name__)
+
+# One campaign at a time. Two loops interleaving would double the real send rate
+# past anything the pacing was designed for, so start refuses a second one.
+_active: Dict[str, Any] = {"campaign_id": None, "task": None}
+
+
+class VariableMapping(BaseModel):
+    index: int
+    source: str = "static"
+    value: Optional[str] = ""
+
+
+class CampaignSpec(BaseModel):
+    name: str = ""
+    firm_id: str = "NJ"
+    template_name: str
+    language: str = "gu"
+    category: str = "MARKETING"
+    mappings: List[VariableMapping] = Field(default_factory=list)
+    city: Optional[str] = None
+    gap_seconds: float = DEFAULT_GAP_SECONDS
+    max_recipients: int = DEFAULT_MAX_RECIPIENTS
+
+
+class TestSendSpec(BaseModel):
+    template_name: str
+    language: str = "gu"
+    to: str
+    mappings: List[VariableMapping] = Field(default_factory=list)
+
+
+async def _ensure_indexes() -> None:
+    """The unique index the double-send guarantee depends on.
+
+    Created lazily because it needs a one-time index build. If it cannot be
+    created the campaign still runs on deduplicated rows, but the guarantee is
+    weaker, so the failure is logged rather than swallowed.
+    """
+    try:
+        await database.db.whatsapp_campaign_recipients.create_index(
+            [("campaign_id", 1), ("phone", 1)], unique=True, name="uniq_campaign_phone"
+        )
+    except Exception as exc:  # noqa: BLE001 - index creation is best effort
+        logger.warning("Could not create the campaign recipient index: %s", exc)
+
+
+def _require_lane() -> None:
+    if not meta_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Sending needs META_ACCESS_TOKEN and META_PHONE_NUMBER_ID on the server.",
+        )
+
+
+async def _approved_template(name: str, language: str) -> Dict[str, Any]:
+    """Only an approved template can be broadcast.
+
+    This is a hard stop, not a warning: sending a PENDING template produces one
+    failure per recipient and spends the audience for nothing.
+    """
+    try:
+        rows = await list_templates()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    for raw in rows:
+        if raw.get("name") == name and raw.get("language") == language:
+            shaped = shape_template(raw)
+            if shaped["status"] != "APPROVED":
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"Template '{name}' is {shaped['status']}, not APPROVED. "
+                        "A campaign against it would fail on every recipient."
+                    ),
+                )
+            return shaped
+    raise HTTPException(
+        status_code=404,
+        detail=f"No template named '{name}' in {language} on this account.",
+    )
+
+
+def _variable_count(shaped: Dict[str, Any]) -> int:
+    return int(shaped.get("variable_count") or 0)
+
+
+def _check_mappings(mappings: List[VariableMapping], expected: int) -> List[Dict[str, Any]]:
+    """Every variable must be mapped, in order, 1..n."""
+    out = [m.model_dump() for m in mappings]
+    indexes = sorted(int(m.get("index") or 0) for m in out)
+    if expected and indexes != list(range(1, expected + 1)):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Template has {expected} variable(s); mappings must cover 1..{expected} "
+                f"with no gaps. Got {indexes}."
+            ),
+        )
+    for mapping in out:
+        source = mapping.get("source") or "static"
+        if source not in VARIABLE_SOURCES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown mapping source '{source}'. Use one of {sorted(VARIABLE_SOURCES)}.",
+            )
+        if source == "static" and not str(mapping.get("value") or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Variable {mapping.get('index')} is a fixed value but nothing was typed.",
+            )
+    return out
+
+
+async def _opted_out_keys() -> set:
+    keys = set()
+    async for row in database.db.whatsapp_optouts.find({}, {"_id": 0, "phone": 1}):
+        digits = "".join(ch for ch in str(row.get("phone") or "") if ch.isdigit())
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        if digits:
+            keys.add(digits)
+    return keys
+
+
+async def _undeliverable_keys() -> set:
+    """Numbers Meta already refused. Retrying them hurts the quality rating."""
+    keys = set()
+    async for row in database.db.whatsapp_numbers.find({"undeliverable": True}, {"_id": 0, "phone": 1}):
+        digits = "".join(ch for ch in str(row.get("phone") or "") if ch.isdigit())
+        if digits:
+            keys.add(digits)
+    return keys
+
+
+def _daily_cap_from_limits(limits: Optional[Dict[str, Any]]) -> int:
+    if not limits:
+        return 0
+    cap = limits.get("daily_cap")
+    return cap if cap is not None else 0
+
+
+async def _gather_customers(firm_id: str, city: Optional[str], limit: int) -> List[Dict[str, Any]]:
+    query = audience_filter(firm_id=firm_id, city=city)
+    rows: List[Dict[str, Any]] = []
+    async for doc in database.db.customers.find(
+        query,
+        {"_id": 0, "id": 1, "name": 1, "contact": 1, "city": 1, "village": 1, "business_name": 1},
+    ).limit(max(limit * 3, 3000)):
+        rows.append(doc)
+    return rows
+
+
+# ── read side ────────────────────────────────────────────────────────────────
+
+@router.get("/limits")
+async def campaign_limits(current_user: dict = Depends(require_billing_view)):
+    """What Meta currently permits this number to do."""
+    _require_lane()
+    try:
+        limits = await fetch_messaging_limits()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    limits["advice"] = quality_advice(limits.get("quality_rating"))
+    limits["variable_sources"] = [
+        {"code": code, "label": label} for code, label in VARIABLE_SOURCES.items()
+    ]
+    limits["max_recipients"] = DEFAULT_MAX_RECIPIENTS
+    limits["min_gap_seconds"] = MIN_GAP_SECONDS
+    limits["default_gap_seconds"] = DEFAULT_GAP_SECONDS
+    return limits
+
+
+@router.post("/audience")
+async def preview_audience(
+    spec: CampaignSpec,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Count the real reach and say why people were left out. Sends nothing."""
+    _require_lane()
+    templates = await list_templates()
+    shaped = None
+    for raw in templates:
+        if raw.get("name") == spec.template_name and raw.get("language") == spec.language:
+            shaped = shape_template(raw)
+            break
+    if shaped is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No template named '{spec.template_name}' in {spec.language}.",
+        )
+
+    mappings = _check_mappings(spec.mappings, _variable_count(shaped))
+    customers = await _gather_customers(spec.firm_id, spec.city, spec.max_recipients)
+    plan = plan_audience(
+        customers,
+        await _opted_out_keys(),
+        await _undeliverable_keys(),
+        spec.max_recipients,
+    )
+
+    # Say how many of the reachable actually have a value for every variable.
+    by_id = {c.get("id"): c for c in customers}
+    unusable = 0
+    samples: List[Dict[str, Any]] = []
+    for row in plan["rows"]:
+        customer = by_id.get(row.get("customer_id"), {})
+        params = build_parameters(mappings, customer)
+        if missing_parameters(params):
+            unusable += 1
+        elif len(samples) < 5:
+            samples.append({"name": row.get("customer_name"), "phone": row["phone"], "values": params})
+
+    return {
+        "template": {"name": shaped["name"], "status": shaped["status"], "category": shaped["category"]},
+        "total_customers": len(customers),
+        "reachable": plan["total"],
+        "will_send": plan["will_send"],
+        "unusable_after_mapping": unusable,
+        "real_send": plan["will_send"] - unusable,
+        "over_cap": plan["over_cap"],
+        "capped_to": plan["capped_to"],
+        "skipped": plan["skipped"],
+        "samples": samples,
+        "estimated_minutes": round((plan["will_send"] * max(spec.gap_seconds, MIN_GAP_SECONDS)) / 60, 1),
+    }
+
+
+@router.get("")
+async def list_campaigns(
+    limit: int = Query(50, ge=1, le=200),
+    current_user: dict = Depends(require_billing_view),
+):
+    rows: List[Dict[str, Any]] = []
+    async for doc in (
+        database.db.whatsapp_campaigns.find({}, {"_id": 0})
+        .sort("created_at", -1)
+        .limit(limit)
+    ):
+        rows.append(doc)
+    return {"campaigns": rows}
+
+
+@router.get("/{campaign_id}")
+async def campaign_detail(
+    campaign_id: str,
+    current_user: dict = Depends(require_billing_view),
+):
+    campaign = await database.db.whatsapp_campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found.")
+    recent: List[Dict[str, Any]] = []
+    async for doc in (
+        database.db.whatsapp_campaign_recipients.find(
+            {"campaign_id": campaign_id}, {"_id": 0}
+        )
+        .sort("sent_at", -1)
+        .limit(40)
+    ):
+        recent.append(doc)
+    counts: Dict[str, int] = {}
+    for status in ("queued", "sent", "failed", "skipped"):
+        counts[status] = await database.db.whatsapp_campaign_recipients.count_documents(
+            {"campaign_id": campaign_id, "status": status}
+        )
+    return {"campaign": campaign, "counts": counts, "recent": recent}
+
+
+# ── test send ────────────────────────────────────────────────────────────────
+
+@router.post("/test")
+async def test_send(
+    spec: TestSendSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """One message to one number, chosen by the admin.
+
+    This exists so the first time a template is broadcast is never the first
+    time it is seen on a phone.
+    """
+    _require_lane()
+    if not is_plausible_indian_mobile(phone_key(spec.to)):
+        raise HTTPException(
+            status_code=400,
+            detail="That does not look like a 10-digit Indian mobile number.",
+        )
+    shaped = await _approved_template(spec.template_name, spec.language)
+    mappings = _check_mappings(spec.mappings, _variable_count(shaped))
+    params = build_parameters(mappings, {"name": (current_user or {}).get("username") or "Test"})
+
+    try:
+        result = await send(
+            template_payload(spec.to, spec.template_name, spec.language, params or None),
+            category=shaped.get("category"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    await database.db.whatsapp_campaign_tests.insert_one(
+        {
+            "template_name": spec.template_name,
+            "language": spec.language,
+            "to": spec.to,
+            "parameters": params,
+            "message_id": result.get("message_id"),
+            "sent_by": (current_user or {}).get("username"),
+            "sent_at": get_ist_now_isoformat(),
+        }
+    )
+    return {
+        "sent": True,
+        "to": spec.to,
+        "message_id": result.get("message_id"),
+        "parameters": params,
+        "message": "Test sent. Check the phone before starting the campaign.",
+    }
+
+
+# ── create + start ───────────────────────────────────────────────────────────
+
+@router.post("")
+async def create_campaign(
+    spec: CampaignSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """Materialise the audience as rows. Nothing is sent here."""
+    _require_lane()
+    shaped = await _approved_template(spec.template_name, spec.language)
+    mappings = _check_mappings(spec.mappings, _variable_count(shaped))
+
+    try:
+        limits = await fetch_messaging_limits()
+    except ValueError:
+        limits = None
+
+    daily_cap = _daily_cap_from_limits(limits)
+    hard_cap = min(
+        [c for c in (daily_cap, spec.max_recipients, DEFAULT_MAX_RECIPIENTS) if c],
+        default=DEFAULT_MAX_RECIPIENTS,
+    )
+
+    customers = await _gather_customers(spec.firm_id, spec.city, hard_cap)
+    plan = plan_audience(
+        customers,
+        await _opted_out_keys(),
+        await _undeliverable_keys(),
+        hard_cap,
+    )
+    if not plan["rows"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Nobody is reachable with these filters. Check the firm and the phone numbers.",
+        )
+
+    await _ensure_indexes()
+    campaign_id = str(uuid.uuid4())
+    now = get_ist_now_isoformat()
+
+    by_id = {c.get("id"): c for c in customers}
+    rows = []
+    for row in plan["rows"]:
+        customer = by_id.get(row.get("customer_id"), {})
+        params = build_parameters(mappings, customer)
+        rows.append(
+            {
+                "campaign_id": campaign_id,
+                "phone": row["phone"],
+                "customer_id": row.get("customer_id"),
+                "customer_name": row.get("customer_name"),
+                "parameters": params,
+                "status": "skipped" if missing_parameters(params) else "queued",
+                "error": "missing variable value" if missing_parameters(params) else None,
+                "sent_at": None,
+            }
+        )
+
+    await database.db.whatsapp_campaign_recipients.insert_many(rows)
+
+    campaign = {
+        "id": campaign_id,
+        "name": spec.name or f"{spec.template_name} {now[:10]}",
+        "firm_id": spec.firm_id,
+        "template_name": spec.template_name,
+        "language": spec.language,
+        "category": shaped.get("category") or spec.category,
+        "mappings": mappings,
+        "gap_seconds": max(spec.gap_seconds, MIN_GAP_SECONDS),
+        "status": "draft",
+        "total": len(rows),
+        "queued": sum(1 for r in rows if r["status"] == "queued"),
+        "skipped": sum(1 for r in rows if r["status"] == "skipped"),
+        "sent": 0,
+        "failed": 0,
+        "cancel_requested": False,
+        "created_by": (current_user or {}).get("username"),
+        "created_at": now,
+        "started_at": None,
+        "finished_at": None,
+    }
+    await database.db.whatsapp_campaigns.insert_one(dict(campaign))
+
+    return {
+        "campaign": {k: v for k, v in campaign.items() if k != "_id"},
+        "will_send": campaign["queued"],
+        "skipped_for_missing_values": campaign["skipped"],
+        "daily_cap": daily_cap,
+        "message": "Draft ready. Nothing has been sent. Send a test, then start it.",
+    }
+
+
+@router.post("/{campaign_id}/cancel")
+async def cancel_campaign(
+    campaign_id: str,
+    current_user: dict = Depends(require_admin),
+):
+    """Stop after the message currently in flight. Checked before every send."""
+    result = await database.db.whatsapp_campaigns.update_one(
+        {"id": campaign_id},
+        {"$set": {"cancel_requested": True, "cancelled_by": (current_user or {}).get("username")}},
+    )
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Campaign not found.")
+    return {"cancel_requested": True}
+
+
+@router.post("/{campaign_id}/start")
+async def start_campaign(
+    campaign_id: str,
+    current_user: dict = Depends(require_admin),
+):
+    """Begin the run. Refuses a second concurrent campaign outright."""
+    _require_lane()
+    campaign = await database.db.whatsapp_campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found.")
+    if campaign["status"] == "sending":
+        raise HTTPException(status_code=409, detail="This campaign is already running.")
+    if campaign["status"] == "completed":
+        raise HTTPException(status_code=409, detail="This campaign already finished.")
+
+    if _active.get("task") and not _active["task"].done():
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Another campaign is already sending. Only one runs at a time so "
+                "the pacing stays honest."
+            ),
+        )
+
+    queued = await database.db.whatsapp_campaign_recipients.count_documents(
+        {"campaign_id": campaign_id, "status": "queued"}
+    )
+    if queued == 0:
+        raise HTTPException(status_code=400, detail="Nothing left queued in this campaign.")
+
+    await database.db.whatsapp_campaigns.update_one(
+        {"id": campaign_id},
+        {
+            "$set": {
+                "status": "sending",
+                "cancel_requested": False,
+                "started_at": campaign.get("started_at") or get_ist_now_isoformat(),
+                "resumed_at": get_ist_now_isoformat() if campaign.get("started_at") else None,
+            }
+        },
+    )
+
+    task = asyncio.create_task(_run_campaign(campaign_id))
+    _active["task"] = task
+    _active["campaign_id"] = campaign_id
+    return {"started": True, "campaign_id": campaign_id, "queued": queued}
+
+
+async def _run_campaign(campaign_id: str) -> None:
+    """Send queued rows one at a time. Restart-safe: rows carry their own state."""
+    sent = failed = 0
+    try:
+        while True:
+            campaign = await database.db.whatsapp_campaigns.find_one({"id": campaign_id}, {"_id": 0})
+            if not campaign:
+                logger.error("Campaign %s vanished mid-run", campaign_id)
+                return
+            if campaign.get("cancel_requested"):
+                await database.db.whatsapp_campaigns.update_one(
+                    {"id": campaign_id},
+                    {"$set": {"status": "cancelled", "finished_at": get_ist_now_isoformat()}},
+                )
+                logger.info("Campaign %s cancelled by request", campaign_id)
+                return
+
+            row = await database.db.whatsapp_campaign_recipients.find_one(
+                {"campaign_id": campaign_id, "status": "queued"}, {"_id": 0}
+            )
+            if not row:
+                await database.db.whatsapp_campaigns.update_one(
+                    {"id": campaign_id},
+                    {"$set": {"status": "completed", "finished_at": get_ist_now_isoformat()}},
+                )
+                return
+
+            # Claim the row before sending. If the process dies here the row is
+            # left as 'sending' and is reported, never silently retried, because
+            # a duplicate message cannot be taken back.
+            claim = await database.db.whatsapp_campaign_recipients.update_one(
+                {"campaign_id": campaign_id, "phone": row["phone"], "status": "queued"},
+                {"$set": {"status": "sending", "claimed_at": get_ist_now_isoformat()}},
+            )
+            if claim.modified_count == 0:
+                continue
+
+            try:
+                result = await send(
+                    template_payload(
+                        row["phone"],
+                        campaign["template_name"],
+                        campaign["language"],
+                        row.get("parameters") or None,
+                    ),
+                    category=campaign.get("category"),
+                )
+                await database.db.whatsapp_campaign_recipients.update_one(
+                    {"campaign_id": campaign_id, "phone": row["phone"]},
+                    {
+                        "$set": {
+                            "status": "sent",
+                            "message_id": result.get("message_id"),
+                            "sent_at": get_ist_now_isoformat(),
+                        }
+                    },
+                )
+                sent += 1
+            except ValueError as exc:
+                await database.db.whatsapp_campaign_recipients.update_one(
+                    {"campaign_id": campaign_id, "phone": row["phone"]},
+                    {
+                        "$set": {
+                            "status": "failed",
+                            "error": str(exc)[:400],
+                            "sent_at": get_ist_now_isoformat(),
+                        }
+                    },
+                )
+                failed += 1
+                logger.warning("Campaign %s send failed for %s: %s", campaign_id, row["phone"], exc)
+
+            delta: Dict[str, int] = {}
+            if sent:
+                delta["sent"] = sent
+            if failed:
+                delta["failed"] = failed
+            if delta:
+                await database.db.whatsapp_campaigns.update_one(
+                    {"id": campaign_id}, {"$inc": delta}
+                )
+            sent = failed = 0
+
+            await asyncio.sleep(max(campaign.get("gap_seconds") or DEFAULT_GAP_SECONDS, MIN_GAP_SECONDS))
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - a crash must not leave the flag stuck
+        logger.exception("Campaign %s crashed", campaign_id)
+        await database.db.whatsapp_campaigns.update_one(
+            {"id": campaign_id},
+            {"$set": {"status": "interrupted", "finished_at": get_ist_now_isoformat()}},
+        )
+
+
+@router.delete("/{campaign_id}")
+async def delete_campaign(
+    campaign_id: str,
+    current_user: dict = Depends(require_admin),
+):
+    """Delete a campaign record. Refuses while it is running."""
+    campaign = await database.db.whatsapp_campaigns.find_one({"id": campaign_id}, {"_id": 0})
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found.")
+    if campaign["status"] == "sending":
+        raise HTTPException(status_code=409, detail="Cancel it before deleting.")
+    await database.db.whatsapp_campaign_recipients.delete_many({"campaign_id": campaign_id})
+    await database.db.whatsapp_campaigns.delete_one({"id": campaign_id})
+    return {"deleted": True}

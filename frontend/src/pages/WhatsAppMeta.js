@@ -9,6 +9,7 @@ import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import WhatsAppTemplates from '../components/WhatsAppTemplates';
+import WhatsAppCampaigns from '../components/WhatsAppCampaigns';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -389,6 +390,8 @@ export default function WhatsAppMetaPage() {
           </section>
 
           <WhatsAppTemplates />
+
+          <WhatsAppCampaigns />
 
           <p className="mt-4 text-[11px] leading-relaxed" style={{ color: T.mute }}>
             Templates are now written and approved from here, so AiSensy is only needed for campaigns.
