@@ -16,6 +16,34 @@ const T = {
   paid: '#1F6A3F', owed: '#8A1414',
 };
 
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+/** Double-bezel: machined outer tray + inner core, per high-end-visual-design. */
+function Shell({ children, className = '' }) {
+  return (
+    <div
+      className={`rounded-[1.75rem] p-1.5 transition-all duration-700 ${className}`}
+      style={{
+        backgroundColor: '#FFFFFF55',
+        boxShadow: `inset 0 1px 1px rgba(255,255,255,0.7), 0 1px 2px rgba(31,22,18,0.04)`,
+        borderColor: T.line,
+        border: `1px solid ${T.line}`,
+        transitionTimingFunction: EASE,
+      }}
+    >
+      <div
+        className="rounded-[calc(1.75rem-0.375rem)]"
+        style={{
+          backgroundColor: T.surface,
+          boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.9), 0 1px 3px rgba(31,22,18,0.05)',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 const STATUS_STYLE = {
   read:     { bg: '#E4EFE8', fg: '#1F6A3F', label: 'Read' },
   delivered:{ bg: '#E4EFE8', fg: '#1F6A3F', label: 'Delivered' },
@@ -69,24 +97,40 @@ export default function WhatsAppMetaPage() {
   return (
     <AppLayout>
       <div className="min-h-screen" style={{ backgroundColor: T.bg }}>
-        <div className="mx-auto max-w-5xl px-4 py-8">
+        <div className="nj-rise mx-auto max-w-5xl px-4 py-8">
 
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight" style={{ color: T.ink }}>WhatsApp</h1>
-              <p className="mt-1 text-sm" style={{ color: T.soft }}>
+          <header className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <span
+                className="inline-block rounded-full px-3 py-1 text-[10px] font-medium uppercase"
+                style={{ letterSpacing: '0.2em', backgroundColor: T.goldSoft, color: '#4A3610' }}
+              >
+                Meta direct lane
+              </span>
+              <h1
+                className="mt-2.5 tracking-tight"
+                style={{ color: T.ink, fontSize: '2rem', lineHeight: 1.1, fontWeight: 700, letterSpacing: '-0.02em' }}
+              >
+                WhatsApp
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed" style={{ color: T.soft, maxWidth: '46ch' }}>
                 AiSensy sends the campaigns. Meta reports back what actually happened.
               </p>
             </div>
             <button onClick={load} disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors hover:bg-white disabled:opacity-50"
-              style={{ borderColor: T.line, color: T.soft }}>
-              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
+              className="group inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold active:scale-[0.98] disabled:opacity-50"
+              style={{
+                borderColor: T.line, color: T.soft, backgroundColor: T.surface,
+                transition: `transform 700ms ${EASE}, background-color 700ms ${EASE}`,
+              }}>
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+              Refresh
             </button>
-          </div>
+          </header>
 
           {/* ── Connection ─────────────────────────────────────────────── */}
-          <section className="mt-6 rounded-2xl p-5" style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+          <Shell className="mt-6">
+          <section className="p-5">
             <div className="flex items-center gap-2">
               <span className="grid h-9 w-9 place-items-center rounded-xl"
                     style={{ backgroundColor: config?.configured ? '#E4EFE8' : '#F6EDDD',
@@ -143,6 +187,7 @@ export default function WhatsAppMetaPage() {
               </div>
             )}
           </section>
+          </Shell>
 
           {/* ── Delivery totals ───────────────────────────────────────── */}
           <section className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -245,7 +290,8 @@ export default function WhatsAppMetaPage() {
 
           {/* ── Marketing Messages migration ──────────────────────────── */}
           {mm && (
-            <section className="mt-4 rounded-2xl p-5" style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+            <Shell className="mt-4">
+            <section className="p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold" style={{ color: T.ink }}>Marketing Messages migration</h2>
@@ -298,6 +344,7 @@ export default function WhatsAppMetaPage() {
                 </div>
               )}
             </section>
+            </Shell>
           )}
 
           <p className="mt-4 text-[11px] leading-relaxed" style={{ color: T.mute }}>

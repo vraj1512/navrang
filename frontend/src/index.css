@@ -832,3 +832,13 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 @media (prefers-reduced-motion: reduce) {
   .nj-sheet { animation: none; }
 }
+
+/* WhatsApp hub: one authored entrance (blur + rise), never on reduced motion. */
+@keyframes nj-rise {
+  from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
+  to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.nj-rise { animation: nj-rise 800ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .nj-rise { animation: none; }
+}
