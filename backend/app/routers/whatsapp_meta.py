@@ -7,7 +7,7 @@ plus the actual error code, and with anything a customer writes to us.
 The `messages` field carries two shapes on one endpoint — status updates for
 our outgoing messages and inbound messages from customers. Both land in
 `whatsapp_events`; statuses also stamp the matching `review_requests` row so a
-green "Sent" can be corrected to "failed (470)".
+green "Sent" can be corrected to "failed (131026)".
 """
 
 from __future__ import annotations
@@ -56,12 +56,13 @@ async def _record_optout(phone: str, raw_text: str) -> None:
 
 
 async def _remember_number(record: dict) -> None:
-    """Build a local answer to "is this number on WhatsApp, and whose is it?".
+    """Answer "can we reach this number?" from signals Meta actually sends.
 
-    Meta exposes no endpoint for that (all five candidates return error 100/2500),
-    so we learn it from the authoritative signals we already receive: any delivery
-    status proves presence, error 470 proves absence, and an inbound carries the
-    profile name Meta will never give us outbound.
+    No presence endpoint exists and outbound never carries a profile name, so we
+    record only what a signal proves: any delivery status or an inbound message
+    means reachable and on WhatsApp. Meta's 131026 is deliberately vague (not
+    registered, blocked us, bad format and TOS are indistinguishable), so it is
+    stored as undeliverable and never as "not on WhatsApp".
     """
     phone = str(record.get("phone") or "").strip()
     if not phone:
@@ -71,20 +72,20 @@ async def _remember_number(record: dict) -> None:
         return
 
     update: Dict[str, object] = {"last_seen_at": record.get("received_at")}
-    has_whatsapp: Optional[bool] = None
     if record.get("kind") == "inbound":
-        has_whatsapp = True
+        update["has_whatsapp"] = True
         if record.get("profile_name"):
             update["wa_name"] = record["profile_name"]
-    elif record.get("kind") == "status" and record.get("status") in ("sent", "delivered", "read"):
-        has_whatsapp = True
-    elif record.get("kind") == "status" and record.get("status") == "failed":
-        # 470 = not registered on WhatsApp. Other failures say nothing about presence.
-        if record.get("error_code") == 470:
-            has_whatsapp = False
-    if has_whatsapp is not None:
-        update["has_whatsapp"] = has_whatsapp
-        update["presence_source"] = record.get("status") or record.get("message_type") or "inbound"
+        update["presence_source"] = "inbound"
+    elif record.get("kind") == "status":
+        if record.get("status") in ("sent", "delivered", "read"):
+            update["has_whatsapp"] = True
+            update["undeliverable"] = False
+            update["presence_source"] = record["status"]
+        elif record.get("status") == "failed" and record.get("error_code") == 131026:
+            update["undeliverable"] = True
+            update["undeliverable_reason"] = record.get("error_title") or "Message undeliverable"
+            update["presence_source"] = "failed 131026"
 
     try:
         await database.db.whatsapp_numbers.update_one(
@@ -216,6 +217,8 @@ async def whatsapp_lookup(
         "phone": digits,
         "valid": True,
         "has_whatsapp": row.get("has_whatsapp"),
+        "undeliverable": row.get("undeliverable"),
+        "undeliverable_reason": row.get("undeliverable_reason"),
         "wa_name": row.get("wa_name"),
         "presence_source": row.get("presence_source"),
         "last_seen_at": row.get("last_seen_at"),

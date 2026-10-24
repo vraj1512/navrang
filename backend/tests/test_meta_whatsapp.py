@@ -158,7 +158,7 @@ STATUS_PAYLOAD = {
                     "status": "failed",
                     "timestamp": "1749416383",
                     "recipient_id": "919876543210",
-                    "errors": [{"code": 470, "title": "Recipient not on WhatsApp"}],
+                    "errors": [{"code": 131026, "title": "Message undeliverable"}],
                 }],
             },
         }],
@@ -192,7 +192,7 @@ def test_status_payload_reports_the_failure_code_that_was_invisible_before():
     rec = parse_webhook(STATUS_PAYLOAD)
     assert rec["kind"] == "status"
     assert rec["status"] == "failed"
-    assert rec["error_code"] == 470
+    assert rec["error_code"] == 131026
     assert rec["message_id"] == "wamid.HBgLMTY0Njcw"
     assert rec["phone"] == "919876543210"
 
@@ -301,8 +301,8 @@ def _registry_cases():
                                        "phone": "919429159819"}, True, None),
         ("read proves presence", {"kind": "status", "status": "read",
                                   "phone": "919429159819"}, True, None),
-        ("470 proves absence", {"kind": "status", "status": "failed", "error_code": 470,
-                                "phone": "919429159819"}, False, None),
+        ("131026 = undeliverable, not absent", {"kind": "status", "status": "failed", "error_code": 131026,
+                                      "phone": "919429159819"}, "undeliverable", None),
     ]
 
 
@@ -323,12 +323,17 @@ def test_presence_rules_are_narrow(monkeypatch):
     monkeypatch.setattr(whatsapp_meta.database, "db",
                         type("D", (), {"whatsapp_numbers": FakeColl()})())
 
-    # 470 = absent; a different failure proves nothing, so has_whatsapp must not be written
+    # 131026 means unreachable; a different failure proves nothing at all
     for label, record, expect_presence, expect_name in _registry_cases():
         stored.clear()
         import asyncio as aio
         aio.run(whatsapp_meta._remember_number(record))
-        assert stored.get("has_whatsapp") is expect_presence, label
+        if expect_presence == "undeliverable":
+            # Meta keeps 131026 vague: blocked and unregistered look identical.
+            assert "has_whatsapp" not in stored, label
+            assert stored.get("undeliverable") is True, label
+        else:
+            assert stored.get("has_whatsapp") is expect_presence, label
         if expect_name:
             assert stored.get("wa_name") == expect_name, label
         # the phone is the lookup key, kept in the query not the update
@@ -338,7 +343,8 @@ def test_presence_rules_are_narrow(monkeypatch):
     import asyncio as aio
     aio.run(whatsapp_meta._remember_number(
         {"kind": "status", "status": "failed", "error_code": 409, "phone": "919429159819"}))
-    assert "has_whatsapp" not in stored, "a non-470 failure says nothing about presence"
+    assert "has_whatsapp" not in stored, "an unrelated failure proves nothing about presence"
+    assert "undeliverable" not in stored, "131026 is the only undeliverable code we know"
 
 
 def test_lookup_rejects_bad_format_before_touching_meta(monkeypatch):
