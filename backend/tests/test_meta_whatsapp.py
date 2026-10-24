@@ -219,3 +219,11 @@ def test_direct_lane_is_inert_until_both_credentials_exist(monkeypatch):
     assert meta_configured() is False
     monkeypatch.setattr(Config, "META_PHONE_NUMBER_ID", "12345")
     assert meta_configured() is True
+
+
+def test_country_code_is_never_stripped():
+    """Regression: a 12-digit number already carries 91 and must keep it."""
+    assert to_e164("+919876543210") == "+919876543210"
+    assert to_e164("919876543210") == "+919876543210"
+    assert to_e164("9876543210") == "+919876543210"
+    assert to_e164("09876543210") == "+919876543210"
