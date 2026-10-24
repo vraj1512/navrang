@@ -8,6 +8,8 @@ customer otherwise.
 import hashlib
 import hmac
 import json
+
+import pytest
 import os
 
 os.environ.setdefault("JWT_SECRET_KEY", "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2")
@@ -227,3 +229,41 @@ def test_country_code_is_never_stripped():
     assert to_e164("919876543210") == "+919876543210"
     assert to_e164("9876543210") == "+919876543210"
     assert to_e164("09876543210") == "+919876543210"
+
+
+def test_webhook_refuses_when_no_app_secret_is_configured(monkeypatch):
+    """With no secret, anyone could post a fake 'delivered' and stamp it on a
+    real review request. Refuse instead of guessing."""
+    from fastapi import HTTPException
+    from app.config import Config
+    from app.routers import whatsapp_meta
+
+    monkeypatch.setattr(Config, "META_APP_SECRET", "")
+    monkeypatch.setattr(whatsapp_meta, "verify_signature", lambda *_: True)
+
+    class FakeReq:
+        async def body(self):
+            return b"{}"
+
+    import asyncio
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(whatsapp_meta.webhook_receive(FakeReq()))
+    assert exc.value.status_code == 503
+
+
+def test_webhook_rejects_a_bad_signature(monkeypatch):
+    from fastapi import HTTPException
+    from app.config import Config
+    from app.routers import whatsapp_meta
+
+    monkeypatch.setattr(Config, "META_APP_SECRET", "shhh")
+
+    class FakeReq:
+        headers = {"x-hub-signature-256": "sha256=bad"}
+        async def body(self):
+            return b"{}"
+
+    import asyncio
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(whatsapp_meta.webhook_receive(FakeReq()))
+    assert exc.value.status_code == 401
