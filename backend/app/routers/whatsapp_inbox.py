@@ -22,11 +22,14 @@ from app.dependencies import require_admin, require_billing_view
 from app.services.meta_whatsapp_service import (
     meta_configured,
     send,
+    template_payload,
     text_payload,
     to_e164,
 )
+from app.services.meta_templates_service import list_templates, shape_template
 from app.services.whatsapp_inbox_service import (
     build_thread,
+    filter_conversations,
     now_iso,
     shape_conversation,
     thread_key,
@@ -54,6 +57,12 @@ class StatusSpec(BaseModel):
 
 class AssignSpec(BaseModel):
     username: Optional[str] = None
+
+
+class TemplateSpec(BaseModel):
+    template_name: str = Field(..., min_length=1)
+    language: str = Field(..., min_length=1)
+    parameters: List[str] = Field(default_factory=list)
 
 
 def _require_lane() -> None:
@@ -104,9 +113,16 @@ async def _count_unread(phone: str, last_read_at: Optional[str]) -> int:
 async def list_conversations(
     limit: int = Query(60, ge=1, le=200),
     status: str = Query("open", pattern="^(open|closed|all)$"),
+    q: Optional[str] = Query(None, description="Free text over the WhatsApp name or phone digits."),
+    filter: str = Query("all", pattern="^(all|unread|repliable|closed)$"),
     current_user: dict = Depends(require_billing_view),
 ):
-    """One row per customer who has ever written to us, newest first."""
+    """One row per customer who has ever written to us, newest first.
+
+    `q` and `filter` are applied after the merge/shape step so they narrow the
+    result without changing how threads are grouped. `filter="all"` keeps the
+    legacy `status` param in charge; any other value supersedes it.
+    """
     pipeline: List[Dict[str, Any]] = [
         {"$match": {"kind": "inbound"}},
         {"$sort": {"received_at": -1}},
@@ -156,8 +172,6 @@ async def list_conversations(
     for thread in threads:
         phone = thread["phone"]
         meta = await _conversation_meta(phone)
-        if status != "all" and (meta.get("status") or "open") != status:
-            continue
         unread = await _count_unread(phone, meta.get("last_read_at"))
         rows.append(
             shape_conversation(
@@ -169,8 +183,10 @@ async def list_conversations(
                 meta=meta,
             )
         )
-        if len(rows) >= limit:
-            break
+
+    # Search and filter chips run on the shaped rows, never on the raw events,
+    # so the grouping above is untouched.
+    rows = filter_conversations(rows, q=q, filter=filter, status=status)[:limit]
 
     return {
         "conversations": rows,
@@ -203,7 +219,22 @@ async def get_thread(
         ).sort("created_at", 1)
     ]
 
-    built = build_thread(inbound, outbound)
+    # Delivery receipts live as kind="status" rows in the events collection and
+    # carry only the message id. Join them here, where both collections are
+    # available, and let the pure helper pick the latest per message.
+    message_ids = [m.get("message_id") for m in outbound if m.get("message_id")]
+    status_events: List[Dict[str, Any]] = []
+    if message_ids:
+        status_events = [
+            doc
+            async for doc in database.db.whatsapp_events.find(
+                {"kind": "status", "message_id": {"$in": message_ids}},
+                {"_id": 0, "message_id": 1, "status": 1, "error_code": 1,
+                 "error_title": 1, "received_at": 1, "timestamp": 1},
+            )
+        ]
+
+    built = build_thread(inbound, outbound, status_events=status_events)
     meta = await _conversation_meta(key)
     window = window_state(built["last_inbound_at"])
 
@@ -221,6 +252,89 @@ async def get_thread(
         "assigned_to": meta.get("assigned_to"),
         "opted_out": bool(opted),
         "undeliverable": bool((number or {}).get("undeliverable")),
+    }
+
+
+@router.get("/{phone}/context")
+async def get_context(
+    phone: str,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Who is this number, in the shop's own books?
+
+    Invoices are the only durable record of a customer across firms, so the
+    panel reads them directly. A number with no history returns zeroes rather
+    than an error: an unknown caller is a normal state, not a fault.
+    """
+    key = _clean_phone(phone)
+    empty = {
+        "customer": {
+            "name": "",
+            "city": "",
+            "invoice_count": 0,
+            "total_spend": 0,
+            "last_invoice_at": None,
+            "firm_ids": [],
+        }
+    }
+
+    variants = phone_variants(key)
+    query = {
+        "$or": [
+            {"customer_whatsapp": {"$in": variants}},
+            {"customer_phone": {"$in": variants}},
+        ]
+    }
+    projection = {
+        "_id": 0,
+        "customer_name": 1,
+        "customer_city": 1,
+        "grand_total": 1,
+        "created_at": 1,
+        "firm_id": 1,
+    }
+    try:
+        docs = [
+            doc
+            async for doc in database.db.invoices.find(query, projection).sort("created_at", -1)
+        ]
+    except Exception as exc:  # noqa: BLE001 - a context panel must never break the inbox
+        logger.warning("could not load invoice context for %s: %s", key, exc)
+        return empty
+
+    if not docs:
+        return empty
+
+    total = 0.0
+    firm_ids: List[str] = []
+    last_at = None
+    name = ""
+    city = ""
+    for doc in docs:
+        try:
+            total += float(doc.get("grand_total") or 0)
+        except (TypeError, ValueError):
+            pass
+        firm = doc.get("firm_id") or "NJ"
+        if firm not in firm_ids:
+            firm_ids.append(firm)
+        if doc.get("created_at") and (last_at is None or str(doc["created_at"]) > str(last_at)):
+            last_at = doc["created_at"]
+        # docs are newest first, so the first non-empty name/city wins.
+        if not name and (doc.get("customer_name") or "").strip():
+            name = doc["customer_name"].strip()
+        if not city and (doc.get("customer_city") or "").strip():
+            city = doc["customer_city"].strip()
+
+    return {
+        "customer": {
+            "name": name,
+            "city": city,
+            "invoice_count": len(docs),
+            "total_spend": round(total, 2),
+            "last_invoice_at": last_at,
+            "firm_ids": firm_ids,
+        }
     }
 
 
@@ -296,6 +410,111 @@ async def reply(
         upsert=True,
     )
 
+    return {
+        "sent": True,
+        "message_id": result.get("message_id"),
+        "window": window_state((last_inbound or {}).get("received_at")),
+    }
+
+
+@router.post("/{phone}/template")
+async def send_template(
+    phone: str,
+    spec: TemplateSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """Send an approved template. This is the only way in once the window shut.
+
+    Outside the 24-hour window Meta refuses free-form text, so a template is not
+    a nicety: it is how a reply is physically possible. The template must already
+    be APPROVED, because sending a PENDING one is rejected by Meta with an error
+    that reads like our bug rather than a missing review.
+    """
+    _require_lane()
+    key = _clean_phone(phone)
+
+    template_name = (spec.template_name or "").strip()
+    language = (spec.language or "").strip()
+    if not template_name or not language:
+        raise HTTPException(status_code=400, detail="Template name and language are required.")
+
+    opted = await database.db.whatsapp_optouts.find_one({"phone": key}, {"_id": 0})
+    if opted:
+        raise HTTPException(
+            status_code=400,
+            detail="This person asked to stop. A template to an opt-out is not allowed.",
+        )
+
+    try:
+        raw_templates = await list_templates()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    shaped = [shape_template(raw) for raw in (raw_templates or [])]
+    by_name = [t for t in shaped if (t.get("name") or "") == template_name]
+    if not by_name:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No template named {template_name!r} exists on this account.",
+        )
+    chosen = next((t for t in by_name if (t.get("language") or "") == language), by_name[0])
+    if not chosen.get("approved"):
+        reason = chosen.get("status_meaning") or chosen.get("rejection_meaning") or ""
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Template {template_name!r} is {chosen.get('status') or 'UNKNOWN'}, "
+                f"not APPROVED. {reason}".strip()
+            ),
+        )
+
+    parameters = [str(p) for p in (spec.parameters or [])]
+    payload = template_payload(to_e164(key), template_name, language, parameters)
+
+    record: Dict[str, Any] = {
+        "phone": key,
+        "direction": "out",
+        "kind": "message",
+        "text": chosen.get("body_text") or template_name,
+        "template_name": template_name,
+        "template_language": language,
+        "staff": (current_user or {}).get("username"),
+        "created_at": now_iso(),
+        "sent_at": None,
+        "status": "sending",
+    }
+
+    try:
+        result = await send(payload, category=chosen.get("category"))
+    except ValueError as exc:
+        record["status"] = "failed"
+        record["error"] = str(exc)[:400]
+        await database.db.whatsapp_messages.insert_one(dict(record))
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    record["status"] = "sent"
+    record["message_id"] = result.get("message_id")
+    record["sent_at"] = now_iso()
+    await database.db.whatsapp_messages.insert_one(dict(record))
+
+    await database.db.whatsapp_conversations.update_one(
+        {"phone": key},
+        {
+            "$set": {
+                "phone": key,
+                "last_outbound_at": record["sent_at"],
+                "updated_at": record["sent_at"],
+            },
+            "$setOnInsert": {"status": "open", "created_at": record["created_at"]},
+        },
+        upsert=True,
+    )
+
+    last_inbound = await database.db.whatsapp_events.find_one(
+        inbound_match(key),
+        {"_id": 0, "received_at": 1},
+        sort=[("received_at", -1)],
+    )
     return {
         "sent": True,
         "message_id": result.get("message_id"),

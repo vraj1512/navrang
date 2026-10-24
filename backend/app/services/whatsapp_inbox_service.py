@@ -13,7 +13,7 @@ Pure functions so the window boundary can be tested without waiting a day.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -128,12 +128,18 @@ def build_thread(
     inbound: list,
     outbound: list,
     now: Optional[datetime] = None,
+    status_events: Optional[list] = None,
 ) -> Dict[str, Any]:
     """Merge inbound webhook events with our own replies and notes, oldest first.
 
     Inbound lives in whatsapp_events because that is where Meta's webhook put it.
     Outbound and notes live in whatsapp_messages. Keeping one source each means
     the thread works for messages that arrived before the inbox existed.
+
+    `status_events` are the delivery receipts Meta sends back later (kind
+    "status" rows in the same collection). Sending only proves Meta accepted the
+    message; only a receipt proves it arrived, so the latest receipt replaces the
+    optimistic "sent" we wrote at send time.
     """
     rows = []
     for event in inbound:
@@ -162,6 +168,8 @@ def build_thread(
             }
         )
 
+    apply_delivery_receipts(rows, status_events or [])
+
     rows.sort(key=lambda r: str(r.get("at") or ""))
     last_inbound = None
     for row in rows:
@@ -172,3 +180,105 @@ def build_thread(
 
 def now_iso() -> str:
     return get_ist_now_isoformat()
+
+
+# Meta sends delivery receipts as separate webhook events carrying only the
+# message id, so a receipt can only be joined back to the row we stored at send
+# time by that id. Pure functions so the join is testable without a database.
+
+RECEIPT_STATUSES = ("sent", "delivered", "read", "failed")
+
+
+def latest_delivery_status(status_events: list) -> Dict[str, Dict[str, Any]]:
+    """Newest receipt per message id, from a list of kind="status" events."""
+    latest: Dict[str, Dict[str, Any]] = {}
+    for event in status_events or []:
+        message_id = event.get("message_id")
+        if not message_id:
+            continue
+        status = (event.get("status") or "").lower()
+        if status not in RECEIPT_STATUSES:
+            continue
+        at = event.get("received_at") or event.get("timestamp")
+        previous = latest.get(message_id)
+        # >= so equal timestamps resolve to the later event in the list, which
+        # is insertion order out of the events query.
+        if previous is None or str(at or "") >= str(previous.get("at") or ""):
+            latest[message_id] = {
+                "status": status,
+                "error_code": event.get("error_code"),
+                "error_title": event.get("error_title"),
+                "at": at,
+            }
+    return latest
+
+
+def apply_delivery_receipts(rows: list, status_events: list) -> list:
+    """Upgrade outbound rows with the latest delivery receipt, in place.
+
+    Returns the same list so the caller can chain. Rows without a matching
+    receipt keep whatever status they were stored with.
+    """
+    receipts = latest_delivery_status(status_events)
+    if not receipts:
+        return rows
+    for row in rows:
+        if row.get("direction") != "out":
+            continue
+        receipt = receipts.get(row.get("message_id"))
+        if not receipt:
+            continue
+        row["status"] = receipt["status"]
+        if receipt.get("error_code") is not None:
+            row["error_code"] = receipt["error_code"]
+            row["error"] = receipt.get("error_title") or str(receipt["error_code"])
+    return rows
+
+
+def filter_conversations(
+    rows: list,
+    q: Optional[str] = None,
+    filter: str = "all",
+    status: str = "open",
+) -> list:
+    """Apply the inbox search box and filter chips to already-shaped rows.
+
+    Runs after merging and shaping so it never changes how threads are grouped.
+    `filter` "all" leaves the legacy `status` param in charge; any other value
+    supersedes it, so "closed" alone shows closed threads without also needing
+    status=all. `q` matches the WhatsApp name or any run of digits in the phone,
+    case-insensitively.
+    """
+    value = (filter or "all").lower()
+    needle = (q or "").strip().lower()
+    digits = "".join(ch for ch in needle if ch.isdigit())
+    # Someone pastes "+91 9429159819" or "09429159819"; compare on the last ten
+    # digits too so those forms still match the stored 10-digit key.
+    digit_forms = {d for d in (digits, thread_key(digits), digits[-10:]) if d}
+
+    kept: List[Dict[str, Any]] = []
+    for row in rows:
+        row_status = row.get("status") or "open"
+
+        if value == "unread":
+            if int(row.get("unread") or 0) <= 0:
+                continue
+        elif value == "repliable":
+            if not row.get("can_reply"):
+                continue
+        elif value == "closed":
+            if row_status != "closed":
+                continue
+        else:  # "all": keep the legacy status behaviour
+            if status != "all" and row_status != status:
+                continue
+
+        if needle:
+            name = str(row.get("wa_name") or "").lower()
+            phone = str(row.get("phone") or "")
+            phone_hit = any(form in phone for form in digit_forms)
+            if needle not in name and not phone_hit:
+                continue
+
+        kept.append(row)
+    return kept

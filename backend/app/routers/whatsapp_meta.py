@@ -34,6 +34,31 @@ logger = logging.getLogger(__name__)
 # Words that mean stop. Customer writes beat anything we were about to send.
 STOP_WORDS = {"stop", "stop", "unsubscribe", "optout", "opt-out", "no thanks", "band karo", "બંધ કરો"}
 
+# Meta's App Dashboard "Test" button fires sample inbound messages at the live
+# webhook. They are not customers: they carry this stock profile name and a
+# placeholder non-Indian number such as 16315551181. Left alone they create fake
+# conversations in the inbox and can trip an auto-reply.
+TEST_PROFILE_MARKERS = ("test user name",)
+
+
+def _is_dashboard_test_sample(record: dict, phone_key: str) -> bool:
+    """True only for inbound records Meta's webhook tester clearly generated.
+
+    The profile-name marker is the decisive signal: stock dashboard samples
+    always stamp it. The number is corroborating only: a non-Indian number on
+    its own proves nothing, because a genuine international customer also has
+    one, and the brief is explicit that such messages must keep working. So
+    both branches are gated on the marker; an implausible Indian number is the
+    same sample seen from the number side.
+    """
+    name = str(record.get("profile_name") or "").strip().lower()
+    if not name:
+        return False
+    # Marker only, deliberately. The earlier draft also ORed in a number check,
+    # which reduced to the same boolean and would have dropped genuine
+    # international customers if it had ever been wired the other way.
+    return any(name == marker or name.startswith(marker) for marker in TEST_PROFILE_MARKERS)
+
 
 @router.get("/webhook")
 async def webhook_verify(request: Request):
@@ -126,7 +151,30 @@ async def webhook_receive(request: Request):
     record["received_at"] = get_ist_now_isoformat()
     # Meta sends '919429159819'. Threads, opt-outs and campaigns all key on the
     # 10-digit form, so store it once here instead of normalising on every read.
-    record["phone_key"] = thread_key(record.get("phone"))
+    phone_key = thread_key(record.get("phone"))
+    record["phone_key"] = phone_key
+
+    # Dashboard test samples are not customers. Drop them before anything is
+    # stored, before a conversation exists and before an auto-reply can fire.
+    if record["kind"] == "inbound" and _is_dashboard_test_sample(record, phone_key):
+        logger.info(
+            "ignoring Meta dashboard test sample from %s (profile_name=%r)",
+            phone_key, record.get("profile_name"),
+        )
+        return {"ok": True, "ignored": True}
+
+    # An inbound event with no text (media, unsupported types) would render in
+    # the inbox as an empty "(no text)" bubble, because build_thread maps every
+    # stored inbound event to a message row. That renderer lives outside this
+    # change, so instead of storing a blank event we record why it has no body
+    # and skip the insert. The record still flows through the inbound branch
+    # below with text=None, so the opt-out path (which reads record["text"])
+    # keeps working and never sees an empty string.
+    inbound_has_body = bool(str(record.get("text") or "").strip())
+    if record["kind"] == "inbound":
+        record["has_body"] = inbound_has_body
+        record["unsupported"] = not inbound_has_body
+
     # Meta retries a non-200 for up to 7 days and warns deliveries can duplicate.
     if record["message_id"] and record["status"]:
         dupe = await database.db.whatsapp_events.find_one({
@@ -134,10 +182,11 @@ async def webhook_receive(request: Request):
         })
         if dupe:
             return {"ok": True, "kind": record["kind"], "duplicate": True}
-    try:
-        await database.db.whatsapp_events.insert_one(dict(record))
-    except Exception as exc:  # noqa: BLE001 - never make Meta retry 7 days for our write failure
-        logger.warning("could not store whatsapp event: %s", exc)
+    if not (record["kind"] == "inbound" and not inbound_has_body):
+        try:
+            await database.db.whatsapp_events.insert_one(dict(record))
+        except Exception as exc:  # noqa: BLE001 - never make Meta retry 7 days for our write failure
+            logger.warning("could not store whatsapp event: %s", exc)
 
     matched = 0
     if record["kind"] == "status" and record["message_id"]:

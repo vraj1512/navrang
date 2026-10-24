@@ -35,8 +35,12 @@ export COMPOSE_PROJECT_NAME=navrang
 BACKEND_IMAGE=navrang-backend
 FRONTEND_IMAGE=navrang-frontend
 DOCKER_INSPECT_FMT='{{.State.Health.Status}}'
+DOCKER_RESTART_FMT='{{.RestartCount}}'
 MIN_AVAILABLE_MB=500
 HEALTH_WAIT_SECONDS=120
+BOOT_HEALTH_SECONDS=90      # poll /health for HTTP 200 before claiming success
+BOOT_HEALTH_INTERVAL=3      # seconds between /health attempts
+BOOT_SETTLE_SECONDS=10      # re-check RestartCount after this settle window
 VERSION_FILE="frontend/public/VERSION"
 
 # -------------------------------------------------------------------- output --
@@ -53,6 +57,9 @@ ok()   { printf '%s  ok %s%s\n'  "$G" "$*" "$Z"; }
 DRY_RUN=0
 MODE=deploy
 ALLOW_DIRTY_VERSION=0
+# 1 = a failed boot proof is fatal (see boot_fail). --rollback sets this to 0 so
+# recovering from a bad deploy is never blocked by the check that flagged it.
+STRICT_BOOT=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -110,6 +117,39 @@ wait_for_log() {
   return 1
 }
 
+# Restart count is a different field from DOCKER_INSPECT_FMT (which is health).
+# A missing container reports "missing" instead of aborting under `set -e`.
+restarts_of() {
+  docker inspect -f "$DOCKER_RESTART_FMT" "$1" 2>/dev/null || echo "missing"
+}
+
+# Poll until /health answers HTTP 200. `curl -fsS` fails on any non-2xx, so this
+# proves the app is serving, not merely that the container was created.
+wait_health_ok() {
+  local deadline=$(( SECONDS + BOOT_HEALTH_SECONDS ))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if curl -fsS --max-time 5 http://127.0.0.1:8000/health >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep "$BOOT_HEALTH_INTERVAL"
+  done
+  return 1
+}
+
+# The one place a failed boot is reported. Fatal for deploy/verify; during
+# --rollback (STRICT_BOOT=0) it is advisory so a flapping old image cannot be
+# mistaken for a fresh deploy failure.
+boot_fail() {
+  if [ "$STRICT_BOOT" = 1 ]; then
+    printf '\n%s==> DEPLOY FAILED: %s%s\n' "$R" "$*" "$Z" >&2
+    warn "last 40 lines of nj-backend logs:"
+    docker logs nj-backend --tail 40 2>&1 || true
+    exit 1
+  fi
+  warn "rollback boot check: $*"
+  return 0
+}
+
 redis_password() {
   # Prefer the environment, fall back to .env. Never echo the value.
   if [ -n "${REDIS_PASSWORD:-}" ]; then printf '%s' "$REDIS_PASSWORD"; return; fi
@@ -142,6 +182,27 @@ do_verify() {
   wait_healthy nj-backend
   wait_healthy nj-frontend
 
+  # Boot proof: `docker compose up -d` returning 0 only means the container was
+  # created. A NameError crash-loops the app while Docker keeps restarting it, so
+  # success is proven from outside: poll /health for HTTP 200, require a zero
+  # restart count, then re-check after a settle window to catch a crash-loop
+  # rather than a single lucky boot.
+  log "Proving the app actually booted (health + restart count)"
+  if ! wait_health_ok; then
+    boot_fail "/health never returned HTTP 200 within ${BOOT_HEALTH_SECONDS}s"
+  fi
+  ok "backend answering HTTP 200 on /health"
+
+  local boot_restarts
+  boot_restarts="$(restarts_of nj-backend)"
+  [ "$boot_restarts" = 0 ] \
+    || boot_fail "nj-backend RestartCount=$boot_restarts right after boot (expected 0)"
+  sleep "$BOOT_SETTLE_SECONDS"
+  boot_restarts="$(restarts_of nj-backend)"
+  [ "$boot_restarts" = 0 ] \
+    || boot_fail "nj-backend is crash-looping (RestartCount=$boot_restarts after ${BOOT_SETTLE_SECONDS}s)"
+  ok "nj-backend stable (restarts=0 after ${BOOT_SETTLE_SECONDS}s)"
+
   local health
   health="$(curl -fsS --max-time 15 http://127.0.0.1:8000/health || true)"
   echo "  /health: $health"
@@ -169,7 +230,7 @@ do_verify() {
   served="$(curl -fsS --max-time 15 http://127.0.0.1:3000/VERSION || echo '<unreachable>')"
   echo "  served /VERSION: $served"
   if [ -n "$expect" ] && [ "$served" != "$expect" ]; then
-    die "frontend serves /VERSION=$served but we deployed $expect (was GIT_SHA exported before the build?)"
+    boot_fail "frontend serves /VERSION=$served but we deployed $expect (was GIT_SHA exported before the build?)"
   fi
 
   # End-to-end through the public edge (host nginx in front of the containers).
@@ -201,6 +262,9 @@ do_rollback() {
   [ "$DRY_RUN" = 1 ] || clear_worker_locks
 
   run docker compose up -d backend scheduler radhika-rates frontend
+  # Rollback is recovery, so the boot proof in do_verify is advisory here: a
+  # flapping old image must not block the rollback that is trying to fix things.
+  STRICT_BOOT=0
   [ "$DRY_RUN" = 1 ] || do_verify ""
   log "ROLLBACK DONE"
 }

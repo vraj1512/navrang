@@ -10,7 +10,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, Loader2, Megaphone, Play, Send, Square, Users, X,
+  AlertTriangle, Download, Loader2, Megaphone, Play, Send, Square, Upload, Users, X,
 } from 'lucide-react';
 import { get, post, del, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
@@ -84,6 +84,10 @@ export default function WhatsAppCampaigns() {
   const [audience, setAudience] = useState(null);
   const [busy, setBusy] = useState('');
   const [testTo, setTestTo] = useState('');
+  const [csvOpen, setCsvOpen] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [csvResult, setCsvResult] = useState(null);
+  const [exportingId, setExportingId] = useState('');
 
   const loadAll = useCallback(async () => {
     try {
@@ -122,6 +126,23 @@ export default function WhatsAppCampaigns() {
   const selected = useMemo(
     () => templates.find((t) => t.name === templateName),
     [templates, templateName]
+  );
+
+  // Quota maths for the bar. remaining === null means Meta published no ceiling.
+  const quota = useMemo(() => {
+    if (!limits) return null;
+    const cap = Number(limits.daily_cap) || 0;
+    const used = Number(limits.used_24h) || 0;
+    const raw = limits.remaining;
+    const remaining = raw === null || raw === undefined ? null : Number(raw);
+    const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+    return { cap, used, remaining, pct };
+  }, [limits]);
+
+  // Sending more than what is left means the tail of the list fails.
+  const overQuota = Boolean(
+    quota && quota.remaining !== null && audience
+    && Number(audience.real_send) > quota.remaining
   );
 
   // Resize the mapping list whenever the chosen template changes.
@@ -264,6 +285,54 @@ export default function WhatsAppCampaigns() {
     }
   };
 
+  // Check a pasted list against our records. Display only: the create call
+  // still derives the audience from invoices, so this never becomes the send list.
+  const importCsv = async () => {
+    if (!csvText.trim()) { toast.error('Paste at least one number first'); return; }
+    setBusy('import');
+    try {
+      const r = await post('/whatsapp/campaigns/import', { csv_text: csvText });
+      const d = r.data || r;
+      const found = Number(d.found ?? d.count ?? d.valid ?? d.matched ?? 0);
+      const rejected = Number(d.rejected ?? d.invalid ?? d.skipped ?? 0);
+      setCsvResult({
+        found: Number.isFinite(found) ? found : 0,
+        rejected: Number.isFinite(rejected) ? rejected : 0,
+        numbers: d.numbers || d.found_numbers || d.valid_numbers || [],
+      });
+      toast.success(`Checked ${found + rejected} pasted numbers.`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not check that list'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const exportCampaign = async (c) => {
+    setExportingId(c.id);
+    try {
+      const r = await get(`/whatsapp/campaigns/${c.id}/export`, { responseType: 'text' });
+      const csv = typeof r.data === 'string' ? r.data : String(r.data ?? '');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const safeName = String(c.name || 'campaign')
+        .replace(/[^a-z0-9._-]+/gi, '-')
+        .replace(/^-+|-+$/g, '') || 'campaign';
+      const stamp = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `whatsapp-${safeName}-${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not export this campaign'));
+    } finally {
+      setExportingId('');
+    }
+  };
+
   return (
     <section className="mt-4 overflow-hidden rounded-2xl"
              style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
@@ -373,6 +442,58 @@ export default function WhatsAppCampaigns() {
               </p>
             )}
 
+            <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${T.line}` }}>
+              <button type="button" onClick={() => setCsvOpen((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold"
+                      style={{ backgroundColor: T.sunk, color: T.soft }}>
+                <Upload size={11} />
+                {csvOpen ? 'Hide pasted list' : 'Paste numbers'}
+              </button>
+
+              {csvOpen && (
+                <div className="mt-2 space-y-2">
+                  <p className="text-[10px]" style={{ color: T.mute }}>
+                    Check a pasted list against our records. This does not change who the campaign
+                    sends to.
+                  </p>
+                  <textarea
+                    value={csvText}
+                    onChange={(e) => setCsvText(e.target.value)}
+                    rows={4}
+                    placeholder="One number per line, or comma separated"
+                    style={{ ...inputStyle, width: '100%', fontFamily: 'monospace', resize: 'vertical' }}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={importCsv} disabled={busy === 'import'}
+                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold disabled:opacity-40"
+                            style={{ backgroundColor: T.wine, color: T.surface }}>
+                      {busy === 'import' ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
+                      Import
+                    </button>
+                    {csvResult && (
+                      <p className="text-[10px] tabular-nums" style={{ color: T.soft }}>
+                        {csvResult.found} found, {csvResult.rejected} rejected
+                      </p>
+                    )}
+                  </div>
+                  {csvResult && (
+                    <p className="text-[10px]" style={{ color: T.mute }}>
+                      {csvResult.found} of the pasted numbers match a customer record. The send list is
+                      still counted from invoices, so treat this as a check only.
+                    </p>
+                  )}
+                  {csvResult?.numbers?.length > 0 && (
+                    <div className="max-h-24 space-y-0.5 overflow-y-auto rounded-lg p-2"
+                         style={{ backgroundColor: T.sunk }}>
+                      {csvResult.numbers.slice(0, 50).map((n) => (
+                        <p key={n} className="font-mono text-[10px]" style={{ color: T.soft }}>{n}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input style={{ ...inputStyle, flex: '1 1 130px' }} value={segName}
                      onChange={(e) => setSegName(e.target.value)} placeholder="Audience name" />
@@ -431,6 +552,54 @@ export default function WhatsAppCampaigns() {
             </div>
           )}
 
+          {quota && (
+            <div className="rounded-xl p-3" style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: T.mute }}>
+                  Daily quota
+                </p>
+                {quota.remaining === null && (
+                  <span className="text-[10px] font-semibold" style={{ color: T.mute }}>
+                    Meta did not publish a ceiling
+                  </span>
+                )}
+              </div>
+
+              {quota.remaining !== null ? (
+                <>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ backgroundColor: T.sunk }}>
+                    <div className="h-full rounded-full"
+                         style={{
+                           width: `${quota.pct}%`,
+                           backgroundColor: quota.pct > 85 ? T.owed
+                             : quota.pct > 60 ? T.gold : T.paid,
+                           transition: 'width 600ms cubic-bezier(0.32,0.72,0,1)',
+                         }} />
+                  </div>
+                  <p className="mt-1 text-[10px] tabular-nums" style={{ color: T.soft }}>
+                    {quota.used} of {quota.cap} used, {quota.remaining} left today
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1 text-[10px]" style={{ color: T.mute }}>
+                  Sends are paced by your quality tier instead of a hard daily count.
+                </p>
+              )}
+
+              {overQuota && (
+                <p className="mt-1.5 flex items-start gap-1 rounded-lg px-2 py-1.5 text-[10px] font-semibold"
+                   style={{ backgroundColor: T.badBg, color: T.owed }}>
+                  <AlertTriangle size={11} className="mt-0.5 shrink-0" />
+                  <span>
+                    This draft would message {audience.real_send} people but only {quota.remaining} still
+                    fit in the {limits.window_hours || 24}h window. Messages past the ceiling fail, so
+                    saving is blocked. Shrink the audience or wait for the window to roll over.
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={countAudience} disabled={!templateName || busy === 'count'}
                     className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold disabled:opacity-40"
@@ -439,7 +608,8 @@ export default function WhatsAppCampaigns() {
               Count who gets it
             </button>
             {audience && (
-              <button type="button" onClick={createDraft} disabled={busy === 'create' || audience.real_send === 0}
+              <button type="button" onClick={createDraft}
+                      disabled={busy === 'create' || audience.real_send === 0 || overQuota}
                       className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold disabled:opacity-40"
                       style={{ backgroundColor: T.wine, color: '#FFF7E8' }}>
                 {busy === 'create' ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
@@ -532,6 +702,15 @@ export default function WhatsAppCampaigns() {
                     {c.template_name}
                   </span>
                   <span className="ml-auto flex items-center gap-1.5">
+                    <button type="button" onClick={() => exportCampaign(c)} disabled={exportingId === c.id}
+                            title="Download this campaign's recipients as a CSV"
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold disabled:opacity-40"
+                            style={{ backgroundColor: T.sunk, color: T.soft }}>
+                      {exportingId === c.id
+                        ? <Loader2 size={10} className="animate-spin" />
+                        : <Download size={10} />}
+                      CSV
+                    </button>
                     {c.status === 'draft' && (
                       <>
                         <button type="button" onClick={() => start(c.id)} disabled={busy === c.id}

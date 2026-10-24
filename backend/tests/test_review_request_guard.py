@@ -42,7 +42,15 @@ def run(monkeypatch, already_asked):
     )
     invoices = Coll(invoice)
     reviews = Coll({"sent_at": "2026-10-23T21:00:00+05:30"} if already_asked else None)
-    monkeypatch.setattr(billing.database, "db", SimpleNamespace(invoices=invoices, review_requests=reviews))
+    # is_opted_out reads whatsapp_optouts on every send. The stub predates that
+    # check, so the fake DB must provide it or the test fails on an AttributeError
+    # that has nothing to do with what it is testing. None means "not opted out".
+    optouts = Coll(None)
+    monkeypatch.setattr(
+        billing.database,
+        "db",
+        SimpleNamespace(invoices=invoices, review_requests=reviews, whatsapp_optouts=optouts),
+    )
     monkeypatch.setattr(billing, "verify_firm_access", lambda firm_id, request: firm_id)
     monkeypatch.setattr(billing, "create_audit_log", lambda **kwargs: asyncio.sleep(0))
 
