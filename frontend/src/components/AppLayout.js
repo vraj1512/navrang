@@ -29,7 +29,7 @@ export default function AppLayout({ children, hideBottomNavigation = false }) {
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <main className={`min-w-0 flex-1 overflow-auto ${hideBottomNavigation ? 'pb-0' : 'pb-24 md:pb-0'}`}>
+      <main className={`min-w-0 flex-1 overflow-auto ${hideBottomNavigation ? 'pb-0' : 'pb-bottom-nav'}`}>
         {children}
       </main>
 

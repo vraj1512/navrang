@@ -187,7 +187,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="px-4 md:px-8 py-4 pb-24 md:pb-8 bg-[#FAFBFC] min-h-screen">
+      <div className="px-4 md:px-8 py-4 pb-bottom-nav md:pb-8 bg-[#FAFBFC]">
         {/* Profile card */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4 text-center">
           <div className="w-16 h-16 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">

@@ -842,3 +842,15 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 @media (prefers-reduced-motion: reduce) {
   .nj-rise { animation: none; }
 }
+
+/* Bottom-nav clearance.
+   The mobile nav is fixed with a raised POS button that sits ~32px above the
+   bar, so the real occupied height is bar (~76px) + offset (10px) + the part
+   that pokes up (~32px). 7.5rem covers it; 6rem (pb-24) did not, which is how
+   the last card and the logout row ended up underneath it. */
+.pb-bottom-nav {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem);
+}
+@media (min-width: 768px) {
+  .pb-bottom-nav { padding-bottom: 0; }
+}

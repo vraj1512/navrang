@@ -111,6 +111,7 @@ from app.routers.whatsapp_campaigns import router as whatsapp_campaigns_router
 from app.routers.whatsapp_inbox import router as whatsapp_inbox_router
 from app.routers.whatsapp_insights import router as whatsapp_insights_router
 from app.routers.whatsapp_segments import router as whatsapp_segments_router
+from app.routers.whatsapp_automations import router as whatsapp_automations_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -446,6 +447,7 @@ app.include_router(whatsapp_campaigns_router, prefix="/api")
 app.include_router(whatsapp_inbox_router, prefix="/api")
 app.include_router(whatsapp_insights_router, prefix="/api")
 app.include_router(whatsapp_segments_router, prefix="/api")
+app.include_router(whatsapp_automations_router, prefix="/api")
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")
