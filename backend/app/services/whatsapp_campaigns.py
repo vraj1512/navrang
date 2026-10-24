@@ -305,7 +305,9 @@ async def fetch_messaging_limits() -> Dict[str, Any]:
         "daily_cap": parse_tier_limit(tier) if cap_known else None,
         "cap_known": cap_known,
         "cap_note": (
-            f"Meta allows {parse_tier_limit(tier):,} unique customers per 24 hours ({tier})."
+            f"Meta allows {parse_tier_limit(tier):,} unique customers per 24 hours ({tier}). "
+                 "Only sends from this ERP are counted, so anything AiSensy sent today "
+                 "also uses the same ceiling and is not visible here."
             if cap_known
             else "Meta does not publish a daily recipient tier for this number, so "
                  "the campaign ceiling is our own safety limit, not a Meta figure."
