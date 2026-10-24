@@ -427,8 +427,11 @@ const STYLES = `
 .posx .empty .ring svg{ width:28px; height:28px; }
 .posx .empty .et{ font-weight:700; font-size:15px; color:var(--ink-soft); } .posx .empty .es{ font-size:12.5px; margin-top:5px; max-width:230px; line-height:1.5; }
 .posx .skitem{ display:flex; align-items:center; gap:13px; padding:14px; border-radius:16px; background:var(--card); box-shadow:var(--sh); margin-bottom:11px; }
-.posx .sk{ background:linear-gradient(90deg,var(--rule-soft) 25%,#F6EFDD 50%,var(--rule-soft) 75%); background-size:200% 100%; animation:posxshimmer 1.3s infinite; border-radius:8px; }
-@keyframes posxshimmer{ 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+.posx .sk{ position:relative; overflow:hidden; background:var(--rule-soft); border-radius:8px; }
+/* Shimmer on a pseudo-element with transform, not background-position:
+   background-position repaints every frame and janks the PWA on phones. */
+.posx .sk::before{ content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,#F6EFDD,transparent); transform:translateX(-100%); animation:posxshimmer 1.3s ease-in-out infinite; }
+@keyframes posxshimmer{ 0%{transform:translateX(-100%);} 100%{transform:translateX(100%);} }
 .posx .sk.av{ width:48px; height:48px; border-radius:13px; flex:none; }
 .posx .sk.l1{ height:12px; width:54%; } .posx .sk.l2{ height:10px; width:34%; margin-top:8px; } .posx .sk.amt{ height:14px; width:74px; }
 

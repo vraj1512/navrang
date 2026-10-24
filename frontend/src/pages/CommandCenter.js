@@ -64,7 +64,7 @@ function BarChart({ data, accent, muted }) {
 
 /* ─── Loading skeleton ──────────────────────────────────────────────────── */
 function Skeleton({ w = '100%', h = 20, r = 6 }) {
-  return <div style={{ width: w, height: h, borderRadius: r, background: 'linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%)', backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite' }} />;
+  return <div className="cc-skel" style={{ width: w, height: h, borderRadius: r }} />;
 }
 
 /* ─── Helpers ───────────────────────────────────────────────────────────── */
@@ -239,7 +239,13 @@ export default function CommandCenter() {
   return (
     <>
       <style>{`
-        @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+        /* Skeleton shimmer via transform on a pseudo-element. Animating
+           background-position repaints every frame, and a global shimmer
+           keyframe here was overriding the transform-based one in
+           InstallmentGrid.css. Renamed cc-shimmer to stop the collision. */
+        .cc-skel { position: relative; overflow: hidden; background: #E2E8F0; }
+        .cc-skel::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #F1F5F9, transparent); transform: translateX(-100%); animation: cc-shimmer 1.4s ease-in-out infinite; }
+        @keyframes cc-shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
         @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.4} }
 
         /* Command Center responsive grid */

@@ -89,8 +89,11 @@ const STYLES = `
 .tc-root .hero .htop{display:flex;justify-content:space-between;align-items:center;}
 .tc-root .hero .htop .lbl{color:#D9BE8E;}
 .tc-root .hero .live{display:inline-flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8FE0B0;font-weight:700;background:rgba(143,224,176,.12);padding:5px 10px;border-radius:999px;}
-.tc-root .hero .live .dot{width:6px;height:6px;border-radius:50%;background:#8FE0B0;animation:tcpulse 2s infinite;}
-@keyframes tcpulse{0%{box-shadow:0 0 0 0 rgba(143,224,176,.5);}70%{box-shadow:0 0 0 6px rgba(143,224,176,0);}100%{box-shadow:0 0 0 0 rgba(143,224,176,0);}}
+.tc-root .hero .live .dot{position:relative;width:6px;height:6px;border-radius:50%;background:#8FE0B0;}
+/* Ring pulse on a pseudo-element with transform+opacity: box-shadow repaints
+   the whole hero every frame, which janks the PWA on phones. */
+.tc-root .hero .live .dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(143,224,176,.5);opacity:0;animation:tcpulse 2s ease-out infinite;}
+@keyframes tcpulse{0%{transform:scale(1);opacity:.6;}70%{transform:scale(3);opacity:0;}100%{transform:scale(3);opacity:0;}}
 .tc-root .hero .big{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:40px;line-height:1;letter-spacing:-.02em;color:#FFF7E8;margin:14px 0 6px;}
 .tc-root .hero .big .cur{font-size:24px;color:var(--gold);margin-right:2px;}
 .tc-root .hero .subline{font-size:12.5px;color:#D9C6A6;}
@@ -196,8 +199,11 @@ const STYLES = `
 .tc-root .empty .et{font-weight:700;font-size:15px;color:var(--ink-soft);}
 .tc-root .empty .es{font-size:12px;margin-top:5px;}
 .tc-root .skel-row{display:flex;align-items:center;gap:13px;padding:12px 12px;}
-.tc-root .sk{background:linear-gradient(90deg,var(--rule-soft) 25%,#F6EFDD 50%,var(--rule-soft) 75%);background-size:200% 100%;animation:tcshimmer 1.3s infinite;border-radius:8px;}
-@keyframes tcshimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+.tc-root .sk{position:relative;overflow:hidden;background:var(--rule-soft);border-radius:8px;}
+/* Shimmer on a pseudo-element with transform, not background-position:
+   background-position repaints every frame and janks the PWA on phones. */
+.tc-root .sk::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#F6EFDD,transparent);transform:translateX(-100%);animation:tcshimmer 1.3s ease-in-out infinite;}
+@keyframes tcshimmer{0%{transform:translateX(-100%);}100%{transform:translateX(100%);}}
 .tc-root .sk.av{width:42px;height:42px;border-radius:14px;flex:none;}
 .tc-root .sk.l1{height:12px;width:52%;}
 .tc-root .sk.l2{height:10px;width:32%;margin-top:8px;}
