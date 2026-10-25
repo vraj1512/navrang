@@ -1699,3 +1699,157 @@
 .led-datepop .led-btn-wine:hover:not(:disabled) {
   background: var(--led-wine-soft);
 }
+
+/* ── independent desktop panes ──────────────────────────────────────────
+ * The left column scrolls the entries, the right column scrolls the
+ * settlements, and neither moves the other. The page itself does not scroll
+ * on desktop, so the balance bridge stays on screen while you read rows.
+ * Below 1024px the page scrolls normally and the mobile tab switch shows one
+ * column at a time: nested scroll panes on a phone are a trap.
+ */
+@media (min-width: 1024px) {
+  .ledger-v2 {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .ledger-v2 .led-topbar {
+    flex: none;
+  }
+  .ledger-v2 .led-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  .ledger-v2 .led-bridge,
+  .ledger-v2 .led-errbar,
+  .ledger-v2 .led-mobtabs {
+    flex: none;
+  }
+  .ledger-v2 .led-columns {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    margin-top: 16px;
+  }
+  .ledger-v2 .led-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+  /* The header sits above the scroll area, so it can never scroll away. */
+  .ledger-v2 .led-colhead {
+    position: static;
+    flex: none;
+    padding: 0 2px 10px;
+    background: none;
+  }
+  .ledger-v2 .led-colscroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px 2px 24px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--led-rule) transparent;
+  }
+  .ledger-v2 .led-colscroll::-webkit-scrollbar {
+    width: 9px;
+  }
+  .ledger-v2 .led-colscroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .ledger-v2 .led-colscroll::-webkit-scrollbar-thumb {
+    background: var(--led-rule);
+    border-radius: 99px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .ledger-v2 .led-colscroll::-webkit-scrollbar-thumb:hover {
+    background: var(--led-ink-mute);
+    background-clip: content-box;
+  }
+  .ledger-v2 .led-footnote {
+    display: none;
+  }
+}
+
+/* ── mobile: touch targets, safe area, no zoom-on-focus ──────────────── */
+@media (max-width: 640px) {
+  .ledger-v2 {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .ledger-v2 .led-shell {
+    padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Blur on a sticky bar costs a repaint on every scroll frame. Solid is
+     indistinguishable here and much cheaper on a mid-range Android. */
+  .ledger-v2 .led-topbar {
+    backdrop-filter: none;
+    background: rgba(247, 244, 239, 0.985);
+  }
+  .ledger-v2 button,
+  .ledger-v2 .led-chip,
+  .ledger-v2 .led-act,
+  .ledger-v2 .led-rbtn,
+  .ledger-v2 .led-switcher {
+    touch-action: manipulation;
+  }
+  .ledger-v2 .led-chip {
+    height: 40px;
+    padding: 0 14px;
+  }
+  .ledger-v2 .led-sortbtn {
+    height: 40px;
+    padding: 0 13px;
+  }
+  .ledger-v2 .led-hdr-add {
+    width: 42px;
+    height: 42px;
+  }
+  .ledger-v2 .led-mobtabs button {
+    height: 46px;
+  }
+  .ledger-v2 .led-act {
+    height: 44px;
+  }
+  /* Two 23px buttons do not fit a thumb. Stack them so each one is a real
+     target without widening the row. */
+  .ledger-v2 .led-reorder {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ledger-v2 .led-rbtn {
+    width: 30px;
+    height: 30px;
+  }
+  /* 16px is the threshold below which iOS Safari zooms the page on focus. */
+  .ledger-v2 .led-searchwrap input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .ledger-v2 .led-datepop input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .ledger-v2 .led-inlinedate {
+    padding: 5px 0;
+    margin-top: -5px;
+    margin-bottom: -5px;
+  }
+  .ledger-v2 .led-thumb,
+  .ledger-v2 .led-addthumb {
+    width: 34px;
+    height: 42px;
+  }
+  .ledger-v2 .led-thumbs .more {
+    height: 42px;
+  }
+}
