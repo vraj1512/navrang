@@ -14,10 +14,12 @@ from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.dependencies import (
     get_current_user, require_role, verify_firm_access, firm_scope_filter,
-    firm_document_guard,
+    firm_document_guard, cross_firm_write_note,
 )
 
-_return_guard = firm_document_guard("supplier_returns", "return_id")
+_return_guard = firm_document_guard(
+    "supplier_returns", "return_id", allow_admin_cross_firm=True
+)
 from app.services.cache_service import invalidate_cache
 from app.utils.doc_utils import sanitize_doc
 
@@ -437,6 +439,7 @@ async def update_supplier_return(
 async def delete_supplier_return(
     return_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    request: Request = None,
     _: None = Depends(_return_guard)
 ):
     """
@@ -489,6 +492,7 @@ async def delete_supplier_return(
                     "entry_id": supplier_return.get('entry_id'),
                     "item_index": supplier_return.get('item_index'),
                     "fine_metal_returned": supplier_return.get('fine_metal_returned'),
+                    **cross_firm_write_note(request),
                 },
                 session=active_session,
             )

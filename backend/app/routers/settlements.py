@@ -21,10 +21,12 @@ from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import (
     get_current_user, require_role, require_settlement_access, verify_firm_access,
-    firm_scope_filter, firm_document_guard,
+    firm_scope_filter, firm_document_guard, cross_firm_write_note,
 )
 
-_settlement_guard = firm_document_guard("settlements", "settlement_id")
+_settlement_guard = firm_document_guard(
+    "settlements", "settlement_id", allow_admin_cross_firm=True
+)
 from app.services.cache_service import invalidate_cache
 from app.utils.audit import create_audit_log
 from app.services.r2_service import get_r2_client
@@ -618,6 +620,7 @@ async def attach_settlement_voucher_images(
 async def delete_settlement(
     settlement_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    request: Request = None,
     _: None = Depends(_settlement_guard)
 ):
     """Delete settlement, its images from R2, and invalidate related cache"""
@@ -661,7 +664,8 @@ async def delete_settlement(
             details={
                 "settlement_number": settlement.get("id"),
                 "supplier_id": settlement.get("supplier_id"),
-                "amount": settlement.get("amount")  # BUG C FIX: field is "amount", not "total_amount"
+                "amount": settlement.get("amount"),  # BUG C FIX: field is "amount", not "total_amount"
+                **cross_firm_write_note(request),
             },
             session=active_session,
         )
