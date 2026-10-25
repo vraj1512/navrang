@@ -729,3 +729,52 @@ Left deliberately, both mandated by the project's `DESIGN.md`:
 Remaining 6 `cramped-padding` hits are false positives on centred calendar
 cells and a `border-top`-only stat block; they did not change under a
 10px inset test.
+
+## 24. Validation pass
+
+Everything below was actually run, not asserted.
+
+| Check | Command | Result |
+|---|---|---|
+| Frontend build | `craco build` | compiled |
+| Ledger unit tests | `craco test --testPathPattern="features/ledger\|LedgerView"` | 28 passed |
+| Backend endpoint tests | `pytest tests/test_ledger_order_and_dates.py` | 17 passed |
+| Design detector | `impeccable detect features/ledger pages/LedgerViewV2.js` | 4 findings, all Space Grotesk (mandated) |
+| Prop wiring | parse audit of page vs component declarations | 4 components, 0 missing props |
+| CSS coverage | audit both directions | 0 classes used but undefined |
+| Icon-button a11y | audit of `<button>` blocks | 12 icon-only buttons, all with `aria-label` |
+
+### What the tests found
+
+1. **The bridge arithmetic agrees with the server.** `deriveTotals` exposes
+   `computedFinePending` / `computedCashPending` alongside the server's
+   `total_fine_pending` / `total_cash_pending`, and the test asserts they are
+   equal on the prototype fixture (370.500 g and ₹49,460). If those two ever
+   disagree, the ledger is showing one number and the API another.
+2. **The DB stub for the order endpoint needed attribute access.** The router
+   reads collections both as `db[name]` and `db.suppliers`. The test caught that
+   the fake only implemented one, which is exactly the kind of thing a
+   hand-written stub hides.
+3. **A date test was clock-dependent** and would have started failing on
+   2026-10-30. Fixed to use fixed past dates.
+4. **The settled-out `+` button was a dead prop.** `LedgerColumn` declared
+   `addMenu` that the page never passed, so the planned "add supplier return"
+   action (#14) was unreachable from the page except through a row. Replaced
+   with a working `menuItems` dropdown: Record settlement, Supplier return.
+5. **`canEdit` on the bridge was a bare prop**, so it was always true by
+   accident rather than by decision. Now `canEdit={canCreate}`.
+
+### Known gap, not fixed here
+
+`/settlement`, `/jewellery-entry` and `/supplier-returns` do **not** read a
+`?supplier=` query param, so "Add entry" and "Record settlement" land on the
+right form with the supplier still to be picked. This is pre-existing (v1
+behaved the same). Fixing it means touching three forms, which is outside this
+change and would collide with the concurrent session. Recorded as a follow-up.
+
+### Deliberate non-verification
+
+No RTL render test. `@testing-library/react` is not a dependency of this
+project and adding it would touch `package.json` / `package-lock.json` while
+another session is editing the tree. The money maths was moved into
+`derive.js` specifically so it could be tested without a renderer.
