@@ -102,6 +102,16 @@ def name_key(name):
     return " ".join(name_tokens(name))
 
 
+_ESCAPE = re.compile(r'\\(["\'\\nrt])')
+
+
+def clean_text(value):
+    """Undo MySQL escapes if an older extract still carries them."""
+    if not isinstance(value, str):
+        return value
+    return _ESCAPE.sub(lambda m: {"n": "\n", "r": "\r", "t": "\t"}.get(m.group(1), m.group(1)), value)
+
+
 def city_key(city):
     return " ".join(name_tokens(city))
 
@@ -234,14 +244,14 @@ def summarize(plan):
 def build_insert(record, family_id):
     return {
         "id": str(uuid.uuid4()),
-        "name": record["name"],
-        "prefix": record["prefix"] or None,
-        "father_name": record["father_name"] or None,
+        "name": clean_text(record["name"]),
+        "prefix": clean_text(record["prefix"]) or None,
+        "father_name": clean_text(record["father_name"]) or None,
         "contact": record["contact"] or None,
-        "address": record["address"] or None,
-        "city": record["city"] or None,
-        "village": record["village"] or None,
-        "state": record["state"] or None,
+        "address": clean_text(record["address"]) or None,
+        "city": clean_text(record["city"]) or None,
+        "village": clean_text(record["village"]) or None,
+        "state": clean_text(record["state"]) or None,
         "pincode": record["pincode"] or None,
         "aadhar": None,
         "pan": None,
@@ -249,7 +259,7 @@ def build_insert(record, family_id):
         "business_name": None,
         "community": None,
         "religion": record["religion"] or None,
-        "caste": record["caste"] or None,
+        "caste": clean_text(record["caste"]) or None,
         "family_id": family_id,
         "firm_id": "NJ",
         "munim_user_id": record["munim_user_id"],
@@ -268,7 +278,7 @@ def merge_update(existing, record):
     update = {}
     for field in FILL_FIELDS:
         if not existing.get(field) and record.get(field):
-            update[field] = record[field]
+            update[field] = clean_text(record[field])
     if not existing.get("munim_user_id"):
         update["munim_user_id"] = record["munim_user_id"]
     if not existing.get("source"):
