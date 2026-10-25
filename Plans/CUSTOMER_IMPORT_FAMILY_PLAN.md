@@ -286,6 +286,25 @@ docker exec -e SOURCE_DB=navratna_production nj-backend \
 - **Pre-import phone quality**: 268 of 322 were plain valid 10-digit numbers,
   53 empty, 1 unusable (`0848599339`, Krisha Anandpara).
 
+### Live ERP integrity
+
+- 321 invoices: **0 orphan `customer_id`, 0 without a `customer_id`, 0 that
+  cannot be matched to a customer by id, name or phone**. Every bill belongs to
+  someone in the directory.
+- 22 invoices carry a customer name that differs from the linked record. These
+  are pre-existing; the import relinked one invoice and its name matched. Campaign
+  greetings use the customer record, not the invoice field.
+- The two duplicate guards were proved on a scratch copy, not assumed: a second
+  row with an existing `munim_user_id` is rejected, a second row with an existing
+  phone is rejected, and two phone-less customers coexist.
+- Rollback was executed on a scratch copy, not just dry-run: it left exactly
+  **322 customers matching the pre-import ids, 0 import rows and 321 invoices**,
+  and removed the import tags from the originals.
+- Households: 19 groups, none without a phone, none with two phones, no phone
+  shared between groups, no family tag on a deleted row.
+- The 12 legacy `community` values (9 Hindu, 3 Muslim) were copied into
+  `religion` so the new field is populated; `community` is kept for history.
+
 ## 12. Order of deployment
 
 1. Review the CSV (`/tmp/munim_customer_import_report.csv`).
@@ -306,5 +325,7 @@ app) but the family UI will not be visible until the new frontend is live.
   cannot be messaged.
 - Fix Krisha Anandpara's number: `0848599339` is not a valid 10-digit mobile, so
   she is not messageable today.
+- 22 live invoices show a name different from the linked customer. Pre-existing
+  data, not caused by the import; review them when you next touch those bills.
 - The 3 shared-phone pairs: one looks like a typo (Meghanathi / Girinami). Fix
   the number on the wrong record before the first campaign.
