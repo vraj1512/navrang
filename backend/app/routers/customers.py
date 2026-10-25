@@ -7,6 +7,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import Optional
 import logging
 import re
+import uuid as _uuid
 
 # Import dependencies from app/
 from app import database
@@ -16,6 +17,7 @@ from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_customer_access
 from app.utils.security import sanitize_mongodb_input
+from app.services.customer_families import family_suggestions, surname_of
 
 
 
@@ -241,6 +243,166 @@ async def get_customers(
     result["customers"] = customers_out
     del result["items"]
     return result
+
+def _family_brief(customer: dict) -> dict:
+    """Just enough of a customer to render a family member row."""
+    return {
+        "id": customer.get("id"),
+        "name": customer.get("name"),
+        "contact": customer.get("contact"),
+        "father_name": customer.get("father_name"),
+        "city": customer.get("city"),
+        "village": customer.get("village"),
+        "religion": customer.get("religion"),
+        "caste": customer.get("caste"),
+        "family_id": customer.get("family_id"),
+        "legacy_total_spend": customer.get("legacy_total_spend") or 0,
+    }
+
+
+@router.get("/customers/families")
+async def list_families(_: dict = Depends(require_customer_access)):
+    """Linked households, one row per family_id, plus the unlinked count."""
+    projection = {
+        "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
+        "city": 1, "village": 1, "religion": 1, "caste": 1, "family_id": 1,
+        "legacy_total_spend": 1,
+    }
+    groups = {}
+    unlinked = 0
+    async for doc in database.db.customers.find({"deleted_at": None}, projection):
+        family_id = doc.get("family_id")
+        if not family_id:
+            unlinked += 1
+            continue
+        groups.setdefault(family_id, []).append(doc)
+
+    families = []
+    for family_id, members in groups.items():
+        members.sort(key=lambda m: (-(m.get("legacy_total_spend") or 0), m.get("name") or ""))
+        head = members[0]
+        families.append({
+            "family_id": family_id,
+            "name": head.get("name"),
+            "member_count": len(members),
+            "contacts": [m.get("contact") for m in members if m.get("contact")],
+            "religion": head.get("religion"),
+            "caste": head.get("caste"),
+            "total_legacy_spend": round(sum(m.get("legacy_total_spend") or 0 for m in members), 2),
+            "members": [_family_brief(m) for m in members],
+        })
+    families.sort(key=lambda f: (-f["member_count"], f["name"] or ""))
+    return {"families": families, "unlinked": unlinked}
+
+
+@router.get("/customers/families/suggestions")
+async def family_link_suggestions(_: dict = Depends(require_customer_access)):
+    """Possible households for a human to confirm. Reads only."""
+    projection = {
+        "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
+        "address": 1, "city": 1, "village": 1, "family_id": 1,
+    }
+    customers = [doc async for doc in database.db.customers.find({"deleted_at": None}, projection)]
+    return {"suggestions": family_suggestions(customers)}
+
+
+@router.post("/customers/families/link")
+async def link_family(payload: dict, _: dict = Depends(require_customer_access)):
+    """Put the selected customers in one household.
+
+    Reuses an existing family_id when the selection already contains one, so
+    adding a new member never splits the family.
+    """
+    ids = [str(i) for i in (payload.get("customer_ids") or [])]
+    if len(ids) < 2 or len(ids) > 200:
+        raise HTTPException(status_code=400, detail="Select between 2 and 200 customers")
+
+    docs = [doc async for doc in database.db.customers.find(
+        {"id": {"$in": ids}, "deleted_at": None}, {"_id": 0, "id": 1, "family_id": 1}
+    )]
+    if len(docs) != len(set(ids)):
+        raise HTTPException(status_code=404, detail="One or more customers were not found")
+
+    existing = [d.get("family_id") for d in docs if d.get("family_id")]
+    family_id = max(set(existing), key=existing.count) if existing else _uuid.uuid4().hex[:12]
+    result = await database.db.customers.update_many(
+        {"id": {"$in": ids}, "deleted_at": None},
+        {"$set": {"family_id": family_id, "updated_at": get_ist_now_isoformat()}},
+    )
+    return {"family_id": family_id, "linked": result.modified_count}
+
+
+@router.post("/customers/families/unlink")
+async def unlink_family(payload: dict, _: dict = Depends(require_customer_access)):
+    ids = [str(i) for i in (payload.get("customer_ids") or [])]
+    if not ids:
+        raise HTTPException(status_code=400, detail="customer_ids is required")
+    result = await database.db.customers.update_many(
+        {"id": {"$in": ids}, "deleted_at": None},
+        {"$set": {"family_id": None, "updated_at": get_ist_now_isoformat()}},
+    )
+    return {"unlinked": result.modified_count}
+
+
+@router.post("/customers/bulk-tag")
+async def bulk_tag(payload: dict, _: dict = Depends(require_customer_access)):
+    """Set religion and/or caste on many customers at once.
+
+    Used after a surname review: the shop picks a surname cluster and labels it,
+    instead of editing a thousand customers one by one.
+    """
+    ids = [str(i) for i in (payload.get("customer_ids") or [])]
+    if not ids:
+        raise HTTPException(status_code=400, detail="customer_ids is required")
+    if len(ids) > 5000:
+        raise HTTPException(status_code=400, detail="Too many customers in one call")
+    religion = (payload.get("religion") or "").strip() or None
+    caste = (payload.get("caste") or "").strip() or None
+    if not religion and not caste:
+        raise HTTPException(status_code=400, detail="religion or caste is required")
+    update = {"updated_at": get_ist_now_isoformat()}
+    if religion:
+        update["religion"] = religion
+    if caste:
+        update["caste"] = caste
+    result = await database.db.customers.update_many(
+        {"id": {"$in": ids}, "deleted_at": None}, {"$set": update}
+    )
+    return {"updated": result.modified_count}
+
+
+@router.get("/customers/communities")
+async def community_clusters(min_size: int = 2, _: dict = Depends(require_customer_access)):
+    """Surname clusters with how many are already labelled.
+
+    Surname is the only caste signal in the data (the old ERP stored caste on
+    exactly one customer), so this groups for human labelling, it does not guess.
+    """
+    projection = {"_id": 0, "id": 1, "name": 1, "religion": 1, "caste": 1}
+    clusters = {}
+    async for doc in database.db.customers.find({"deleted_at": None}, projection):
+        surname = surname_of(doc)
+        if not surname:
+            continue
+        bucket = clusters.setdefault(surname, {
+            "surname": surname, "count": 0, "labelled": 0,
+            "religions": {}, "castes": {}, "customer_ids": [], "sample_names": [],
+        })
+        bucket["count"] += 1
+        bucket["customer_ids"].append(doc.get("id"))
+        if doc.get("religion") or doc.get("caste"):
+            bucket["labelled"] += 1
+        if doc.get("religion"):
+            bucket["religions"][doc["religion"]] = bucket["religions"].get(doc["religion"], 0) + 1
+        if doc.get("caste"):
+            bucket["castes"][doc["caste"]] = bucket["castes"].get(doc["caste"], 0) + 1
+        if len(bucket["sample_names"]) < 3:
+            bucket["sample_names"].append(doc.get("name"))
+
+    rows = [c for c in clusters.values() if c["count"] >= min_size]
+    rows.sort(key=lambda c: (-c["count"], c["surname"]))
+    return {"surnames": rows}
+
 
 @router.get("/customers/{customer_id}", response_model=Customer)
 async def get_customer(

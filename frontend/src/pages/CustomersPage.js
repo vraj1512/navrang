@@ -10,6 +10,12 @@ const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purp
 const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
 const STATES = ['Gujarat','Maharashtra','Rajasthan','Delhi','Uttar Pradesh','Madhya Pradesh','Karnataka','Tamil Nadu','Telangana','Andhra Pradesh','Kerala','Punjab','Haryana','Bihar','West Bengal','Odisha','Assam','Jharkhand','Chhattisgarh','Goa','Himachal Pradesh','Uttarakhand','Jammu & Kashmir','Other'];
 const PRESET_COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh'];
+const RELIGIONS = ['', 'Hindu', 'Muslim', 'Jain', 'Christian', 'Sikh', 'Buddhist', 'Parsi', 'Other'];
+const CASTE_SUGGESTIONS = [
+  'Patel', 'Patidar', 'Leuva Patel', 'Kadva Patel', 'Brahmin', 'Vania', 'Lohana',
+  'Darbar', 'Rajput', 'Koli', 'Vaghela', 'Rathod', 'Solanki', 'Parmar', 'Chandela',
+  'Momin', 'Sheikh', 'Saiyed', 'Vora', 'Soni', 'Suthar', 'Other',
+];
 
 function initials(name) {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -34,6 +40,9 @@ function EditForm({ customer, onSave, onCancel, saving }) {
     gstin: customer.gstin || '',
     business_name: customer.business_name || '',
     community: customer.community || '',
+    religion: customer.religion || '',
+    caste: customer.caste || '',
+    family_id: customer.family_id || '',
   });
 
   // Ask the server once the number is complete. Meta has no "is this on WhatsApp"
@@ -69,33 +78,28 @@ function EditForm({ customer, onSave, onCancel, saving }) {
       <input value={form.father_name} onChange={e => f('father_name', e.target.value)}
         placeholder="Father's name (S/o)" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
 
-      {/* Community / Religion */}
+      {/* Religion + Caste. community is kept in form state so legacy values are
+          not wiped by the full-document update, but it is no longer edited. */}
       <div>
-        <select
-          value={PRESET_COMMUNITIES.includes(form.community) ? form.community : form.community ? 'Other' : ''}
-          onChange={e => f('community', e.target.value === 'Other' ? '_other_' : e.target.value)}
-          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400"
-        >
-          <option value="">Community / Religion (Optional)</option>
-          <option value="Hindu">Hindu</option>
-          <option value="Muslim">Muslim</option>
-          <option value="Jain">Jain</option>
-          <option value="Vora">Vora</option>
-          <option value="Patidar">Patidar</option>
-          <option value="Patel">Patel</option>
-          <option value="Christian">Christian</option>
-          <option value="Sikh">Sikh</option>
-          <option value="Other">Other</option>
-        </select>
-        {(form.community === '_other_' || (!PRESET_COMMUNITIES.includes(form.community) && form.community !== '' && form.community !== '_other_')) && (
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={form.religion || (PRESET_COMMUNITIES.includes(form.community) ? form.community : '')}
+            onChange={e => f('religion', e.target.value)}
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400"
+          >
+            {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Religion (optional)'}</option>)}
+          </select>
           <input
-            autoFocus={form.community === '_other_'}
-            value={form.community === '_other_' ? '' : form.community}
-            onChange={e => f('community', e.target.value)}
-            placeholder="Type community / religion..."
-            className="mt-1.5 w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 bg-emerald-50"
+            list="customer-caste-suggestions"
+            value={form.caste}
+            onChange={e => f('caste', e.target.value)}
+            placeholder="Caste (optional)"
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400"
           />
-        )}
+        </div>
+        <datalist id="customer-caste-suggestions">
+          {CASTE_SUGGESTIONS.map(c => <option key={c} value={c} />)}
+        </datalist>
       </div>
 
       {/* Phone */}
@@ -342,7 +346,19 @@ export default function CustomersPage() {
                         {c.name}
                       </div>
                       {c.father_name && <div className="text-xs text-gray-500">S/o {c.father_name}</div>}
-                      {c.community && <div className="text-[10px] text-gray-400">{c.community}</div>}
+                      {(c.religion || c.caste || c.community) && (
+                        <div className="text-[10px] text-gray-400">
+                          {[c.religion || c.community, c.caste].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                      {c.family_id && (
+                        <Link
+                          to="/customer-families"
+                          className="inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.5 bg-purple-50 text-purple-700 rounded"
+                        >
+                          FAMILY
+                        </Link>
+                      )}
                       {c.contact && (
                         <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
                           <Phone size={10} /> {c.contact}

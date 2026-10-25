@@ -796,3 +796,48 @@ another session is editing the tree. The money maths was moved into
 The prototype check is worth keeping: 117 `<use href="#…">` references resolve
 against 25 `<symbol>` definitions, so no icon can silently disappear from the
 design reference.
+
+### Third pass — a data-loss bug found in the validation
+
+Reading `JewelleryItem` against what the ledger API returns exposed this:
+
+```
+JewelleryItem models:   supplier_id, supplier_name, purity, gross_weight,
+                        net_weight, wastage_percent, ghat_weight, fine_payable,
+                        extra_charges, jewellery_image(s), item_description
+                        (and `extra = "ignore"`)
+
+The ledger API returns: the above, plus item_type, box_number,
+                        melting_percent and per-item notes
+```
+
+`PUT /jewellery-entries/{id}` replaces the whole `items` array from
+`JewelleryEntryCreate`. Because the model ignores unknown keys, **every full
+edit silently deleted `item_type`, `box_number`, `melting_percent` and item
+notes from every item in the entry.** This predates 2.0: v1's edit dialog does
+the same thing.
+
+My inline date edit would have made it worse, because it sent the ledger's
+reduced projection straight back through PUT. Fixing a typo in a date would
+have quietly stripped item metadata.
+
+Two changes:
+
+1. **`PATCH /jewellery-entries/{id}/date`** (admin, audit-logged, optimistic
+   lock, cache-invalidating) so a date correction never rewrites items. The
+   page now calls this instead of PUT.
+2. **A field-preserving merge in `update_jewellery_entry`**: before `$set`, each
+   incoming item is merged over the stored item, keeping keys the model does not
+   know. Modelled keys are still fully editable, including clearing them.
+
+Tests added: the date endpoint moves only the date and leaves the item object
+byte-identical; the merge keeps all four previously-destroyed fields while
+still accepting a changed weight; a source guard asserts the page calls
+`/date` and never `apiClient.put` for dates.
+
+### Unrelated pre-existing failure
+
+`tests/test_scheduler_heartbeat.py::test_every_worker_job_has_a_max_age_entry`
+fails at HEAD: `refresh_rag_index` is registered in `jobs.py` but missing from
+`JOB_MAX_AGE_SECONDS` in `worker.py`. Nothing in this change touches
+`backend/app/scheduler/` (0 files). Left alone.

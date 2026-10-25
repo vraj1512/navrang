@@ -73,3 +73,6 @@ chainlit.md
 # Added by code-review-graph
 .code-review-graph/
 .codex/config.toml
+
+# Local old-ERP customer extracts contain PII; never commit
+Plans/customer-import/

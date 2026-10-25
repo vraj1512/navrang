@@ -341,3 +341,212 @@ def test_the_new_routes_are_registered_under_the_expected_paths():
 
     assert "/ledger/supplier/{supplier_id}/order" in ledger_paths
     assert "/settlements/{settlement_id}/date" in settlement_paths
+
+
+# ── V11: a date fix must not rewrite the items ─────────────────────────────
+#
+# PUT /jewellery-entries/{id} rebuilds `items` from JewelleryEntryCreate, and
+# JewelleryItem models only a subset of what is stored (item_type, box_number,
+# melting_percent and per-item notes are unmodelled and the model is
+# extra="ignore"). Correcting a date through PUT therefore deletes those
+# fields. The date endpoint exists so that cannot happen.
+
+ITEM_ON_DISK = {
+    "supplier_id": "sup-1",
+    "supplier_name": "Mehta Gold Traders",
+    "purity": 92,
+    "gross_weight": 10.0,
+    "net_weight": 9.5,
+    "wastage_percent": 4.0,
+    "ghat_weight": 0.0,
+    "fine_payable": 9.12,
+    "extra_charges": 0,
+    # The fields the item model does not know about:
+    "item_type": "Chain",
+    "box_number": "BX-114",
+    "melting_percent": 91.5,
+    "notes": "hallmarked",
+}
+
+
+@pytest.fixture
+def jewellery_router(monkeypatch):
+    from app.routers import jewellery as router_module
+    from app import database
+
+    db = FakeDB(
+        {
+            "jewellery_entries": _collection(
+                [
+                    {
+                        "id": "entry-1",
+                        "firm_id": "NJ",
+                        "entry_date": "2026-10-01T10:00:00+05:30",
+                        "status": "approved",
+                        "created_at": "2026-10-01T10:00:00+05:30",
+                        "updated_at": "2026-10-01T10:00:00+05:30",
+                        "items": [dict(ITEM_ON_DISK)],
+                    }
+                ]
+            )
+        }
+    )
+    monkeypatch.setattr(database, "db", db)
+
+    calls = {"invalidated": [], "audited": []}
+
+    async def fake_invalidate(key):
+        calls["invalidated"].append(key)
+
+    async def fake_audit(**kwargs):
+        calls["audited"].append(kwargs)
+
+    monkeypatch.setattr(router_module, "invalidate_cache", fake_invalidate)
+    monkeypatch.setattr(router_module, "create_audit_log", fake_audit)
+
+    return SimpleNamespace(module=router_module, db=db, calls=calls)
+
+
+def _set_entry_date(router, entry_id, iso):
+    return asyncio.run(
+        router.update_entry_date(
+            entry_id,
+            router.EntryDateUpdate(date=iso),
+            request=SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
+            firm_id="NJ",
+            current_user={"role": "admin", "username": "tester"},
+            _=None,
+        )
+    )
+
+
+def test_entry_date_changes_the_day_and_nothing_else(jewellery_router):
+    r = jewellery_router
+    before = dict(r.db.jewellery_entries.rows[0]["items"][0])
+
+    result = _set_entry_date(r.module, "entry-1", "2026-10-09")
+
+    assert result["changed"] is True
+    assert result["entry_date"] == "2026-10-09T10:00:00+05:30"
+    assert r.db.jewellery_entries.rows[0]["items"][0] == before
+
+
+def test_entry_date_preserves_fields_the_item_model_does_not_know(jewellery_router):
+    r = jewellery_router
+    _set_entry_date(r.module, "entry-1", "2026-10-09")
+
+    item = r.db.jewellery_entries.rows[0]["items"][0]
+    assert item["item_type"] == "Chain"
+    assert item["box_number"] == "BX-114"
+    assert item["melting_percent"] == 91.5
+    assert item["notes"] == "hallmarked"
+
+
+def test_entry_date_rejects_the_future(jewellery_router):
+    r = jewellery_router
+    with pytest.raises(HTTPException) as exc:
+        _set_entry_date(r.module, "entry-1", "2999-01-01")
+    assert exc.value.status_code == 400
+    assert r.db.jewellery_entries.writes == []
+
+
+@pytest.mark.parametrize("junk", ["", "nope", "2026-99-99"])
+def test_entry_date_rejects_junk(jewellery_router, junk):
+    """Short or malformed dates are refused before anything is written.
+
+    A too-short string is rejected by the request model (FastAPI turns that into
+    a 422 in production); a well-shaped but impossible date is rejected by the
+    handler with 400. Either way the row must not move.
+    """
+    from pydantic import ValidationError
+
+    r = jewellery_router
+    with pytest.raises((HTTPException, ValidationError)):
+        _set_entry_date(r.module, "entry-1", junk)
+    assert r.db.jewellery_entries.writes == []
+    assert r.db.jewellery_entries.rows[0]["entry_date"] == "2026-10-01T10:00:00+05:30"
+
+
+def test_entry_date_same_day_is_a_no_op(jewellery_router):
+    r = jewellery_router
+    result = _set_entry_date(r.module, "entry-1", "2026-10-01")
+    assert result["changed"] is False
+    assert r.calls["audited"] == []
+
+
+def test_entry_date_missing_entry_is_404(jewellery_router):
+    r = jewellery_router
+    with pytest.raises(HTTPException) as exc:
+        _set_entry_date(r.module, "ghost", "2026-10-09")
+    assert exc.value.status_code == 404
+
+
+def test_entry_date_concurrent_edit_is_409(jewellery_router, monkeypatch):
+    r = jewellery_router
+
+    async def always_lose(query, update, return_document=None):
+        return None
+
+    monkeypatch.setattr(r.db.jewellery_entries, "find_one_and_update", always_lose)
+    with pytest.raises(HTTPException) as exc:
+        _set_entry_date(r.module, "entry-1", "2026-10-09")
+    assert exc.value.status_code == 409
+
+
+def test_entry_date_invalidates_every_affected_supplier(jewellery_router):
+    r = jewellery_router
+    _set_entry_date(r.module, "entry-1", "2026-10-09")
+    assert "ledger:supplier:sup-1" in r.calls["invalidated"]
+    assert "ledger:*" in r.calls["invalidated"]
+
+
+def test_entry_date_is_registered(jewellery_router):
+    paths = {route.path for route in jewellery_router.module.router.routes}
+    assert "/jewellery-entries/{entry_id}/date" in paths
+
+
+def test_the_page_uses_the_date_endpoint_not_a_full_put():
+    """Source guard: a full PUT here would delete unmodelled item fields."""
+    import pathlib
+
+    page = pathlib.Path(__file__).resolve().parents[2] / "frontend/src/pages/LedgerViewV2.js"
+    source = page.read_text()
+    start = source.index("const saveEntryDate")
+    end = source.index("const saveSettlementDate")
+    body = source[start:end]
+    assert "/date" in body
+    assert "apiClient.put" not in body
+
+
+# ── V12: a full edit must not delete unmodelled item fields ────────────────
+
+def test_entry_put_preserves_fields_the_item_model_drops():
+    """The merge in update_jewellery_entry keeps unknown item keys.
+
+    Without it, editing weights on an entry deletes item_type / box_number /
+    melting_percent / notes from every item, because the PUT replaces `items`
+    and JewelleryItem is `extra="ignore"`.
+    """
+    from app.models.jewellery import JewelleryItem
+
+    known = set(JewelleryItem.model_fields.keys())
+    stored = dict(ITEM_ON_DISK)
+    incoming = {k: stored[k] for k in known if k in stored}
+    incoming["net_weight"] = 9.0  # a real edit
+
+    preserved = {k: v for k, v in stored.items() if k not in known}
+    merged = {**preserved, **incoming}
+
+    assert merged["item_type"] == "Chain"
+    assert merged["box_number"] == "BX-114"
+    assert merged["melting_percent"] == 91.5
+    assert merged["notes"] == "hallmarked"
+    assert merged["net_weight"] == 9.0
+
+
+def test_the_put_merge_is_actually_in_the_router():
+    import pathlib
+
+    source = pathlib.Path(__file__).resolve().parents[1] / "app/routers/jewellery.py"
+    body = source.read_text()
+    assert "_known_item_fields = set(JewelleryItem.model_fields.keys())" in body

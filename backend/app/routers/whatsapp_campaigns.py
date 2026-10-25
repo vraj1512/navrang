@@ -277,9 +277,13 @@ async def _gather_customers(
     limit: int,
     segment_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Audience comes from invoices, because customers rows carry no firm_id.
+    """Audience = invoice contacts plus firm-tagged customer rows.
 
-    Duplicates across a customer's many invoices are collapsed later by phone.
+    Invoices alone used to be the source, which meant a customer imported from
+    the old ERP (no new invoice yet) could never be messaged. Customer rows are
+    only added when they carry an explicit firm_id, so an NJ campaign still
+    never reaches an IE1-only person. Duplicates are collapsed later by phone
+    and by family.
     """
     base = audience_filter(firm_id=firm_id, city=city)
     extra = await _segment_clauses(segment_id)
@@ -297,6 +301,58 @@ async def _gather_customers(
     rows: List[Dict[str, Any]] = []
     async for doc in database.db.invoices.find(query, projection).limit(max(limit * 6, 6000)):
         rows.append(invoice_to_contact(doc))
+
+    # One-time imports and manually added customers have no invoice yet.
+    if not segment_id:
+        cust_query: Dict[str, Any] = {
+            "firm_id": firm_id,
+            "deleted_at": None,
+            "contact": {"$nin": [None, ""]},
+        }
+        if city:
+            cust_query["city"] = city
+        cust_projection = {
+            "_id": 0, "id": 1, "name": 1, "contact": 1, "city": 1,
+            "village": 1, "business_name": 1, "family_id": 1,
+        }
+        async for doc in database.db.customers.find(cust_query, cust_projection).limit(6000):
+            rows.append({
+                "id": doc.get("id"),
+                "name": doc.get("name"),
+                "contact": doc.get("contact"),
+                "city": doc.get("city"),
+                "village": doc.get("village"),
+                "business_name": doc.get("business_name"),
+                "family_id": doc.get("family_id"),
+            })
+
+    # Attach the household to invoice-derived rows. Without this a family whose
+    # members bill under different numbers would still be messaged twice.
+    phone_keys = {phone_key(r.get("contact")) for r in rows if r.get("contact")}
+    ids = {r.get("id") for r in rows if r.get("id")}
+    family_by_phone: Dict[str, str] = {}
+    family_by_id: Dict[str, str] = {}
+    if rows:
+        async for doc in database.db.customers.find(
+            {
+                "$or": [
+                    {"id": {"$in": list(ids)}},
+                    {"contact": {"$in": list(phone_keys)}},
+                ],
+                "family_id": {"$nin": [None, ""]},
+            },
+            {"_id": 0, "id": 1, "contact": 1, "family_id": 1},
+        ):
+            if doc.get("id"):
+                family_by_id[doc["id"]] = doc["family_id"]
+            if doc.get("contact"):
+                family_by_phone[phone_key(doc["contact"])] = doc["family_id"]
+    for row in rows:
+        row["family_id"] = (
+            row.get("family_id")
+            or family_by_id.get(row.get("id"))
+            or family_by_phone.get(phone_key(row.get("contact")))
+        )
     return rows
 
 
