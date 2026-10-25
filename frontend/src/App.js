@@ -58,6 +58,7 @@ const Module1Dashboard = lazy(() => import("./pages/Module1Dashboard"));
 const SupplierMaster = lazy(() => import("./pages/SupplierMaster"));
 const JewelleryEntry = lazy(() => import("./pages/JewelleryEntry"));
 const LedgerView = lazy(() => import("./pages/LedgerView"));
+const LedgerViewV2 = lazy(() => import("./pages/LedgerViewV2"));
 const MasterLedgerAnalytics = lazy(() => import("./pages/MasterLedgerAnalytics"));
 const SettlementForm = lazy(() => import("./pages/SettlementForm"));
 const SupplierReturnForm = lazy(() => import("./pages/SupplierReturnForm"));
@@ -343,6 +344,15 @@ function App() {
                       />
                       <Route
                         path="/ledger"
+                        element={
+                          <ProtectedRoute requiredModules={['ledger']}>
+                            <LedgerViewV2 />
+                          </ProtectedRoute>
+                        }
+                      />
+                      {/* Rollback: the pre-2.0 ledger, untouched. */}
+                      <Route
+                        path="/ledger-v1"
                         element={
                           <ProtectedRoute requiredModules={['ledger']}>
                             <LedgerView />
