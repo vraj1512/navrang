@@ -6,6 +6,20 @@ import pytest
 from app.services import aisensy_service as svc
 
 
+@pytest.fixture(autouse=True)
+def _instant_pacing(monkeypatch):
+    """These tests make several sends in one process.
+
+    Production pacing is 180 seconds between sends (a real Meta throttle the
+    shop was actually hit by), and the second send in the process would then
+    genuinely sleep three minutes inside the test runner, which reads as a
+    hang and made the full suite stall at the reminder test. Zero the gap for
+    this file only: the production default itself stays asserted at 180 in
+    test_review_request, and the pacing logic has its own test with 0.25s.
+    """
+    monkeypatch.setattr(svc, "MIN_SEND_GAP_SECONDS", 0)
+
+
 def test_disabled_channel_refuses_without_calling_aisensy(monkeypatch):
     monkeypatch.setattr(svc.Config, "AISENSY_ENABLED", False)
     with pytest.raises(svc.AiSensyError) as disabled:
