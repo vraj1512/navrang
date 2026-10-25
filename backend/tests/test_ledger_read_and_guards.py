@@ -22,8 +22,21 @@ class _Cursor:
     def sort(self, *_args, **_kwargs):
         return self
 
-    async def to_list(self, _limit):
+    async def to_list(self, *args, **kwargs):
         return [dict(r) for r in self._rows]
+
+
+def _query_id(query):
+    """Pull the id out of a filter, including Mongo's `$and: [{...}, {id: ...}]`."""
+    if not isinstance(query, dict):
+        return None
+    if query.get("id"):
+        return query["id"]
+    for clause in query.get("$and") or []:
+        found = _query_id(clause)
+        if found:
+            return found
+    return None
 
 
 class FakeCollection:
@@ -35,8 +48,9 @@ class FakeCollection:
         return _Cursor(self.rows)
 
     async def find_one(self, query):
+        wanted = _query_id(query)
         for row in self.rows:
-            if row.get("id") == query.get("id"):
+            if row.get("id") == wanted:
                 return dict(row)
         return None
 
@@ -520,28 +534,57 @@ def test_the_page_uses_the_date_endpoint_not_a_full_put():
 
 # ── V12: a full edit must not delete unmodelled item fields ────────────────
 
-def test_entry_put_preserves_fields_the_item_model_drops():
-    """The merge in update_jewellery_entry keeps unknown item keys.
+def test_entry_put_preserves_unmodelled_item_fields(jewellery_router):
+    """Calls the real PUT handler, not a copy of its logic.
 
-    Without it, editing weights on an entry deletes item_type / box_number /
-    melting_percent / notes from every item, because the PUT replaces `items`
-    and JewelleryItem is `extra="ignore"`.
+    Sends the twelve fields JewelleryEntryCreate knows about, changes one, and
+    asserts the four fields it does not know about are still on the document.
     """
-    from app.models.jewellery import JewelleryItem
+    from app.models.jewellery import JewelleryEntryCreate
 
-    known = set(JewelleryItem.model_fields.keys())
-    stored = dict(ITEM_ON_DISK)
-    incoming = {k: stored[k] for k in known if k in stored}
-    incoming["net_weight"] = 9.0  # a real edit
+    r = jewellery_router
+    r.db._collections["suppliers"] = _collection(
+        [{"id": "sup-1", "name": "Mehta Gold Traders"}]
+    )
 
-    preserved = {k: v for k, v in stored.items() if k not in known}
-    merged = {**preserved, **incoming}
+    payload = JewelleryEntryCreate(
+        items=[
+            {
+                "supplier_id": "sup-1",
+                "supplier_name": "Mehta Gold Traders",
+                "purity": 92,
+                "gross_weight": 10.0,
+                "net_weight": 9.0,          # the edit
+                "wastage_percent": 4.0,
+                "ghat_weight": 0.0,
+                "fine_payable": 8.64,
+                "extra_charges": 0,
+            }
+        ],
+        voucher_image="voucher.jpg",
+        notes=None,
+        entry_date="2026-10-01",
+    )
 
-    assert merged["item_type"] == "Chain"
-    assert merged["box_number"] == "BX-114"
-    assert merged["melting_percent"] == 91.5
-    assert merged["notes"] == "hallmarked"
-    assert merged["net_weight"] == 9.0
+    asyncio.run(
+        r.module.update_jewellery_entry(
+            "entry-1",
+            payload,
+            current_user={"role": "admin", "username": "tester"},
+            request=None,
+            firm_id="NJ",
+        )
+    )
+
+    item = r.db.jewellery_entries.rows[0]["items"][0]
+    # the edit landed
+    assert item["net_weight"] == 9.0
+    assert item["fine_payable"] == 8.64
+    # and nothing unmodelled was destroyed
+    assert item["item_type"] == "Chain"
+    assert item["box_number"] == "BX-114"
+    assert item["melting_percent"] == 91.5
+    assert item["notes"] == "hallmarked"
 
 
 def test_the_put_merge_is_actually_in_the_router():
