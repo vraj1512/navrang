@@ -237,3 +237,19 @@ describe('column mapping', () => {
     expect(() => apiColumn(undefined)).toThrow(/Unknown ledger column/);
   });
 });
+
+describe('entry update target', () => {
+  test('builds the PUT url from the id the ledger actually provides', async () => {
+    const { entryUpdateUrl } = await import('./derive');
+    expect(entryUpdateUrl('abc-123')).toBe('/jewellery-entries/abc-123');
+  });
+
+  test('refuses to build a url without an id', async () => {
+    const { entryUpdateUrl } = await import('./derive');
+    // The bug this guards: draft.id is undefined on a ledger row, so the PUT
+    // went to /jewellery-entries/undefined and the API answered 404 "Entry not
+    // found". Failing before the request is the only honest outcome.
+    expect(() => entryUpdateUrl(undefined)).toThrow(/entryId is required/);
+    expect(() => entryUpdateUrl('')).toThrow(/entryId is required/);
+  });
+});

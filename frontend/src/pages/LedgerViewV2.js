@@ -854,6 +854,7 @@ const LedgerViewV2 = () => {
       <EntryEditDialog
         open={Boolean(editEntry)}
         entry={editEntry}
+        entryId={editEntry?.id}
         supplierId={selectedSupplierId}
         supplierName={supplier?.name}
         onClose={() => setEditEntry(null)}

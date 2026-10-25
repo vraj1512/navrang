@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { grams, rupees } from './format';
+import { entryUpdateUrl } from './derive';
 
 /**
  * Edit dialogs, ported from the v1 ledger so this page can manage a supplier
@@ -66,7 +67,7 @@ const inputStyle = {
   boxSizing: 'border-box',
 };
 
-export const EntryEditDialog = ({ open, entry, supplierId, supplierName, onClose, onSaved }) => {
+export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName, onClose, onSaved }) => {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +96,9 @@ export const EntryEditDialog = ({ open, entry, supplierId, supplierName, onClose
     if (!draft) return;
     setSaving(true);
     try {
-      await apiClient.put(`/jewellery-entries/${draft.id}`, {
+      // entryId, never draft.id: the ledger row carries `entry_id`, so draft.id
+      // is undefined and the PUT used to hit /jewellery-entries/undefined.
+      await apiClient.put(entryUpdateUrl(entryId), {
         items: draft.items.map((item) => ({
           ...item,
           supplier_id: item.supplier_id || supplierId,

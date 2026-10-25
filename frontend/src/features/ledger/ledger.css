@@ -1712,7 +1712,12 @@
     height: 100vh;
     height: 100dvh;
     min-height: 0;
-    overflow: hidden;
+    /* Scrollable, not hidden. A fixed shell with overflow:hidden traps the
+       whole page if the bridge + column header leave the panes no room, which
+       is exactly what happened on a 768px laptop. This only scrolls when the
+       content genuinely does not fit. */
+    overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
   }
@@ -1733,7 +1738,9 @@
   }
   .ledger-v2 .led-columns {
     flex: 1;
-    min-height: 0;
+    /* Floor for the column area. Below this the page scrolls instead of the
+       panes collapsing to nothing. */
+    min-height: 460px;
     align-items: stretch;
     margin-top: 16px;
   }
@@ -1752,7 +1759,7 @@
   }
   .ledger-v2 .led-colscroll {
     flex: 1;
-    min-height: 0;
+    min-height: 300px;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 2px 2px 24px;
@@ -1851,5 +1858,40 @@
   }
   .ledger-v2 .led-thumbs .more {
     height: 42px;
+  }
+}
+
+/* ── short viewports: reclaim vertical space, keep the panes usable ─────
+ * A 768px laptop leaves the bridge and column header too greedy. Nothing here
+ * removes information, it only tightens the type and drops the one duplicate
+ * hint line.
+ */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .ledger-v2 .led-bridge {
+    padding: 16px 20px 14px;
+    margin-top: 14px;
+  }
+  .ledger-v2 .led-bridge-top h2 {
+    font-size: 22px;
+  }
+  .ledger-v2 .led-bstats {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .ledger-v2 .led-bs-val {
+    font-size: 30px;
+    margin: 6px 0 5px;
+  }
+  .ledger-v2 .led-bs .led-bar {
+    margin-top: 8px;
+  }
+  .ledger-v2 .led-colhead {
+    padding-bottom: 6px;
+  }
+  .ledger-v2 .led-noteline {
+    display: none;
+  }
+  .ledger-v2 .led-columns {
+    margin-top: 12px;
   }
 }
