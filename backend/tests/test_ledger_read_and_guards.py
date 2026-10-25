@@ -125,6 +125,7 @@ def ledger_get(monkeypatch):
                     "settlement_date": "2026-10-17",
                     "settlement_type": "fine_metal",
                     "amount": 5.0,
+                    "firm_id": "IE1",
                     "deleted_at": None,
                     "display_order": 3,
                 }
@@ -176,6 +177,24 @@ def test_ledger_get_returns_display_order_on_every_row(ledger_get):
     assert result["entries"][0]["display_order"] == 7
     assert result["settlements"][0]["display_order"] == 3
     assert result["returns"][0]["display_order"] == 1
+
+
+def test_every_row_reports_its_firm(ledger_get):
+    """IE1 is an owner-wide READ. Mutations stay firm-locked, so the UI needs to
+    know which firm owns each row or it offers actions that can only 404."""
+    result = asyncio.run(
+        ledger_get.get_supplier_ledger(
+            "sup-1",
+            request=SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
+            firm_id="NJ",
+            _=None,
+        )
+    )
+    # legacy rows with no firm_id belong to NJ
+    assert result["entries"][0]["firm_id"] == "NJ"
+    assert result["returns"][0]["firm_id"] == "NJ"
+    # a labelled row keeps its label
+    assert result["settlements"][0]["firm_id"] == "IE1"
 
 
 def test_ledger_get_still_computes_the_balance(ledger_get):
@@ -523,7 +542,19 @@ def test_the_page_uses_the_date_endpoint_not_a_full_put():
     """Source guard: a full PUT here would delete unmodelled item fields."""
     import pathlib
 
-    page = pathlib.Path(__file__).resolve().parents[2] / "frontend/src/pages/LedgerViewV2.js"
+    # parents[2] assumes the repo layout backend/tests/x.py; inside the backend
+    # image tests live at /app/tests and there is no frontend at all, so walk up
+    # until the page is found and skip honestly when it cannot be.
+    import pytest
+
+    page = next(
+        (root / "frontend/src/pages/LedgerViewV2.js"
+         for root in pathlib.Path(__file__).resolve().parents
+         if (root / "frontend/src/pages/LedgerViewV2.js").exists()),
+        None,
+    )
+    if page is None:
+        pytest.skip("frontend sources not present in this layout")
     source = page.read_text()
     start = source.index("const saveEntryDate")
     end = source.index("const saveSettlementDate")
