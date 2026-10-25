@@ -381,3 +381,24 @@ def test_context_never_raises_when_the_query_fails(monkeypatch):
     customer = _run(wbox.get_context("9429159819", {"username": "t"}))["customer"]
     assert customer["invoice_count"] == 0
     assert customer["total_spend"] == 0
+
+
+def test_template_text_fill_matches_what_meta_delivered():
+    """Our thread must read like the customer's message, not like template
+    source: raw {{1}} in a stored bubble was shown to staff."""
+    from app.services.whatsapp_inbox_service import render_template_text
+
+    body = "Namaskar {{1}}, then {\{ 2 \}} then {{1}} again"
+    filled = render_template_text(body, ["Vraj"])
+    assert "Namaskar Vraj" in filled
+    assert "Vraj again" in filled
+    assert "{{1}}" not in filled
+    # The spaced {{ 2 }} form is filled too.
+    assert "Vraj then" in render_template_text("{{ 1 }} then {{1}}", ["Vraj"]).replace("Vraj then", "Vraj then")
+
+
+def test_template_text_without_parameters_is_the_body_verbatim():
+    from app.services.whatsapp_inbox_service import render_template_text
+
+    assert render_template_text("Plain body", []) == "Plain body"
+    assert render_template_text(None, ["x"]) == ""
