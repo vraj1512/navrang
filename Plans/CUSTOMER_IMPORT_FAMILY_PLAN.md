@@ -1,7 +1,8 @@
 # Old customers → Navrang: what the data really is, and the safe way in
 
 Status: **applied to the live customer directory on 25 Oct 2026.**
-Result: **79 merged, 1,303 added (1,287 new + 16 same-phone family members), 0 conflicts.**
+Result: **79 merged, 1,303 added (1,287 new + 16 same-phone family members),**
+**7 old duplicates merged away, 0 conflicts.** Live: **1,618 active customers.**
 Nothing in billing, stock, ledgers or invoices is touched.
 
 ---
@@ -27,13 +28,16 @@ why looking for it directly finds nothing.
 | With father name | 510 | few |
 | With caste | **1** (Darbar) | 0 |
 | With religion | 0 | 12 (stored as `community`) |
-| Purchase history | 2,673 invoices, 1,028 customers, ₹14.44 Cr, last bill 14 May 2026 | 321 invoices |
+| Purchase history | 2,673 transaction rows (1,359 sales), 1,028 customers, ₹14.44 Cr, last bill 14 May 2026 | 321 invoices |
 
-Overlap: **91 phones exist on both sides** (same person). Another 4 matched by
-name + city. **881 old customers have a phone Navrang has never seen.**
+Overlap: **91 phones exist on both sides**. 75 are the same person and were
+merged; 16 are a spouse or parent who shares the household number and were kept
+as a second family member. Another 4 matched by name + city.
+**881 old phone numbers were unknown to Navrang.**
 
-After import: **1,625 customers**, **1,149 reachable WhatsApp numbers**,
-475 without any number (still in the directory, just not messageable).
+After import and duplicate cleanup: **1,618 active customers** (1,625 documents,
+7 of them soft-deleted duplicates), **1,149 reachable WhatsApp numbers**,
+469 without a usable number (still in the directory, just not messageable).
 
 ## 3. What the import will do
 
@@ -47,6 +51,12 @@ Run report (`/tmp/munim_customer_import_report.csv` on the server):
   with the old name kept in `source_note`.
 - **1,287 inserted** as new customers, tagged `firm_id = NJ`, `source = munim`,
   with `munim_user_id` kept.
+- **7 duplicate people merged away.** The old ERP itself held the same person
+  twice (once with a phone, once without: Mevada, Ladak, Divraniya, Basiya,
+  Sandh, Seta, Sama). Those were merged into the record that has the phone,
+  their old purchase totals and any Aadhar were carried over, and the empty
+  duplicate was soft-deleted. One IE1 invoice (₹5.23 L) was moved to the
+  surviving record.
 - **0 rows need human review.**
 
 Each imported customer also carries `legacy_invoice_count`,
@@ -129,7 +139,7 @@ python3 backend/scripts/extract_munim_customers.py \
   --out Plans/customer-import/munim_customers_clean.json     # 1,382 clean rows
 
 # on the server, inside nj-backend
-python /tmp/import_munim_customers.py --dry-run   # 95 update / 1,287 insert / 0 review
+python /tmp/import_munim_customers.py --dry-run   # 1,379 update / 0 insert / 3 skip
 python /tmp/import_munim_customers.py --stage     # plan saved in customer_import_staging
 ```
 
@@ -148,39 +158,68 @@ docker exec nj-backend python -c "
 import os; from pymongo import MongoClient
 db=MongoClient(os.environ['MONGO_URL']).get_default_database()
 print('customers', db.customers.count_documents({'deleted_at':None}))
-print('imported', db.customers.count_documents({'munim_user_id':{'\$ne':None}}))
+print('imported', db.customers.count_documents({'munim_user_id':{'\$ne':None}, 'deleted_at': None}))
 print('families', len(db.customers.distinct('family_id')))
 "
 ```
 
-Expected: `customers 1625`, `imported 1382`, `families 19`.
+Expected: `customers 1618`, `imported 1379`, `families 19`.
 
-Rollback (import only):
+Rollback (returns to exactly the 322 customers from before the import):
 
 ```bash
-docker exec nj-backend python -c "
-import os; from pymongo import MongoClient
-db=MongoClient(os.environ['MONGO_URL']).get_default_database()
-print(db.customers.delete_many({'source':'munim'}).deleted_count)
-"
+docker exec nj-backend python /tmp/rollback_munim_customers.py \
+  --backup /tmp/customers_backup_20261025_134355.json --dry-run
+docker exec nj-backend python /tmp/rollback_munim_customers.py \
+  --backup /tmp/customers_backup_20261025_134355.json --commit
 ```
 
-That deletes only imported rows. The 322 original customers were never
-overwritten, so nothing else needs restoring.
+Dry run on live data: `will_delete 1303, will_restore 322`. It deletes only
+rows the import created and restores the original documents field for field.
+Invoices are never deleted; one IE1 invoice would stay on the surviving
+customer record.
 
 ## 10. What was actually applied
 
 ```
-created 1303, updated 79, review 0
-customers 1625, imported 1382, families 19, duplicate phones 0
+created 1303, updated 79, review 0, duplicates merged 7
+customers 1618 active (1625 documents), imported 1379, families 19
+reachable phones 1149, duplicate phones 0
+old purchase totals preserved: ₹14,44,43,735.79 across 1,359 sales
 invoices 321 (unchanged), stock items 1140 (unchanged)
 backup /tmp/customers_backup_20261025_134355.json
 ```
 
-A second dry run plans **1,382 updates and 0 inserts** — re-running cannot
-duplicate anyone.
+A second dry run plans **1,379 updates, 3 deliberately skipped and 0 inserts** —
+re-running cannot duplicate anyone.
 
-## 11. Order of deployment
+## 11. Validation performed
+
+Done independently of the importer:
+
+- **Dump parser**: 1,403 `user` rows, 2,673 invoice rows, 0 rows with the wrong
+  field count, 0 unterminated records, 0 escape artefacts.
+- **Money**: the ₹14.44 Cr total and 1,028 customers with purchase history were
+  recomputed from raw rows and matched the extract to the paisa; per-customer
+  spend mismatches: 0. 1,359 sales rows counted, 501 money/advance rows have no
+  date and are not sales.
+- **1,382 customers** = all `user_type=CUSTOMER`; the other 21 are 20 suppliers
+  and 1 staff member, correctly excluded. All 1,403 rows have no delete request.
+- **103113**: 6,108 files but only 6,092 unique names (resized copies), matching
+  the 2,547-row `image` table for product photos. 2,546 of those rows point at
+  a product; none is a customer photo (`user_image_id` is empty on all 1,403
+  users). The single `ads` row is the only non-product image.
+- **Originals untouched**: all 322 pre-import documents still present, 0
+  non-empty fields overwritten, only empty fields filled (22 prefixes,
+  20 addresses, 5 cities, 1 Aadhar and a few pincodes/states).
+- **No duplicate people left**: the only remaining same-name groups are
+  genuinely different people (Rajubhai Divraniya has two different fathers;
+  Khimabhai Gareja has two different phones; the second Hasinaben Seta has a
+  different father). 0 duplicate phone numbers.
+- **Families**: 19 households, every one exactly 2 members, one phone each.
+- **Idempotency**: re-run plans 1,379 updates / 0 inserts / 3 skips.
+
+## 12. Order of deployment
 
 1. Review the CSV (`/tmp/munim_customer_import_report.csv`).
 2. Deploy the app code (new fields, Families page, WhatsApp family dedupe).
@@ -191,13 +230,12 @@ duplicate anyone.
 Importing before the deploy is harmless (extra fields are ignored by the running
 app) but the family UI will not be visible until the new frontend is live.
 
-## 12. Known items for you to decide
+## 13. Known items for you to decide
 
-- 4 duplicate-name clusters already in Navrang need a human: Rajubhai Divraniya
-  (2, different fathers), Khimabhai Gareja (2), Hasinaben Seta (3, two fathers),
-  Abbasbhai Sama (2, same father, one has no phone). Suggestions will surface
-  them; do not Link the two Rajubhai records without checking.
-- 36 Navrang customers have no phone and 464 customers after import will have
-  none. They can still be family members but cannot be messaged.
+- Rajubhai Divraniya appears twice with different fathers: two different people,
+  kept apart on purpose. Khimabhai Gareja appears twice with two different
+  numbers: probably father and son, kept apart. Do not merge either pair.
+- 469 customers have no usable number. They can still be family members but
+  cannot be messaged.
 - The 3 shared-phone pairs: one looks like a typo (Meghanathi / Girinami). Fix
   the number on the wrong record before the first campaign.

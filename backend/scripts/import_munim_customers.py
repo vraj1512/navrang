@@ -118,10 +118,12 @@ def load_existing(db):
     docs = list(db.customers.find({}, {"_id": 0}))
     by_munim, by_phone, by_name_city = {}, {}, {}
     for doc in docs:
-        if doc.get("deleted_at"):
-            continue
+        # Deleted rows still own their munim_user_id. Remembering them stops a
+        # re-run from re-inserting a customer that was merged away.
         if doc.get("munim_user_id"):
             by_munim[doc["munim_user_id"]] = doc
+        if doc.get("deleted_at"):
+            continue
         phone = normalize_phone(doc.get("contact"))
         if phone:
             by_phone.setdefault(phone, []).append(doc)
@@ -142,8 +144,12 @@ def plan_import(records, existing_docs, by_munim, by_phone, by_name_city):
         action = "insert"
         note = ""
         if match:
-            action = "update"
-            note = "already imported"
+            if match.get("deleted_at"):
+                action = "skip"
+                note = "merged or removed: %s" % (match.get("source_note") or "deleted")
+            else:
+                action = "update"
+                note = "already imported"
         elif phone and by_phone.get(phone):
             candidates = by_phone[phone]
             free = [c for c in candidates if c.get("id") not in claimed_existing]
@@ -157,7 +163,7 @@ def plan_import(records, existing_docs, by_munim, by_phone, by_name_city):
                 action = "insert_family"
                 note = "shares phone with %s" % (candidates[0].get("name") or "existing customer")
                 shared_with = candidates[0]
-        if not match and action != "insert_family":
+        if not match and action not in ("insert_family", "skip"):
             key = (name_key(record.get("name")), city_key(record.get("city")))
             candidates = by_name_city.get(key, [])
             free = [c for c in candidates if c.get("id") not in claimed_existing]
@@ -174,7 +180,7 @@ def plan_import(records, existing_docs, by_munim, by_phone, by_name_city):
                 action = "review"
                 note = "%d customers share this name and city" % len(free)
 
-        if match and action != "review":
+        if match and action not in ("review", "skip"):
             existing_munim = match.get("munim_user_id")
             if existing_munim and existing_munim != record["munim_user_id"]:
                 action = "review"
@@ -291,7 +297,7 @@ def phone_family_ids(plan, existing_docs):
     }
     people, known_families = {}, {}
     for row in plan:
-        if row["action"] == "review":
+        if row["action"] in ("review", "skip"):
             continue
         phone = normalize_phone(row["record"].get("contact"))
         if not phone:
@@ -345,7 +351,7 @@ def main():
     write_report(plan, args.report)
 
     summary = summarize(plan)
-    summary["existing_customers"] = len(existing_docs)
+    summary["existing_customers"] = sum(1 for d in existing_docs if not d.get("deleted_at"))
     summary["families_from_shared_phones"] = len(families)
     summary["report"] = args.report
     print(json.dumps(summary, indent=2))
