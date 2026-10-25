@@ -9,8 +9,9 @@ Nothing in billing, stock, ledgers or invoices is touched.
 
 ## 1. The one thing to know first
 
-`~/Downloads/103113` contains **6,108 jewellery product photos**, not customers.
-The old ERP links them to stock items (`image` table, filenames like
+`~/Downloads/103113` contains **6,108 jewellery image files** (2,383 distinct
+pieces, each in several sizes), not customers. The old ERP links them to stock
+items (`image` table, filenames like
 `C:\fakepath\5030181OWABA00_1.jpg`). There is no customer data in that folder.
 
 The old customer master is inside `munim_analysis/dump.sql` in the **`user`**
@@ -205,10 +206,11 @@ Done independently of the importer:
   date and are not sales.
 - **1,382 customers** = all `user_type=CUSTOMER`; the other 21 are 20 suppliers
   and 1 staff member, correctly excluded. All 1,403 rows have no delete request.
-- **103113**: 6,108 files but only 6,092 unique names (resized copies), matching
-  the 2,547-row `image` table for product photos. 2,546 of those rows point at
-  a product; none is a customer photo (`user_image_id` is empty on all 1,403
-  users). The single `ads` row is the only non-product image.
+- **103113**: 6,108 files reduce to **2,383 distinct photo numbers** (each saved
+  in several resized copies, e.g. `1726_320`, `1726_1200`). They cover 2,383 of
+  the 2,547 product rows in the `image` table; 164 rows have no file. None is a
+  customer photo (`user_image_id` is empty on all 1,403 users), and `ads/`
+  holds one advert image.
 - **Originals untouched**: all 322 pre-import documents still present, 0
   non-empty fields overwritten, only empty fields filled (22 prefixes,
   20 addresses, 5 cities, 1 Aadhar and a few pincodes/states).
