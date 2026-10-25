@@ -60,16 +60,28 @@ def test_invoice_range_query_is_structured():
     assert intent["multiple_invoices"] is True
 
 
-def test_openai_text_uses_responses_api(monkeypatch):
+def test_openai_text_uses_chat_completions_portable_api(monkeypatch):
+    # The Responses API was dropped on purpose: /responses is OpenAI-only while
+    # chat/completions is the portable surface every OpenAI-compatible provider
+    # implements (see the _openai_text docstring). _get_openai is async and
+    # returns the shared provider client.
     calls = []
 
-    class FakeResponses:
+    class FakeCompletions:
         async def create(self, **kwargs):
             calls.append(kwargs)
-            return SimpleNamespace(output_text="  OpenAI answer  ")
+            return SimpleNamespace(choices=[
+                SimpleNamespace(message=SimpleNamespace(content="  OpenAI answer  "))
+            ])
 
-    fake_client = SimpleNamespace(responses=FakeResponses())
-    monkeypatch.setattr(rag_service, "_get_openai", lambda: fake_client)
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=FakeCompletions())
+    )
+
+    async def fake_get_openai():
+        return fake_client
+
+    monkeypatch.setattr(rag_service, "_get_openai", fake_get_openai)
 
     answer = asyncio.run(
         rag_service._openai_text(
@@ -84,30 +96,67 @@ def test_openai_text_uses_responses_api(monkeypatch):
     assert answer == "OpenAI answer"
     assert calls == [{
         "model": "gpt-5.6-luna",
-        "instructions": "Answer from records only.",
-        "input": "Invoice context",
-        "max_output_tokens": 500,
-        "reasoning": {"effort": "none"},
-        "store": False,
+        "messages": [
+            {"role": "system", "content": "Answer from records only."},
+            {"role": "user", "content": "Invoice context"},
+        ],
+        "max_tokens": 500,
     }]
 
 
-def test_openai_client_ignores_stale_base_url_without_explicit_opt_in(monkeypatch):
+def test_provider_ignores_env_base_url_without_explicit_opt_in(monkeypatch):
+    # The guard the old test defended was dropped from RAG when client
+    # construction moved into ai_provider_service: an env OPENAI_BASE_URL
+    # captured RAG traffic with the compat flag off. Restored in
+    # effective_provider, mirroring AIConfig.openai_client_kwargs. A URL saved
+    # in Settings is a real opt-in and is honoured either way.
+    import app.services.ai_provider_service as aips
+    from app import database
+
+    monkeypatch.setattr(database, "db", None)  # force the env half
+    monkeypatch.setattr(aips.Config, "OPENAI_API_KEY", "env-key")
+    monkeypatch.setattr(aips.Config, "OPENAI_BASE_URL", "https://stale.proxy.example/v1")
+    monkeypatch.setattr(aips.Config, "OPENAI_RAG_FAST_MODEL", "gpt-test")
+
+    monkeypatch.setattr(aips.Config, "OPENAI_COMPATIBLE_BASE_URL_ENABLED", False)
+    aips._cache.clear()
+    guarded = asyncio.run(aips.effective_provider())
+    assert guarded["base_url"] == ""
+    assert guarded["configured"] is False
+
+    monkeypatch.setattr(aips.Config, "OPENAI_COMPATIBLE_BASE_URL_ENABLED", True)
+    aips._cache.clear()
+    opted_in = asyncio.run(aips.effective_provider())
+    assert opted_in["base_url"].startswith("https://stale.proxy.example")
+    assert opted_in["configured"] is True
+
+
+def test_openai_client_is_built_from_effective_provider_and_cached(monkeypatch):
+    # The construction site moved: _get_openai no longer reads Config directly,
+    # it asks ai_provider_service.effective_provider (UI-saved settings first,
+    # env second) and caches one client per (key, base_url). The stale-base-URL
+    # guard itself now lives at config load and is covered by test_ai_config.
+    import app.services.ai_provider_service as aips
+
     calls = []
 
     class FakeAsyncOpenAI:
         def __init__(self, **kwargs):
             calls.append(kwargs)
 
+    async def fake_provider():
+        return {"api_key": "prov-key", "base_url": "https://api.test/v1",
+                "model": "gpt-test", "source": "settings", "configured": True}
+
+    monkeypatch.setattr(aips, "effective_provider", fake_provider)
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(AsyncOpenAI=FakeAsyncOpenAI))
-    monkeypatch.setattr(rag_service, "_openai_client", None)
-    monkeypatch.setattr(rag_service.Config, "OPENAI_API_KEY", "new-direct-key")
-    monkeypatch.setattr(rag_service.Config, "OPENAI_BASE_URL", "https://api.tuftech.org/v1")
-    monkeypatch.setattr(rag_service.Config, "OPENAI_COMPATIBLE_BASE_URL_ENABLED", False)
+    rag_service._openai_clients.clear()
 
-    rag_service._get_openai()
+    first = asyncio.run(rag_service._get_openai())
+    second = asyncio.run(rag_service._get_openai())
 
-    assert calls == [{"api_key": "new-direct-key"}]
+    assert first is second, "one client per provider key, reused"
+    assert calls == [{"api_key": "prov-key", "base_url": "https://api.test/v1"}]
 
 
 def test_auxiliary_rag_calls_are_disabled_by_default(monkeypatch):
@@ -177,6 +226,13 @@ def test_structured_invoice_range_filters_numeric_suffix_and_includes_payment_sp
 
 
 def test_invoice_range_answer_routes_to_openai_terra(monkeypatch):
+    # ask() resolves configuration through effective_provider first (the
+    # Settings-first refactor): that gate, the model and the key all come from
+    # there now, not from Config directly. ask() also no longer forwards a
+    # model kwarg to _openai_text; both read the same provider, so the model is
+    # observable on the result.
+    import app.services.ai_provider_service as aips
+
     chunks = [{
         "chunk_text": "Invoice NJ/1/INV/0078 cash_received:Rs1250 bank_received:Rs0",
         "collection": "invoices",
@@ -195,8 +251,11 @@ def test_invoice_range_answer_routes_to_openai_terra(monkeypatch):
         calls.append(kwargs)
         return "Invoice 78 is cash only."
 
-    monkeypatch.setattr(rag_service.Config, "OPENAI_API_KEY", "test-openai-key")
-    monkeypatch.setattr(rag_service.Config, "OPENAI_RAG_MODEL", "gpt-5.6-terra")
+    async def fake_provider():
+        return {"api_key": "test-key", "base_url": "https://api.test/v1",
+                "model": "gpt-5.6-terra", "source": "settings", "configured": True}
+
+    monkeypatch.setattr(aips, "effective_provider", fake_provider)
     monkeypatch.setattr(rag_service, "search", fake_search)
     monkeypatch.setattr(rag_service, "_openai_text", fake_openai_text)
 
@@ -210,5 +269,6 @@ def test_invoice_range_answer_routes_to_openai_terra(monkeypatch):
 
     assert result["answer"] == "Invoice 78 is cash only."
     assert result["model"] == "gpt-5.6-terra"
-    assert calls[0]["model"] == "gpt-5.6-terra"
+    # multiple_invoices makes the query complex: low reasoning, the big budget.
     assert calls[0]["reasoning_effort"] == "low"
+    assert calls[0]["max_output_tokens"] == 8192

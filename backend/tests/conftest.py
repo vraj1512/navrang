@@ -1,4 +1,5 @@
 import logging
+import pytest
 import os
 import time
 
@@ -126,3 +127,22 @@ try:
 
 except Exception:  # pragma: no cover - slowapi absent in some environments
     pass
+
+
+@pytest.fixture(autouse=True)
+def _isolate_database_globals():
+    """Reset the module-level MongoDB globals around every test.
+
+    The TestClient-based tests start the app lifespan, which creates a Motor
+    client bound to the TestClient's own event loop; on exit that loop closes
+    but the client survives on the module. The next test that opens a session
+    (e.g. stock tally) then gets "Event loop is closed" from Motor's executor.
+    Restoring the pre-test globals gives every test the same clean starting
+    state; TestClient tests reconnect through their own lifespan, and every
+    other test patches these globals itself.
+    """
+    from app import database
+
+    client, db = database.client, database.db
+    yield
+    database.client, database.db = client, db

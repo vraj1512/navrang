@@ -28,6 +28,13 @@ export default function InstallAppPrompt() {
   const [promptEvent, setPromptEvent] = useState(null);
   const [visible, setVisible] = useState(false);
   const [showIosSteps, setShowIosSteps] = useState(false);
+  // The push prompt (NotificationsRuntime) floats at bottom+4.5rem with an
+  // enormous z-index; both on screen at once on a fresh profile. The install
+  // sheet waits its turn instead of colliding.
+  const [pushPromptVisible, setPushPromptVisible] = useState(
+    () => Boolean(window.__njPushPromptVisible)
+  );
+  const [pendingShow, setPendingShow] = useState(false);
 
   useEffect(() => {
     if (!shouldRegisterErpServiceWorker(window.location.hostname)) return undefined;
@@ -36,13 +43,30 @@ export default function InstallAppPrompt() {
       if (localStorage.getItem(DISMISS_KEY) === 'hidden') return undefined;
     } catch { /* private mode */ }
 
+    const requestShow = () => {
+      if (window.__njPushPromptVisible) setPendingShow(true);
+      else setVisible(true);
+    };
+
+    const onPushPrompt = (event) => {
+      const showing = Boolean(event.detail);
+      setPushPromptVisible(showing);
+      if (!showing) {
+        setPendingShow((was) => {
+          if (was) setVisible(true);
+          return false;
+        });
+      }
+    };
+    window.addEventListener('nj-push-prompt', onPushPrompt);
+
     // Chrome fires beforeinstallprompt during page load, usually before this
     // component mounts. index.html catches it first and dispatches this event,
     // so read the already-captured one as well as listening for a later one.
     const adopt = (event) => {
       if (!event) return;
       setPromptEvent(event);
-      setVisible(true);
+      requestShow();
     };
     adopt(window.__njInstallPrompt);
     const onAvailable = () => adopt(window.__njInstallPrompt);
@@ -58,10 +82,11 @@ export default function InstallAppPrompt() {
     // iOS has no install event — offer instructions instead.
     if (isIos()) setShowIosSteps(true);
 
-    const timer = window.setTimeout(() => setVisible(true), 4000);
+    const timer = window.setTimeout(requestShow, 4000);
     return () => {
       window.removeEventListener('nj-install-available', onAvailable);
       window.removeEventListener('appinstalled', onInstalled);
+      window.removeEventListener('nj-push-prompt', onPushPrompt);
       window.clearTimeout(timer);
     };
   }, []);
@@ -82,7 +107,7 @@ export default function InstallAppPrompt() {
     window.__njInstallPrompt = null;
   };
 
-  if (!visible) return null;
+  if (!visible || pushPromptVisible) return null;
 
   return (
     <div

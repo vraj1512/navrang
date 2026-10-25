@@ -22,6 +22,24 @@ WINDOW_HOURS = 24
 
 PREVIEW_CHARS = 90
 
+# How a body-less inbound reads in the thread. The two legacy anchors in
+# production are a "reaction" and an "image"; "(no text)" described neither.
+MEDIA_LABELS = {
+    "image": "Photo",
+    "video": "Video",
+    "audio": "Voice note",
+    "sticker": "Sticker",
+    "document": "Document",
+    "location": "Location",
+    "contact": "Contact card",
+    "reaction": "Reaction",
+}
+
+
+def message_type_label(message_type: Any, fallback: str = "Message without text") -> str:
+    """Human label for an inbound message that carries no text body."""
+    return MEDIA_LABELS.get(str(message_type or "").strip().lower(), fallback)
+
 
 def parse_timestamp(value: Any) -> Optional[datetime]:
     """Accept the ISO strings this app stores, with or without a timezone."""
@@ -101,6 +119,7 @@ def shape_conversation(
     unread: int,
     meta: Optional[Dict[str, Any]] = None,
     now: Optional[datetime] = None,
+    last_message_type: Any = None,
 ) -> Dict[str, Any]:
     """One row for the inbox list.
 
@@ -113,7 +132,8 @@ def shape_conversation(
     return {
         "phone": phone,
         "wa_name": wa_name or meta.get("wa_name") or "",
-        "last_text": preview_text(last_text),
+        # A media reaction or photo has no text: say what it WAS.
+        "last_text": preview_text(last_text) or message_type_label(last_message_type),
         "last_at": last_at,
         "unread": max(0, int(unread or 0)),
         "status": meta.get("status") or "open",
@@ -150,6 +170,7 @@ def build_thread(
                 "text": event.get("text") or "",
                 "at": event.get("received_at"),
                 "message_id": event.get("message_id"),
+                "message_type": event.get("message_type"),
                 "staff": None,
                 "status": None,
             }

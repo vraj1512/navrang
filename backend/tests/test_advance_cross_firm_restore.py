@@ -44,7 +44,7 @@ class PurgedAdvances:
     def __init__(self):
         self.recreated = None
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         return None
 
     async def insert_one(self, document, session=None):

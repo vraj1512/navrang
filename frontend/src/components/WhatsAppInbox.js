@@ -45,6 +45,18 @@ function shortTime(value) {
   return `${text.slice(5, 10)} ${text.slice(11, 16)}`;
 }
 
+// Mirrors whatsapp_inbox_service.MEDIA_LABELS: the two legacy anchors in the
+// database are a reaction and an image, and "(no text)" described neither.
+const MEDIA_LABELS = {
+  image: 'Photo', video: 'Video', audio: 'Voice note', sticker: 'Sticker',
+  document: 'Document', location: 'Location', contact: 'Contact card',
+  reaction: 'Reaction',
+};
+
+function messageLabel(messageType) {
+  return MEDIA_LABELS[messageType] || 'Message without text';
+}
+
 function hoursLeft(window) {
   const mins = window?.minutes_left || 0;
   if (mins <= 0) return null;
@@ -399,7 +411,7 @@ export default function WhatsAppInbox() {
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-[10px]" style={{ color: T.mute }}>
-                    {c.last_text || 'no text'}
+                    {c.last_text || 'Message without text'}
                   </p>
                   <p className="mt-0.5 text-[9px] font-semibold"
                      style={{ color: c.can_reply ? T.paid : T.mute }}>
@@ -488,9 +500,15 @@ export default function WhatsAppInbox() {
                         <div className="max-w-[78%] rounded-xl px-2.5 py-1.5"
                              style={{ backgroundColor: mine ? T.bubbleOut : T.bubbleIn,
                                       border: `1px solid ${T.line}` }}>
-                          <p className="whitespace-pre-wrap text-[11px] leading-snug" style={{ color: T.ink }}>
-                            {m.text || '(no text)'}
-                          </p>
+                          {m.text ? (
+                            <p className="whitespace-pre-wrap text-[11px] leading-snug" style={{ color: T.ink }}>
+                              {m.text}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] italic leading-snug" style={{ color: T.mute }}>
+                              {m.direction === 'in' ? messageLabel(m.message_type) : '(no text)'}
+                            </p>
+                          )}
                           <p className="mt-0.5 flex items-center justify-end gap-1 text-[9px]" style={{ color: T.mute }}>
                             {shortTime(m.at).slice(6)}
                             {mine && m.status === 'failed' && (

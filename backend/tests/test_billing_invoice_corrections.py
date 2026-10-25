@@ -100,11 +100,11 @@ class Collection:
     def documents(self):
         return getattr(self.state, self.name)
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         self.state.sessions.append(session)
         return next((copy.deepcopy(doc) for doc in self.documents if _matches(doc, query)), None)
 
-    def find(self, query, session=None):
+    def find(self, query, projection=None, session=None):
         self.state.sessions.append(session)
         return Cursor([doc for doc in self.documents if _matches(doc, query)])
 
@@ -131,6 +131,16 @@ class Collection:
             return SimpleNamespace(modified_count=0)
         _apply_update(document, update)
         return SimpleNamespace(modified_count=1)
+
+    async def delete_one(self, query, session=None):
+        # Production prunes consumed advance rows during allocation
+        # (_allocate_invoice_advances_in_session).
+        self.state.sessions.append(session)
+        for index, document in enumerate(self.documents):
+            if _matches(document, query):
+                del self.documents[index]
+                return SimpleNamespace(deleted_count=1, matched_count=1)
+        return SimpleNamespace(deleted_count=0, matched_count=0)
 
     async def find_one_and_update(self, query, update, session=None, **_kwargs):
         self.state.sessions.append(session)
@@ -440,9 +450,15 @@ def test_customer_change_restores_old_advance_and_uses_cross_firm_credit(monkeyp
     advances = {item["id"]: item for item in state.advances}
     assert advances["advance-old"]["remaining_amount"] == 1000
     assert advances["advance-old"]["used_amount"] == 0
-    assert advances["advance-new"]["remaining_amount"] == 0
-    assert advances["advance-new"]["used_in_invoices"] == ["invoice-1"]
-    assert updated["advance_breakdown"] == [{"advance_id": "advance-new", "amount": 600}]
+    # The new advance is consumed to zero and the allocator purges it on the
+    # spot (owner policy), so it must be GONE; the breakdown below keeps its
+    # provenance.
+    assert "advance-new" not in advances
+    # The breakdown records the SOURCE firm so a cancellation recreates the
+    # advance in IE1 rather than NJ.
+    assert updated["advance_breakdown"] == [
+        {"advance_id": "advance-new", "amount": 600, "firm_id": "IE1"}
+    ]
 
 
 @pytest.mark.parametrize("lock", ["stale", "irn", "cashfree", "cashfree_request"])
@@ -928,6 +944,13 @@ def test_barcode_reader_does_not_validate_stored_items():
 def test_correction_of_legacy_invoice_with_untagged_stored_items(monkeypatch):
     state = _install(monkeypatch)
     state.invoices[0]["items"] = [_legacy_unstocked_item()]
+    # One cheap legacy item shrinks the total below the fixture's 3000 payment
+    # and 600 advance, which the Aug-11 validator rightly rejects. The test is
+    # about stored stock tags surviving a correction, not balances, so clear
+    # the money side too instead of defeating the guard.
+    state.invoices[0]["payments"] = []
+    state.invoices[0]["advance_amount"] = 0
+    state.invoices[0]["advance_breakdown"] = []
 
     updated = _run_correction(state, notes="corrected after the fact")
 

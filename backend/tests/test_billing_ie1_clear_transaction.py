@@ -73,7 +73,7 @@ class FakeInvoices:
     def __init__(self, state):
         self.state = state
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         self.state.read_sessions.append(session)
         invoice = self.state.invoice
         if query.get("id") != invoice.get("id"):
@@ -97,7 +97,7 @@ class FakeInvoices:
             return SimpleNamespace(deleted_count=1)
         return SimpleNamespace(deleted_count=0)
 
-    async def find(self, query, session=None):
+    async def find(self, query, projection=None, session=None):
         return FakeCursor([])
 
 
@@ -120,7 +120,7 @@ class FakeAdvances:
     def __init__(self, state):
         self.state = state
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         return None
 
 

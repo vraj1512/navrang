@@ -48,6 +48,8 @@ JOB_MAX_AGE_SECONDS: Dict[str, int] = {
     "whatsapp_payment_reminders": 26 * 3600,   # daily 17:00
     "whatsapp_overdue_alerts": 26 * 3600,      # daily 11:00
     "book_consistency_check": 26 * 3600,    # nightly 03:30
+    "refresh_rag_index": 6 * 3600,           # every 4h (interval + grace)
+    "radhika_market_snapshot": 11 * 3600,    # 15min in market hours (9-23 IST) + grace
 }
 WATCHDOG_ID = "_watchdog"
 WATCHDOG_MAX_AGE_SECONDS = 45 * 60  # watchdog itself runs every 15 min

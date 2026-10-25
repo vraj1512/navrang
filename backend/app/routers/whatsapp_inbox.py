@@ -133,6 +133,7 @@ async def list_conversations(
                 "last_text": {"$first": "$text"},
                 "last_at": {"$first": "$received_at"},
                 "wa_name": {"$first": "$profile_name"},
+                "last_type": {"$first": "$message_type"},
                 "count": {"$sum": 1},
             }
         },
@@ -157,6 +158,7 @@ async def list_conversations(
                 "last_text": thread.get("last_text"),
                 "last_at": thread.get("last_at"),
                 "wa_name": thread.get("wa_name"),
+                "last_type": thread.get("last_type"),
                 "count": thread.get("count") or 0,
             }
         else:
@@ -164,6 +166,7 @@ async def list_conversations(
             if str(thread.get("last_at") or "") > str(existing["last_at"] or ""):
                 existing["last_text"] = thread.get("last_text")
                 existing["last_at"] = thread.get("last_at")
+                existing["last_type"] = thread.get("last_type")
                 existing["wa_name"] = thread.get("wa_name") or existing["wa_name"]
 
     threads = sorted(merged.values(), key=lambda t: str(t["last_at"] or ""), reverse=True)
@@ -181,6 +184,7 @@ async def list_conversations(
                 wa_name=thread.get("wa_name"),
                 unread=unread,
                 meta=meta,
+                last_message_type=thread.get("last_type"),
             )
         )
 
@@ -209,7 +213,7 @@ async def get_thread(
         async for doc in database.db.whatsapp_events.find(
             inbound_match(key),
             {"_id": 0, "text": 1, "received_at": 1, "message_id": 1, "profile_name": 1,
-             "phone_key": 1, "phone": 1},
+             "phone_key": 1, "phone": 1, "message_type": 1},
         ).sort("received_at", 1)
     ]
     outbound = [

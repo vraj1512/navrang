@@ -86,6 +86,9 @@ def test_update_handler_persists_og_and_allows_clear(monkeypatch):
     captured = {}
 
     class FakeCol:
+        async def count_documents(self, *args, **kwargs):
+            return 0
+
         async def find_one(self, flt, proj=None, **kw):
             return dict(item)
 
@@ -126,6 +129,9 @@ def test_update_handler_blocks_og_for_staff_after_verification(monkeypatch):
     }
 
     class FakeCol:
+        async def count_documents(self, *args, **kwargs):
+            return 0
+
         async def find_one(self, flt, proj=None, **kw):
             return dict(item)
 
@@ -174,7 +180,9 @@ def test_stock_report_includes_og_totals_and_details(monkeypatch):
             "gross_weight_grams": 20.0, "net_weight_grams": 17.11, "og_net_weight_grams": 16.41,
         }]),
     )
-    collection = SimpleNamespace(aggregate=Mock(return_value=cursor), find=Mock(return_value=item_cursor))
+    collection = SimpleNamespace(aggregate=Mock(return_value=cursor),
+                                 find=Mock(return_value=item_cursor),
+                                 count_documents=AsyncMock(return_value=0))
     monkeypatch.setattr(stock_report_module.database, "db", SimpleNamespace(stock_items=collection))
     monkeypatch.setattr(stock_report_module, "_verify_report_token", lambda *_args: None)
 
