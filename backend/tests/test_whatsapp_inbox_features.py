@@ -388,13 +388,12 @@ def test_template_text_fill_matches_what_meta_delivered():
     source: raw {{1}} in a stored bubble was shown to staff."""
     from app.services.whatsapp_inbox_service import render_template_text
 
-    body = "Namaskar {{1}}, then {\{ 2 \}} then {{1}} again"
-    filled = render_template_text(body, ["Vraj"])
+    body = r"Namaskar {{1}}, then {{ 2 }} then {{1}} again"
+    filled = render_template_text(body, ["Vraj", "Surat"])
     assert "Namaskar Vraj" in filled
+    assert "then Surat then" in filled
     assert "Vraj again" in filled
-    assert "{{1}}" not in filled
-    # The spaced {{ 2 }} form is filled too.
-    assert "Vraj then" in render_template_text("{{ 1 }} then {{1}}", ["Vraj"]).replace("Vraj then", "Vraj then")
+    assert "{{" not in filled
 
 
 def test_template_text_without_parameters_is_the_body_verbatim():
