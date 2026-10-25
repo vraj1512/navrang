@@ -31,6 +31,7 @@ from app.services.whatsapp_inbox_service import (
     build_thread,
     filter_conversations,
     now_iso,
+    render_template_text,
     shape_conversation,
     thread_key,
     window_state,
@@ -479,7 +480,10 @@ async def send_template(
         "phone": key,
         "direction": "out",
         "kind": "message",
-        "text": chosen.get("body_text") or template_name,
+        # Fill the placeholders with what Meta actually delivered, and keep the
+        # raw parameters beside it for auditability.
+        "text": render_template_text(chosen.get("body_text"), parameters) or template_name,
+        "parameters": parameters,
         "template_name": template_name,
         "template_language": language,
         "staff": (current_user or {}).get("username"),

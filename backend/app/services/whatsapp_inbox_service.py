@@ -22,6 +22,19 @@ WINDOW_HOURS = 24
 
 PREVIEW_CHARS = 90
 
+
+def render_template_text(body: Any, parameters: list) -> str:
+    """Substitute {{n}} placeholders so our thread reads what the customer got.
+
+    The stored thread previously kept the template SOURCE text, so staff saw
+    raw {{1}} where the customer saw the filled greeting.
+    """
+    text = str(body or "")
+    for index, value in enumerate(parameters or [], start=1):
+        for form in (f"{{{{{index}}}}}", f"{{{{ {index} }}}}"):
+            text = text.replace(form, str(value))
+    return text
+
 # How a body-less inbound reads in the thread. The two legacy anchors in
 # production are a "reaction" and an "image"; "(no text)" described neither.
 MEDIA_LABELS = {
