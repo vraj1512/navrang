@@ -226,3 +226,16 @@ export const apiColumn = (column) => {
   if (!mapped) throw new Error(`Unknown ledger column: ${column}`);
   return mapped;
 };
+
+/**
+ * The PUT target for an entry edit.
+ *
+ * The ledger API names the field `entry_id`, not `id`. Reading `draft.id` here
+ * produced `/jewellery-entries/undefined`, which the API correctly answered with
+ * 404 "Entry not found". Failing loudly beats sending a request that cannot
+ * succeed.
+ */
+export const entryUpdateUrl = (entryId) => {
+  if (!entryId) throw new Error('entryId is required to update an entry');
+  return `/jewellery-entries/${entryId}`;
+};
