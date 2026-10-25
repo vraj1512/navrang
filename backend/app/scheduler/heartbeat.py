@@ -48,7 +48,13 @@ JOB_MAX_AGE_SECONDS: Dict[str, int] = {
     "whatsapp_payment_reminders": 26 * 3600,   # daily 17:00
     "whatsapp_overdue_alerts": 26 * 3600,      # daily 11:00
     "book_consistency_check": 26 * 3600,    # nightly 03:30
-    "refresh_rag_index": 6 * 3600,           # every 4h (interval + grace)
+    # Interval jobs re-arm on every scheduler restart: the next run waits a
+    # full 4h from restart, while the last heartbeat may already be up to 4h
+    # old, so a healthy post-restart stretch legitimately reaches ~8h before
+    # the healing run lands (observed live after three deploy-driven restarts).
+    # A bound of 6h turned routine restarts into degraded health and aborted
+    # deploys; 10h still catches a job that genuinely stopped running.
+    "refresh_rag_index": 10 * 3600,          # every 4h (interval + restart grace)
     "radhika_market_snapshot": 11 * 3600,    # 15min in market hours (9-23 IST) + grace
 }
 WATCHDOG_ID = "_watchdog"
