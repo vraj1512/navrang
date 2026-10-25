@@ -24,6 +24,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 FILL_FIELDS = [
     "prefix", "father_name", "address", "city", "state", "village", "pincode",
     "aadhar", "pan", "gstin", "business_name", "religion", "caste", "family_id",
+    "firm_id",
 ]
 REFERENCE_COLLECTIONS = [
     "invoices", "orders", "advances", "customer_debits", "installment_plans",
