@@ -173,10 +173,14 @@ Expected: `customers 1618`, `imported 1379`, `families 19`.
 Rollback (returns to exactly the 322 customers from before the import):
 
 ```bash
+# /tmp inside the container is wiped on restart. Copy both files in first.
+ls -lh /home/ubuntu/backups/customers_preimport_20261025.json
+docker cp /home/ubuntu/backups/customers_preimport_20261025.json nj-backend:/tmp/
+docker cp backend/scripts/rollback_munim_customers.py nj-backend:/tmp/
 docker exec nj-backend python /tmp/rollback_munim_customers.py \
-  --backup /tmp/customers_backup_20261025_134355.json --dry-run
+  --backup /tmp/customers_preimport_20261025.json --dry-run
 docker exec nj-backend python /tmp/rollback_munim_customers.py \
-  --backup /tmp/customers_backup_20261025_134355.json --commit
+  --backup /tmp/customers_preimport_20261025.json --commit
 ```
 
 Dry run on live data: `will_delete 1303, will_restore 322`. It deletes only
@@ -192,7 +196,7 @@ customers 1618 active (1625 documents), imported 1379, families 19
 phones on file 1149, NJ campaign audience 1010 (all 962 old-ERP phones), duplicate phones 0
 old purchase totals preserved: ₹14,44,43,735.79 across 1,359 sales
 invoices 321 (unchanged), stock items 1140 (unchanged)
-backup /tmp/customers_backup_20261025_134355.json
+backup (persistent) /home/ubuntu/backups/customers_preimport_20261025.json
 ```
 
 A second dry run plans **1,379 updates, 3 deliberately skipped and 0 inserts** —
@@ -302,6 +306,15 @@ docker exec -e SOURCE_DB=navratna_production nj-backend \
   and removed the import tags from the originals.
 - Households: 19 groups, none without a phone, none with two phones, no phone
   shared between groups, no family tag on a deleted row.
+- All **1,625 documents parse** against both the deployed model and the new
+  model, and every field is inside its length limit (longest address 113/500),
+  so the live customer list cannot fail on an imported row. No missing name or
+  id, no control characters in names.
+- No invoice, order, advance, debit, installment, interaction or settlement
+  points at a soft-deleted duplicate (0 in every collection), and no invoice
+  points at a row the import created.
+- The sender reads the stored `whatsapp_campaign_recipients` rows, so the
+  one-per-family decision made at campaign creation is the one that is sent.
 - The 12 legacy `community` values (9 Hindu, 3 Muslim) were copied into
   `religion` so the new field is populated; `community` is kept for history.
 
