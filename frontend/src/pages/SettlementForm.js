@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getSettlementAmountError } from "../features/settlements/settlementValidation";
 import apiClient from "../utils/api";
 import { convertToApiUrl } from "../utils/imageUtils";
@@ -26,6 +26,7 @@ import {
 
 const SettlementForm = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [currentStep, setCurrentStep] = useState(1);
   const [suppliers, setSuppliers] = useState([]);
   const [ledger, setLedger] = useState([]);
@@ -60,6 +61,16 @@ const SettlementForm = () => {
     fetchSuppliers();
     fetchLedger();
   }, []);
+
+  // Deep link from the supplier ledger: /settlement?supplier=<id>
+  // Only fills an empty selection, so a restored draft or an intentional
+  // choice is never overwritten.
+  useEffect(() => {
+    const wanted = searchParams.get('supplier');
+    if (!wanted || selectedSupplier || !suppliers.length) return;
+    const match = suppliers.find((supplier) => supplier.id === wanted);
+    if (match) setSelectedSupplier(match);
+  }, [searchParams, suppliers, selectedSupplier]);
 
   const fetchSuppliers = async () => {
     try {

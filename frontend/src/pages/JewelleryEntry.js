@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import apiClient, { postFormData } from "../utils/api";
 import { API } from "../App";
@@ -33,6 +33,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 const JewelleryEntry = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [currentStep, setCurrentStep] = useState(1);
   const [suppliers, setSuppliers] = useState([]);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
@@ -74,6 +75,15 @@ const JewelleryEntry = () => {
     fetchSuppliers();
     loadDraft();
   }, []);
+
+  // Deep link from the supplier ledger: /jewellery-entry?supplier=<id>
+  // A restored draft wins, so nothing already in progress gets overwritten.
+  useEffect(() => {
+    const wanted = searchParams.get('supplier');
+    if (!wanted || selectedSupplier || !suppliers.length) return;
+    const match = suppliers.find((supplier) => supplier.id === wanted);
+    if (match) setSelectedSupplier(match);
+  }, [searchParams, suppliers, selectedSupplier]);
 
   // Track latest draft state in a ref so we can save on unmount without stale closures
   const draftStateRef = useRef({});

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -31,6 +31,7 @@ import {
  */
 const SupplierReturnForm = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 4;
 
@@ -67,6 +68,23 @@ const SupplierReturnForm = () => {
       fetchSupplierEntries(selectedSupplier.id);
     }
   }, [selectedSupplier, currentStep]);
+
+  // Deep link from the supplier ledger: /supplier-returns?supplier=<id>&entry=<id>
+  // Jumps straight past the pickers the caller already resolved. Each step is
+  // guarded so a resolved step never re-fires.
+  useEffect(() => {
+    const wanted = searchParams.get('supplier');
+    if (!wanted || selectedSupplier || !suppliers.length) return;
+    const match = suppliers.find((supplier) => supplier.id === wanted);
+    if (match) handleSupplierSelect(match);
+  }, [searchParams, suppliers, selectedSupplier]);
+
+  useEffect(() => {
+    const wantedEntry = searchParams.get('entry');
+    if (!wantedEntry || selectedEntry || currentStep !== 2 || !entries.length) return;
+    const match = entries.find((entry) => (entry.id || entry.entry_id) === wantedEntry);
+    if (match) handleEntrySelect(match);
+  }, [searchParams, entries, selectedEntry, currentStep]);
 
   const fetchSuppliers = async () => {
     try {
