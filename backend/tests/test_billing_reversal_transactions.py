@@ -33,7 +33,7 @@ class Invoices:
     def __init__(self, state):
         self.state = state
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         invoice = self.state.invoice
         if query.get("id") != invoice.get("id"):
             return None
@@ -87,13 +87,13 @@ class Advances:
     def __init__(self, state):
         self.state = state
 
-    def find(self, query, session=None):
+    def find(self, query, projection=None, session=None):
         documents = []
         if query.get("used_in_invoices") in self.state.advance.get("used_in_invoices", []):
             documents.append(self.state.advance)
         return Cursor(documents)
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         self.state.sessions.append(session)
         if self._matches(query):
             return copy.deepcopy(self.state.advance)
@@ -259,6 +259,9 @@ async def run_helper(operation, state):
                 "invoice-1",
                 "NJ",
                 {"id": "admin-1", "username": "Vraj"},
+                # DELETE /invoices/{id} defaults restore_stock=True and the test
+                # asserts the tag lands back in_stock, so mirror the endpoint.
+                True,
                 session=active,
             )
         )

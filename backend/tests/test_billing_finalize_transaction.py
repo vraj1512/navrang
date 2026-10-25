@@ -25,7 +25,7 @@ class FakeInvoices:
     def __init__(self, db):
         self.db = db
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         invoice_number = query.get("invoice_number")
         if invoice_number is not None:
             if invoice_number in self.db.issued_invoice_numbers:
@@ -60,7 +60,7 @@ class FakeStockItems:
     def __init__(self, db):
         self.db = db
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         self.db.read_sessions.append(session)
         stock = self.db.stock.get(query["id"])
         return copy.deepcopy(stock) if stock else None
@@ -102,7 +102,26 @@ class FakeAdvances:
     def __init__(self, db):
         self.db = db
 
-    def find(self, query, session=None):
+    async def delete_one(self, query, session=None):
+        # Production purges fully consumed advances immediately (owner policy in
+        # both the finalize sweep and the correction allocator), with a
+        # remaining_amount {$lte: x} filter.
+        for index, advance in enumerate(self.db.advances):
+            matched = True
+            for key, cond in query.items():
+                if isinstance(cond, dict) and "$lte" in cond:
+                    if not float(advance.get(key, 0) or 0) <= float(cond["$lte"]):
+                        matched = False
+                        break
+                elif advance.get(key) != cond:
+                    matched = False
+                    break
+            if matched:
+                del self.db.advances[index]
+                return SimpleNamespace(deleted_count=1, matched_count=1)
+        return SimpleNamespace(deleted_count=0, matched_count=0)
+
+    def find(self, query, projection=None, session=None):
         self.db.read_sessions.append(session)
         documents = [
             advance
@@ -112,7 +131,7 @@ class FakeAdvances:
         ]
         return FakeAdvanceCursor(documents)
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         return next((
             copy.deepcopy(advance)
             for advance in self.db.advances

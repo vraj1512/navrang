@@ -5,8 +5,10 @@ server, so the tests reflect what the shop will actually get.
 """
 
 import json
+import shutil
 from pathlib import Path
 import sys
+import pytest
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -579,6 +581,8 @@ def test_vlm_returning_nothing_usable_is_treated_as_unreadable(monkeypatch):
     assert any("retake" in w.lower() for w in parsed["warnings"])
 
 
+@pytest.mark.skipif(shutil.which("tesseract") is None,
+               reason="tesseract binary not installed on this machine")
 def test_a_dead_vision_provider_falls_back_to_tesseract(monkeypatch):
     """An opt-in engine must never be able to break card capture."""
     def _boom(image_bytes, timeout):

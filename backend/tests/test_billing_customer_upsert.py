@@ -131,6 +131,7 @@ def test_create_draft_invoice_is_idempotent_by_key(monkeypatch):
 
     result = asyncio.run(billing.create_draft_invoice(
         billing.InvoiceCreate(customer_name="Vivek", idempotency_key="key-abc"),
+        request=SimpleNamespace(headers={}, query_params={}, cookies={}),
         current_user={"id": "user-1", "username": "vivek"},
     ))
 

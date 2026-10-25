@@ -134,6 +134,17 @@ const NotificationsRuntime = () => {
     }
   };
 
+  // One-time prompts must not stack: tell the install prompt (z-100, bottom
+  // sheet) to wait while this pill is on screen (it floats above it).
+  useEffect(() => {
+    const showing = showPrompt && !isPublicGallery;
+    window.__njPushPromptVisible = showing;
+    window.dispatchEvent(new CustomEvent('nj-push-prompt', { detail: showing }));
+    return () => {
+      window.__njPushPromptVisible = false;
+    };
+  }, [showPrompt, isPublicGallery]);
+
   if (!showPrompt || isPublicGallery) return null;
 
   return (

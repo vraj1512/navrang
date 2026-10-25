@@ -65,7 +65,7 @@ class FakeCollection:
         self.fail_update = fail_update
         self.sessions = []
 
-    async def find_one(self, query, session=None):
+    async def find_one(self, query, projection=None, session=None):
         self.sessions.append(session)
         return copy.deepcopy(self.document) if _matches(self.document, query) else None
 
@@ -432,12 +432,14 @@ def test_create_audit_failure_does_not_fail_committed_advance(monkeypatch):
 def test_create_requires_selected_customer_and_matching_firm(monkeypatch):
     advances, request, user = install_create(monkeypatch)
 
+    # Walk-in advances (2473c4aa) resolve-or-create the customer from
+    # customer_name when customer_id is omitted; only a blank name is an error.
     with pytest.raises(advance.HTTPException) as customer_error:
         asyncio.run(advance.create_advance(
-            create_data(customer_id=None), request, user,
+            create_data(customer_id=None, customer_name=""), request, user,
         ))
     assert customer_error.value.status_code == 400
-    assert "existing customer" in customer_error.value.detail
+    assert "Customer name is required" in customer_error.value.detail
 
     with pytest.raises(advance.HTTPException) as firm_error:
         asyncio.run(advance.create_advance(

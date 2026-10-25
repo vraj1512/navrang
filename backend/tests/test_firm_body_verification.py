@@ -1,3 +1,4 @@
+import pytest
 """A body firm_id must not bypass the IE1 firm token.
 
 The IE1 middleware only inspects the QUERY string. create_order and
@@ -35,6 +36,18 @@ def client(monkeypatch):
     for name in ("require_order_access", "require_billing_create", "require_billing_view"):
         if hasattr(deps, name):
             app.dependency_overrides[getattr(deps, name)] = lambda: ADMIN
+
+    # The lifespan opens a real MongoDB connection. Outside the container suite
+    # (bare local checkout) there is no server, so skip rather than error.
+    import pymongo
+
+    probe = pymongo.MongoClient(os.environ.get("MONGO_URL"), serverSelectionTimeoutMS=600)
+    try:
+        probe.admin.command("ping")
+    except Exception:
+        pytest.skip("no MongoDB reachable outside the container suite")
+    finally:
+        probe.close()
 
     with TestClient(app, cookies={"access_token": "t"}) as c:
         yield c

@@ -48,8 +48,16 @@ def test_invoice_allows_multiple_explicit_manual_items_without_barcodes():
     ],
 )
 def test_invoice_rejects_unclaimable_or_unpriced_stock(item, detail):
+    # Validation used to hide inside _invoice_stock_barcodes as a side effect and
+    # was moved out on purpose: it bricked corrections and splits of invoices
+    # finalized before the Jul-2026 hardening, whose stored items legitimately
+    # carry is_unstock=False with no barcode. The rules now live in
+    # _validate_invoice_stock_lines, called explicitly by draft create, update,
+    # correction and finalization (billing.py:1043/2705/2965/4483), so this
+    # asserts against that validator and the other tests here keep the pure
+    # lookup honest.
     with pytest.raises(billing.HTTPException) as exc_info:
-        billing._invoice_stock_barcodes([item])
+        billing._validate_invoice_stock_lines([item])
 
     assert exc_info.value.status_code == 422
     assert detail in exc_info.value.detail
@@ -136,7 +144,13 @@ def test_invoice_stock_claim_requires_ready_verified_tag(monkeypatch):
 
 
 def test_invoice_stock_claims_all_tags_with_invoice_identity(monkeypatch):
-    stock_items = SimpleNamespace(update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)))
+    # The claim path also reads each tag for stock-set dissolving (9b634234);
+    # None means "no set", so the set logic stays skipped and only the two
+    # status updates are asserted.
+    stock_items = SimpleNamespace(
+        update_one=AsyncMock(return_value=SimpleNamespace(modified_count=1)),
+        find_one=AsyncMock(return_value=None),
+    )
     monkeypatch.setattr(billing.database, "db", SimpleNamespace(stock_items=stock_items))
 
     claimed = asyncio.run(billing._claim_invoice_stock_items_in_session(

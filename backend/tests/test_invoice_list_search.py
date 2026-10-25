@@ -45,8 +45,13 @@ async def _list_invoices_async(monkeypatch, *, search, firm_id):
         "db",
         SimpleNamespace(invoices=invoices),
     )
+    # The IE1 case exists to prove the firm CLAUSE, not the token gate (which
+    # needs a signed X-Firm-Token this unit cannot mint); bypass the guard.
+    monkeypatch.setattr(billing, "verify_firm_access", lambda firm, _req: firm)
 
     result = await billing.list_invoices(
+        # _session_firm reads the request; NJ short-circuits before any use.
+        request=SimpleNamespace(headers={}, query_params={}, cookies={}),
         status=None,
         search=search,
         date_from=None,

@@ -59,7 +59,18 @@ async def effective_provider() -> dict:
 
     db_key = (stored.get("api_key") or "").strip()
     api_key = db_key or (Config.OPENAI_API_KEY or "")
-    base_url = _normalize_base_url(stored.get("base_url") or Config.OPENAI_BASE_URL or "")
+    if stored.get("base_url"):
+        # A URL saved in Settings is an explicit user opt-in.
+        base_url = _normalize_base_url(stored.get("base_url"))
+    elif Config.OPENAI_COMPATIBLE_BASE_URL_ENABLED:
+        base_url = _normalize_base_url(Config.OPENAI_BASE_URL or "")
+    else:
+        # Without the explicit opt-in, an env OPENAI_BASE_URL must not capture
+        # RAG traffic: this is the same guard AIConfig.openai_client_kwargs
+        # applies to vision, voice, OCR and chat. The provider refactor had
+        # dropped it for RAG, which left a stale proxy URL in .env routing API
+        # keys through it with the flag off.
+        base_url = ""
     model = (stored.get("model") or "").strip() or Config.OPENAI_RAG_FAST_MODEL
 
     value = {

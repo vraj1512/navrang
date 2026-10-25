@@ -159,6 +159,36 @@ def test_last_inbound_ignores_a_later_outbound():
     assert built["last_inbound_at"] == "2026-10-24T10:00:00+05:30"
 
 
+def test_bodyless_inbound_reads_as_what_it_was():
+    """The two legacy anchors are a reaction and an image; '(no text)'
+    described neither, so the label comes from message_type."""
+    from app.services.whatsapp_inbox_service import message_type_label
+
+    assert message_type_label("reaction") == "Reaction"
+    assert message_type_label("image") == "Photo"
+    assert message_type_label("document") == "Document"
+    assert message_type_label(None) == "Message without text"
+    assert message_type_label("unknown-kind") == "Message without text"
+
+
+def test_conversation_preview_falls_back_to_the_media_label():
+    row = shape_conversation(
+        phone="9429159819", last_text=None, last_at="2026-10-24T10:00:00+05:30",
+        wa_name="Vraj", unread=0, meta={}, now=NOW,
+        last_message_type="reaction",
+    )
+    assert row["last_text"] == "Reaction"
+
+
+def test_thread_rows_carry_message_type():
+    built = build_thread(
+        [{"text": None, "received_at": "2026-10-24T10:00:00+05:30",
+          "message_id": "m1", "message_type": "image"}],
+        [],
+    )
+    assert built["messages"][0]["message_type"] == "image"
+
+
 def test_empty_thread_has_no_inbound():
     assert build_thread([], [])["last_inbound_at"] is None
 

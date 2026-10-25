@@ -2098,20 +2098,10 @@ async def _delete_finalized_invoice_in_transaction(
             session=session,
         )
 
-    # Audit log
-    await create_audit_log(
-        action="delete",
-        resource_type="invoice",
-        resource_id=invoice_id,
-        user=current_user,
-        details={
-            "invoice_number": invoice.get("invoice_number"),
-            "grand_total": invoice.get("grand_total"),
-            "customer_name": invoice.get("customer_name"),
-            "stock_restored": restore_stock,
-            "advance_amount": invoice.get("advance_amount") or 0,
-        }
-    )
+    # The delete audit lives in delete_invoice AFTER the commit, wrapped in
+    # try/except (see "Post-commit delete audit failed"). An in-transaction copy
+    # was added later (a4be047b), which both double-logged every finalized
+    # deletion and made an audit hiccup roll back a completed delete. Removed.
 
     result = await database.db.invoices.update_one(
         {"id": invoice_id, "deleted_at": None, "status": InvoiceStatus.FINALIZED.value},
@@ -2279,6 +2269,9 @@ async def delete_invoice(
                 "grand_total": existing.get("grand_total"),
                 "status": existing.get("status"),
                 "delete_type": "soft" if is_finalized else "hard",
+                "customer_name": existing.get("customer_name"),
+                "stock_restored": restore_stock if is_finalized else None,
+                "advance_amount": existing.get("advance_amount") or 0,
             },
             firm_id=firm_id,
         )

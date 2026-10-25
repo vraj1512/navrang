@@ -36,7 +36,10 @@ def test_stock_report_aggregates_gold_by_purity_without_mutating(monkeypatch):
         "tag_number": 1001, "item_name": "Ring", "category": "Ring", "purity": "22K", "touch": "916",
         "status": "in_stock", "piece_count": 1, "gross_weight_grams": 5, "net_weight_grams": 5,
     }]))
-    collection = SimpleNamespace(aggregate=Mock(return_value=cursor), find=Mock(return_value=item_cursor))
+    # The CA-quality panel counts missing suppliers before rendering.
+    collection = SimpleNamespace(aggregate=Mock(return_value=cursor),
+                                 find=Mock(return_value=item_cursor),
+                                 count_documents=AsyncMock(return_value=0))
     monkeypatch.setattr(stock_report.database, "db", SimpleNamespace(stock_items=collection))
     monkeypatch.setattr(stock_report, "_verify_report_token", lambda *_args: None)
 
