@@ -1,0 +1,318 @@
+import React, { memo } from 'react';
+import {
+  ChevronDown,
+  ClipboardCopy,
+  Download,
+  FileText,
+  ImagePlus,
+  IndianRupee,
+  Link2,
+  Pencil,
+  Repeat,
+  Scale,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import { DateControl, ReorderControls, VoucherStrip } from './atoms';
+import { formatDate, grams, rate, rupees } from './format';
+
+const KIND_META = {
+  metal: { icon: Scale, label: 'Fine metal', tint: 'metal' },
+  rate: { icon: Repeat, label: 'Rate cut', tint: 'rate' },
+  cash: { icon: IndianRupee, label: 'Cash payment', tint: 'cash' },
+  ret: { icon: Undo2, label: 'Return', tint: 'ret' },
+};
+
+/**
+ * One settled-out row. Four types share this shell:
+ *
+ *   fine metal  removes grams of fine
+ *   rate cut    removes grams AND adds their cash equivalent (then maybe pays it)
+ *   cash        removes rupees
+ *   return      removes grams because goods went back
+ *
+ * A rate cut is a translation, not a payment, so its row always states all
+ * three facts: grams out, cash added, cash paid.
+ */
+const SettlementRow = ({
+  row,
+  expanded,
+  onToggle,
+  onMove,
+  canMoveUp,
+  canMoveDown,
+  reorderDisabled,
+  onEdit,
+  onDelete,
+  onAttach,
+  onOpenVoucher,
+  onDownloadPdf,
+  onDateSave,
+  onJumpToEntry,
+  onCopyId,
+  dateDisabled,
+  actionDisabled,
+  highlighted,
+}) => {
+  const meta = KIND_META[row.kind] || KIND_META.cash;
+  const Icon = meta.icon;
+  const isReturn = row.kind === 'ret';
+  const isRateCut = row.kind === 'rate';
+  const missingRate = isRateCut && !row.ratePerGram;
+
+  const fineOut = row.kind === 'metal' || isRateCut || isReturn;
+
+  return (
+    <article className={`led-row${expanded ? ' open' : ''}${highlighted ? ' led-flash' : ''}`}>
+      <div
+        className="led-rowbtn led-srowbtn"
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onToggle();
+          }
+        }}
+      >
+        <div className={`led-typeic ${meta.tint}`}>
+          <Icon className="led-ic" />
+        </div>
+
+        <div className="led-rowmain">
+          <div className="led-rowid">
+            <span className="led-idtag">{row.shortId}</span>
+            <span className={`led-tag${isReturn ? ' ret' : ''}`}>{meta.label}</span>
+            {isRateCut && row.cashPaid > 0 && <span className="led-tag ok">Paid</span>}
+            {missingRate && <span className="led-tag pend">Rate missing</span>}
+          </div>
+          <div className="led-rowline">
+            <DateControl
+              value={row.date}
+              label={isReturn ? 'Return date' : 'Settlement date'}
+              onSave={onDateSave}
+              disabled={dateDisabled}
+            />
+            {isReturn && row.entryShortId ? (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  className="led-inlinedate"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onJumpToEntry?.(row.entryId);
+                  }}
+                >
+                  <Link2 className="led-ic" />
+                  {row.entryShortId}
+                </button>
+              </>
+            ) : null}
+          </div>
+          <div className="led-rowtitle">
+            <span className="sub">{headline(row)}</span>
+          </div>
+        </div>
+
+        <div className="led-rowtot">
+          {fineOut ? (
+            <div className="g neg">
+              −{grams(row.amount)}
+              <span className="u">g</span>
+            </div>
+          ) : (
+            <div className="g pos">−₹{rupees(row.amount)}</div>
+          )}
+          {isRateCut && row.cashEquivalent ? (
+            <div className="c">₹{rupees(row.cashEquivalent)}</div>
+          ) : null}
+        </div>
+
+        <ReorderControls
+          onMove={onMove}
+          canMoveUp={canMoveUp}
+          canMoveDown={canMoveDown}
+          disabled={reorderDisabled}
+        />
+
+        <ChevronDown className="led-ic led-chev" />
+      </div>
+
+      <div className="led-rowfoot led-srowfoot">
+        <VoucherStrip
+          vouchers={row.vouchers}
+          photos={row.photos}
+          onOpen={onOpenVoucher}
+          onAttach={onAttach}
+          attachDisabled={actionDisabled}
+        />
+        {isReturn && onJumpToEntry && row.entryShortId ? (
+          <button
+            type="button"
+            className="led-act"
+            onClick={(event) => {
+              event.stopPropagation();
+              onJumpToEntry(row.entryId);
+            }}
+          >
+            <Link2 className="led-ic" />
+            Jump to entry
+          </button>
+        ) : null}
+        {isRateCut && (
+          <>
+            <span className="led-effect trans">
+              ⇄ {grams(row.amount)} g → ₹{rupees(row.cashEquivalent || 0)}
+            </span>
+            {row.cashPaid > 0 && (
+              <span className="led-effect neg">cash paid ₹{rupees(row.cashPaid)}</span>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="led-expander">
+        <div>
+          <div className="led-exp-inner">
+            <div className="led-metagrid">
+              {isRateCut && (
+                <>
+                  <div>
+                    <div className="k">Rate per gram</div>
+                    <div className="v led-mono">{row.ratePerGram ? rate(row.ratePerGram) : 'missing'}</div>
+                  </div>
+                  <div>
+                    <div className="k">Cash equivalent</div>
+                    <div className="v led-mono">₹{rupees(row.cashEquivalent || 0)}</div>
+                  </div>
+                  <div>
+                    <div className="k">Cash paid</div>
+                    <div className="v led-mono">₹{rupees(row.cashPaid || 0)}</div>
+                  </div>
+                  <div>
+                    <div className="k">Net effect</div>
+                    <div className="v led-mono">
+                      fine −{grams(row.amount)} g · cash ₹
+                      {rupees((row.cashEquivalent || 0) - (row.cashPaid || 0))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {isReturn && (
+                <>
+                  <div>
+                    <div className="k">Reason</div>
+                    <div className="v">{row.reason || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="k">Item</div>
+                    <div className="v">{row.itemDescription || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="k">Courier</div>
+                    <div className="v">{row.courier || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="k">Tracking</div>
+                    <div className="v led-mono">{row.tracking || '—'}</div>
+                  </div>
+                </>
+              )}
+
+              {row.kind === 'metal' && (
+                <>
+                  <div>
+                    <div className="k">Courier</div>
+                    <div className="v">{row.courier || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="k">Insurance</div>
+                    <div className="v led-mono">
+                      {row.insuranceValue ? `₹${rupees(row.insuranceValue)}` : '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="k">Date</div>
+                    <div className="v led-mono">{formatDate(row.date)}</div>
+                  </div>
+                </>
+              )}
+
+              {row.kind === 'cash' && (
+                <>
+                  <div>
+                    <div className="k">Amount</div>
+                    <div className="v led-mono">₹{rupees(row.amount)}</div>
+                  </div>
+                  <div>
+                    <div className="k">Date</div>
+                    <div className="v led-mono">{formatDate(row.date)}</div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {row.notes && <div className="led-notesbox">{row.notes}</div>}
+
+            <div className="led-actbar">
+              {onDownloadPdf && (
+                <button type="button" className="led-act" onClick={onDownloadPdf}>
+                  <Download className="led-ic" />
+                  {isReturn ? 'Return PDF' : 'PDF'}
+                </button>
+              )}
+              {row.vouchers.length > 0 && (
+                <button
+                  type="button"
+                  className="led-act"
+                  onClick={() => onOpenVoucher(row.vouchers[0], 'voucher', 0)}
+                >
+                  <FileText className="led-ic" />
+                  Voucher
+                </button>
+              )}
+              <button type="button" className="led-act" onClick={onAttach} disabled={actionDisabled}>
+                <ImagePlus className="led-ic" />
+                Attach
+              </button>
+              {!isReturn && (
+                <button type="button" className="led-act" onClick={onEdit}>
+                  <Pencil className="led-ic" />
+                  Edit
+                </button>
+              )}
+              <button type="button" className="led-act danger" onClick={onDelete}>
+                <Trash2 className="led-ic" />
+                Delete
+              </button>
+              <span className="spacer" />
+              <button type="button" className="led-act" onClick={onCopyId}>
+                <ClipboardCopy className="led-ic" />
+                Copy id
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+};
+
+const headline = (row) => {
+  if (row.kind === 'rate') {
+    return `${grams(row.amount)} g @ ${row.ratePerGram ? rate(row.ratePerGram) : 'rate missing'}`;
+  }
+  if (row.kind === 'metal') {
+    return row.courier ? `${row.courier}${row.insuranceValue ? ` · insured ₹${rupees(row.insuranceValue)}` : ''}` : 'Fine metal payment';
+  }
+  if (row.kind === 'ret') {
+    return `${row.reason || 'Returned'}${row.itemDescription ? ` · ${row.itemDescription}` : ''}`;
+  }
+  return row.notes || 'Cash payment';
+};
+
+export default memo(SettlementRow);

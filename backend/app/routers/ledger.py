@@ -2,10 +2,11 @@
 Ledger API Routes
 Supplier ledger with fine metal and cash tracking
 """
-from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, Request, Query, Body
 from fastapi.responses import Response
 from fastapi.concurrency import run_in_threadpool
 from typing import List, Optional
+from pydantic import BaseModel as PydanticModel, Field as PydanticField, field_validator
 from datetime import datetime
 import logging
 
@@ -13,8 +14,9 @@ import logging
 from app import database
 from app.models.settlement import LedgerSummary
 from app.models.supplier import Supplier
-from app.dependencies import require_ledger_access, verify_firm_access, firm_scope_filter
-from app.services.cache_service import get_cached, set_cached
+from app.dependencies import require_ledger_access, require_role, verify_firm_access, firm_scope_filter
+from app.models.user import UserRole
+from app.services.cache_service import get_cached, set_cached, invalidate_cache
 from app.services.pdf_generator import generate_supplier_statement_pdf
 from app.utils.audit import create_audit_log
 
@@ -308,6 +310,7 @@ async def get_supplier_ledger(
                     "entry_id": entry['id'],
                     "entry_short_id": f"E-{entry['id'][-6:]}",  # Short unique ID
                     "entry_date": entry['entry_date'],
+                    "display_order": entry.get('display_order'),
                     "items": supplier_items,
                     "entry_fine_total": round(entry_fine_total, 3),
                     "entry_cash_total": round(entry_cash_total, 2),
@@ -332,6 +335,7 @@ async def get_supplier_ledger(
                     "id": settlement['id'],
                     "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
+                    "display_order": settlement.get('display_order'),
                     "type": "Fine Metal Payment",
                     "settlement_type": "fine_metal",
                     "amount": settlement['amount'],
@@ -366,6 +370,7 @@ async def get_supplier_ledger(
                     "id": settlement['id'],
                     "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
+                    "display_order": settlement.get('display_order'),
                     "type": "Rate Cut",
                     "settlement_type": "rate_cut",
                     "amount": settlement['amount'],
@@ -387,6 +392,7 @@ async def get_supplier_ledger(
                     "id": settlement['id'],
                     "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
+                    "display_order": settlement.get('display_order'),
                     "type": "Cash Payment",
                     "settlement_type": "money",
                     "amount": cash_paid,
@@ -419,6 +425,7 @@ async def get_supplier_ledger(
                 "id": return_doc['id'],
                 "short_id": f"RV-{return_doc['id'][-6:]}",  # Short unique ID
                 "date": return_doc['return_date'],
+                "display_order": return_doc.get('display_order'),
                 "type": "Item Returned",
                 "amount": fine_returned,
                 "amount_display": f"{fine_returned}g (Returned)",
@@ -652,3 +659,147 @@ async def supplier_statement_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f"inline; filename=statement_{safe_name}.pdf"},
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Manual ledger ordering
+# ─────────────────────────────────────────────────────────────────────────────
+
+# column -> the collections that make up that visual column.
+# "settled_out" is ONE column backed by TWO collections, so a single reorder
+# request can order the combined list the user actually sees.
+_ORDER_COLLECTIONS = {
+    "entries": ("jewellery_entries",),
+    "settlements": ("settlements",),
+    "returns": ("supplier_returns",),
+    "settled_out": ("settlements", "supplier_returns"),
+}
+
+
+class LedgerOrderUpdate(PydanticModel):
+    """Reorder one ledger column for one supplier."""
+    column: str
+    ordered_ids: List[str] = PydanticField(..., min_length=1, max_length=5000)
+
+    @field_validator("column")
+    @classmethod
+    def _check_column(cls, v: str) -> str:
+        if v not in _ORDER_COLLECTIONS:
+            raise ValueError(f"column must be one of {sorted(_ORDER_COLLECTIONS)}")
+        return v
+
+
+@router.patch("/ledger/supplier/{supplier_id}/order")
+async def update_ledger_order(
+    supplier_id: str,
+    payload: LedgerOrderUpdate,
+    request: Request,
+    firm_id: str = Query("NJ", description="Verified firm context"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: dict = Depends(require_ledger_access),
+):
+    """
+    Persist a manual row order for one column of one supplier's ledger.
+
+    Rules:
+    - The submitted id set must equal the rows the ledger would show for that
+      column and supplier. A stale client cannot silently drop or invent rows.
+    - Only `display_order` is written. Amounts, dates and balances are untouched.
+    - The per-supplier ledger cache is invalidated, otherwise the saved order
+      would not appear for up to an hour.
+    """
+    from pymongo import UpdateOne
+
+    firm_id = firm_id if isinstance(firm_id, str) else "NJ"
+    verified_firm_id = verify_firm_access(firm_id, request)
+    firm_filter = firm_scope_filter(verified_firm_id)
+
+    supplier = await database.db.suppliers.find_one({"id": supplier_id})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+
+    projection = {"id": 1, "_id": 0}
+    id_to_collection = {}
+
+    for collection_name in _ORDER_COLLECTIONS[payload.column]:
+        if collection_name == "jewellery_entries":
+            query = {
+                "$and": [
+                    firm_filter,
+                    {"items.supplier_id": supplier_id},
+                    {"status": {"$ne": "deleted"}},
+                ]
+            }
+        else:
+            query = {
+                "$and": [
+                    firm_filter,
+                    {"supplier_id": supplier_id},
+                    {"deleted_at": None},
+                ]
+            }
+
+        rows = await database.db[collection_name].find(query, projection).to_list(50000)
+        for row in rows:
+            if row.get("id"):
+                id_to_collection[row["id"]] = collection_name
+
+    current_ids = list(id_to_collection.keys())
+
+    if set(current_ids) != set(payload.ordered_ids):
+        missing = sorted(set(current_ids) - set(payload.ordered_ids))[:5]
+        extra = sorted(set(payload.ordered_ids) - set(current_ids))[:5]
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This ledger changed since it was loaded. Refresh before reordering. "
+                f"Missing from request: {missing}. Not in this ledger: {extra}."
+            ),
+        )
+
+    if len(set(payload.ordered_ids)) != len(payload.ordered_ids):
+        raise HTTPException(status_code=400, detail="ordered_ids contains duplicates")
+
+    # Group the writes per collection. Index is global across the combined
+    # column, so settlements and returns interleave correctly when merged.
+    operations = {}
+    for index, row_id in enumerate(payload.ordered_ids):
+        collection_name = id_to_collection[row_id]
+        operations.setdefault(collection_name, []).append(
+            UpdateOne(
+                {"id": row_id, **firm_filter},
+                {"$set": {"display_order": index}},
+            )
+        )
+
+    updated = 0
+    for collection_name, ops in operations.items():
+        if ops:
+            await database.db[collection_name].bulk_write(ops, ordered=False)
+            updated += len(ops)
+
+    await invalidate_cache(f"ledger:supplier:{supplier_id}")
+    await invalidate_cache(f"ledger:supplier:{supplier_id}:{verified_firm_id}")
+    await invalidate_cache("ledger:*")
+
+    await create_audit_log(
+        action="ledger_reordered",
+        resource_type="supplier_ledger",
+        resource_id=supplier_id,
+        user=current_user,
+        details={
+            "column": payload.column,
+            "rows": len(payload.ordered_ids),
+            "supplier_name": supplier.get("name"),
+            "firm_id": verified_firm_id,
+        },
+        ip_address=_safe_remote_address(request),
+        firm_id=verified_firm_id,
+    )
+
+    return {
+        "supplier_id": supplier_id,
+        "column": payload.column,
+        "ordered_ids": payload.ordered_ids,
+        "updated": updated,
+    }

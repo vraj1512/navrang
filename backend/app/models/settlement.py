@@ -38,6 +38,9 @@ class Settlement(BaseModel):
     # Audit trail: Track who created this settlement (preserved through approval workflow)
     created_by: Optional[str] = None  # User ID of the creator
     created_by_name: Optional[str] = None  # Display name of the creator
+    # Manual ledger ordering. None means "sort by date". Set only by
+    # PATCH /ledger/supplier/{id}/order. Never affects balances.
+    display_order: Optional[int] = None
     # SECURITY: Optimistic locking version field to prevent concurrent modification conflicts
     version: int = Field(default=1, ge=1)
 

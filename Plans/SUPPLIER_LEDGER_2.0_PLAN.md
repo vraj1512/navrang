@@ -1,6 +1,6 @@
 # Supplier Ledger 2.0 — Full Plan
 
-**Status:** planning complete, awaiting 3 confirmations
+**Status:** built. Live at `/ledger`, v1 kept at `/ledger-v1` for rollback
 **Target file:** `frontend/src/pages/LedgerViewV2.js` (new), routed at `/ledger`
 **Old file kept:** `frontend/src/pages/LedgerView.js` stays untouched for rollback
 **Design system:** `DESIGN.md` (Modern Luxe), tokens from `design/screens/the-counter.html`
@@ -506,3 +506,226 @@ data it is not: you pay against the running total.
 *Default: new file `LedgerViewV2.js` goes live at `/ledger`, and the old
 `LedgerView.js` stays in the repo untouched so one line puts it back if anything
 feels wrong.*
+
+---
+
+# REVISION 2 — manage the whole supplier from one screen
+
+Verified against the live server (`ubuntu@vraj-network.tailb9491f.ts.net:~/navrang`,
+`nj-backend` healthy, commit `efc6ceec`).
+
+## 15. What "manage the whole business of this supplier" means
+
+The screen is not a report any more. It is the working desk for one supplier.
+Everything below must be reachable without leaving `/ledger`.
+
+| Job | Today | Ledger 2.0 |
+|---|---|---|
+| See what came in | scroll past everything | left column, always visible |
+| See what went out | scroll further | right column, always visible |
+| Check a voucher against a settlement | open each row, click chip | **thumbnail strip on every row**, click to open lightbox |
+| Add an entry | separate page | button in bridge + left header, keeps you on the screen after save |
+| Add a settlement / return | separate page | button in bridge + right header `+` menu |
+| Edit an entry (items, weights, charges) | modal (kept) | same modal, opened from the row |
+| Edit a settlement | modal (kept) | same modal, opened from the row |
+| Attach voucher or photos | row action | same, plus a dashed "add" tile in the thumbnail strip |
+| Delete | row action | same |
+| Fix a wrong date | entry only | **inline date edit on every row** |
+| Put a row where you want it | impossible | **up / down buttons with manual order** |
+| Print / export | three separate buttons | Export menu + Statement |
+
+## 16. Vouchers in front of the settlement
+
+Every row, in both columns, shows its paper.
+
+- Collapsed row carries a thumbnail strip: up to three 30x38 paper thumbnails,
+  then a `+N` chip. Vouchers first, then item photos.
+- Click a thumbnail: lightbox at that page. Arrow keys page through every
+  voucher and photo on that row, not just the ones in the strip.
+- Empty strip: a dashed `+` tile that opens the attach dialog directly. Adding
+  a voucher never requires expanding the row.
+- Because both columns show paper at the same time, you can put a settlement
+  voucher beside the entry vouchers it relates to and eyeball them. That is the
+  whole reason for the two-column split.
+
+## 17. Ordering and dates
+
+Two sort modes per column, mutually exclusive and clearly labelled.
+
+| Mode | Behaviour |
+|---|---|
+| **Newest first** (default) | sort by `entry_date` / `settlement_date`, descending |
+| **Oldest first** | same, ascending |
+| **Manual** | the order you set with the up/down buttons. Saved per firm + supplier |
+
+Rules that keep this honest:
+
+1. Pressing up/down switches the column to **Manual** and shows a small amber
+   banner: `Manual order active · Reset to date order`.
+2. Editing a date while in Manual mode shows a confirm: `This entry moves to
+   <date>. Switch back to date order?` Yes switches to Newest first and
+   re-sorts. No keeps manual order and only updates the date.
+3. Manual order is stored server-side, not in `localStorage`, so the owner and
+   staff see the same khata.
+4. Reordering is disabled while a search or date filter is active, because
+   moving a row inside a filtered subset is meaningless. The buttons grey out
+   with a tooltip.
+5. Up/down never change a date. Moving a row is display only. Changing a date
+   is an accounting event and is audit-logged.
+
+## 18. Backend gaps found on the live server
+
+These are facts from the running code, not guesses.
+
+| # | Gap | Evidence | Fix |
+|---|---|---|---|
+| 1 | **Entry date is editable**, already | `models/jewellery.py:177` `entry_date: Optional[str]` | none |
+| 2 | **Settlement date is not editable.** `PUT /settlements/{id}` explicitly drops it | `routers/settlements.py:428` `for _protected in ("settlement_date", ...)` | new `PATCH /settlements/{id}/date` |
+| 3 | **Return date is not editable.** `SupplierReturnUpdate` only allows status, tracking, acknowledged, notes | `models/supplier_return.py:138-143` | new `PATCH /supplier-returns/{id}/date` |
+| 4 | **No manual order field anywhere** | `grep display_order` returns nothing | add `display_order` to the three collections + one reorder endpoint |
+| 5 | Ledger response is cached 1 hour per supplier | `routers/ledger.py` `set_cached(cache_key, result, ttl=3600)` | every new write must `invalidate_cache(f"ledger:supplier:{supplier_id}")` and `invalidate_cache("ledger:*")`, same as the existing writes |
+| 6 | Entry and settlement update are admin-only | `require_role([UserRole.ADMIN])` | date edit and reorder inherit the same guard, no new privilege |
+
+### 18.1 The four backend changes, precisely
+
+```
+1. models: add  display_order: Optional[int] = None
+   to JewelleryEntry, Settlement, SupplierReturn
+
+2. GET /ledger/supplier/{id}
+   include display_order on entries[], settlements[], returns[]
+
+3. PATCH /ledger/supplier/{supplier_id}/order      (admin)
+   body: { "column": "entries" | "settlements" | "returns",
+           "ordered_ids": ["...", "..."] }
+   behaviour: verify every id belongs to this supplier and firm,
+              write display_order = index,
+              invalidate the ledger cache,
+              return the new order
+   Reject when the id set does not match the current rows for that column,
+   so a stale client cannot silently drop a row.
+
+4. PATCH /settlements/{id}/date   and   PATCH /supplier-returns/{id}/date  (admin)
+   body: { "date": "YYYY-MM-DD" }
+   behaviour: locked-check for settlements, status check for returns,
+              validate date, write, audit log with old and new value,
+              invalidate the ledger cache
+```
+
+No change to balances. Moving a row or fixing a date never touches amounts.
+
+## 19. Updated action inventory (deltas only)
+
+| # | Action | Placement | Handler | Disabled when |
+|---|---|---|---|---|
+| 42 | Open voucher in lightbox | thumbnail | `onViewImage(url, page, allPages)` | no voucher |
+| 43 | Page through vouchers | lightbox arrows | lightbox | single page |
+| 44 | Attach from empty strip | dashed `+` tile | `openAttachDialog` | pending approval |
+| 45 | Move row up | `↑` on row, hover or touch | `PATCH .../order` | first row, filter active, not admin |
+| 46 | Move row down | `↓` on row | same | last row, filter active, not admin |
+| 47 | Switch sort mode | column header | local | fewer than 2 rows |
+| 48 | Reset to date order | manual banner | local + clear `display_order` | not in manual mode |
+| 49 | Edit entry date | date rail popover | `PUT /jewellery-entries/{id}` | pending approval, not admin |
+| 50 | Edit settlement date | inline date button | `PATCH /settlements/{id}/date` | locked, pending approval, not admin |
+| 51 | Edit return date | inline date button | `PATCH /supplier-returns/{id}/date` | not admin |
+| 52 | Save-and-stay | entry and settlement forms | return to `/ledger?supplier=…&entry=…` and flash the row | never |
+
+## 20. Implementation constraint discovered while prototyping
+
+The row header cannot be a native `<button>`, because it now contains the date
+control and the reorder controls. Nested buttons are invalid HTML and break
+keyboard navigation.
+
+Correct markup:
+
+```html
+<article class="ledger-row">
+  <div class="row-head" role="button" tabindex="0" aria-expanded="false">
+    <button class="date-chip">18 Oct 2026</button>   <!-- stops propagation -->
+    <div class="row-body">...</div>
+    <div class="row-totals">...</div>
+  </div>
+  <div class="reorder">                              <!-- sibling, not nested -->
+    <button aria-label="Move up">↑</button>
+    <button aria-label="Move down">↓</button>
+  </div>
+  <div class="row-foot">...</div>
+  <div class="expander">...</div>
+</article>
+```
+
+`row-head` handles click, Enter and Space. Inner buttons call
+`e.stopPropagation()`. Reorder sits outside `row-head` so it is never a nested
+control.
+
+## 21. Updated build lanes
+
+| Phase | Lane | Owns | Acceptance |
+|---|---|---|---|
+| 0 | G, backend | `models/jewellery.py`, `models/settlement.py`, `models/supplier_return.py`, `routers/ledger.py`, `routers/settlements.py`, `routers/supplier_returns.py` | `PATCH order` and the two date endpoints work, cache invalidates, pytest for the three routes |
+| 1 | A, tokens and primitives | `ledgerTokens.js`, `LedgerColumn.js`, `RowActions.js`, `VoucherStrip.js` | thumbnails, dashed add tile, lightbox paging |
+| 1 | B, data layer | `useSupplierLedger.js`, `useLedgerOrder.js`, `useLedgerFilters.js` | balances match the fixture, optimistic reorder rolls back on failure |
+| 2 | C, left column | `EntryRow.js` | date edit, reorder, 11 row actions |
+| 2 | D, right column | `SettlementRow.js` | four types, date edit on settlements and returns, voucher strip |
+| 2 | E, bridge and drawer | `BalanceBridge.js`, `CalculationDrawer.js` | sign edge cases pass |
+| 3 | F, shell | `LedgerViewV2.js`, `LedgerTopBar.js` | deep links, exports, return-to-row flash |
+| 4 | integration | me | build, tests, `npx impeccable detect`, 375 / 768 / 1440 pass |
+
+Lane G must land first. Lanes C and D read `display_order` from the payload and
+`PATCH` on drop, so they cannot be written against the old contract.
+
+## 22. Questions for you (ELI5, defaults already chosen)
+
+**Q4. Who is allowed to move rows and change dates?**
+Right now only an admin can edit an entry or a settlement. Moving a row and
+fixing a typed-wrong date both change the books, so I would keep admin-only.
+*Default: admin only. Staff can view, attach vouchers, and record settlements.*
+
+**Q5. When you press up/down, should it save for everyone or just for you?**
+If it saves for everyone, the owner and staff always see the same khata, but
+one person can rearrange what another expects. If it is only for you, it is a
+personal view and nothing is shared.
+*Default: saves for everyone, per supplier, and shows a "Manual order active"
+note so nobody wonders why the dates look out of sequence.*
+
+**Q6. Should fixing a date really be inline?**
+It saves a modal, but it is also the easiest way to change a number with one
+mis-tap on a phone.
+*Default: inline on desktop, but on phones it opens a small confirm sheet with
+the old date and the new date side by side, and it writes an audit entry.*
+
+**Q7. How many thumbnails before the `+N` chip?**
+*Default: three. A row stays one glance tall, and `+N` opens the rest.*
+
+## 23. Impeccable detector run (prototype)
+
+`npx impeccable detect design/screens/ledger-2.0.html`
+
+| Run | Findings |
+|---|---|
+| First pass | 171 |
+| After fixes | 8 |
+
+Fixed, and these carry into the React build:
+
+1. **Micro-text below 11px.** 9.5px eyebrows, 10.5px row meta, 8.5px date rail,
+   7px thumbnail counter. All raised to 11px minimum, table body to 12px.
+2. **`--ink-mute` failed WCAG AA.** `#9A8674` on white is 3.5:1. Changed to
+   `#7E6C5C`, which is 5.0:1. **The value in `DESIGN.md` (`#8A7565`) also fails
+   at 4.37:1** and should be updated there too, not just in this screen.
+3. **Gold on wine** `#B58A3A` on `#5C0E1B` is 4.3:1. Small gold text on the dark
+   card now uses `#D9BC79` (7.4:1). Keep `#B58A3A` for fills only.
+4. **Kicker above heading.** "Open balance" above the supplier name, and
+   "Goods in" / "Settled out" above their headings. Replaced with a status pill
+   and a heading subtitle. Column headings are now the words themselves.
+5. **Dark glow.** The gold CTA drop shadow on the wine card became a neutral
+   shadow.
+
+Left deliberately, both mandated by the project's `DESIGN.md`:
+
+- `overused-font: Space Grotesk`. It is the product's type system.
+- `cream-palette: #F7F4EF`. It is the product's background.
+
+Remaining 6 `cramped-padding` hits are false positives on centred calendar
+cells and a `border-top`-only stat block; they did not change under a
+10px inset test.

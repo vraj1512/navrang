@@ -57,6 +57,9 @@ class SupplierReturn(BaseModel):
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     created_by: Optional[str] = None
     created_by_name: Optional[str] = None
+    # Manual ledger ordering. None means "sort by date". Set only by
+    # PATCH /ledger/supplier/{id}/order. Never affects balances.
+    display_order: Optional[int] = None
 
     # Status tracking
     status: str = "pending"  # pending, shipped, acknowledged, completed
@@ -141,6 +144,8 @@ class SupplierReturnUpdate(BaseModel):
     tracking_number: Optional[str] = None
     acknowledged_by_supplier: Optional[bool] = None
     return_notes: Optional[str] = None
+    # Fixing a mistyped return date. Validated in the router; audit-logged.
+    return_date: Optional[str] = None
 
     class Config:
         extra = "ignore"

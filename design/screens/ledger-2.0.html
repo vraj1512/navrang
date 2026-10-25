@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier Ledger 2.0 · Navrang Jewellers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F4EF;
+  --card:#FFFFFF;
+  --card-2:#FBF8F1;
+  --ink:#1F1612;
+  --ink-soft:#5C4A3F;
+  --ink-mute:#7E6C5C;
+  --wine:#5C0E1B;
+  --wine-soft:#7A1F2E;
+  --gold:#B58A3A;
+  --gold-deep:#9C7530;
+  --gold-soft:#EBDCB6;
+  --rule:#E7DCC6;
+  --rule-soft:#F0E8D6;
+  --red:#8A1414;
+  --green:#1F6A3F;
+  --sh:0 6px 20px rgba(60,40,20,.06);
+  --sh-soft:0 4px 14px rgba(84,52,18,.06);
+  --sh-lg:0 12px 34px rgba(60,40,20,.10);
+  --sh-wine:0 14px 34px rgba(92,14,27,.26);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --r:18px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:'Space Grotesk',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-feature-settings:"tnum";
+}
+button{font-family:inherit;}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;}
+.ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.ic-sm{width:15px;height:15px;}
+.sprite{position:absolute;width:0;height:0;overflow:hidden;}
+
+/* ─────────── shell ─────────── */
+.shell{max-width:1440px;margin:0 auto;padding:0 20px 96px;}
+
+/* ─────────── Z1 top bar ─────────── */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:rgba(247,244,239,.92);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--rule);
+}
+.topbar-in{
+  max-width:1440px;margin:0 auto;padding:10px 20px;
+  display:flex;align-items:center;gap:14px;min-height:64px;
+}
+.iconbtn{
+  width:44px;height:44px;border-radius:50%;flex:none;border:0;
+  background:var(--card);box-shadow:var(--sh);display:grid;place-items:center;
+  cursor:pointer;color:var(--wine);
+  transition:transform .18s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease);
+}
+.iconbtn:hover{background:var(--card-2);box-shadow:var(--sh-lg);}
+.iconbtn:active{transform:scale(.96);}
+.titleblock{min-width:0;flex:1;}
+.kicker{
+  font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:600;color:var(--ink-mute);margin-bottom:1px;
+}
+.titleblock h1{
+  margin:0;font-size:17px;font-weight:700;letter-spacing:-.015em;line-height:1.1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.switcher{
+  display:inline-flex;align-items:center;gap:8px;margin-top:3px;
+  border:0;background:transparent;padding:0;cursor:pointer;
+  color:var(--ink-soft);font-size:12.5px;font-weight:500;max-width:100%;
+}
+.switcher:hover{color:var(--wine);}
+.switcher span.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topclub{display:flex;align-items:center;gap:8px;flex:none;}
+
+/* buttons */
+.btn{
+  font-weight:600;font-size:13.5px;border-radius:13px;padding:0 16px;
+  min-height:44px;cursor:pointer;border:1.5px solid transparent;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  transition:background .2s var(--ease), transform .18s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.985);}
+.btn-gold{background:var(--gold);color:#241608;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 14px rgba(0,0,0,.20);}
+.btn-gold:hover{background:#C09644;}
+.btn-wine{background:var(--wine);color:#F6E9CE;box-shadow:0 8px 20px rgba(92,14,27,.22);}
+.btn-wine:hover{background:var(--wine-soft);}
+.btn-outline{background:var(--card);color:var(--wine);border-color:var(--rule);box-shadow:var(--sh-soft);}
+.btn-outline:hover{background:var(--card-2);border-color:var(--wine);}
+.btn-ghost-dark{background:rgba(246,233,206,.10);color:#F3E6CC;border-color:rgba(235,220,182,.30);}
+.btn-ghost-dark:hover{background:rgba(246,233,206,.18);}
+.btn-sm{min-height:36px;font-size:12.5px;padding:0 12px;border-radius:10px;}
+.btn-icon{width:44px;padding:0;}
+
+/* dropdown */
+.dd{position:relative;}
+.dd-menu{
+  position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:214px;
+  background:var(--card);border:1px solid var(--rule);border-radius:14px;
+  box-shadow:var(--sh-lg);padding:6px;
+  opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;
+  transition:opacity .18s var(--ease), transform .18s var(--ease);
+}
+.dd.open .dd-menu{opacity:1;transform:translateY(0) scale(1);pointer-events:auto;}
+.dd-item{
+  display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;
+  padding:10px 11px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:500;
+  color:var(--ink);text-align:left;
+}
+.dd-item:hover{background:var(--rule-soft);}
+.dd-item .k{margin-left:auto;font-size:11px;color:var(--ink-mute);font-weight:600;letter-spacing:.04em;}
+.dd-sep{height:1px;background:var(--rule-soft);margin:6px 4px;}
+
+/* ─────────── Z2 bridge ─────────── */
+.bridge{
+  position:relative;margin-top:18px;border-radius:26px;overflow:hidden;
+  background:var(--wine);color:#F3E6CC;box-shadow:var(--sh-wine);
+  padding:22px 24px 20px;
+}
+.bridge::before{
+  content:"";position:absolute;inset:-40% -10% auto auto;width:520px;height:520px;
+  background:radial-gradient(circle at 60% 40%, rgba(217,188,121,.13), rgba(181,138,58,0) 62%);
+  pointer-events:none;
+}
+.bridge-top{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap;position:relative;}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:rgba(235,220,182,.72);}
+.bridge-top h2{margin:6px 0 4px;font-size:26px;line-height:1.05;letter-spacing:-.02em;color:#FFF7E8;}
+.bsub{font-size:12.5px;color:rgba(235,220,182,.74);}
+.bactions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+.bstats{
+  position:relative;display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:0;
+  margin-top:20px;border-top:1px solid rgba(235,220,182,.18);padding-top:18px;
+}
+.bs{padding:9px 22px 0 11px;}
+.bs + .bs{padding-left:22px;border-left:1px solid rgba(235,220,182,.16);}
+.bs-lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:rgba(235,220,182,.66);}
+.bs-val{
+  font-family:'JetBrains Mono',monospace;font-weight:700;font-size:38px;line-height:1.02;
+  letter-spacing:-.025em;margin:9px 0 7px;color:#FFF7E8;display:flex;align-items:baseline;gap:5px;
+}
+.bs-val .u{font-size:19px;color:#D9BC79;font-weight:600;}
+.bs-val .cur{font-size:23px;color:#D9BC79;font-weight:600;}
+.bs-meta{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:rgba(235,220,182,.86);}
+.dot{width:7px;height:7px;border-radius:50%;flex:none;}
+.dot.owed{background:#E9736F;box-shadow:0 0 0 3px rgba(233,115,111,.16);}
+.dot.ok{background:#8FE0B0;box-shadow:0 0 0 3px rgba(143,224,176,.16);}
+.dot.excess{background:var(--gold);box-shadow:0 0 0 3px rgba(181,138,58,.18);}
+.bar{height:5px;border-radius:99px;background:rgba(235,220,182,.16);margin-top:11px;overflow:hidden;max-width:240px;}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold),#D9BC79);}
+.eq .eqrow{
+  display:flex;align-items:baseline;gap:9px;font-size:12px;padding:3.5px 0;
+  color:rgba(235,220,182,.70);flex-wrap:wrap;
+}
+.eq .eqrow .k{width:36px;flex:none;font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-size:11px;}
+.eq .eqrow .f{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:-.01em;}
+.eq .eqrow b{margin-left:auto;color:#FFF7E8;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:12.5px;}
+.linkbtn{
+  margin-top:8px;border:0;background:transparent;color:var(--gold);cursor:pointer;
+  font-size:12px;font-weight:600;padding:0;display:inline-flex;align-items:center;gap:5px;
+  letter-spacing:.02em;border-bottom:1px solid rgba(217,188,121,.5);padding-bottom:1px;
+  color:#D9BC79;
+}
+.linkbtn:hover{color:#D9BC79;border-color:#D9BC79;}
+
+/* ─────────── columns ─────────── */
+.columns{display:grid;grid-template-columns:1.35fr 1fr;gap:22px;margin-top:22px;align-items:start;}
+.col{min-width:0;}
+.colhead{
+  position:sticky;top:64px;z-index:20;padding:12px 2px 10px;
+  background:linear-gradient(180deg,var(--bg) 72%,rgba(247,244,239,0));
+}
+.colhead-top{display:flex;align-items:flex-end;gap:10px;}
+.colhead .eyebrow{color:var(--ink-mute);}
+.colsub{font-size:12px;color:var(--ink-mute);margin-top:2px;}
+.bpill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:rgba(233,115,111,.18);color:#FFC9C5;vertical-align:middle;margin-left:12px;}
+.colhead h3{margin:4px 0 0;font-size:19px;letter-spacing:-.02em;font-weight:700;}
+.coltot{margin-left:auto;text-align:right;font-size:12px;color:var(--ink-mute);line-height:1.45;}
+.coltot b{color:var(--ink);font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;}
+.hdr-add{
+  width:34px;height:34px;border-radius:11px;border:1px solid var(--rule);background:var(--card);
+  display:grid;place-items:center;color:var(--wine);cursor:pointer;box-shadow:var(--sh-soft);flex:none;
+  transition:background .2s var(--ease),border-color .2s var(--ease);
+}
+.hdr-add:hover{background:var(--card-2);border-color:var(--wine);}
+.filters{display:flex;gap:7px;margin-top:11px;flex-wrap:wrap;align-items:center;}
+.searchwrap{position:relative;flex:1;min-width:160px;}
+.searchwrap .ic{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink-mute);width:16px;height:16px;}
+.searchwrap input{
+  width:100%;height:38px;border-radius:11px;border:1px solid var(--rule);background:var(--card);
+  padding:0 12px 0 34px;font-family:inherit;font-size:12.5px;color:var(--ink);outline:none;
+  transition:border-color .2s var(--ease),box-shadow .2s var(--ease);
+}
+.searchwrap input::placeholder{color:var(--ink-mute);}
+.searchwrap input:focus{border-color:var(--wine);box-shadow:0 0 0 3px rgba(92,14,27,.08);}
+.chip{
+  height:32px;border-radius:999px;border:1px solid var(--rule);background:var(--card);
+  padding:0 12px;font-size:12px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;
+  transition:background .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease);
+}
+.chip:hover{border-color:var(--gold);color:var(--ink);}
+.chip.on{background:var(--wine);border-color:var(--wine);color:#F3E6CC;}
+.chip .n{font-family:'JetBrains Mono',monospace;font-size:11px;opacity:.72;}
+.noteline{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-mute);margin-top:9px;}
+
+/* ─────────── rows ─────────── */
+.row{
+  background:var(--card);border-radius:var(--r);box-shadow:var(--sh);
+  margin-bottom:10px;overflow:hidden;position:relative;
+  transition:box-shadow .22s var(--ease),transform .22s var(--ease);
+}
+.row:hover{box-shadow:var(--sh-lg);}
+.row.flash{animation:flash 1.6s var(--ease) 1;}
+@keyframes flash{
+  0%{box-shadow:0 0 0 2px var(--gold),var(--sh-lg);background:#FFFCF3;}
+  100%{box-shadow:var(--sh);background:var(--card);}
+}
+.rowbtn{
+  display:grid;grid-template-columns:62px minmax(0,1fr) auto 54px 20px;gap:14px;width:100%;
+  border:0;background:transparent;text-align:left;padding:14px 16px 12px;cursor:pointer;
+  align-items:start;color:inherit;
+}
+.rowbtn:focus-visible{outline:2px solid var(--wine);outline-offset:-3px;border-radius:var(--r);}
+.daterail{
+  border-radius:12px;background:var(--card-2);border:1px solid var(--rule-soft);
+  padding:8px 11px 7px;text-align:center;flex:none;
+}
+.daterail .d{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;line-height:1;color:var(--ink);}
+.daterail .m{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-mute);margin-top:3px;font-weight:600;}
+.rowmain{min-width:0;}
+.rowid{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;}
+.idtag{
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:var(--wine);
+  background:var(--rule-soft);border-radius:6px;padding:2px 6px;letter-spacing:.02em;
+}
+.tag{
+  font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  padding:3px 7px;border-radius:6px;background:var(--rule-soft);color:var(--ink-soft);
+}
+.tag.pend{background:#FBEFD2;color:#7A5A12;}
+.tag.ok{background:#E7F2EA;color:var(--green);}
+.tag.ret{background:#FAE7E4;color:var(--red);}
+.rowline{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:var(--ink-mute);margin-bottom:5px;}
+.rowtitle{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;}
+.rowtitle .nm{font-size:14.5px;font-weight:600;letter-spacing:-.005em;}
+.rowtitle .sub{font-size:12px;color:var(--ink-soft);}
+.rowtot{text-align:right;flex:none;padding-left:6px;}
+.rowtot .g{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:19px;line-height:1.1;letter-spacing:-.02em;}
+.rowtot .g .u{font-size:11px;color:var(--ink-mute);font-weight:600;margin-left:1px;}
+.rowtot .c{font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-top:3px;}
+.rowtot .neg{color:var(--red);}
+.rowtot .pos{color:var(--green);}
+.rowfoot{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:0 16px 13px 86px;margin-top:-2px;
+}
+.mini{
+  height:26px;border-radius:7px;border:1px solid var(--rule-soft);background:var(--card-2);
+  padding:0 8px;font-size:11px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease);
+}
+.mini:hover{background:var(--gold-soft);border-color:var(--gold);color:var(--ink);}
+.mini .ic{width:12px;height:12px;}
+.chev{grid-column:5;grid-row:1;color:var(--ink-mute);transition:transform .26s var(--ease);}
+.row.open .chev{transform:rotate(180deg);}
+
+/* expand */
+.expander{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s var(--ease);}
+.row.open .expander{grid-template-rows:1fr;}
+.expander > div{overflow:hidden;}
+.exp-inner{border-top:1px solid var(--rule-soft);margin:0 16px;padding:14px 0 16px;}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+table.items{width:100%;border-collapse:collapse;font-size:12px;min-width:520px;}
+table.items th{
+  text-align:right;font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-mute);padding:0 8px 7px;white-space:nowrap;
+}
+table.items th:first-child,table.items td:first-child{text-align:left;padding-left:0;}
+table.items th:last-child,table.items td:last-child{padding-right:0;}
+table.items td{
+  text-align:right;padding:9px 8px;border-top:1px solid var(--rule-soft);
+  font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;color:var(--ink-soft);
+  white-space:nowrap;
+}
+table.items td.nm{text-align:left;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--ink);}
+table.items td.fine{color:var(--ink);font-weight:700;}
+table.items tfoot td{border-top:1.5px solid var(--rule);font-weight:700;color:var(--ink);padding-top:10px;}
+.purity{font-size:11px;background:var(--rule-soft);border-radius:5px;padding:2px 5px;font-weight:600;color:var(--ink-soft);}
+.metagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:16px;}
+.metagrid .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--ink-mute);margin-bottom:3px;}
+.metagrid .v{font-size:12.5px;font-weight:500;color:var(--ink);}
+.metagrid .v.mono{font-family:'JetBrains Mono',monospace;}
+.notesbox{
+  margin-top:16px;background:var(--card-2);border:1px solid var(--rule-soft);border-radius:11px;
+  padding:10px 12px;font-size:12px;color:var(--ink-soft);line-height:1.55;
+}
+.actbar{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:16px;
+  padding-top:14px;border-top:1px solid var(--rule-soft);
+}
+.actbar .spacer{margin-left:auto;}
+.act{
+  height:34px;border-radius:9px;border:1px solid var(--rule);background:var(--card);
+  padding:0 11px;font-size:12px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;
+  transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease),transform .18s var(--ease);
+}
+.act:hover{background:var(--card-2);border-color:var(--ink-mute);color:var(--ink);}
+.act:active{transform:scale(.98);}
+.act .ic{width:13px;height:13px;}
+.act.primary{background:var(--wine);border-color:var(--wine);color:#F6E9CE;}
+.act.primary:hover{background:var(--wine-soft);}
+.act.danger{color:var(--red);border-color:#EED6D2;}
+.act.danger:hover{background:#FBF0EE;border-color:var(--red);}
+.act.gold{color:#6B4E12;border-color:var(--gold-soft);background:#FDF8EA;}
+.act.gold:hover{background:var(--gold-soft);border-color:var(--gold);}
+
+/* settlement-specific */
+.typeic{
+  width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;
+  grid-row:1;margin-top:1px;
+}
+.typeic.metal{background:var(--gold-soft);color:var(--gold-deep);}
+.typeic.rate{background:#F1E2E4;color:var(--wine);}
+.typeic.cash{background:#E7F2EA;color:var(--green);}
+.typeic.ret{background:#FAE7E4;color:var(--red);}
+.srowbtn{grid-template-columns:34px minmax(0,1fr) auto 54px 20px;}
+.effect{
+  display:inline-flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;
+  font-size:11px;font-weight:600;color:var(--ink-soft);background:var(--card-2);
+  border-radius:6px;padding:3px 7px;border:1px solid var(--rule-soft);
+}
+.effect.neg{color:var(--red);background:#FBF0EE;border-color:#F0DCD8;}
+.effect.trans{color:var(--wine);background:#F6EDEE;border-color:#EBDCDE;}
+
+/* empty state */
+.empty{
+  background:var(--card);border-radius:var(--r);box-shadow:var(--sh);
+  padding:34px 22px;text-align:center;
+}
+.empty .ic{width:26px;height:26px;color:var(--gold);margin-bottom:10px;}
+.empty h4{margin:0 0 5px;font-size:15px;font-weight:600;}
+.empty p{margin:0;font-size:12.5px;color:var(--ink-mute);line-height:1.5;}
+
+/* ─────────── drawer ─────────── */
+.scrim{
+  position:fixed;inset:0;background:rgba(31,22,18,.34);z-index:70;
+  opacity:0;pointer-events:none;transition:opacity .24s var(--ease);
+}
+.scrim.on{opacity:1;pointer-events:auto;}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(460px,92vw);z-index:80;
+  background:var(--bg);box-shadow:-18px 0 48px rgba(60,40,20,.18);
+  display:none;flex-direction:column;
+}
+.drawer.on{display:flex;animation:slideIn .32s var(--ease);}
+@keyframes slideIn{from{transform:translateX(100%);}to{transform:translateX(0);}}
+.drawer-h{
+  padding:18px 20px;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:12px;
+  background:var(--card);
+}
+.drawer-h h3{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;}
+.drawer-h p{margin:2px 0 0;font-size:12px;color:var(--ink-mute);}
+.drawer-b{padding:18px 20px;overflow-y:auto;flex:1;}
+.calcblock{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:15px 16px;margin-bottom:12px;}
+.calcblock h4{margin:0 0 11px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-mute);font-weight:600;}
+.calcline{display:flex;align-items:baseline;gap:8px;padding:6px 0;font-size:12.5px;border-bottom:1px dashed var(--rule-soft);}
+.calcline:last-child{border:0;}
+.calcline .nm{flex:1;color:var(--ink-soft);}
+.calcline .amt{font-family:'JetBrains Mono',monospace;font-weight:600;}
+.calcline .amt.minus{color:var(--red);}
+.calcline .amt.plus{color:var(--green);}
+.calctotal{display:flex;align-items:baseline;gap:8px;margin-top:10px;padding-top:10px;border-top:1.5px solid var(--rule);}
+.calctotal .nm{flex:1;font-weight:700;font-size:13px;}
+.calctotal .amt{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:17px;}
+
+/* mobile tabs */
+.mobtabs{display:none;gap:6px;background:var(--card);border:1px solid var(--rule);border-radius:13px;padding:4px;margin-top:16px;}
+.mobtabs button{
+  flex:1;height:40px;border:0;border-radius:10px;background:transparent;cursor:pointer;
+  font-size:12.5px;font-weight:600;color:var(--ink-soft);display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:background .2s var(--ease),color .2s var(--ease);
+}
+.mobtabs button.on{background:var(--wine);color:#F3E6CC;}
+.mobtabs .cnt{font-family:'JetBrains Mono',monospace;font-size:10px;opacity:.7;}
+
+.footnote{
+  margin-top:22px;font-size:12px;color:var(--ink-mute);line-height:1.6;
+  display:flex;align-items:flex-start;gap:7px;max-width:760px;
+}
+.footnote .ic{width:14px;height:14px;margin-top:1px;flex:none;}
+
+/* manage: sort, reorder, date edit, voucher thumbnails */
+.sortctl{margin-left:auto;}
+.sortbtn{
+  height:32px;border-radius:999px;border:1px dashed var(--rule);background:transparent;
+  padding:0 11px;font-size:11px;font-weight:600;color:var(--ink-mute);cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  transition:border-color .2s var(--ease),color .2s var(--ease),background .2s var(--ease);
+}
+.sortbtn:hover{border-color:var(--gold);color:var(--ink-soft);background:#FDF8EA;}
+.sortbtn .ic{width:12px;height:12px;}
+
+.manualbar{
+  display:none;align-items:center;gap:7px;margin-top:9px;
+  background:#FDF8EA;border:1px solid var(--gold-soft);border-radius:9px;
+  padding:6px 9px;font-size:11px;font-weight:600;color:#6B4E12;
+}
+.manualbar.on{display:flex;}
+.manualbar button{
+  margin-left:auto;border:0;background:transparent;color:#6B4E12;font-weight:700;
+  font-size:11px;cursor:pointer;text-decoration:underline;padding:0;
+}
+
+.reorder{
+  grid-column:4;grid-row:1;display:flex;gap:3px;justify-content:flex-end;
+  align-self:start;align-items:center;z-index:3;
+  opacity:0;transition:opacity .18s var(--ease);
+}
+.row:hover .reorder,.row:focus-within .reorder{opacity:1;}
+.rbtn{
+  width:23px;height:23px;border-radius:6px;border:1px solid var(--rule);
+  background:var(--card);color:var(--ink-mute);display:grid;place-items:center;
+  cursor:pointer;padding:0;
+  transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);
+}
+.rbtn:hover:not(:disabled){background:var(--gold-soft);border-color:var(--gold);color:var(--ink);}
+.rbtn:disabled{opacity:.28;cursor:not-allowed;}
+.rbtn .ic{width:12px;height:12px;}
+.row.dragging{box-shadow:0 0 0 2px var(--gold),var(--sh-lg);background:#FFFCF3;}
+
+.daterail{border:1px solid var(--rule-soft);background:var(--card-2);cursor:pointer;font-family:inherit;padding:7px 0 5px;}
+.daterail:hover{border-color:var(--gold);background:#FDF8EA;}
+.daterail .pen{width:9px;height:9px;margin:2px auto 0;color:var(--gold-deep);opacity:0;transition:opacity .18s var(--ease);}
+.daterail:hover .pen{opacity:1;}
+
+.inlinedate{
+  border:0;background:transparent;padding:0;margin:0 4px 0 0;cursor:pointer;
+  color:var(--ink-mute);font:inherit;letter-spacing:inherit;text-transform:inherit;
+  font-weight:inherit;display:inline-flex;align-items:center;gap:4px;
+  border-bottom:1px dashed var(--rule);
+}
+.inlinedate:hover{color:var(--wine);border-color:var(--wine);}
+.inlinedate .ic{width:9px;height:9px;opacity:.6;}
+
+.datepop{
+  position:absolute;z-index:88;background:var(--card);border:1px solid var(--rule);
+  border-radius:13px;box-shadow:var(--sh-lg);padding:12px;width:236px;display:none;
+}
+.datepop.on{display:block;}
+.datepop .dlbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--ink-mute);margin-bottom:6px;}
+.datepop input{
+  width:100%;height:38px;border-radius:9px;border:1px solid var(--rule);padding:0 10px;
+  font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--ink);background:var(--card-2);outline:none;
+}
+.datepop input:focus{border-color:var(--wine);box-shadow:0 0 0 3px rgba(92,14,27,.08);}
+.datepop .row2{display:flex;gap:6px;margin-top:10px;}
+.datepop .row2 .btn{flex:1;min-height:34px;font-size:12px;border-radius:9px;padding:0 10px;}
+.datepop .dhint{font-size:11px;color:var(--ink-mute);line-height:1.5;margin-top:8px;}
+.datepop .dhint b{color:var(--ink-soft);}
+
+.thumbs{display:flex;gap:5px;align-items:center;}
+.thumb{
+  width:30px;height:38px;border-radius:5px;border:1px solid var(--rule);background:#FFFDF7;
+  position:relative;cursor:pointer;overflow:hidden;padding:5px 4px;display:flex;
+  flex-direction:column;gap:2.5px;
+  transition:border-color .16s var(--ease),box-shadow .16s var(--ease),transform .16s var(--ease);
+}
+.thumb i{display:block;height:1.5px;background:var(--rule);border-radius:1px;}
+.thumb i:nth-child(1){width:100%;background:var(--gold-soft);height:3px;}
+.thumb i:nth-child(2){width:78%;}
+.thumb i:nth-child(3){width:92%;}
+.thumb i:nth-child(4){width:58%;}
+.thumb:hover{border-color:var(--gold);box-shadow:0 3px 10px rgba(150,110,40,.18);transform:translateY(-1px);}
+.thumb.ph{background:#F8F4FB;}
+.thumb.ph i:nth-child(1){background:#E3D6F0;}
+.thumb .n2{position:absolute;bottom:2px;right:2px;background:var(--wine);color:#F3E6CC;font-size:11px;font-weight:700;border-radius:3px;padding:0 3px;line-height:1.3;}
+.addthumb{
+  width:30px;height:38px;border-radius:5px;border:1px dashed var(--rule);background:transparent;
+  color:var(--ink-mute);display:grid;place-items:center;cursor:pointer;
+  transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease);
+}
+.addthumb .ic{width:12px;height:12px;}
+.addthumb:hover{border-color:var(--gold);color:var(--gold-deep);background:#FDF8EA;}
+.thumbs .more{
+  height:38px;min-width:22px;padding:0 4px;border-radius:5px;border:1px solid var(--rule);
+  background:var(--card-2);color:var(--ink-mute);font-family:'JetBrains Mono',monospace;
+  font-size:11px;font-weight:700;cursor:pointer;display:grid;place-items:center;
+}
+.thumbs .more:hover{border-color:var(--gold);color:var(--ink);}
+
+.toast{
+  position:fixed;bottom:22px;left:50%;transform:translate(-50%,18px);z-index:95;
+  background:var(--ink);color:#FFF7E8;font-size:12.5px;font-weight:500;
+  padding:11px 16px;border-radius:12px;box-shadow:0 14px 32px rgba(31,22,18,.30);
+  opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;
+  transition:opacity .22s var(--ease),transform .22s var(--ease);max-width:90vw;
+}
+.toast.on{opacity:1;transform:translate(-50%,0);}
+.toast .ic{width:14px;height:14px;color:#8FE0B0;flex:none;}
+
+/* ─────────── responsive ─────────── */
+@media (max-width:1023px){
+  .columns{grid-template-columns:1fr;}
+  .mobtabs{display:flex;}
+  .bstats{grid-template-columns:1fr 1fr;}
+  .eq{display:none;}
+  .col{display:none;}
+  .col.active{display:block;}
+  .colhead{top:64px;background:linear-gradient(180deg,var(--bg) 82%,rgba(247,244,239,0));}
+  .bridge{padding:18px 18px 16px;border-radius:22px;}
+  .bridge-top h2{font-size:22px;}
+  .bs-val{font-size:30px;}
+}
+@media (max-width:640px){
+  .shell{padding:0 14px 88px;}
+  .topbar-in{padding:8px 14px;min-height:58px;gap:10px;}
+  .titleblock h1{font-size:15px;}
+  .kicker{display:none;}
+  .switcher{font-size:12px;}
+  .topclub .btn span.lbl{display:none;}
+  .topclub .btn{width:44px;padding:0;}
+  .bstats{grid-template-columns:1fr;gap:0;}
+  .bs{padding:0 0 14px;}
+  .bs + .bs{padding-left:0;border-left:0;border-top:1px solid rgba(235,220,182,.16);padding-top:14px;}
+  .bs-val{font-size:32px;margin:7px 0 5px;}
+  .bactions{width:100%;margin-left:0;margin-top:14px;}
+  .bactions .btn{flex:1;}
+  .rowbtn{padding:12px 13px 10px;grid-template-columns:46px minmax(0,1fr) 54px;gap:11px;}
+  .daterail{padding:6px 0 5px;}
+  .daterail .d{font-size:14px;}
+  .rowtot{grid-column:2;text-align:left;padding-left:0;display:flex;align-items:baseline;gap:10px;margin-top:6px;}
+  .rowtot .g{font-size:16px;}
+  .rowtot .c{margin-top:0;}
+  .rowfoot{padding-left:13px;padding-right:13px;}
+  .srowbtn{grid-template-columns:34px minmax(0,1fr) 54px;}
+  .reorder{opacity:1;grid-column:3;}
+  .tablewrap{max-width:100%;}
+  table.items{min-width:0;}
+  .srowbtn .rowtot{grid-column:2;display:flex;}
+  .chev{display:none;}
+  .exp-inner{margin:0 13px;}
+  .actbar{gap:6px;}
+  .act{flex:1;justify-content:center;min-width:calc(50% - 4px);}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important;}
+}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6"/><path d="M9 17h4"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 16h10v4H7z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M8 7l-3 8h6z"/><path d="M16 7l-3 8h6z"/><path d="M8 21h8"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></symbol>
+  <symbol id="i-rupee" viewBox="0 0 24 24"><path d="M7 5h10"/><path d="M7 9h10"/><path d="M14 5c0 5-3.5 6-7 6l8 8"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 010 10H9"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 3v6h-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11l-8.5 8.5a5 5 0 01-7-7L14 4a3.5 3.5 0 015 5l-8.5 8.5a1.8 1.8 0 01-2.5-2.5L16 6.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 006 .5l2-2a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-6-.5l-2 2a4 4 0 005.7 5.7l1-1"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M16 21h5v-5"/><path d="M8 21H3v-5"/></symbol>
+</svg>
+
+<!-- ══════════ TOP BAR ══════════ -->
+<div class="topbar">
+  <div class="topbar-in">
+    <button class="iconbtn" aria-label="Back to dashboard"><svg class="ic"><use href="#i-back"/></svg></button>
+    <div class="titleblock">
+      <div class="kicker">Navrang Jewellers · Ledger</div>
+      <h1>Supplier Ledger</h1>
+      <button class="switcher">
+        <span class="nm">Mehta Gold Traders</span>
+        <svg class="ic ic-sm"><use href="#i-down"/></svg>
+      </button>
+    </div>
+    <div class="topclub">
+      <div class="dd" id="dd-export">
+        <button class="btn btn-outline" data-dd="dd-export">
+          <svg class="ic ic-sm"><use href="#i-dl"/></svg><span class="lbl">Export</span>
+          <svg class="ic ic-sm"><use href="#i-down"/></svg>
+        </button>
+        <div class="dd-menu">
+          <button class="dd-item"><svg class="ic ic-sm"><use href="#i-file"/></svg>CSV<span class="k">.csv</span></button>
+          <button class="dd-item"><svg class="ic ic-sm"><use href="#i-sheet"/></svg>Excel<span class="k">.xlsx</span></button>
+          <button class="dd-item"><svg class="ic ic-sm"><use href="#i-print"/></svg>Statement PDF<span class="k">A4</span></button>
+        </div>
+      </div>
+      <div class="dd" id="dd-more">
+        <button class="btn btn-outline btn-icon" data-dd="dd-more" aria-label="More actions">
+          <svg class="ic"><use href="#i-more"/></svg>
+        </button>
+        <div class="dd-menu">
+          <button class="dd-item"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>Refresh ledger</button>
+          <button class="dd-item"><svg class="ic ic-sm"><use href="#i-print"/></svg>Print khata</button>
+          <div class="dd-sep"></div>
+          <button class="dd-item" onclick="allRows(true)"><svg class="ic ic-sm"><use href="#i-expand"/></svg>Expand all rows</button>
+          <button class="dd-item" onclick="allRows(false)"><svg class="ic ic-sm"><use href="#i-x"/></svg>Collapse all rows</button>
+          <div class="dd-sep"></div>
+          <button class="dd-item"><svg class="ic ic-sm"><use href="#i-link"/></svg>Copy supplier link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- ══════════ Z2 BALANCE BRIDGE ══════════ -->
+  <section class="bridge" aria-label="Open balance">
+    <div class="bridge-top">
+      <div>
+        <h2>Mehta Gold Traders <span class="bpill">Owed</span></h2>
+        <div class="bsub">Ahmedabad · GSTIN 24AABCM1234K1ZP · 4 entries, 7 settlements</div>
+      </div>
+      <div class="bactions">
+        <button class="btn btn-ghost-dark"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Add entry</button>
+        <button class="btn btn-gold"><svg class="ic ic-sm"><use href="#i-rupee"/></svg>Record settlement</button>
+      </div>
+    </div>
+
+    <div class="bstats">
+      <div class="bs">
+        <div class="bs-lbl">Fine metal · 999</div>
+        <div class="bs-val"><span class="mono" data-count="370.5" data-dec="3">370.500</span><span class="u">g</span></div>
+        <div class="bs-meta"><span class="dot owed"></span>Owed · 71% cleared</div>
+        <div class="bar"><i style="width:71%"></i></div>
+      </div>
+      <div class="bs">
+        <div class="bs-lbl">Cash</div>
+        <div class="bs-val"><span class="cur">₹</span><span class="mono" data-count="49460" data-dec="0">49,460</span></div>
+        <div class="bs-meta"><span class="dot owed"></span>Owed · 97% cleared</div>
+        <div class="bar"><i style="width:97%"></i></div>
+      </div>
+      <div class="bs eq">
+        <div class="bs-lbl">How this is calculated</div>
+        <div class="eqrow" style="margin-top:9px">
+          <span class="k">Fine</span>
+          <span class="f">1,289.750 − 906.500 − 12.750</span>
+          <b>= 370.500 g</b>
+        </div>
+        <div class="eqrow">
+          <span class="k">Cash</span>
+          <span class="f">₹3,94,460 + ₹10,71,300 − ₹14,16,300</span>
+          <b>= ₹49,460</b>
+        </div>
+        <button class="linkbtn" onclick="openDrawer()">
+          Open full arithmetic <svg class="ic ic-sm"><use href="#i-back" style="transform:rotate(180deg);transform-origin:center"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- mobile column switcher -->
+  <div class="mobtabs" role="tablist" aria-label="Ledger column">
+    <button class="on" data-col="left" role="tab" aria-selected="true">
+      Goods in <span class="cnt">4</span>
+    </button>
+    <button data-col="right" role="tab" aria-selected="false">
+      Settled out <span class="cnt">7</span>
+    </button>
+  </div>
+
+  <!-- ══════════ COLUMNS ══════════ -->
+  <div class="columns">
+
+    <!-- ─────── LEFT: GOODS IN ─────── -->
+    <section class="col col-left active" aria-labelledby="h-left">
+      <div class="colhead">
+        <div class="colhead-top">
+          <div>
+            <h3 id="h-left">Goods in</h3>
+            <div class="colsub">Jewellery entries from this supplier</div>
+          </div>
+          <button class="hdr-add" aria-label="Add jewellery entry"><svg class="ic"><use href="#i-plus"/></svg></button>
+          <div class="coltot">
+            4 entries<br><b>1,289.750 g</b> · <b>₹3,94,460</b>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="searchwrap">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input type="search" placeholder="Search entry id, item, note…" data-search="left" aria-label="Search entries">
+          </div>
+          <button class="chip on" data-filter="left" data-type="all">All <span class="n">4</span></button>
+          <button class="chip" data-filter="left" data-type="jewellery">Jewellery</button>
+          <button class="chip" data-filter="left" data-type="bullion">Bullion</button>
+          <div class="sortctl dd" id="dd-sort-left">
+            <button class="sortbtn" type="button" data-dd="dd-sort-left">Newest first <svg class="ic"><use href="#i-down"/></svg></button>
+            <div class="dd-menu">
+              <button class="dd-item" data-sort="left" data-mode="desc">Newest first</button>
+              <button class="dd-item" data-sort="left" data-mode="asc">Oldest first</button>
+              <button class="dd-item" data-sort="left" data-mode="manual">Manual order</button>
+            </div>
+          </div>
+        </div>
+        <div class="manualbar" id="manualbar-left">
+          <svg class="ic" style="width:12px;height:12px"><use href="#i-info"/></svg>
+          Manual order active
+          <button type="button" data-reset="left">Reset to date order</button>
+        </div>
+        <div class="noteline">
+          <svg class="ic" style="width:12px;height:12px"><use href="#i-info"/></svg>
+          Two independent streams, newest first. Payments are not matched to individual entries.
+        </div>
+      </div>
+
+      <div id="left-rows">
+
+        <!-- E-884213 -->
+        <article class="row" data-row>
+          <div class="rowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="daterail"><div class="d">18</div><div class="m">Oct 26</div></div>
+            <div class="rowmain">
+              <div class="rowid">
+                <span class="idtag">E-884213</span>
+                <span class="tag">3 items</span>
+                <span class="tag ok">Approved</span>
+              </div>
+              <div class="rowline">22K · 22K · 18K &nbsp;·&nbsp; Ramesh bhai</div>
+              <div class="rowtitle">
+                <span class="nm">Chain, Bangles, Locket</span>
+              </div>
+            </div>
+            <div class="rowtot">
+              <div class="g">412.500<span class="u">g</span></div>
+              <div class="c">₹1,18,400</div>
+            </div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot">
+            <button class="mini"><svg class="ic"><use href="#i-file"/></svg>Voucher 1</button>
+            <button class="mini"><svg class="ic"><use href="#i-file"/></svg>Voucher 2</button>
+            <button class="mini"><svg class="ic"><use href="#i-img"/></svg>Photos 3</button>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="tablewrap">
+              <table class="items">
+                <thead><tr><th>Item</th><th>Purity</th><th>Gross</th><th>Net</th><th>Wastage</th><th>Ghat</th><th>Fine</th></tr></thead>
+                <tbody>
+                  <tr><td class="nm">Chain</td><td><span class="purity">22K · 92</span></td><td>148.320</td><td>141.800</td><td>4.50%</td><td>0.000</td><td class="fine">186.250</td></tr>
+                  <tr><td class="nm">Bangles</td><td><span class="purity">22K · 92</span></td><td>96.410</td><td>92.200</td><td>6.00%</td><td>2.100</td><td class="fine">141.300</td></tr>
+                  <tr><td class="nm">Locket</td><td><span class="purity">18K · 76</span></td><td>61.240</td><td>58.900</td><td>3.00%</td><td>0.000</td><td class="fine">84.950</td></tr>
+                </tbody>
+                <tfoot><tr><td class="nm">Total</td><td></td><td></td><td></td><td></td><td></td><td>412.500</td></tr></tfoot>
+              </table>
+            </div>
+            <div class="metagrid">
+              <div><div class="k">Entry date</div><div class="v mono">18 Oct 2026</div></div>
+              <div><div class="k">Extra charges</div><div class="v mono">₹1,18,400</div></div>
+              <div><div class="k">Entered by</div><div class="v">Ramesh bhai</div></div>
+              <div><div class="k">Source</div><div class="v mono">NJ/1/ENT/884213</div></div>
+            </div>
+            <div class="notesbox">Two chains and a bangle set from the Surat lot. Wastage agreed at 4.5% on chains, 6% on bangles.</div>
+            <div class="actbar">
+              <button class="act gold"><svg class="ic"><use href="#i-undo"/></svg>Return item</button>
+              <button class="act"><svg class="ic"><use href="#i-clip"/></svg>Attach</button>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-copy"/></svg>Copy id</button>
+              <button class="act primary"><svg class="ic"><use href="#i-rupee"/></svg>Settle</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- E-884190 -->
+        <article class="row" data-row>
+          <div class="rowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="daterail"><div class="d">11</div><div class="m">Oct 26</div></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">E-884190</span><span class="tag">2 items</span><span class="tag ok">Approved</span></div>
+              <div class="rowline">22K · 22K &nbsp;·&nbsp; Ramesh bhai</div>
+              <div class="rowtitle"><span class="nm">Rope chain, Kada</span></div>
+            </div>
+            <div class="rowtot"><div class="g">268.000<span class="u">g</span></div><div class="c">₹79,600</div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot">
+            <button class="mini"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+            <button class="mini"><svg class="ic"><use href="#i-img"/></svg>Photos 2</button>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="tablewrap">
+              <table class="items">
+                <thead><tr><th>Item</th><th>Purity</th><th>Gross</th><th>Net</th><th>Wastage</th><th>Ghat</th><th>Fine</th></tr></thead>
+                <tbody>
+                  <tr><td class="nm">Rope chain</td><td><span class="purity">22K · 92</span></td><td>112.400</td><td>108.900</td><td>4.00%</td><td>0.000</td><td class="fine">152.600</td></tr>
+                  <tr><td class="nm">Kada</td><td><span class="purity">22K · 92</span></td><td>88.500</td><td>84.300</td><td>5.50%</td><td>1.200</td><td class="fine">115.400</td></tr>
+                </tbody>
+                <tfoot><tr><td class="nm">Total</td><td></td><td></td><td></td><td></td><td></td><td>268.000</td></tr></tfoot>
+              </table>
+            </div>
+            <div class="actbar">
+              <button class="act gold"><svg class="ic"><use href="#i-undo"/></svg>Return item</button>
+              <button class="act"><svg class="ic"><use href="#i-clip"/></svg>Attach</button>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+              <span class="spacer"></span>
+              <button class="act primary"><svg class="ic"><use href="#i-rupee"/></svg>Settle</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- E-884121 -->
+        <article class="row" data-row>
+          <div class="rowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="daterail"><div class="d">02</div><div class="m">Oct 26</div></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">E-884121</span><span class="tag">4 items</span><span class="tag ok">Approved</span></div>
+              <div class="rowline">22K · 18K · 22K · 22K &nbsp;·&nbsp; Ketan bhai</div>
+              <div class="rowtitle"><span class="nm">Haar, Tops, Bangle pair, Chain</span></div>
+            </div>
+            <div class="rowtot"><div class="g">512.750<span class="u">g</span></div><div class="c">₹1,47,300</div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot">
+            <button class="mini"><svg class="ic"><use href="#i-file"/></svg>Voucher 1</button>
+            <button class="mini"><svg class="ic"><use href="#i-file"/></svg>Voucher 2</button>
+            <button class="mini"><svg class="ic"><use href="#i-file"/></svg>Voucher 3</button>
+            <button class="mini"><svg class="ic"><use href="#i-img"/></svg>Photos 4</button>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="tablewrap">
+              <table class="items">
+                <thead><tr><th>Item</th><th>Purity</th><th>Gross</th><th>Net</th><th>Wastage</th><th>Ghat</th><th>Fine</th></tr></thead>
+                <tbody>
+                  <tr><td class="nm">Haar</td><td><span class="purity">22K · 92</span></td><td>210.600</td><td>202.400</td><td>5.00%</td><td>0.000</td><td class="fine">226.900</td></tr>
+                  <tr><td class="nm">Tops</td><td><span class="purity">18K · 76</span></td><td>48.200</td><td>46.100</td><td>3.00%</td><td>0.000</td><td class="fine">66.400</td></tr>
+                  <tr><td class="nm">Bangle pair</td><td><span class="purity">22K · 92</span></td><td>142.800</td><td>137.900</td><td>6.00%</td><td>2.400</td><td class="fine">158.500</td></tr>
+                  <tr><td class="nm">Chain</td><td><span class="purity">22K · 92</span></td><td>68.900</td><td>66.200</td><td>4.00%</td><td>0.000</td><td class="fine">60.950</td></tr>
+                </tbody>
+                <tfoot><tr><td class="nm">Total</td><td></td><td></td><td></td><td></td><td></td><td>512.750</td></tr></tfoot>
+              </table>
+            </div>
+            <div class="notesbox">Bangle pair has one item returned on 5 Oct (damage). See RV-660412 on the right.</div>
+            <div class="actbar">
+              <button class="act gold"><svg class="ic"><use href="#i-undo"/></svg>Return item</button>
+              <button class="act"><svg class="ic"><use href="#i-clip"/></svg>Attach</button>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+              <span class="spacer"></span>
+              <button class="act primary"><svg class="ic"><use href="#i-rupee"/></svg>Settle</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- E-884077 pending -->
+        <article class="row" data-row>
+          <div class="rowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="daterail"><div class="d">24</div><div class="m">Sep 26</div></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">E-884077</span><span class="tag">1 item</span><span class="tag pend">Awaiting approval</span></div>
+              <div class="rowline">22K &nbsp;·&nbsp; Ketan bhai</div>
+              <div class="rowtitle"><span class="nm">Mangalsutra</span></div>
+            </div>
+            <div class="rowtot"><div class="g">96.500<span class="u">g</span></div><div class="c">₹49,160</div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot">
+            <button class="mini"><svg class="ic"><use href="#i-img"/></svg>Photos 1</button>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="tablewrap">
+              <table class="items">
+                <thead><tr><th>Item</th><th>Purity</th><th>Gross</th><th>Net</th><th>Wastage</th><th>Ghat</th><th>Fine</th></tr></thead>
+                <tbody>
+                  <tr><td class="nm">Mangalsutra</td><td><span class="purity">22K · 92</span></td><td>104.300</td><td>99.800</td><td>4.50%</td><td>0.000</td><td class="fine">96.500</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="notesbox">Pending owner approval. Edit and delete are locked until it is approved.</div>
+            <div class="actbar">
+              <button class="act" disabled style="opacity:.45;cursor:not-allowed"><svg class="ic"><use href="#i-edit"/></svg>Edit locked</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-copy"/></svg>Copy id</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <div class="empty" id="left-empty" hidden>
+          <svg class="ic"><use href="#i-search"/></svg>
+          <h4>No entries match</h4>
+          <p>Try a different search, or clear the filters.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────── RIGHT: SETTLED OUT ─────── -->
+    <section class="col col-right" aria-labelledby="h-right">
+      <div class="colhead">
+        <div class="colhead-top">
+          <div>
+            <h3 id="h-right">Settled out</h3>
+            <div class="colsub">Payments and returns</div>
+          </div>
+          <div class="dd" id="dd-add">
+            <button class="hdr-add" data-dd="dd-add" aria-label="Add settlement or return"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <div class="dd-menu">
+              <button class="dd-item"><svg class="ic ic-sm"><use href="#i-rupee"/></svg>Record settlement</button>
+              <button class="dd-item"><svg class="ic ic-sm"><use href="#i-scale"/></svg>Fine metal payment</button>
+              <button class="dd-item"><svg class="ic ic-sm"><use href="#i-repeat"/></svg>Rate cut</button>
+              <div class="dd-sep"></div>
+              <button class="dd-item"><svg class="ic ic-sm"><use href="#i-undo"/></svg>Supplier return</button>
+            </div>
+          </div>
+          <div class="coltot">
+            7 rows<br><b>919.250 g</b> · <b>₹3,45,000</b>
+          </div>
+        </div>
+        <div class="filters">
+          <button class="chip on" data-filter="right" data-type="all">All <span class="n">7</span></button>
+          <button class="chip" data-filter="right" data-type="metal">Metal</button>
+          <button class="chip" data-filter="right" data-type="rate">Rate cut</button>
+          <button class="chip" data-filter="right" data-type="cash">Cash</button>
+          <button class="chip" data-filter="right" data-type="ret">Returns</button>
+          <div class="sortctl dd" id="dd-sort-right">
+            <button class="sortbtn" type="button" data-dd="dd-sort-right">Newest first <svg class="ic"><use href="#i-down"/></svg></button>
+            <div class="dd-menu">
+              <button class="dd-item" data-sort="right" data-mode="desc">Newest first</button>
+              <button class="dd-item" data-sort="right" data-mode="asc">Oldest first</button>
+              <button class="dd-item" data-sort="right" data-mode="manual">Manual order</button>
+            </div>
+          </div>
+        </div>
+        <div class="manualbar" id="manualbar-right">
+          <svg class="ic" style="width:12px;height:12px"><use href="#i-info"/></svg>
+          Manual order active
+          <button type="button" data-reset="right">Reset to date order</button>
+        </div>
+      </div>
+
+      <div id="right-rows">
+
+        <!-- rate cut -->
+        <article class="row" data-row data-kind="rate">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic rate"><svg class="ic"><use href="#i-repeat"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">S-771204</span><span class="tag">Rate cut</span><span class="tag ok">Paid</span></div>
+              <div class="rowline">20 Oct 2026 · Ketan bhai</div>
+              <div class="rowtitle"><span class="sub">150.000 g @ ₹7,142/g → cash, settled same day</span></div>
+            </div>
+            <div class="rowtot">
+              <div class="g">−150.000<span class="u">g</span></div>
+              <div class="c">₹10,71,300</div>
+            </div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px">
+            <span class="effect trans">⇄ 150 g → ₹10,71,300</span>
+            <span class="effect neg">cash paid ₹10,71,300</span>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="metagrid">
+              <div><div class="k">Rate per gram</div><div class="v mono">₹7,142.00</div></div>
+              <div><div class="k">Cash equivalent</div><div class="v mono">₹10,71,300.00</div></div>
+              <div><div class="k">Cash paid</div><div class="v mono">₹10,71,300.00</div></div>
+              <div><div class="k">Net effect</div><div class="v mono">fine −150.000 g · cash ₹0</div></div>
+            </div>
+            <div class="notesbox">Rate fixed against the 18 Oct LBMA close. Full value paid by RTGS the same afternoon.</div>
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>PDF</button>
+              <button class="act"><svg class="ic"><use href="#i-clip"/></svg>Attach</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- fine metal -->
+        <article class="row" data-row data-kind="metal">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic metal"><svg class="ic"><use href="#i-scale"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">S-771188</span><span class="tag">Fine metal</span></div>
+              <div class="rowline">17 Oct 2026 · Ramesh bhai</div>
+              <div class="rowtitle"><span class="sub">BVC Logistics · insured ₹18,00,000</span></div>
+            </div>
+            <div class="rowtot"><div class="g neg">−300.000<span class="u">g</span></div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px">
+            <span class="effect neg">−300.000 g fine</span>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="metagrid">
+              <div><div class="k">Courier</div><div class="v">BVC Logistics</div></div>
+              <div><div class="k">Tracking</div><div class="v mono">BVC-4471902</div></div>
+              <div><div class="k">Insurance</div><div class="v mono">₹18,00,000</div></div>
+              <div><div class="k">Settlement date</div><div class="v mono">17 Oct 2026</div></div>
+            </div>
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>PDF</button>
+              <button class="act"><svg class="ic"><use href="#i-clip"/></svg>Attach</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- cash -->
+        <article class="row" data-row data-kind="cash">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic cash"><svg class="ic"><use href="#i-rupee"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">S-771150</span><span class="tag">Cash payment</span></div>
+              <div class="rowline">09 Oct 2026 · Ketan bhai</div>
+              <div class="rowtitle"><span class="sub">RTGS · HDFC current a/c</span></div>
+            </div>
+            <div class="rowtot"><div class="g pos">−₹2,45,000</div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px">
+            <span class="effect">−₹2,45,000 cash</span>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="metagrid">
+              <div><div class="k">Mode</div><div class="v">RTGS</div></div>
+              <div><div class="k">Reference</div><div class="v mono">HDFC2409100431</div></div>
+            </div>
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>PDF</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- return -->
+        <article class="row" data-row data-kind="ret">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic ret"><svg class="ic"><use href="#i-undo"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">RV-660412</span><span class="tag ret">Return</span></div>
+              <div class="rowline">05 Oct 2026 · Damage · linked to <b class="mono" style="color:var(--wine)">E-884121</b> item 3</div>
+              <div class="rowtitle"><span class="sub">Bangle pair, one piece returned</span></div>
+            </div>
+            <div class="rowtot"><div class="g neg">−12.750<span class="u">g</span></div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px">
+            <span class="effect neg">−12.750 g fine</span>
+            <button class="mini"><svg class="ic"><use href="#i-link"/></svg>Jump to entry</button>
+          </div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="metagrid">
+              <div><div class="k">Reason</div><div class="v">Damage</div></div>
+              <div><div class="k">Courier</div><div class="v">Shree Maruti</div></div>
+              <div><div class="k">Tracking</div><div class="v mono">SM-99120334</div></div>
+              <div><div class="k">Returned weight</div><div class="v mono">14.100 g gross · 12.750 g fine</div></div>
+            </div>
+            <div class="notesbox">One bangle of the pair had a hallmarked solder line. Sent back with the 09 Oct consignment.</div>
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>Return PDF</button>
+              <button class="act"><svg class="ic"><use href="#i-link"/></svg>Open entry</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- fine metal -->
+        <article class="row" data-row data-kind="metal">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic metal"><svg class="ic"><use href="#i-scale"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">S-771099</span><span class="tag">Fine metal</span></div>
+              <div class="rowline">28 Sep 2026 · Ramesh bhai</div>
+              <div class="rowtitle"><span class="sub">Hand delivered, Ahmedabad</span></div>
+            </div>
+            <div class="rowtot"><div class="g neg">−246.500<span class="u">g</span></div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px"><span class="effect neg">−246.500 g fine</span></div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>PDF</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- fine metal -->
+        <article class="row" data-row data-kind="metal">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic metal"><svg class="ic"><use href="#i-scale"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">S-771072</span><span class="tag">Fine metal</span></div>
+              <div class="rowline">24 Sep 2026 · Ketan bhai</div>
+              <div class="rowtitle"><span class="sub">BVC Logistics</span></div>
+            </div>
+            <div class="rowtot"><div class="g neg">−210.000<span class="u">g</span></div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px"><span class="effect neg">−210.000 g fine</span></div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>PDF</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <!-- cash -->
+        <article class="row" data-row data-kind="cash">
+          <div class="rowbtn srowbtn" role="button" tabindex="0" data-toggle aria-expanded="false">
+            <div class="typeic cash"><svg class="ic"><use href="#i-rupee"/></svg></div>
+            <div class="rowmain">
+              <div class="rowid"><span class="idtag">S-771041</span><span class="tag">Cash payment</span></div>
+              <div class="rowline">22 Sep 2026 · Ketan bhai</div>
+              <div class="rowtitle"><span class="sub">Cheque · cleared</span></div>
+            </div>
+            <div class="rowtot"><div class="g pos">−₹1,00,000</div></div>
+            <svg class="ic chev"><use href="#i-down"/></svg>
+          </div>
+          <div class="rowfoot" style="padding-left:64px"><span class="effect">−₹1,00,000 cash</span></div>
+          <div class="expander"><div><div class="exp-inner">
+            <div class="actbar">
+              <button class="act"><svg class="ic"><use href="#i-file"/></svg>Voucher</button>
+              <button class="act"><svg class="ic"><use href="#i-dl"/></svg>PDF</button>
+              <span class="spacer"></span>
+              <button class="act"><svg class="ic"><use href="#i-edit"/></svg>Edit</button>
+              <button class="act danger"><svg class="ic"><use href="#i-trash"/></svg>Delete</button>
+            </div>
+          </div></div></div>
+        </article>
+
+        <div class="empty" id="right-empty" hidden>
+          <svg class="ic"><use href="#i-search"/></svg>
+          <h4>No settlements match</h4>
+          <p>Try a different type filter.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="footnote">
+    <svg class="ic"><use href="#i-info"/></svg>
+    <span>Left and right are independent streams. A payment clears the running balance, not a specific delivery, so rows are never matched or drawn together. Returns sit on the right because they reduce what you owe, exactly like a payment does.</span>
+  </div>
+</div>
+
+<!-- ══════════ CALC DRAWER ══════════ -->
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer" aria-label="Calculation detail">
+  <div class="drawer-h">
+    <div style="flex:1">
+      <h3>How the balance is calculated</h3>
+      <p>Reconciles with the server's calculation breakdown</p>
+    </div>
+    <button class="iconbtn" onclick="closeDrawer()" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="drawer-b">
+    <div class="calcblock">
+      <h4>Fine metal (999 equivalent)</h4>
+      <div class="calcline"><span class="nm">From 4 entries</span><span class="amt plus">+1,289.750 g</span></div>
+      <div class="calcline"><span class="nm">Fine metal payments (3)</span><span class="amt minus">−756.500 g</span></div>
+      <div class="calcline"><span class="nm">Rate cut (1)</span><span class="amt minus">−150.000 g</span></div>
+      <div class="calcline"><span class="nm">Returns (1)</span><span class="amt minus">−12.750 g</span></div>
+      <div class="calctotal"><span class="nm">Outstanding fine</span><span class="amt">370.500 g</span></div>
+    </div>
+    <div class="calcblock">
+      <h4>Cash</h4>
+      <div class="calcline"><span class="nm">Extra charges on entries</span><span class="amt plus">+₹3,94,460</span></div>
+      <div class="calcline"><span class="nm">Rate cut conversion</span><span class="amt plus">+₹10,71,300</span></div>
+      <div class="calcline"><span class="nm">Cash paid on rate cuts</span><span class="amt minus">−₹10,71,300</span></div>
+      <div class="calcline"><span class="nm">Cash payments (2)</span><span class="amt minus">−₹3,45,000</span></div>
+      <div class="calctotal"><span class="nm">Outstanding cash</span><span class="amt">₹49,460</span></div>
+    </div>
+    <div class="calcblock">
+      <h4>Row counts</h4>
+      <div class="calcline"><span class="nm">Entries</span><span class="amt">4</span></div>
+      <div class="calcline"><span class="nm">Settlements</span><span class="amt">6</span></div>
+      <div class="calcline"><span class="nm">Returns</span><span class="amt">1</span></div>
+    </div>
+    <p style="font-size:12px;color:var(--ink-mute);line-height:1.6;margin:14px 0 0">
+      A rate cut is a translation, not a payment. It removes grams of fine metal and adds the
+      cash equivalent at the agreed rate. If that cash was paid on the same day, it appears twice,
+      once as added and once as paid, so the net cash effect is zero.
+    </p>
+  </div>
+</aside>
+
+<script>
+/* dropdowns */
+document.querySelectorAll('[data-dd]').forEach(function(btn){
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    var id = btn.getAttribute('data-dd');
+    var el = document.getElementById(id);
+    var wasOpen = el.classList.contains('open');
+    document.querySelectorAll('.dd.open').forEach(function(d){ d.classList.remove('open'); });
+    if(!wasOpen) el.classList.add('open');
+  });
+});
+document.addEventListener('click', function(){
+  document.querySelectorAll('.dd.open').forEach(function(d){ d.classList.remove('open'); });
+});
+document.querySelectorAll('.dd-menu').forEach(function(m){
+  m.addEventListener('click', function(e){ e.stopPropagation(); });
+});
+
+/* expand rows */
+document.querySelectorAll('[data-toggle]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var row = btn.closest('.row');
+    var open = row.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+});
+function allRows(open){
+  document.querySelectorAll('.row').forEach(function(r){
+    r.classList.toggle('open', open);
+    var b = r.querySelector('[data-toggle]');
+    if(b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.querySelectorAll('.dd.open').forEach(function(d){ d.classList.remove('open'); });
+}
+
+/* filters */
+var activeFilter = { left:'all', right:'all' };
+document.querySelectorAll('[data-filter]').forEach(function(chip){
+  chip.addEventListener('click', function(){
+    var col = chip.getAttribute('data-filter');
+    var type = chip.getAttribute('data-type');
+    activeFilter[col] = type;
+    chip.parentElement.querySelectorAll('.chip').forEach(function(c){ c.classList.remove('on'); });
+    chip.classList.add('on');
+    applyFilters();
+  });
+});
+
+document.querySelectorAll('[data-search]').forEach(function(inp){
+  inp.addEventListener('input', applyFilters);
+});
+
+function applyFilters(){
+  /* left column: no type split in data, only search */
+  var q = (document.querySelector('[data-search="left"]').value || '').toLowerCase().trim();
+  var leftRows = document.querySelectorAll('#left-rows .row');
+  var leftShown = 0;
+  leftRows.forEach(function(r){
+    var hit = !q || r.innerText.toLowerCase().indexOf(q) > -1;
+    r.style.display = hit ? '' : 'none';
+    if(hit) leftShown++;
+  });
+  document.getElementById('left-empty').hidden = leftShown !== 0;
+
+  /* right column: type chips */
+  var t = activeFilter.right;
+  var rightRows = document.querySelectorAll('#right-rows .row');
+  var rightShown = 0;
+  rightRows.forEach(function(r){
+    var kind = r.getAttribute('data-kind');
+    var hit = (t === 'all') || (kind === t);
+    if(t === 'metal' && kind === 'metal') hit = true;
+    r.style.display = hit ? '' : 'none';
+    if(hit) rightShown++;
+  });
+  document.getElementById('right-empty').hidden = rightShown !== 0;
+}
+
+/* mobile column switch */
+document.querySelectorAll('.mobtabs button').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.mobtabs button').forEach(function(x){
+      x.classList.remove('on');
+      x.setAttribute('aria-selected','false');
+    });
+    b.classList.add('on');
+    b.setAttribute('aria-selected','true');
+    var col = b.getAttribute('data-col');
+    document.querySelector('.col-left').classList.toggle('active', col === 'left');
+    document.querySelector('.col-right').classList.toggle('active', col === 'right');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+/* drawer */
+function openDrawer(){
+  document.getElementById('drawer').classList.add('on');
+  document.getElementById('scrim').classList.add('on');
+}
+function closeDrawer(){
+  document.getElementById('drawer').classList.remove('on');
+  document.getElementById('scrim').classList.remove('on');
+}
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape'){ closeDrawer(); }
+});
+
+/* number count-up, skipped for reduced motion */
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce) return;
+  document.querySelectorAll('[data-count]').forEach(function(el){
+    var target = parseFloat(el.getAttribute('data-count'));
+    var dec = parseInt(el.getAttribute('data-dec'), 10) || 0;
+    var start = null;
+    var dur = 780;
+    function fmt(v){
+      return v.toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+    function step(ts){
+      if(start === null) start = ts;
+      var p = Math.min((ts - start) / dur, 1);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(target * eased);
+      if(p < 1) requestAnimationFrame(step);
+      else el.textContent = fmt(target);
+    }
+    el.textContent = fmt(0);
+    requestAnimationFrame(step);
+  });
+})();
+
+/* jump-to-entry demo from the return row */
+document.querySelectorAll('.mini').forEach(function(b){
+  if(b.innerText.indexOf('Jump') > -1){
+    b.addEventListener('click', function(){
+      var target = document.querySelector('[data-kind="ret"]').closest('.col');
+      var entry = document.querySelector('#left-rows .row');
+      if(window.innerWidth < 1024){
+        document.querySelector('.mobtabs button[data-col="left"]').click();
+      }
+      entry.classList.add('flash');
+      entry.scrollIntoView({ behavior:'smooth', block:'center' });
+      setTimeout(function(){ entry.classList.remove('flash'); }, 1800);
+    });
+  }
+});
+
+/* ═══════════ manage surface: sort, reorder, inline dates, vouchers ═══════════ */
+var MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+var sortState = { left:'desc', right:'desc' };
+
+function rowsOf(id){
+  var c = document.getElementById(id);
+  if(!c) return [];
+  return Array.prototype.filter.call(c.children, function(el){ return el.classList.contains('row'); });
+}
+function colOf(row){
+  return row.closest('.col').classList.contains('col-left') ? 'left' : 'right';
+}
+function rowTs(row){
+  if(row.dataset.ts) return parseInt(row.dataset.ts, 10);
+  var ts = 0;
+  var m = (row.querySelector('.rowline') || {}).textContent;
+  var hit = m && m.match(/(\d{1,2})\s+(\w{3})\s+(\d{4})/);
+  if(hit){
+    ts = new Date(+hit[3], MON[hit[2]], +hit[1]).getTime();
+  } else {
+    var dr = row.querySelector('.daterail');
+    if(dr){
+      var parts = dr.querySelector('.m').textContent.trim().split(/\s+/);
+      ts = new Date(2000 + (+parts[1]), MON[parts[0]], +dr.querySelector('.d').textContent).getTime();
+    }
+  }
+  row.dataset.ts = ts;
+  return ts;
+}
+function pad2(n){ return String(n).padStart(2, '0'); }
+function fmtRail(ts){
+  var d = new Date(ts);
+  return { d: pad2(d.getDate()), m: d.toLocaleString('en-GB', { month:'short' }) + ' ' + String(d.getFullYear()).slice(2) };
+}
+function fmtFull(ts){
+  var d = new Date(ts);
+  return pad2(d.getDate()) + ' ' + d.toLocaleString('en-GB', { month:'short' }) + ' ' + d.getFullYear();
+}
+function isoOf(ts){
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+function toast(msg){
+  var el = document.getElementById('toast');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'toast';
+    el.innerHTML = '<svg class="ic"><use href="#i-check"/></svg><span></span>';
+    document.body.appendChild(el);
+  }
+  el.querySelector('span').textContent = msg;
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(function(){ el.classList.remove('on'); }, 2400);
+}
+
+/* voucher + photo thumbnails on every collapsed row */
+function buildThumbs(row){
+  var foot = row.querySelector('.rowfoot');
+  if(!foot || foot.querySelector('.thumbs')) return;
+  var vouchers = 0, photos = 0;
+  foot.querySelectorAll('.mini').forEach(function(m){
+    var t = m.textContent.toLowerCase();
+    if(t.indexOf('voucher') > -1){ vouchers++; m.style.display = 'none'; }
+    else if(t.indexOf('photos') > -1){ photos++; m.style.display = 'none'; }
+  });
+  if(!vouchers && !photos){
+    var hasV = Array.prototype.some.call(row.querySelectorAll('.act'), function(a){
+      return a.textContent.trim().toLowerCase().indexOf('voucher') > -1;
+    });
+    if(hasV) vouchers = 1;
+    if(row.getAttribute('data-kind') === 'ret') vouchers = Math.max(vouchers, 1);
+  }
+  var total = vouchers + photos;
+  var wrap = document.createElement('div');
+  wrap.className = 'thumbs';
+  for(var i = 0; i < Math.min(total, 3); i++){
+    var isPhoto = i >= vouchers;
+    var t = document.createElement('button');
+    t.type = 'button';
+    t.className = 'thumb' + (isPhoto ? ' ph' : '');
+    t.setAttribute('aria-label', (isPhoto ? 'Photo ' : 'Voucher ') + (isPhoto ? i - vouchers + 1 : i + 1));
+    t.innerHTML = '<i></i><i></i><i></i><i></i>';
+    wrap.appendChild(t);
+  }
+  if(total > 3){
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'more';
+    more.textContent = '+' + (total - 3);
+    wrap.appendChild(more);
+  }
+  if(total === 0){
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'addthumb';
+    add.setAttribute('aria-label', 'Attach voucher');
+    add.innerHTML = '<svg class="ic"><use href="#i-plus"/></svg>';
+    add.addEventListener('click', function(e){
+      e.stopPropagation();
+      toast('Attach voucher opened for this row');
+    });
+    wrap.appendChild(add);
+  }
+  wrap.addEventListener('click', function(e){
+    var b = e.target.closest('.thumb, .more');
+    if(!b) return;
+    e.stopPropagation();
+    toast(b.classList.contains('more') ? 'Opening all pages' : 'Opening ' + (b.getAttribute('aria-label') || 'voucher'));
+  });
+  foot.insertBefore(wrap, foot.firstChild);
+}
+
+/* inline date control */
+var datePop = document.createElement('div');
+datePop.className = 'datepop';
+document.body.appendChild(datePop);
+
+function closeDateEditor(){ datePop.classList.remove('on'); }
+
+function openDateEditor(anchor, row){
+  var ts = rowTs(row);
+  var isSettlement = !row.querySelector('.daterail');
+  datePop.innerHTML =
+    '<div class="dlbl">' + (isSettlement ? 'Settlement date' : 'Entry date') + '</div>' +
+    '<input type="date" value="' + isoOf(ts) + '" aria-label="New date">' +
+    '<div class="row2">' +
+      '<button type="button" class="btn btn-outline" data-cancel>Cancel</button>' +
+      '<button type="button" class="btn btn-wine" data-save>Save date</button>' +
+    '</div>' +
+    '<div class="dhint">Saving re-sorts by date and writes an audit entry. <b>No amount changes.</b></div>';
+  var r = anchor.getBoundingClientRect();
+  var maxLeft = document.documentElement.clientWidth - 252 + window.scrollX;
+  datePop.style.left = Math.max(8 + window.scrollX, Math.min(r.left + window.scrollX, maxLeft)) + 'px';
+  datePop.style.top = (r.bottom + window.scrollY + 8) + 'px';
+  datePop.classList.add('on');
+  var input = datePop.querySelector('input');
+  input.focus();
+  datePop.querySelector('[data-cancel]').onclick = function(e){ e.stopPropagation(); closeDateEditor(); };
+  datePop.querySelector('[data-save]').onclick = function(e){
+    e.stopPropagation();
+    if(!input.value) return;
+    var p = input.value.split('-');
+    applyDate(row, new Date(+p[0], +p[1] - 1, +p[2]).getTime());
+    closeDateEditor();
+  };
+  datePop.onclick = function(e){ e.stopPropagation(); };
+}
+
+function applyDate(row, ts){
+  row.dataset.ts = ts;
+  var rail = row.querySelector('.daterail');
+  if(rail){
+    var f = fmtRail(ts);
+    rail.querySelector('.d').textContent = f.d;
+    rail.querySelector('.m').textContent = f.m;
+  }
+  var btn = row.querySelector('.inlinedate');
+  if(btn) btn.innerHTML = fmtFull(ts) + ' <svg class="ic"><use href="#i-edit"/></svg>';
+  var col = colOf(row);
+  setMode(col, 'desc');
+  row.classList.add('flash');
+  setTimeout(function(){ row.classList.remove('flash'); }, 1700);
+  toast('Date updated. Sorted by newest first.');
+}
+
+function addDateControl(row){
+  var rail = row.querySelector('.daterail');
+  if(rail){
+    rail.setAttribute('role', 'button');
+    rail.setAttribute('tabindex', '0');
+    rail.setAttribute('aria-label', 'Change entry date');
+    rail.insertAdjacentHTML('beforeend', '<svg class="ic pen"><use href="#i-edit"/></svg>');
+    rail.addEventListener('click', function(e){ e.stopPropagation(); openDateEditor(rail, row); });
+    return;
+  }
+  var line = row.querySelector('.rowline');
+  if(!line) return;
+  var m = line.innerHTML.match(/^(\d{1,2}\s+\w{3}\s+\d{4})/);
+  if(!m) return;
+  line.innerHTML = line.innerHTML.replace(m[1], '');
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'inlinedate';
+  b.innerHTML = m[1] + ' <svg class="ic"><use href="#i-edit"/></svg>';
+  b.title = 'Change date';
+  b.addEventListener('click', function(e){ e.stopPropagation(); openDateEditor(b, row); });
+  line.insertBefore(b, line.firstChild);
+}
+
+/* reorder */
+function addReorder(row){
+  if(row.querySelector('.reorder')) return;
+  var ro = document.createElement('div');
+  ro.className = 'reorder';
+  ro.innerHTML =
+    '<button class="rbtn" type="button" data-move="-1" aria-label="Move up"><svg class="ic"><use href="#i-up"/></svg></button>' +
+    '<button class="rbtn" type="button" data-move="1" aria-label="Move down"><svg class="ic"><use href="#i-down"/></svg></button>';
+  ro.addEventListener('click', function(e){
+    var b = e.target.closest('[data-move]');
+    if(!b || b.disabled) return;
+    e.stopPropagation();
+    moveRow(row, +b.getAttribute('data-move'));
+  });
+  var head = row.querySelector('.rowbtn');
+  (head || row).appendChild(ro);
+}
+
+function filtersActive(){
+  var q = (document.querySelector('[data-search="left"]') || {}).value || '';
+  return !!q.trim() || activeFilter.right !== 'all' || activeFilter.left !== 'all';
+}
+
+function moveRow(row, dir){
+  if(filtersActive()){ toast('Clear the filters before reordering'); return; }
+  var col = colOf(row);
+  var list = rowsOf(col + '-rows');
+  var i = list.indexOf(row), j = i + dir;
+  if(j < 0 || j >= list.length) return;
+  if(dir < 0) row.parentElement.insertBefore(row, list[j]);
+  else row.parentElement.insertBefore(list[j], row);
+  setMode(col, 'manual');
+  row.classList.add('dragging');
+  setTimeout(function(){ row.classList.remove('dragging'); }, 900);
+  toast('Moved. Manual order saved for this supplier.');
+}
+
+function refreshReorder(){
+  ['left', 'right'].forEach(function(col){
+    var list = rowsOf(col + '-rows');
+    list.forEach(function(r, i){
+      var ro = r.querySelector('.reorder');
+      if(!ro) return;
+      ro.querySelector('[data-move="-1"]').disabled = (i === 0);
+      ro.querySelector('[data-move="1"]').disabled = (i === list.length - 1);
+    });
+  });
+}
+
+/* sort modes */
+function setMode(col, mode){
+  sortState[col] = mode;
+  var label = { desc:'Newest first', asc:'Oldest first', manual:'Manual order' }[mode];
+  var btn = document.querySelector('[data-dd="dd-sort-' + col + '"]');
+  if(btn) btn.innerHTML = label + ' <svg class="ic"><use href="#i-down"/></svg>';
+  var bar = document.getElementById('manualbar-' + col);
+  if(bar) bar.classList.toggle('on', mode === 'manual');
+  applySort(col);
+}
+
+function applySort(col){
+  var mode = sortState[col];
+  var list = rowsOf(col + '-rows');
+  if(mode !== 'manual'){
+    list.sort(function(a, b){
+      var d = rowTs(a) - rowTs(b);
+      return mode === 'desc' ? -d : d;
+    });
+    var c = document.getElementById(col + '-rows');
+    list.forEach(function(r){ c.appendChild(r); });
+  }
+  refreshReorder();
+}
+
+/* wire it up */
+document.querySelectorAll('.row').forEach(function(row){
+  rowTs(row);
+  buildThumbs(row);
+  addDateControl(row);
+  addReorder(row);
+});
+refreshReorder();
+
+document.querySelectorAll('[data-sort]').forEach(function(b){
+  b.addEventListener('click', function(){
+    setMode(b.getAttribute('data-sort'), b.getAttribute('data-mode'));
+    document.querySelectorAll('.dd.open').forEach(function(d){ d.classList.remove('open'); });
+  });
+});
+document.querySelectorAll('[data-reset]').forEach(function(b){
+  b.addEventListener('click', function(){
+    setMode(b.getAttribute('data-reset'), 'desc');
+    toast('Back to date order');
+  });
+});
+
+/* keyboard support for the row header */
+document.querySelectorAll('[data-toggle]').forEach(function(head){
+  head.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      head.click();
+    }
+  });
+});
+document.addEventListener('click', function(){ closeDateEditor(); });
+</script>
+</body>
+</html>

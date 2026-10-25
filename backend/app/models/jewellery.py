@@ -133,6 +133,9 @@ class JewelleryEntry(BaseModel):
     voucher_images: Optional[List[str]] = None  # New: Support multiple voucher pages
     notes: Optional[str] = None
     status: str = "pending"
+    # Manual ledger ordering. None means "sort by date". Set only by
+    # PATCH /ledger/supplier/{id}/order. Never affects balances.
+    display_order: Optional[int] = None
     created_at: str = Field(default_factory=get_ist_now_isoformat)
     # Audit trail: Track who created this entry (preserved through approval workflow)
     created_by: Optional[str] = None  # User ID of the creator

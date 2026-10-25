@@ -103,6 +103,7 @@ export default function CommandCenter() {
   const [orderMeta, setOrderMeta]     = useState(null);   // /analytics/order-metrics
   const [challans, setChallans]       = useState([]);     // /bring-back-challans?status=pending
   const [challanStats, setChallanStats] = useState(null); // /bring-back-challans/stats/summary
+  const [supplierDues, setSupplierDues] = useState([]);   // /ledger (all suppliers)
 
   const firm = currentFirmId || 'NJ';
   const firstName = (user?.full_name || user?.username || 'Admin').split(' ')[0];
@@ -155,7 +156,7 @@ export default function CommandCenter() {
     setLoading(true);
     const params = { firm_id: firm };
 
-    const [statsR, metR, goldR, actR, estR, ordR, ordMetR, challanR, challanStatsR] = await Promise.allSettled([
+    const [statsR, metR, goldR, actR, estR, ordR, ordMetR, challanR, challanStatsR, ledgerR] = await Promise.allSettled([
       apiClient.get('/billing/today-stats', { params }),
       apiClient.get('/analytics/dashboard-metrics', { params }),
       apiClient.get('/gold-rates/today'),
@@ -165,6 +166,7 @@ export default function CommandCenter() {
       apiClient.get('/analytics/order-metrics', { params }),
       apiClient.get('/bring-back-challans', { params: { status: 'pending', page_size: 5, page: 1, ...params } }),
       apiClient.get('/bring-back-challans/stats/summary', { params }),
+      apiClient.get('/ledger', { params }),
     ]);
 
     if (statsR.status === 'fulfilled')  setTodayStats(statsR.value.data);
@@ -185,6 +187,18 @@ export default function CommandCenter() {
       setChallans(d?.items || d?.data || []);
     }
     if (challanStatsR.status === 'fulfilled') setChallanStats(challanStatsR.value.data);
+    if (ledgerR.status === 'fulfilled') {
+      const list = Array.isArray(ledgerR.value.data) ? ledgerR.value.data : [];
+      const owing = list.filter(
+        (row) => (row.total_fine_pending > 0.01) || (row.total_cash_pending > 0.01)
+      );
+      owing.sort(
+        (a, b) =>
+          (b.total_fine_pending || 0) + (b.total_cash_pending || 0) / 7000 -
+          ((a.total_fine_pending || 0) + (a.total_cash_pending || 0) / 7000)
+      );
+      setSupplierDues(owing);
+    }
     setLoading(false);
   }, [firm]);
 
@@ -232,6 +246,7 @@ export default function CommandCenter() {
     { label: 'Today',     path: '/invoices',       count: todayCount                  },
     { label: 'Pending',   path: '/gst-queue',      count: pendingCount                },
     { label: 'Workshop',  path: '/orders',         count: workshopCount               },
+    { label: 'Suppliers', path: '/ledger',         count: supplierDues.length         },
     { label: 'Cash Book', path: '/cash-flow'                                          },
     { label: "What's New", path: '/updates'                                          },
   ];
@@ -681,6 +696,83 @@ export default function CommandCenter() {
                   </div>
                 )}
 
+                {/* Supplier dues — one row per supplier that still owes metal or cash */}
+                <div style={card}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.16em', color: t.inkMute }}>
+                      Supplier Dues
+                    </span>
+                    <button
+                      onClick={() => navigate('/ledger')}
+                      style={{ fontSize: 10, color: t.accent, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700 }}
+                    >
+                      Open ledger →
+                    </button>
+                  </div>
+
+                  {loading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} style={{ padding: '7px 0', borderBottom: `1px solid ${t.ruleSoft}` }}>
+                        <Skeleton h={12} w="85%" />
+                      </div>
+                    ))
+                  ) : supplierDues.length === 0 ? (
+                    <div style={{ fontSize: 12, color: t.accent, fontWeight: 600, padding: '8px 0' }}>
+                      ✓ Every supplier is settled
+                    </div>
+                  ) : (
+                    <>
+                      {supplierDues.slice(0, 4).map((row) => (
+                        <button
+                          key={row.supplier_id}
+                          onClick={() => navigate(`/ledger?supplier=${row.supplier_id}`)}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr auto',
+                            gap: 8,
+                            alignItems: 'center',
+                            width: '100%',
+                            textAlign: 'left',
+                            padding: '8px 0',
+                            borderTop: 'none',
+                            borderRight: 'none',
+                            borderLeft: 'none',
+                            borderBottom: `1px solid ${t.ruleSoft}`,
+                            background: 'transparent',
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                          }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = t.accentSoft; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                        >
+                          <span style={{ fontSize: 12, color: t.ink, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {row.supplier_name}
+                          </span>
+                          <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11, color: t.inkMute, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            {row.total_fine_pending > 0.01 && (
+                              <span style={{ color: t.ink, fontWeight: 700 }}>
+                                {row.total_fine_pending.toFixed(3)}g
+                              </span>
+                            )}
+                            {row.total_fine_pending > 0.01 && row.total_cash_pending > 0.01 && ' · '}
+                            {row.total_cash_pending > 0.01 && (
+                              <span style={{ color: t.inkSoft }}>₹{fmt(row.total_cash_pending)}</span>
+                            )}
+                          </span>
+                        </button>
+                      ))}
+                      {supplierDues.length > 4 && (
+                        <button
+                          onClick={() => navigate('/ledger')}
+                          style={{ marginTop: 8, width: '100%', padding: '7px 10px', borderRadius: 8, background: t.ruleSoft, border: `1px solid ${t.cardBorder}`, color: t.ink, fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                        >
+                          +{supplierDues.length - 4} more supplier{supplierDues.length - 4 !== 1 ? 's' : ''} owing
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+
                 {/* Quick actions */}
                 <div style={{ ...card, flex: 1 }}>
                   <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.16em', color: t.inkMute, marginBottom: 10 }}>Quick Actions</div>
@@ -690,6 +782,7 @@ export default function CommandCenter() {
                       { label: 'New Order',     icon: '+',  color: t.blue,     path: '/orders/new'    },
                       { label: 'Advance',       icon: '◈',  color: t.amber,    path: '/advance-money' },
                       { label: 'Settlement',    icon: '⇄',  color: t.accent,   path: '/settlement'    },
+                      { label: 'Supplier Ledger', icon: '◇', color: t.amber,   path: '/ledger'        },
                       { label: 'Customers',     icon: '👥', color: t.blue,     path: '/customers'     },
                       { label: 'Reports',       icon: '📊', color: t.inkMute,  path: '/reports'       },
                       { label: 'HUID Manager',  icon: '🏷',  color: t.accent,   path: '/huid-manager'  },
