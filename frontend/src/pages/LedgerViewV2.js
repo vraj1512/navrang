@@ -168,9 +168,23 @@ const LedgerViewV2 = () => {
    * firm can be read here but not changed. Disable those controls instead of
    * letting the user press Delete and collect a 404.
    */
+  // Admins in the IE1 owner-wide view may correct the other firm's supplier
+  // books; everyone else is read-only there. The backend enforces the same rule
+  // (firm_document_guard allow_admin_cross_firm) and records each such write.
+  const canCrossFirm = isAdmin && currentFirmId === 'IE1';
+
   const isLockedRow = useCallback(
-    (row) => Boolean(currentFirmId && row?.firmId && row.firmId !== currentFirmId),
-    [currentFirmId]
+    (row) =>
+      Boolean(!canCrossFirm && currentFirmId && row?.firmId && row.firmId !== currentFirmId),
+    [canCrossFirm, currentFirmId]
+  );
+
+  const crossFirmWarning = useCallback(
+    (row) =>
+      canCrossFirm && row?.firmId && row.firmId !== currentFirmId
+        ? `This row belongs to ${row.firmId}. Changing it here edits ${row.firmId}'s books, and the audit trail will say so. `
+        : '',
+    [canCrossFirm, currentFirmId]
   );
 
   /* ── row actions ───────────────────────────────────────────────────── */
@@ -240,11 +254,11 @@ const LedgerViewV2 = () => {
       }
       askDelete(
         'Delete entry',
-        `Delete entry ${row.shortId}? This removes ${grams(row.fine)} g of fine metal from the ledger. It cannot be undone.`,
+        `${crossFirmWarning(row)}Delete entry ${row.shortId}? This removes ${grams(row.fine)} g of fine metal from the ledger. It cannot be undone.`,
         () => apiClient.delete(`/jewellery-entries/${row.id}`)
       );
     },
-    [askDelete, isLockedRow]
+    [askDelete, isLockedRow, crossFirmWarning]
   );
 
   const deleteSettlement = useCallback(
@@ -255,11 +269,11 @@ const LedgerViewV2 = () => {
       }
       askDelete(
         'Delete settlement',
-        `Delete ${row.shortId}? The ${grams(row.amount)} g / ₹${rupees(row.amount)} it clears will return to the balance. It cannot be undone.`,
+        `${crossFirmWarning(row)}Delete ${row.shortId}? The ${grams(row.amount)} g / ₹${rupees(row.amount)} it clears will return to the balance. It cannot be undone.`,
         () => apiClient.delete(`/settlements/${row.id}`)
       );
     },
-    [askDelete, isLockedRow]
+    [askDelete, isLockedRow, crossFirmWarning]
   );
 
   const deleteReturn = useCallback(
@@ -270,11 +284,11 @@ const LedgerViewV2 = () => {
       }
       askDelete(
         'Delete return',
-        `Delete return ${row.shortId}? ${grams(row.amount)} g of fine metal will go back onto the balance. It cannot be undone.`,
+        `${crossFirmWarning(row)}Delete return ${row.shortId}? ${grams(row.amount)} g of fine metal will go back onto the balance. It cannot be undone.`,
         () => apiClient.delete(`/supplier-returns/${row.id}`)
       );
     },
-    [askDelete, isLockedRow]
+    [askDelete, isLockedRow, crossFirmWarning]
   );
 
   /* ── date corrections ──────────────────────────────────────────────── */
@@ -702,8 +716,17 @@ const LedgerViewV2 = () => {
 
             {currentFirmId === 'IE1' && (
               <div className="led-noteline" style={{ marginTop: 10 }}>
-                Owner-wide view. Rows marked <b>NJ</b> can be read here but not changed. Switch firm
-                to edit or delete them.
+                {isAdmin ? (
+                  <>
+                    Owner-wide view. As an admin you can edit and delete rows marked <b>NJ</b> from
+                    here; those writes are recorded as cross-firm.
+                  </>
+                ) : (
+                  <>
+                    Owner-wide view. Rows marked <b>NJ</b> can be read here but not changed. Switch
+                    firm to edit or delete them.
+                  </>
+                )}
               </div>
             )}
 

@@ -4,6 +4,7 @@ Authentication Dependencies
 FastAPI dependencies for authentication and authorization.
 """
 
+import logging
 from typing import List, Optional
 from fastapi import Depends, HTTPException, Request, Cookie
 from jose import JWTError
@@ -360,21 +361,99 @@ def session_firm(firm_id: Optional[str], request: Request) -> str:
     return "IE1" if request_firm(request) == "IE1" else firm_id
 
 
-def require_document_firm(document: dict, request: Request, detail: str = "Not found") -> None:
-    """Writes never cross firms; legacy rows without firm_id belong to NJ."""
-    if (document.get("firm_id") or "NJ") != request_firm(request):
-        raise HTTPException(status_code=404, detail=detail)
+def require_document_firm(
+    document: dict,
+    request: Request,
+    detail: str = "Not found",
+    allow_cross_firm: bool = False,
+) -> Optional[dict]:
+    """Writes never cross firms by default; legacy rows without firm_id belong to NJ.
+
+    With ``allow_cross_firm`` the mismatch is not raised. The caller has already
+    decided this principal may correct the other firm's book, and is given back
+    the facts so the write can be recorded as such.
+    """
+    document_firm = document.get("firm_id") or "NJ"
+    request_scope = request_firm(request)
+    if document_firm == request_scope:
+        return None
+    if allow_cross_firm:
+        return {"document_firm": document_firm, "request_firm": request_scope}
+    raise HTTPException(status_code=404, detail=detail)
 
 
-def firm_document_guard(collection: str, id_param: str):
-    """FastAPI dependency: 404 when a write targets the other firm's document."""
+def firm_document_guard(
+    collection: str,
+    id_param: str,
+    allow_admin_cross_firm: bool = False,
+):
+    """FastAPI dependency: 404 when a write targets the other firm's document.
 
-    async def guard(request: Request) -> None:
-        document = await getattr(get_database(), collection).find_one({"id": request.path_params.get(id_param)})
-        if document:
-            require_document_firm(document, request)
+    ``allow_admin_cross_firm`` is opt-in per collection. It exists for the
+    supplier books (settlements, jewellery entries, supplier returns), where the
+    owner works in the IE1 owner-wide view and must be able to fix a row that
+    belongs to NJ without switching firm. When it fires, the fact is recorded on
+    ``request.state.cross_firm_write`` so the endpoint's audit entry can say so.
+
+    Invoices and advances deliberately do NOT opt in: CLAUDE.md keeps those
+    strict both ways.
+    """
+
+    async def guard(
+        request: Request,
+        current_user: dict = Depends(get_current_user),
+    ) -> None:
+        # Called through FastAPI this is always a dict. Called directly (tests,
+        # scripts) it can still be the Depends sentinel, and an unidentified
+        # caller is never an admin.
+        if not isinstance(current_user, dict):
+            current_user = {}
+
+        document = await getattr(get_database(), collection).find_one(
+            {"id": request.path_params.get(id_param)}
+        )
+        if not document:
+            return
+
+        is_admin = bool(current_user.get("role")) and _role_is_allowed(
+            current_user.get("role"), [UserRole.ADMIN]
+        )
+        cross_firm = require_document_firm(
+            document,
+            request,
+            allow_cross_firm=bool(allow_admin_cross_firm and is_admin),
+        )
+        if cross_firm:
+            request.state.cross_firm_write = {
+                **cross_firm,
+                "collection": collection,
+                "document_id": request.path_params.get(id_param),
+                "actor": current_user.get("username"),
+            }
+            # A write that crosses firms is never routine. Log it even if the
+            # endpoint's own audit entry forgets to mention it.
+            logging.warning(
+                "CROSS-FIRM WRITE %s %s: %s row %s touched by %s acting in %s",
+                request.method,
+                request.url.path,
+                cross_firm["document_firm"],
+                request.path_params.get(id_param),
+                current_user.get("username"),
+                cross_firm["request_firm"],
+            )
 
     return guard
+
+
+def cross_firm_write_note(request: Optional[Request]) -> dict:
+    """Extra audit fields when this write crossed firms, else an empty dict.
+
+    Endpoints merge this into their create_audit_log details so the trail says
+    which book was actually changed, not just which firm the operator was
+    browsing.
+    """
+    info = getattr(getattr(request, "state", None), "cross_firm_write", None) if request else None
+    return {"cross_firm_write": info} if info else {}
 
 
 # ============================================================================

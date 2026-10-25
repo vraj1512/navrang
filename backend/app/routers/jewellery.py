@@ -18,10 +18,12 @@ from app.models.user import UserRole
 from app.utils.pagination import paginate_results
 from app.dependencies import (
     get_current_user, require_role, require_jewellery_access, verify_firm_access,
-    firm_scope_filter, firm_document_guard,
+    firm_scope_filter, firm_document_guard, cross_firm_write_note,
 )
 
-_entry_guard = firm_document_guard("jewellery_entries", "entry_id")
+_entry_guard = firm_document_guard(
+    "jewellery_entries", "entry_id", allow_admin_cross_firm=True
+)
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 from app.utils.audit import create_audit_log
@@ -586,6 +588,7 @@ async def delete_jewellery_entry(
             "entry_date": entry.get("entry_date"),
             "supplier_id": entry.get("items", [{}])[0].get("supplier_id") if entry.get("items") else None,
             "images_deleted": images_deleted,
+            **cross_firm_write_note(request),
         }
     )
 
