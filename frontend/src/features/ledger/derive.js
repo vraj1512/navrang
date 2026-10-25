@@ -209,3 +209,20 @@ export const deriveTotals = ({ entries = [], settledRows = [], payload = null })
     breakdown: payload?.calculation_breakdown || null,
   };
 };
+
+/**
+ * The wire name for a visual column.
+ *
+ * Explicit map, not a ternary: an `entries ? 'entries' : 'settled_out'`
+ * fallback silently sends the wrong column if a third one is ever added.
+ */
+export const API_COLUMN = Object.freeze({
+  entries: 'entries',
+  settled: 'settled_out',
+});
+
+export const apiColumn = (column) => {
+  const mapped = API_COLUMN[column];
+  if (!mapped) throw new Error(`Unknown ledger column: ${column}`);
+  return mapped;
+};

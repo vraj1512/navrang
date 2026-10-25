@@ -220,3 +220,20 @@ describe('ordering', () => {
     expect(rows.map((r) => r.id).join(',')).toBe(original);
   });
 });
+
+describe('column mapping', () => {
+  test('both visual columns map to the wire names the API accepts', async () => {
+    const { apiColumn, API_COLUMN } = await import('./derive');
+    expect(apiColumn('entries')).toBe('entries');
+    expect(apiColumn('settled')).toBe('settled_out');
+    expect(Object.keys(API_COLUMN).sort()).toEqual(['entries', 'settled']);
+  });
+
+  test('an unknown column throws instead of silently falling back', async () => {
+    const { apiColumn } = await import('./derive');
+    // An `entries ? 'entries' : 'settled_out'` ternary would send the wrong
+    // column here; the explicit map refuses.
+    expect(() => apiColumn('returns')).toThrow(/Unknown ledger column/);
+    expect(() => apiColumn(undefined)).toThrow(/Unknown ledger column/);
+  });
+});

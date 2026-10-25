@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Query, Body
 from fastapi.responses import Response
 from fastapi.concurrency import run_in_threadpool
 from typing import List, Optional
-from pydantic import BaseModel as PydanticModel, Field as PydanticField, field_validator
+from pydantic import (
+    BaseModel as PydanticModel,
+    Field as PydanticField,
+    field_validator,
+    model_validator,
+)
 from datetime import datetime
 import logging
 
@@ -677,9 +682,16 @@ _ORDER_COLLECTIONS = {
 
 
 class LedgerOrderUpdate(PydanticModel):
-    """Reorder one ledger column for one supplier."""
+    """Reorder one ledger column, or clear its manual order.
+
+    `clear` exists because rewriting display_order in date order is NOT the same
+    as having no manual order: the client treats "any row has display_order" as
+    "this column is manual", so a rewrite left the column permanently pinned to
+    manual mode after the user asked to reset it.
+    """
     column: str
-    ordered_ids: List[str] = PydanticField(..., min_length=1, max_length=5000)
+    ordered_ids: List[str] = PydanticField(default_factory=list, max_length=5000)
+    clear: bool = False
 
     @field_validator("column")
     @classmethod
@@ -687,6 +699,14 @@ class LedgerOrderUpdate(PydanticModel):
         if v not in _ORDER_COLLECTIONS:
             raise ValueError(f"column must be one of {sorted(_ORDER_COLLECTIONS)}")
         return v
+
+    @model_validator(mode="after")
+    def _ids_or_clear(self):
+        if self.clear and self.ordered_ids:
+            raise ValueError("clear and ordered_ids are mutually exclusive")
+        if not self.clear and not self.ordered_ids:
+            raise ValueError("ordered_ids is required unless clear is true")
+        return self
 
 
 @router.patch("/ledger/supplier/{supplier_id}/order")
@@ -746,6 +766,43 @@ async def update_ledger_order(
 
     current_ids = list(id_to_collection.keys())
 
+    if payload.clear:
+        cleared = 0
+        for collection_name, ids in _group_ids_by_collection(id_to_collection).items():
+            if not ids:
+                continue
+            result = await database.db[collection_name].update_many(
+                {"id": {"$in": ids}, **firm_filter},
+                {"$unset": {"display_order": ""}},
+            )
+            cleared += getattr(result, "modified_count", 0)
+
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache(f"ledger:supplier:{supplier_id}:{verified_firm_id}")
+        await invalidate_cache("ledger:*")
+
+        await create_audit_log(
+            action="ledger_order_cleared",
+            resource_type="supplier_ledger",
+            resource_id=supplier_id,
+            user=current_user,
+            details={
+                "column": payload.column,
+                "rows": len(current_ids),
+                "supplier_name": supplier.get("name"),
+                "firm_id": verified_firm_id,
+            },
+            ip_address=_safe_remote_address(request),
+            firm_id=verified_firm_id,
+        )
+
+        return {
+            "supplier_id": supplier_id,
+            "column": payload.column,
+            "cleared": True,
+            "updated": cleared,
+        }
+
     if set(current_ids) != set(payload.ordered_ids):
         missing = sorted(set(current_ids) - set(payload.ordered_ids))[:5]
         extra = sorted(set(payload.ordered_ids) - set(current_ids))[:5]
@@ -803,3 +860,10 @@ async def update_ledger_order(
         "ordered_ids": payload.ordered_ids,
         "updated": updated,
     }
+
+
+def _group_ids_by_collection(id_to_collection):
+    grouped = {}
+    for row_id, collection_name in id_to_collection.items():
+        grouped.setdefault(collection_name, []).append(row_id)
+    return grouped

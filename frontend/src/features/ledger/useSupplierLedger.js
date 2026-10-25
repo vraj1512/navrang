@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import apiClient from '../../utils/api';
 import {
+  apiColumn,
   applyManualOrder,
   deriveTotals,
   sortRows,
@@ -144,7 +145,7 @@ export const useSupplierLedger = () => {
       setReordering(true);
       try {
         await apiClient.patch(`/ledger/supplier/${selectedSupplierId}/order`, {
-          column: column === 'entries' ? 'entries' : 'settled_out',
+          column: apiColumn(column),
           ordered_ids: orderedIds,
         });
         setSortModeState((prev) => ({ ...prev, [column]: 'manual' }));
@@ -162,21 +163,22 @@ export const useSupplierLedger = () => {
 
   const resetOrder = useCallback(
     async (column) => {
-      const rows = column === 'entries' ? orderedEntries : orderedSettled;
-      const dateOrdered = sortRows(rows, 'desc');
       setManualOrder((prev) => ({ ...prev, [column]: null }));
       setSortModeState((prev) => ({ ...prev, [column]: 'desc' }));
       if (!selectedSupplierId) return;
       try {
+        // `clear`, not a date-ordered rewrite. Rewriting display_order in date
+        // order still leaves the column looking manual on the next load, so the
+        // reset would never appear to stick.
         await apiClient.patch(`/ledger/supplier/${selectedSupplierId}/order`, {
-          column: column === 'entries' ? 'entries' : 'settled_out',
-          ordered_ids: dateOrdered.map((row) => row.id),
+          column: apiColumn(column),
+          clear: true,
         });
       } catch {
         // Cosmetic only: the rows are already date-sorted on screen.
       }
     },
-    [selectedSupplierId, orderedEntries, orderedSettled]
+    [selectedSupplierId]
   );
 
   /**
