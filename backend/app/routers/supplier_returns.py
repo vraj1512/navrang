@@ -332,6 +332,45 @@ async def update_supplier_return(
         if not update_dict:
             raise HTTPException(status_code=400, detail="No fields to update")
 
+        # ── Date correction ──────────────────────────────────────────────
+        # A corrected date is an accounting event, not a display tweak: admin
+        # only, validated, and it keeps the original clock time so stored
+        # values stay full ISO timestamps (string sorting keeps working).
+        old_return_date = supplier_return.get('return_date')
+        if 'return_date' in update_dict:
+            if current_user.get("role") != UserRole.ADMIN:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Only an admin can correct a return date.",
+                )
+
+            from datetime import date as _date, datetime as _datetime, timezone as _tz, timedelta as _td
+            _ist = _tz(_td(hours=5, minutes=30))
+            try:
+                target_day = _date.fromisoformat(str(update_dict['return_date']).strip()[:10])
+            except ValueError:
+                raise HTTPException(status_code=400, detail="return_date must be YYYY-MM-DD")
+
+            if target_day > _datetime.now(_ist).date():
+                raise HTTPException(status_code=400, detail="Return date cannot be in the future")
+
+            keep_time = None
+            if old_return_date:
+                try:
+                    keep_time = _datetime.fromisoformat(
+                        str(old_return_date).replace('Z', '+00:00')
+                    ).timetz()
+                except ValueError:
+                    keep_time = None
+
+            if keep_time is not None:
+                update_dict['return_date'] = _datetime.combine(target_day, keep_time).isoformat()
+            else:
+                noon = _datetime.min.time().replace(hour=12)
+                update_dict['return_date'] = _datetime.combine(
+                    target_day, noon
+                ).replace(tzinfo=_ist).isoformat()
+
         # Add acknowledgement timestamp if supplier acknowledged
         if update_data.acknowledged_by_supplier:
             update_dict["acknowledged_at"] = get_ist_now_isoformat()
@@ -365,6 +404,8 @@ async def update_supplier_return(
                 details={
                     "supplier_id": supplier_return.get('supplier_id'),
                     "fields_changed": list(update_dict.keys()),
+                    "old_return_date": old_return_date,
+                    "new_return_date": update_dict.get('return_date'),
                 },
                 session=active_session,
             )

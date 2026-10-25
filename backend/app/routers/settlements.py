@@ -5,7 +5,8 @@ Supplier settlement tracking and ledger management
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Body
 from datetime import date
 from app.utils.datetime_utils import get_ist_now_isoformat
-from typing import List, Union
+from typing import List, Optional, Union
+from pydantic import BaseModel as PydanticModel, Field as PydanticField
 import logging
 import os
 import re
@@ -845,3 +846,120 @@ async def unlock_settlement(
     )
 
     return {"message": "Settlement unlocked successfully"}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Date correction
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# `PUT /settlements/{id}` deliberately preserves settlement_date (see the
+# protected-fields block above). A mistyped date therefore needs its own
+# endpoint: it is a one-field accounting correction, it is audit-logged, and it
+# must never touch amounts, delivery tracking or the voucher.
+
+class SettlementDateUpdate(PydanticModel):
+    date: str = PydanticField(..., min_length=8, max_length=40,
+                              description="Correct date, YYYY-MM-DD")
+
+
+def _reanchor_settlement_date(existing: Optional[str], new_date: str) -> str:
+    """Move a settlement to a new calendar day, keeping its original time of day.
+
+    Keeping the clock time means the stored value stays a full ISO timestamp, so
+    lexicographic sorting and existing reports keep working unchanged.
+    """
+    from datetime import datetime, timezone, timedelta
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    try:
+        target_day = date.fromisoformat(str(new_date).strip()[:10])
+    except ValueError:
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+
+    if target_day > datetime.now(ist).date():
+        raise HTTPException(status_code=400, detail="Settlement date cannot be in the future")
+
+    keep_time = None
+    if existing:
+        try:
+            parsed = datetime.fromisoformat(str(existing).replace("Z", "+00:00"))
+            keep_time = parsed.timetz()
+        except ValueError:
+            keep_time = None
+
+    if keep_time is not None:
+        return datetime.combine(target_day, keep_time).isoformat()
+
+    # No usable original timestamp: settle on midday IST so the row cannot slip
+    # into the previous day for any downstream timezone.
+    noon = datetime.min.time().replace(hour=12)
+    return datetime.combine(target_day, noon).replace(tzinfo=ist).isoformat()
+
+
+@router.patch("/settlements/{settlement_id}/date")
+async def update_settlement_date(
+    settlement_id: str,
+    payload: SettlementDateUpdate,
+    request: Request,
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_settlement_guard),
+):
+    """Correct a settlement date. Admin only, blocked when the row is locked."""
+    result = await database.db.settlements.find_one({"id": settlement_id})
+    if not result:
+        raise HTTPException(status_code=404, detail="Settlement not found")
+
+    if result.get("is_locked", False):
+        raise HTTPException(
+            status_code=403,
+            detail="This settlement is locked. Unlock it before changing its date.",
+        )
+
+    old_date = result.get("settlement_date")
+    new_value = _reanchor_settlement_date(old_date, payload.date)
+
+    if new_value == old_date:
+        return {"id": settlement_id, "settlement_date": old_date, "changed": False}
+
+    update_result = await database.db.settlements.find_one_and_update(
+        {"id": settlement_id, "settlement_date": old_date},
+        {
+            "$set": {"settlement_date": new_value, "updated_at": get_ist_now_isoformat()},
+            "$inc": {"version": 1},
+        },
+        return_document=True,
+    )
+    if not update_result:
+        raise HTTPException(
+            status_code=409,
+            detail="Settlement changed while you were editing. Refresh and try again.",
+        )
+
+    supplier_id = result.get("supplier_id")
+    if supplier_id:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+        await invalidate_cache(f"ledger:supplier:{supplier_id}:{result.get('firm_id') or 'NJ'}")
+    await invalidate_cache("ledger:*")
+    await invalidate_cache("dashboard:*")
+
+    await create_audit_log(
+        action="settlement_date_corrected",
+        resource_type="settlement",
+        resource_id=settlement_id,
+        user=current_user,
+        details={
+            "supplier_id": supplier_id,
+            "old_date": old_date,
+            "new_date": new_value,
+            "corrected_by": current_user.get("username"),
+        },
+        ip_address=request.client.host if request and request.client else None,
+        firm_id=result.get("firm_id") or "NJ",
+    )
+
+    return {
+        "id": settlement_id,
+        "settlement_date": new_value,
+        "previous_date": old_date,
+        "changed": True,
+    }
