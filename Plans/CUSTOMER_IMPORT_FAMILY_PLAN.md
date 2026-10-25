@@ -37,8 +37,11 @@ as a second family member. Another 4 matched by name + city.
 **881 old phone numbers were unknown to Navrang.**
 
 After import and duplicate cleanup: **1,618 active customers** (1,625 documents,
-7 of them soft-deleted duplicates), **1,149 reachable WhatsApp numbers**,
-469 without a usable number (still in the directory, just not messageable).
+7 of them soft-deleted duplicates). **1,149 have a usable number**; 469 have
+none (still in the directory, just not messageable). An NJ campaign reaches
+**1,010 distinct numbers today, including all 962 old-ERP numbers**; the other
+139 belong to customers with no bill and no firm tag, and were never in the
+invoice-based audience either.
 
 ## 3. What the import will do
 
@@ -185,7 +188,7 @@ customer record.
 ```
 created 1303, updated 79, review 0, duplicates merged 7
 customers 1618 active (1625 documents), imported 1379, families 19
-reachable phones 1149, duplicate phones 0
+phones on file 1149, NJ campaign audience 1010 (all 962 old-ERP phones), duplicate phones 0
 old purchase totals preserved: ₹14,44,43,735.79 across 1,359 sales
 invoices 321 (unchanged), stock items 1140 (unchanged)
 backup /tmp/customers_backup_20261025_134355.json
@@ -220,6 +223,31 @@ Done independently of the importer:
   different father). 0 duplicate phone numbers.
 - **Families**: 19 households, every one exactly 2 members, one phone each.
 - **Idempotency**: re-run plans 1,379 updates / 0 inserts / 3 skips.
+
+### End-to-end acceptance test (real code, real data, staging copy)
+
+`backend/scripts/verify_customer_families_e2e.py` copies the live customers and
+invoices into a scratch database, runs the actual routers against it and drops
+the scratch database. **20/20 checks passed:**
+
+- families endpoint: 19 households, 2 members each, 1,580 unlinked
+- suggestions endpoint: 140 candidates (same father / same address)
+- caste clusters: Divraniya 80 customers, ids present for bulk tagging
+- **895 imported customers with no new bill are in the campaign audience**
+- **all 962 old-ERP phone numbers are reachable**
+- 1,010 distinct phones queued, **each exactly once**
+- after linking two customers with different phones: **exactly one is queued**
+  and `duplicate_family = 1`; unlinking restores the state
+- create + edit saves religion, caste and family; editing an imported customer
+  preserves `munim_user_id`, `firm_id`, `source` and the ₹5.51 L purchase total
+- bulk tag updates several customers at once
+
+Re-run after deployment with:
+
+```bash
+docker exec -e SOURCE_DB=navratna_production nj-backend \
+  python /app/scripts/verify_customer_families_e2e.py
+```
 
 ## 12. Order of deployment
 
