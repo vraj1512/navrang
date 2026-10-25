@@ -49,6 +49,20 @@ class FakeCollection:
         self.bulk_calls.append(list(operations))
         return SimpleNamespace(modified_count=len(operations))
 
+    async def update_many(self, query, update):
+        ids = set((query.get("id") or {}).get("$in", []))
+        touched = 0
+        for row in self.rows:
+            if row.get("id") in ids:
+                for key in (update.get("$unset") or {}):
+                    row.pop(key, None)
+                for key, value in (update.get("$set") or {}).items():
+                    row[key] = value
+                touched += 1
+        self.unset_calls = getattr(self, "unset_calls", [])
+        self.unset_calls.append((query, update))
+        return SimpleNamespace(modified_count=touched)
+
 
 class FakeDB:
     def __init__(self, collections):
@@ -132,6 +146,20 @@ def ledger_router(monkeypatch):
         collections=collections,
         invalidations=invalidations,
         audits=audits,
+    )
+
+
+def _order_clear(router_module, column):
+    payload = router_module.LedgerOrderUpdate(column=column, clear=True)
+    return asyncio.run(
+        router_module.update_ledger_order(
+            "sup-1",
+            payload,
+            request=SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")),
+            firm_id="NJ",
+            current_user={"role": "admin", "username": "tester"},
+            _=None,
+        )
     )
 
 
@@ -277,3 +305,53 @@ def test_date_is_lexicographically_sortable():
     older = _reanchor_settlement_date("2020-01-02T15:30:00+05:30", "2020-01-10")
     newer = _reanchor_settlement_date("2020-01-02T15:30:00+05:30", "2020-06-20")
     assert older < newer
+
+
+# ── clearing a manual order ──────────────────────────────────────────────────
+#
+# Rewriting display_order in date order is not the same as having no manual
+# order: the client treats "any row has display_order" as "this column is
+# manual", so a rewrite left the column pinned to manual mode after a reset.
+
+def test_clear_unsets_display_order(ledger_router):
+    r = ledger_router
+    r.collections["jewellery_entries"].rows[0]["display_order"] = 4
+
+    result = _order_clear(r.module, "entries")
+
+    assert result["cleared"] is True
+    assert result["updated"] == 3
+    assert all("display_order" not in row for row in r.collections["jewellery_entries"].rows)
+
+
+def test_clear_spans_both_settled_collections(ledger_router):
+    r = ledger_router
+    r.collections["settlements"].rows[0]["display_order"] = 0
+    r.collections["supplier_returns"].rows[0]["display_order"] = 1
+
+    result = _order_clear(r.module, "settled_out")
+
+    assert result["updated"] == 3
+    assert all("display_order" not in row for row in r.collections["settlements"].rows)
+    assert all("display_order" not in row for row in r.collections["supplier_returns"].rows)
+
+
+def test_clear_invalidates_and_audits(ledger_router):
+    r = ledger_router
+    _order_clear(r.module, "entries")
+    assert "ledger:*" in r.invalidations
+    assert r.audits and r.audits[0]["action"] == "ledger_order_cleared"
+
+
+def test_clear_and_ids_together_are_rejected():
+    from app.routers.ledger import LedgerOrderUpdate
+
+    with pytest.raises(Exception):
+        LedgerOrderUpdate(column="entries", ordered_ids=["a"], clear=True)
+
+
+def test_neither_ids_nor_clear_is_rejected():
+    from app.routers.ledger import LedgerOrderUpdate
+
+    with pytest.raises(Exception):
+        LedgerOrderUpdate(column="entries")

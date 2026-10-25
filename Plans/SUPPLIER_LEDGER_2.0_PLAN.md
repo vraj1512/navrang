@@ -863,3 +863,38 @@ nothing. It now constructs a `JewelleryEntryCreate`, calls
 `update_jewellery_entry` against a stubbed database, and checks the stored
 document. Teaching the stub to read ids nested in Mongo's `$and` was required
 for that, which is itself evidence the real query shape is being exercised.
+
+### Fifth pass — "Reset to date order" never actually reset
+
+The hook set `sortMode` to `'desc'` locally but persisted the *date-ordered*
+list as `display_order` values. On the next load the client saw
+`display_order != null` on those rows and reopened the column in **manual**
+mode, with the amber "Manual order active" banner showing. The user pressed
+reset, the numbers were in date order, and the interface insisted the order was
+still manual. It would have stuck on every reload.
+
+Rewriting a sequence is not the same as having no sequence. The fix is an
+explicit `clear`:
+
+```
+PATCH /ledger/supplier/{id}/order
+  { "column": "entries", "clear": true }
+```
+
+which `$unset`s `display_order` across the column's collections, invalidates the
+cache and writes a `ledger_order_cleared` audit entry. `ordered_ids` and `clear`
+are mutually exclusive, and one of them is required.
+
+### Also fixed: a non-exhaustive column map
+
+The client chose the wire column with `column === 'entries' ? 'entries' :
+'settled_out'`. Any third column would silently be sent as `settled_out`.
+Replaced with a frozen `API_COLUMN` map that throws on an unknown key, and a
+test that asserts both `apiColumn('returns')` and `apiColumn(undefined)` raise.
+
+### Verified end to end
+
+`test_clear_unsets_display_order` and `test_clear_spans_both_settled_collections`
+assert `display_order` is gone from the stored documents, which is exactly the
+condition the loader reads to decide the column is no longer manual. That closes
+the loop between the reset button and the next page load.
