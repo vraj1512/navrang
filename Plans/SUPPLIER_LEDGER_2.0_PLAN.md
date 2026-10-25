@@ -841,3 +841,25 @@ still accepting a changed weight; a source guard asserts the page calls
 fails at HEAD: `refresh_rag_index` is registered in `jobs.py` but missing from
 `JOB_MAX_AGE_SECONDS` in `worker.py`. Nothing in this change touches
 `backend/app/scheduler/` (0 files). Left alone.
+
+### Fourth pass — executing the things that were only inspected
+
+| Check | How | Result |
+|---|---|---|
+| Prototype interactions | headless Chrome runs the page's own JS and asserts the DOM | 12/12 pass |
+| The item-merge test was tautological | rewritten to call the real PUT handler | now proves the endpoint, not a copy |
+| Item-count mismatch during a PUT | logging added | silent misalignment is no longer possible |
+| `ledger:*` invalidation really is a glob | read `_validate_and_sanitize_key` | `*` survives; and with no Redis the cache is a no-op anyway |
+| Styles and page actually ship | inspected `build/static` | CSS chunk + JS chunk share id 6256, lazy-loaded together |
+
+Prototype assertions: row expands, sort menu opens, oldest-first reorders,
+move-down swaps two rows, manual banner appears, date popover opens, saves,
+closes, the rail updates, the sort returns to date order, mobile tab switches
+column, thumbnails render, calculation drawer opens.
+
+Test-rigour note: the first version of the item-preservation test re-implemented
+the merge inside the test and asserted against its own copy. That proves
+nothing. It now constructs a `JewelleryEntryCreate`, calls
+`update_jewellery_entry` against a stubbed database, and checks the stored
+document. Teaching the stub to read ids nested in Mongo's `$and` was required
+for that, which is itself evidence the real query shape is being exercised.

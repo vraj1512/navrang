@@ -306,6 +306,18 @@ async def update_jewellery_entry(
         # those fields from every item in the entry.
         _known_item_fields = set(JewelleryItem.model_fields.keys())
         _existing_items = result.get("items") or []
+        if len(update_data.get("items", [])) != len(_existing_items):
+            # Items are matched by position. Neither edit dialog can add, remove
+            # or reorder items today, so a mismatch means some other client is
+            # rewriting the array. Merge best-effort but leave a trail, because
+            # a silent misalignment would attach one item's metadata to another.
+            logging.warning(
+                "Jewellery entry %s: PUT sent %d items against %d stored. "
+                "Preserved fields are matched by index and may be misaligned.",
+                entry_id,
+                len(update_data.get("items", [])),
+                len(_existing_items),
+            )
         _merged_items = []
         for _index, _item in enumerate(update_data.get("items", [])):
             _previous = _existing_items[_index] if _index < len(_existing_items) else {}
