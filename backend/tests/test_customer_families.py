@@ -12,7 +12,7 @@ from app.services.customer_families import (  # noqa: E402
     surname_of,
 )
 from app.services.whatsapp_campaigns import plan_audience  # noqa: E402
-from scripts.import_munim_customers import plan_import  # noqa: E402
+from scripts.import_munim_customers import plan_import, same_person  # noqa: E402
 
 
 def test_normalize_phone_accepts_common_shapes():
@@ -95,13 +95,38 @@ def test_import_matches_existing_by_phone_and_fills_only_empty_fields():
     assert plan[0]["existing_id"] == "e1"
 
 
-def test_import_never_merges_two_old_customers_into_one_phone_match():
+def test_same_person_ignores_honorific_suffix():
+    assert same_person("Hiteshkumar Devrajbhai Vasan", "Hiteshbhai Vasan")
+    assert same_person("Akabarbhai Sulemanbhai Mori", "Akbar Mori")
+    assert same_person("Rajubha Mangabhai Divraniya", "Rajubhai Divraniya")
+
+
+def test_same_person_is_false_for_spouses_on_one_phone():
+    assert not same_person("Daxaben Dhirajlal Tank", "Dhirubhai Tank")
+    assert not same_person("Rakeshbhai Jayantibhai Rathod", "Pushpaben Rathod")
+    assert not same_person("Deepa Patel", "Dudabhai Popaniya")
+
+
+def test_import_keeps_two_people_on_one_phone_as_family():
+    existing = [{"id": "e1", "munim_user_id": None, "name": "Dhirubhai Tank",
+                 "contact": "8154903026", "city": "Junagadh", "legacy_invoice_count": 0}]
+    by_phone = {"8154903026": existing}
+    record = {
+        "munim_user_id": "10999", "name": "Daxaben Dhirajlal Tank", "contact": "8154903026",
+        "city": "Junagadh", "legacy_invoice_count": 0,
+    }
+    plan = plan_import([record], existing, {}, by_phone, {})
+    assert plan[0]["action"] == "insert_family"
+    assert plan[0]["shared_with_id"] == "e1"
+
+
+def test_import_reviews_the_same_person_under_two_old_ids():
     existing = [{"id": "e1", "munim_user_id": "10002", "name": "Vraj",
                  "contact": "9429159819", "city": "Junagadh", "legacy_invoice_count": 0}]
     by_munim = {"10002": existing[0]}
     by_phone = {"9429159819": existing}
     record = {
-        "munim_user_id": "10999", "name": "Someone Else", "contact": "9429159819",
+        "munim_user_id": "10999", "name": "Vraj Anandpara", "contact": "9429159819",
         "city": "Junagadh", "legacy_invoice_count": 0,
     }
     plan = plan_import([record], existing, by_munim, by_phone, {})

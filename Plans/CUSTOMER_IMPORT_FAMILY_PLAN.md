@@ -1,7 +1,7 @@
 # Old customers → Navrang: what the data really is, and the safe way in
 
 Status: **planned, staged, not written to the live customer directory yet.**
-Dry run against the live database: **95 merged, 1,287 new, 0 conflicts.**
+Dry run against the live database: **79 merged, 1,287 new, 16 same-phone family members, 0 conflicts.**
 Nothing in billing, stock, ledgers or invoices is touched.
 
 ---
@@ -32,16 +32,19 @@ why looking for it directly finds nothing.
 Overlap: **91 phones exist on both sides** (same person). Another 4 matched by
 name + city. **881 old customers have a phone Navrang has never seen.**
 
-After import: **1,609 customers**, **1,149 reachable WhatsApp numbers**,
+After import: **1,625 customers**, **1,149 reachable WhatsApp numbers**,
 464 without any number (still in the directory, just not messageable).
 
 ## 3. What the import will do
 
 Run report (`/tmp/munim_customer_import_report.csv` on the server):
 
-- **95 merged** into an existing Navrang customer (phone match, or name + city
-  when one side has no phone). Only empty fields are filled. Nothing is
-  overwritten.
+- **79 merged** into the same person in Navrang (same phone, or name + city when
+  one side has no phone). Only empty fields are filled. Nothing is overwritten.
+- **16 kept as family members**: the old record and the Navrang record share a
+  phone but the first names differ (husband/wife, father/daughter). They are
+  stored as two people in one household, the second without a duplicate number,
+  with the old name kept in `source_note`.
 - **1,287 inserted** as new customers, tagged `firm_id = NJ`, `source = munim`,
   with `munim_user_id` kept.
 - **0 rows need human review.**
@@ -74,8 +77,9 @@ A family is the marketing unit: **at most one WhatsApp message per `family_id`.*
 
 What is automatic:
 - Two or more people on **the same phone number** become one family. That is the
-  only signal strong enough to link without asking. It gives **3 families**
-  today (two father/son pairs, one likely data-entry error).
+  only signal strong enough to link without asking. It gives **19 families**
+  today: 16 where the old and new records share a household number, plus 3
+  inside the old data itself.
 
 What is suggested, never applied automatically:
 - same surname + same father name
@@ -149,7 +153,7 @@ print('families', len(db.customers.distinct('family_id')))
 "
 ```
 
-Expected: `customers 1609`, `imported 1382`, `families 3`.
+Expected: `customers 1625`, `imported 1382`, `families 19`.
 
 Rollback (import only):
 

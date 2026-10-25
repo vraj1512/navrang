@@ -26,6 +26,7 @@ import sys
 import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
 
 from pymongo import MongoClient
 
@@ -56,6 +57,41 @@ def name_tokens(value):
     text = unicodedata.normalize("NFKD", str(value or "").lower())
     text = re.sub(r"[^a-z ]", " ", text)
     return [word for word in text.split() if word and word not in _NAME_NOISE]
+
+
+def _given_name(token):
+    """Drop the Gujarati honorific suffix so Hiteshbhai == Hiteshkumar."""
+    for suffix in ("bhaiya", "bhai", "ben", "kumar"):
+        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
+            return token[: -len(suffix)]
+    return token
+
+
+def same_person(name_a, name_b):
+    """Same individual under two spellings, not merely the same household.
+
+    A phone shared by "Daxaben Tank" and "Dhirubhai Tank" is a husband and wife,
+    not one customer. Merging them would erase one person and mislabel the bill
+    history, so the caller keeps them as two family members instead.
+    """
+    a, b = name_tokens(name_a), name_tokens(name_b)
+    if not a or not b:
+        return False
+    first_a, first_b = _given_name(a[0]), _given_name(b[0])
+    shorter = min((first_a, first_b), key=len)
+    first_ok = (
+        first_a == first_b
+        or SequenceMatcher(None, first_a, first_b).ratio() >= 0.8
+        # "Rajubha" in one system, "Rajubhai" in the other.
+        or (len(shorter) >= 4 and (first_a.startswith(first_b) or first_b.startswith(first_a)))
+    )
+    if not first_ok:
+        return False
+    surname_a = a[-1] if len(a) > 1 else ""
+    surname_b = b[-1] if len(b) > 1 else ""
+    if surname_a and surname_b:
+        return SequenceMatcher(None, surname_a, surname_b).ratio() >= 0.6
+    return True
 
 
 def now_iso():
@@ -102,6 +138,7 @@ def plan_import(records, existing_docs, by_munim, by_phone, by_name_city):
     for record in records:
         phone = normalize_phone(record.get("contact"))
         match = by_munim.get(record["munim_user_id"])
+        shared_with = None
         action = "insert"
         note = ""
         if match:
@@ -109,17 +146,18 @@ def plan_import(records, existing_docs, by_munim, by_phone, by_name_city):
             note = "already imported"
         elif phone and by_phone.get(phone):
             candidates = by_phone[phone]
-            # Two old records sharing a phone are family, not one person.
             free = [c for c in candidates if c.get("id") not in claimed_existing]
-            if free:
-                match = free[0]
+            same = [c for c in free if same_person(record.get("name"), c.get("name"))]
+            if same:
+                match = same[0]
                 action = "update"
                 note = "matched by phone"
             elif candidates:
-                match = candidates[0]
-                action = "update"
-                note = "shared phone with another imported customer"
-        if not match:
+                # Same number, different person: keep both, in one family.
+                action = "insert_family"
+                note = "shares phone with %s" % (candidates[0].get("name") or "existing customer")
+                shared_with = candidates[0]
+        if not match and action != "insert_family":
             key = (name_key(record.get("name")), city_key(record.get("city")))
             candidates = by_name_city.get(key, [])
             free = [c for c in candidates if c.get("id") not in claimed_existing]
@@ -157,6 +195,8 @@ def plan_import(records, existing_docs, by_munim, by_phone, by_name_city):
             "existing_name": (match or {}).get("name"),
             "existing_contact": (match or {}).get("contact"),
             "existing_family_id": (match or {}).get("family_id"),
+            "shared_with_id": (shared_with or {}).get("id"),
+            "shared_with_name": (shared_with or {}).get("name"),
         })
     return plan
 
@@ -344,12 +384,18 @@ def main():
         record = row["record"]
         phone = normalize_phone(record.get("contact"))
         family_id = families.get(phone)
-        if row["action"] == "insert":
+        if row["action"] in ("insert", "insert_family"):
             doc = build_insert(record, family_id)
-            # The live DB has a partial unique index on contact. Two people in
-            # one household can share a number; keep the second as a family
-            # member without duplicating the number. One campaign message per
-            # family anyway.
+            if row["action"] == "insert_family":
+                # A different person on a number Navrang already has. Store them
+                # without duplicating the number and keep both in one family.
+                doc["source_note"] = "Old ERP name %s; phone %s shared with %s" % (
+                    record.get("name"), row["record"].get("contact"), row.get("shared_with_name") or "another customer"
+                )
+                doc["contact"] = None
+            # The live DB has a partial unique index on contact. Two old rows can
+            # still share a number; keep the second as a family member without
+            # duplicating it. One campaign message per family anyway.
             if doc["contact"]:
                 clash = db.customers.find_one(
                     {"contact": doc["contact"], "deleted_at": None}, {"id": 1, "name": 1}
@@ -360,6 +406,11 @@ def main():
                     )
                     doc["contact"] = None
             db.customers.insert_one(doc)
+            if family_id and row.get("shared_with_id"):
+                db.customers.update_one(
+                    {"id": row["shared_with_id"], "family_id": {"$in": [None, ""]}},
+                    {"$set": {"family_id": family_id}},
+                )
             created += 1
         else:
             existing = next((d for d in existing_docs if d.get("id") == row["existing_id"]), None)
