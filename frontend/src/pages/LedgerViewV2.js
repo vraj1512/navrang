@@ -6,9 +6,11 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  IndianRupee,
   MoreHorizontal,
   Printer,
   RefreshCw,
+  Undo2,
   Upload,
 } from 'lucide-react';
 import apiClient, { postFormData } from '../utils/api';
@@ -69,6 +71,7 @@ const LedgerViewV2 = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const canCreate = Boolean(user);
 
   const ledger = useSupplierLedger();
   const {
@@ -656,7 +659,7 @@ const LedgerViewV2 = () => {
               supplier={supplier}
               totals={totals}
               loading={loadingSupplier}
-              canEdit
+              canEdit={canCreate}
               onAddEntry={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
               onRecordSettlement={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
               onOpenCalculation={() => setCalcOpen(true)}
@@ -750,8 +753,19 @@ const LedgerViewV2 = () => {
                 count={visibleSettled.length}
                 fineTotal={settledColumnFine}
                 cashTotal={settledColumnCash}
-                addLabel="Record settlement"
-                onAdd={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
+                addLabel="Add settlement or return"
+                menuItems={[
+                  {
+                    label: 'Record settlement',
+                    icon: <IndianRupee className="led-ic led-ic-sm" />,
+                    onClick: () => navigate(`/settlement?supplier=${selectedSupplierId}`),
+                  },
+                  {
+                    label: 'Supplier return',
+                    icon: <Undo2 className="led-ic led-ic-sm" />,
+                    onClick: () => navigate(`/supplier-returns?supplier=${selectedSupplierId}`),
+                  },
+                ]}
                 searchValue={settledSearch}
                 onSearchChange={setSettledSearch}
                 searchPlaceholder="Search reference, courier, note…"
