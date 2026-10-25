@@ -4,13 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 # Set dummy environment variables to bypass Config.validate()
-os.environ["JWT_SECRET_KEY"] = "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
-os.environ["R2_ACCOUNT_ID"] = "dummy_id"
-os.environ["R2_ACCESS_KEY_ID"] = "dummy_key"
-os.environ["R2_SECRET_ACCESS_KEY"] = "dummy_secret"
-os.environ["R2_BUCKET_NAME"] = "dummy_bucket"
+os.environ.setdefault("JWT_SECRET_KEY", "d1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2")
+os.environ.setdefault("R2_ACCOUNT_ID", "dummy_id")
+os.environ.setdefault("R2_ACCESS_KEY_ID", "dummy_key")
+os.environ.setdefault("R2_SECRET_ACCESS_KEY", "dummy_secret")
+os.environ.setdefault("R2_BUCKET_NAME", "dummy_bucket")
 os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
-os.environ["DB_NAME"] = "test_db"
+os.environ.setdefault("DB_NAME", "test_db")
 
 # Add backend directory to path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
