@@ -12,7 +12,23 @@ from app.services.customer_families import (  # noqa: E402
     surname_of,
 )
 from app.services.whatsapp_campaigns import plan_audience  # noqa: E402
-from scripts.import_munim_customers import plan_import, same_person  # noqa: E402
+from scripts.extract_munim_customers import read_tables  # noqa: E402
+from scripts.import_munim_customers import clean_text, plan_import, same_person  # noqa: E402
+
+
+def test_mysql_escapes_are_unescaped():
+    assert clean_text('\\"Shivkrupa\\"') == '"Shivkrupa"'
+    assert clean_text("a\\nb") == "a\nb"
+    assert clean_text("plain") == "plain"
+
+
+def test_extractor_unescapes_quotes_and_newlines():
+    sql = (
+        "CREATE TABLE `t` (\n  `a` varchar(20)\n) ENGINE=InnoDB;\n"
+        "INSERT INTO `t` VALUES ('x\\\"y'),('a\\nb');\n"
+    )
+    _cols, rows = read_tables(sql, ["t"])["t"]
+    assert rows == [['x"y'], ["a\nb"]]
 
 
 def test_normalize_phone_accepts_common_shapes():

@@ -41,10 +41,12 @@ def read_tables(sql, tables):
                     ch = chunk[i]
                     if in_string:
                         if escaped:
-                            field += ch
+                            # MySQL escapes newlines, quotes and backslashes.
+                            # Keeping the backslash left 29 addresses like
+                            # \"Shivkrupa\" and one with a literal \n.
+                            field += {"n": "\n", "r": "\r", "t": "\t", "0": ""}.get(ch, ch)
                             escaped = False
                         elif ch == "\\":
-                            field += ch
                             escaped = True
                         elif ch == "'":
                             in_string = False

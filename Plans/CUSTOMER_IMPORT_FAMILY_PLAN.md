@@ -249,6 +249,30 @@ docker exec -e SOURCE_DB=navratna_production nj-backend \
   python /app/scripts/verify_customer_families_e2e.py
 ```
 
+### Second pass (dump coverage, fidelity, characters)
+
+- **Dump coverage**: the table of contents lists 125 tables and all 125 exist at
+  the stated line. Only **47 contain rows**. The 78 empty ones include
+  `customer`, `girvi`, `girvi_items`, `udhaar_items`, `visitor`, `user_order`,
+  `user_transaction` and `stock_transfer`. This dump has **no old pledge,
+  credit, visitor or order data at all** — only customers, stock, sales,
+  journal, attendance and logs. Do not promise to migrate loan/udhaar history
+  from this file.
+- **Images are stock photos**: 1,135 of the 2,545 `image` rows point directly at
+  a `stock.st_id`, 556 at an `item_barcode`, 439 at a `stock_transaction` item.
+  Together with the numeric filename pattern and visual samples, that is
+  conclusive.
+- **Loaded data matches the extract**: 1,379 active records carry their old id;
+  the 3 absent are the old duplicates deliberately merged away. **0 mismatches**
+  in invoice count or spend across the 1,372 records that were not merged.
+  68 names show the Navrang spelling because existing names are never
+  overwritten; 66 of those carry the missing middle name in `father_name`.
+- **Character bug found and fixed**: 29 old addresses contained MySQL escapes
+  (`\"Shivkrupa\"`, a literal `\n`). The extractor now unescapes them, 24 live
+  customers were cleaned, 0 remain, and two regression tests cover it.
+- **Pre-import phone quality**: 268 of 322 were plain valid 10-digit numbers,
+  53 empty, 1 unusable (`0848599339`, Krisha Anandpara).
+
 ## 12. Order of deployment
 
 1. Review the CSV (`/tmp/munim_customer_import_report.csv`).
@@ -267,5 +291,7 @@ app) but the family UI will not be visible until the new frontend is live.
   numbers: probably father and son, kept apart. Do not merge either pair.
 - 469 customers have no usable number. They can still be family members but
   cannot be messaged.
+- Fix Krisha Anandpara's number: `0848599339` is not a valid 10-digit mobile, so
+  she is not messageable today.
 - The 3 shared-phone pairs: one looks like a typo (Meghanathi / Girinami). Fix
   the number on the wrong record before the first campaign.
