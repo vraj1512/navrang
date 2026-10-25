@@ -256,7 +256,11 @@ def plan_audience(
     """
     rows: List[Dict[str, Any]] = []
     seen = set()
-    skipped = {"no_number": 0, "bad_number": 0, "opted_out": 0, "undeliverable": 0, "duplicate": 0}
+    family_seen = set()
+    skipped = {
+        "no_number": 0, "bad_number": 0, "opted_out": 0,
+        "undeliverable": 0, "duplicate": 0, "duplicate_family": 0,
+    }
 
     for customer in customers:
         key = phone_key(customer.get("contact"))
@@ -275,6 +279,12 @@ def plan_audience(
         if key in undeliverable:
             skipped["undeliverable"] += 1
             continue
+        family_id = customer.get("family_id")
+        if family_id:
+            if family_id in family_seen:
+                skipped["duplicate_family"] += 1
+                continue
+            family_seen.add(family_id)
         seen.add(key)
         rows.append(
             {

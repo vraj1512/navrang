@@ -76,6 +76,7 @@ export const navConfig = [
     icon: Users,
     children: [
       { label: 'Customer Directory', icon: Users, path: '/customers', exact: true, module: 'customers' },
+      { label: 'Families & Communities', icon: Users, path: '/customer-families', module: 'customers' },
       { label: 'Segments', icon: BarChart2, path: '/customer-segments', module: 'customers' },
       { label: 'Debits', icon: CreditCard, path: '/customer-debits', module: 'customers' },
       { label: 'Installments', icon: Calendar, path: '/customer-installments', module: 'installments' },

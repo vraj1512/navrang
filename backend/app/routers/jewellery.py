@@ -5,13 +5,14 @@ Jewellery entry management with supplier validation
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Body
 from app.utils.datetime_utils import get_ist_now_isoformat
 from typing import List, Union
+from pydantic import BaseModel, Field
 import logging
 from app.utils.image_utils import extract_r2_key_from_url  # 🚨 P0 FIX: Proper URL parsing for security
 
 # Import dependencies from app/
 from app import database
 from app.config import Config
-from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate
+from app.models.jewellery import JewelleryEntry, JewelleryEntryCreate, JewelleryItem
 from app.models.approval import PendingApproval, ApprovalResponse
 from app.models.user import UserRole
 from app.utils.pagination import paginate_results
@@ -295,6 +296,24 @@ async def update_jewellery_entry(
                 )
 
         update_data = entry_obj.dict()
+
+        # Preserve item fields the model does not know about.
+        #
+        # `items` is replaced wholesale by this PUT, but JewelleryItem models
+        # only a subset of what is stored on disk (item_type, box_number,
+        # melting_percent and per-item notes are unmodelled and the model is
+        # extra="ignore"). Without this merge, every edit silently deletes
+        # those fields from every item in the entry.
+        _known_item_fields = set(JewelleryItem.model_fields.keys())
+        _existing_items = result.get("items") or []
+        _merged_items = []
+        for _index, _item in enumerate(update_data.get("items", [])):
+            _previous = _existing_items[_index] if _index < len(_existing_items) else {}
+            _preserved = {k: v for k, v in _previous.items() if k not in _known_item_fields}
+            _merged_items.append({**_preserved, **_item})
+        if _merged_items:
+            update_data["items"] = _merged_items
+
         # CRITICAL: Don't overwrite ID and created_at
         update_data.pop('id', None)
         update_data.pop('created_at', None)
@@ -559,3 +578,115 @@ async def delete_jewellery_entry(
     )
 
     return {"message": "Entry deleted successfully", "images_deleted": images_deleted}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Date correction
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# A mistyped entry date must NOT go through PUT /jewellery-entries/{id}.
+# That endpoint rebuilds the whole items array from JewelleryEntryCreate, and
+# JewelleryItem models only a subset of the fields stored on disk
+# (item_type, box_number, melting_percent and per-item notes are not modelled,
+# and the model is `extra="ignore"`). A full PUT therefore drops those fields.
+#
+# This endpoint touches entry_date and nothing else.
+
+class EntryDateUpdate(BaseModel):
+    date: str = Field(..., min_length=8, max_length=40,
+                      description="Correct date, YYYY-MM-DD")
+
+
+@router.patch("/jewellery-entries/{entry_id}/date")
+async def update_entry_date(
+    entry_id: str,
+    payload: EntryDateUpdate,
+    request: Request,
+    firm_id: str = Query("NJ", description="Verified firm context"),
+    current_user: dict = Depends(require_role([UserRole.ADMIN])),
+    _: None = Depends(_entry_guard),
+):
+    """Correct a jewellery entry date without rewriting its items."""
+    from datetime import date as _date, datetime as _datetime, timezone as _tz, timedelta as _td
+
+    entry = await database.db.jewellery_entries.find_one({"id": entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+
+    old_date = entry.get("entry_date")
+
+    ist = _tz(_td(hours=5, minutes=30))
+    try:
+        target_day = _date.fromisoformat(str(payload.date).strip()[:10])
+    except ValueError:
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+
+    if target_day > _datetime.now(ist).date():
+        raise HTTPException(status_code=400, detail="Entry date cannot be in the future")
+
+    # Keep the original clock time when there is one, so stored values stay
+    # full ISO timestamps and lexicographic sorting keeps working.
+    keep_time = None
+    if old_date:
+        try:
+            keep_time = _datetime.fromisoformat(str(old_date).replace("Z", "+00:00")).timetz()
+        except ValueError:
+            keep_time = None
+
+    if str(payload.date).strip()[:10] == str(old_date or "")[:10]:
+        return {"id": entry_id, "entry_date": old_date, "changed": False}
+
+    if keep_time is not None:
+        new_value = _datetime.combine(target_day, keep_time).isoformat()
+    else:
+        new_value = str(payload.date).strip()[:10]
+
+    previous_updated_at = entry.get("updated_at", entry.get("created_at"))
+    result = await database.db.jewellery_entries.find_one_and_update(
+        {
+            "id": entry_id,
+            "$or": [
+                {"updated_at": previous_updated_at},
+                {"updated_at": {"$exists": False}, "created_at": previous_updated_at},
+            ],
+        },
+        {"$set": {"entry_date": new_value, "updated_at": get_ist_now_isoformat()}},
+        return_document=True,
+    )
+    if not result:
+        raise HTTPException(
+            status_code=409,
+            detail="Entry changed while you were editing. Refresh and try again.",
+        )
+
+    supplier_ids = {
+        item.get("supplier_id")
+        for item in (entry.get("items") or [])
+        if item.get("supplier_id")
+    }
+    for supplier_id in supplier_ids:
+        await invalidate_cache(f"ledger:supplier:{supplier_id}")
+    await invalidate_cache("ledger:*")
+    await invalidate_cache("dashboard:*")
+
+    await create_audit_log(
+        action="jewellery_entry_date_corrected",
+        resource_type="jewellery_entry",
+        resource_id=entry_id,
+        user=current_user,
+        details={
+            "old_date": old_date,
+            "new_date": new_value,
+            "supplier_ids": sorted(supplier_ids),
+            "corrected_by": current_user.get("username"),
+        },
+        ip_address=request.client.host if request and request.client else None,
+        firm_id=firm_id if isinstance(firm_id, str) else "NJ",
+    )
+
+    return {
+        "id": entry_id,
+        "entry_date": new_value,
+        "previous_date": old_date,
+        "changed": True,
+    }

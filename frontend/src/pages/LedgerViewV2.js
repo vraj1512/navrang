@@ -255,22 +255,11 @@ const LedgerViewV2 = () => {
   /* ── date corrections ──────────────────────────────────────────────── */
   const saveEntryDate = useCallback(
     async (row) => async (iso) => {
-      const raw = row.raw;
       try {
-        await apiClient.put(`/jewellery-entries/${row.id}`, {
-          items: (raw.items || []).map((item) => ({
-            ...item,
-            supplier_id: item.supplier_id || row.raw.supplier_id || selectedSupplierId,
-            supplier_name: item.supplier_name || supplier?.name,
-          })),
-          voucher_image: raw.voucher_image || null,
-          voucher_images: raw.voucher_images || null,
-          notes: raw.notes || null,
-          status: raw.status,
-          entry_date: iso,
-          created_at: raw.created_at,
-          updated_at: raw.updated_at,
-        });
+        // Date-only endpoint. A full PUT rebuilds the items array, and the item
+        // model does not carry item_type / box_number / melting_percent / notes,
+        // so a date fix through PUT would silently delete them.
+        await apiClient.patch(`/jewellery-entries/${row.id}/date`, { date: iso });
         toast.success('Entry date updated. Sorted by newest first.');
         await reload();
       } catch (err) {
@@ -280,7 +269,7 @@ const LedgerViewV2 = () => {
         });
       }
     },
-    [reload, selectedSupplierId, supplier]
+    [reload]
   );
 
   const saveSettlementDate = useCallback(

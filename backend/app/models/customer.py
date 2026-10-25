@@ -29,6 +29,27 @@ class Customer(BaseModel):
     business_name: Optional[str] = Field(None, max_length=200)
     # Community / religion — free-text with suggested options (Hindu / Muslim / Vora / custom)
     community: Optional[str] = Field(None, max_length=100)
+    # Religion and caste are separate marketing segments. community is kept for
+    # legacy rows; new writes set religion and leave community alone.
+    religion: Optional[str] = Field(None, max_length=100)
+    caste: Optional[str] = Field(None, max_length=100)
+    # Household. One WhatsApp message per family_id (see plan_audience).
+    family_id: Optional[str] = Field(None, max_length=64)
+    # Which firm the customer transacted with. Customers created before this
+    # field existed have none; imported old-shop customers are tagged NJ.
+    firm_id: Optional[str] = Field(None, max_length=16)
+    # Set only by the one-time Munim importer. munim_user_id makes re-runs
+    # idempotent: the same old customer can never be inserted twice.
+    munim_user_id: Optional[str] = Field(None, max_length=16)
+    source: Optional[str] = Field(None, max_length=20)
+    # Import provenance only (e.g. a shared family phone that could not be
+    # stored on this row). Never edited from the customer form.
+    source_note: Optional[str] = Field(None, max_length=300)
+    # Purchase history copied from the old ERP as marketing context only.
+    # These are NOT invoices and never touch billing or ledgers.
+    legacy_invoice_count: Optional[int] = None
+    legacy_total_spend: Optional[float] = None
+    legacy_last_invoice_date: Optional[str] = Field(None, max_length=40)
     # Default ghat per purity — auto-applied when billing this customer
     # Format: {"22K": {"type": "weight", "value": 0.2}, "18K": {"type": "amount", "value": 500}}
     # type "weight": ghat_amount = value grams × metal_rate  (taxable)
@@ -60,6 +81,9 @@ class CustomerCreate(BaseModel):
     gstin: Optional[str] = Field(None, max_length=15)
     business_name: Optional[str] = Field(None, max_length=200)
     community: Optional[str] = Field(None, max_length=100)
+    religion: Optional[str] = Field(None, max_length=100)
+    caste: Optional[str] = Field(None, max_length=100)
+    family_id: Optional[str] = Field(None, max_length=64)
     # Default ghat — same format as Customer.default_wastage
     default_wastage: Optional[dict] = Field(default=None)
 

@@ -54,11 +54,17 @@ async def create_indexes():
         await db.customers.create_index("name", name="idx_customers_name")
         await db.customers.create_index("contact", name="idx_customers_contact")
         await db.customers.create_index("created_at", name="idx_customers_created_at")
-        indexes_created += 4
-        print("  ✅ Created 4 indexes")
+        # Sparse: only imported rows carry these. The unique munim_user_id is
+        # what makes re-running the old-ERP import safe.
+        await db.customers.create_index(
+            "munim_user_id", unique=True, sparse=True, name="idx_customers_munim_user_id"
+        )
+        await db.customers.create_index("family_id", name="idx_customers_family_id")
+        indexes_created += 6
+        print("  ✅ Created 6 indexes")
     except Exception as e:
         print(f"  ⚠️  Some indexes may already exist: {str(e)}")
-        indexes_skipped += 4
+        indexes_skipped += 6
 
     # Suppliers Collection
     print("\n📋 Creating indexes for 'suppliers' collection...")
