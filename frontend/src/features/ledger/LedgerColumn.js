@@ -195,7 +195,7 @@ const LedgerColumn = ({
         )}
       </div>
 
-      <div id={`led-rows-${id}`}>
+      <div className="led-colscroll" id={`led-rows-${id}`}>
         {loading && (
           <>
             <div className="led-skel" />
