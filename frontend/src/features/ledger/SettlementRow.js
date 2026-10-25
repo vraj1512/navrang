@@ -14,7 +14,10 @@ import {
   Undo2,
 } from 'lucide-react';
 import { DateControl, ReorderControls, VoucherStrip } from './atoms';
+import FirmBadge from '../../components/FirmBadge';
 import { formatDate, grams, rate, rupees } from './format';
+
+const LOCKED_HINT = 'This row belongs to another firm. Switch firm to change it.';
 
 const KIND_META = {
   metal: { icon: Scale, label: 'Fine metal', tint: 'metal' },
@@ -53,6 +56,7 @@ const SettlementRow = ({
   dateDisabled,
   actionDisabled,
   highlighted,
+  locked,
 }) => {
   const meta = KIND_META[row.kind] || KIND_META.cash;
   const Icon = meta.icon;
@@ -84,6 +88,7 @@ const SettlementRow = ({
         <div className="led-rowmain">
           <div className="led-rowid">
             <span className="led-idtag">{row.shortId}</span>
+            <FirmBadge firmId={row.firmId} />
             <span className={`led-tag${isReturn ? ' ret' : ''}`}>{meta.label}</span>
             {isRateCut && row.cashPaid > 0 && <span className="led-tag ok">Paid</span>}
             {missingRate && <span className="led-tag pend">Rate missing</span>}
@@ -93,7 +98,7 @@ const SettlementRow = ({
               value={row.date}
               label={isReturn ? 'Return date' : 'Settlement date'}
               onSave={onDateSave}
-              disabled={dateDisabled}
+              disabled={dateDisabled || locked}
             />
             {isReturn && row.entryShortId ? (
               <>
@@ -280,12 +285,24 @@ const SettlementRow = ({
                 Attach
               </button>
               {!isReturn && (
-                <button type="button" className="led-act" onClick={onEdit}>
+                <button
+                  type="button"
+                  className="led-act"
+                  onClick={onEdit}
+                  disabled={locked}
+                  title={locked ? LOCKED_HINT : undefined}
+                >
                   <Pencil className="led-ic" />
                   Edit
                 </button>
               )}
-              <button type="button" className="led-act danger" onClick={onDelete}>
+              <button
+                type="button"
+                className="led-act danger"
+                onClick={onDelete}
+                disabled={locked}
+                title={locked ? LOCKED_HINT : undefined}
+              >
                 <Trash2 className="led-ic" />
                 Delete
               </button>

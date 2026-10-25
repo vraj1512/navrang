@@ -315,6 +315,10 @@ async def get_supplier_ledger(
                     "entry_id": entry['id'],
                     "entry_short_id": f"E-{entry['id'][-6:]}",  # Short unique ID
                     "entry_date": entry['entry_date'],
+                    # Read-only label for the IE1 owner-wide list (CLAUDE.md
+                    # "Firm visibility"). Writes stay firm-locked, so the UI needs
+                    # this to disable actions that would only ever 404.
+                    "firm_id": entry.get('firm_id') or 'NJ',
                     "display_order": entry.get('display_order'),
                     "items": supplier_items,
                     "entry_fine_total": round(entry_fine_total, 3),
@@ -340,6 +344,7 @@ async def get_supplier_ledger(
                     "id": settlement['id'],
                     "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
+                    "firm_id": settlement.get('firm_id') or 'NJ',
                     "display_order": settlement.get('display_order'),
                     "type": "Fine Metal Payment",
                     "settlement_type": "fine_metal",
@@ -375,6 +380,7 @@ async def get_supplier_ledger(
                     "id": settlement['id'],
                     "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
+                    "firm_id": settlement.get('firm_id') or 'NJ',
                     "display_order": settlement.get('display_order'),
                     "type": "Rate Cut",
                     "settlement_type": "rate_cut",
@@ -397,6 +403,7 @@ async def get_supplier_ledger(
                     "id": settlement['id'],
                     "short_id": f"S-{settlement['id'][-6:]}",  # Short unique ID
                     "date": settlement['settlement_date'],
+                    "firm_id": settlement.get('firm_id') or 'NJ',
                     "display_order": settlement.get('display_order'),
                     "type": "Cash Payment",
                     "settlement_type": "money",
@@ -430,6 +437,7 @@ async def get_supplier_ledger(
                 "id": return_doc['id'],
                 "short_id": f"RV-{return_doc['id'][-6:]}",  # Short unique ID
                 "date": return_doc['return_date'],
+                "firm_id": return_doc.get('firm_id') or 'NJ',
                 "display_order": return_doc.get('display_order'),
                 "type": "Item Returned",
                 "amount": fine_returned,

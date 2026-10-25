@@ -40,6 +40,7 @@ export const toEntry = (entry, supplierId, supplierName) => {
     vouchers,
     photos,
     displayOrder: entry.display_order,
+    firmId: entry.firm_id || 'NJ',
     raw: entry,
   };
 };
@@ -78,6 +79,7 @@ export const toSettlement = (settlement, supplierId, supplierName) => {
     vouchers,
     photos: [],
     displayOrder: settlement.display_order,
+    firmId: settlement.firm_id || 'NJ',
     raw: settlement,
   };
 };
@@ -110,6 +112,7 @@ export const toReturn = (ret, supplierId, supplierName) => {
     vouchers,
     photos: ret.return_images || [],
     displayOrder: ret.display_order,
+    firmId: ret.firm_id || 'NJ',
     raw: ret,
   };
 };

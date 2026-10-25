@@ -10,6 +10,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { DateControl, ReorderControls, VoucherStrip } from './atoms';
+import FirmBadge from '../../components/FirmBadge';
 import { grams, rupees } from './format';
 
 /**
@@ -18,6 +19,8 @@ import { grams, rupees } from './format';
  * Deliberately memoised: expanding a 40 row ledger must not re-render the other
  * 39. Every callback is stable on the page (useCallback), so the memo holds.
  */
+const LOCKED_HINT = 'This row belongs to another firm. Switch firm to change it.';
+
 const EntryRow = ({
   row,
   expanded,
@@ -38,6 +41,7 @@ const EntryRow = ({
   dateDisabled,
   actionDisabled,
   highlighted,
+  locked,
 }) => {
   const isPending = row.status === 'pending';
   const purities = row.items
@@ -65,13 +69,14 @@ const EntryRow = ({
           value={row.date}
           label="Entry date"
           variant="rail"
-          disabled={dateDisabled}
+          disabled={dateDisabled || locked}
           onSave={onDateSave}
         />
 
         <div className="led-rowmain">
           <div className="led-rowid">
             <span className="led-idtag">{row.shortId}</span>
+            <FirmBadge firmId={row.firmId} />
             <span className="led-tag">
               {row.items.length} {row.items.length === 1 ? 'item' : 'items'}
             </span>
@@ -196,7 +201,13 @@ const EntryRow = ({
                 <ImagePlus className="led-ic" />
                 Attach
               </button>
-              <button type="button" className="led-act" onClick={onEdit} disabled={isPending}>
+              <button
+                type="button"
+                className="led-act"
+                onClick={onEdit}
+                disabled={isPending || locked}
+                title={locked ? LOCKED_HINT : undefined}
+              >
                 <Pencil className="led-ic" />
                 Edit
               </button>
@@ -204,7 +215,8 @@ const EntryRow = ({
                 type="button"
                 className="led-act danger"
                 onClick={onDelete}
-                disabled={isPending}
+                disabled={isPending || locked}
+                title={locked ? LOCKED_HINT : undefined}
               >
                 <Trash2 className="led-ic" />
                 Delete

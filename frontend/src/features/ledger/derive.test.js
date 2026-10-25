@@ -253,3 +253,16 @@ describe('entry update target', () => {
     expect(() => entryUpdateUrl('')).toThrow(/entryId is required/);
   });
 });
+
+describe('firm ownership', () => {
+  test('every row carries a firm, defaulting legacy rows to NJ', async () => {
+    const { toEntry, toSettlement, toReturn } = await import('./derive');
+    expect(toEntry({ entry_id: 'e', items: [] }, 's', 'n').firmId).toBe('NJ');
+    expect(toSettlement({ id: 's', settlement_type: 'money', amount: 1 }, 's', 'n').firmId).toBe('NJ');
+    expect(toReturn({ id: 'r', amount: 1 }, 's', 'n').firmId).toBe('NJ');
+
+    expect(toSettlement({ id: 's', settlement_type: 'money', amount: 1, firm_id: 'IE1' }, 's', 'n').firmId).toBe('IE1');
+    expect(toEntry({ entry_id: 'e', items: [], firm_id: 'IE1' }, 's', 'n').firmId).toBe('IE1');
+    expect(toReturn({ id: 'r', amount: 1, firm_id: 'IE1' }, 's', 'n').firmId).toBe('IE1');
+  });
+});

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import apiClient, { postFormData } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImageModal from '../components/ImageModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -70,6 +71,7 @@ const LedgerViewV2 = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+  const { currentFirmId } = useSecondFirm();
   const isAdmin = user?.role === 'admin';
   const canCreate = Boolean(user);
 
@@ -160,6 +162,17 @@ const LedgerViewV2 = () => {
     Boolean(settledSearch.trim()) ||
     kindChip !== 'all';
 
+  /**
+   * IE1 is the owner-wide READ view: it lists both firms' rows. Writes stay
+   * firm-locked (CLAUDE.md, "Firm visibility"), so a row owned by the other
+   * firm can be read here but not changed. Disable those controls instead of
+   * letting the user press Delete and collect a 404.
+   */
+  const isLockedRow = useCallback(
+    (row) => Boolean(currentFirmId && row?.firmId && row.firmId !== currentFirmId),
+    [currentFirmId]
+  );
+
   /* ── row actions ───────────────────────────────────────────────────── */
   const toggleRow = useCallback((key) => {
     setExpanded((prev) => {
@@ -221,35 +234,47 @@ const LedgerViewV2 = () => {
 
   const deleteEntry = useCallback(
     (row) => {
+      if (isLockedRow(row)) {
+        toast.error('This entry belongs to another firm. Switch firm to delete it.');
+        return;
+      }
       askDelete(
         'Delete entry',
         `Delete entry ${row.shortId}? This removes ${grams(row.fine)} g of fine metal from the ledger. It cannot be undone.`,
         () => apiClient.delete(`/jewellery-entries/${row.id}`)
       );
     },
-    [askDelete]
+    [askDelete, isLockedRow]
   );
 
   const deleteSettlement = useCallback(
     (row) => {
+      if (isLockedRow(row)) {
+        toast.error('This settlement belongs to another firm. Switch firm to delete it.');
+        return;
+      }
       askDelete(
         'Delete settlement',
         `Delete ${row.shortId}? The ${grams(row.amount)} g / ₹${rupees(row.amount)} it clears will return to the balance. It cannot be undone.`,
         () => apiClient.delete(`/settlements/${row.id}`)
       );
     },
-    [askDelete]
+    [askDelete, isLockedRow]
   );
 
   const deleteReturn = useCallback(
     (row) => {
+      if (isLockedRow(row)) {
+        toast.error('This return belongs to another firm. Switch firm to delete it.');
+        return;
+      }
       askDelete(
         'Delete return',
         `Delete return ${row.shortId}? ${grams(row.amount)} g of fine metal will go back onto the balance. It cannot be undone.`,
         () => apiClient.delete(`/supplier-returns/${row.id}`)
       );
     },
-    [askDelete]
+    [askDelete, isLockedRow]
   );
 
   /* ── date corrections ──────────────────────────────────────────────── */
@@ -675,6 +700,13 @@ const LedgerViewV2 = () => {
               </button>
             </div>
 
+            {currentFirmId === 'IE1' && (
+              <div className="led-noteline" style={{ marginTop: 10 }}>
+                Owner-wide view. Rows marked <b>NJ</b> can be read here but not changed. Switch firm
+                to edit or delete them.
+              </div>
+            )}
+
             <div className="led-columns">
               <LedgerColumn
                 id="entries"
@@ -730,6 +762,7 @@ const LedgerViewV2 = () => {
                       dateDisabled={!isAdmin || row.status === 'pending'}
                       actionDisabled={row.status === 'pending'}
                       highlighted={highlight === row.id}
+                      locked={isLockedRow(row)}
                     />
                   </div>
                 ))}
@@ -808,6 +841,7 @@ const LedgerViewV2 = () => {
                       dateDisabled={!isAdmin}
                       actionDisabled={false}
                       highlighted={highlight === row.id}
+                      locked={isLockedRow(row)}
                     />
                   </div>
                 ))}
