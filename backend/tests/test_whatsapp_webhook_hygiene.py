@@ -186,10 +186,32 @@ def test_blank_text_inbound_is_not_stored_as_an_empty_bubble(monkeypatch):
 
 def test_media_inbound_without_text_is_not_stored(monkeypatch):
     payload = inbound_payload("919876543210", "Mahek Khokhar", msg_type="image", body=None)
-    result, db, _ = run_webhook(monkeypatch, payload)
+    result, db, replies = run_webhook(monkeypatch, payload)
 
     assert result["ok"] is True
-    assert db.whatsapp_events.inserted == []
+    assert db.whatsapp_events.inserted == [], "no empty bubble"
+    # Found by a live probe: the conversation upsert used to run anyway, leaving
+    # a conversation with zero messages. The inbox can never list it (it groups
+    # events) while Insights counts it as a conversation, so the two disagreed.
+    assert db.whatsapp_conversations.updates == [], "no conversation without a message"
+    # And there is no text for a keyword to match, so the runner is not asked.
+    assert replies == [], "no automation attempt for body-less inbound"
+
+
+def test_text_inbound_does_create_the_conversation_row(monkeypatch):
+    """Positive control for the body gate: a real text message still opens the
+    conversation with the sender's profile name, otherwise the media fix would
+    silently hide genuine customers too."""
+    payload = inbound_payload("919876543210", "Mahek Khokhar", body="hello")
+    _, db, _ = run_webhook(monkeypatch, payload)
+
+    assert len(db.whatsapp_conversations.updates) == 1
+    query, update, kwargs = db.whatsapp_conversations.updates[0]
+    # Keyed on the normalised 10 digits: every inbox reader looks up thread_key,
+    # so a raw 91... key would hide this doc from list, mark-read and cooldowns.
+    assert query["phone"] == "9876543210"
+    assert update["$set"]["wa_name"] == "Mahek Khokhar"
+    assert kwargs.get("upsert") is True
 
 
 def test_blank_inbound_presence_is_still_recorded(monkeypatch):

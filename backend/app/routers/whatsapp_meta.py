@@ -204,10 +204,19 @@ async def webhook_receive(request: Request):
     if record["kind"] == "inbound":
         # Keep the conversation row's name fresh. The display name only ever
         # arrives on an inbound message, never from a lookup.
-        if record.get("profile_name") and record.get("phone"):
+        # Gated on a body: a media-only contact would otherwise leave a
+        # conversation with zero messages behind it, which the inbox can never
+        # list (it groups events) while the Insights conversation count does
+        # count it. One source of truth: a conversation exists once there is
+        # something stored to show.
+        # phone_key, not the raw phone: every reader (list meta, mark-read,
+        # automation cooldown) keys on the normalised 10 digits, so a doc stored
+        # under Meta's 91... form would be invisible to all of them and the same
+        # human would end up with two conversation rows.
+        if inbound_has_body and record.get("profile_name") and phone_key:
             try:
                 await database.db.whatsapp_conversations.update_one(
-                    {"phone": record["phone"]},
+                    {"phone": phone_key},
                     {"$set": {"wa_name": record["profile_name"],
                               "updated_at": record["received_at"]},
                      "$setOnInsert": {"status": "open",
@@ -220,10 +229,12 @@ async def webhook_receive(request: Request):
         if text and any(text.startswith(w) or text == w for w in STOP_WORDS):
             await _record_optout(record["phone"] or "", text)
             logger.info("whatsapp opt-out recorded for %s", record["phone"])
-        else:
+        elif inbound_has_body:
             # Answer keywords only after the opt-out branch, so a stop message is
-            # never met with a cheerful automatic reply. The runner swallows its
-            # own failures: a webhook must never fail because a rule misbehaved.
+            # never met with a cheerful automatic reply. Body-less inbound is
+            # skipped outright: a keyword rule matches text, and there is none,
+            # so asking the runner would only feed it None. The runner swallows
+            # its own failures: a webhook must never fail on a rule.
             from app.services.whatsapp_automation_runner import maybe_auto_reply
             await maybe_auto_reply(record.get("phone"), record.get("text"))
 
