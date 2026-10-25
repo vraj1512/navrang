@@ -778,3 +778,21 @@ No RTL render test. `@testing-library/react` is not a dependency of this
 project and adding it would touch `package.json` / `package-lock.json` while
 another session is editing the tree. The money maths was moved into
 `derive.js` specifically so it could be tested without a renderer.
+
+### Second pass
+
+| Check | Result |
+|---|---|
+| `GET /ledger/supplier/{id}` returns `display_order` on entries, settlements, returns | 3 tests, all pass |
+| Ledger balance still correct after the field additions | 10.5 − 5.0 − 1.5 = 4.000 g, ₹100 |
+| Settlement date: move / same-date no-op / locked / concurrent / 404 | 5 tests, all pass |
+| Date change invalidates the ledger cache and audit-logs both values | 2 tests, all pass |
+| Reorder and date routes are admin-only (staff, manager, karigar refused) | 4 tests, all pass |
+| Related backend suites (ledger, settlement, supplier) | 97 passed, 0 failed |
+| Stylesheet scoping | 230 top-level selectors, **0** can leak outside `.ledger-v2` |
+| Prototype integrity | 25 symbols, 117 icon refs, **0** dangling, 0 nested buttons, 0 emoji |
+| Plan action inventory | 76 numbered rows, highest id 52 (matches the "52 actions" claim) |
+
+The prototype check is worth keeping: 117 `<use href="#…">` references resolve
+against 25 `<symbol>` definitions, so no icon can silently disappear from the
+design reference.
