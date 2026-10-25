@@ -9,7 +9,8 @@ Nothing in billing, stock, ledgers or invoices is touched.
 
 ## 1. The one thing to know first
 
-`~/Downloads/103113` contains **6,108 jewellery image files** (2,383 distinct
+`~/Downloads/103113` contains **6,107 jewellery image files** plus an `ads/`
+folder (2,383 distinct
 pieces, each in several sizes), not customers. The old ERP links them to stock
 items (`image` table, filenames like
 `C:\fakepath\5030181OWABA00_1.jpg`). There is no customer data in that folder.
@@ -258,10 +259,20 @@ docker exec -e SOURCE_DB=navratna_production nj-backend \
   credit, visitor or order data at all** — only customers, stock, sales,
   journal, attendance and logs. Do not promise to migrate loan/udhaar history
   from this file.
+  The AUTO_INCREMENT counter indicates it is not an incomplete export:
+  `customer` and `girvi` still sit at their 10001 / 100001 seeds, exactly like
+  unused modules, while `user` runs to id 11419 with a next value of 11420 and
+  holds all 1,403 rows. `metal_rates` (64) and `cust_comments` (101) are the
+  only empty tables whose counters moved; neither is customer data.
+- **Invoice integrity**: 2,673 invoice rows reference 1,138 distinct user ids
+  and **0 are orphaned** — every bill maps to a customer in the dump. 9 are
+  supplier purchases and were correctly left out of the customer import. All
+  2,172 non-null invoice dates parse; the 501 blank ones are money/advance rows.
 - **Images are stock photos**: 1,135 of the 2,545 `image` rows point directly at
   a `stock.st_id`, 556 at an `item_barcode`, 439 at a `stock_transaction` item.
   Together with the numeric filename pattern and visual samples, that is
-  conclusive.
+  conclusive. 17 files are zero-byte placeholders; 7 photo numbers have no
+  usable copy, leaving 2,376 recoverable pieces.
 - **Loaded data matches the extract**: 1,379 active records carry their old id;
   the 3 absent are the old duplicates deliberately merged away. **0 mismatches**
   in invoice count or spend across the 1,372 records that were not merged.
@@ -269,7 +280,9 @@ docker exec -e SOURCE_DB=navratna_production nj-backend \
   overwritten; 66 of those carry the missing middle name in `father_name`.
 - **Character bug found and fixed**: 29 old addresses contained MySQL escapes
   (`\"Shivkrupa\"`, a literal `\n`). The extractor now unescapes them, 24 live
-  customers were cleaned, 0 remain, and two regression tests cover it.
+  customers were cleaned, 0 remain, and two regression tests cover it. A
+  before/after diff of all 1,625 documents shows only those 24 addresses and
+  the 2 intended firm tags changed — no other field moved.
 - **Pre-import phone quality**: 268 of 322 were plain valid 10-digit numbers,
   53 empty, 1 unusable (`0848599339`, Krisha Anandpara).
 
