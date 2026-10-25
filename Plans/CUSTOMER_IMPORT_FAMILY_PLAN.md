@@ -1,7 +1,7 @@
 # Old customers → Navrang: what the data really is, and the safe way in
 
-Status: **planned, staged, not written to the live customer directory yet.**
-Dry run against the live database: **79 merged, 1,287 new, 16 same-phone family members, 0 conflicts.**
+Status: **applied to the live customer directory on 25 Oct 2026.**
+Result: **79 merged, 1,303 added (1,287 new + 16 same-phone family members), 0 conflicts.**
 Nothing in billing, stock, ledgers or invoices is touched.
 
 ---
@@ -33,7 +33,7 @@ Overlap: **91 phones exist on both sides** (same person). Another 4 matched by
 name + city. **881 old customers have a phone Navrang has never seen.**
 
 After import: **1,625 customers**, **1,149 reachable WhatsApp numbers**,
-464 without any number (still in the directory, just not messageable).
+475 without any number (still in the directory, just not messageable).
 
 ## 3. What the import will do
 
@@ -168,7 +168,19 @@ print(db.customers.delete_many({'source':'munim'}).deleted_count)
 That deletes only imported rows. The 322 original customers were never
 overwritten, so nothing else needs restoring.
 
-## 10. Order of deployment
+## 10. What was actually applied
+
+```
+created 1303, updated 79, review 0
+customers 1625, imported 1382, families 19, duplicate phones 0
+invoices 321 (unchanged), stock items 1140 (unchanged)
+backup /tmp/customers_backup_20261025_134355.json
+```
+
+A second dry run plans **1,382 updates and 0 inserts** — re-running cannot
+duplicate anyone.
+
+## 11. Order of deployment
 
 1. Review the CSV (`/tmp/munim_customer_import_report.csv`).
 2. Deploy the app code (new fields, Families page, WhatsApp family dedupe).
@@ -179,7 +191,7 @@ overwritten, so nothing else needs restoring.
 Importing before the deploy is harmless (extra fields are ignored by the running
 app) but the family UI will not be visible until the new frontend is live.
 
-## 11. Known items for you to decide
+## 12. Known items for you to decide
 
 - 4 duplicate-name clusters already in Navrang need a human: Rajubhai Divraniya
   (2, different fathers), Khimabhai Gareja (2), Hasinaben Seta (3, two fathers),
