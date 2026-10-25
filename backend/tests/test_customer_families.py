@@ -134,6 +134,20 @@ def test_import_reviews_the_same_person_under_two_old_ids():
     assert "10002" in plan[0]["note"]
 
 
+def test_import_skips_an_old_customer_that_was_merged_away():
+    existing = [{
+        "id": "e1", "munim_user_id": "10999", "name": "Prakashbhai Mevada",
+        "contact": None, "city": "Junagadh", "deleted_at": "2026-10-25T14:00:00+05:30",
+        "source_note": "Merged into Prakashbhai Mevada (keeper)",
+    }]
+    record = {
+        "munim_user_id": "10999", "name": "Prakashbhai Mevada", "contact": "",
+        "city": "Junagadh", "legacy_invoice_count": 0,
+    }
+    plan = plan_import([record], existing, {"10999": existing[0]}, {}, {})
+    assert plan[0]["action"] == "skip"
+
+
 def test_import_matches_name_and_city_only_when_no_phone_exists():
     existing = [{"id": "e1", "munim_user_id": None, "name": "Bhavika Bapodra",
                  "contact": None, "city": "Junagadh", "legacy_invoice_count": 0}]
