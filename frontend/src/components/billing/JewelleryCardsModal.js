@@ -122,10 +122,18 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
 
     // When the sheet cannot carry the file, the chat opens with the message and
     // the photo is put where the user can attach it with one keystroke.
-    const openChatWithPhoto = (file, chatUrl) => {
+    const openChatWithPhoto = (item, file, chatUrl) => {
         window.open(chatUrl, '_blank', 'noopener,noreferrer');
         if (!file) {
-            toast.message('This card has no photo, so only the message was shared.');
+            const direct = convertToApiUrl(item.image_url);
+            if (direct) {
+                // The card does have a photo; only the in-page fetch failed, so
+                // hand over the image itself instead of claiming there is none.
+                window.open(direct, '_blank', 'noopener,noreferrer');
+                toast.message('Photo opened in a new tab. Save it and attach it in the chat.');
+            } else {
+                toast.message('This card has no photo, so only the message was shared.');
+            }
             return;
         }
         copyImageToClipboard(file).then((copied) => {
@@ -148,10 +156,10 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
                 await navigator.share({ title, text: item.message, files: [file] });
             } catch (e) {
                 if (e.name === 'AbortError') return;
-                openChatWithPhoto(file, chatUrl);
+                openChatWithPhoto(item, file, chatUrl);
             }
         } else {
-            openChatWithPhoto(file, chatUrl);
+            openChatWithPhoto(item, file, chatUrl);
         }
 
         setBusyItem(item.item_id);
