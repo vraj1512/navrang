@@ -251,8 +251,10 @@ async def fetch_inbound_media(media_id: str) -> Optional[tuple]:
             mime = (meta.json() or {}).get("mime_type") or "image/jpeg"
             if not media_url:
                 return None
-            # No Authorization here: this URL is Meta's CDN, not the Graph API.
-            blob = await client.get(media_url)
+            # The download URL is a Cloud API endpoint too: Meta requires the
+            # same bearer token on this hop (401 otherwise, which is exactly how
+            # every real photo silently failed before).
+            blob = await client.get(media_url, headers=headers)
             if blob.status_code != 200 or not blob.content:
                 logger.warning("media download failed %s: %s", media_id, blob.status_code)
                 return None
