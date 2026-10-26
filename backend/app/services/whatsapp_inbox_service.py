@@ -184,6 +184,7 @@ def build_thread(
                 "at": event.get("received_at"),
                 "message_id": event.get("message_id"),
                 "message_type": event.get("message_type"),
+                "media_url": event.get("media_url"),
                 "staff": None,
                 "status": None,
             }
@@ -210,6 +211,31 @@ def build_thread(
         if row["direction"] == "in":
             last_inbound = row["at"]
     return {"messages": rows, "last_inbound_at": last_inbound}
+
+
+DRAFT_SYSTEM_PROMPT = (
+    "You are the front desk of Navrang Jewellers, a jewellery shop in "
+    "Junagadh, India. Reply to the customer's WhatsApp message as a short, "
+    "warm shop assistant (1-3 sentences). Match the language and script they "
+    "wrote in: Gujarati message gets Gujarati reply, Hindi gets Hindi, English "
+    "gets English. Never invent prices, stock or delivery dates. If they ask "
+    "about an order, ask for the invoice number. If unsure, invite them to "
+    "visit the showroom. Output ONLY the reply text, nothing else."
+)
+
+
+def build_draft_prompt(messages: list, wa_name: str = "") -> str:
+    """Transcript for the AI draft. Pure so the prompt is unit-testable."""
+    lines = []
+    for row in messages[-12:]:
+        who = "Customer" if row.get("direction") == "in" else "Shop"
+        text = str(row.get("text") or "").strip()
+        if not text:
+            continue
+        lines.append(f"{who}: {text}")
+    transcript = "\n".join(lines) if lines else "(no messages yet)"
+    name = f" (customer name: {wa_name})" if wa_name else ""
+    return f"Conversation{name}:\n{transcript}"
 
 
 def now_iso() -> str:

@@ -177,3 +177,36 @@ def test_webhook_stores_the_normalised_key(monkeypatch):
 
     asyncio.run(whatsapp_meta.webhook_receive(FakeReq()))
     assert captured.get("phone_key") == "9429159819", captured
+
+
+
+def test_response_time_pairs_customer_message_to_next_reply():
+    from app.routers.whatsapp_insights import compute_response_times
+
+    inbounds = [{"phone_key": "9429159819", "received_at": "2026-10-26T10:00:00+05:30"}]
+    outbounds = [{"phone": "9429159819", "sent_at": "2026-10-26T10:05:00+05:30"}]
+    metric = compute_response_times(inbounds, outbounds)
+    assert metric["pairs"] == 1
+    assert metric["avg_minutes"] == 5.0
+    assert metric["median_minutes"] == 5.0
+    assert metric["unanswered"] == 0
+
+
+def test_response_time_counts_unanswered_separately():
+    from app.routers.whatsapp_insights import compute_response_times
+
+    inbounds = [
+        {"phone_key": "9429159819", "received_at": "2026-10-26T10:00:00+05:30"},
+        {"phone_key": "9000000001", "received_at": "2026-10-26T11:00:00+05:30"},
+    ]
+    outbounds = [{"phone": "9429159819", "sent_at": "2026-10-26T10:20:00+05:30"}]
+    metric = compute_response_times(inbounds, outbounds)
+    assert metric["pairs"] == 1
+    assert metric["avg_minutes"] == 20.0
+    assert metric["unanswered"] == 1
+
+
+def test_response_time_empty_is_safe():
+    from app.routers.whatsapp_insights import compute_response_times
+
+    assert compute_response_times([], [])["pairs"] == 0

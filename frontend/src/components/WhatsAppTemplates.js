@@ -149,6 +149,24 @@ export default function WhatsAppTemplates() {
   const [open, setOpen] = useState(false);
 
   const [draft, setDraft] = useState(emptyDraft);
+
+  // Festival suggestions (WhatsAppFestivals, same tab) dispatch a prefill so a
+  // recommended Gujarati/English draft lands in the studio ready to submit.
+  useEffect(() => {
+    const onPrefill = (event) => {
+      const d = event.detail || {};
+      setDraft((prev) => ({
+        ...prev,
+        label: d.label || prev.label,
+        language: d.language || prev.language,
+        body: d.body || prev.body,
+        category: d.category || prev.category,
+      }));
+      setOpen(true);
+    };
+    window.addEventListener('nj:template-prefill', onPrefill);
+    return () => window.removeEventListener('nj:template-prefill', onPrefill);
+  }, []);
   const [errors, setErrors] = useState([]);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);

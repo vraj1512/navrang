@@ -11,6 +11,8 @@ box would look like a broken app rather than a rule.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -28,6 +30,8 @@ from app.services.meta_whatsapp_service import (
 )
 from app.services.meta_templates_service import list_templates, shape_template
 from app.services.whatsapp_inbox_service import (
+    DRAFT_SYSTEM_PROMPT,
+    build_draft_prompt,
     build_thread,
     filter_conversations,
     now_iso,
@@ -42,6 +46,9 @@ logger = logging.getLogger(__name__)
 
 # Meta caps a free-form text body at 4096 characters.
 TEXT_MAX = 4096
+
+# AI drafts are free for the customer but cost the owner's key: cap them.
+DRAFT_HOURLY_CAP = 10
 
 
 class ReplySpec(BaseModel):
@@ -214,7 +221,7 @@ async def get_thread(
         async for doc in database.db.whatsapp_events.find(
             inbound_match(key),
             {"_id": 0, "text": 1, "received_at": 1, "message_id": 1, "profile_name": 1,
-             "phone_key": 1, "phone": 1, "message_type": 1},
+             "phone_key": 1, "phone": 1, "message_type": 1, "media_url": 1},
         ).sort("received_at", 1)
     ]
     outbound = [
@@ -528,6 +535,73 @@ async def send_template(
         "message_id": result.get("message_id"),
         "window": window_state((last_inbound or {}).get("received_at")),
     }
+
+
+@router.post("/{phone}/draft-reply")
+async def draft_reply(
+    phone: str,
+    current_user: dict = Depends(require_admin),
+):
+    """One-click AI draft, filled into the composer for a human to send.
+
+    Nothing leaves the building here: the draft is returned, not sent, and the
+    human still presses Send. Capped at 10 drafts per number per hour so a
+    stuck clicker cannot burn the owner's AI key.
+    """
+    _require_lane()
+    key = _clean_phone(phone)
+
+    opted = await database.db.whatsapp_optouts.find_one({"phone": key}, {"_id": 0})
+    if opted:
+        raise HTTPException(status_code=400, detail="This person asked to stop.")
+
+    hour_ago = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    recent = await database.db.whatsapp_ai_drafts.count_documents(
+        {"phone": key, "created_at": {"$gte": hour_ago}}
+    )
+    if recent >= DRAFT_HOURLY_CAP:
+        raise HTTPException(
+            status_code=429,
+            detail=f"AI draft limit of {DRAFT_HOURLY_CAP} per hour reached for this chat.",
+        )
+
+    inbound = [
+        d async for d in database.db.whatsapp_events.find(
+            inbound_match(key),
+            {"_id": 0, "text": 1, "message_type": 1, "received_at": 1},
+        ).sort("received_at", -1).limit(12)
+    ]
+    outbound = [
+        d async for d in database.db.whatsapp_messages.find(
+            {"phone": key}, {"_id": 0, "text": 1, "direction": 1, "sent_at": 1}
+        ).sort("created_at", -1).limit(12)
+    ]
+    thread = build_thread(list(reversed(inbound)), list(reversed(outbound)))
+    meta = await _conversation_meta(key)
+    wa_name = meta.get("wa_name") or (inbound[0].get("profile_name") if inbound else "") or ""
+
+    prompt = build_draft_prompt(thread["messages"], wa_name)
+    try:
+        from app.services.rag_service import _openai_text
+
+        draft = await _openai_text(
+            instructions=DRAFT_SYSTEM_PROMPT,
+            prompt=prompt,
+            max_output_tokens=300,
+            reasoning_effort="none",
+        )
+    except Exception as exc:  # noqa: BLE001 - the AI lane is a convenience, never a 500 for the inbox
+        raise HTTPException(status_code=502, detail=f"AI draft failed: {exc}") from exc
+
+    draft = (draft or "").strip()
+    if not draft:
+        raise HTTPException(status_code=502, detail="AI returned an empty draft.")
+
+    await database.db.whatsapp_ai_drafts.insert_one(
+        {"phone": key, "created_at": now_iso(),
+         "by": (current_user or {}).get("username"), "model_hint": "provider-default"}
+    )
+    return {"draft": draft}
 
 
 @router.post("/{phone}/note")

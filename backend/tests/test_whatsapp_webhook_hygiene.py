@@ -169,33 +169,62 @@ def test_genuine_international_inbound_is_not_dropped(monkeypatch):
 
 # ── BUG 2: a blank inbound must not render as an empty bubble ────────────────
 
-def test_blank_text_inbound_is_not_stored_as_an_empty_bubble(monkeypatch):
-    """Observed defect: a real phone with text="" showed as "(no text)".
+def test_blank_text_inbound_is_stored_and_never_reads_as_no_text(monkeypatch):
+    """A body-less event is stored (nothing may vanish from a customer's chat)
+    and the renderer describes it honestly instead of '(no text)'.
 
-    `build_thread` turns every stored inbound event into a message row, so the
-    only way to keep an empty bubble out of the inbox (without touching that
-    renderer, which is out of scope) is to not store a body-less event at all.
+    Originally the fix was to skip storing, because build_thread made an empty
+    bubble. The renderer now labels from message_type, so the store-and-label
+    contract replaced the skip: media kept disappearing from live chats while
+    AiSensy showed them.
     """
+    from app.services.whatsapp_inbox_service import build_thread, message_type_label
+
     payload = inbound_payload("919876543210", "Mahek Khokhar", msg_type="text", body="")
-    result, db, _ = run_webhook(monkeypatch, payload)
+    result, db, replies = run_webhook(monkeypatch, payload)
 
     assert result["ok"] is True
-    assert db.whatsapp_events.inserted == []
-    assert all((doc.get("text") or "") != "" for doc in db.whatsapp_events.inserted)
+    assert len(db.whatsapp_events.inserted) == 1
+    assert db.whatsapp_events.inserted[0]["has_body"] is False
+    # No text to match, so automation stays out.
+    assert replies == []
+    # And whatever the renderer shows, it is never the bare "(no text)".
+    built = build_thread(db.whatsapp_events.inserted, [])
+    label = message_type_label(built["messages"][0]["message_type"])
+    assert label != "(no text)"
 
 
-def test_media_inbound_without_text_is_not_stored(monkeypatch):
+def test_media_inbound_is_stored_with_its_type_and_labelled(monkeypatch):
+    """A customer photo is real conversation content.
+
+    This used to be skipped to avoid an empty bubble, but the owner's feedback
+    was blunt: AiSensy shows images and ours showed NOTHING. The renderer now
+    labels from message_type (Photo/Reaction) and shows media_url, so the row
+    is stored with its flags instead of vanishing.
+    """
     payload = inbound_payload("919876543210", "Mahek Khokhar", msg_type="image", body=None)
     result, db, replies = run_webhook(monkeypatch, payload)
 
     assert result["ok"] is True
-    assert db.whatsapp_events.inserted == [], "no empty bubble"
-    # Found by a live probe: the conversation upsert used to run anyway, leaving
-    # a conversation with zero messages. The inbox can never list it (it groups
-    # events) while Insights counts it as a conversation, so the two disagreed.
-    assert db.whatsapp_conversations.updates == [], "no conversation without a message"
-    # And there is no text for a keyword to match, so the runner is not asked.
+    assert len(db.whatsapp_events.inserted) == 1, "the photo must appear in the chat"
+    doc = db.whatsapp_events.inserted[0]
+    assert doc["message_type"] == "image"
+    assert doc["has_body"] is False
+    assert doc["text"] in (None, "")
+    # The profile name earns its conversation row now that the message exists.
+    assert len(db.whatsapp_conversations.updates) == 1
+    # No text, so no keyword rule can match: automation still must not run.
     assert replies == [], "no automation attempt for body-less inbound"
+
+
+def test_media_label_says_what_it_was(monkeypatch):
+    from app.services.whatsapp_inbox_service import build_thread, message_type_label
+
+    assert message_type_label("image") == "Photo"
+    built = build_thread(
+        [{"text": None, "message_id": "m1", "message_type": "image",
+          "received_at": "2026-10-26T10:00:00+05:30"}], [])
+    assert built["messages"][0]["message_type"] == "image"
 
 
 def test_text_inbound_does_create_the_conversation_row(monkeypatch):

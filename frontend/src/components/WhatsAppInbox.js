@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CheckCheck, Loader2, Lock, MessageSquare, Search, Send, StickyNote,
+  CheckCheck, Loader2, Lock, MessageSquare, Search, Send, Sparkles, StickyNote,
 } from 'lucide-react';
 import { get, post, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
@@ -101,6 +101,7 @@ export default function WhatsAppInbox() {
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState('reply');
   const [sending, setSending] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [q, setQ] = useState('');
   const [qDebounced, setQDebounced] = useState('');
   const [filter, setFilter] = useState('all');
@@ -152,6 +153,12 @@ export default function WhatsAppInbox() {
     }
   }, []);
 
+  // Deep link from Contacts: /whatsapp?tab=inbox&phone=9429159819
+  useEffect(() => {
+    const phone = new URLSearchParams(window.location.search).get('phone');
+    if (phone) openThread(phone);
+  }, [openThread]);
+
   // Debounce the search box by 350ms before it reaches the query string.
   useEffect(() => {
     const id = setTimeout(() => setQDebounced(q), 350);
@@ -159,6 +166,7 @@ export default function WhatsAppInbox() {
   }, [q]);
 
   useEffect(() => { loadList(); }, [loadList]);
+
 
   useEffect(() => { selectedRef.current = selected; }, [selected]);
 
@@ -275,6 +283,25 @@ export default function WhatsAppInbox() {
     } finally {
       sendingRef.current = false;
       setTemplateSending(false);
+    }
+  };
+
+  // wacrm-style one-click AI draft: fills the composer, a human still sends.
+  const aiDraft = async () => {
+    if (!selected) return;
+    setDrafting(true);
+    try {
+      const r = await post(`/whatsapp/inbox/${selected}/draft-reply`, {});
+      const d = r.data || r;
+      if (d.draft) {
+        setDraft(d.draft);
+        setMode('reply');
+        toast.success('Draft ready. Edit it, then send.');
+      }
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'AI draft failed'));
+    } finally {
+      setDrafting(false);
     }
   };
 
@@ -500,6 +527,15 @@ export default function WhatsAppInbox() {
                         <div className="max-w-[78%] rounded-xl px-2.5 py-1.5"
                              style={{ backgroundColor: mine ? T.bubbleOut : T.bubbleIn,
                                       border: `1px solid ${T.line}` }}>
+                          {(m.message_type === 'image' || m.message_type === 'sticker') && m.media_url && (
+                            <img
+                              src={m.media_url}
+                              alt=""
+                              loading="lazy"
+                              className="mb-1 max-h-[200px] max-w-[220px] rounded-lg object-cover"
+                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                            />
+                          )}
                           {m.text ? (
                             <p className="whitespace-pre-wrap text-[11px] leading-snug" style={{ color: T.ink }}>
                               {m.text}
@@ -617,6 +653,17 @@ export default function WhatsAppInbox() {
                         <span className="text-[9px]" style={{ color: T.mute }}>
                           {left ? `Reply window ${left}` : ''}
                         </span>
+                        <button
+                          type="button"
+                          onClick={aiDraft}
+                          disabled={drafting || mode === 'note'}
+                          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold disabled:opacity-40"
+                          style={{ backgroundColor: T.sunk, color: T.soft }}
+                          title="Draft a reply with AI; you edit and send it"
+                        >
+                          {drafting ? <Loader2 size={9} className="animate-spin" /> : <Sparkles size={9} />}
+                          AI draft
+                        </button>
                       </div>
                       <div className="flex items-end gap-2">
                         <textarea
