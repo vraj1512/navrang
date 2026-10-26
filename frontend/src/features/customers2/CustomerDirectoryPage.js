@@ -20,6 +20,7 @@ import HouseholdDialog from './components/HouseholdDialog';
 import DuplicateGroupList from './components/DuplicateGroupList';
 import DuplicateReviewDialog from './components/DuplicateReviewDialog';
 import EmptyState from './components/EmptyState';
+import './customers2.css';
 
 const SERVER_VIEWS = new Set(['all', 'old', 'new', 'family', 'no_phone']);
 
