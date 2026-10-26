@@ -77,9 +77,16 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
     const [replaced, setReplaced] = useState({});
     const [proceed, setProceed] = useState(false);
     const [imageFiles, setImageFiles] = useState({});
+    const fetchedCards = useRef(new Set());
 
     useEffect(() => {
         let alive = true;
+        // A different bill in the same mounted modal must not reuse the previous
+        // bill's photos or its list of already-fetched item ids.
+        setLoading(true);
+        setData(null);
+        setImageFiles({});
+        fetchedCards.current = new Set();
         get(`/invoices/${invoiceId}/cards`)
             .then(r => { if (alive) setData(r.data || r); })
             .catch(e => toast.error(e?.sanitizedMessage || 'Could not load cards'))
@@ -90,10 +97,11 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
     // Photos are pulled once, ahead of any click, so Send can reach the share
     // sheet while the browser still trusts it as a user gesture. Marking a card
     // sent replaces the data object, so completed ids are remembered and never
-    // fetched a second time.
-    const fetchedCards = useRef(new Set());
+    // fetched a second time. The untracked prompt shows no cards, so nothing is
+    // fetched until the operator chooses to send.
     useEffect(() => {
-        const pending = (data?.items || []).filter(
+        if (!data || !(data.trackable || proceed)) return undefined;
+        const pending = (data.items || []).filter(
             (item) => convertToApiUrl(item.image_url) && !fetchedCards.current.has(item.item_id)
         );
         if (pending.length === 0) return undefined;
@@ -104,7 +112,7 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
             if (alive) setImageFiles((current) => ({ ...current, ...Object.fromEntries(loaded.filter(([, file]) => file)) }));
         })();
         return () => { alive = false; };
-    }, [data]);
+    }, [data, proceed]);
 
     const markSent = (itemId, sentAt) => setData(prev => ({
         ...prev,

@@ -263,6 +263,7 @@ def test_photo_attach_uploads_to_r2_and_stamps_media_url(monkeypatch):
 
     uploads = {}
     stamps = {}
+    registrations = []
 
     class FakeClient:
         def put_object(self, **kw):
@@ -276,11 +277,16 @@ def test_photo_attach_uploads_to_r2_and_stamps_media_url(monkeypatch):
         async def update_one(self, q, u):
             stamps.update(u["$set"])
 
+    class FakeFileUploads:
+        async def update_one(self, q, u, upsert=False):
+            registrations.append(u["$set"])
+
     monkeypatch.setattr(whatsapp_meta, "fetch_inbound_media", fake_fetch)
     monkeypatch.setattr(whatsapp_meta, "get_r2_client", lambda: FakeClient())
 
     class FakeDb:
         whatsapp_events = FakeEvents()
+        file_uploads = FakeFileUploads()
 
     class FakeDatabase:
         db = FakeDb()
@@ -299,6 +305,13 @@ def test_photo_attach_uploads_to_r2_and_stamps_media_url(monkeypatch):
     assert uploads["Key"].endswith(".jpg")
     assert set(uploads["Key"][9:-4]) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
     assert stamps["media_url"] == f"/api/images/{uploads['Key']}"
+    assert stamps["media_mime"] == "image/jpeg"
+    assert stamps["media_ext"] == "jpg"
+    # The upload must be registered: the authenticated /api/images proxy only
+    # signs keys listed in file_uploads, which is what makes the photo visible.
+    assert registrations and registrations[0]["key"] == uploads["Key"]
+    assert registrations[0]["source"] == "whatsapp_inbound"
+    assert registrations[0]["content_type"] == "image/jpeg"
 
 
 def test_photo_attach_survives_a_failed_fetch(monkeypatch):

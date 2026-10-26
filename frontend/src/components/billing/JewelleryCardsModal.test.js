@@ -123,3 +123,36 @@ test('a card without a photo still opens the chat with the message', async () =>
 
   await act(async () => root.unmount());
 });
+
+test('an untracked bill fetches nothing until the operator asks to send', async () => {
+  get.mockResolvedValue({
+    data: {
+      invoice_id: 'inv-1', invoice_number: 'NJ/1', customer_name: 'Asha',
+      trackable: false, missing_images: 0, pending: 1, items: [CARD],
+    },
+  });
+  const { root } = await render();
+
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  await act(async () => root.unmount());
+});
+
+test('opening a different bill refetches that bill photos', async () => {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(<JewelleryCardsModal invoiceId="inv-1" onClose={() => {}} />);
+  });
+  await act(async () => {});
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    root.render(<JewelleryCardsModal invoiceId="inv-2" onClose={() => {}} />);
+  });
+  await act(async () => {});
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+
+  await act(async () => root.unmount());
+});

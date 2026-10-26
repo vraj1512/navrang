@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CheckCheck, Loader2, Lock, MessageSquare, Search, Send, Sparkles, StickyNote,
+  CheckCheck, FileDown, Loader2, Lock, MessageSquare, Search, Send, Sparkles, StickyNote,
 } from 'lucide-react';
 import { get, post, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
@@ -533,19 +533,54 @@ export default function WhatsAppInbox() {
                     }
                     const mine = m.direction === 'out';
                     const tick = mine ? tickFor(m.status) : null;
+                    const mediaKind = m.direction === 'in' ? m.message_type : null;
+                    const hasMedia = ['image', 'sticker', 'video', 'audio', 'document'].includes(mediaKind);
+                    const mediaSrc = hasMedia && m.message_id
+                      ? (m.media_url || `/api/whatsapp/inbox/media/${encodeURIComponent(m.message_id)}`)
+                      : '';
+                    const downloadHref = hasMedia && m.message_id
+                      ? `/api/whatsapp/inbox/media/${encodeURIComponent(m.message_id)}?download=1`
+                      : '';
                     return (
                       <div key={i} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                         <div className="max-w-[78%] rounded-xl px-2.5 py-1.5"
                              style={{ backgroundColor: mine ? T.bubbleOut : T.bubbleIn,
                                       border: `1px solid ${T.line}` }}>
-                          {(m.message_type === 'image' || m.message_type === 'sticker') && m.media_url && (
-                            <img
-                              src={m.media_url}
-                              alt=""
-                              loading="lazy"
-                              className="mb-1 max-h-[200px] max-w-[220px] rounded-lg object-cover"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
+                          {hasMedia && mediaSrc && (mediaKind === 'image' || mediaKind === 'sticker') && (
+                            <a href={downloadHref} target="_blank" rel="noreferrer" className="mb-1 block">
+                              <img
+                                src={mediaSrc}
+                                alt="Photo from customer"
+                                loading="lazy"
+                                className="max-h-[220px] max-w-[240px] rounded-lg object-cover"
+                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              />
+                            </a>
+                          )}
+                          {hasMedia && mediaSrc && mediaKind === 'video' && (
+                            <video src={mediaSrc} controls className="mb-1 max-h-[220px] max-w-[240px] rounded-lg" />
+                          )}
+                          {hasMedia && mediaSrc && mediaKind === 'audio' && (
+                            <audio src={mediaSrc} controls className="mb-1 w-[220px]" />
+                          )}
+                          {hasMedia && mediaSrc && mediaKind === 'document' && (
+                            <a href={downloadHref} target="_blank" rel="noreferrer"
+                               className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold"
+                               style={{ color: T.gold }}>
+                              <FileDown size={11} /> Open document
+                            </a>
+                          )}
+                          {hasMedia && mediaSrc && m.message_id && (
+                            <a href={downloadHref} target="_blank" rel="noreferrer"
+                               className="mb-1 flex items-center gap-1 text-[9px] font-semibold"
+                               style={{ color: T.mute }}>
+                              <FileDown size={9} /> Download
+                            </a>
+                          )}
+                          {hasMedia && !mediaSrc && (
+                            <p className="mb-1 text-[10px] italic" style={{ color: T.mute }}>
+                              {messageLabel(mediaKind)} (not saved)
+                            </p>
                           )}
                           {m.text ? (
                             <p className="whitespace-pre-wrap text-[11px] leading-snug" style={{ color: T.ink }}>
