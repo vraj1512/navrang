@@ -22,7 +22,7 @@ export default function DirectoryIndexRail({
   duplicateCount = 0,
 }) {
   return (
-    <aside className="hidden lg:block lg:sticky lg:top-[148px] lg:max-h-[calc(100vh-170px)] lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <aside className="directory-rail-scrollbar hidden lg:block lg:sticky lg:top-[148px] lg:max-h-[calc(100vh-170px)] lg:overflow-y-auto">
       <div className="space-y-4 pr-1">
         <section className="rounded-[16px] border border-[#E7DCC6] bg-white p-2">
           <div className="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7E6C5C]">
