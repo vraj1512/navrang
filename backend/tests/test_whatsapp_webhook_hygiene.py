@@ -355,3 +355,70 @@ def test_status_update_never_reaches_the_inbound_branches(monkeypatch):
     assert len(db.whatsapp_events.inserted) == 1
     assert db.whatsapp_events.inserted[0]["kind"] == "status"
     assert db.review_requests.updates, "status still stamps the review request"
+
+
+# ── template lifecycle notices are parsed, not dumped as noise ──────────────
+
+def test_template_status_update_becomes_a_readable_event():
+    """Template approve/reject notices used to land as kind 'unhandled' with
+    every field None, which rendered as 'No number / Unknown' rows in the
+    Status tab's event list."""
+    from app.services.meta_whatsapp_service import parse_webhook
+
+    record = parse_webhook({
+        "object": "whatsapp_business_account",
+        "entry": [{
+            "id": "4749047022007824",
+            "changes": [{
+                "field": "message_template_status_update",
+                "value": {
+                    "event": "APPROVED",
+                    "message_template_name": "sharad_purnima_gu",
+                    "message_template_language": "gu",
+                    "message_template_id": 123,
+                },
+            }],
+        }],
+    })
+    assert record["kind"] == "template_status"
+    assert record["status"] == "APPROVED"
+    assert "sharad_purnima_gu" in record["text"]
+    assert "APPROVED" in record["text"]
+
+
+def test_category_update_with_reason_is_readable():
+    from app.services.meta_whatsapp_service import parse_webhook
+
+    record = parse_webhook({
+        "object": "whatsapp_business_account",
+        "entry": [{
+            "id": "4749047022007824",
+            "changes": [{
+                "field": "template_category_update",
+                "value": {
+                    "event": "CATEGORY_UPDATE",
+                    "message_template_name": "diwali_gujarati",
+                    "message_template_language": "gu",
+                    "reason": "INCORRECT_CATEGORY",
+                },
+            }],
+        }],
+    })
+    assert record["kind"] == "template_status"
+    assert "INCORRECT_CATEGORY" in record["text"]
+
+
+def test_genuinely_unknown_change_still_falls_back_to_unhandled():
+    from app.services.meta_whatsapp_service import parse_webhook
+
+    record = parse_webhook({
+        "object": "whatsapp_business_account",
+        "entry": [{
+            "id": "4749047022007824",
+            "changes": [{
+                "field": "unknown_future_field",
+                "value": {"metadata": {"phone_number_id": "1387066247820533"}},
+            }],
+        }],
+    })
+    assert record["kind"] == "unhandled"
