@@ -140,7 +140,7 @@ class NotificationManager {
           {
             body: `${data.count} pending approval${data.count > 1 ? 's' : ''} need your attention`,
             tag: 'approval-notification',
-            data: { url: '/notifications' }
+            data: { url: '/approvals' }
           }
         );
         localStorage.setItem('lastApprovalCount', data.count.toString());

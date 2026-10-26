@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import apiClient, { get, post, put } from '../utils/api';
@@ -33,7 +34,8 @@ const NotificationCenter = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editedData, setEditedData] = useState({});
-  const [activeTab, setActiveTab] = useState('approvals');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'approvals');
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentImage, setCurrentImage] = useState(null);
   const [imageTitle, setImageTitle] = useState('Image Preview');
@@ -284,6 +286,18 @@ const NotificationCenter = () => {
 
             <>
               {/* ══ APPROVALS TAB ══ */}
+              {activeTab === 'approvals' && (
+                <div className="mx-auto max-w-[1800px] px-4 pt-4 sm:px-6">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    This screen still has bulk approve, edit-and-approve and PDF download. The
+                    everyday queue now lives with the supplier ledger:{" "}
+                    <a className="font-semibold underline" href="/approvals">
+                      open the approval queue
+                    </a>
+                    .
+                  </div>
+                </div>
+              )}
               {activeTab === 'approvals' && (
                 <ApprovalReviewWorkspace
                   approvals={pendingApprovals}
