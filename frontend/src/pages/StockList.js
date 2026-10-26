@@ -64,6 +64,20 @@ function canPrintRfid(item) {
   return ['product_added', 'print_failed'].includes(tagWorkflowState(item));
 }
 
+/**
+ * True when the admin no-tag-sale override is the only way this piece can reach POS.
+ * The backend blocks every tag_workflow_required item that is not attached_tallied,
+ * so the override must be offered from all of those states - including product_added,
+ * where no tag has been printed at all. attached_tallied and allow_no_tag_sale do not
+ * need it: one is already verified, the other is already allowed.
+ */
+function needsNoTagSaleOverride(item) {
+  if (item.deleted_at || item.invoice_id) return false;
+  if (item.status !== 'in_stock') return false;
+  if (!item.tag_workflow_required) return false;
+  return !['attached_tallied', 'allow_no_tag_sale'].includes(tagWorkflowState(item));
+}
+
 const TAG_WORKFLOW = {
   product_added: { label: 'Product added. Tag not printed.', className: 'text-amber-800', Icon: Tag },
   print_queued: { label: 'Tag queued for printing', className: 'text-blue-700', Icon: Printer },
@@ -748,7 +762,7 @@ export default function StockList() {
                           <ScanLine size={16} />
                         </button>
                       )}
-                      {isAdmin && tagState === 'tag_printed' && it.status === 'in_stock' && !it.invoice_id && (
+                      {isAdmin && needsNoTagSaleOverride(it) && (
                         <button
                           onClick={() => allowNoTagSale(it.tag_number)}
                           disabled={noTagBusy.has(it.tag_number)}
