@@ -141,7 +141,7 @@ export const FESTIVALS = [
   },
   {
     id: 'uttarayan-2027',
-    date: '2027-01-14',
+    date: '2027-01-15',
     name_en: 'Uttarayan / Makar Sankranti',
     name_gu: 'ઉત્તરાયણ',
     category: 'MARKETING',
@@ -162,7 +162,7 @@ export const FESTIVALS = [
   },
   {
     id: 'vasant-panchami-2027',
-    date: '2027-01-23',
+    date: '2027-02-11',
     name_en: 'Vasant Panchami',
     name_gu: 'વસંત પંચમી',
     category: 'UTILITY',
@@ -204,7 +204,7 @@ export const FESTIVALS = [
   },
   {
     id: 'eid-al-fitr-2027',
-    date: '2027-03-20',
+    date: '2027-03-10',
     name_en: 'Eid al-Fitr',
     name_gu: 'ઈદ',
     category: 'MARKETING',
@@ -246,7 +246,7 @@ export const FESTIVALS = [
   },
   {
     id: 'ram-navami-2027',
-    date: '2027-04-06',
+    date: '2027-04-15',
     name_en: 'Ram Navami',
     name_gu: 'રામ નવમી',
     category: 'UTILITY',
@@ -330,7 +330,7 @@ export const FESTIVALS = [
   },
   {
     id: 'dussehra-2027',
-    date: '2027-09-30',
+    date: '2027-10-09',
     name_en: 'Dussehra',
     name_gu: 'દશેરા',
     category: 'MARKETING',
