@@ -102,7 +102,7 @@ export const FESTIVALS = [
     date: '2026-11-24',
     name_en: 'Guru Nanak Jayanti',
     name_gu: 'ગુરુ નાનક જયંતી',
-    category: 'UTILITY',
+    category: 'MARKETING',
     templates: [
       {
         language: 'gu',
@@ -165,7 +165,7 @@ export const FESTIVALS = [
     date: '2027-02-11',
     name_en: 'Vasant Panchami',
     name_gu: 'વસંત પંચમી',
-    category: 'UTILITY',
+    category: 'MARKETING',
     templates: [
       {
         language: 'gu',
@@ -186,7 +186,7 @@ export const FESTIVALS = [
     date: '2027-03-06',
     name_en: 'Maha Shivaratri',
     name_gu: 'મહા શિવરાત્રી',
-    category: 'UTILITY',
+    category: 'MARKETING',
     templates: [
       {
         language: 'gu',
@@ -249,7 +249,7 @@ export const FESTIVALS = [
     date: '2027-04-15',
     name_en: 'Ram Navami',
     name_gu: 'રામ નવમી',
-    category: 'UTILITY',
+    category: 'MARKETING',
     templates: [
       {
         language: 'gu',
@@ -291,7 +291,7 @@ export const FESTIVALS = [
     date: '2027-08-25',
     name_en: 'Janmashtami',
     name_gu: 'જન્માષ્ટમી',
-    category: 'UTILITY',
+    category: 'MARKETING',
     templates: [
       {
         language: 'gu',
