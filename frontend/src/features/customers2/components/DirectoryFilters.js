@@ -7,7 +7,6 @@ import { FIELD_LABEL } from '../theme';
 const SORT_OPTIONS = [
   { value: 'name:asc', label: 'Name A-Z' },
   { value: 'name:desc', label: 'Name Z-A' },
-  { value: 'spend:desc', label: 'Highest Omunim spend' },
   { value: 'last_bill:desc', label: 'Most recent old bill' },
   { value: 'created:desc', label: 'Newest profile' },
   { value: 'created:asc', label: 'Oldest profile' },
