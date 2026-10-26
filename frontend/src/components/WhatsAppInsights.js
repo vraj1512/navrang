@@ -167,6 +167,17 @@ export default function WhatsAppInsights() {
         ))}
       </section>
 
+      {data.response_time && data.response_time.pairs > 0 && (
+        <section className="px-5 py-3 text-[11px]" style={{ borderTop: `1px solid ${T.line}`, color: T.soft }}>
+          Average first reply <b style={{ color: T.ink }}>{data.response_time.avg_minutes} min</b>
+          {' · median '}
+          <b style={{ color: T.ink }}>{data.response_time.median_minutes} min</b>
+          {' · '}<span style={{ color: T.mute }}>
+            {data.response_time.pairs} answered, {data.response_time.unanswered} waiting
+          </span>
+        </section>
+      )}
+
       {/* daily activity */}
       <section className="px-5 py-4" style={{ borderTop: `1px solid ${T.line}` }}>
         <div className="flex flex-wrap items-center gap-2">

@@ -224,6 +224,47 @@ async def send(
     return {"accepted": True, "message_id": message_id, "wa_id": wa_id, "raw": data}
 
 
+# Media a customer sent: download from Meta's CDN (the opaque URL never
+# receives our access token - tokens only ever go to graph.facebook.com) and
+# hand back bytes plus a renderable extension.
+MEDIA_EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+}
+
+
+async def fetch_inbound_media(media_id: str) -> Optional[tuple]:
+    """Return (bytes, mime_type, extension) for a Cloud API media id, or None."""
+    if not meta_configured() or not media_id:
+        return None
+    lookup_url = f"{Config.META_GRAPH_URL}/{Config.META_API_VERSION}/{media_id}"
+    headers = {"Authorization": f"Bearer {Config.META_ACCESS_TOKEN}"}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=8.0)) as client:
+            meta = await client.get(lookup_url, headers=headers)
+            if meta.status_code != 200:
+                logger.warning("media lookup failed %s: %s", media_id, meta.status_code)
+                return None
+            media_url = (meta.json() or {}).get("url")
+            mime = (meta.json() or {}).get("mime_type") or "image/jpeg"
+            if not media_url:
+                return None
+            # No Authorization here: this URL is Meta's CDN, not the Graph API.
+            blob = await client.get(media_url)
+            if blob.status_code != 200 or not blob.content:
+                logger.warning("media download failed %s: %s", media_id, blob.status_code)
+                return None
+        ext = MEDIA_EXTENSIONS.get(mime.split(";")[0].strip().lower())
+        if ext is None:
+            ext = (mime.split("/")[-1].split("+")[0] or "bin").lower()
+        return blob.content, mime, ext
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        logger.warning("media fetch error for %s: %s", media_id, exc)
+        return None
+
+
 # ── webhook verification + parsing ────────────────────────────────────────────
 
 def verify_signature(header_value: str, raw_body: bytes) -> bool:
@@ -275,7 +316,18 @@ def parse_webhook(payload: Dict[str, Any]) -> Dict[str, Any]:
                 record["timestamp"] = message.get("timestamp")
                 body = message.get(message.get("type") or "", {})
                 if isinstance(body, dict):
-                    record["text"] = body.get("body") or body.get("title") or body.get("name")
+                    # text=body for text; media types carry their caption here,
+                    # and a captioned photo is real conversation content.
+                    record["text"] = (
+                        body.get("body") or body.get("caption")
+                        or body.get("title") or body.get("name")
+                    )
+                    if not record["text"] and isinstance(body.get("media"), dict):
+                        record["text"] = body["media"].get("caption")
+                    # Media id for photos/stickers so the webhook can fetch the
+                    # bytes in the background and show the actual picture.
+                    if body.get("id"):
+                        record["media_id"] = body["id"]
                 record["phone"] = str(message.get("from") or record["phone"] or "")
 
             for status in value.get("statuses") or []:

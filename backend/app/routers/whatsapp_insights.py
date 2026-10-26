@@ -75,6 +75,58 @@ async def unique_recipients_since(hours: int) -> int:
     return len(phones)
 
 
+def compute_response_times(
+    inbounds: List[Dict[str, Any]],
+    outbounds: List[Dict[str, Any]],
+) -> Dict[str, Optional[float]]:
+    """Minutes from a customer's message to our next reply on that chat.
+
+    wacrm-style first-response metric: every inbound that got an answer
+    contributes one pair (the smallest positive delta wins when several
+    replies follow). Unanswered messages are counted separately instead of
+    being silently dropped from the average.
+    """
+    from app.services.whatsapp_inbox_service import parse_timestamp
+
+    out_by_phone: Dict[str, List[Any]] = {}
+    for row in outbounds:
+        phone = _phone_key(row.get("phone"))
+        moment = parse_timestamp(row.get("sent_at"))
+        if phone and moment:
+            out_by_phone.setdefault(phone, []).append(moment)
+
+    deltas: List[float] = []
+    unanswered = 0
+    for row in inbounds:
+        phone = _phone_key(row.get("phone") or row.get("phone_key"))
+        inbound_at = parse_timestamp(row.get("received_at"))
+        replies = out_by_phone.get(phone) or []
+        if not inbound_at or not replies:
+            unanswered += 1
+            continue
+        upcoming = [r for r in replies if r > inbound_at]
+        if not upcoming:
+            unanswered += 1
+            continue
+        delta = (min(upcoming) - inbound_at).total_seconds() / 60.0
+        if delta >= 0:
+            deltas.append(delta)
+
+    if not deltas:
+        return {"pairs": 0, "avg_minutes": None, "median_minutes": None,
+                "unanswered": unanswered}
+    ordered = sorted(deltas)
+    mid = len(ordered) // 2
+    median = (ordered[mid] if len(ordered) % 2
+              else (ordered[mid - 1] + ordered[mid]) / 2)
+    return {
+        "pairs": len(deltas),
+        "avg_minutes": round(sum(ordered) / len(ordered), 1),
+        "median_minutes": round(median, 1),
+        "unanswered": unanswered,
+    }
+
+
 def funnel_from_events(events: List[Dict[str, Any]]) -> Dict[str, int]:
     """Count delivery outcomes. One message can produce several events, so the
     funnel counts distinct message ids per outcome, not raw event rows."""
@@ -177,8 +229,16 @@ async def insights(
         doc
         async for doc in database.db.whatsapp_events.find(
             {"received_at": {"$gte": cutoff}},
-            {"_id": 0, "kind": 1, "status": 1, "message_id": 1, "received_at": 1, "error_code": 1},
+            {"_id": 0, "kind": 1, "status": 1, "message_id": 1, "received_at": 1,
+             "error_code": 1, "phone": 1, "phone_key": 1},
         ).sort("received_at", -1)
+    ]
+    inbounds = [e for e in events if e.get("kind") == "inbound"]
+    outbounds = [
+        doc async for doc in database.db.whatsapp_messages.find(
+            {"direction": "out", "sent_at": {"$gte": cutoff}},
+            {"_id": 0, "phone": 1, "sent_at": 1},
+        )
     ]
 
     conversations = await database.db.whatsapp_conversations.count_documents({})
@@ -205,6 +265,7 @@ async def insights(
             "advice": quality_advice((limits or {}).get("quality_rating"), cap is not None) if limits else "",
         },
         "funnel": funnel_from_events(events),
+        "response_time": compute_response_times(inbounds, outbounds),
         "series": daily_series(events, days),
         "templates": await template_performance(days),
         "contacts": {

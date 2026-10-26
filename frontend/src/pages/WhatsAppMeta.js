@@ -12,12 +12,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity, AlertTriangle, BarChart3, CheckCircle2, FileText, Megaphone,
-  MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff, Zap,
+  MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff, Users, Zap,
 } from 'lucide-react';
 import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import WhatsAppAutomations from '../components/WhatsAppAutomations';
+import WhatsAppContacts from '../components/WhatsAppContacts';
+import WhatsAppFlows from '../components/WhatsAppFlows';
+import WhatsAppFestivals from '../components/WhatsAppFestivals';
 import WhatsAppInsights from '../components/WhatsAppInsights';
 import WhatsAppInbox from '../components/WhatsAppInbox';
 import WhatsAppTemplates from '../components/WhatsAppTemplates';
@@ -39,6 +42,7 @@ const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const TABS = [
   { id: 'insights', label: 'Insights', icon: BarChart3 },
   { id: 'inbox', label: 'Inbox', icon: MessageSquare },
+  { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'campaigns', label: 'Campaigns', icon: Megaphone },
   { id: 'templates', label: 'Templates', icon: FileText },
   { id: 'automations', label: 'Automations', icon: Zap },
@@ -85,7 +89,11 @@ function CardHead({ icon: Icon, iconColor, title, count, children }) {
 }
 
 export default function WhatsAppMetaPage() {
-  const [active, setActive] = useState('insights');
+  // Deep links: /whatsapp?tab=... (the contacts list sends people here).
+  const [active, setActive] = useState(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab');
+    return TABS.some((t) => t.id === wanted) ? wanted : 'insights';
+  });
   const [config, setConfig] = useState(null);
 
   const [status, setStatus] = useState(null);
@@ -219,9 +227,22 @@ export default function WhatsAppMetaPage() {
 
           {active === 'insights' && <WhatsAppInsights />}
           {active === 'inbox' && <WhatsAppInbox />}
+          {active === 'contacts' && <WhatsAppContacts />}
           {active === 'campaigns' && <WhatsAppCampaigns />}
-          {active === 'templates' && <WhatsAppTemplates />}
-          {active === 'automations' && <WhatsAppAutomations />}
+          {/* Festival suggestions sit with the studio they feed. */}
+          {active === 'templates' && (
+            <>
+              <WhatsAppTemplates />
+              <WhatsAppFestivals />
+            </>
+          )}
+          {/* Chatbot flows extend the same keyword engine. */}
+          {active === 'automations' && (
+            <>
+              <WhatsAppAutomations />
+              <WhatsAppFlows />
+            </>
+          )}
 
           {active === 'status' && (
             <div className="mt-4 space-y-4">

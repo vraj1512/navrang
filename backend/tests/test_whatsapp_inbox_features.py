@@ -401,3 +401,132 @@ def test_template_text_without_parameters_is_the_body_verbatim():
 
     assert render_template_text("Plain body", []) == "Plain body"
     assert render_template_text(None, ["x"]) == ""
+
+
+# ── AI draft (wacrm parity): drafted, never auto-sent, capped ────────────────
+
+def test_build_draft_prompt_is_a_labelled_transcript():
+    from app.services.whatsapp_inbox_service import build_draft_prompt
+
+    prompt = build_draft_prompt(
+        [
+            {"direction": "in", "text": "22K chain price?"},
+            {"direction": "out", "text": "Visit us!"},
+        ],
+        wa_name="Ramesh",
+    )
+    assert "Customer: 22K chain price?" in prompt
+    assert "Shop: Visit us!" in prompt
+    assert "Ramesh" in prompt
+
+
+def test_build_draft_prompt_skips_media_rows_without_text():
+    from app.services.whatsapp_inbox_service import build_draft_prompt
+
+    prompt = build_draft_prompt([{"direction": "in", "text": "", "message_type": "image"}])
+    assert "Customer:" not in prompt
+    assert "(no messages yet)" in prompt
+
+
+class _Cursor:
+    """find().sort().limit() chain with async iteration, like motor."""
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def sort(self, *a, **k):
+        return self
+
+    def limit(self, n):
+        self._rows = self._rows[:n]
+        return self
+
+    def __aiter__(self):
+        async def gen():
+            for row in self._rows:
+                yield row
+        return gen()
+
+
+class _Coll:
+    def __init__(self, one=None, rows=None, count=0):
+        self.one, self.rows, self.count = one, rows or [], count
+        self.inserted = []
+
+    async def find_one(self, *a, **k):
+        return self.one
+
+    def find(self, *a, **k):
+        return _Cursor(self.rows)
+
+    async def count_documents(self, *a, **k):
+        return self.count
+
+    async def insert_one(self, doc):
+        self.inserted.append(doc)
+
+
+def _run_draft(monkeypatch, *, opted_out=None, recent=0, ai_reply="Namaste!", ai_raises=False):
+    import asyncio
+    from app.routers import whatsapp_inbox as wbox
+
+    class _Db:
+        pass
+
+    db = _Db()
+    db.whatsapp_optouts = _Coll(one=opted_out)
+    db.whatsapp_ai_drafts = _Coll(count=recent)
+    db.whatsapp_events = _Coll(rows=[{"text": "hello", "message_type": "text",
+                                      "received_at": "2026-10-26T10:00:00+05:30"}])
+    db.whatsapp_messages = _Coll(rows=[])
+    db.whatsapp_conversations = _Coll(one={"wa_name": "Ramesh"})
+
+    class _Database:
+        pass
+
+    fake_database = _Database()
+    fake_database.db = db
+    monkeypatch.setattr(wbox, "database", fake_database)
+    monkeypatch.setattr(wbox, "meta_configured", lambda: True)
+
+    import app.services.rag_service as rag
+
+    if ai_raises:
+        def boom(**kw):
+            raise RuntimeError("provider down")
+        monkeypatch.setattr(rag, "_openai_text", boom)
+    else:
+        async def ok(**kw):
+            return ai_reply
+        monkeypatch.setattr(rag, "_openai_text", ok)
+
+    result = asyncio.run(wbox.draft_reply("9429159819", {"username": "t"}))
+    return result, db
+
+
+def test_draft_returns_the_ai_text_and_logs_the_use(monkeypatch):
+    result, db = _run_draft(monkeypatch)
+    assert result["draft"] == "Namaste!"
+    assert len(db.whatsapp_ai_drafts.inserted) == 1
+
+
+def test_draft_is_refused_for_opted_out_numbers(monkeypatch):
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
+        _run_draft(monkeypatch, opted_out={"phone": "9429159819"})
+    assert exc.value.status_code == 400
+
+
+def test_draft_hourly_cap_blocks(monkeypatch):
+    from app.routers.whatsapp_inbox import DRAFT_HOURLY_CAP
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
+        _run_draft(monkeypatch, recent=DRAFT_HOURLY_CAP)
+    assert exc.value.status_code == 429
+
+
+def test_ai_failure_becomes_502_not_a_crash(monkeypatch):
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
+        _run_draft(monkeypatch, ai_raises=True)
+    assert exc.value.status_code == 502

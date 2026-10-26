@@ -12,8 +12,11 @@ green "Sent" can be corrected to "failed (131026)".
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import re
+import time
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -24,7 +27,13 @@ import httpx
 from app import database
 from app.config import Config
 from app.dependencies import require_admin, require_billing_view
-from app.services.meta_whatsapp_service import meta_configured, parse_webhook, verify_signature
+from app.services.meta_whatsapp_service import (
+    fetch_inbound_media,
+    meta_configured,
+    parse_webhook,
+    verify_signature,
+)
+from app.services.r2_service import get_r2_client
 from app.services.whatsapp_inbox_service import thread_key
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -81,6 +90,38 @@ async def _record_optout(phone: str, raw_text: str) -> None:
         {"phone": phone, "reason": raw_text[:200], "opted_out_at": get_ist_now_isoformat()},
         upsert=True,
     )
+
+
+async def _attach_inbound_media(record: dict) -> None:
+    """Download a customer's photo into R2 and stamp media_url on the event.
+
+    Background task so Meta is never kept waiting on a CDN round trip. If it
+    dies, the labelled "Photo" row still renders; only the picture is missing.
+    Never raises - this runs detached from the request.
+    """
+    try:
+        fetched = await fetch_inbound_media(record.get("media_id"))
+        if not fetched:
+            return
+        content, mime, ext = fetched
+        safe = re.sub(r"[^A-Za-z0-9]", "", str(record.get("message_id") or ""))[:40]
+        if not safe:
+            safe = str(int(time.time()))
+        key = f"wa_media_{safe}.{ext}"
+        client = get_r2_client()
+        client.put_object(
+            Bucket=Config.R2_BUCKET_NAME,
+            Key=key,
+            Body=content,
+            ContentType=mime,
+        )
+        await database.db.whatsapp_events.update_one(
+            {"message_id": record.get("message_id")},
+            {"$set": {"media_url": f"/api/images/{key}"}},
+        )
+        logger.info("stored inbound media %s (%d bytes)", key, len(content))
+    except Exception as exc:  # noqa: BLE001 - detached task must never raise
+        logger.warning("inbound media attach failed: %s", exc)
 
 
 async def _remember_number(record: dict) -> None:
@@ -182,11 +223,23 @@ async def webhook_receive(request: Request):
         })
         if dupe:
             return {"ok": True, "kind": record["kind"], "duplicate": True}
-    if not (record["kind"] == "inbound" and not inbound_has_body):
-        try:
-            await database.db.whatsapp_events.insert_one(dict(record))
-        except Exception as exc:  # noqa: BLE001 - never make Meta retry 7 days for our write failure
-            logger.warning("could not store whatsapp event: %s", exc)
+    # Body-less inbound IS stored now: the thread and list render it from
+    # message_type ("Photo", "Reaction") instead of an empty bubble, and
+    # skipping it made customer photos vanish from the chat entirely.
+    try:
+        inserted = await database.db.whatsapp_events.insert_one(dict(record))
+    except Exception as exc:  # noqa: BLE001 - never make Meta retry 7 days for our write failure
+        inserted = None
+        logger.warning("could not store whatsapp event: %s", exc)
+
+    if (
+        inserted is not None
+        and record["kind"] == "inbound"
+        and record.get("media_id")
+        and (record.get("message_type") or "").lower() in ("image", "sticker")
+    ):
+        # Background: Meta should not wait on a CDN download + R2 upload.
+        asyncio.create_task(_attach_inbound_media(record))
 
     matched = 0
     if record["kind"] == "status" and record["message_id"]:
@@ -213,7 +266,9 @@ async def webhook_receive(request: Request):
         # automation cooldown) keys on the normalised 10 digits, so a doc stored
         # under Meta's 91... form would be invisible to all of them and the same
         # human would end up with two conversation rows.
-        if inbound_has_body and record.get("profile_name") and phone_key:
+        # Media rows are stored too now, so a photo-first contact still earns
+        # its conversation row and profile name.
+        if record.get("profile_name") and phone_key:
             try:
                 await database.db.whatsapp_conversations.update_one(
                     {"phone": phone_key},
@@ -230,13 +285,17 @@ async def webhook_receive(request: Request):
             await _record_optout(record["phone"] or "", text)
             logger.info("whatsapp opt-out recorded for %s", record["phone"])
         elif inbound_has_body:
-            # Answer keywords only after the opt-out branch, so a stop message is
-            # never met with a cheerful automatic reply. Body-less inbound is
-            # skipped outright: a keyword rule matches text, and there is none,
-            # so asking the runner would only feed it None. The runner swallows
-            # its own failures: a webhook must never fail on a rule.
-            from app.services.whatsapp_automation_runner import maybe_auto_reply
-            await maybe_auto_reply(record.get("phone"), record.get("text"))
+            # Order matters: a reply inside a chatbot menu must not be stolen by
+            # a keyword rule, so flows get first refusal. Opt-out still owns its
+            # branch above. Both runners swallow their own failures - a webhook
+            # must never fail on user content.
+            from app.services.whatsapp_flow_service import maybe_flow_reply
+
+            handled = await maybe_flow_reply(record.get("phone"), record.get("text"))
+            if not handled:
+                from app.services.whatsapp_automation_runner import maybe_auto_reply
+
+                await maybe_auto_reply(record.get("phone"), record.get("text"))
 
     await _remember_number(record)
 
