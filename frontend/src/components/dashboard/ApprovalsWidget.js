@@ -87,7 +87,7 @@ export default function ApprovalsWidget() {
           </div>
         </div>
         <button
-          onClick={() => navigate('/notifications')}
+          onClick={() => navigate('/approvals')}
           className="flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
         >
           View All <ArrowRight size={11} />
@@ -103,7 +103,7 @@ export default function ApprovalsWidget() {
             <div
               key={approval.id}
               className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors"
-              onClick={() => navigate('/notifications')}
+              onClick={() => navigate('/approvals')}
             >
               {/* Type icon */}
               <div className={`w-8 h-8 rounded-lg flex-shrink-0 grid place-items-center ${
@@ -152,7 +152,7 @@ export default function ApprovalsWidget() {
       {/* Footer */}
       <div className="px-4 py-2.5 border-t border-slate-100 dark:border-white/[0.06]">
         <button
-          onClick={() => navigate('/notifications')}
+          onClick={() => navigate('/approvals')}
           className="w-full text-center text-xs font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 py-1 transition-colors"
         >
           Open Approvals Command Center →

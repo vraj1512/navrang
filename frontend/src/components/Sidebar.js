@@ -134,7 +134,7 @@ export const navConfig = [
       { label: 'Delivery Challans', icon: Truck, path: '/challan', module: 'billing' },
       { label: 'Bring Back Challans', icon: RotateCcw, path: '/bring-back-challan', module: 'billing' },
       { label: 'Parcel Delivery', icon: Package, path: '/parcel-delivery', roles: ['admin', 'staff'] },
-      { label: 'Approvals', icon: Bell, path: '/notifications', module: 'approvals_manage' },
+      { label: 'Approvals', icon: Bell, path: '/approvals', module: 'approvals_manage' },
     ],
   },
   // The route is ProtectedRoute requiredRoles={['admin']}, so this is gated the

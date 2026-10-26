@@ -99,6 +99,13 @@ const ApprovalsPage = () => {
               {supplierId ? 'Filtered to one supplier' : 'Every supplier'}
             </div>
           </div>
+          <button
+            type="button"
+            className="led-btn led-btn-outline"
+            onClick={() => navigate('/notifications?tab=payment_reminders')}
+          >
+            Reminders
+          </button>
           {supplierId && (
             <button
               type="button"

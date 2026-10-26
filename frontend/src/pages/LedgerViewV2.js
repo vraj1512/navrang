@@ -71,10 +71,13 @@ const matches = (row, query) => {
 const LedgerViewV2 = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user, hasModuleAccess } = useAuth();
   const { currentFirmId } = useSecondFirm();
   const isAdmin = user?.role === 'admin';
   const canCreate = Boolean(user);
+  // Do not call the approvals API for someone who cannot act on the result:
+  // it would be a 403 on every ledger load.
+  const canApprove = Boolean(user) && hasModuleAccess('approvals_manage');
 
   const ledger = useSupplierLedger();
   const {
@@ -705,7 +708,7 @@ const LedgerViewV2 = () => {
               onOpenCalculation={() => setCalcOpen(true)}
             />
 
-            <ApprovalBand supplierId={selectedSupplierId} onChanged={reload} />
+            {canApprove && <ApprovalBand supplierId={selectedSupplierId} onChanged={reload} />}
 
             <div className="led-mobtabs" role="tablist" aria-label="Ledger column">
               <button
