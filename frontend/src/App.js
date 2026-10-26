@@ -116,6 +116,7 @@ const HallmarkDispatch = lazy(() => import("./pages/HallmarkDispatch"));
 
 // 🔧 Admin Tools - NEW MODULES
 const CustomersPage = lazy(() => import("./pages/CustomersPage"));
+const CustomerDirectoryPage = lazy(() => import("./features/customers2/CustomerDirectoryPage"));
 const FamiliesPage = lazy(() => import("./pages/FamiliesPage"));
 const CustomerSegmentsPage = lazy(() => import("./pages/CustomerSegmentsPage"));
 const GoldRatesPage = lazy(() => import('./pages/GoldRatesPage'));
@@ -825,6 +826,16 @@ function App() {
                       {/* Customer Management */}
                       <Route
                         path="/customers"
+                        element={
+                          <ProtectedRoute requiredModules={['customers']}>
+                            <CustomerDirectoryPage />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Previous directory: one release rollback path */}
+                      <Route
+                        path="/customers/classic"
                         element={
                           <ProtectedRoute requiredModules={['customers']}>
                             <CustomersPage />

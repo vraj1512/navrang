@@ -60,11 +60,13 @@ async def create_indexes():
             "munim_user_id", unique=True, sparse=True, name="idx_customers_munim_user_id"
         )
         await db.customers.create_index("family_id", name="idx_customers_family_id")
-        indexes_created += 6
-        print("  ✅ Created 6 indexes")
+        await db.customers.create_index("tags", name="idx_customers_tags")
+        await db.customers.create_index("merged_into", name="idx_customers_merged_into")
+        indexes_created += 8
+        print("  ✅ Created 8 indexes")
     except Exception as e:
         print(f"  ⚠️  Some indexes may already exist: {str(e)}")
-        indexes_skipped += 6
+        indexes_skipped += 8
 
     # Suppliers Collection
     print("\n📋 Creating indexes for 'suppliers' collection...")

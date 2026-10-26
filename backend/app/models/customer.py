@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field, validator
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -50,6 +50,11 @@ class Customer(BaseModel):
     legacy_invoice_count: Optional[int] = None
     legacy_total_spend: Optional[float] = None
     legacy_last_invoice_date: Optional[str] = Field(None, max_length=40)
+    # Manual directory tags. Source tags (Old/New ERP) are derived, not stored.
+    tags: List[str] = Field(default_factory=list)
+    # Merge audit. Set on the duplicate that was merged away / on the keeper.
+    merged_into: Optional[str] = Field(None, max_length=64)
+    merged_count: Optional[int] = None
     # Default ghat per purity — auto-applied when billing this customer
     # Format: {"22K": {"type": "weight", "value": 0.2}, "18K": {"type": "amount", "value": 500}}
     # type "weight": ghat_amount = value grams × metal_rate  (taxable)
@@ -57,6 +62,11 @@ class Customer(BaseModel):
     default_wastage: Optional[dict] = Field(default=None)
     created_at: str = Field(default_factory=lambda: get_ist_now_isoformat())
     deleted_at: Optional[str] = None
+
+    @validator('tags', pre=True)
+    def validate_tags_list(cls, value):
+        """Legacy rows and create payloads may carry tags=None."""
+        return value or []
 
     class Config:
         extra = "ignore"
@@ -84,6 +94,7 @@ class CustomerCreate(BaseModel):
     religion: Optional[str] = Field(None, max_length=100)
     caste: Optional[str] = Field(None, max_length=100)
     family_id: Optional[str] = Field(None, max_length=64)
+    tags: Optional[List[str]] = None
     # Default ghat — same format as Customer.default_wastage
     default_wastage: Optional[dict] = Field(default=None)
 
@@ -141,6 +152,26 @@ class CustomerCreate(BaseModel):
         if not _re.match(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$', v_clean):
             raise ValueError('GSTIN must be in format 22AAAAA0000A1Z5 (15 chars)')
         return v_clean
+
+    @validator('tags', pre=True)
+    def validate_tags(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, list):
+            raise ValueError('tags must be a list')
+        import re as _re
+        clean = []
+        for raw in value[:12]:
+            tag = str(raw or '').strip().lower()
+            if not tag:
+                continue
+            if tag in {'old-erp', 'new-erp', 'merged', 'duplicate'}:
+                raise ValueError('That tag is reserved')
+            if not _re.match(r'^[a-z0-9][a-z0-9-]{1,23}$', tag):
+                raise ValueError('Tags use lowercase letters, digits and hyphen, 2-24 chars')
+            if tag not in clean:
+                clean.append(tag)
+        return clean
 
 
 class SalesEntry(BaseModel):

@@ -17,7 +17,18 @@ from app.utils.audit import create_audit_log
 from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_customer_access
 from app.utils.security import sanitize_mongodb_input
-from app.services.customer_families import family_suggestions, surname_of
+from app.services.customer_families import family_suggestions, normalize_phone, surname_of
+from app.services.customer_directory import (
+    IMPORT_DAY,
+    REFERENCE_COLLECTIONS,
+    duplicate_groups,
+    merge_check,
+    merge_update,
+    normalize_tag,
+    normalize_tags,
+    phone_valid,
+    source_tags,
+)
 
 
 
@@ -72,24 +83,29 @@ async def create_customer(
     customer_obj = Customer(**customer.dict())
     
     try:
-        result = await database.db.customers.find_one_and_update(
-            {
-                "contact": customer_obj.contact,
-                "deleted_at": None
-            },
-            {
-                "$setOnInsert": customer_obj.dict()
-            },
-            upsert=True,
-            return_document=False
-        )
-        
-        if result is not None:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Customer with phone number {customer_obj.contact} already exists"
+        if customer_obj.contact:
+            # Only a real phone can identify an existing customer. A null/empty
+            # contact must never match someone else: Mongo treats a query for
+            # null as a match for every document with no phone.
+            result = await database.db.customers.find_one_and_update(
+                {
+                    "contact": customer_obj.contact,
+                    "deleted_at": None
+                },
+                {
+                    "$setOnInsert": customer_obj.dict()
+                },
+                upsert=True,
+                return_document=False
             )
-        
+            if result is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Customer with phone number {customer_obj.contact} already exists"
+                )
+        else:
+            await database.db.customers.insert_one(customer_obj.dict())
+
         return customer_obj
     except DuplicateKeyError:
         raise HTTPException(
@@ -261,7 +277,10 @@ def _family_brief(customer: dict) -> dict:
 
 
 @router.get("/customers/families")
-async def list_families(_: dict = Depends(require_customer_access)):
+async def list_families(
+    family_id: Optional[str] = Query(None, max_length=64),
+    _: dict = Depends(require_customer_access),
+):
     """Linked households, one row per family_id, plus the unlinked count."""
     projection = {
         "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
@@ -271,18 +290,20 @@ async def list_families(_: dict = Depends(require_customer_access)):
     groups = {}
     unlinked = 0
     async for doc in database.db.customers.find({"deleted_at": None}, projection):
-        family_id = doc.get("family_id")
-        if not family_id:
+        customer_family_id = doc.get("family_id")
+        if not customer_family_id:
             unlinked += 1
             continue
-        groups.setdefault(family_id, []).append(doc)
+        if family_id and customer_family_id != family_id:
+            continue
+        groups.setdefault(customer_family_id, []).append(doc)
 
     families = []
-    for family_id, members in groups.items():
+    for group_id, members in groups.items():
         members.sort(key=lambda m: (-(m.get("legacy_total_spend") or 0), m.get("name") or ""))
         head = members[0]
         families.append({
-            "family_id": family_id,
+            "family_id": group_id,
             "name": head.get("name"),
             "member_count": len(members),
             "contacts": [m.get("contact") for m in members if m.get("contact")],
@@ -404,6 +425,391 @@ async def community_clusters(min_size: int = 2, _: dict = Depends(require_custom
     return {"surnames": rows}
 
 
+PHONE_REGEX = r"^(?:\+91)?[6-9][0-9]{9}$"
+DIRECTORY_SORTS = {
+    "name": "name",
+    "created": "created_at",
+    "spend": "legacy_total_spend",
+    "last_bill": "legacy_last_invoice_date",
+    "bills": "legacy_invoice_count",
+}
+
+
+def _new_erp_query():
+    return {"$or": [{"munim_user_id": None}, {"created_at": {"$lt": IMPORT_DAY}}]}
+
+
+def _no_phone_query():
+    return {"$nor": [{"contact": {"$regex": PHONE_REGEX}}]}
+
+
+@router.get("/customers/directory")
+async def customer_directory(
+    request: Request,
+    q: str = None,
+    view: str = "all",
+    city: str = None,
+    tag: str = None,
+    sort: str = "name",
+    direction: str = "asc",
+    page: int = 1,
+    page_size: int = 50,
+    current_user: dict = Depends(require_customer_access),
+):
+    """Paged customer ledger with saved views, tags and derived source marks.
+
+    Kept separate from /customers so the old directory and the classic page keep
+    their exact response shape while this one carries the extra fields.
+    """
+    query = {"deleted_at": None}
+    if view == "old":
+        query["munim_user_id"] = {"$ne": None}
+    elif view == "new":
+        query.update(_new_erp_query())
+    elif view == "family":
+        query["family_id"] = {"$nin": [None, ""]}
+    elif view == "no_phone":
+        query.update(_no_phone_query())
+
+    if tag:
+        normalized = normalize_tag(tag)
+        query["tags"] = normalized or "__no_such_tag__"
+
+    and_clauses = []
+    if q:
+        sanitized = sanitize_mongodb_input(str(q).strip()[:80])
+        escaped = re.escape(sanitized)
+        and_clauses.append({"$or": [
+            {"name": {"$regex": escaped, "$options": "i"}},
+            {"contact": {"$regex": escaped, "$options": "i"}},
+            {"father_name": {"$regex": escaped, "$options": "i"}},
+            {"city": {"$regex": escaped, "$options": "i"}},
+            {"village": {"$regex": escaped, "$options": "i"}},
+            {"tags": {"$regex": escaped, "$options": "i"}},
+        ]})
+    if city:
+        city_clean = sanitize_mongodb_input(str(city).strip()[:60])
+        if city_clean.lower() in {"unknown", "__unknown__"}:
+            and_clauses.append({"$or": [
+                {"city": {"$in": [None, "", "NA"]}},
+                {"village": {"$in": [None, "", "NA"]}},
+            ]})
+        else:
+            city_escaped = re.escape(city_clean)
+            and_clauses.append({"$or": [
+                {"city": {"$regex": city_escaped, "$options": "i"}},
+                {"village": {"$regex": city_escaped, "$options": "i"}},
+            ]})
+    if and_clauses:
+        query["$and"] = and_clauses
+
+    sort_field = DIRECTORY_SORTS.get(sort, "name")
+    sort_order = -1 if str(direction).lower() == "desc" else 1
+    result = await paginate_results(
+        collection=database.db.customers,
+        query=query,
+        page=page,
+        page_size=page_size,
+        sort_by=sort_field,
+        sort_order=sort_order,
+        allowed_sort_fields=list(DIRECTORY_SORTS.values()),
+        max_page_size=200,
+    )
+
+    raw_items = result["items"]
+
+    family_ids = [doc.get("family_id") for doc in raw_items if doc.get("family_id")]
+    family_sizes = {}
+    if family_ids:
+        async for row in database.db.customers.aggregate([
+            {"$match": {"family_id": {"$in": family_ids}, "deleted_at": None}},
+            {"$group": {"_id": "$family_id", "count": {"$sum": 1}}},
+        ]):
+            family_sizes[row["_id"]] = row["count"]
+
+    cust_ids = [doc.get("id") for doc in raw_items if doc.get("id")]
+    cust_names = [doc.get("name") for doc in raw_items if doc.get("name")]
+    cust_phones = [doc.get("contact") for doc in raw_items if doc.get("contact")]
+
+    # A keeper does not store merged_count when it came from the one-time
+    # importer's merge script. Count the soft-deleted records that point here so
+    # the "Merged" source chip is truthful without rewriting live data.
+    merged_counts = {}
+    if cust_ids:
+        async for row in database.db.customers.aggregate([
+            {"$match": {"merged_into": {"$in": cust_ids}}},
+            {"$group": {"_id": "$merged_into", "count": {"$sum": 1}}},
+        ]):
+            merged_counts[row["_id"]] = row["count"]
+    for doc in raw_items:
+        doc["merged_count"] = max(
+            int(doc.get("merged_count") or 0),
+            int(merged_counts.get(doc.get("id"), 0)),
+        )
+
+    items = [Customer(**doc).dict() for doc in raw_items]
+    firm_filter = {"$or": [{"firm_id": "NJ"}, {"firm_id": None}, {"firm_id": {"$exists": False}}]}
+    inv_by_id, inv_by_name, inv_by_phone = {}, {}, {}
+    async for row in database.db.invoices.aggregate([
+        {"$match": {"$and": [
+            {"status": "Finalized"},
+            firm_filter,
+            {"$or": [
+                {"customer_id": {"$in": cust_ids}},
+                {"customer_name": {"$in": cust_names}},
+                {"customer_whatsapp": {"$in": cust_phones}},
+            ]},
+        ]}},
+        {"$group": {
+            "_id": {"cid": "$customer_id", "name": "$customer_name", "phone": "$customer_whatsapp"},
+            "total": {"$sum": "$grand_total"},
+            "count": {"$sum": 1},
+            "last": {"$max": "$created_at"},
+        }},
+    ]):
+        key = row["_id"]
+        value = {"total": row["total"], "count": row["count"], "last": row.get("last")}
+        if key.get("cid"):
+            inv_by_id[key["cid"]] = value
+        if key.get("name"):
+            inv_by_name.setdefault(key["name"], value)
+        if key.get("phone"):
+            inv_by_phone.setdefault(key["phone"], value)
+
+    is_admin_user = _is_admin(current_user)
+    for item, doc in zip(items, raw_items):
+        item["auto_tags"] = source_tags(doc)
+        item["tags"] = doc.get("tags") or []
+        item["phone_valid"] = phone_valid(doc)
+        item["family_size"] = family_sizes.get(doc.get("family_id"), 1 if doc.get("family_id") else 0)
+        item["last_purchase_at"] = doc.get("legacy_last_invoice_date")
+        stats = (
+            inv_by_id.get(item.get("id"))
+            or inv_by_name.get(item.get("name"))
+            or inv_by_phone.get(item.get("contact"))
+            or {}
+        )
+        item["total_purchases"] = round(stats.get("total", 0), 2)
+        item["total_invoices"] = stats.get("count", 0)
+        if stats.get("last"):
+            item["last_purchase_at"] = stats["last"]
+        if not is_admin_user:
+            if item.get("aadhar"):
+                item["aadhar"] = _mask_pii(item["aadhar"], keep_last=4)
+            if item.get("pan"):
+                item["pan"] = _mask_pii(item["pan"], keep_last=4)
+
+    base = {"deleted_at": None}
+    facets = {
+        "all": await database.db.customers.count_documents(base),
+        "old": await database.db.customers.count_documents({**base, "munim_user_id": {"$ne": None}}),
+        "new": await database.db.customers.count_documents({**base, **_new_erp_query()}),
+        "both": await database.db.customers.count_documents({
+            **base,
+            "munim_user_id": {"$ne": None},
+            "created_at": {"$lt": IMPORT_DAY},
+        }),
+        "family": await database.db.customers.count_documents({**base, "family_id": {"$nin": [None, ""]}}),
+        "no_phone": await database.db.customers.count_documents({**base, **_no_phone_query()}),
+        "tagged": await database.db.customers.count_documents({**base, "tags": {"$exists": True, "$ne": []}}),
+    }
+    family_ids = await database.db.customers.distinct("family_id", {
+        **base,
+        "family_id": {"$nin": [None, ""]},
+    })
+    facets["families"] = len([value for value in family_ids if value])
+    merged_ids = await database.db.customers.distinct("merged_into", {"merged_into": {"$nin": [None, ""]}})
+    facets["merged"] = len([value for value in merged_ids if value])
+
+    tag_rows = await database.db.customers.aggregate([
+        {"$match": {**base, "tags": {"$exists": True, "$ne": []}}},
+        {"$unwind": "$tags"},
+        {"$group": {"_id": "$tags", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1, "_id": 1}},
+        {"$limit": 20},
+    ]).to_list(length=20)
+    city_rows = await database.db.customers.aggregate([
+        {"$match": {**base, "city": {"$nin": [None, "", "NA"]}}},
+        {"$group": {"_id": "$city", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1, "_id": 1}},
+        {"$limit": 30},
+    ]).to_list(length=30)
+
+    await create_audit_log(
+        action="view",
+        resource_type="customer_directory",
+        user=current_user,
+        details={"view": view, "sort": sort, "tag": tag, "search": q[:50] if q else None},
+        ip_address=request.client.host if request.client else None,
+    )
+    return {
+        **result,
+        "items": items,
+        "facets": facets,
+        "tag_facets": [{"tag": row["_id"], "count": row["count"]} for row in tag_rows],
+        "city_facets": [{"city": row["_id"], "count": row["count"]} for row in city_rows],
+    }
+
+
+@router.get("/customers/duplicates")
+async def customer_duplicates(_: dict = Depends(require_customer_access)):
+    """Candidate duplicate people with the evidence behind each suggestion."""
+    projection = {
+        "_id": 0, "id": 1, "name": 1, "father_name": 1, "contact": 1,
+        "address": 1, "city": 1, "village": 1, "family_id": 1,
+        "munim_user_id": 1, "legacy_invoice_count": 1, "legacy_total_spend": 1,
+        "legacy_last_invoice_date": 1, "created_at": 1, "tags": 1,
+        "source_note": 1, "deleted_at": 1,
+    }
+    docs = [doc async for doc in database.db.customers.find({"deleted_at": None}, projection)]
+    groups = duplicate_groups(docs)
+    people = {m["id"] for group in groups for m in group["members"]}
+    return {"groups": groups, "count": len(groups), "people": len(people)}
+
+
+@router.post("/customers/merge")
+async def merge_customers(
+    request: Request,
+    payload: dict,
+    current_user: dict = Depends(require_customer_access),
+):
+    """Merge reviewed duplicates into one keeper. Refuses anything doubtful."""
+    from pymongo.errors import OperationFailure
+
+    keeper_id = str(payload.get("keeper_id") or "")
+    duplicate_ids = [str(v) for v in (payload.get("duplicate_ids") or [])][:10]
+    allow_different_phones = bool(payload.get("allow_different_phones"))
+    if not keeper_id or not duplicate_ids:
+        raise HTTPException(status_code=400, detail="Choose a keeper and at least one duplicate")
+
+    docs = {
+        doc["id"]: doc
+        async for doc in database.db.customers.find(
+            {"id": {"$in": [keeper_id] + duplicate_ids}}, {"_id": 0}
+        )
+    }
+    keeper = docs.get(keeper_id)
+    if not keeper:
+        raise HTTPException(status_code=404, detail="Keeper not found")
+    duplicates = [docs[i] for i in duplicate_ids if i in docs]
+    if len(duplicates) != len(duplicate_ids):
+        raise HTTPException(status_code=404, detail="One or more duplicates were not found")
+
+    for duplicate in duplicates:
+        allowed, reason = merge_check(keeper, duplicate, allow_different_phones)
+        if not allowed:
+            raise HTTPException(status_code=400, detail=reason)
+
+    merged = dict(keeper)
+    plans = []
+    for duplicate in duplicates:
+        update = merge_update(merged, duplicate)
+        merged.update(update)
+        plans.append((duplicate, update))
+
+    now = get_ist_now_isoformat()
+    moved = {}
+
+    async def apply(session=None):
+        for duplicate, update in plans:
+            if update.get("munim_user_id"):
+                await database.db.customers.update_one(
+                    {"id": duplicate["id"]}, {"$unset": {"munim_user_id": ""}}, session=session
+                )
+            for collection in REFERENCE_COLLECTIONS:
+                patch = {"customer_id": keeper_id}
+                if collection == "invoices" and normalize_phone(merged.get("contact")):
+                    patch["customer_phone"] = merged["contact"]
+                    patch["customer_whatsapp"] = merged["contact"]
+                result = await database.db[collection].update_many(
+                    {"customer_id": duplicate["id"]}, {"$set": patch}, session=session
+                )
+                if result.modified_count:
+                    moved[collection] = moved.get(collection, 0) + result.modified_count
+            await database.db.customers.update_one(
+                {"id": duplicate["id"]},
+                {"$set": {
+                    "deleted_at": now,
+                    "merged_into": keeper_id,
+                    "source_note": "Merged into %s (%s)" % (keeper.get("name"), keeper_id),
+                    "updated_at": now,
+                }},
+                session=session,
+            )
+            await database.db.customers.update_one(
+                {"id": keeper_id}, {"$set": update}, session=session
+            )
+
+    mongo_client = database.get_mongo_client()
+    if mongo_client is None:
+        await apply(None)
+    else:
+        try:
+            async with await mongo_client.start_session() as session:
+                async with session.start_transaction():
+                    await apply(session)
+        except OperationFailure as exc:
+            if "transaction" in str(exc).lower() or "replica set" in str(exc).lower():
+                await apply(None)
+            else:
+                raise
+
+    await create_audit_log(
+        action="merge",
+        resource_type="customer",
+        resource_id=keeper_id,
+        user=current_user,
+        details={
+            "keeper": keeper.get("name"),
+            "merged": [{"id": d["id"], "name": d.get("name")} for d in duplicates],
+            "moved": moved,
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    updated = await database.db.customers.find_one({"id": keeper_id}, {"_id": 0})
+    keeper_item = Customer(**updated).dict()
+    keeper_item["auto_tags"] = source_tags(updated)
+    keeper_item["phone_valid"] = phone_valid(updated)
+    return {"keeper": keeper_item, "merged": len(duplicates), "moved": moved}
+
+
+@router.post("/customers/tags")
+async def bulk_tags(
+    payload: dict,
+    _: dict = Depends(require_customer_access),
+):
+    """Add or remove manual tags on many customers at once."""
+    ids = [str(v) for v in (payload.get("customer_ids") or [])]
+    if not ids:
+        raise HTTPException(status_code=400, detail="customer_ids is required")
+    if len(ids) > 5000:
+        raise HTTPException(status_code=400, detail="Too many customers in one call")
+    add = normalize_tags(payload.get("add"))
+    remove = normalize_tags(payload.get("remove"))
+    if payload.get("add") and not add:
+        raise HTTPException(status_code=400, detail="No valid tags to add")
+    if payload.get("remove") and not remove:
+        raise HTTPException(status_code=400, detail="No valid tags to remove")
+    if not add and not remove:
+        raise HTTPException(status_code=400, detail="add or remove is required")
+
+    now = get_ist_now_isoformat()
+    updated = 0
+    async for doc in database.db.customers.find(
+        {"id": {"$in": ids}, "deleted_at": None}, {"_id": 0, "id": 1, "tags": 1}
+    ):
+        tags = [t for t in (doc.get("tags") or []) if t not in remove]
+        for tag in add:
+            if tag not in tags and len(tags) < 12:
+                tags.append(tag)
+        if tags != (doc.get("tags") or []):
+            await database.db.customers.update_one(
+                {"id": doc["id"]}, {"$set": {"tags": tags, "updated_at": now}}
+            )
+            updated += 1
+    return {"updated": updated}
+
+
 @router.get("/customers/{customer_id}", response_model=Customer)
 async def get_customer(
     request: Request,
@@ -477,7 +883,10 @@ async def update_customer(
                 detail=f"Phone number {customer.contact} is already registered to another customer"
             )
 
-    update_data = customer.dict()
+    # A PUT carries only the fields the editor actually changed. Using the
+    # parsed defaults here would null out household links, tags, default
+    # wastage, and other fields the form never touched. Keep omitted fields.
+    update_data = customer.dict(exclude_unset=True)
     update_data['updated_at'] = get_ist_now_isoformat()
 
     # Optimistic locking

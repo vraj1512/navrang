@@ -10,6 +10,7 @@ the surname Divraniya in one village and they are not one household.
 
 import re
 import unicodedata
+from difflib import SequenceMatcher
 from typing import Any, Dict, Iterable, List
 
 _NAME_NOISE = {
@@ -58,6 +59,35 @@ def normalize_father(value: Any) -> str:
     text = _RELATION_PREFIX.sub("", text)
     tokens = name_tokens(text)
     return " ".join(tokens) if len(" ".join(tokens)) >= 3 else ""
+
+
+def given_name(token: str) -> str:
+    """Drop the Gujarati honorific suffix so Hiteshbhai == Hiteshkumar."""
+    for suffix in ("bhaiya", "bhai", "ben", "kumar"):
+        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
+            return token[: -len(suffix)]
+    return token
+
+
+def same_person(name_a: Any, name_b: Any) -> bool:
+    """Same individual under two spellings, not merely the same household."""
+    a, b = name_tokens(name_a), name_tokens(name_b)
+    if not a or not b:
+        return False
+    first_a, first_b = given_name(a[0]), given_name(b[0])
+    shorter = min((first_a, first_b), key=len)
+    first_ok = (
+        first_a == first_b
+        or SequenceMatcher(None, first_a, first_b).ratio() >= 0.8
+        or (len(shorter) >= 4 and (first_a.startswith(first_b) or first_b.startswith(first_a)))
+    )
+    if not first_ok:
+        return False
+    surname_a = a[-1] if len(a) > 1 else ""
+    surname_b = b[-1] if len(b) > 1 else ""
+    if surname_a and surname_b:
+        return SequenceMatcher(None, surname_a, surname_b).ratio() >= 0.6
+    return True
 
 
 def address_key(value: Any) -> str:
