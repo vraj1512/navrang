@@ -1,7 +1,7 @@
 import React from 'react';
 import { Check, ChevronRight, Users } from 'lucide-react';
 import TagChips from './TagChips';
-import { cityLabel, fmtMoney, fmtPhone, initials } from '../lib/format';
+import { cityLabel, fmtPhone, initials } from '../lib/format';
 
 function Checkbox({ checked, onChange, label }) {
   return (
@@ -97,25 +97,19 @@ export default function DirectoryMobileCards({
                   <TagChips autoTags={item.auto_tags} tags={[]} max={3} size="xs" />
                 </div>
 
-                <div className="mt-2 flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-mono text-[11px] text-[#1F1612]">
-                      {item.phone_valid ? fmtPhone(item.contact) : <span className="font-sans text-[#7E6C5C]">No number</span>}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#7E6C5C]">
-                      {item.family_size > 1 ? (
-                        <>
-                          <Users className="h-3 w-3 text-[#B58A3A]" aria-hidden="true" />
-                          {item.family_size} linked
-                        </>
-                      ) : (
-                        <span>{item.family_id ? 'Linked' : 'Not linked'}</span>
-                      )}
-                    </div>
+                <div className="mt-2 min-w-0">
+                  <div className="font-mono text-[11px] text-[#1F1612]">
+                    {item.phone_valid ? fmtPhone(item.contact) : <span className="font-sans text-[#7E6C5C]">No number</span>}
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono text-[13px] font-semibold tabular-nums text-[#1F1612]">{fmtMoney(item.legacy_total_spend)}</div>
-                    <div className="text-[11px] text-[#7E6C5C]">Omunim spend</div>
+                  <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#7E6C5C]">
+                    {item.family_size > 1 ? (
+                      <>
+                        <Users className="h-3 w-3 text-[#B58A3A]" aria-hidden="true" />
+                        {item.family_size} linked
+                      </>
+                    ) : (
+                      <span>{item.family_id ? 'Linked' : 'Not linked'}</span>
+                    )}
                   </div>
                 </div>
 

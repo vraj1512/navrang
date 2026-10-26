@@ -33,6 +33,23 @@ export default function useDuplicates({ enabled = true } = {}) {
     }
   }, [enabled]);
 
+  // Remove a reviewed group immediately so a merged customer never lingers
+  // behind a stale "Review and merge" card while the refresh is in flight.
+  const discard = useCallback((customerIds = []) => {
+    const ids = new Set(customerIds.filter(Boolean));
+    if (!ids.size) return;
+    setData((previous) => {
+      if (!previous) return previous;
+      const currentGroups = previous.groups || [];
+      const groups = currentGroups.filter(
+        (group) => !(group.members || []).some((member) => ids.has(member.id)),
+      );
+      if (groups.length === currentGroups.length) return previous;
+      const people = new Set(groups.flatMap((group) => (group.members || []).map((member) => member.id)));
+      return { ...previous, groups, count: groups.length, people: people.size };
+    });
+  }, []);
+
   useEffect(() => {
     load();
     return () => abortRef.current?.abort();
@@ -45,5 +62,6 @@ export default function useDuplicates({ enabled = true } = {}) {
     loading,
     error,
     reload: () => setNonce((value) => value + 1),
+    discard,
   };
 }

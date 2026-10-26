@@ -496,9 +496,10 @@ export default function CustomerDirectoryPage() {
           open={reviewOpen}
           onOpenChange={setReviewOpen}
           group={reviewGroup}
-          onMerged={() => {
+          onMerged={(result) => {
             setReviewOpen(false);
             setReviewGroup(null);
+            duplicates.discard([result?.keeper?.id]);
             directory.reload();
             duplicates.reload();
           }}
