@@ -144,7 +144,7 @@ const ApprovalsPage = () => {
               <div className="led-colhead-top">
                 <div>
                   <h3 id="approvals-queue">Queue</h3>
-                  <div className="led-colsub">Newest first</div>
+                  <div className="led-colsub">All pending</div>
                 </div>
                 <div className="led-coltot">
                   {items.length} pending

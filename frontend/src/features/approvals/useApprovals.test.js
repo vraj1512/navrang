@@ -42,6 +42,11 @@ describe('approval display helpers', () => {
     expect(approvalSupplierId({ type: 'settlement', data: {} })).toBe(null);
   });
 
+  test('a payment deletion has no amount to show', () => {
+    expect(approvalAmount({ type: 'payment_deletion', data: { payment_id: 'p1' } })).toBe('—');
+    expect(approvalTypeLabel({ type: 'payment_deletion' })).toBe('Payment deletion');
+  });
+
   test('an unknown type still labels and amounts without throwing', () => {
     expect(approvalTypeLabel({ type: 'mystery' })).toBe('Approval');
     expect(approvalAmount({ type: 'mystery', data: { amount: 5 } })).toBe('5.000 g');

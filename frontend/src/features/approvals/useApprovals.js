@@ -26,6 +26,9 @@ export const approvalAmount = (approval) => {
   }
   if (approval.type === 'supplier_return') return `${(Number(data.fine_metal_returned) || 0).toFixed(3)} g`;
   if (approval.type === 'ie1_huid_sale') return `₹${(Number(data.grand_total) || 0).toLocaleString('en-IN')}`;
+  // A payment deletion carries no amount: it removes one. Saying 0.000 g would
+  // read like a zero-value settlement.
+  if (approval.type === 'payment_deletion') return '—';
   if (data.settlement_type === 'money') return `₹${(Number(data.amount) || 0).toLocaleString('en-IN')}`;
   return `${(Number(data.amount) || 0).toFixed(3)} g`;
 };
@@ -40,6 +43,7 @@ const TYPE_LABEL = {
   settlement: 'Settlement',
   supplier_return: 'Return',
   ie1_huid_sale: 'HUID sale',
+  payment_deletion: 'Payment deletion',
 };
 
 export const approvalTypeLabel = (approval) => TYPE_LABEL[approval.type] || 'Approval';
