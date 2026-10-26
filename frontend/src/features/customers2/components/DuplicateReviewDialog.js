@@ -9,6 +9,7 @@ import { BTN_PRIMARY, BTN_SECONDARY } from '../theme';
 
 const FIELD_LABELS = {
   prefix: 'Prefix',
+  contact: 'Phone',
   father_name: 'Father name',
   address: 'Address',
   city: 'City',
