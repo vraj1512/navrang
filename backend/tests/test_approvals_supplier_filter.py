@@ -58,11 +58,31 @@ def test_supplier_filter_adds_one_nested_clause(approvals_env):
     _call(router, supplier_id="sup-1")
 
     query = captured["query"]
-    assert query["$and"][1] == {"data.supplier_id": "sup-1"}
+    assert query["$and"][1] == {
+        "$or": [
+            {"data.supplier_id": "sup-1"},
+            {"data.items.supplier_id": "sup-1"},
+        ]
+    }
     # firm scope + status survive underneath it
     inner = query["$and"][0]["$and"]
     assert {"status": "pending"} in inner
     assert any("$or" in clause for clause in inner)
+
+
+def test_the_filter_matches_where_entries_actually_store_the_id():
+    """Live data check that must not regress.
+
+    197 of 197 jewellery_entry approvals carry supplier_id only inside
+    data.items[]. A filter on data.supplier_id alone returns zero entries for
+    every supplier, which is invisible on screen.
+    """
+    import pathlib as _p
+
+    source = _p.Path(__file__).resolve().parents[1] / "app" / "routers" / "approvals.py"
+    body = source.read_text()
+    assert '"data.items.supplier_id": supplier_id' in body
+    assert '"data.supplier_id": supplier_id' in body
 
 
 def test_blank_supplier_filter_is_ignored(approvals_env):

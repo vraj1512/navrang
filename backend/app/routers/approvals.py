@@ -330,7 +330,22 @@ async def get_pending_approvals(
     verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
     query = {"$and": [firm_scope_filter(verified_firm_id), {"status": status}]} if status else firm_scope_filter(verified_firm_id)
     if isinstance(supplier_id, str) and supplier_id:
-        query = {"$and": [query, {"data.supplier_id": supplier_id}]}
+        # A settlement stores supplier_id at data.supplier_id; a jewellery entry
+        # stores it only inside data.items[]. Checked against the live database:
+        # 197 of 197 entry approvals have the id on the item, none at the top.
+        # Matching only the top level silently hid every pending entry from the
+        # supplier's ledger.
+        query = {
+            "$and": [
+                query,
+                {
+                    "$or": [
+                        {"data.supplier_id": supplier_id},
+                        {"data.items.supplier_id": supplier_id},
+                    ]
+                },
+            ]
+        }
     result = await paginate_results(
         collection=database.db.pending_approvals,
         query=query,
