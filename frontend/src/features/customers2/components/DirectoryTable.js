@@ -177,7 +177,7 @@ export default function DirectoryTable({
                   {item.tags?.length ? (
                     <TagChips autoTags={[]} tags={item.tags} max={1} size="xs" onTagClick={onTagClick} nowrap />
                   ) : (
-                    <span className="text-[11px] text-[#7E6C5C]">No tags</span>
+                    <span className="whitespace-nowrap text-[11px] text-[#7E6C5C]">No tags</span>
                   )}
                 </td>
                 <td className="px-2 py-2.5 text-[#7E6C5C]">
