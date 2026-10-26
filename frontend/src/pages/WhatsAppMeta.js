@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity, AlertTriangle, BarChart3, CheckCircle2, FileText, Megaphone,
-  MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff, Users, Zap,
+  MessageCircle, MessageSquare, Plug, RefreshCw, ShieldOff, TrendingUp, Users, Zap,
 } from 'lucide-react';
 import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
@@ -25,6 +25,8 @@ import WhatsAppInsights from '../components/WhatsAppInsights';
 import WhatsAppInbox from '../components/WhatsAppInbox';
 import WhatsAppTemplates from '../components/WhatsAppTemplates';
 import WhatsAppCampaigns from '../components/WhatsAppCampaigns';
+import WhatsAppPipelines from '../components/WhatsAppPipelines';
+import WhatsAppDashboardExtras from '../components/WhatsAppDashboardExtras';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -44,6 +46,7 @@ const TABS = [
   { id: 'inbox', label: 'Inbox', icon: MessageSquare },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'campaigns', label: 'Campaigns', icon: Megaphone },
+  { id: 'pipelines', label: 'Pipelines', icon: TrendingUp },
   { id: 'templates', label: 'Templates', icon: FileText },
   { id: 'automations', label: 'Automations', icon: Zap },
   { id: 'status', label: 'Status', icon: Activity },
@@ -225,10 +228,16 @@ export default function WhatsAppMetaPage() {
             })}
           </nav>
 
-          {active === 'insights' && <WhatsAppInsights />}
+          {active === 'insights' && (
+            <>
+              <WhatsAppDashboardExtras />
+              <WhatsAppInsights />
+            </>
+          )}
           {active === 'inbox' && <WhatsAppInbox />}
           {active === 'contacts' && <WhatsAppContacts />}
           {active === 'campaigns' && <WhatsAppCampaigns />}
+          {active === 'pipelines' && <WhatsAppPipelines />}
           {/* Festival suggestions sit with the studio they feed. */}
           {active === 'templates' && (
             <>

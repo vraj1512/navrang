@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { get, post, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
+import WhatsAppConversationPanel from './WhatsAppConversationPanel';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -98,6 +99,7 @@ export default function WhatsAppInbox() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [threadLoading, setThreadLoading] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState('reply');
   const [sending, setSending] = useState(false);
@@ -474,12 +476,21 @@ export default function WhatsAppInbox() {
                       opted out
                     </span>
                   )}
-                  <button type="button" onClick={toggleStatus}
+                  <button type="button" onClick={() => setPanelOpen((v) => !v)}
                           className="ml-auto rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                          style={{ backgroundColor: T.sunk, color: T.soft }}>
+                    {panelOpen ? 'Hide details' : 'Assign / notes'}
+                  </button>
+                  <button type="button" onClick={toggleStatus}
+                          className="rounded-full px-2 py-0.5 text-[9px] font-semibold"
                           style={{ backgroundColor: T.sunk, color: T.soft }}>
                     {thread.status === 'closed' ? 'Reopen' : 'Close'}
                   </button>
                 </div>
+
+                {panelOpen && (
+                  <WhatsAppConversationPanel phone={selected} onClose={() => setPanelOpen(false)} />
+                )}
 
                 {/* customer context, hidden when the lookup fails or is empty */}
                 {ctx && (

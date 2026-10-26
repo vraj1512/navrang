@@ -151,6 +151,15 @@ async def create_database_indexes():
         await safe_create_index(db.push_subscriptions, "endpoint", unique=True, name="idx_push_subscriptions_endpoint")
         await safe_create_index(db.push_subscriptions, "user_id", name="idx_push_subscriptions_user_id")
 
+        # WhatsApp deals (pipelines kanban): lookups by phone and stage
+        await safe_create_index(db.whatsapp_deals, "id", unique=True, name="idx_whatsapp_deals_id")
+        await safe_create_index(db.whatsapp_deals, "phone", name="idx_whatsapp_deals_phone")
+        await safe_create_index(db.whatsapp_deals, "stage", name="idx_whatsapp_deals_stage")
+        # Conversation metadata (assignment, status) and notes
+        await safe_create_index(db.whatsapp_conversation_meta, "phone", unique=True, name="idx_wa_conv_meta_phone")
+        await safe_create_index(db.whatsapp_notes, [("phone", 1), ("created_at", -1)], name="idx_wa_notes_phone_created")
+        await safe_create_index(db.whatsapp_contact_meta, "phone", unique=True, name="idx_wa_contact_meta_phone")
+
         # Customers collection
         await safe_create_index(db.customers, "id", unique=True, name="idx_customers_id")
         await safe_create_index(db.customers, "name", name="idx_customers_name")
