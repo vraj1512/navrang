@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Check, Image as ImageIcon, RotateCw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient, { get } from '../../utils/api';
+import { convertToApiUrl } from '../../utils/imageUtils';
 
 const C = {
     bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -9,6 +10,60 @@ const C = {
     gold: '#B58A3A', goldSoft: '#E9D9B4', wine: '#5C0E1B',
     line: '#ECE5DA', paid: '#1F6A3F',
 };
+
+/**
+ * Share sheet and clipboard writes only run while the browser still counts the
+ * click as a user gesture. The gesture is spent by the first await, so the card
+ * photo has to be in hand before the button is pressed. Fetching it inside the
+ * click handler made Web Share throw NotAllowedError, and the fallback then sent
+ * the message text with no photo at all.
+ */
+async function fetchCardFile(item) {
+    const src = convertToApiUrl(item.image_url);
+    if (!src) return null;
+    try {
+        const response = await fetch(src, { credentials: 'include' });
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        if (!blob.type.startsWith('image/')) return null;
+        return new File([blob], `card-${item.item_id}.jpg`, { type: blob.type });
+    } catch {
+        return null;
+    }
+}
+
+/** Clipboard images must be PNG; the stored card photo is usually JPEG. */
+async function toPng(blob) {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+async function copyImageToClipboard(file) {
+    try {
+        if (!file || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') return false;
+        const png = await toPng(file);
+        if (!png) return false;
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function downloadFile(file) {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
 
 /**
  * One card per invoice line, sent to the hallmarking centre that owns its HUID.
@@ -21,6 +76,7 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
     const [busyItem, setBusyItem] = useState(null);
     const [replaced, setReplaced] = useState({});
     const [proceed, setProceed] = useState(false);
+    const [imageFiles, setImageFiles] = useState({});
 
     useEffect(() => {
         let alive = true;
@@ -31,38 +87,63 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
         return () => { alive = false; };
     }, [invoiceId]);
 
+    // Photos are pulled once, ahead of any click, so Send can reach the share
+    // sheet while the browser still trusts it as a user gesture. Marking a card
+    // sent replaces the data object, so completed ids are remembered and never
+    // fetched a second time.
+    const fetchedCards = useRef(new Set());
+    useEffect(() => {
+        const pending = (data?.items || []).filter(
+            (item) => convertToApiUrl(item.image_url) && !fetchedCards.current.has(item.item_id)
+        );
+        if (pending.length === 0) return undefined;
+        pending.forEach((item) => fetchedCards.current.add(item.item_id));
+        let alive = true;
+        (async () => {
+            const loaded = await Promise.all(pending.map(async (item) => [item.item_id, await fetchCardFile(item)]));
+            if (alive) setImageFiles((current) => ({ ...current, ...Object.fromEntries(loaded.filter(([, file]) => file)) }));
+        })();
+        return () => { alive = false; };
+    }, [data]);
+
     const markSent = (itemId, sentAt) => setData(prev => ({
         ...prev,
         items: prev.items.map(it => it.item_id === itemId ? { ...it, sent_at: sentAt } : it),
         pending: prev.items.filter(it => !(it.item_id === itemId ? sentAt : it.sent_at)).length,
     }));
 
-    const share = async (item) => {
-        let imageFile = replaced[item.item_id];
-        if (!imageFile && item.image_url) {
-            try {
-                const res = await fetch(`${process.env.REACT_APP_BACKEND_URL}${item.image_url}`);
-                const blob = await res.blob();
-                imageFile = new File([blob], `card-${item.item_id}.jpg`, { type: blob.type || 'image/jpeg' });
-            } catch {
-                imageFile = null; // photo not fetchable; text-only send still works
-            }
+    // When the sheet cannot carry the file, the chat opens with the message and
+    // the photo is put where the user can attach it with one keystroke.
+    const openChatWithPhoto = (file, chatUrl) => {
+        window.open(chatUrl, '_blank', 'noopener,noreferrer');
+        if (!file) {
+            toast.message('This card has no photo, so only the message was shared.');
+            return;
         }
+        copyImageToClipboard(file).then((copied) => {
+            if (copied) {
+                toast.success('Photo copied. Paste it into the chat with Ctrl+V, then send.');
+            } else {
+                downloadFile(file);
+                toast.message('Photo saved. Attach it in the chat before sending.');
+            }
+        });
+    };
 
+    const share = async (item) => {
+        const file = replaced[item.item_id] || imageFiles[item.item_id] || null;
         const title = `${item.centre} · ${data.customer_name || ''}`;
-        if (navigator.share) {
+        const chatUrl = `https://wa.me/${item.phone}?text=${encodeURIComponent(item.message)}`;
+
+        if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
             try {
-                await navigator.share({
-                    title,
-                    text: item.message,
-                    ...(imageFile && navigator.canShare?.({ files: [imageFile] }) ? { files: [imageFile] } : {}),
-                });
+                await navigator.share({ title, text: item.message, files: [file] });
             } catch (e) {
                 if (e.name === 'AbortError') return;
-                window.open(`https://wa.me/${item.phone}?text=${encodeURIComponent(item.message)}`, '_blank');
+                openChatWithPhoto(file, chatUrl);
             }
         } else {
-            window.open(`https://wa.me/${item.phone}?text=${encodeURIComponent(item.message)}`, '_blank');
+            openChatWithPhoto(file, chatUrl);
         }
 
         setBusyItem(item.item_id);
@@ -149,7 +230,7 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
                         <div className="max-h-[58vh] space-y-2 overflow-y-auto px-5 pb-4">
                             {data.items.map(item => {
                                 const replacement = replaced[item.item_id];
-                                const photo = replacement ? URL.createObjectURL(replacement) : (item.image_url ? `${process.env.REACT_APP_BACKEND_URL}${item.image_url}` : null);
+                                const photo = replacement ? URL.createObjectURL(replacement) : convertToApiUrl(item.image_url);
                                 const isSent = Boolean(item.sent_at);
                                 return (
                                     <article key={item.item_id} className="flex items-center gap-3 rounded-[14px] p-2.5" style={{ border: `1px solid ${C.line}`, backgroundColor: isSent ? C.bg : C.surface }}>
