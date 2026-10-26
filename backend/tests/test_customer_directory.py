@@ -147,6 +147,10 @@ def test_merge_check_blocks_different_people_and_phones():
     ok, reason = merge_check(keeper, different_father, True)
     assert not ok and "father" in reason
 
+    bare = _customer(id="d5", name="Prakashbhai Mevada", father_name=None, contact=None)
+    ok, reason = merge_check(keeper, bare, False)
+    assert not ok and "evidence" in reason
+
 
 def test_merge_update_sums_history_and_keeps_existing_fields():
     keeper = _customer(

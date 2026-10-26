@@ -272,6 +272,8 @@ def merge_check(keeper: Dict[str, Any], duplicate: Dict[str, Any], allow_differe
     dp = normalize_phone(duplicate.get("contact"))
     if kp and dp and kp != dp and not allow_different_phones:
         return False, "The two records have different phone numbers. Confirm that they are one person."
+    if _pair_evidence(keeper, duplicate) is None:
+        return False, "There is not enough matching evidence to merge these records"
     return True, ""
 
 
