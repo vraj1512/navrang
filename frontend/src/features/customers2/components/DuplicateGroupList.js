@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertTriangle, ArrowLeft, RefreshCw, ScanSearch, Users } from 'lucide-react';
 import EmptyState from './EmptyState';
 import TagChips from './TagChips';
-import { cityLabel, fmtMoney, fmtPhone, initials, isValidPhone } from '../lib/format';
+import { cityLabel, fmtPhone, initials, isValidPhone } from '../lib/format';
 import { BTN_SECONDARY } from '../theme';
 
 function reasonLabel(reason) {
@@ -32,7 +32,6 @@ function Member({ member }) {
         <div className="line-clamp-2">{member.address || 'Address not recorded'}</div>
         <div className="flex items-center justify-between gap-2 pt-1 font-mono text-[11px]">
           <span>{member.legacy_invoice_count || 0} old {member.legacy_invoice_count === 1 ? 'bill' : 'bills'}</span>
-          <span className="font-semibold text-[#1F1612]">{fmtMoney(member.legacy_total_spend)}</span>
         </div>
       </div>
     </div>

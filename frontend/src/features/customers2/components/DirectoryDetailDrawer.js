@@ -263,7 +263,6 @@ export default function DirectoryDetailDrawer({
                           {[member.contact ? fmtPhone(member.contact) : 'No number', member.city || 'Unknown'].join(', ')}
                         </div>
                       </div>
-                      <span className="font-mono text-[11px] text-[#5B4A3E]">{fmtMoney(member.legacy_total_spend)}</span>
                     </button>
                   ))}
                   <div className="flex items-center justify-between gap-2 pt-1">
@@ -298,7 +297,6 @@ export default function DirectoryDetailDrawer({
               <div className="grid grid-cols-2 gap-x-4">
                 <InfoRow label="Omunim id" value={data.munim_user_id ? `#${data.munim_user_id}` : 'Not linked'} mono={Boolean(data.munim_user_id)} muted={!data.munim_user_id} />
                 <InfoRow label="Old bills" value={String(data.legacy_invoice_count || 0)} mono />
-                <InfoRow label="Old spend" value={fmtMoney(data.legacy_total_spend)} mono />
                 <InfoRow label="Last old bill" value={data.legacy_last_invoice_date ? fmtDate(data.legacy_last_invoice_date) : 'None'} mono />
                 <InfoRow label="Navrang bills" value={String(data.total_invoices || 0)} mono />
                 <InfoRow label="Navrang spend" value={fmtMoney(data.total_purchases)} mono />
