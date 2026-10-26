@@ -857,3 +857,80 @@ async def delete_conversation_note(
     if getattr(result, "deleted_count", 0) == 0:
         raise HTTPException(status_code=404, detail="Note not found.")
     return {"deleted": True, "id": note_id}
+
+
+@router.get("/media/{message_id}")
+async def get_inbound_media(
+    message_id: str,
+    download: int = Query(0, ge=0, le=1),
+    current_user: dict = Depends(require_billing_view),
+):
+    """Serve one inbound attachment: inline by default, download=1 as a file.
+
+    Prefers the R2 copy the webhook task saved; falls back to fetching from Meta
+    on demand while the media id is still alive; otherwise says honestly that
+    nothing was captured (messages that arrived before media saving existed have
+    no media id at all and cannot be recovered, Meta keeps no per-message
+    history to ask).
+    """
+    event = await database.db.whatsapp_events.find_one(
+        {"message_id": message_id}, {"_id": 0}
+    )
+    if not event:
+        raise HTTPException(status_code=404, detail="Message not found.")
+
+    media_url = str(event.get("media_url") or "")
+    data = None
+    content_type = "application/octet-stream"
+    ext = str(event.get("media_ext") or "bin")
+
+    if media_url.startswith("/api/images/"):
+        key = media_url[len("/api/images/"):]
+        try:
+            import asyncio as _asyncio
+
+            from app.config import Config
+            from app.services.r2_service import get_r2_client
+
+            client = get_r2_client()
+            obj = await _asyncio.to_thread(
+                client.get_object, Bucket=Config.R2_BUCKET_NAME, Key=key
+            )
+            data = await _asyncio.to_thread(obj["Body"].read)
+            content_type = obj.get("ContentType") or content_type
+            if "." in key:
+                ext = key.rsplit(".", 1)[-1]
+        except Exception as exc:  # noqa: BLE001 - fall through to the Meta fetch
+            logging.warning("media R2 read failed for %s: %s", key, exc)
+            data = None
+
+    if data is None and event.get("media_id"):
+        from app.services.meta_whatsapp_service import fetch_inbound_media
+
+        fetched = await fetch_inbound_media(event.get("media_id"))
+        if fetched:
+            data, content_type, ext = fetched
+
+    if data is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "This media was not saved (it arrived before media saving was "
+                "enabled) or Meta has expired it."
+            ),
+        )
+
+    import io as _io
+
+    from fastapi.responses import StreamingResponse
+
+    disposition = (
+        f'attachment; filename="whatsapp-{str(message_id)[-8:].replace(chr(47), "")}.{ext}"'
+        if download
+        else "inline"
+    )
+    return StreamingResponse(
+        _io.BytesIO(data),
+        media_type=content_type,
+        headers={"Content-Disposition": disposition},
+    )

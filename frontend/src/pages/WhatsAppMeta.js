@@ -27,6 +27,8 @@ import WhatsAppTemplates from '../components/WhatsAppTemplates';
 import WhatsAppCampaigns from '../components/WhatsAppCampaigns';
 import WhatsAppPipelines from '../components/WhatsAppPipelines';
 import WhatsAppDashboardExtras from '../components/WhatsAppDashboardExtras';
+import WhatsAppAlerts from '../components/WhatsAppAlerts';
+import WhatsAppApiKeys from '../components/WhatsAppApiKeys';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -230,6 +232,7 @@ export default function WhatsAppMetaPage() {
 
           {active === 'insights' && (
             <>
+              <WhatsAppAlerts />
               <WhatsAppDashboardExtras />
               <WhatsAppInsights />
             </>
@@ -499,6 +502,8 @@ export default function WhatsAppMetaPage() {
               <p className="text-[11px] leading-relaxed" style={{ color: T.mute }}>
                 AiSensy is still connected for campaigns. Everything on this page is the direct Meta lane.
               </p>
+
+              <WhatsAppApiKeys />
             </div>
           )}
         </div>

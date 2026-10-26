@@ -185,6 +185,7 @@ def build_thread(
                 "message_id": event.get("message_id"),
                 "message_type": event.get("message_type"),
                 "media_url": event.get("media_url"),
+                "media_id": event.get("media_id"),
                 "staff": None,
                 "status": None,
             }

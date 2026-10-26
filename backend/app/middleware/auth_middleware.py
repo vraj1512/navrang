@@ -31,6 +31,7 @@ PUBLIC_PATH_PREFIXES: Iterable[str] = {
     "/api/cashfree/public/",  # Opaque-token customer payment page APIs
     "/delivery",  # 📦 DELIVERY: QR code delivery confirmation (suppliers have no login)
     "/api/delivery/",  # 📦 DELIVERY: API endpoints for confirmation and lookup
+    "/api/v1/",  # Public REST API: auth is the X-API-Key header, checked per route
 }
 
 

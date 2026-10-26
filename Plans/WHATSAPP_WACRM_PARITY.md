@@ -96,3 +96,27 @@ React + FastAPI + MongoDB, inside the existing WhatsApp hub.
 - Backend: FastAPI routers; do NOT touch `backend/server.py` (integrator wires).
 - Tests with the repo's fake-collection style; `pytest` must stay green.
 - No commits, no deploys.
+
+## Phase 2 (running): the deferred modules
+
+### Lane E: automation action steps
+Extend automations beyond one keyword reply: ordered actions
+reply / tag_contact / assign / webhook. Back-compat: reply_text becomes the
+single reply action when actions is empty. At most one reply (no double
+sends); webhook is a 5s POST that never blocks or raises. UI gains an
+actions editor inside WhatsAppAutomations.js.
+
+### Lane F: alerts / needs attention
+GET /whatsapp/alerts returns needs_reply (last message inbound or unread,
+not opted out, not closed), opt_outs, failed_24h, quota_low. Component
+WhatsAppAlerts.js, wired above Insights.
+
+### Lane G: public REST API with scoped keys
+api_keys collection (prefix + sha256 hash, revoked flag, last_used_at).
+Admin endpoints under /whatsapp/api-keys; public read-only endpoints under
+/api/v1 (ping, conversations, messages) with X-API-Key. Key shown once.
+Component WhatsAppApiKeys.js, wired into the Status tab.
+
+### Still out of scope (deliberate)
+MCP server: a separate binary for AI-assistant access, no ERP value here.
+Report this decision rather than shipping an unused service.

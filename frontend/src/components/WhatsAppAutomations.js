@@ -1,22 +1,24 @@
 /**
  * Keyword automations.
  *
- * The screen is deliberately plain because the rules are: a keyword in, one
- * reply out. The guards that matter (opt-out, cooldown, hourly budget) live on
- * the server, and this screen states them so nobody expects a chatbot that can
- * hold a conversation.
+ * The rules are simple: a keyword in, one reply out, plus optional side steps
+ * (tag the contact, assign the conversation, call a webhook). The guards that
+ * matter (opt-out, cooldown, hourly budget) live on the server, and this screen
+ * states them so nobody expects a chatbot that can hold a conversation.
  *
  * Design tokens: app/DESIGN.md (cream field, gold accent, wine primary).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus, Power, Trash2, Zap } from 'lucide-react';
+import {
+  Link2, Loader2, MessageSquare, Plus, Power, Tag, Trash2, UserPlus, X, Zap,
+} from 'lucide-react';
 import { get, post, del, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
   ink: '#1F1612', soft: '#5C4A3F', mute: '#806C5D',
-  gold: '#B58A3A', line: '#ECE5DA',
+  gold: '#B58A3A', wine: '#5C0E1B', line: '#ECE5DA',
   paid: '#1F6A3F', owed: '#8A1414',
   warnBg: '#F6EDDD', warnFg: '#7A5A18',
   goodBg: '#E4EFE8', badBg: '#F6E4E4',
@@ -27,9 +29,52 @@ const inputStyle = {
   padding: '0.4rem 0.55rem', fontSize: '12px', color: T.ink, outline: 'none',
 };
 
+const ACTION_KINDS = [
+  { value: 'reply', label: 'Reply', icon: MessageSquare },
+  { value: 'tag_contact', label: 'Add tag', icon: Tag },
+  { value: 'assign', label: 'Assign to', icon: UserPlus },
+  { value: 'webhook', label: 'Webhook', icon: Link2 },
+];
+
+const emptyAction = (type = 'reply') => ({ type, text: '', tag: '', assignee: '', url: '' });
+
 const emptyRule = {
   name: '', keywords: '', reply_text: '', match_type: 'contains',
-  priority: 100, active_from: '', active_to: '',
+  priority: 100, active_from: '', active_to: '', actions: [], actionsOn: false,
+};
+
+// Client-side hints only. The server is the authority; these just save a round
+// trip and tell the owner what is missing before they hit Save.
+const actionProblems = (actions) => {
+  const problems = actions.map(() => '');
+  let replies = 0;
+  actions.forEach((a, i) => {
+    if (a.type === 'reply') {
+      replies += 1;
+      if (replies > 1) problems[i] = 'Only one reply per rule.';
+      else if (!a.text.trim()) problems[i] = 'Reply text is required.';
+      else if (a.text.length > 2000) problems[i] = 'Max 2000 characters.';
+    } else if (a.type === 'tag_contact') {
+      if (!a.tag.trim()) problems[i] = 'Tag name is required.';
+      else if (a.tag.length > 32) problems[i] = 'Max 32 characters.';
+    } else if (a.type === 'assign') {
+      if (!a.assignee.trim()) problems[i] = 'Pick a staff member.';
+    } else if (a.type === 'webhook') {
+      if (!a.url.trim()) problems[i] = 'URL is required.';
+      else if (!a.url.startsWith('https://')) problems[i] = 'Must start with https://.';
+    }
+  });
+  return problems;
+};
+
+const ruleActionList = (rule) => {
+  if (rule.actions && rule.actions.length) return rule.actions;
+  return rule.reply_text ? [{ type: 'reply', text: rule.reply_text }] : [];
+};
+
+const isReplyOnly = (rule) => {
+  const steps = ruleActionList(rule);
+  return steps.length === 0 || steps.every((a) => a.type === 'reply');
 };
 
 export default function WhatsAppAutomations() {
@@ -42,6 +87,7 @@ export default function WhatsAppAutomations() {
   const [busy, setBusy] = useState('');
   const [probe, setProbe] = useState('');
   const [probeResult, setProbeResult] = useState(null);
+  const [assignees, setAssignees] = useState([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,14 +106,67 @@ export default function WhatsAppAutomations() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Staff names for the Assign step. A failure here is not worth an error
+  // banner: the owner can still type the username by hand.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const r = await get('/whatsapp/inbox/assignees');
+        const list = r.data || r || [];
+        if (live) setAssignees(Array.isArray(list) ? list : []);
+      } catch (err) {
+        /* the assign field falls back to a plain text input */
+      }
+    })();
+    return () => { live = false; };
+  }, []);
+
+  const setAction = (index, patch) => {
+    setDraft((d) => ({
+      ...d,
+      actions: d.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)),
+    }));
+  };
+
+  const addAction = (type) => {
+    setDraft((d) => ({ ...d, actions: [...d.actions, emptyAction(type)] }));
+  };
+
+  const removeAction = (index) => {
+    setDraft((d) => ({ ...d, actions: d.actions.filter((_, i) => i !== index) }));
+  };
+
+  const startActions = () => {
+    const seed = draft.reply_text.trim()
+      ? [{ ...emptyAction('reply'), text: draft.reply_text }]
+      : [emptyAction('reply')];
+    setDraft((d) => ({ ...d, actions: d.actions.length ? d.actions : seed, actionsOn: true }));
+  };
+
   const save = async () => {
+    const problems = draft.actionsOn ? actionProblems(draft.actions) : [];
+    if (problems.some(Boolean)) {
+      toast.error('Fix the action steps before saving');
+      return;
+    }
     setBusy('save');
     try {
+      const replies = draft.actionsOn
+        ? draft.actions.filter((a) => a.type === 'reply').map((a) => a.text.trim())
+        : [];
+      const { actionsOn, ...rest } = draft;
       await post('/whatsapp/automations', {
-        ...draft,
+        ...rest,
         keywords: draft.keywords.split(',').map((k) => k.trim()).filter(Boolean),
         active_from: draft.active_from || null,
         active_to: draft.active_to || null,
+        reply_text: draft.actionsOn ? (replies[0] || '') : draft.reply_text,
+        actions: draft.actionsOn
+          ? draft.actions.map((a) => ({
+              type: a.type, text: a.text, tag: a.tag, assignee: a.assignee, url: a.url,
+            }))
+          : [],
       });
       toast.success('Rule saved');
       setDraft(emptyRule);
@@ -112,6 +211,13 @@ export default function WhatsAppAutomations() {
     }
   };
 
+  const openWithActions = () => {
+    setDraft({ ...emptyRule, actions: [emptyAction('reply')], actionsOn: true });
+    setOpen(true);
+  };
+
+  const problems = draft.actionsOn ? actionProblems(draft.actions) : [];
+
   return (
     <section className="mt-4 overflow-hidden rounded-2xl"
              style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
@@ -140,9 +246,114 @@ export default function WhatsAppAutomations() {
             <input style={inputStyle} placeholder="Keywords, comma separated: rate, ભાવ" value={draft.keywords}
                    onChange={(e) => setDraft({ ...draft, keywords: e.target.value })} />
           </div>
-          <textarea style={{ ...inputStyle, minHeight: 60, width: '100%' }} placeholder="Reply text"
-                    value={draft.reply_text}
-                    onChange={(e) => setDraft({ ...draft, reply_text: e.target.value })} />
+
+          {!draft.actionsOn ? (
+            <>
+              <textarea style={{ ...inputStyle, minHeight: 60, width: '100%' }} placeholder="Reply text"
+                        value={draft.reply_text}
+                        onChange={(e) => setDraft({ ...draft, reply_text: e.target.value })} />
+              <button type="button" onClick={startActions}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold"
+                      style={{ backgroundColor: T.sunk, color: T.soft }}>
+                <Plus size={11} /> Add actions
+              </button>
+            </>
+          ) : (
+            <div className="space-y-2 rounded-xl px-3 py-3"
+                 style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: T.mute }}>
+                  Action steps
+                </span>
+                <button type="button"
+                        onClick={() => setDraft({ ...draft, actionsOn: false, actions: [] })}
+                        className="ml-auto text-[10px] font-bold underline"
+                        style={{ color: T.soft }}>
+                  Back to a single reply
+                </button>
+              </div>
+
+              {draft.actions.length === 0 && (
+                <p className="text-[10px]" style={{ color: T.mute }}>
+                  No steps yet. Add a reply, a tag, an assignee or a webhook.
+                </p>
+              )}
+
+              {draft.actions.map((action, i) => {
+                const kind = ACTION_KINDS.find((k) => k.value === action.type) || ACTION_KINDS[0];
+                const Icon = kind.icon;
+                return (
+                  <div key={i} className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold"
+                            style={{ backgroundColor: T.sunk, color: T.soft }}>
+                        <Icon size={10} /> {i + 1}
+                      </span>
+                      <select style={inputStyle} value={action.type}
+                              onChange={(e) => setAction(i, { ...emptyAction(e.target.value) })}>
+                        {ACTION_KINDS.map((k) => (
+                          <option key={k.value} value={k.value}>{k.label}</option>
+                        ))}
+                      </select>
+                      <button type="button" onClick={() => removeAction(i)}
+                              className="ml-auto rounded p-1" style={{ color: T.mute }} title="Remove step">
+                        <X size={11} />
+                      </button>
+                    </div>
+
+                    {action.type === 'reply' && (
+                      <textarea style={{ ...inputStyle, minHeight: 48, width: '100%' }} placeholder="Reply text"
+                                value={action.text}
+                                onChange={(e) => setAction(i, { text: e.target.value })} />
+                    )}
+                    {action.type === 'tag_contact' && (
+                      <input style={{ ...inputStyle, width: '100%' }} placeholder="Tag, e.g. VIP" maxLength={40}
+                             value={action.tag}
+                             onChange={(e) => setAction(i, { tag: e.target.value })} />
+                    )}
+                    {action.type === 'assign' && (
+                      <>
+                        <input style={{ ...inputStyle, width: '100%' }} placeholder="Staff username"
+                               list="wa-automation-assignees" value={action.assignee}
+                               onChange={(e) => setAction(i, { assignee: e.target.value })} />
+                        {assignees.length > 0 && (
+                          <datalist id="wa-automation-assignees">
+                            {assignees.map((u) => (
+                              <option key={u.username} value={u.username}>{u.full_name || u.username}</option>
+                            ))}
+                          </datalist>
+                        )}
+                      </>
+                    )}
+                    {action.type === 'webhook' && (
+                      <input style={{ ...inputStyle, width: '100%' }} placeholder="https://example.com/hook"
+                             value={action.url}
+                             onChange={(e) => setAction(i, { url: e.target.value })} />
+                    )}
+
+                    {problems[i] && (
+                      <p className="text-[10px]" style={{ color: T.owed }}>{problems[i]}</p>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {ACTION_KINDS.map((k) => (
+                  <button key={k.value} type="button" onClick={() => addAction(k.value)}
+                          className="rounded-full px-2.5 py-1 text-[10px] font-bold"
+                          style={{ backgroundColor: T.sunk, color: T.soft }}>
+                    + {k.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] leading-relaxed" style={{ color: T.mute }}>
+                Steps run top to bottom. At most one reply sends. A webhook fires after the reply,
+                with a 5 second timeout, and can never hold the reply up.
+              </p>
+            </div>
+          )}
+
           <div className="grid gap-2 sm:grid-cols-4">
             <select style={inputStyle} value={draft.match_type}
                     onChange={(e) => setDraft({ ...draft, match_type: e.target.value })}>
@@ -204,6 +415,29 @@ export default function WhatsAppAutomations() {
                 </button>
               </span>
               <span className="w-full truncate text-[10px]" style={{ color: T.mute }}>{r.reply_text}</span>
+              {isReplyOnly(r) ? (
+                <span className="flex items-center gap-2">
+                  <span className="text-[10px]" style={{ color: T.mute }}>Reply only</span>
+                  <button type="button" onClick={openWithActions}
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                          style={{ backgroundColor: T.sunk, color: T.soft }}>
+                    <Plus size={10} /> Add actions
+                  </button>
+                </span>
+              ) : (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {ruleActionList(r).map((a, i) => (
+                    <span key={`${r.id}-step-${i}`}
+                          className="rounded-full px-2 py-0.5 text-[9px] font-bold"
+                          style={{ backgroundColor: T.sunk, color: T.soft }}>
+                      {a.type === 'reply' ? 'Reply'
+                        : a.type === 'tag_contact' ? `Tag ${a.tag || ''}`.trim()
+                        : a.type === 'assign' ? `Assign ${a.assignee || ''}`.trim()
+                        : 'Webhook'}
+                    </span>
+                  ))}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -223,7 +457,8 @@ export default function WhatsAppAutomations() {
         {probeResult && (
           <p className="mt-1.5 text-[10px]" style={{ color: probeResult.matched ? T.paid : T.mute }}>
             {probeResult.matched
-              ? `${probeResult.rule}: ${probeResult.reply_text}`
+              ? `${probeResult.rule}: ${probeResult.reply_text
+                  || (probeResult.actions || []).map((a) => a.type).join(', ')} (${(probeResult.actions || []).length} step${(probeResult.actions || []).length === 1 ? '' : 's'})`
               : probeResult.reason}
           </p>
         )}

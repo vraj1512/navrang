@@ -117,6 +117,8 @@ from app.routers.whatsapp_contacts import router as whatsapp_contacts_router
 from app.routers.whatsapp_flows import router as whatsapp_flows_router
 from app.routers.whatsapp_pipelines import router as whatsapp_pipelines_router
 from app.routers.whatsapp_dashboard import router as whatsapp_dashboard_router
+from app.routers.whatsapp_alerts import router as whatsapp_alerts_router
+from app.routers.public_api import router as public_api_admin_router, public_router as public_api_v1_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -163,6 +165,7 @@ ALLOWED_HEADERS = [
     "X-Firm-Token",
     "X-Stock-Report-Token",
     "Idempotency-Key",
+    "X-API-Key",
 ]
 
 # ============ IE1 FIRM ACCESS MIDDLEWARE ============
@@ -458,6 +461,9 @@ app.include_router(whatsapp_flows_router, prefix="/api")
 app.include_router(whatsapp_conversations_router, prefix="/api")
 app.include_router(whatsapp_pipelines_router, prefix="/api")
 app.include_router(whatsapp_dashboard_router, prefix="/api")
+app.include_router(whatsapp_alerts_router, prefix="/api")
+app.include_router(public_api_admin_router, prefix="/api")
+app.include_router(public_api_v1_router)
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")

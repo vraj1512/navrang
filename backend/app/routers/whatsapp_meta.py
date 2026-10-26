@@ -115,9 +115,24 @@ async def _attach_inbound_media(record: dict) -> None:
             Body=content,
             ContentType=mime,
         )
+        # Register the object so the authenticated /api/images proxy will sign
+        # it (that route only serves keys the app knows about), which is also
+        # what makes the photo visible in the inbox thread.
+        await database.db.file_uploads.update_one(
+            {"key": key},
+            {"$set": {
+                "key": key,
+                "owner_id": None,
+                "uploaded_at": get_ist_now_isoformat(),
+                "content_type": mime,
+                "size_bytes": len(content),
+                "source": "whatsapp_inbound",
+            }},
+            upsert=True,
+        )
         await database.db.whatsapp_events.update_one(
             {"message_id": record.get("message_id")},
-            {"$set": {"media_url": f"/api/images/{key}"}},
+            {"$set": {"media_url": f"/api/images/{key}", "media_mime": mime, "media_ext": ext}},
         )
         logger.info("stored inbound media %s (%d bytes)", key, len(content))
     except Exception as exc:  # noqa: BLE001 - detached task must never raise

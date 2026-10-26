@@ -16,11 +16,32 @@ from pydantic import BaseModel, Field
 
 from app import database
 from app.dependencies import require_admin, require_billing_view
-from app.services.whatsapp_automation_service import IST, MATCH_TYPES, pick_rule
+from app.services.whatsapp_automation_service import (
+    IST,
+    MATCH_TYPES,
+    pick_rule,
+    normalise_actions,
+    rule_actions,
+)
 from datetime import datetime
 
 router = APIRouter(prefix="/whatsapp/automations", tags=["WhatsApp Automations"])
 logger = logging.getLogger(__name__)
+
+
+class ActionSpec(BaseModel):
+    """One step a rule runs when it fires.
+
+    Only the field matching `type` is read: a reply reads text, a tag reads
+    tag, an assign reads assignee, a webhook reads url. The rest are ignored so
+    the UI can post one flat row shape.
+    """
+
+    type: str = ""
+    text: str = ""
+    tag: str = ""
+    assignee: str = ""
+    url: str = ""
 
 
 class AutomationSpec(BaseModel):
@@ -32,28 +53,19 @@ class AutomationSpec(BaseModel):
     priority: int = 100
     active_from: Optional[str] = None
     active_to: Optional[str] = None
+    actions: List[ActionSpec] = Field(default_factory=list)
 
 
 class TestSpec(BaseModel):
     text: str
 
 
-def _validate(spec: AutomationSpec) -> Dict[str, Any]:
+async def _validate(spec: AutomationSpec) -> Dict[str, Any]:
     keywords = [k.strip() for k in (spec.keywords or []) if str(k).strip()]
     if not keywords:
         raise HTTPException(
             status_code=400,
             detail="Add at least one keyword. A rule with none would never fire.",
-        )
-    reply = (spec.reply_text or "").strip()
-    if not reply:
-        raise HTTPException(
-            status_code=400,
-            detail="The reply text is empty, so the rule would send nothing.",
-        )
-    if len(reply) > 4096:
-        raise HTTPException(
-            status_code=400, detail="Replies are capped at 4096 characters by WhatsApp."
         )
     match_type = (spec.match_type or "contains").lower()
     if match_type not in MATCH_TYPES:
@@ -73,15 +85,53 @@ def _validate(spec: AutomationSpec) -> Dict[str, Any]:
             status_code=400,
             detail="Set both active_from and active_to, or neither for all day.",
         )
+
+    try:
+        actions = normalise_actions(spec.actions)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if not actions:
+        # Back-compat: a rule saved before actions existed is exactly one reply
+        # built from reply_text. Existing documents keep working untouched.
+        reply = (spec.reply_text or "").strip()
+        if not reply:
+            raise HTTPException(
+                status_code=400,
+                detail="Add a reply or at least one action step, or the rule would do nothing.",
+            )
+        if len(reply) > 4096:
+            raise HTTPException(
+                status_code=400, detail="Replies are capped at 4096 characters by WhatsApp."
+            )
+        reply_text = reply
+    else:
+        # The reply action is mirrored back into reply_text so older readers
+        # and the list view keep showing the reply.
+        reply_text = next((a["text"] for a in actions if a["type"] == "reply"), "")
+        for action in actions:
+            if action["type"] != "assign":
+                continue
+            user = await database.db.users.find_one(
+                {"username": action["assignee"], "deleted_at": None},
+                {"_id": 0, "username": 1},
+            )
+            if not user:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"No active staff member is named {action['assignee']}.",
+                )
+
     return {
         "name": spec.name.strip(),
         "keywords": keywords,
-        "reply_text": reply,
+        "reply_text": reply_text,
         "match_type": match_type,
         "enabled": bool(spec.enabled),
         "priority": int(spec.priority or 100),
         "active_from": spec.active_from,
         "active_to": spec.active_to,
+        "actions": actions,
     }
 
 
@@ -106,7 +156,7 @@ async def save_automation(
     current_user: dict = Depends(require_admin),
 ):
     """Create a rule. Newest rules do not silently outrank old ones: priority does."""
-    payload = _validate(spec)
+    payload = await _validate(spec)
     payload["id"] = str(uuid.uuid4())
     payload["created_by"] = (current_user or {}).get("username")
     payload["created_at"] = datetime.now(IST).isoformat()
@@ -150,9 +200,11 @@ async def test_automation(
     rule = pick_rule(rules, spec.text)
     if not rule:
         return {"matched": False, "reason": "No enabled rule matches this text right now."}
+    actions = rule_actions(rule)
     return {
         "matched": True,
         "rule": rule.get("name"),
         "reply_text": rule.get("reply_text"),
         "priority": rule.get("priority"),
+        "actions": actions,
     }

@@ -159,6 +159,9 @@ async def create_database_indexes():
         await safe_create_index(db.whatsapp_conversation_meta, "phone", unique=True, name="idx_wa_conv_meta_phone")
         await safe_create_index(db.whatsapp_notes, [("phone", 1), ("created_at", -1)], name="idx_wa_notes_phone_created")
         await safe_create_index(db.whatsapp_contact_meta, "phone", unique=True, name="idx_wa_contact_meta_phone")
+        # Public API keys (hash only, prefix for display)
+        await safe_create_index(db.api_keys, "id", unique=True, name="idx_api_keys_id")
+        await safe_create_index(db.api_keys, "key_hash", unique=True, name="idx_api_keys_hash")
 
         # Customers collection
         await safe_create_index(db.customers, "id", unique=True, name="idx_customers_id")
