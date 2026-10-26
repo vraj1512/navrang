@@ -409,34 +409,35 @@ const LedgerViewV2 = () => {
   };
 
   /* ── exports ───────────────────────────────────────────────────────── */
-  const downloadSettlementPdf = useCallback(async (row) => {
+  /**
+   * The per-row voucher PDF, not the supplier statement.
+   *
+   * A settlement voucher carries the delivery QR the courier scans, so it is
+   * the sheet that goes out with the parcel. The statement is a different
+   * document and lives in the Export menu.
+   */
+  const downloadRowPdf = useCallback(async (row) => {
+    const endpoint =
+      row.kind === 'ret' ? `/supplier-returns/${row.id}/pdf` : `/exports/settlement/${row.id}/pdf`;
+    const filename = `${row.kind === 'ret' ? 'return' : 'settlement'}_${row.shortId}_${
+      new Date().toISOString().split('T')[0]
+    }.pdf`;
     try {
-      const endpoint =
-        row.kind === 'ret'
-          ? `/supplier-returns/${row.id}/pdf`
-          : `/ledger/supplier/${selectedSupplierId}/statement.pdf`;
-      if (row.kind === 'ret') {
-        const response = await apiClient.get(endpoint, { responseType: 'blob' });
-        const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `return_${row.shortId}.pdf`;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        window.URL.revokeObjectURL(url);
-      } else {
-        const response = await apiClient.get(
-          `/ledger/supplier/${selectedSupplierId}/statement.pdf`,
-          { responseType: 'blob' }
-        );
-        const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-        window.open(url, '_blank');
-      }
+      const response = await apiClient.get(endpoint, { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      window.URL.revokeObjectURL(url);
+      toast.success('Voucher downloaded');
     } catch (err) {
-      toast.error(`Could not build the PDF: ${err.message}`);
+      toast.error(`Could not build the voucher: ${err.message}`);
     }
-  }, [selectedSupplierId]);
+  }, []);
 
   const downloadStatement = useCallback(async () => {
     if (!selectedSupplierId) return;
@@ -872,7 +873,7 @@ const LedgerViewV2 = () => {
                       onOpenVoucher={(url, kind, idx) =>
                         openImage(url, `${row.shortId} · ${kind} ${idx + 1}`)
                       }
-                      onDownloadPdf={() => downloadSettlementPdf(row)}
+                      onDownloadPdf={() => downloadRowPdf(row)}
                       onDateSave={
                         row.kind === 'ret' ? saveReturnDate(row) : saveSettlementDate(row)
                       }
