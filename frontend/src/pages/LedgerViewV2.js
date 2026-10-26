@@ -30,6 +30,7 @@ import EntryRow from '../features/ledger/EntryRow';
 import SettlementRow from '../features/ledger/SettlementRow';
 import { EntryEditDialog, SettlementEditDialog } from '../features/ledger/EditDialogs';
 import { grams, rupees } from '../features/ledger/format';
+import ApprovalBand from '../features/approvals/ApprovalBand';
 
 /**
  * Supplier Ledger 2.0
@@ -638,6 +639,17 @@ const LedgerViewV2 = () => {
                     type="button"
                     className="led-dd-item"
                     onClick={() => {
+                      setMoreOpen(false);
+                      navigate(`/approvals?supplier=${selectedSupplierId}`);
+                    }}
+                  >
+                    Approvals for this supplier
+                  </button>
+                  <div className="led-dd-sep" />
+                  <button
+                    type="button"
+                    className="led-dd-item"
+                    onClick={() => {
                       setExpanded(new Set([...entries, ...settledRows].map((row) => row.key)));
                       setMoreOpen(false);
                     }}
@@ -692,6 +704,8 @@ const LedgerViewV2 = () => {
               onRecordSettlement={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
               onOpenCalculation={() => setCalcOpen(true)}
             />
+
+            <ApprovalBand supplierId={selectedSupplierId} onChanged={reload} />
 
             <div className="led-mobtabs" role="tablist" aria-label="Ledger column">
               <button

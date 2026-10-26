@@ -321,6 +321,7 @@ async def get_pending_approvals(
     page: int = 1,
     page_size: int = 50,
     status: str = "pending",
+    supplier_id: Optional[str] = Query(None, description="Only this supplier's requests"),
     current_user: dict = Depends(require_approvals_access),
     request: Request = None,
     firm_id: str = Query("NJ", description="Verified firm context")
@@ -328,6 +329,8 @@ async def get_pending_approvals(
     """Get pending approvals with pagination (Admin or users with approvals_manage module)"""
     verified_firm_id = verify_firm_access(firm_id if isinstance(firm_id, str) else "NJ", request) if request else "NJ"
     query = {"$and": [firm_scope_filter(verified_firm_id), {"status": status}]} if status else firm_scope_filter(verified_firm_id)
+    if isinstance(supplier_id, str) and supplier_id:
+        query = {"$and": [query, {"data.supplier_id": supplier_id}]}
     result = await paginate_results(
         collection=database.db.pending_approvals,
         query=query,
