@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { post } from '../../../utils/api';
 import TagChips from './TagChips';
-import { cityLabel, fmtDate, fmtMoney, fmtPhone, initials } from '../lib/format';
+import { cityLabel, fmtDate, fmtPhone, initials } from '../lib/format';
 import { BTN_PRIMARY, BTN_SECONDARY } from '../theme';
 
 const FIELD_LABELS = {
@@ -78,7 +78,6 @@ function MemberColumn({ member, keeper, onKeep, conflict }) {
         <div>{cityLabel(member)}</div>
         <div className="grid grid-cols-2 gap-1 pt-1 font-mono text-[11px]">
           <span>{member.legacy_invoice_count || 0} old bills</span>
-          <span className="text-right font-semibold">{fmtMoney(member.legacy_total_spend)}</span>
         </div>
         <div className="text-[11px] text-[#7E6C5C]">{member.legacy_last_invoice_date ? `Last old bill ${fmtDate(member.legacy_last_invoice_date)}` : 'No old bill date'}</div>
         {member.source_note && <div className="line-clamp-2 text-[11px] text-[#8A7565]" title={member.source_note}>{member.source_note}</div>}
@@ -198,7 +197,6 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
               </div>
               <div className="mt-1 text-[11px] leading-5 text-[#5B4A3E]">
                 Old bills become {duplicates.reduce((sum, member) => sum + (member.legacy_invoice_count || 0), keeper?.legacy_invoice_count || 0)}.
-                Omunim spend becomes {fmtMoney(duplicates.reduce((sum, member) => sum + (member.legacy_total_spend || 0), keeper?.legacy_total_spend || 0))}.
                 Invoices, orders, advances, debits, installments, CRM notes, sales entries, and settlements move to the keeper.
               </div>
             </div>
@@ -212,7 +210,6 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
                 <ComparisonRow label="City" left={cityLabel(members[0] || {})} right={cityLabel(members[1] || {})} />
                 <ComparisonRow label="Household" left={members[0]?.family_id ? 'Linked' : 'Not linked'} right={members[1]?.family_id ? 'Linked' : 'Not linked'} />
                 <ComparisonRow label="Old bills" left={String(members[0]?.legacy_invoice_count || 0)} right={String(members[1]?.legacy_invoice_count || 0)} />
-                <ComparisonRow label="Old spend" left={fmtMoney(members[0]?.legacy_total_spend)} right={fmtMoney(members[1]?.legacy_total_spend)} />
                 <ComparisonRow label="Last old bill" left={members[0]?.legacy_last_invoice_date ? fmtDate(members[0].legacy_last_invoice_date) : ''} right={members[1]?.legacy_last_invoice_date ? fmtDate(members[1].legacy_last_invoice_date) : ''} />
               </div>
             </div>

@@ -65,7 +65,7 @@ export default function DirectorySummary({
         value={reviewLabel}
         note={duplicateCount ? 'Possible duplicates, never auto-merged' : 'No duplicate candidates'}
         tone={duplicateCount ? 'danger' : 'light'}
-        onClick={onReviewDuplicates}
+        onClick={duplicateCount ? onReviewDuplicates : undefined}
       />
       <Metric
         label="Omunim"

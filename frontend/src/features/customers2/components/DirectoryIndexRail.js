@@ -49,22 +49,22 @@ export default function DirectoryIndexRail({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={onReviewDuplicates}
-              aria-current={activeView === 'duplicates' ? 'page' : undefined}
-              className={`flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left text-[12px] transition-colors ${
-                activeView === 'duplicates'
-                  ? 'bg-[#F8EEEE] font-semibold text-[#5C0E1B] ring-1 ring-[#DCC3C3]'
-                  : 'text-[#5B4A3E] hover:bg-[#FBF8F1]'
-              }`}
-            >
-              <ScanSearch className={`h-3.5 w-3.5 ${activeView === 'duplicates' ? 'text-[#5C0E1B]' : 'text-[#7E6C5C]'}`} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">Review duplicates</span>
-              <span className={`font-mono text-[11px] ${duplicateCount ? 'font-semibold text-[#8A1414]' : 'text-[#7E6C5C]'}`}>
-                {fmtNumber(duplicateCount)}
-              </span>
-            </button>
+            {duplicateCount > 0 && (
+              <button
+                type="button"
+                onClick={onReviewDuplicates}
+                aria-current={activeView === 'duplicates' ? 'page' : undefined}
+                className={`flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left text-[12px] transition-colors ${
+                  activeView === 'duplicates'
+                    ? 'bg-[#F8EEEE] font-semibold text-[#5C0E1B] ring-1 ring-[#DCC3C3]'
+                    : 'text-[#5B4A3E] hover:bg-[#FBF8F1]'
+                }`}
+              >
+                <ScanSearch className={`h-3.5 w-3.5 ${activeView === 'duplicates' ? 'text-[#5C0E1B]' : 'text-[#7E6C5C]'}`} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">Review duplicates</span>
+                <span className="font-mono text-[11px] font-semibold text-[#8A1414]">{fmtNumber(duplicateCount)}</span>
+              </button>
+            )}
           </nav>
         </section>
 
