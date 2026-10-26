@@ -138,6 +138,24 @@ test('an untracked bill fetches nothing until the operator asks to send', async 
   await act(async () => root.unmount());
 });
 
+test('a photo that failed to load is handed over instead of being denied', async () => {
+  fetchMock.mockRejectedValue(new Error('network'));
+  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const { container, root } = await render();
+
+  await act(async () => {
+    sendButton(container).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  const opened = openSpy.mock.calls.map((call) => String(call[0]));
+  expect(opened.some((url) => url.startsWith('https://wa.me/'))).toBe(true);
+  expect(opened.some((url) => url.includes('/api/images/20260101_ring.jpg'))).toBe(true);
+  expect(shareMock).not.toHaveBeenCalled();
+  openSpy.mockRestore();
+
+  await act(async () => root.unmount());
+});
+
 test('opening a different bill refetches that bill photos', async () => {
   const container = document.createElement('div');
   document.body.appendChild(container);
