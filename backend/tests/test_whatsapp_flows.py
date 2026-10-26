@@ -447,3 +447,135 @@ def test_flow_returns_false_when_meta_is_not_configured(monkeypatch):
 def test_min_options_constant_matches_the_rule():
     assert MIN_OPTIONS == 2
     assert MAX_OPTIONS == 8
+
+
+# ── validation: the menu must not open when its send failed ─────────────────
+
+def test_failed_menu_send_leaves_no_state(monkeypatch):
+    """The docstring promised 'open the menu only once the text is on its way'
+    but the state write ran unconditionally: a failed send left a menu waiting
+    for a choice the customer never received."""
+    import asyncio
+    from app.services import whatsapp_flow_service as wfs
+
+    states = []
+    state_calls = []
+
+    class _Cursor:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def __aiter__(self):
+            async def gen():
+                for r in self._rows:
+                    yield r
+            return gen()
+
+    class _Coll:
+        async def find_one(self, *a, **k):
+            return None
+
+        def find(self, *a, **k):
+            return _Cursor([{
+                "id": "f1", "name": "price", "enabled": True,
+                "trigger_keywords": ["price"],
+                "menu_text": "Choose one", "options": [
+                    {"label": "Gold", "keywords": ["gold"], "reply_text": "Gold rate..."},
+                ],
+                "fallback_reply": "", "hours_from": None, "hours_to": None,
+                "priority": 100,
+            }])
+
+        async def count_documents(self, *a, **k):
+            return 0
+
+        async def update_one(self, q, u, **kw):
+            state_calls.append((q, u))
+
+        async def delete_one(self, *a, **k):
+            states.clear()
+
+    class _Db:
+        whatsapp_optouts = _Coll()
+        whatsapp_flow_states = _Coll()
+        whatsapp_flows = _Coll()
+        whatsapp_conversations = _Coll()
+        whatsapp_automation_log = _Coll()
+        whatsapp_messages = _Coll()
+
+    class _Database:
+        db = _Db()
+
+    monkeypatch.setattr(wfs, "database", _Database())
+    monkeypatch.setattr(wfs, "meta_configured", lambda: True)
+
+    async def failed_send(key, reply, flow, action):
+        return False
+
+    monkeypatch.setattr(wfs, "_send_and_record", failed_send)
+
+    handled = asyncio.run(wfs.maybe_flow_reply("9429159819", "price?"))
+    assert handled is False
+    assert state_calls == [], "a failed menu must not open a waiting state"
+
+
+def test_successful_menu_send_opens_the_state(monkeypatch):
+    import asyncio
+    from app.services import whatsapp_flow_service as wfs
+
+    state_calls = []
+
+    class _Cursor:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def __aiter__(self):
+            async def gen():
+                for r in self._rows:
+                    yield r
+            return gen()
+
+    class _Coll:
+        async def find_one(self, *a, **k):
+            return None
+
+        def find(self, *a, **k):
+            return _Cursor([{
+                "id": "f1", "name": "price", "enabled": True,
+                "trigger_keywords": ["price"], "menu_text": "Choose one",
+                "options": [{"label": "Gold", "keywords": ["gold"], "reply_text": "Gold rate..."}],
+                "fallback_reply": "", "priority": 100,
+            }])
+
+        async def count_documents(self, *a, **k):
+            return 0
+
+        async def update_one(self, q, u, **kw):
+            state_calls.append(u)
+
+        async def delete_one(self, *a, **k):
+            pass
+
+    class _Db:
+        whatsapp_optouts = _Coll()
+        whatsapp_flow_states = _Coll()
+        whatsapp_flows = _Coll()
+        whatsapp_conversations = _Coll()
+        whatsapp_automation_log = _Coll()
+        whatsapp_messages = _Coll()
+
+    class _Database:
+        db = _Db()
+
+    monkeypatch.setattr(wfs, "database", _Database())
+    monkeypatch.setattr(wfs, "meta_configured", lambda: True)
+
+    async def ok_send(key, reply, flow, action):
+        return True
+
+    monkeypatch.setattr(wfs, "_send_and_record", ok_send)
+
+    handled = asyncio.run(wfs.maybe_flow_reply("9429159819", "price?"))
+    assert handled is True
+    assert len(state_calls) == 1
+    assert "expires_at" in state_calls[0]["$set"]

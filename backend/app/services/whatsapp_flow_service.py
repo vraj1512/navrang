@@ -332,15 +332,17 @@ async def maybe_flow_reply(phone_raw: Any, text: Any) -> bool:
         logger.info("Flow '%s' sent a menu to %s", flow.get("name"), key)
         handled = await _send_and_record(key, menu, flow, "trigger")
 
-        # Open the menu only once the text is on its way, so a send failure does
-        # not leave a state pointing at a menu the customer never saw.
-        expires_at = (now + timedelta(minutes=STATE_TTL_MINUTES)).isoformat()
-        await database.db.whatsapp_flow_states.update_one(
-            {"phone": key},
-            {"$set": {"phone": key, "flow_id": flow.get("id"), "expires_at": expires_at,
-                      "updated_at": now.isoformat()}},
-            upsert=True,
-        )
+        if handled:
+            # Open the menu only once the text is on its way: a send failure
+            # must not leave a state waiting for a choice the customer never
+            # saw. (This guard was documented but missing.)
+            expires_at = (now + timedelta(minutes=STATE_TTL_MINUTES)).isoformat()
+            await database.db.whatsapp_flow_states.update_one(
+                {"phone": key},
+                {"$set": {"phone": key, "flow_id": flow.get("id"), "expires_at": expires_at,
+                          "updated_at": now.isoformat()}},
+                upsert=True,
+            )
         return handled
     except Exception as exc:  # noqa: BLE001 - a webhook must never fail on this
         logger.warning("Flow reply failed: %s", exc)
