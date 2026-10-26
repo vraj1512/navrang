@@ -1,6 +1,6 @@
 # Customer Directory 2.0: design and build contract
 
-Status: built and deployed behind `/customers` at commit `d3595f82`.
+Status: built and deployed behind `/customers` at commit `9c720cb3`.
 Scope: the customer directory and every flow reachable from it. Billing, stock,
 WhatsApp sending, and the Families & Communities page are unchanged.
 
@@ -391,14 +391,14 @@ Deploy:
 
 ## 10. Verification log
 
-2026-10-26, deploy `d3595f82`:
+2026-10-26, deploy `d3595f82`, final UI follow-up `9c720cb3`:
 - Full backend suite: 1340 passed, 16 skipped (tesseract and a no-Mongo
   environment skip).
 - Frontend production build: exit 0.
 - Fresh MongoDB backup before deploy: 4.68 MB, `status: success`, uploaded to
   R2.
 - Live `/health`: `{"status":"ok","scheduler":"healthy"}`.
-- Live `/VERSION`: `d3595f82`.
+- Live `/VERSION`: `9c720cb3`.
 - `GET /api/customers/directory`, `/duplicates`, `/merge`, and `/tags` all
   answer `401` without a session, proving the routes are mounted.
 - Read-only probe against the live database through the deployed router:
@@ -407,3 +407,6 @@ Deploy:
   pairs.
 - Playwright smoke test on the live URL with a mocked authenticated API:
   the directory and detail drawer render with no console or page errors.
+- Scratch-DB acceptance through the deployed merge router: a no-phone keeper
+  kept the duplicate's phone, the duplicate was soft-deleted and pointed at the
+  keeper, and a bare same-name pair with no corroborating evidence was refused.
