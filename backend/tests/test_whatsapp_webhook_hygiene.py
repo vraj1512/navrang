@@ -254,6 +254,66 @@ def test_blank_inbound_presence_is_still_recorded(monkeypatch):
     assert update["$set"]["has_whatsapp"] is True
 
 
+def test_photo_attach_uploads_to_r2_and_stamps_media_url(monkeypatch):
+    """The background task that makes an actual picture appear in the chat:
+    fetch from Meta (fake here), put to R2, stamp media_url on the event.
+    Never raises - it runs detached from the webhook request."""
+    import asyncio
+    from app.routers import whatsapp_meta
+
+    uploads = {}
+    stamps = {}
+
+    class FakeClient:
+        def put_object(self, **kw):
+            uploads.update(kw)
+
+    async def fake_fetch(media_id):
+        assert media_id == "MEDIA123"
+        return b"jpegbytes", "image/jpeg", "jpg"
+
+    class FakeEvents:
+        async def update_one(self, q, u):
+            stamps.update(u["$set"])
+
+    monkeypatch.setattr(whatsapp_meta, "fetch_inbound_media", fake_fetch)
+    monkeypatch.setattr(whatsapp_meta, "get_r2_client", lambda: FakeClient())
+
+    class FakeDb:
+        whatsapp_events = FakeEvents()
+
+    class FakeDatabase:
+        db = FakeDb()
+
+    monkeypatch.setattr(whatsapp_meta, "database", FakeDatabase)
+
+    asyncio.run(whatsapp_meta._attach_inbound_media({
+        "message_id": "wamid.ABC=+/123",
+        "media_id": "MEDIA123",
+    }))
+
+    assert uploads["Body"] == b"jpegbytes"
+    assert uploads["ContentType"] == "image/jpeg"
+    # The key must be filesystem-safe even though message ids contain =+/.
+    assert uploads["Key"].startswith("wa_media_")
+    assert uploads["Key"].endswith(".jpg")
+    assert set(uploads["Key"][9:-4]) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+    assert stamps["media_url"] == f"/api/images/{uploads['Key']}"
+
+
+def test_photo_attach_survives_a_failed_fetch(monkeypatch):
+    import asyncio
+    from app.routers import whatsapp_meta
+
+    def exploding_fetch(media_id):
+        raise RuntimeError("cdn unreachable")
+
+    monkeypatch.setattr(whatsapp_meta, "fetch_inbound_media", exploding_fetch)
+    # Even a synchronously exploding fetch must not escape the detached task.
+    asyncio.run(whatsapp_meta._attach_inbound_media(
+        {"message_id": "m1", "media_id": "X"}))
+
+
 def test_status_update_never_reaches_the_inbound_branches(monkeypatch):
     """Regression guard: the hygiene logic is inbound-only; a delivery status
     still stores and still stamps the review request."""
