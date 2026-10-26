@@ -169,11 +169,11 @@ function EditForm({ customer, onSave, onCancel, saving }) {
       <div className="flex gap-2 pt-1">
         <button
           onClick={() => {
-            // Strip masked PII fields (shown as XXXXXXXX1234 for non-admins) before saving.
-            // Sending a masked value would fail Aadhar/PAN validators on the backend.
+            // Omit masked PII fields (shown as XXXXXXXX1234 for non-admins).
+            // Sending the mask or an empty string would erase the stored value.
             const clean = { ...form };
-            if (clean.aadhar && /X/.test(clean.aadhar)) clean.aadhar = '';
-            if (clean.pan && /X/.test(clean.pan)) clean.pan = '';
+            if (clean.aadhar && /X/.test(clean.aadhar)) delete clean.aadhar;
+            if (clean.pan && /X/.test(clean.pan)) delete clean.pan;
             onSave(clean);
           }}
           disabled={saving || !form.name.trim()}
