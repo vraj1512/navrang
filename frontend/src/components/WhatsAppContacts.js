@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, MessageCircle, Search } from 'lucide-react';
 import { get, getApiErrorMessage } from '../utils/api';
 import { toast } from 'sonner';
+import WhatsAppContactDrawer from './WhatsAppContactDrawer';
 
 const T = {
   bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -57,7 +58,7 @@ function when(value) {
   return String(value).slice(0, 16).replace('T', ' ');
 }
 
-function ContactRow({ contact }) {
+function ContactRow({ contact, onManage }) {
   const name = contact.name || contact.phone;
   const chat = () => {
     window.location.href = `/whatsapp?tab=inbox&phone=${contact.phone}`;
@@ -95,6 +96,14 @@ function ContactRow({ contact }) {
       </div>
       <button
         type="button"
+        onClick={() => onManage(contact)}
+        className="flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
+        style={{ backgroundColor: T.bg, color: T.soft, border: `1px solid ${T.line}` }}
+      >
+        Tags
+      </button>
+      <button
+        type="button"
         onClick={chat}
         className="flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
         style={{ backgroundColor: T.bg, color: T.gold, border: `1px solid ${T.line}` }}
@@ -108,6 +117,7 @@ function ContactRow({ contact }) {
 
 export default function WhatsAppContacts() {
   const [rows, setRows] = useState([]);
+  const [drawer, setDrawer] = useState(null);
   const [counts, setCounts] = useState({ total: 0, opted_out: 0, on_whatsapp: 0, chatted: 0 });
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
@@ -235,10 +245,21 @@ export default function WhatsAppContacts() {
 
         {!loading && !error && rows.length > 0 && (
           <div className="max-h-[calc(100vh-260px)] overflow-y-auto">
-            {rows.map((c) => <ContactRow key={c.phone} contact={c} />)}
+            {rows.map((c) => (
+              <ContactRow key={c.phone} contact={c} onManage={(contact) => setDrawer(contact)} />
+            ))}
           </div>
         )}
       </div>
+
+      {drawer && (
+        <WhatsAppContactDrawer
+          phone={drawer.phone}
+          name={drawer.name || drawer.phone}
+          onClose={() => setDrawer(null)}
+          onSaved={() => load()}
+        />
+      )}
     </div>
   );
 }

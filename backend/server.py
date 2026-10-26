@@ -109,11 +109,14 @@ from app.routers.whatsapp_meta import router as whatsapp_meta_router
 from app.routers.whatsapp_templates import router as whatsapp_templates_router
 from app.routers.whatsapp_campaigns import router as whatsapp_campaigns_router
 from app.routers.whatsapp_inbox import router as whatsapp_inbox_router
+from app.routers.whatsapp_inbox import conversations_router as whatsapp_conversations_router
 from app.routers.whatsapp_insights import router as whatsapp_insights_router
 from app.routers.whatsapp_segments import router as whatsapp_segments_router
 from app.routers.whatsapp_automations import router as whatsapp_automations_router
 from app.routers.whatsapp_contacts import router as whatsapp_contacts_router
 from app.routers.whatsapp_flows import router as whatsapp_flows_router
+from app.routers.whatsapp_pipelines import router as whatsapp_pipelines_router
+from app.routers.whatsapp_dashboard import router as whatsapp_dashboard_router
 
 # Import RAG router separately — optional, won't crash if AI deps missing
 try:
@@ -452,6 +455,9 @@ app.include_router(whatsapp_segments_router, prefix="/api")
 app.include_router(whatsapp_automations_router, prefix="/api")
 app.include_router(whatsapp_contacts_router, prefix="/api")
 app.include_router(whatsapp_flows_router, prefix="/api")
+app.include_router(whatsapp_conversations_router, prefix="/api")
+app.include_router(whatsapp_pipelines_router, prefix="/api")
+app.include_router(whatsapp_dashboard_router, prefix="/api")
 
 # 📦 DIGITAL DELIVERY CHALLAN (CGST Rule 55)
 app.include_router(challan_router, prefix="/api")

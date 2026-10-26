@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import logging
+import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -42,6 +43,7 @@ from app.services.whatsapp_inbox_service import (
 )
 
 router = APIRouter(prefix="/whatsapp/inbox", tags=["WhatsApp Inbox"])
+conversations_router = APIRouter(prefix="/whatsapp/conversations", tags=["WhatsApp Conversations"])
 logger = logging.getLogger(__name__)
 
 # Meta caps a free-form text body at 4096 characters.
@@ -65,6 +67,18 @@ class StatusSpec(BaseModel):
 
 class AssignSpec(BaseModel):
     username: Optional[str] = None
+
+
+class MetaAssignSpec(BaseModel):
+    assignee: Optional[str] = None
+
+
+class MetaStatusSpec(BaseModel):
+    status: str = "open"
+
+
+class MetaNoteSpec(BaseModel):
+    body: str = ""
 
 
 class TemplateSpec(BaseModel):
@@ -91,6 +105,16 @@ def _clean_phone(phone: str) -> str:
 async def _conversation_meta(phone: str) -> Dict[str, Any]:
     doc = await database.db.whatsapp_conversations.find_one({"phone": phone}, {"_id": 0})
     return doc or {}
+
+
+META_STATUSES = ("open", "pending", "closed")
+
+
+async def _meta_doc(phone: str) -> Dict[str, Any]:
+    doc = await database.db.whatsapp_conversation_meta.find_one({"phone": phone}, {"_id": 0})
+    if not doc:
+        return {"phone": phone, "assigned_to": None, "status": "open", "updated_at": None}
+    return doc
 
 
 def phone_variants(key: str) -> list:
@@ -206,6 +230,25 @@ async def list_conversations(
         "unread_total": sum(r["unread"] for r in rows),
         "replyable": sum(1 for r in rows if r["can_reply"]),
     }
+
+
+@router.get("/assignees")
+async def list_assignees(
+    current_user: dict = Depends(require_billing_view),
+):
+    """Active staff who can be assigned a conversation."""
+    users = await database.db.users.find(
+        {"deleted_at": None, "is_active": True},
+        {"_id": 0, "username": 1, "full_name": 1},
+    ).to_list(length=200)
+    return [
+        {
+            "username": u.get("username"),
+            "full_name": u.get("full_name") or u.get("username"),
+        }
+        for u in users
+        if u.get("username")
+    ]
 
 
 @router.get("/{phone}")
@@ -683,3 +726,134 @@ async def assign(
         upsert=True,
     )
     return {"assigned_to": spec.username}
+
+
+# ── conversation meta: assignment, status, notes ───────────────────────────
+# These routes live on their own router (prefix /whatsapp/conversations) so the
+# existing /whatsapp/inbox routes keep their exact contract. The integrator
+# includes this router next to the inbox router in server.py.
+
+
+@conversations_router.get("/{phone}/meta")
+async def get_conversation_meta(
+    phone: str,
+    current_user: dict = Depends(require_billing_view),
+):
+    """Assignment, status and internal notes for one conversation."""
+    key = _clean_phone(phone)
+    doc = await _meta_doc(key)
+    notes = [
+        note async for note in database.db.whatsapp_notes.find(
+            {"phone": key}, {"_id": 0}
+        )
+    ]
+    notes.sort(key=lambda n: str(n.get("created_at") or ""), reverse=True)
+    return {
+        "assigned_to": doc.get("assigned_to"),
+        "status": doc.get("status") or "open",
+        "notes": notes,
+    }
+
+
+@conversations_router.post("/{phone}/assign")
+async def assign_conversation(
+    phone: str,
+    spec: MetaAssignSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """Assign a staff member, or clear the assignment when assignee is null."""
+    key = _clean_phone(phone)
+    assignee = (spec.assignee or "").strip() or None
+    if assignee:
+        user = await database.db.users.find_one(
+            {"username": assignee, "deleted_at": None},
+            {"_id": 0, "username": 1},
+        )
+        if not user:
+            raise HTTPException(status_code=400, detail="That user does not exist.")
+    now = now_iso()
+    await database.db.whatsapp_conversation_meta.update_one(
+        {"phone": key},
+        {
+            "$set": {"phone": key, "assigned_to": assignee, "updated_at": now},
+            "$setOnInsert": {"status": "open", "created_at": now},
+        },
+        upsert=True,
+    )
+    return {"assigned_to": assignee}
+
+
+@conversations_router.post("/{phone}/status")
+async def set_conversation_status(
+    phone: str,
+    spec: MetaStatusSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """Move a conversation between open, pending and closed."""
+    key = _clean_phone(phone)
+    value = (spec.status or "").strip().lower()
+    if value not in META_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="Status must be open, pending or closed.",
+        )
+    now = now_iso()
+    await database.db.whatsapp_conversation_meta.update_one(
+        {"phone": key},
+        {
+            "$set": {"phone": key, "status": value, "updated_at": now},
+            "$setOnInsert": {"assigned_to": None, "created_at": now},
+        },
+        upsert=True,
+    )
+    return {"status": value}
+
+
+@conversations_router.post("/{phone}/notes")
+async def add_conversation_note(
+    phone: str,
+    spec: MetaNoteSpec,
+    current_user: dict = Depends(require_admin),
+):
+    """Add an internal note. Never sent to the customer."""
+    key = _clean_phone(phone)
+    body = (spec.body or "").strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Note body cannot be empty.")
+    if len(body) > 2000:
+        raise HTTPException(
+            status_code=400,
+            detail="Note body must be 2000 characters or fewer.",
+        )
+    now = now_iso()
+    note = {
+        "id": str(uuid.uuid4()),
+        "phone": key,
+        "body": body,
+        "author": (current_user or {}).get("username"),
+        "created_at": now,
+    }
+    await database.db.whatsapp_notes.insert_one(dict(note))
+    await database.db.whatsapp_conversation_meta.update_one(
+        {"phone": key},
+        {
+            "$set": {"phone": key, "updated_at": now},
+            "$setOnInsert": {"status": "open", "assigned_to": None, "created_at": now},
+        },
+        upsert=True,
+    )
+    return note
+
+
+@conversations_router.delete("/{phone}/notes/{note_id}")
+async def delete_conversation_note(
+    phone: str,
+    note_id: str,
+    current_user: dict = Depends(require_admin),
+):
+    """Delete one internal note. A missing id is a 404, not a silent success."""
+    key = _clean_phone(phone)
+    result = await database.db.whatsapp_notes.delete_one({"id": note_id, "phone": key})
+    if getattr(result, "deleted_count", 0) == 0:
+        raise HTTPException(status_code=404, detail="Note not found.")
+    return {"deleted": True, "id": note_id}
