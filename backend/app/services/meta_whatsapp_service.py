@@ -342,6 +342,24 @@ def parse_webhook(payload: Dict[str, Any]) -> Dict[str, Any]:
                 if errors:
                     record["error_code"] = errors[0].get("code")
                     record["error_title"] = errors[0].get("title")
+            if not record["kind"] and change.get("field") in (
+                "message_template_status_update",
+                "template_category_update",
+                "message_template_quality_update",
+            ):
+                # Template lifecycle notices carry no phone; without this they
+                # landed as "unhandled / No number / Unknown" noise rows.
+                detail = change.get("value") or {}
+                name = str(detail.get("message_template_name") or "")
+                lang = str(detail.get("message_template_language") or "")
+                event = str(detail.get("event") or "")
+                reason = str(detail.get("reason") or "")
+                record["kind"] = "template_status"
+                record["message_type"] = "template_status"
+                record["status"] = event or None
+                label = " ".join(part for part in (name, lang) if part)
+                record["text"] = (label + (": " if label else "") + event +
+                                  (f" ({reason})" if reason else "")).strip()
             if not record["kind"] and metadata.get("phone_number_id"):
                 record["kind"] = "unhandled"
     return record
