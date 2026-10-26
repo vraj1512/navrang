@@ -233,9 +233,25 @@ export default function WhatsAppTemplates() {
     })),
   });
 
+  // Meta rejects a duplicate name at creation time; the template list is
+  // already on hand, so say so before the request instead of surfacing
+  // Meta's error after the fact.
+  const duplicateNameError = () => {
+    const name = (draft.name || '').trim();
+    const hit = (templates || []).find((t) => (t.name || '').trim() === name);
+    if (!name || !hit) return null;
+    return `A template named ${name} already exists (${hit.status || 'in your list'}). Change the name, or edit that template in Meta.`;
+  };
+
   const check = async () => {
     setChecking(true);
     setErrors([]);
+    const duplicate = duplicateNameError();
+    if (duplicate) {
+      setErrors([duplicate]);
+      setChecking(false);
+      return;
+    }
     try {
       const r = await post('/whatsapp/templates/preview', buildPayload());
       const d = r.data || r;
@@ -254,6 +270,12 @@ export default function WhatsAppTemplates() {
   const submit = async () => {
     setSubmitting(true);
     setErrors([]);
+    const duplicate = duplicateNameError();
+    if (duplicate) {
+      setErrors([duplicate]);
+      setSubmitting(false);
+      return;
+    }
     try {
       const r = await post('/whatsapp/templates', buildPayload());
       const d = r.data || r;
