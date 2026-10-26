@@ -267,7 +267,7 @@ const SettlementRow = ({
               {onDownloadPdf && (
                 <button type="button" className="led-act" onClick={onDownloadPdf}>
                   <Download className="led-ic" />
-                  {isReturn ? 'Return PDF' : 'PDF'}
+                  {isReturn ? 'Return PDF' : 'Voucher PDF'}
                 </button>
               )}
               {row.vouchers.length > 0 && (

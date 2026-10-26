@@ -31,6 +31,8 @@ UI_ROUTES = [
     ("POST", "/api/settlements/{settlement_id}/voucher-images"),
     ("POST", "/api/upload"),
     ("GET", "/api/supplier-returns/{return_id}/pdf"),
+    # the voucher that goes out with the parcel (delivery QR inside it)
+    ("GET", "/api/exports/settlement/{settlement_id}/pdf"),
     # approval queue and the ledger band
     ("GET", "/api/approvals"),
     ("GET", "/api/approvals/count"),
