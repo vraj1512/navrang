@@ -1,6 +1,6 @@
 # Customer Directory 2.0: design and build contract
 
-Status: build in progress behind `/customers`.
+Status: built and deployed behind `/customers` at commit `d3595f82`.
 Scope: the customer directory and every flow reachable from it. Billing, stock,
 WhatsApp sending, and the Families & Communities page are unchanged.
 
@@ -386,3 +386,24 @@ Deploy:
 - `/customers` serves the new directory and `/customers/classic` serves the old
   page for one release.
 - The old page is unlinked from the sidebar but still reachable.
+
+---
+
+## 10. Verification log
+
+2026-10-26, deploy `d3595f82`:
+- Full backend suite: 1340 passed, 16 skipped (tesseract and a no-Mongo
+  environment skip).
+- Frontend production build: exit 0.
+- Fresh MongoDB backup before deploy: 4.68 MB, `status: success`, uploaded to
+  R2.
+- Live `/health`: `{"status":"ok","scheduler":"healthy"}`.
+- Live `/VERSION`: `d3595f82`.
+- `GET /api/customers/directory`, `/duplicates`, `/merge`, and `/tags` all
+  answer `401` without a session, proving the routes are mounted.
+- Read-only probe against the live database through the deployed router:
+  1,619 active customers, facets `all 1619, old 1379, new 321, both 81,
+  family 38, families 19, no_phone 469, merged 7`, and 3 duplicate candidate
+  pairs.
+- Playwright smoke test on the live URL with a mocked authenticated API:
+  the directory and detail drawer render with no console or page errors.
