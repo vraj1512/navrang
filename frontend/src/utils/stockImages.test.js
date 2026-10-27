@@ -41,3 +41,26 @@ test('stock image helpers tolerate legacy single-image records', () => {
     '/api/images/legacy.jpg',
   ]);
 });
+
+test('stock image helpers include invoice and supplier tag fallbacks', () => {
+  const item = {
+    image_urls: ['/api/images/front.jpg'],
+    image_rotations: [90],
+    supplier_tag_image_url: '/api/images/tag.jpg',
+    supplier_tag_image_urls: ['/api/images/tag-back.jpg'],
+    supplier_tag_image_rotations: [180, 270],
+    item_image: '/api/images/invoice.jpg',
+    item_images: ['/api/images/invoice.jpg', '/api/images/invoice-2.jpg'],
+  };
+
+  expect(getStockImageReferences(item)).toEqual([
+    '/api/images/front.jpg',
+    '/api/images/invoice.jpg',
+    '/api/images/invoice-2.jpg',
+    '/api/images/tag.jpg',
+    '/api/images/tag-back.jpg',
+  ]);
+  expect(getStockImageDisplayEntries(item).map((entry) => entry.rotation)).toEqual([
+    90, 0, 0, 180, 270,
+  ]);
+});
