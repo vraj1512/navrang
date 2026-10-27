@@ -83,6 +83,31 @@ export function convertToApiUrl(imageUrl) {
 }
 
 /**
+ * Fetch the actual bytes of a stored image.
+ *
+ * convertToApiUrl points at /api/images/{key}, which redirects to a presigned R2
+ * URL. R2 answers without CORS headers, so a browser can render that URL in an
+ * <img> but cannot read it: fetch(), canvas.toBlob() and Web Share file
+ * attachments all fail. /api/images/{key}/file streams the bytes from our own
+ * origin instead. Use this whenever the bytes themselves are needed.
+ */
+export async function fetchImageFile(imageUrl, filename = 'photo.jpg') {
+  const key = extractFilename(imageUrl);
+  if (!key) return null;
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/images/${encodeURIComponent(key)}/file`, {
+      credentials: 'include',
+    });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) return null;
+    return new File([blob], filename, { type: blob.type });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Convert array of R2 URLs to API URLs
  *
  * @param {string[]} imageUrls - Array of image URLs

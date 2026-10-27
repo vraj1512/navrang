@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Check, Image as ImageIcon, RotateCw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient, { get } from '../../utils/api';
-import { convertToApiUrl } from '../../utils/imageUtils';
+import { convertToApiUrl, fetchImageFile } from '../../utils/imageUtils';
 
 const C = {
     bg: '#F7F4EF', surface: '#FFFFFF', sunk: '#F1ECE3',
@@ -19,17 +19,7 @@ const C = {
  * the message text with no photo at all.
  */
 async function fetchCardFile(item) {
-    const src = convertToApiUrl(item.image_url);
-    if (!src) return null;
-    try {
-        const response = await fetch(src, { credentials: 'include' });
-        if (!response.ok) return null;
-        const blob = await response.blob();
-        if (!blob.type.startsWith('image/')) return null;
-        return new File([blob], `card-${item.item_id}.jpg`, { type: blob.type });
-    } catch {
-        return null;
-    }
+    return fetchImageFile(item.image_url, `card-${item.item_id}.jpg`);
 }
 
 /** Clipboard images must be PNG; the stored card photo is usually JPEG. */
