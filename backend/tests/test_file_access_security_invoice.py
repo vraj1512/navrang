@@ -54,3 +54,15 @@ def test_saved_stock_photo_without_upload_registry_is_signed(monkeypatch):
 
     assert response.status_code == 307
     assert stock_items.find_one.await_count == 1
+
+
+def test_image_key_pattern_matches_every_stored_url_form():
+    import re
+
+    pattern = files._image_key_pattern("abc.jpg")
+
+    assert re.search(pattern, "abc.jpg")
+    assert re.search(pattern, "/api/images/abc.jpg")
+    assert re.search(pattern, "https://pub-x.r2.dev/abc.jpg")
+    assert re.search(pattern, "https://images.nj.zexus.co/abc.jpg?X-Amz-Signature=1")
+    assert not re.search(pattern, "notabc.jpg")

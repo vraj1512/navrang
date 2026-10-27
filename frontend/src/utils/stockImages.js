@@ -1,32 +1,44 @@
 import { convertToApiUrl } from './imageUtils';
 
-function uniqueNonEmpty(values) {
-  return Array.from(new Set(values.filter((value) => typeof value === 'string' && value.trim())));
-}
-
 export function getStockImageReferences(item) {
   return getStockImageEntries(item).map((entry) => entry.reference);
 }
 
 export function getStockImageEntries(item) {
+  const entries = [];
+  const seen = new Set();
+  const add = (reference, rotation = 0) => {
+    if (typeof reference !== 'string' || !reference.trim() || seen.has(reference)) return;
+    seen.add(reference);
+    const turn = Number(rotation);
+    entries.push({
+      reference,
+      rotation: [0, 90, 180, 270].includes(turn) ? turn : 0,
+    });
+  };
+
   const imageUrls = Array.isArray(item?.image_urls) ? item.image_urls : [];
   const rotations = Array.isArray(item?.image_rotations) ? item.image_rotations : [];
-  const references = [
-    item?.thumbnail_url,
-    ...imageUrls,
-    item?.jewellery_image,
+  imageUrls.forEach((url, index) => add(url, rotations[index]));
+  add(item?.thumbnail_url, 0);
+  add(item?.jewellery_image, 0);
+
+  const invoiceImages = [
+    item?.item_image,
+    ...(Array.isArray(item?.item_images) ? item.item_images : []),
   ];
-  const seen = new Set();
-  return uniqueNonEmpty(references).map((reference) => {
-    if (seen.has(reference)) return null;
-    seen.add(reference);
-    const imageIndex = imageUrls.indexOf(reference);
-    const rotation = Number(rotations[imageIndex]);
-    return {
-      reference,
-      rotation: [0, 90, 180, 270].includes(rotation) ? rotation : 0,
-    };
-  }).filter(Boolean);
+  invoiceImages.forEach((url) => add(url, 0));
+
+  const supplierImages = [
+    item?.supplier_tag_image_url,
+    ...(Array.isArray(item?.supplier_tag_image_urls) ? item.supplier_tag_image_urls : []),
+  ];
+  const supplierRotations = Array.isArray(item?.supplier_tag_image_rotations)
+    ? item.supplier_tag_image_rotations
+    : [];
+  supplierImages.forEach((url, index) => add(url, supplierRotations[index]));
+
+  return entries;
 }
 
 export function getStockImageUrls(item) {

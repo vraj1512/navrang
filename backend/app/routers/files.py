@@ -33,6 +33,19 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 R2_PUBLIC_URL = os.environ.get('R2_PUBLIC_URL')
 
 
+def _image_key_pattern(image_key: str) -> str:
+    """Match a stored key at the end of any URL form, with optional query."""
+    return rf"(?:^|/){re.escape(image_key)}(?:\?.*)?$"
+
+
+def _reference_conditions(field: str, references: list[str], pattern: str) -> list[dict]:
+    """Exact references plus a URL-tail match for older full-URL records."""
+    return [
+        {field: {"$in": references}},
+        {field: {"$regex": pattern}},
+    ]
+
+
 async def _is_referenced_by_jewellery_entry(image_key: str) -> bool:
     """Allow legacy entry images that predate the file_uploads registry.
 
@@ -48,15 +61,13 @@ async def _is_referenced_by_jewellery_entry(image_key: str) -> bool:
     if R2_PUBLIC_URL:
         references.append(f"{R2_PUBLIC_URL.rstrip('/')}/{image_key}")
 
+    pattern = _image_key_pattern(image_key)
+    conditions: list[dict] = []
+    for field in ("voucher_image", "voucher_images", "items.jewellery_image", "items.jewellery_images"):
+        conditions.extend(_reference_conditions(field, references, pattern))
+
     linked = await entries.find_one(
-        {
-            "$or": [
-                {"voucher_image": {"$in": references}},
-                {"voucher_images": {"$in": references}},
-                {"items.jewellery_image": {"$in": references}},
-                {"items.jewellery_images": {"$in": references}},
-            ]
-        },
+        {"$or": conditions},
         {"_id": 1},
     )
     return linked is not None
@@ -70,13 +81,14 @@ async def _is_referenced_by_invoice(image_key: str) -> bool:
     references = [image_key, f"/api/images/{image_key}"]
     if R2_PUBLIC_URL:
         references.append(f"{R2_PUBLIC_URL.rstrip('/')}/{image_key}")
+
+    pattern = _image_key_pattern(image_key)
+    conditions: list[dict] = []
+    for field in ("items.item_image", "items.item_images"):
+        conditions.extend(_reference_conditions(field, references, pattern))
+
     linked = await invoices.find_one(
-        {
-            "$or": [
-                {"items.item_image": {"$in": references}},
-                {"items.item_images": {"$in": references}},
-            ]
-        },
+        {"$or": conditions},
         {"_id": 1},
     )
     return linked is not None
@@ -90,17 +102,18 @@ async def _is_referenced_by_stock_item(image_key: str) -> bool:
     references = [image_key, f"/api/images/{image_key}"]
     if R2_PUBLIC_URL:
         references.append(f"{R2_PUBLIC_URL.rstrip('/')}/{image_key}")
+
+    pattern = _image_key_pattern(image_key)
+    conditions: list[dict] = []
+    for field in ("image_urls", "thumbnail_url", "supplier_tag_image_url", "supplier_tag_image_urls"):
+        conditions.extend(_reference_conditions(field, references, pattern))
+
     linked = await stock_items.find_one(
         {
             "$and": [
                 {"$or": [{"deleted_at": {"$exists": False}}, {"deleted_at": None}]},
-                {"$or": [
-                    {"image_urls": {"$in": references}},
-                    {"thumbnail_url": {"$in": references}},
-                    {"supplier_tag_image_url": {"$in": references}},
-                    {"supplier_tag_image_urls": {"$in": references}},
-                ]},
-            ]
+                {"$or": conditions},
+            ],
         },
         {"_id": 1},
     )
