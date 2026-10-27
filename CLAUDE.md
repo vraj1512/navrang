@@ -2,10 +2,9 @@
 
 Guidance for Claude Code, Codex, Jcode and any other AI agent working in this repository.
 
-Last rewritten **2026-09-29** against commit `f9e02bb2`, from a fresh read of the code,
-the git history and the live server. It had drifted: whole feature areas shipped after the
-previous version (tags and label printing, market rates, home-screen widgets, orders,
-Copper Core, stock sets) were missing, and several facts were wrong.
+Last updated **2026-10-27** from the current tree, the git history and the live server. The
+previous rewrite was 2026-09-29 against `f9e02bb2`; several facts had drifted and were
+corrected again.
 
 **Tree state (2026-10-27):** the customer feature commit `ae97bbb4` and the docs consolidation `c8d97405` are in the tree. What's New is generated from `frontend/src/git_updates.js` plus the release cards in `frontend/src/CHANGELOG_FRONTEND.js`. Confirm the live site with `/VERSION`, not git push.
 

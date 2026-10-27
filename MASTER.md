@@ -4,7 +4,7 @@
 **Scope:** all 66 tracked markdown files in `downloads/navrang`.
 **Method:** six verification agents (core docs, bug and security reports, `docs/`, `Plans/`, `personal md/`, READMEs and skills) plus manual checks. Every claim was checked against current code, tests, and git history. A commit message alone was not accepted as proof.
 **What this file is:** the single list of unresolved work. Fixed, stale, duplicate, and non-actionable claims were cleared. Historical detail stays in the original files and in `docs/_verify/`.
-**Open items:** 56. Everything here is unresolved. Resolved history is deliberately absent.
+**Open items:** 47. Everything here is unresolved. Resolved history is deliberately absent.
 **Deleted sources:** 18 old status reports were removed after consolidation at the owner's request. Citations to them remain as provenance; the distilled evidence is in `docs/_verify/`. They are recoverable from git history before this deletion commit.
 **How to use:** pick an ID, do the next action, then delete the entry. Do not add resolved history here.
 
@@ -12,9 +12,9 @@
 
 | Priority | IDs | Why first |
 |---|---|---|
-| P0 | SEC-01 to SEC-04, SEC-06, SEC-07, SEC-15, DEC-04, OPS-01 | Security exposure or money/data integrity |
+| P0 | SEC-01, SEC-03, SEC-04, SEC-07, SEC-15, DEC-04, OPS-01 | Security exposure or money/data integrity |
 | P1 | DEC-01 to DEC-03, DEC-05 to DEC-08, SEC-05, SEC-08 to SEC-14, OPS-02 to OPS-09, DOC-01 to DOC-04 | Owner decisions, live-data checks, small repo fixes |
-| P2 | DOC-05 to DOC-20, PERS-01 to PERS-03 | Documentation drift and personal planning |
+| P2 | DOC-05, DOC-07 to DOC-10, DOC-14 to DOC-19, PERS-01 to PERS-03 | Documentation drift and personal planning |
 
 ---
 
@@ -32,11 +32,9 @@
 ## B. Security and data integrity
 
 - **[SEC-01] Starlette CVE-2024-47874.** `starlette==0.37.2` is pinned with a known denial-of-service CVE. Bump FastAPI and Starlette to a supported pair, then rerun the backend suite. Evidence: `backend/requirements.txt:27,123`, `SECURITY_AUDIT.md:53`. Type: repo.
-- **[SEC-02] Gallery share actions need edit permission.** Create, update and duplicate of stock-gallery shares still use `require_stock_view`. A view-only user can create or duplicate a public share. Move these three endpoints to `require_stock_edit` or an admin guard. Evidence: `backend/app/routers/stock_gallery.py:656`, `:744`, `:836`, `SECURITY_AUDIT.md:54`. Type: repo.
 - **[SEC-03] OpenAI key goes through a third-party proxy.** The audit says the key is routed through `api.openai.fans`. Rotate the key and remove the proxy base URL, or document the proxy as accepted. Evidence: `SECURITY_AUDIT.md:48`, `backend/app/config/ai_config.py:30`, `backend/app/services/ai_provider_service.py:62-81`. Type: external and repo.
 - **[SEC-04] API subdomain bypasses Cloudflare.** `api.nj.zexus.co` resolves straight to the origin IP `140.245.215.236`, so the WAF and proxy can be bypassed. Move the API DNS behind Cloudflare or restrict the origin to Cloudflare IPs. Evidence: `SECURITY_AUDIT.md:49-50`. Type: external.
 - **[SEC-05] Scheduler containers have no healthcheck.** `scheduler` and `radhika-rates` run without a healthcheck, so a silent job outage is invisible. Add a lock-age or heartbeat check, or a container healthcheck. Evidence: `docker-compose.yml:116-140`, `CLAUDE.md:843`. Type: repo.
-- **[SEC-06] `/system/health` still lies about backups.** It returns `backup_status: "success"` and `last_backup: None` unconditionally, and `AdminControlPanel` still reads that endpoint. The honest data exists only at `/system-ops/health-summary`. Point the panel at the honest endpoint or make `/system/health` read `last_backup.json`. Evidence: `backend/app/routers/health.py:245-249`, `frontend/src/pages/AdminControlPanel.js:28,46,168`, `backend/app/routers/system_ops.py:71-115`. Type: repo.
 - **[SEC-07] Inventory balances still lack firm isolation.** The inventory report claims 19/19 fixed, but `inventory_balances` and `inventory_transactions` have no `firm_id` in the models, queries or indexes. NJ and IE1 still share one gold balance pool. Implement the migration or mark the report unapplied. Evidence: `backend/app/models/inventory.py:39-105`, `backend/app/routers/inventory.py`, `backend/app/database.py:448-456`. Type: repo.
 - **[SEC-08] Customer-portal token is deterministic and never expires.** The token is `SHA256(order_id + phone + JWT_SECRET)[:32]`; anyone with the JWT secret can forge it, and links never expire. Use a random stored token with `expires_at`. Evidence: `backend/app/routers/customer_portal.py:52-64`, `SECURITY_AUDIT.md:188-197`. Type: repo.
 - **[SEC-09] Gallery encryption falls back to the JWT secret.** `Config.GALLERY_ENCRYPTION_KEY or Config.JWT_SECRET_KEY` keeps gallery links coupled to the JWT secret when the dedicated key is unset. Fail closed in production. Evidence: `backend/app/routers/stock_gallery.py:66`, `SECURITY_AUDIT.md:199-207`. Type: repo.
@@ -45,7 +43,7 @@
 - **[SEC-12] Containers run as root with no resource limits.** `docker-compose.yml` has no `user:` and no memory/CPU limits for mongodb, redis, backend, scheduler or frontend. Add non-root users and limits, especially after the Aug 28 memory incident. Evidence: `docker-compose.yml:12-160`, `SECURITY_AUDIT.md:299-304`. Type: repo.
 - **[SEC-13] No dependency vulnerability scanning.** CI runs tests and a build, but no `pip-audit`, `safety`, `npm audit`, Dependabot or Renovate. Add a scan gate. Evidence: `.github/workflows/ci.yml`, `SECURITY_AUDIT.md:318-323`. Type: repo.
 - **[SEC-14] CSP still allows `unsafe-inline` scripts.** `frontend/nginx.conf:24,83` keeps `script-src 'self' 'unsafe-inline'`. Move inline scripts out or add nonces/hashes, then drop `unsafe-inline`. Evidence: `frontend/nginx.conf:24,83`, `SECURITY_AUDIT.md:354-363`. Type: repo.
-- **[SEC-15] IE1 firm hash is still in a tracked document.** `SECURITY_AUDIT.md:216` contains the live `REACT_APP_SECOND_FIRM_HASH` value while the same section says the hash is no longer exposed. Redact it and rotate `IE1_FIRM_HASH` if it matches production. Evidence: `SECURITY_AUDIT.md:209-217`. Type: repo and external.
+- **[SEC-15] Rotate the IE1 firm hash.** `SECURITY_AUDIT.md` has been deleted, so the hash is no longer in a tracked document, but it remains in git history. Rotate `IE1_FIRM_HASH` if it matches production. Evidence: git history before `c8d97405`. Type: external.
 
 ## C. External verification
 
@@ -64,24 +62,17 @@
 ## D. Repo and documentation cleanup
 
 - **[DOC-01] DESIGN `ink-mute` fails WCAG AA.** `DESIGN.md:31` uses `#8A7565` at 4.36:1. The ledger already uses `#7E6C5C` at 5.02:1. Change the shared token or record the exception. Evidence: `DESIGN.md:31`, `frontend/src/features/ledger/ledger.css:20`. Type: repo.
-- **[DOC-02] `server.py` header is stale.** It still says "74 API endpoints ... 15 router modules". Replace it with a neutral pointer to `app/routers/__init__.py`. Evidence: `backend/server.py:5`, `backend/server.py:31-110`. Type: repo.
-- **[DOC-03] Four pages still lack the navigation shell.** `AnalyticsHubDashboard`, `Updates`, `BusinessInsights` and `StockReport` route elements have no `AppLayout`. Wrap them, or record why they are intentionally full-screen. Evidence: `frontend/src/App.js:280`, `:687`, `:1031`, `:1051`. Type: repo.
 - **[DOC-04] Supplier-ledger "Copy supplier link" action is missing.** The plan's action inventory requires it and the definition of done says every action must be reachable. Add `/ledger?supplier=<id>` clipboard copy or delete the action from the plan. Evidence: `Plans/SUPPLIER_LEDGER_2.0_PLAN.md:20`, `:241`, `frontend/src/pages/LedgerViewV2.js:609-673`. Type: repo.
 - **[DOC-05] `docs/AISENSY.md` is stale.** It says no webhook exists, review requests are not wired, and three campaigns cover all scenarios. Current code has the webhook, the review-request endpoint, and five campaign slots. Update or supersede the file. Evidence: `docs/AISENSY.md:29`, `:93-95`, `:131-135`, `backend/app/routers/aisensy_webhook.py:63`, `backend/app/config/__init__.py:192-208`. Type: repo.
-- **[DOC-06] `docs/APP_STUDY_A_TO_Z.md` is stale.** It says there are no frontend tests, coverage is three backend files, and POS still shows `NAV-26-xxxxxxxx`. Today there are 48 frontend suites, 136 backend test files, and no `NAV-26` string. Update or archive. Evidence: `docs/APP_STUDY_A_TO_Z.md:343-364`, `frontend/src`, `backend/tests/`. Type: repo.
 - **[DOC-07] `docs/DEPLOYMENT_RUNBOOK.md` image-tag claim is wrong.** It says every image is tagged with its git SHA; `deploy.sh` tags images `deploy-YYYYMMDD-HHMM`. Correct the rollback explanation. Evidence: `docs/DEPLOYMENT_RUNBOOK.md:14`, `deploy.sh:314-316`. Type: repo.
 - **[DOC-08] `docs/TESTING.md` body still describes 37 failures.** The new status block is correct, but the body still reads as current. Rewrite the measured baseline or clearly mark the old section historical. Evidence: `docs/TESTING.md:3-6`, `:31-128`. Type: repo.
 - **[DOC-09] `NAVRANG_COLOR_PALETTE.md` contradicts `DESIGN.md`.** The palette doc says emerald brand and amber accent; `DESIGN.md` specifies cream, gold and wine and forbids the emerald scheme. Add a superseded banner or merge the useful parts. Evidence: `NAVRANG_COLOR_PALETTE.md:10-15`, `DESIGN.md:24-45`. Type: repo.
 - **[DOC-10] `CONTEXT.md` has three contradictions.** It says the `barcode` field was removed while billing still reads it; it says `stock_items` are firm-scoped while `CLAUDE.md` lists them as shared; it says silver is undesigned while silver import tooling exists. Reconcile each with the code. Evidence: `CONTEXT.md:15`, `:76`, `:151`, `:152`, `:164`, `backend/app/database.py:680`, `backend/app/routers/billing.py:227`, `backend/scripts/import_silver_items.py`. Type: repo.
-- **[DOC-11] `BACKUP_NOTE.md` path and drill claims disagree with other docs.** Sections use `/opt/navrang`, while `CLAUDE.md` and `deploy.sh` use `~/navrang`. The file also says the restore drill was never run, while `CLAUDE.md` says it passed on Sep 16. Pick one truth and fix both. Evidence: `BACKUP_NOTE.md:15-16`, `:98-101`, `:125-128`, `CLAUDE.md:22`, `:768-769`. Type: repo and external.
-- **[DOC-12] `CLAUDE.md` header date is stale.** It says "last rewritten 2026-09-29 against f9e02bb2", but the file carries 2026-10-07 and 2026-10-27 content and HEAD is `395c454b`. Update the header or drop the date. Evidence: `CLAUDE.md:5`, `:10`, `:64`. Type: repo.
-- **[DOC-13] `ProtectedRoute` OR logic is undocumented.** The module check uses `.some`, so any one module grants access. Add a comment that this is intentional, or change to `.every` if not. Evidence: `frontend/src/auth/ProtectedRoute.js:69`, `ROUTING_ISSUES_QUICK_REF.md:110-118`. Type: repo.
 - **[DOC-14] Backlog items not yet scheduled.** 69 native `window.confirm()` calls, an async-button loading-state audit, and the permission coverage audit are all open backlog. Evidence: `FRONTEND_BUG_REPORT.md:120-160`, `frontend/src`, `CLAUDE.md:823-830`. Type: repo.
 - **[DOC-15] Customer-advances endpoint has no caller.** `GET /advances/customer/{customer_id}` exists but no frontend caller was found. Delete it or add the screen that uses it. Evidence: `backend/app/routers/advance.py:260`, `frontend/src`. Type: repo.
 - **[DOC-17] `.claude` skills call graph tools that do not exist.** The four skills start with `get_minimal_context` and name `semantic_search_nodes_tool`, `query_graph_tool`, `refactor_tool` and similar tools. This repo exposes the `graphify` CLI and MCP server instead, so the skills fail on their first step. Rewrite them against `graphify query`, `graphify path`, `graphify explain` and the graphify MCP tools. Evidence: `.claude/skills/debug-issue/SKILL.md:12-25`, `.claude/skills/explore-codebase/SKILL.md:12-26`, `.claude/skills/refactor-safely/SKILL.md:12-16`, `.claude/skills/review-changes/SKILL.md:12-15`. Type: repo.
 - **[DOC-18] Silver master import is never read by the app.** The silver guide promises item-name suggestions and melting/touch auto-fill, but `silver_item_master` is written by the import script and read nowhere in `backend/` or `frontend/`. The Stock Entry field is a plain text input. Either wire the lookup or mark the import as catalog-only. Evidence: `backend/scripts/README_SILVER_IMPORT.md:90-95`, `backend/scripts/import_silver_items.py:101-126`, `frontend/src/pages/StockEntry.js:907`. Type: repo.
 - **[DOC-19] Silver import README uses a dead path.** It tells the operator to `cd /Users/vrajanandpara/documents/github/navrang/backend/scripts`, but that checkout does not exist. Use a repo-relative `cd backend/scripts`. Evidence: `backend/scripts/README_SILVER_IMPORT.md:63`. Type: repo.
-- **[DOC-20] GST root-cause docs conflict.** `GST_BUG_ANALYSIS.md` says an admin manually selected IGST for invoice `NJ/1/INV/0090`, while `GST_DELIVERY_LOCATION_FIX.md` says the automatic logic used `customer.state` instead of the delivery place. Reconcile the two before using either as a post-mortem. Evidence: `GST_BUG_ANALYSIS.md:5-20`, `GST_DELIVERY_LOCATION_FIX.md:17-37`. Type: repo.
 
 ## E. Personal and business
 

@@ -656,7 +656,7 @@ async def _create_share_document(
 async def create_gallery_share(
     payload: CreateGalleryShareRequest,
     request: Request,
-    current_user: dict = Depends(require_stock_view),
+    current_user: dict = Depends(require_stock_edit),
 ):
     document, token = await _create_share_document(payload, current_user)
 
@@ -745,7 +745,7 @@ async def update_gallery_share(
     share_id: str,
     payload: UpdateGalleryShareRequest,
     request: Request,
-    current_user: dict = Depends(require_stock_view),
+    current_user: dict = Depends(require_stock_edit),
 ):
     share = await database.db.stock_gallery_shares.find_one({"id": share_id})
     if not share:
@@ -836,7 +836,7 @@ async def update_gallery_share(
 async def duplicate_gallery_share(
     share_id: str,
     duplicate_request: DuplicateGalleryShareRequest,
-    current_user: dict = Depends(require_stock_view),
+    current_user: dict = Depends(require_stock_edit),
 ):
     share = await database.db.stock_gallery_shares.find_one({"id": share_id})
     if not share:

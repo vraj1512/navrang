@@ -2,7 +2,7 @@
 Navrang Jewellers API Server - Phase 2 (Modular Architecture)
 
 This is the main FastAPI application that integrates all modular routers.
-All 74 API endpoints are now organized into 15 router modules.
+Routers are registered in `app/routers/__init__.py` and wired in this file.
 """
 from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
