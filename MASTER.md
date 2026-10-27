@@ -4,6 +4,7 @@
 **Scope:** all 66 tracked markdown files in `downloads/navrang`.
 **Method:** six verification agents (core docs, bug and security reports, `docs/`, `Plans/`, `personal md/`, READMEs and skills) plus manual checks. Every claim was checked against current code, tests, and git history. A commit message alone was not accepted as proof.
 **What this file is:** the single list of unresolved work. Fixed, stale, duplicate, and non-actionable claims were cleared. Historical detail stays in the original files and in `docs/_verify/`.
+**Open items:** 56. Everything here is unresolved. Resolved history is deliberately absent.
 **How to use:** pick an ID, do the next action, then delete the entry. Do not add resolved history here.
 
 ## Priority board
@@ -95,15 +96,15 @@ An unrequested customer-feature change set is present in the working tree. It is
 
 ## Coverage
 
-All 66 tracked markdown files were triaged. Detail lives in `docs/_verify/`.
+All 66 tracked markdown files were triaged. The full file list is in `docs/_verify/MANIFEST.md`.
 
-| Group | Files | Result |
+| Group | Files | Verification detail |
 |---|---|---|
-| Core | `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `BUSINESS_RULES.md`, `DESIGN.md`, `NAVRANG_COLOR_PALETTE.md`, `STOCK_SYSTEM_FEATURES.md`, `BACKUP_NOTE.md` | 6 open, 6 fixed, 2 stale, 1 duplicate, 3 non-actionable |
-| Bug and security reports | `VERIFIED_ISSUES_REPORT.md`, `SECURITY_AUDIT.md`, `INVENTORY_STOCK_BUG_REPORT.md`, `ROUTING_ANALYSIS.md`, `ROUTING_ISSUES_QUICK_REF.md`, `GST_BUG_ANALYSIS.md`, `GST_BUG_FIXED.md`, `GST_DELIVERY_LOCATION_FIX.md`, `FRONTEND_BUG_AUDIT_REPORT.md`, `FRONTEND_BUG_REPORT.md`, `FRONTEND_FINAL_REPORT.md`, `FRONTEND_FIXES_ELI5.md` | 17 open, 9 fixed, 4 stale, 3 duplicate |
-| `docs/` | 13 files under `docs/` | 7 open, 6 fixed, 10 stale, 1 duplicate, 6 non-actionable |
-| Plans and notebook | 6 files under `Plans/`, 2 under `.notebook/` | 5 open, 4 fixed, 9 stale, 6 non-actionable |
-| Personal | 12 files under `personal md/` | 4 open, 2 stale, 5 duplicate, 12 non-actionable |
-| READMEs, skills, changelog | Android, design, print bridge, widgets, `.claude/skills/`, `frontend/CHANGELOG.md` | 5 open, 2 stale, rest non-actionable |
+| Core | `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `BUSINESS_RULES.md`, `DESIGN.md`, `NAVRANG_COLOR_PALETTE.md`, `STOCK_SYSTEM_FEATURES.md`, `BACKUP_NOTE.md` | `docs/_verify/core.md` |
+| Bug and security reports | `VERIFIED_ISSUES_REPORT.md`, `SECURITY_AUDIT.md`, `INVENTORY_STOCK_BUG_REPORT.md`, `ROUTING_ANALYSIS.md`, `ROUTING_ISSUES_QUICK_REF.md`, `GST_BUG_ANALYSIS.md`, `GST_BUG_FIXED.md`, `GST_DELIVERY_LOCATION_FIX.md`, `FRONTEND_BUG_AUDIT_REPORT.md`, `FRONTEND_BUG_REPORT.md`, `FRONTEND_FINAL_REPORT.md`, `FRONTEND_FIXES_ELI5.md` | `docs/_verify/bugs.md`, `docs/_verify/bugs_validation.md` |
+| `docs/` | 13 files under `docs/` | `docs/_verify/docs.md` |
+| Plans and notebook | 6 files under `Plans/`, 2 under `.notebook/` | `docs/_verify/plans.md` |
+| Personal | 12 files under `personal md/` | `docs/_verify/personal.md` |
+| READMEs, skills, changelog | Android, design, print bridge, widgets, `.claude/skills/`, `frontend/CHANGELOG.md` | `docs/_verify/readmes.md` |
 
-Everything not listed above was verified as fixed, stale, duplicate, or non-actionable and was cleared. The most important cleared items were: the 37 known test failures, the missing frontend CI test step, 27 pages given the shared navigation shell (4 remain), non-transactional settlements and supplier returns, float money math, the IE1 clear orphan path, the GST and inventory bug reports, and the SECURITY_AUDIT findings that its own 2026-10-22 update marks as corrected.
+Everything not listed above was cleared after code, test, or commit verification. Classification detail is in `docs/_verify/`.
