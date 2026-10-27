@@ -2663,7 +2663,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(customers): household money, quality scorecard, saved segments, timeline and occasions",commit:"ae97bbb4"},
     {type:"fix",title:"fix(ops): the health screen reports real backup health",commit:"68c8ee10"},
     {type:"fix",title:"fix(ui): complete the shared navigation shell",commit:"68c8ee10"},
-    {type:"fix",title:"fix(stock): product photos load from old URLs and supplier tags",commit:"9f594b24"}
+    {type:"fix",title:"fix(stock): product photos load from old URLs and supplier tags",commit:"9f594b24"},
+    {type:"fix",title:"fix(stock): the stock list loads again instead of asking for a request body",commit:"5a379c26"}
   ]}
 ];
 export default GIT_UPDATES;
