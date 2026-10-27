@@ -1364,7 +1364,6 @@ async def get_stock_by_idempotency_key(
 # IMPORTANT: stock_items are SHARED across all firms by owner decision.
 # firm_id filtering is intentionally absent from all stock read endpoints.
 # See CLAUDE.md "IE1 Multi-Firm Mode" section for architecture rationale.
-@router.get("", response_model=StockListResponse)
 async def _attach_invoice_photos(items: list) -> list:
     """Append the photos recorded on the invoices that sold these tags.
 
@@ -1412,6 +1411,7 @@ async def _attach_invoice_photos(items: list) -> list:
     return items
 
 
+@router.get("", response_model=StockListResponse)
 async def list_stock_items(
     request: Request,
     page: int = Query(1, ge=1, description="Page number"),
