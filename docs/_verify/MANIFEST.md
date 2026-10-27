@@ -94,6 +94,7 @@ These were created to record the verification and are not part of the original 6
 - `docs/_verify/BRIEF.md`
 - `docs/_verify/bugs.md`
 - `docs/_verify/bugs_validation.md`
+- `docs/_verify/bugs_coverage_matrix.md`
 - `docs/_verify/core.md`
 - `docs/_verify/docs.md`
 - `docs/_verify/personal.md`

@@ -93,7 +93,7 @@ All 66 tracked markdown files were triaged. The full file list is in `docs/_veri
 | Group | Files | Verification detail |
 |---|---|---|
 | Core | 6 remaining; 2 old status notes deleted | `docs/_verify/core.md` |
-| Bug and security reports | 12 reports deleted after consolidation | `docs/_verify/bugs.md`, `docs/_verify/bugs_validation.md` |
+| Bug and security reports | 12 reports deleted after consolidation | `docs/_verify/bugs.md`, `docs/_verify/bugs_validation.md`, `docs/_verify/bugs_coverage_matrix.md` |
 | `docs/` | 10 remaining; 3 old reports deleted | `docs/_verify/docs.md` |
 | Plans and notebook | 5 plans plus 2 notebook files remain; 1 old plan deleted | `docs/_verify/plans.md` |
 | Personal | 12 files remain | `docs/_verify/personal.md` |
