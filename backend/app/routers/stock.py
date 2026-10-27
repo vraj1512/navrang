@@ -1365,6 +1365,53 @@ async def get_stock_by_idempotency_key(
 # firm_id filtering is intentionally absent from all stock read endpoints.
 # See CLAUDE.md "IE1 Multi-Firm Mode" section for architecture rationale.
 @router.get("", response_model=StockListResponse)
+async def _attach_invoice_photos(items: list) -> list:
+    """Append the photos recorded on the invoices that sold these tags.
+
+    A stock item keeps the photo reference it had when it was created. That
+    object can be replaced or purged later, leaving the tag with a dead
+    reference and no picture anywhere in stock. The bill that sold the tag
+    usually holds a newer photo of the same piece, so hand those to the client
+    as extra candidates: the browser walks them and paints the first one that
+    loads. Nothing is written; the stored stock record is left as it is.
+    """
+    keys: list = []
+    for item in items:
+        if item.tag_number is None:
+            continue
+        keys.append(str(item.tag_number))
+        if str(item.tag_number).isdigit():
+            keys.append(int(item.tag_number))
+    if not keys:
+        return items
+
+    photos: dict[str, list[str]] = {}
+    sold_lines = database.db.invoices.find(
+        {"items.barcode": {"$in": keys}},
+        {"items.barcode": 1, "items.item_id": 1, "items.item_image": 1, "items.item_images": 1},
+    )
+    async for invoice in sold_lines:
+        for line in invoice.get("items") or []:
+            reference = line.get("barcode") or line.get("item_id")
+            if reference is None:
+                continue
+            bucket = photos.setdefault(str(reference), [])
+            for candidate in [line.get("item_image"), *(line.get("item_images") or [])]:
+                if candidate and candidate not in bucket:
+                    bucket.append(candidate)
+
+    for item in items:
+        extra = photos.get(str(item.tag_number)) or []
+        if not extra:
+            continue
+        merged = list(item.image_urls or [])
+        for candidate in extra:
+            if candidate not in merged:
+                merged.append(candidate)
+        item.image_urls = merged
+    return items
+
+
 async def list_stock_items(
     request: Request,
     page: int = Query(1, ge=1, description="Page number"),
@@ -1454,6 +1501,10 @@ async def list_stock_items(
     # Get items
     cursor = database.db.stock_items.find(query).sort("entry_date", -1).skip(skip).limit(page_size)
     items = [StockItem(**doc) async for doc in cursor]
+
+    # Sold tags can carry a photo reference whose object was since replaced or
+    # purged; the selling bill usually still has a live one.
+    items = await _attach_invoice_photos(items)
 
     return StockListResponse(
         items=items,

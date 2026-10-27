@@ -91,17 +91,23 @@ const TAG_WORKFLOW = {
 
 function StockImagePreview({ item, onOpen }) {
   const imageEntries = getStockImageDisplayEntries(item);
-  const imageUrl = imageEntries[0]?.url;
-  const [imageFailed, setImageFailed] = useState(false);
+  // A sold tag can carry a photo reference whose object was replaced or purged.
+  // The list also receives the selling bill's photos, so walk the candidates and
+  // paint the first one that actually loads instead of showing a dead tile.
+  const [attempt, setAttempt] = useState(0);
+  const signature = imageEntries.map((entry) => entry.url).join('|');
 
   useEffect(() => {
-    setImageFailed(false);
-  }, [imageUrl]);
+    setAttempt(0);
+  }, [signature]);
+
+  const imageUrl = imageEntries[attempt]?.url;
+  const imageFailed = !imageUrl;
 
   return (
     <button
       type="button"
-      onClick={() => imageUrl && !imageFailed && onOpen({ item, imageEntries })}
+      onClick={() => imageUrl && !imageFailed && onOpen({ item, imageEntries: imageEntries.slice(attempt) })}
       disabled={!imageUrl || imageFailed}
       className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#E7D9BE] bg-[#F7F4EF] text-[#A99889] transition hover:border-[#B58A3A] disabled:cursor-default disabled:opacity-80 md:h-24 md:w-24"
       aria-label={imageUrl && !imageFailed ? `View jewellery photo for tag ${item.tag_number}` : `No jewellery photo for tag ${item.tag_number}`}
@@ -114,9 +120,9 @@ function StockImagePreview({ item, onOpen }) {
             alt={`${item.item_name || 'Jewellery'} · tag ${item.tag_number}`}
             loading="lazy"
             decoding="async"
-            onError={() => setImageFailed(true)}
+            onError={() => setAttempt((current) => current + 1)}
             className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
-            style={{ transform: `rotate(${imageEntries[0]?.rotation || 0}deg)` }}
+            style={{ transform: `rotate(${imageEntries[attempt]?.rotation || 0}deg)` }}
           />
           {imageEntries.length > 1 && (
             <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white">
