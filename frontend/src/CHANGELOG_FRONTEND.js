@@ -412,7 +412,7 @@ const CHANGELOG = [
       {
         emoji: '📷',
         what: 'Photos stop going blank',
-        eli5: 'Invoice and stock photos now fall back to a live image instead of an empty box. A sold tag keeps a photo the browser can actually load.',
+        eli5: 'Invoice and stock photos now fall back to a live image instead of an empty box. A sold tag keeps a photo the browser can actually load, older photo links and supplier-tag photos are recognised, and the image endpoint accepts the old full-URL form.',
       },
       {
         emoji: '🧹',
