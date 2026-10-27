@@ -1,5 +1,7 @@
 ## graphify
 
+Open work is consolidated in `MASTER.md`. Read it before starting a new task, and do not create another status report.
+
 This project has a knowledge graph at `graphify-out/` covering the FastAPI backend (the "navrang server"), the React frontend, and the Android handheld code.
 
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.

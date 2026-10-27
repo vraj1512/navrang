@@ -31,6 +31,7 @@ Copper Core, stock sets) were missing, and several facts were wrong.
 
 | File | What it is |
 |---|---|
+| [`MASTER.md`](MASTER.md) | The single list of unresolved work. Start here. |
 | `CLAUDE.md` (this file) | How the app is built, how to change it safely, what exists |
 | [`BUSINESS_RULES.md`](BUSINESS_RULES.md) | The domain rules encoded in code, with `file:line` citations, plus the open contradictions |
 | [`docs/TESTING.md`](docs/TESTING.md) | How to run the suites, the measured baseline, the known failures |
