@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { get, del } from '../utils/api';
@@ -414,11 +413,6 @@ const DataManagement = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
-      <Header
-        title="Data Management"
-        subtitle="⚠️ Admin Only - Review and delete individual entries carefully"
-      />
-
       <div className="container mx-auto px-4 py-6">
         {/* Warning Banner */}
         <Card className="p-4 mb-6 bg-red-50 dark:bg-red-900/30 border-red-300 dark:border-red-700 transition-colors">

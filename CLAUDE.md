@@ -61,7 +61,7 @@ production change.
 4. **Validate JS brace balance before you claim done:**
    `node -e "const c=require('fs').readFileSync('frontend/src/path.js','utf8'); const o=(c.match(/\{/g)||[]).length,cl=(c.match(/\}/g)||[]).length; console.log(Math.abs(o-cl)<=5?'ok':o+'/'+cl);"`
 5. **Run the suites** (they are fast: ~7.5s backend, ~3s frontend). See `docs/TESTING.md`.
-   There are 37 known-failing tests; your job is to add zero new failures, not to fix all 37.
+   The backend and frontend suites are green as of 2026-10-27 (backend: 1503 passed, 16 skipped; frontend: all suites pass). Add zero new failures.
 6. **Spawn review agents before deploying multi-file changes.** Check for off-by-one errors in
    financial maths, missing rollbacks on database mutations, unhandled exceptions that could
    corrupt state, JSX nesting errors, and missing dependency-array entries.

@@ -1,4 +1,9 @@
 # FINAL BUG REPORT — Navrang Jewellers ERP Frontend
+
+> **Status update, 2026-10-27:** the three navigation/permission items below are resolved.
+> The affected routes now render inside `AppLayout`, and the duplicate standalone headers were
+> removed from Module1Dashboard, UserManagement, JewelleryCard and DataManagement. The Challan
+> and Payment Reminders routes already carry the matching module guards.
 **Audit Date:** 2026-08-20  
 **Auditor:** Autonomous agent team (6 agents) + manual verification  
 **Scope:** Production React frontend at `/Users/vrajanandpara/Documents/GitHub/navrang/frontend/src`

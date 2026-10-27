@@ -6,7 +6,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -204,11 +203,6 @@ const JewelleryCard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-purple-100 dark:from-gray-900 dark:via-purple-900 dark:to-gray-900 transition-colors">
-      <Header
-        title="Jewellery Card"
-        subtitle="Create jewellery cards with photos and send to centers"
-      />
-
       <div className="container mx-auto px-4 py-6 max-w-4xl">
         <Card className="overflow-hidden border-2 border-purple-200 dark:border-purple-800 shadow-2xl">
           {/* Header */}
