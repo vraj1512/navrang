@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import Header from '../components/Header';
 import { Card } from '../components/ui/card';
 
 const Module1Dashboard = () => {
@@ -69,11 +68,6 @@ const Module1Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
-      <Header
-        title="Supplier & Jewellery Management"
-        subtitle="Complete jewellery business management system"
-      />
-
       <div className="container mx-auto px-4 py-6">
         {/* Welcome Section */}
         <div className="text-center mb-8">

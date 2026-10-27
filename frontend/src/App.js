@@ -12,6 +12,7 @@ import { PanicProvider } from "./contexts/PanicContext";
 import { SecondFirmProvider } from "./contexts/SecondFirmContext";
 // PanicBanner removed — Ghost Mode v2: zero visual indicators
 import ProtectedRoute from "./auth/ProtectedRoute";
+import AppLayout from "./components/AppLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
 import BiometricSetupModal from "./components/BiometricSetupModal";
 import PageLoader from "./components/PageLoader";
@@ -240,7 +241,7 @@ function App() {
                         path="/karigar-dashboard"
                         element={
                           <ProtectedRoute requiredRoles={['karigar']}>
-                            <KarigarDashboard />
+                            <AppLayout><KarigarDashboard /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -317,7 +318,7 @@ function App() {
                         path="/suppliers"
                         element={
                           <ProtectedRoute>
-                            <Module1Dashboard />
+                            <AppLayout><Module1Dashboard /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -325,7 +326,7 @@ function App() {
                         path="/supplier-master"
                         element={
                           <ProtectedRoute requiredModules={['suppliers']}>
-                            <SupplierMaster />
+                            <AppLayout><SupplierMaster /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -341,7 +342,7 @@ function App() {
                         path="/jewellery-entry"
                         element={
                           <ProtectedRoute requiredModules={['jewellery']}>
-                            <JewelleryEntry />
+                            <AppLayout><JewelleryEntry /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -366,7 +367,7 @@ function App() {
                         path="/ledger-v1"
                         element={
                           <ProtectedRoute requiredModules={['ledger']}>
-                            <LedgerView />
+                            <AppLayout><LedgerView /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -374,7 +375,7 @@ function App() {
                         path="/master-ledger-analytics"
                         element={
                           <ProtectedRoute requiredModules={['ledger']}>
-                            <MasterLedgerAnalytics />
+                            <AppLayout><MasterLedgerAnalytics /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -382,7 +383,7 @@ function App() {
                         path="/settlement"
                         element={
                           <ProtectedRoute requiredModules={['settlements']}>
-                            <SettlementForm />
+                            <AppLayout><SettlementForm /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -390,7 +391,7 @@ function App() {
                         path="/supplier-returns"
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['settlements']}>
-                            <SupplierReturnForm />
+                            <AppLayout><SupplierReturnForm /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -398,7 +399,7 @@ function App() {
                         path="/purge"
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
-                            <PurgeModule />
+                            <AppLayout><PurgeModule /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -434,7 +435,7 @@ function App() {
                         path="/customer-installments"
                         element={
                           <ProtectedRoute requiredModules={['installments']}>
-                            <CustomerInstallments />
+                            <AppLayout><CustomerInstallments /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -444,7 +445,7 @@ function App() {
                         path="/jewellery-card"
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                            <JewelleryCard />
+                            <AppLayout><JewelleryCard /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -464,7 +465,7 @@ function App() {
                         path="/data-management"
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
-                            <DataManagement />
+                            <AppLayout><DataManagement /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -516,7 +517,7 @@ function App() {
                         path="/orders/hub"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderHub />
+                            <AppLayout><OrderHub /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -526,7 +527,7 @@ function App() {
                         path="/orders/dashboard"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderDashboard />
+                            <AppLayout><OrderDashboard /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -546,7 +547,7 @@ function App() {
                         path="/orders/:id"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderDetail />
+                            <AppLayout><OrderDetail /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -556,7 +557,7 @@ function App() {
                         path="/orders/new"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderForm />
+                            <AppLayout><OrderForm /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -566,7 +567,7 @@ function App() {
                         path="/orders/:id/edit"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderForm />
+                            <AppLayout><OrderForm /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -576,7 +577,7 @@ function App() {
                         path="/orders/voice"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <VoiceOrderEntry />
+                            <AppLayout><VoiceOrderEntry /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -586,7 +587,7 @@ function App() {
                         path="/orders/scan"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <ScanOrderEntry />
+                            <AppLayout><ScanOrderEntry /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -596,7 +597,7 @@ function App() {
                         path="/orders/templates"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderTemplates />
+                            <AppLayout><OrderTemplates /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -606,7 +607,7 @@ function App() {
                         path="/orders/templates/create"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderTemplateForm />
+                            <AppLayout><OrderTemplateForm /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -616,7 +617,7 @@ function App() {
                         path="/orders/templates/edit/:id"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderTemplateForm />
+                            <AppLayout><OrderTemplateForm /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -636,7 +637,7 @@ function App() {
                         path="/orders/reports"
                         element={
                           <ProtectedRoute requiredModules={['orders']}>
-                            <OrderReports />
+                            <AppLayout><OrderReports /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -646,7 +647,7 @@ function App() {
                         path="/customer-debits"
                         element={
                           <ProtectedRoute requiredModules={['customers']}>
-                            <CustomerDebits />
+                            <AppLayout><CustomerDebits /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -806,7 +807,7 @@ function App() {
                         path="/cash-flow"
                         element={
                           <ProtectedRoute requiredModules={['cash_flow']}>
-                            <CashFlow />
+                            <AppLayout><CashFlow /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -816,7 +817,7 @@ function App() {
                         path="/parcel-delivery"
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']}>
-                            <ParcelDelivery />
+                            <AppLayout><ParcelDelivery /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -885,7 +886,7 @@ function App() {
                         path="/export-center"
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
-                            <ExportCenterPage />
+                            <AppLayout><ExportCenterPage /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -991,7 +992,7 @@ function App() {
                         path="/bring-back-challan"
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['billing']}>
-                            <BringBackChallanList />
+                            <AppLayout><BringBackChallanList /></AppLayout>
                           </ProtectedRoute>
                         }
                       />

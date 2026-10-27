@@ -1,5 +1,10 @@
 # Testing
 
+> **Status update, 2026-10-27:** the 37 pre-existing failures below are fixed. Fresh runs today:
+> backend `1503 passed, 16 skipped` (1519 collected), frontend all suites pass, and the
+> production build passes. CI now runs the frontend suite as well as the backend suite. The
+> 2026-09-29 baseline is kept below as historical context.
+
 Measured on **2026-09-29** at commit **f9e02bb2**, clean tree. Numbers are measured, not estimated.
 
 ## What to run before you push

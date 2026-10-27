@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import AppLayout from '../components/AppLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -530,8 +529,6 @@ const UserManagement = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
-      <Header title="User Management" subtitle="Manage system users and roles" />
-      
       <div className="container mx-auto px-4 py-6">
         {/* Add User Button */}
         <div className="mb-6 flex justify-between items-center">
