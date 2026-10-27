@@ -119,7 +119,7 @@ export default function Updates() {
           </div>
           <div className="flex items-center gap-2">
             <Package size={18} className="text-emerald-600" />
-            <span className="text-xs font-bold text-emerald-600">v2.0</span>
+            <span className="text-xs font-bold text-emerald-600">{latestVersion || 'v2.1.0'}</span>
           </div>
         </div>
       </div>
