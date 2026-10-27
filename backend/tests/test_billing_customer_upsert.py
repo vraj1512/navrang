@@ -139,3 +139,40 @@ def test_create_draft_invoice_is_idempotent_by_key(monkeypatch):
     invoices.insert_one.assert_not_awaited()
     audit.assert_not_awaited()
 
+
+
+def test_upsert_customer_persists_occasions_for_a_new_customer():
+    customers = FakeCustomers([])
+    billing.database.db = SimpleNamespace(customers=customers)
+
+    result = asyncio.run(billing._upsert_customer_from_invoice({
+        "customer_name": "New Customer",
+        "customer_whatsapp": "9876543210",
+        "customer_birthday": "1990-01-01",
+        "customer_anniversary": "2010-01-01",
+    }))
+
+    assert result == customers.inserts[0]["id"]
+    assert customers.inserts[0]["birthday"] == "1990-01-01"
+    assert customers.inserts[0]["anniversary"] == "2010-01-01"
+
+
+def test_upsert_customer_updates_occasions_without_touching_other_profile_fields():
+    customers = FakeCustomers([
+        {"_id": "cust-1", "id": "cust-1", "name": "Vivek", "contact": "8160037427",
+         "birthday": "1990-01-01", "anniversary": None, "deleted_at": None},
+    ])
+    billing.database.db = SimpleNamespace(customers=customers)
+
+    asyncio.run(billing._upsert_customer_from_invoice({
+        "customer_id": "cust-1",
+        "customer_name": "Vivek",
+        "customer_birthday": "1991-02-02",
+        "customer_anniversary": "2012-03-04",
+        "customer_address": "",
+    }))
+
+    updated = customers.updates[0][1]["$set"]
+    assert updated["birthday"] == "1991-02-02"
+    assert updated["anniversary"] == "2012-03-04"
+    assert "address" not in updated

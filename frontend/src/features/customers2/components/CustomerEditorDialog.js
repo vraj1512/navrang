@@ -17,6 +17,8 @@ function blankForm() {
     name: '',
     father_name: '',
     contact: '',
+    birthday: '',
+    anniversary: '',
     address: '',
     village: '',
     city: '',
@@ -39,6 +41,8 @@ function fromCustomer(customer) {
     name: customer.name || '',
     father_name: customer.father_name || '',
     contact: String(customer.contact || '').replace(/\D/g, '').slice(-10),
+    birthday: customer.birthday || '',
+    anniversary: customer.anniversary || '',
     address: customer.address || '',
     village: customer.village || '',
     city: customer.city || '',
@@ -98,6 +102,8 @@ export default function CustomerEditorDialog({ open, onOpenChange, customer, onS
       name: form.name.trim(),
       father_name: form.father_name.trim() || null,
       contact: form.contact || null,
+      birthday: form.birthday || null,
+      anniversary: form.anniversary || null,
       address: form.address.trim() || null,
       village: form.village.trim() || null,
       city: form.city.trim() || null,
@@ -182,6 +188,10 @@ export default function CustomerEditorDialog({ open, onOpenChange, customer, onS
                     placeholder="98257 86760"
                   />
                 </Field>
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Birthday"><input type="date" value={form.birthday} onChange={(event) => set('birthday', event.target.value)} className={FIELD} /></Field>
+                <Field label="Anniversary"><input type="date" value={form.anniversary} onChange={(event) => set('anniversary', event.target.value)} className={FIELD} /></Field>
               </div>
             </section>
 

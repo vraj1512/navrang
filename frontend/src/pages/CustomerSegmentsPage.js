@@ -6,6 +6,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import SavedSegments from '../features/customers2/components/SavedSegments';
 
 const SEGMENT_COLORS = {
   vip: 'bg-amber-100 text-amber-800 border-amber-200',
@@ -51,6 +52,7 @@ export default function CustomerSegmentsPage() {
       </header>
 
       <main className="px-4 md:px-8 py-4 pb-24 md:pb-8">
+        <SavedSegments />
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-5">
           <button
             onClick={() => setSelected(null)}

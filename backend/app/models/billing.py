@@ -156,6 +156,8 @@ class InvoiceCreate(BaseModel):
     customer_father_name: Optional[str] = None
     customer_id: Optional[str] = None
     customer_community: Optional[str] = None
+    customer_birthday: Optional[str] = None
+    customer_anniversary: Optional[str] = None
     delivery_location: Optional[str] = "Gujarat"  # Place of Supply for GST (where goods delivered)
     # B2B / GST fields
     customer_gstin: Optional[str] = None
@@ -214,6 +216,8 @@ class FinalizedInvoiceCorrection(BaseModel):
     customer_gstin: Optional[str] = None
     customer_business_name: Optional[str] = None
     customer_community: Optional[str] = None
+    customer_birthday: Optional[str] = None
+    customer_anniversary: Optional[str] = None
     delivery_location: Optional[str] = None  # Place of Supply for GST (where goods delivered)
     is_b2b: Optional[bool] = None
     place_of_supply: Optional[str] = None
@@ -284,6 +288,9 @@ class Invoice(BaseModel):
     customer_aadhar: Optional[str] = None
     customer_pan: Optional[str] = None
     customer_father_name: Optional[str] = None
+    customer_community: Optional[str] = None
+    customer_birthday: Optional[str] = None
+    customer_anniversary: Optional[str] = None
 
     items: List[InvoiceLineItem] = []
 

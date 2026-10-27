@@ -1,0 +1,5 @@
+# Customer celebrations integration
+
+Import `CustomerCelebrations` from `src/components/CustomerCelebrations` and render `<CustomerCelebrations />` in an authorized customer-facing area. The customer directory renders it lazily inside a collapsed "Birthdays and anniversaries" panel. It uses the authenticated API client and reads every page of `GET /api/customers`; the signed-in user needs customer access. It displays failures and supports retry. The response fields are `birthday` and `anniversary`, each a calendar date in `YYYY-MM-DD` format. Missing or invalid dates are ignored. The greeting is a suggested text only and is not sent automatically.
+
+The optional `month` prop is a number from 1 through 12, useful for previews and tests. By default the browser's current local month is used. February 29 is displayed only in February. Because the endpoint has no month filter, mounting the component loads the full customer list across pages. Remount it when the active firm or customer data changes to refresh it.

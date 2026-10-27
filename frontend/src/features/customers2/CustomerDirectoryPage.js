@@ -9,6 +9,9 @@ import { groupHouseholds } from './lib/households';
 import { buildRosterHtml, openRoster } from './lib/roster';
 import DirectoryMasthead from './components/DirectoryMasthead';
 import DirectorySummary from './components/DirectorySummary';
+import CustomerQualityScorecard from './components/CustomerQualityScorecard';
+import SavedSegments from './components/SavedSegments';
+import CustomerCelebrations from '../../components/CustomerCelebrations';
 import DirectoryIndexRail from './components/DirectoryIndexRail';
 import DirectoryFilters from './components/DirectoryFilters';
 import DirectoryTable from './components/DirectoryTable';
@@ -364,6 +367,28 @@ export default function CustomerDirectoryPage() {
             onReviewDuplicates={() => selectView('duplicates')}
           />
 
+          <CustomerQualityScorecard
+            facets={facets}
+            directoryLoading={directory.loading}
+            directoryError={directory.error}
+            duplicateCount={duplicates.count}
+            duplicatesLoading={duplicates.loading}
+            duplicatesError={duplicates.error}
+            onMissingPhone={() => { resetFilters(); selectView('no_phone'); }}
+            onDuplicates={() => { resetFilters(); selectView('duplicates'); }}
+          />
+
+          <details className="mt-4 rounded-[18px] border border-[#E7DCC6] bg-white p-4">
+            <summary className="cursor-pointer font-semibold">Saved segments</summary>
+            <SavedSegments filters={{ q: query, view, city, tag, sort, direction }} onApply={(filters) => {
+              setQuery(filters.q || ''); setView(filters.view || 'all'); setCity(filters.city || '');
+              setTag(filters.tag || ''); setSort(filters.sort || 'name'); setDirection(filters.direction || 'asc');
+              setReviewMode(false); setPage(1);
+            }} />
+          </details>
+
+          <CelebrationsPanel />
+
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
             <DirectoryIndexRail
               facets={facets}
@@ -563,4 +588,12 @@ export default function CustomerDirectoryPage() {
       </div>
     </AppLayout>
   );
+}
+
+function CelebrationsPanel() {
+  const [open, setOpen] = useState(false);
+  return <details className="mt-4 rounded-[18px] border border-[#E7DCC6] bg-white p-4" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer font-semibold">Birthdays and anniversaries</summary>
+    {open && <CustomerCelebrations />}
+  </details>;
 }

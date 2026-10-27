@@ -24,6 +24,7 @@ from app.services.cache_service import connect_redis, close_redis
 from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.auth_middleware import AuthenticationMiddleware
 from app.dependencies import require_role
+from app.routers.family_rollups import router as family_rollups_router
 from app.models.user import UserRole
 from app.utils.security import decode_token
 
@@ -111,6 +112,7 @@ from app.routers.whatsapp_campaigns import router as whatsapp_campaigns_router
 from app.routers.whatsapp_inbox import router as whatsapp_inbox_router
 from app.routers.whatsapp_inbox import conversations_router as whatsapp_conversations_router
 from app.routers.whatsapp_insights import router as whatsapp_insights_router
+from app.routers.customer_segments import router as customer_segments_router
 from app.routers.whatsapp_segments import router as whatsapp_segments_router
 from app.routers.whatsapp_automations import router as whatsapp_automations_router
 from app.routers.whatsapp_contacts import router as whatsapp_contacts_router
@@ -383,7 +385,9 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(users_router, prefix="/api")
 app.include_router(approvals_router, prefix="/api")
 app.include_router(modules_router, prefix="/api")
+app.include_router(family_rollups_router, prefix="/api")
 app.include_router(customers_router, prefix="/api")
+app.include_router(customer_segments_router, prefix="/api")
 app.include_router(customer_crm_router, prefix="/api")
 app.include_router(ai_safety_router, prefix="/api")
 app.include_router(installments_router, prefix="/api")
