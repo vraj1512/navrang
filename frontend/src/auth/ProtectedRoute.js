@@ -66,6 +66,8 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
   // Check module access requirements
   if (requiredModules) {
     const modules = Array.isArray(requiredModules) ? requiredModules : [requiredModules];
+    // Intentional: ANY listed module grants access. Keep this OR semantics unless
+    // every route that passes multiple modules is re-checked.
     const hasAccess = modules.some(moduleId => hasModuleAccess(moduleId));
 
     if (!hasAccess) {

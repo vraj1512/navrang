@@ -277,7 +277,7 @@ function App() {
                         path="/analytics/hub-dashboard"
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
-                            <AnalyticsHubDashboard />
+                            <AppLayout><AnalyticsHubDashboard /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -687,7 +687,7 @@ function App() {
                         path="/stock/report"
                         element={
                           <ProtectedRoute requiredRoles={['admin']}>
-                            <StockReport />
+                            <AppLayout><StockReport /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -1028,7 +1028,7 @@ function App() {
                         path="/updates"
                         element={
                           <ProtectedRoute>
-                            <Updates />
+                            <AppLayout><Updates /></AppLayout>
                           </ProtectedRoute>
                         }
                       />
@@ -1048,7 +1048,7 @@ function App() {
                         path="/insights"
                         element={
                           <ProtectedRoute>
-                            <BusinessInsights />
+                            <AppLayout><BusinessInsights /></AppLayout>
                           </ProtectedRoute>
                         }
                       />

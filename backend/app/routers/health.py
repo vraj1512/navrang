@@ -12,6 +12,7 @@ from app.services import cache_service
 from app.dependencies import get_current_user, require_role
 from app.models.user import UserRole
 from app.tasks.voucher_cleanup import cleanup_old_vouchers, get_voucher_cleanup_stats
+from app.routers.system_ops import _backup_health
 
 
 
@@ -240,11 +241,12 @@ async def system_health_metrics(_: dict = Depends(require_role([UserRole.ADMIN])
     import time
     import os
 
+    backup = _backup_health()
     result = {
         "database_size": 0,
         "storage_used": 0,
-        "backup_status": "success",
-        "last_backup": None,
+        "backup_status": backup["health"],
+        "last_backup": backup["last_run_at"],
         "uptime": 0,
         "api_response_time": 0
     }
