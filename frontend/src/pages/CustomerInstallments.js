@@ -1053,7 +1053,7 @@ const CustomerInstallments = () => {
                 {showCustomerMenu && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setShowCustomerMenu(false)} />
-                    <div className="absolute right-0 top-10 bg-white rounded-xl shadow-xl border border-[#E5E1DB] z-50 min-w-[160px] py-1 animate-slide-up">
+                    <div className="absolute right-0 top-10 bg-white rounded-xl shadow-xl border border-[#E5E1DB] z-50 min-w-[160px] py-1 animate-sheet-slide-up">
                       <button onClick={() => { handleEditCustomer(selectedCustomer); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#1A1A1A] hover:bg-[#F8F6F2] flex items-center gap-2">
                         <Edit2 className="w-4 h-4 text-[#6B7280]" /> Edit Customer
                       </button>
@@ -1523,7 +1523,7 @@ const CustomerInstallments = () => {
       {showAddCustomerModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => { setShowAddCustomerModal(false); setDirectorySearch(''); setDirectoryResults([]); }} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -1644,7 +1644,7 @@ const CustomerInstallments = () => {
       {showEditCustomerModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowEditCustomerModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -1695,7 +1695,7 @@ const CustomerInstallments = () => {
       {showAddPlanModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowAddPlanModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -1820,7 +1820,7 @@ const CustomerInstallments = () => {
       {showPaymentModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowPaymentModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -1919,7 +1919,7 @@ const CustomerInstallments = () => {
       {showDebitModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -1977,7 +1977,7 @@ const CustomerInstallments = () => {
       {showDebitPaymentModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitPaymentModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -2077,7 +2077,7 @@ const CustomerInstallments = () => {
       {showEditPlanModal && selectedPlan && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => !editPlanSaving && setShowEditPlanModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -2167,7 +2167,7 @@ const CustomerInstallments = () => {
       {showReminderModal && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowReminderModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -2208,7 +2208,7 @@ const CustomerInstallments = () => {
       {showVoucherModal && generatedVoucher && (
         <div className="fixed inset-0 z-[99999] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowVoucherModal(false)} />
-          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-slide-up">
+          <div className="relative bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
               <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
             </div>
@@ -2265,14 +2265,14 @@ const CustomerInstallments = () => {
         }}
       />
 
-      {/* CSS for slide-up animation */}
+      {/* CSS for sheet-slide-up animation */}
       <style>{`
-        @keyframes slide-up {
+        @keyframes sheet-slide-up {
           from { transform: translateY(100%); }
           to { transform: translateY(0); }
         }
-        .animate-slide-up {
-          animation: slide-up 0.3s ease-out;
+        .animate-sheet-slide-up {
+          animation: sheet-slide-up 0.3s ease-out;
         }
         .scrollbar-hide::-webkit-scrollbar {
           display: none;

@@ -943,7 +943,9 @@ const PaymentModals = ({
       </ModalWrapper>
 
       <style jsx>{`
-        @keyframes fadeIn {
+        /* Namespaced: bare fadeIn/slideUp were overridden by index.css and
+           BottomNavigation.css, which define the same names differently. */
+        @keyframes pm-fade-in {
           from {
             opacity: 0;
           }
@@ -952,7 +954,7 @@ const PaymentModals = ({
           }
         }
 
-        @keyframes slideUp {
+        @keyframes pm-slide-up {
           from {
             transform: translateY(20px);
             opacity: 0;
@@ -964,11 +966,11 @@ const PaymentModals = ({
         }
 
         .animate-fadeIn {
-          animation: fadeIn 0.2s ease-out;
+          animation: pm-fade-in 0.2s ease-out;
         }
 
         .animate-slideUp {
-          animation: slideUp 0.3s ease-out;
+          animation: pm-slide-up 0.3s ease-out;
         }
       `}</style>
     </>

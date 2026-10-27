@@ -100,11 +100,11 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4 animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4 animate-bio-fade-in"
       onClick={handleDismiss}
     >
       <div
-        className="relative max-w-md w-full bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-emerald-100 dark:border-gray-700 animate-slide-up"
+        className="relative max-w-md w-full bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-emerald-100 dark:border-gray-700 animate-bio-slide-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close button */}
@@ -212,7 +212,9 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
 
       {/* Animations */}
       <style jsx>{`
-        @keyframes fade-in {
+        /* Namespaced: bare fade-in/slide-up collide with the keyframes other
+           components inject, and the last style block to land wins globally. */
+        @keyframes bio-fade-in {
           from {
             opacity: 0;
           }
@@ -221,7 +223,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
           }
         }
 
-        @keyframes slide-up {
+        @keyframes bio-slide-up {
           from {
             opacity: 0;
             transform: translateY(20px) scale(0.95);
@@ -232,12 +234,12 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
           }
         }
 
-        .animate-fade-in {
-          animation: fade-in 0.2s ease-out;
+        .animate-bio-fade-in {
+          animation: bio-fade-in 0.2s ease-out;
         }
 
-        .animate-slide-up {
-          animation: slide-up 0.3s ease-out 0.1s backwards;
+        .animate-bio-slide-up {
+          animation: bio-slide-up 0.3s ease-out 0.1s backwards;
         }
       `}</style>
     </div>
