@@ -7,6 +7,10 @@ import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 
 const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'];
+// Rows rendered at once. The directory is not paginated on this page, so a
+// 500-customer shop used to mount 500 cards (and 500 entrance layers) in one
+// commit. Rendering a window keeps the DOM small; the rest load on demand.
+const LIST_WINDOW = 100;
 const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
 const STATES = ['Gujarat','Maharashtra','Rajasthan','Delhi','Uttar Pradesh','Madhya Pradesh','Karnataka','Tamil Nadu','Telangana','Andhra Pradesh','Kerala','Punjab','Haryana','Bihar','West Bengal','Odisha','Assam','Jharkhand','Chhattisgarh','Goa','Himachal Pradesh','Uttarakhand','Jammu & Kashmir','Other'];
 const PRESET_COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh'];
@@ -197,6 +201,7 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [staggerList, setStaggerList] = useState(true);
+  const [visibleCount, setVisibleCount] = useState(LIST_WINDOW);
 
   // Entrance runs once, on the first list render only. Later search/filter
   // renders must not move rows the merchant is already reading.
@@ -236,6 +241,9 @@ export default function CustomersPage() {
 
   useEffect(() => { fetchCustomers(); }, []);
 
+  // A new search must start from the top of its own result set.
+  useEffect(() => { setVisibleCount(LIST_WINDOW); }, [search]);
+
   // One-shot repair: some finalized invoices were saved without a customer
   // record (or their record was later deleted), so those names never appear
   // in the directory even though the bills exist. This scans all finalized
@@ -267,6 +275,8 @@ export default function CustomersPage() {
     (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
     (c.contact || '').includes(search)
   );
+  const visible = filtered.slice(0, visibleCount);
+  const hidden = filtered.length - visible.length;
 
   const saveCustomer = async (id, form) => {
     if (!form.name.trim()) { toast.error('Name is required'); return; }
@@ -325,7 +335,7 @@ export default function CustomersPage() {
         )}
 
         <div className={`flex flex-col gap-3${staggerList ? ' m-stagger' : ''}`}>
-          {filtered.map((c, idx) => {
+          {visible.map((c, idx) => {
             const id = c.id || c._id;
             const isEditing = editingId === id;
             return (
@@ -437,6 +447,15 @@ export default function CustomersPage() {
               </div>
             );
           })}
+
+          {hidden > 0 && (
+            <button
+              onClick={() => setVisibleCount(n => n + LIST_WINDOW)}
+              className="mt-1 w-full rounded-2xl border border-gray-200 bg-white py-3 text-sm font-semibold text-gray-600 hover:border-emerald-300 hover:text-emerald-700"
+            >
+              Show {Math.min(hidden, LIST_WINDOW)} more of {filtered.length}
+            </button>
+          )}
 
           {!loading && filtered.length === 0 && (
             <div className="text-center py-16 text-gray-400">

@@ -16,9 +16,10 @@
     rgba(201, 169, 97, 0.98) 100%
   );
 
-  /* Glass morphism effect */
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  /* No backdrop-filter: the gradient below is 95-98% opaque, so a blur
+     behind it is invisible while still costing a full-backdrop re-blur on
+     every scroll frame. That is the most expensive thing on this screen on
+     a mid-range phone, and this bar is mounted on most screens. */
 
   /* Elegant shadow */
   box-shadow:

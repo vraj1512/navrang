@@ -80,7 +80,9 @@
   top: 0;
   z-index: 40;
   background: rgba(247, 244, 239, 0.94);
-  backdrop-filter: blur(14px);
+  /* 6px, not 14px: this bar is sticky over a scrolling ledger, so the blur is
+     re-computed every frame. At 94% opacity the extra radius was not visible. */
+  backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--led-rule);
 }
 .ledger-v2 .led-topbar-in {
