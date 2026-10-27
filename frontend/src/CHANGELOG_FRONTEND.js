@@ -364,6 +364,63 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.2.0',
+    date: '2026-10-27',
+    title: 'Customers, Ledger and a Steadier App',
+    changes: [
+      {
+        emoji: '👥',
+        what: 'The customer book now reviews duplicates before merging',
+        eli5: 'The customer book now spots the same person written twice, shows families and households together, and asks you to confirm before joining two records. Like a shop address book that says “these two look like the same person” instead of quietly merging them.',
+      },
+      {
+        emoji: '💰',
+        what: 'A whole family’s money in one place',
+        eli5: 'You can now see the money and gold owed by a family together, not just one person at a time. A father, mother and son are treated as one household when you want the full picture, while each bill stays tied to the right person.',
+      },
+      {
+        emoji: '📊',
+        what: 'A health card and saved groups for customers',
+        eli5: 'A small scorecard tells you how complete your customer list is. You can also save a group of customers, like “bridal” or “wholesale”, and reuse it for later messages instead of picking people again.',
+      },
+      {
+        emoji: '🎂',
+        what: 'Birthdays, anniversaries and a customer timeline',
+        eli5: 'Important dates now sit on the customer’s timeline, so staff can see when to call or wish them. The timeline also gathers their bills, notes and recent activity in one place.',
+      },
+      {
+        emoji: '📄',
+        what: 'Supplier Ledger 2.0',
+        eli5: 'Goods coming in sit on the left, settlements going out sit on the right, and a balance bridge ties the two together. It is the same ledger you know, laid out like a shop khata instead of a long list.',
+      },
+      {
+        emoji: '🔑',
+        what: 'A second door for supplier approvals',
+        eli5: 'A supplier settlement can now be approved from the supplier ledger as well as the old approvals page. One decision, two doors, and the books stay in step.',
+      },
+      {
+        emoji: '💬',
+        what: 'WhatsApp got deeper and more honest',
+        eli5: 'Saved audiences, automations, stored photos and voice notes, festival greetings, a guard against duplicate template names, and a quota note that tells you the real limit instead of a made-up one.',
+      },
+      {
+        emoji: '🧭',
+        what: 'No more trapped pages',
+        eli5: 'The remaining pages now show the sidebar on desktop and the bottom bar on mobile, so staff can move around without using the browser back button.',
+      },
+      {
+        emoji: '📷',
+        what: 'Photos stop going blank',
+        eli5: 'Invoice and stock photos now fall back to a live image instead of an empty box. A sold tag keeps a photo the browser can actually load.',
+      },
+      {
+        emoji: '🧹',
+        what: 'A steadier app underneath',
+        eli5: 'We removed a double bottom bar, fixed spacing, and stopped the ledger skeleton from repainting again and again. The full test suite is green, so the shop floor should feel calmer.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

@@ -2,6 +2,10 @@
 
 Open work is consolidated in `MASTER.md`. Read it before starting a new task, and do not create another status report.
 
+## What's New
+
+After any user-visible change, add the commit to `frontend/src/git_updates.js` and, for a release or a group of changes, append a version to `frontend/src/CHANGELOG_FRONTEND.js`. Keep the What's New page current; do not leave it behind git.
+
 This project has a knowledge graph at `graphify-out/` covering the FastAPI backend (the "navrang server"), the React frontend, and the Android handheld code.
 
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.

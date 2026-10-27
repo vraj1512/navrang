@@ -2621,6 +2621,46 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(auth): device-lock login waits for the shop location",commit:"3ae4413"},
     {type:"fix",title:"fix(invoices): set bill dates from the CA sales register",commit:"b6d707a"},
     {type:"fix",title:"fix(pwa): bump the static cache so the new offline card reaches installed apps",commit:"5252a40"}
+  ]},
+  {date:"2026-10-24",updates:[
+    {type:"feat",title:"feat(whatsapp): saved audiences, and an honest quota note",commit:"58fe11b8"},
+    {type:"fix",title:"fix(whatsapp): broken chat threads, and the real send quota",commit:"60cac995"},
+    {type:"fix",title:"fix(pwa): two bottom navs and a missing 32px; feat(whatsapp): automations",commit:"7067f0ed"}
+  ]},
+  {date:"2026-10-25",updates:[
+    {type:"feat",title:"feat(ledger): supplier ledger 2.0 - goods left, settlements right",commit:"c2e05cf1"},
+    {type:"feat",title:"feat(customers): import old ERP customers safely, add households and caste",commit:"96d81f25"},
+    {type:"fix",title:"fix(customers): a shared phone is not one person",commit:"6e095bcd"},
+    {type:"fix",title:"fix(customers): merge seven old-ERP duplicate people, add rollback",commit:"9aa2c440"},
+    {type:"feat",title:"feat(ledger): carry the supplier into the three forms the ledger links to",commit:"c24a8270"},
+    {type:"fix",title:"fix(ledger): unstuck scrolling, and the edit dialog's missing entry id",commit:"34c5183b"},
+    {type:"fix",title:"fix(ledger): label and lock rows the current firm cannot write",commit:"e0c09196"},
+    {type:"feat",title:"feat(firms): an admin may correct the other firm's supplier books",commit:"801f4389"}
+  ]},
+  {date:"2026-10-26",updates:[
+    {type:"feat",title:"feat(approvals): a second door, built on the supplier ledger",commit:"9d3d8921"},
+    {type:"feat",title:"feat(whatsapp): store media, contacts, chatbot flows, festival templates, AI drafts",commit:"a5bc2d2d"},
+    {type:"feat",title:"feat(customers): rebuild the directory as a reviewed customer ledger",commit:"181148d7"},
+    {type:"feat",title:"feat(whatsapp): block duplicate template names before the request",commit:"f56ecd7c"},
+    {type:"fix",title:"fix(ledger): restore the voucher PDF that goes out with the parcel",commit:"ad61fc26"},
+    {type:"fix",title:"fix(customers): refuse a merge with no corroborating evidence",commit:"d3595f82"},
+    {type:"feat",title:"feat(whatsapp): wacrm parity phase 1 - inbox depth, contact metadata, pipelines, dashboard",commit:"24cc61dc"},
+    {type:"fix",title:"fix(stock): offer the no-tag-sale override whenever the tag is not attached",commit:"0111949a"},
+    {type:"fix",title:"fix(billing): send the jewellery card photo, not just its text",commit:"03647878"},
+    {type:"fix",title:"fix(billing): reset card photos per bill and skip them on the untracked prompt",commit:"5d35f598"},
+    {type:"fix",title:"fix(billing): hand over the card photo when the fetch failed, never deny it",commit:"b299ff28"},
+    {type:"fix",title:"fix(whatsapp): send the bearer token on the media download hop",commit:"6bde1ddf"},
+    {type:"fix",title:"fix(whatsapp): parse template lifecycle webhooks instead of dumping them as noise",commit:"baa1dbca"}
+  ]},
+  {date:"2026-10-27",updates:[
+    {type:"fix",title:"fix(billing): make card photos shippable and stop the dead-reference blank",commit:"7c4a57c5"},
+    {type:"fix",title:"fix(billing): invoice row falls back to a photo that still exists",commit:"afcc8689"},
+    {type:"fix",title:"fix(motion): the three defects left open by the PWA pass",commit:"49f65715"},
+    {type:"fix",title:"perf(motion): stop the ledger skeleton repainting every frame",commit:"ea6795d6"},
+    {type:"feat",title:"feat(customers): filtered Excel export and a printable household roster",commit:"38ac8b08"},
+    {type:"fix",title:"fix(stock): a sold tag keeps a photo the browser can actually load",commit:"711cc49e"},
+    {type:"fix",title:"fix(ui): give remaining pages the shared navigation shell",commit:"395c454b"},
+    {type:"feat",title:"feat(customers): household money, quality scorecard, saved segments, timeline and occasions",commit:"ae97bbb4"}
   ]}
 ];
 export default GIT_UPDATES;
