@@ -5,6 +5,7 @@
 **Method:** six verification agents (core docs, bug and security reports, `docs/`, `Plans/`, `personal md/`, READMEs and skills) plus manual checks. Every claim was checked against current code, tests, and git history. A commit message alone was not accepted as proof.
 **What this file is:** the single list of unresolved work. Fixed, stale, duplicate, and non-actionable claims were cleared. Historical detail stays in the original files and in `docs/_verify/`.
 **Open items:** 56. Everything here is unresolved. Resolved history is deliberately absent.
+**Deleted sources:** 18 old status reports were removed after consolidation at the owner's request. Citations to them remain as provenance; the distilled evidence is in `docs/_verify/`. They are recoverable from git history before this deletion commit.
 **How to use:** pick an ID, do the next action, then delete the entry. Do not add resolved history here.
 
 ## Priority board
@@ -100,11 +101,11 @@ All 66 tracked markdown files were triaged. The full file list is in `docs/_veri
 
 | Group | Files | Verification detail |
 |---|---|---|
-| Core | `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `BUSINESS_RULES.md`, `DESIGN.md`, `NAVRANG_COLOR_PALETTE.md`, `STOCK_SYSTEM_FEATURES.md`, `BACKUP_NOTE.md` | `docs/_verify/core.md` |
-| Bug and security reports | `VERIFIED_ISSUES_REPORT.md`, `SECURITY_AUDIT.md`, `INVENTORY_STOCK_BUG_REPORT.md`, `ROUTING_ANALYSIS.md`, `ROUTING_ISSUES_QUICK_REF.md`, `GST_BUG_ANALYSIS.md`, `GST_BUG_FIXED.md`, `GST_DELIVERY_LOCATION_FIX.md`, `FRONTEND_BUG_AUDIT_REPORT.md`, `FRONTEND_BUG_REPORT.md`, `FRONTEND_FINAL_REPORT.md`, `FRONTEND_FIXES_ELI5.md` | `docs/_verify/bugs.md`, `docs/_verify/bugs_validation.md` |
-| `docs/` | 13 files under `docs/` | `docs/_verify/docs.md` |
-| Plans and notebook | 6 files under `Plans/`, 2 under `.notebook/` | `docs/_verify/plans.md` |
-| Personal | 12 files under `personal md/` | `docs/_verify/personal.md` |
-| READMEs, skills, changelog | Android, design, print bridge, widgets, `.claude/skills/`, `frontend/CHANGELOG.md` | `docs/_verify/readmes.md` |
+| Core | 6 remaining; 2 old status notes deleted | `docs/_verify/core.md` |
+| Bug and security reports | 12 reports deleted after consolidation | `docs/_verify/bugs.md`, `docs/_verify/bugs_validation.md` |
+| `docs/` | 10 remaining; 3 old reports deleted | `docs/_verify/docs.md` |
+| Plans and notebook | 5 plans plus 2 notebook files remain; 1 old plan deleted | `docs/_verify/plans.md` |
+| Personal | 12 files remain | `docs/_verify/personal.md` |
+| READMEs, skills, changelog | 13 files remain | `docs/_verify/readmes.md` |
 
 Everything not listed above was cleared after code, test, or commit verification. Classification detail is in `docs/_verify/`.
