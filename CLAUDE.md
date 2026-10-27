@@ -566,6 +566,7 @@ What the app does today, by area. This replaced a stale list that had missed who
 | **Customers & CRM** | Directory with PII masking and restore, Customer 360, sales entries, debits (udhaar) with payments and overdue, installment plans, payment reminders (manual and scheduled), CRM segments, interaction log, AI-proposed actions with safety review, public order tracking |
 | **Orders** | Full custom-order pipeline: form, list, detail, templates, karigar assignment and completion, payments, changes, clone, reports, hub dashboard, **voice order entry** and **scan order entry** (AI transcription/vision) |
 | **Payments** | Cashfree requests, public tokenised pay page, webhooks, refunds, post-payment settlement, AiSensy WhatsApp delivery, split collection, cash flow entries with approval, supplier settlements with voucher images and locking, supplier returns, gold purchase and reconciliation |
+| **WhatsApp (own module)** | Direct Meta Cloud API lane at `/whatsapp`: Insights (quota, funnel, 14-day bars, per-template rates, needs-attention alerts, this-week strip with activity feed), Inbox (24h window, photos/videos/audio/documents with download, AI draft, assignment/status/notes, unread), Contacts (invoice-derived, tags, custom fields, CSV import with phone dedupe), Campaigns (quota block, CSV paste check, test send, saved segments, per-recipient variables), Pipelines (six-stage deal kanban in rupees), Templates (studio, live preview, duplicate-name guard), Automations (keyword rules: reply/tag/assign/webhook with opt-out, 6h cooldown, 50/h budget), Flows (menu chatbots, 15-min state), Festivals (17 events, gu+en, prefill), Status (config, template lifecycle events, Public API keys). Public read-only API under `/api/v1` with hashed, revocable keys |
 | **Delivery & Parcels** | QR plus token parcel delivery portal, expiring tokens (90 days), challans (CGST Rule 55) with QR and PDF, bring-back challans, order delivery confirmation |
 | **Gold Rates & Market Data** | Daily rates CRUD with history, purity rate resolution, Radhika live market rates with snapshots and history, POS rate-source setting, tax-rate config, scheduled market snapshot job, native home-screen widgets |
 | **Reports & Analytics** | Dashboard metrics and hubs, monthly/overdue/collection reports, staff invoice report, **Business Insights** (data health, stock ageing, duplicate invoices, supplier performance, cash reconciliation, global search, audit log), master ledger analytics, Export Center (CSV/Excel/PDF/bulk ZIP) |
@@ -729,6 +730,11 @@ AISENSY_ENABLED=true  AISENSY_API_KEY=...
 AISENSY_PAYMENT_LINK_CAMPAIGN=navrang_invoice_payment_link
 AISENSY_SENDER_NAME=Navrang Jewellers
 
+# Direct Meta WhatsApp lane (in-house module at /whatsapp)
+META_ACCESS_TOKEN=...  META_APP_SECRET=...  META_WEBHOOK_VERIFY_TOKEN=...
+META_PHONE_NUMBER_ID=...  META_BUSINESS_ACCOUNT_ID=...
+META_MM_API_ENABLED=false   # flip only after the owner accepts Meta's MM terms
+
 # Stock Gallery (base64 Fernet key)
 GALLERY_ENCRYPTION_KEY=...
 
@@ -811,6 +817,8 @@ RFID tally · stock gallery · stock import · HUID Manager · hallmark dispatch
 segments and AI proposals · AI Safety ledger · AI/RAG assistant · API credits ·
 Business Insights · System Ops · challans and bring-back challans · gold inventory ·
 gold purchase and reconciliation · Cashfree payments and split collection.
+Direct Meta WhatsApp module (inbox, campaigns, pipelines, automations, flows, templates,
+festivals, alerts, public read-only API).
 
 ### In progress or pending
 
@@ -888,6 +896,18 @@ gold purchase and reconciliation · Cashfree payments and split collection.
     proposals only. Never write financial data into CRM collections.
 20. **`docker compose restart` does not pick up a new image**, and the scheduler and
     radhika-rates containers have no healthcheck. Use `deploy.sh`.
+21. **Meta media has two hops and both need the bearer token.** `/media-id` returns a URL, and
+    downloading that URL WITHOUT `Authorization` answers 401, which fails silently. Also every
+    inbound upload must be registered in `file_uploads`, because `/api/images/...` only signs
+    registered keys. `whatsapp_events` rows that predate media capture have no media id and are
+    unrecoverable; the UI says "not saved" rather than pretending.
+22. **Template lifecycle webhooks carry no phone.** `message_template_status_update`,
+    `template_category_update`, `message_template_quality_update` must be parsed into
+    `kind: template_status`, or they land as "No number / Unknown" noise rows.
+23. **The token blacklist lives in Redis and the app runs 4 gunicorn workers.** Ad-hoc
+    `docker exec python -` scripts skip `connect_redis()` and report "Redis unavailable"; that
+    warning is a script artifact. Real revocation is the sessions-row delete plus the Redis
+    blacklist. Do not trust an in-memory blacklist here.
 
 <!-- code-review-graph MCP tools -->
 ## MCP Tools: code-review-graph

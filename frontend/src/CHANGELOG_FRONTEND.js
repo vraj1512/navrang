@@ -312,6 +312,58 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.1.0',
+    date: '2026-10-27',
+    title: 'WhatsApp Runs From Inside the Shop',
+    changes: [
+      {
+        emoji: '\uD83D\uDCE5',
+        what: 'Your own WhatsApp counter',
+        eli5: 'Chats with customers now happen inside the app, not in a rented outside dashboard. You see their words, their photos and their voice notes. Within a day of their last message you can type any reply free of charge; after that only pre-approved letters can go out, because that is WhatsApp\u2019s rule.',
+      },
+      {
+        emoji: '\uD83D\uDCF7',
+        what: 'Customer photos show up and can be downloaded',
+        eli5: 'When a customer sends a picture, it now appears in the chat with a Download button. Before, the app wrote down that a photo arrived but never kept the photo itself, so it showed only the word Photo. We fixed it properly and proved it by sending a real picture through WhatsApp and getting the exact same picture back.',
+      },
+      {
+        emoji: '\uD83C\uDFF7\uFE0F',
+        what: 'Labels and notes on customers',
+        eli5: 'You can stick labels on a customer like VIP, bridal or wholesale, add your own extra details, and paste in a whole list of customers at once. If the same person appears twice with the number written differently, the app recognises them as one person instead of making two.',
+      },
+      {
+        emoji: '\uD83D\uDCC8',
+        what: 'A deal board like a job-work register',
+        eli5: 'A new board where each piece of business is a card with a rupee value: New, Contacted, Quoted, Negotiation, Won, Lost. Move a card with arrows and the totals for each column add up on their own, with lakh and crore formatting.',
+      },
+      {
+        emoji: '\uD83E\uDD16',
+        what: 'Errand-boy rules for messages',
+        eli5: 'One rule can do several jobs in a row when someone writes a keyword: reply, stick a label on them, hand the chat to a particular staff member, or tell another system that the message came. It can never send twice, and it never touches anyone who asked to stop.',
+      },
+      {
+        emoji: '\u26A0\uFE0F',
+        what: 'A needs-attention list',
+        eli5: 'A small card at the top of the WhatsApp page shows who is still waiting for a reply, which numbers refused delivery, and the reason WhatsApp gave. It is the difference between finding out early and finding out from an angry customer.',
+      },
+      {
+        emoji: '\uD83C\uDF8A',
+        what: 'Festival greetings kept ready',
+        eli5: 'Seventeen upcoming festivals with a Gujarati and an English greeting already written, including Diwali on 8 November and Chhath on 15 November. One click puts the greeting into the editor, and nothing is sent until you press send.',
+      },
+      {
+        emoji: '\uD83D\uDD11',
+        what: 'Secret keys for your own tools',
+        eli5: 'If you want another program of yours to read the WhatsApp data, you can now issue it a secret key. The key is shown once, can be cancelled at any time, and can only read, never send.',
+      },
+      {
+        emoji: '\uD83D\uDCCA',
+        what: 'This week, in one line',
+        eli5: 'A strip at the top of the WhatsApp page shows how many messages went out and came in over the last seven days, how long you usually take to reply, how much is in the deal board, and a short activity list of recent events.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
