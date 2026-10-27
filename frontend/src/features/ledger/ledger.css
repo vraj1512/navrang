@@ -1242,19 +1242,30 @@
   line-height: 1.5;
 }
 .ledger-v2 .led-skel {
+  position: relative;
+  overflow: hidden;
   height: 86px;
   border-radius: var(--led-r);
-  background: linear-gradient(90deg, #f0eade 25%, #f7f2e8 37%, #f0eade 63%);
-  background-size: 400% 100%;
-  animation: led-shimmer 1.4s ease infinite;
+  background: #f0eade;
   margin-bottom: 10px;
+}
+/* Shimmer on a pseudo-element with transform, not background-position:
+   background-position repaints the card every frame, which janks the PWA on
+   phones. Three of these render at once while the ledger loads. */
+.ledger-v2 .led-skel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #f7f2e8, transparent);
+  transform: translateX(-100%);
+  animation: led-shimmer 1.4s ease infinite;
 }
 @keyframes led-shimmer {
   0% {
-    background-position: 100% 50%;
+    transform: translateX(-100%);
   }
   100% {
-    background-position: 0 50%;
+    transform: translateX(100%);
   }
 }
 
