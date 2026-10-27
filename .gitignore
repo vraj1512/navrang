@@ -76,3 +76,9 @@ chainlit.md
 
 # Local old-ERP customer extracts contain PII; never commit
 Plans/customer-import/
+
+# graphify knowledge graph (local, regenerable)
+graphify-out/
+
+# jcode local scratch
+.jcode/
