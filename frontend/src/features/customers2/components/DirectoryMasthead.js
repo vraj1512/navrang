@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, MoreHorizontal, Plus, RefreshCw, Search, UserPlus, X } from 'lucide-react';
+import { Download, MoreHorizontal, Plus, Printer, RefreshCw, Search, UserPlus, X } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 import { BTN_PRIMARY, FOCUS } from '../theme';
 
@@ -16,10 +16,12 @@ export default function DirectoryMasthead({
   onQuery,
   onNew,
   onExport,
+  onPrint,
   onRefresh,
   onRepair,
   repairing,
   exporting,
+  printing,
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-[#E7DCC6] bg-[#F7F4EF]/95 backdrop-blur">
@@ -60,7 +62,16 @@ export default function DirectoryMasthead({
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[#2B1B12] hover:bg-[#FBF8F1] disabled:opacity-50"
                 >
                   <Download className="h-4 w-4 text-[#7E6C5C]" aria-hidden="true" />
-                  {exporting ? 'Preparing CSV...' : 'Export current view'}
+                  {exporting ? 'Building spreadsheet...' : 'Excel (filtered view)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={(event) => { closeMenu(event); onPrint(); }}
+                  disabled={printing}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[#2B1B12] hover:bg-[#FBF8F1] disabled:opacity-50"
+                >
+                  <Printer className="h-4 w-4 text-[#7E6C5C]" aria-hidden="true" />
+                  {printing ? 'Building roster...' : 'Print roster (PDF)'}
                 </button>
                 <button
                   type="button"

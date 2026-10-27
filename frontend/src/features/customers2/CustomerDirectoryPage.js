@@ -5,6 +5,8 @@ import { get, post } from '../../utils/api';
 import useDirectory from './hooks/useDirectory';
 import useDuplicates from './hooks/useDuplicates';
 import { downloadCsv, sourceLabelList, todaySlug } from './lib/format';
+import { groupHouseholds } from './lib/households';
+import { buildRosterHtml, openRoster } from './lib/roster';
 import DirectoryMasthead from './components/DirectoryMasthead';
 import DirectorySummary from './components/DirectorySummary';
 import DirectoryIndexRail from './components/DirectoryIndexRail';
@@ -24,6 +26,14 @@ import './customers2.css';
 
 const SERVER_VIEWS = new Set(['all', 'old', 'new', 'family', 'no_phone']);
 
+const VIEW_LABEL = {
+  all: 'All customers',
+  old: 'Omunim only',
+  new: 'Navrang only',
+  family: 'Households only',
+  no_phone: 'No phone number',
+};
+
 export default function CustomerDirectoryPage() {
   const [query, setQuery] = useState('');
   const [view, setView] = useState('all');
@@ -42,6 +52,7 @@ export default function CustomerDirectoryPage() {
   const [reviewGroup, setReviewGroup] = useState(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [tagBusy, setTagBusy] = useState(false);
 
@@ -199,35 +210,59 @@ export default function CustomerDirectoryPage() {
     refresh();
   };
 
-  const exportView = async () => {
+  // Every export walks the same server-side filters the screen is showing, so
+  // "export" can never mean "all customers" while the list shows a filtered view.
+  const fetchAllFiltered = async () => {
+    const items = [];
+    let exportPage = 1;
+    let totalPages = 1;
+    while (exportPage <= totalPages && items.length < 5001) {
+      const response = await get('/customers/directory', {
+        params: {
+          q: query || undefined,
+          view,
+          city: city || undefined,
+          tag: tag || undefined,
+          sort,
+          direction,
+          page: exportPage,
+          page_size: 100,
+          firm_id: 'NJ',
+        },
+      });
+      const payload = response.data || {};
+      totalPages = payload.total_pages || 1;
+      items.push(...(payload.items || []));
+      exportPage += 1;
+    }
+    return items;
+  };
+
+  const filterTitle = () => {
+    const parts = [];
+    if (query.trim()) parts.push(`search \u201c${query.trim()}\u201d`);
+    if (view !== 'all') parts.push(VIEW_LABEL[view] || view);
+    if (city) parts.push(city);
+    if (tag) parts.push(`tag ${tag}`);
+    return parts.length ? parts.join(' \u00b7 ') : VIEW_LABEL.all;
+  };
+
+  const exportExcel = async () => {
     if (exporting) return;
     setExporting(true);
     try {
+      const items = await fetchAllFiltered();
+      const { groups } = groupHouseholds(items);
       const rows = [[
-        'Name', 'Father', 'Phone', 'City', 'Village', 'Address', 'Source',
-        'Omunim ID', 'Household size', 'Omunim spend', 'Old bills',
-        'Last old bill', 'Tags', 'Created',
+        'Household', 'Group reason', 'Name', 'Father', 'Phone', 'City', 'Village',
+        'Address', 'Source', 'Omunim ID', 'Household size', 'Omunim spend',
+        'Old bills', 'Last old bill', 'Tags', 'Created',
       ]];
-      let exportPage = 1;
-      let totalPages = 1;
-      while (exportPage <= totalPages && rows.length < 5001) {
-        const response = await get('/customers/directory', {
-          params: {
-            q: query || undefined,
-            view,
-            city: city || undefined,
-            tag: tag || undefined,
-            sort,
-            direction,
-            page: exportPage,
-            page_size: 100,
-            firm_id: 'NJ',
-          },
-        });
-        const payload = response.data || {};
-        totalPages = payload.total_pages || 1;
-        (payload.items || []).forEach((item) => {
+      groups.forEach((group) => {
+        group.members.forEach((item) => {
           rows.push([
+            group.code,
+            group.reason,
             item.name,
             item.father_name || '',
             item.contact || '',
@@ -244,14 +279,33 @@ export default function CustomerDirectoryPage() {
             item.created_at || '',
           ]);
         });
-        exportPage += 1;
-      }
+      });
+      // CSV with a UTF-8 BOM: opens in Excel with names and the rupee sign intact.
       downloadCsv(`customers-${view}-${todaySlug()}.csv`, rows);
-      toast.success(`Exported ${rows.length - 1} customers`);
+      toast.success(`Exported ${items.length} customers in ${groups.length} groups`);
     } catch (error) {
       toast.error(error?.sanitizedMessage || 'Could not export this view');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const printRoster = async () => {
+    if (printing) return;
+    setPrinting(true);
+    try {
+      const items = await fetchAllFiltered();
+      if (!items.length) {
+        toast.error('Nothing to print for this view');
+        return;
+      }
+      const { groups, stats } = groupHouseholds(items);
+      openRoster(buildRosterHtml({ groups, stats, title: filterTitle() }));
+      toast.success(`Roster ready: ${groups.length} groups, ${items.length} customers`);
+    } catch (error) {
+      toast.error(error?.sanitizedMessage || 'Could not build the roster');
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -292,11 +346,13 @@ export default function CustomerDirectoryPage() {
           query={query}
           onQuery={setQuery}
           onNew={openNew}
-          onExport={exportView}
+          onExport={exportExcel}
+          onPrint={printRoster}
           onRefresh={refresh}
           onRepair={repairMissing}
           repairing={repairing}
           exporting={exporting}
+          printing={printing}
         />
 
         <div className="mx-auto max-w-[1440px] px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-5">
@@ -452,7 +508,7 @@ export default function CustomerDirectoryPage() {
             onClear={() => setSelectedIds(new Set())}
             onTag={openTagDialog}
             onHousehold={() => openHousehold()}
-            onExport={exportView}
+            onExport={exportExcel}
             busy={tagBusy}
           />
         )}
