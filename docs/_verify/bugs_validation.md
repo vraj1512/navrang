@@ -92,3 +92,27 @@ Stale counts in the reports:
 - `window.confirm`: reports say 29. Actual count is 69.
 - Challan and Payment Reminders module mismatches: fixed by matching `requiredModules` in `App.js`.
 - The three owner decisions: decision 1 is mostly done, decisions 2 and 3 are fixed.
+
+## Clean-run verification
+
+Run in a detached worktree at HEAD `58f2851e`, so the concurrent customer edits in the main working tree could not affect the result.
+
+```bash
+cd <worktree>/backend
+python -m pytest -q
+```
+
+Result: `1503 passed, 16 skipped, 346 warnings in 7.02s`, exit 0. The skips are the known tesseract and no-Mongo environment skips.
+
+Cited fix commits verified as ancestors of HEAD:
+
+| Commit | What it touches |
+|---|---|
+| `ffc5a7de` | Gujarat IGST warning in `POSNew.js` |
+| `3e124c62` | skip stock validation for finalized invoice edits |
+| `71dd54ee` | delivery-location tax mode |
+| `e8d7fc40` | atomic financial writes, Decimal money, `fix_money_dust.py` |
+| `d767b834` | IE1 clear transaction, nightly consistency job |
+| `4267ecac` | backup repair, real backup health, System Ops |
+| `0105e4f0` | green suite, last UI gaps |
+| `c24a8270` | supplier prefill on the three ledger forms |
