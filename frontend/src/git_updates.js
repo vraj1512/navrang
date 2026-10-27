@@ -2660,7 +2660,9 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(customers): filtered Excel export and a printable household roster",commit:"38ac8b08"},
     {type:"fix",title:"fix(stock): a sold tag keeps a photo the browser can actually load",commit:"711cc49e"},
     {type:"fix",title:"fix(ui): give remaining pages the shared navigation shell",commit:"395c454b"},
-    {type:"feat",title:"feat(customers): household money, quality scorecard, saved segments, timeline and occasions",commit:"ae97bbb4"}
+    {type:"feat",title:"feat(customers): household money, quality scorecard, saved segments, timeline and occasions",commit:"ae97bbb4"},
+    {type:"fix",title:"fix(ops): the health screen reports real backup health",commit:"68c8ee10"},
+    {type:"fix",title:"fix(ui): complete the shared navigation shell",commit:"68c8ee10"}
   ]}
 ];
 export default GIT_UPDATES;

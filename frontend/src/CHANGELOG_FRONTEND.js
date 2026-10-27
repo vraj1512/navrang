@@ -419,6 +419,11 @@ const CHANGELOG = [
         what: 'A steadier app underneath',
         eli5: 'We removed a double bottom bar, fixed spacing, and stopped the ledger skeleton from repainting again and again. The full test suite is green, so the shop floor should feel calmer.',
       },
+      {
+        emoji: '🩺',
+        what: 'The admin health screen tells the truth about backups',
+        eli5: 'The old screen always showed a green backup light. It now reads the real last-backup file and shows a warning when the backup is stale or failed, so a silent backup failure cannot hide behind a painted green light.',
+      },
     ],
   },
 ];
