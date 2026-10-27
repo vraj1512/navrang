@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, RefreshCw, Plus, Phone, MapPin, Send, CheckCircle2, Clock3, MessageSquareText, Sparkles } from 'lucide-react';
 import { get, post } from '../utils/api';
@@ -18,31 +18,43 @@ export default function Customer360() {
   const { currentFirmId } = useSecondFirm();
   const [data, setData] = useState(null);
   const [crmData, setCrmData] = useState({ segments: [], interactions: [], proposals: [] });
+  const [timeline, setTimeline] = useState({ events: [], truncated: false });
+  const [timelineError, setTimelineError] = useState(false);
+  const [timelineFilter, setTimelineFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
   const [crmSaving, setCrmSaving] = useState(false);
   const [interactionForm, setInteractionForm] = useState({ interaction_type: 'showroom_visit', summary: '', outcome: 'open', follow_up_at: '', follow_up_note: '' });
   const [proposalForm, setProposalForm] = useState({ kind: 'whatsapp_draft', proposed_text: '' });
 
+  const loadVersion = useRef(0);
   const fetchData = async () => {
+    const version = ++loadVersion.current;
     try {
       setLoading(true);
+      setData(null);
+      setTimeline({ events: [], truncated: false });
+      const timelineRequest = get(`/customer-crm/customers/${customerId}/timeline`, { params: { firm_id: currentFirmId } })
+        .then(response => { if (version === loadVersion.current) { setTimeline(response.data || response); setTimelineError(false); } })
+        .catch(() => { if (version === loadVersion.current) setTimelineError(true); });
       const [customerResponse, crmResponse] = await Promise.all([
         get(`/customers/${customerId}/360`, { params: { firm_id: currentFirmId } }),
         get(`/customer-crm/customers/${customerId}/profile`, { params: { firm_id: currentFirmId } }),
       ]);
+      if (version !== loadVersion.current) return;
       setData(customerResponse.data || customerResponse);
       setCrmData(crmResponse.data || crmResponse);
+      await timelineRequest;
     } catch (err) {
-      toast.error('Failed to load customer data');
+      if (version === loadVersion.current) toast.error('Failed to load customer data');
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   };
 
   // currentFirmId must be a dependency: switching NJ↔IE1 while viewing a customer
   // has to refetch, otherwise the page keeps showing the previous firm's invoices/advances.
-  useEffect(() => { if (customerId) fetchData(); }, [customerId, currentFirmId]); // eslint-disable-line
+  useEffect(() => { if (customerId) fetchData(); return () => { loadVersion.current += 1; }; }, [customerId, currentFirmId]); // eslint-disable-line
 
   if (loading) return (
     <AppLayout>
@@ -70,8 +82,16 @@ export default function Customer360() {
   const sales = data.sales || [];
 
   const refreshCrm = async () => {
+    const version = loadVersion.current;
     const response = await get(`/customer-crm/customers/${customerId}/profile`, { params: { firm_id: currentFirmId } });
+    if (version !== loadVersion.current) return;
     setCrmData(response.data || response);
+    try {
+      const result = await get(`/customer-crm/customers/${customerId}/timeline`, { params: { firm_id: currentFirmId } });
+      if (version !== loadVersion.current) return;
+      setTimeline(result.data || result);
+      setTimelineError(false);
+    } catch { if (version === loadVersion.current) setTimelineError(true); }
   };
 
   const saveInteraction = async (event) => {
@@ -382,20 +402,29 @@ export default function Customer360() {
 
             <div className="space-y-2">
               <div className="flex items-center gap-2"><Clock3 size={16} className="text-blue-700" /><h2 className="text-sm font-bold text-gray-900">Timeline</h2></div>
-              {crmData.interactions.length === 0 && <div className="border border-dashed border-gray-200 rounded-xl p-6 text-center text-sm text-gray-400">No customer interactions yet</div>}
-              {crmData.interactions.map(interaction => (
-                <div key={interaction.id} className="bg-white border border-gray-100 rounded-xl p-3">
-                  <div className="flex items-start gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-bold text-gray-800">{interaction.interaction_type.replaceAll('_', ' ')}</span><span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${interaction.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>{interaction.status}</span></div>
-                      <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">{interaction.summary}</p>
-                      <div className="text-[11px] text-gray-400 mt-1">{interaction.created_by_name || 'Staff'} · {new Date(interaction.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-                      {interaction.follow_up_at && <div className="text-xs text-blue-700 mt-1">Follow up: {interaction.follow_up_at.slice(0, 10)}{interaction.follow_up_note ? ` · ${interaction.follow_up_note}` : ''}</div>}
-                    </div>
-                    {interaction.status !== 'completed' && interaction.follow_up_at && <button disabled={crmSaving} onClick={() => completeInteraction(interaction.id)} className="p-2 text-emerald-700 hover:bg-emerald-50 rounded-lg" aria-label="Complete follow-up"><CheckCircle2 size={17} /></button>}
+              <p className="text-xs text-gray-500">Recorded purchases, messages, reminders and notes. Drafts and WhatsApp link clicks are not sent messages.</p>
+              <div className="flex flex-wrap gap-2" aria-label="Timeline filters">
+                {['all', 'purchase', 'message', 'reminder', 'note', 'interaction'].map(type => <button key={type} onClick={() => setTimelineFilter(type)} aria-pressed={timelineFilter === type} className={`text-xs px-3 py-1 rounded-full border ${timelineFilter === type ? 'bg-emerald-700 text-white' : 'bg-white text-gray-600'}`}>{type === 'all' ? 'All activity' : `${type[0].toUpperCase()}${type.slice(1)}s`}</button>)}
+              </div>
+              {timelineError ? <div role="alert" className="text-sm text-red-700">Timeline could not be loaded. <button onClick={refreshCrm} className="underline">Retry</button></div> : <>
+              {timeline.message_scope === 'explicit_customer_links' && <p className="text-xs text-amber-700">Phone-only messages are excluded when a contact is missing or shared. Only explicitly linked messages are shown.</p>}
+              {timeline.truncated && <p className="text-xs text-amber-700">Showing the latest recorded activity. Older records may not appear here.</p>}
+              {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).length === 0 && <div className="border border-dashed border-gray-200 rounded-xl p-6 text-center text-sm text-gray-400">No recorded {timelineFilter === 'all' ? 'activity' : `${timelineFilter}s`} for this customer</div>}
+              {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).map(event => (
+                <div key={event.id} className="bg-white border border-gray-100 rounded-xl p-3">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-xs font-bold text-gray-800">{(event.interaction_type || event.type).replaceAll('_', ' ')}{event.direction ? ` · ${event.direction === 'in' ? 'Incoming' : event.direction === 'out' ? 'Outgoing' : 'Internal'}` : ''}</span>
+                    {event.status && <span className="text-xs text-gray-500">{event.status.replaceAll('_', ' ')}</span>}
                   </div>
+                  <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap break-words">{event.summary || 'No text recorded'}</p>
+                  {event.amount != null && <div className="text-sm font-semibold text-gray-800 mt-1">{fmt(event.amount)}</div>}
+                  <div className="text-[11px] text-gray-400 mt-1">{event.staff ? `${event.staff} · ` : ''}{event.at && !Number.isNaN(new Date(event.at).getTime()) ? new Date(event.at).toLocaleString('en-IN') : 'Date not recorded'} · {event.source.replaceAll('_', ' ')}</div>
+                  {event.due_at && <div className="text-xs text-blue-700 mt-1">Due: {event.due_at.slice(0, 10)}</div>}
+                  {event.follow_up_at && <div className="flex items-center justify-between gap-2 mt-1"><span className="text-xs text-blue-700">Follow up: {event.follow_up_at.slice(0, 10)}{event.follow_up_note ? ` · ${event.follow_up_note}` : ''}</span>{event.source === 'customer_interactions' && event.status !== 'completed' && <button disabled={crmSaving} onClick={() => completeInteraction(event.source_id)} className="p-2 text-emerald-700 rounded-lg" aria-label="Complete follow-up"><CheckCircle2 size={17} /></button>}</div>}
+                  {event.completion_note && <p className="text-xs text-gray-600 mt-1">{event.completion_note}</p>}
                 </div>
               ))}
+              </>}
             </div>
 
             <form onSubmit={saveProposal} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">

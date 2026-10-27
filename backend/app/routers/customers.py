@@ -29,6 +29,11 @@ from app.services.customer_directory import (
     phone_valid,
     source_tags,
 )
+from app.services.customer_directory_filters import (
+    build_directory_query,
+    new_erp_query,
+    no_phone_query,
+)
 
 
 
@@ -425,7 +430,6 @@ async def community_clusters(min_size: int = 2, _: dict = Depends(require_custom
     return {"surnames": rows}
 
 
-PHONE_REGEX = r"^(?:\+91)?[6-9][0-9]{9}$"
 DIRECTORY_SORTS = {
     "name": "name",
     "created": "created_at",
@@ -433,14 +437,6 @@ DIRECTORY_SORTS = {
     "last_bill": "legacy_last_invoice_date",
     "bills": "legacy_invoice_count",
 }
-
-
-def _new_erp_query():
-    return {"$or": [{"munim_user_id": None}, {"created_at": {"$lt": IMPORT_DAY}}]}
-
-
-def _no_phone_query():
-    return {"$nor": [{"contact": {"$regex": PHONE_REGEX}}]}
 
 
 @router.get("/customers/directory")
@@ -461,47 +457,7 @@ async def customer_directory(
     Kept separate from /customers so the old directory and the classic page keep
     their exact response shape while this one carries the extra fields.
     """
-    query = {"deleted_at": None}
-    if view == "old":
-        query["munim_user_id"] = {"$ne": None}
-    elif view == "new":
-        query.update(_new_erp_query())
-    elif view == "family":
-        query["family_id"] = {"$nin": [None, ""]}
-    elif view == "no_phone":
-        query.update(_no_phone_query())
-
-    if tag:
-        normalized = normalize_tag(tag)
-        query["tags"] = normalized or "__no_such_tag__"
-
-    and_clauses = []
-    if q:
-        sanitized = sanitize_mongodb_input(str(q).strip()[:80])
-        escaped = re.escape(sanitized)
-        and_clauses.append({"$or": [
-            {"name": {"$regex": escaped, "$options": "i"}},
-            {"contact": {"$regex": escaped, "$options": "i"}},
-            {"father_name": {"$regex": escaped, "$options": "i"}},
-            {"city": {"$regex": escaped, "$options": "i"}},
-            {"village": {"$regex": escaped, "$options": "i"}},
-            {"tags": {"$regex": escaped, "$options": "i"}},
-        ]})
-    if city:
-        city_clean = sanitize_mongodb_input(str(city).strip()[:60])
-        if city_clean.lower() in {"unknown", "__unknown__"}:
-            and_clauses.append({"$or": [
-                {"city": {"$in": [None, "", "NA"]}},
-                {"village": {"$in": [None, "", "NA"]}},
-            ]})
-        else:
-            city_escaped = re.escape(city_clean)
-            and_clauses.append({"$or": [
-                {"city": {"$regex": city_escaped, "$options": "i"}},
-                {"village": {"$regex": city_escaped, "$options": "i"}},
-            ]})
-    if and_clauses:
-        query["$and"] = and_clauses
+    query = build_directory_query(q=q, view=view, city=city, tag=tag)
 
     sort_field = DIRECTORY_SORTS.get(sort, "name")
     sort_order = -1 if str(direction).lower() == "desc" else 1
@@ -603,14 +559,14 @@ async def customer_directory(
     facets = {
         "all": await database.db.customers.count_documents(base),
         "old": await database.db.customers.count_documents({**base, "munim_user_id": {"$ne": None}}),
-        "new": await database.db.customers.count_documents({**base, **_new_erp_query()}),
+        "new": await database.db.customers.count_documents({**base, **new_erp_query()}),
         "both": await database.db.customers.count_documents({
             **base,
             "munim_user_id": {"$ne": None},
             "created_at": {"$lt": IMPORT_DAY},
         }),
         "family": await database.db.customers.count_documents({**base, "family_id": {"$nin": [None, ""]}}),
-        "no_phone": await database.db.customers.count_documents({**base, **_no_phone_query()}),
+        "no_phone": await database.db.customers.count_documents({**base, **no_phone_query()}),
         "tagged": await database.db.customers.count_documents({**base, "tags": {"$exists": True, "$ne": []}}),
     }
     family_ids = await database.db.customers.distinct("family_id", {
@@ -912,6 +868,10 @@ async def update_customer(
             status_code=409,
             detail="Customer was modified by another user. Please refresh and try again."
         )
+
+    # Occasions belong to the customer profile, not historical invoices.
+    if set(update_data) <= {"name", "birthday", "anniversary", "updated_at"} and update_data.get("name", result.get("name")) == result.get("name"):
+        return Customer(**update_result)
 
     # ── KYC propagation to existing invoices and orders ─────────────────────────
     # Per Indian GST rules, jewellery firms can correct customer KYC fields on

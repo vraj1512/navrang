@@ -22,6 +22,7 @@ def api_request() -> Request:
         "method": "POST",
         "path": "/api/customer-crm/customers/customer-1/ai-proposals",
         "headers": [],
+        "query_string": b"",
         "client": ("127.0.0.1", 50000),
         "scheme": "http",
         "server": ("testserver", 80),
@@ -182,3 +183,99 @@ def test_safety_ledger_fingerprint_never_includes_raw_customer_text():
     assert secret_text not in str(fingerprint)
     assert "sha256" in fingerprint
     assert fingerprint["character_count"] == len(secret_text)
+
+
+class TimelineCollection:
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+        self.queries = []
+        self.maximum = None
+
+    def find(self, query, projection=None):
+        self.queries.append(query)
+        return self
+
+    def sort(self, *args):
+        return self
+
+    def limit(self, maximum):
+        self.maximum = maximum
+        return self
+
+    async def to_list(self, length):
+        return self.rows[:length]
+
+
+def timeline_db(monkeypatch, **sources):
+    collections = {name: TimelineCollection(sources.get(name, [])) for name in (
+        "invoices", "customer_interactions", "payment_reminders",
+        "whatsapp_messages", "whatsapp_events", "whatsapp_notes",
+    )}
+    customer = {"id": "customer-1", "contact": sources.get("contact", "")}
+    customers = TimelineCollection(sources.get("owners", []))
+    customers.find_one = AsyncMock(return_value=customer)
+    db = SimpleNamespace(customers=customers, **collections)
+    monkeypatch.setattr(customer_crm.database, "db", db)
+    return db
+
+
+def timeline(**kwargs):
+    return run(customer_crm.get_customer_timeline(
+        customer_id="customer-1", request=api_request(), firm_id=kwargs.pop("firm_id", "NJ"),
+        limit=kwargs.pop("limit", 100), **kwargs,
+    ))
+
+
+def test_timeline_unifies_only_recorded_sources_in_time_order(monkeypatch):
+    db = timeline_db(monkeypatch,
+        invoices=[{"id": "invoice", "created_at": "2026-01-01T12:00:00+05:30", "grand_total": 500}],
+        customer_interactions=[{"id": "note", "interaction_type": "note", "summary": "Saved note", "created_at": None}],
+        payment_reminders=[{"id": "reminder", "created_at": "2026-01-02", "due_date": "2026-02-01", "status": "pending", "amount": 50}],
+        whatsapp_messages=[{"_id": "message", "text": "Recorded reply", "created_at": "2026-01-01T07:00:00Z", "status": "failed", "direction": "out"}],
+    )
+    result = timeline()
+    assert [event["type"] for event in result["events"]] == ["reminder", "message", "purchase", "note"]
+    assert result["events"][1]["status"] == "failed"
+    assert result["events"][-1]["at"] is None
+    assert result["events"][0]["due_at"] == "2026-02-01"
+    assert {"status": "Finalized"} in db.invoices.queries[0]["$and"]
+    for name in ("customer_interactions", "payment_reminders", "whatsapp_messages", "whatsapp_notes"):
+        assert {"customer_id": "customer-1"} in getattr(db, name).queries[0]["$and"]
+    assert {"kind": "inbound"} in db.whatsapp_events.queries[0]["$and"]
+    assert result["truncated"] is False
+
+
+@pytest.mark.parametrize("owners,scope", [
+    ([{"id": "customer-1"}], "unique_contact"),
+    ([{"id": "customer-1"}, {"id": "customer-2"}], "explicit_customer_links"),
+])
+def test_timeline_phone_attribution_requires_unique_customer(monkeypatch, owners, scope):
+    db = timeline_db(monkeypatch, contact="+91 98765-43210", owners=owners)
+    assert timeline()["message_scope"] == scope
+    query = str(db.whatsapp_messages.queries[0])
+    assert ("9876543210" in query) == (scope == "unique_contact")
+    assert "firm_id" in query
+
+
+def test_timeline_empty_and_truncated_are_truthful(monkeypatch):
+    timeline_db(monkeypatch)
+    assert timeline()["events"] == []
+    timeline_db(monkeypatch, invoices=[{"id": str(i), "created_at": f"2026-01-0{i+1}"} for i in range(3)])
+    result = timeline(limit=2)
+    assert len(result["events"]) == 2
+    assert result["truncated"] is True
+
+
+def test_timeline_requires_firm_authorization(monkeypatch):
+    timeline_db(monkeypatch)
+    with pytest.raises(HTTPException) as error:
+        timeline(firm_id="IE1")
+    assert error.value.status_code == 403
+
+
+def test_timeline_missing_customer_is_404(monkeypatch):
+    db = timeline_db(monkeypatch)
+    db.customers.find_one.return_value = None
+    with pytest.raises(HTTPException) as error:
+        timeline()
+    assert error.value.status_code == 404

@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from app import database
 from app.dependencies import require_admin, require_billing_view
 from app.services.meta_templates_service import list_templates, shape_template
+from app.services.customer_directory_filters import build_directory_query
 from app.services.meta_whatsapp_service import (
     send,
     template_payload,
@@ -61,6 +62,11 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 router = APIRouter(prefix="/whatsapp/campaigns", tags=["WhatsApp Campaigns"])
 logger = logging.getLogger(__name__)
 
+# A saved directory segment is resolved to customer ids before the invoice match.
+# The cap keeps a huge segment from building an unbounded $in clause; anything
+# larger than this is trimmed before the recipient cap applies anyway.
+DIRECTORY_SEGMENT_MEMBER_CAP = 20000
+
 # One campaign at a time. Two loops interleaving would double the real send rate
 # past anything the pacing was designed for, so start refuses a second one.
 _active: Dict[str, Any] = {"campaign_id": None, "task": None}
@@ -81,6 +87,7 @@ class CampaignSpec(BaseModel):
     mappings: List[VariableMapping] = Field(default_factory=list)
     city: Optional[str] = None
     segment_id: Optional[str] = None
+    directory_segment_id: Optional[str] = None
     gap_seconds: float = DEFAULT_GAP_SECONDS
     max_recipients: int = DEFAULT_MAX_RECIPIENTS
 
@@ -271,11 +278,42 @@ async def _segment_clauses(segment_id: Optional[str]) -> List[Dict[str, Any]]:
     return build_clauses(doc.get("rules") or {})
 
 
+async def _directory_segment_clause(segment_id: Optional[str]) -> List[Dict[str, Any]]:
+    """Resolve a saved directory segment to its members at send time.
+
+    Membership is never frozen: the same filter query the ledger screen runs is
+    re-run here, so a renamed or newly added customer is included automatically.
+    An unknown id is an error; an empty result means nobody matched.
+    """
+    if not segment_id:
+        return []
+    doc = await database.db.customer_segments.find_one({"id": segment_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="That saved directory segment no longer exists.")
+    filters = doc.get("filters") or {}
+    query = build_directory_query(
+        q=filters.get("q"),
+        view=filters.get("view") or "all",
+        city=filters.get("city"),
+        tag=filters.get("tag"),
+    )
+    query["contact"] = {"$nin": [None, ""]}
+    rows = await database.db.customers.find(query, {"_id": 0, "id": 1}).limit(DIRECTORY_SEGMENT_MEMBER_CAP).to_list(
+        length=DIRECTORY_SEGMENT_MEMBER_CAP
+    )
+    ids = [str(row["id"]) for row in rows if row.get("id")]
+    if not ids:
+        # An empty segment must never degrade into "everyone".
+        return [{"customer_id": {"$in": []}}]
+    return [{"customer_id": {"$in": ids}}]
+
+
 async def _gather_customers(
     firm_id: str,
     city: Optional[str],
     limit: int,
     segment_id: Optional[str] = None,
+    directory_segment_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Audience = invoice contacts plus firm-tagged customer rows.
 
@@ -287,6 +325,7 @@ async def _gather_customers(
     """
     base = audience_filter(firm_id=firm_id, city=city)
     extra = await _segment_clauses(segment_id)
+    extra += await _directory_segment_clause(directory_segment_id)
     query = {"$and": [base] + extra} if extra else base
     projection = {
         "_id": 0,
@@ -303,7 +342,7 @@ async def _gather_customers(
         rows.append(invoice_to_contact(doc))
 
     # One-time imports and manually added customers have no invoice yet.
-    if not segment_id:
+    if not segment_id and not directory_segment_id:
         cust_query: Dict[str, Any] = {
             "firm_id": firm_id,
             "deleted_at": None,
@@ -405,7 +444,9 @@ async def preview_audience(
         )
 
     mappings = _check_mappings(spec.mappings, _variable_count(shaped))
-    customers = await _gather_customers(spec.firm_id, spec.city, spec.max_recipients, spec.segment_id)
+    customers = await _gather_customers(
+        spec.firm_id, spec.city, spec.max_recipients, spec.segment_id, spec.directory_segment_id
+    )
     plan = plan_audience(
         customers,
         await _opted_out_keys(),
@@ -638,7 +679,9 @@ async def create_campaign(
             f"({remaining} left in the 24-hour window)."
         )
 
-    customers = await _gather_customers(spec.firm_id, spec.city, hard_cap, spec.segment_id)
+    customers = await _gather_customers(
+        spec.firm_id, spec.city, hard_cap, spec.segment_id, spec.directory_segment_id
+    )
     plan = plan_audience(
         customers,
         await _opted_out_keys(),
@@ -684,6 +727,7 @@ async def create_campaign(
         "category": shaped.get("category") or spec.category,
         "mappings": mappings,
         "segment_id": spec.segment_id,
+        "directory_segment_id": spec.directory_segment_id,
         "gap_seconds": max(spec.gap_seconds, MIN_GAP_SECONDS),
         "status": "draft",
         "total": len(rows),

@@ -29,7 +29,7 @@ function money(n) {
   return `₹${Number(n || 0).toLocaleString('en-IN')}`;
 }
 
-function FamiliesTab({ families, unlinked, suggestions, onRefresh, busy, setBusy }) {
+function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy, setBusy }) {
   const [expanded, setExpanded] = useState({});
   const [addingTo, setAddingTo] = useState(null);
   const [search, setSearch] = useState('');
@@ -78,6 +78,7 @@ function FamiliesTab({ families, unlinked, suggestions, onRefresh, busy, setBusy
       <div className="text-sm text-gray-500">
         {families.length} linked {families.length === 1 ? 'family' : 'families'} · {unlinked} customers not linked.
         WhatsApp sends at most one message per linked family.
+        Spend covers finalized NJ invoices linked by customer ID, not imported purchase summaries. Udhar is the outstanding NJ debit balance.
       </div>
 
       {suggestions.length > 0 && (
@@ -119,6 +120,7 @@ function FamiliesTab({ families, unlinked, suggestions, onRefresh, busy, setBusy
         <div className="space-y-2">
           {families.map(f => {
             const open = expanded[f.family_id];
+            const rollup = rollups[f.family_id];
             return (
               <div key={f.family_id} className="bg-white border border-gray-100 rounded-2xl shadow-sm">
                 <button
@@ -128,10 +130,13 @@ function FamiliesTab({ families, unlinked, suggestions, onRefresh, busy, setBusy
                   <div>
                     <div className="font-semibold text-gray-900">{f.name} household</div>
                     <div className="text-xs text-gray-500">
-                      {f.member_count} members · {f.contacts.length} phones
+                      {rollup ? rollup.member_count : f.member_count} members
                       {f.caste ? ` · ${f.caste}` : ''}
-                      {f.total_legacy_spend ? ` · ${money(f.total_legacy_spend)} old purchases` : ''}
                     </div>
+                    {rollup && <div className="text-xs text-gray-500 mt-1">
+                      {rollup.total_spend != null && <>Spend {money(rollup.total_spend)} · Udhar {money(rollup.udhar_balance)} · </>}
+                      Shared phone {rollup.shared_phone || 'None'}
+                    </div>}
                   </div>
                   {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </button>
@@ -325,19 +330,23 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
 export default function FamiliesPage() {
   const [tab, setTab] = useState('families');
   const [families, setFamilies] = useState([]);
+  const [rollups, setRollups] = useState({});
   const [unlinked, setUnlinked] = useState(0);
   const [suggestions, setSuggestions] = useState([]);
   const [busy, setBusy] = useState(false);
 
   const loadFamilies = async () => {
     try {
-      const [famRes, sugRes] = await Promise.all([
+      const [famRes, sugRes, rollupRes] = await Promise.all([
         get('/customers/families'),
         get('/customers/families/suggestions'),
+        // Household money is an enhancement: if it fails the family list still loads.
+        get('/customers/family-rollups').catch(() => null),
       ]);
       const fam = famRes.data || famRes;
       const sug = sugRes.data || sugRes;
       setFamilies(fam.families || []);
+      setRollups(rollupRes ? (rollupRes.data || rollupRes).rollups || {} : {});
       setUnlinked(fam.unlinked || 0);
       setSuggestions(sug.suggestions || []);
     } catch {
@@ -385,6 +394,7 @@ export default function FamiliesPage() {
         {tab === 'families' ? (
           <FamiliesTab
             families={families}
+            rollups={rollups}
             unlinked={unlinked}
             suggestions={suggestions}
             onRefresh={loadFamilies}

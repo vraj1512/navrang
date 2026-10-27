@@ -1,7 +1,7 @@
 """Customer Models"""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import List, Optional
 from pydantic import BaseModel, Field, validator
 from app.utils.datetime_utils import get_ist_now_isoformat
@@ -14,6 +14,8 @@ class Customer(BaseModel):
     prefix: Optional[str] = Field(None, max_length=10)
     father_name: Optional[str] = Field(None, max_length=200)
     contact: Optional[str] = Field(None, max_length=20)
+    birthday: Optional[str] = None
+    anniversary: Optional[str] = None
     address: Optional[str] = Field(None, max_length=500)
     city: Optional[str] = Field(None, max_length=100)
     state: Optional[str] = Field(None, max_length=100)
@@ -76,6 +78,8 @@ class CustomerCreate(BaseModel):
     """Customer creation model"""
     name: str = Field(..., min_length=1, max_length=200)
     contact: Optional[str] = Field(None, max_length=20)
+    birthday: Optional[str] = None
+    anniversary: Optional[str] = None
     address: Optional[str] = Field(None, max_length=500)
     prefix: Optional[str] = Field(None, max_length=10)
     father_name: Optional[str] = Field(None, max_length=200)
@@ -97,6 +101,20 @@ class CustomerCreate(BaseModel):
     tags: Optional[List[str]] = None
     # Default ghat — same format as Customer.default_wastage
     default_wastage: Optional[dict] = Field(default=None)
+
+    @validator('birthday', 'anniversary', pre=True)
+    def validate_special_date(cls, value):
+        if value is None or value == '':
+            return None
+        if not isinstance(value, str):
+            raise ValueError('Date must be in YYYY-MM-DD format')
+        try:
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError
+        except ValueError:
+            raise ValueError('Date must be a valid date in YYYY-MM-DD format')
+        return value
 
     @validator('contact', pre=True)
     def validate_contact(cls, v):

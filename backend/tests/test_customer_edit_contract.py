@@ -2,6 +2,8 @@
 
 import os
 import sys
+import pytest
+from pydantic import ValidationError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -29,3 +31,34 @@ def test_explicit_empty_values_are_still_cleared():
 def test_customer_accepts_legacy_null_tags():
     customer = Customer(name="Manishaben Basiya", tags=None)
     assert customer.tags == []
+
+
+def test_customer_occasion_round_trip_and_partial_clear():
+    created = Customer(**CustomerCreate(name='A', birthday='2000-02-29', anniversary='2020-03-01').dict())
+    assert created.dict()['birthday'] == '2000-02-29'
+    assert created.dict()['anniversary'] == '2020-03-01'
+    update = CustomerCreate(name='A', birthday='').dict(exclude_unset=True)
+    assert update == {'name': 'A', 'birthday': None}
+    assert Customer(name='Legacy').birthday is None
+
+
+def test_full_pos_customer_profile_survives_occasion_only_update():
+    profile = Customer(**CustomerCreate(
+        name='Customer', contact='9876543210', prefix='Mrs.', father_name='Parent',
+        address='Street', village='Village', city='City', state='Gujarat',
+        pincode='360001', community='Jain', birthday='1990-01-01',
+        anniversary='2010-01-01', business_name='Business',
+    ).dict()).dict()
+    profile.update(CustomerCreate(name='Customer', birthday='1991-02-02').dict(exclude_unset=True))
+    assert profile['birthday'] == '1991-02-02'
+    assert profile['anniversary'] == '2010-01-01'
+    assert profile['father_name'] == 'Parent'
+    assert profile['address'] == 'Street'
+    assert profile['community'] == 'Jain'
+    assert profile['business_name'] == 'Business'
+
+
+@pytest.mark.parametrize('value', ['2023-02-29', '2020-2-01', 'not-a-date', '20200101'])
+def test_invalid_occasion_dates_rejected(value):
+    with pytest.raises(ValidationError):
+        CustomerCreate(name='A', anniversary=value)

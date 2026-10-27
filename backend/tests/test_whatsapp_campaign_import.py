@@ -157,7 +157,7 @@ def test_create_campaign_reduces_the_audience_to_remaining_quota(monkeypatch):
 
     monkeypatch.setattr(wc, "_used_last_24h", fake_used)
 
-    async def fake_gather(firm_id, city, limit, segment_id=None):
+    async def fake_gather(firm_id, city, limit, segment_id=None, directory_segment_id=None):
         # 1000 reachable customers, requested cap 1000, but only 200 fit today.
         return [
             {"id": str(i), "name": f"C{i}", "contact": f"94291{50000 + i}"}
@@ -221,7 +221,7 @@ def test_create_campaign_without_a_readable_remaining_sends_the_full_request(mon
 
     monkeypatch.setattr(wc, "_used_last_24h", fake_used)
 
-    async def fake_gather(firm_id, city, limit, segment_id=None):
+    async def fake_gather(firm_id, city, limit, segment_id=None, directory_segment_id=None):
         return [
             {"id": str(i), "name": f"C{i}", "contact": f"94291{50000 + i}"}
             for i in range(300)

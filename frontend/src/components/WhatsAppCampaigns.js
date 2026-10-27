@@ -70,6 +70,8 @@ export default function WhatsAppCampaigns() {
   const [campaigns, setCampaigns] = useState([]);
   const [segments, setSegments] = useState([]);
   const [segmentId, setSegmentId] = useState('');
+  const [directorySegments, setDirectorySegments] = useState([]);
+  const [directorySegmentId, setDirectorySegmentId] = useState('');
   const [segName, setSegName] = useState('');
   const [segDays, setSegDays] = useState('');
   const [segMin, setSegMin] = useState('');
@@ -91,13 +93,15 @@ export default function WhatsAppCampaigns() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [l, t, c, sg] = await Promise.all([
+      const [l, t, c, sg, ds] = await Promise.all([
         get('/whatsapp/campaigns/limits').catch(() => null),
         get('/whatsapp/templates').catch(() => null),
         get('/whatsapp/campaigns'),
         get('/whatsapp/segments').catch(() => null),
+        get('/customer-segments').catch(() => null),
       ]);
       if (sg) setSegments((sg.data || sg).segments || []);
+      if (ds) setDirectorySegments((ds.data || ds).segments || []);
       if (l) setLimits(l.data || l);
       if (t) {
         const d = t.data || t;
@@ -166,6 +170,7 @@ export default function WhatsAppCampaigns() {
     category: selected?.category || 'MARKETING',
     mappings,
     segment_id: segmentId || undefined,
+    directory_segment_id: directorySegmentId || undefined,
   });
 
   const saveSegment = async () => {
@@ -420,11 +425,21 @@ export default function WhatsAppCampaigns() {
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <select style={{ ...inputStyle, flex: '1 1 180px' }} value={segmentId}
-                      onChange={(e) => { setSegmentId(e.target.value); setAudience(null); }}>
+                      onChange={(e) => { setSegmentId(e.target.value); if (e.target.value) setDirectorySegmentId(''); setAudience(null); }}>
                 <option value="">Everyone in {firmId} with a number</option>
                 {segments.map((sg) => (
                   <option key={sg.id} value={sg.id}>
                     {sg.name} ({sg.last_count ?? 0})
+                  </option>
+                ))}
+              </select>
+              <select style={{ ...inputStyle, flex: '1 1 180px' }} value={directorySegmentId}
+                      aria-label="Saved customer segment"
+                      onChange={(e) => { setDirectorySegmentId(e.target.value); if (e.target.value) setSegmentId(''); setAudience(null); }}>
+                <option value="">Any customer directory segment</option>
+                {directorySegments.map((sg) => (
+                  <option key={sg.id} value={sg.id}>
+                    {sg.name}
                   </option>
                 ))}
               </select>
@@ -439,6 +454,11 @@ export default function WhatsAppCampaigns() {
             {segments.length === 0 && (
               <p className="mt-1 text-[10px]" style={{ color: T.mute }}>
                 No saved audiences yet. Save one below and it becomes reusable.
+              </p>
+            )}
+            {directorySegmentId && (
+              <p className="mt-1 text-[10px]" style={{ color: T.mute }}>
+                Membership is resolved when the campaign is previewed and created, so it follows the directory filters rather than a frozen list.
               </p>
             )}
 

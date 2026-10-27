@@ -656,6 +656,8 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
     # fields must not erase established shared-customer/KYC data; name stays identity.
     profile_fields = {
         "customer_prefix": ("prefix", None),
+        "customer_birthday": ("birthday", None),
+        "customer_anniversary": ("anniversary", None),
         "customer_address": ("address", ""),
         "customer_city": ("city", ""),
         "customer_state": ("state", ""),
@@ -715,6 +717,8 @@ async def _upsert_customer_from_invoice(inv: dict) -> Optional[str]:
             "aadhar": inv.get("customer_aadhar") or "",
             "pan": inv.get("customer_pan") or "",
             "prefix": inv.get("customer_prefix") or "",
+            "birthday": inv.get("customer_birthday") or None,
+            "anniversary": inv.get("customer_anniversary") or None,
             "deleted_at": None,
             "created_at": get_ist_now_isoformat(),
             **update_fields,
@@ -2661,6 +2665,7 @@ async def update_draft_invoice(
         "grand_total", "round_off", "payments", "balance_due", "advance_amount", "notes",
         "advance_payment_method", "advance_reference", "payment_due_date",
         "customer_gstin", "customer_business_name", "customer_community", "is_b2b", "place_of_supply", "place_of_supply_code",
+        "customer_birthday", "customer_anniversary",
         "created_at", "invoice_number",
     }
 
@@ -2835,6 +2840,7 @@ async def update_draft_invoice(
         "customer_phone", "customer_address", "customer_city", "customer_state",
         "customer_village", "customer_pincode", "customer_aadhar", "customer_pan",
         "customer_gstin", "customer_business_name", "customer_community",
+        "customer_birthday", "customer_anniversary",
     ))
     customer_sync_source = {**existing, **clean}
     if has_customer_fields and not customer_sync_source.get("customer_id"):
@@ -3062,6 +3068,7 @@ async def _correct_finalized_invoice_in_transaction(
         "customer_gstin", "customer_business_name", "is_b2b", "place_of_supply",
         "place_of_supply_code", "customer_community", "payment_due_date", "notes", "created_at",
         "advance_payment_method", "advance_reference",
+        "customer_birthday", "customer_anniversary",
     }
     update_fields = {key: value for key, value in data.items() if key in customer_fields}
     if "customer_name" in update_fields and not str(update_fields["customer_name"] or "").strip():
@@ -3754,6 +3761,8 @@ async def recover_deleted_customer(
         "aadhar": inv.get("customer_aadhar") or "",
         "pan": inv.get("customer_pan") or "",
         "prefix": inv.get("customer_prefix") or "",
+        "birthday": inv.get("customer_birthday") or None,
+        "anniversary": inv.get("customer_anniversary") or None,
         "gstin": inv.get("customer_gstin") or None,
         "business_name": inv.get("customer_business_name") or None,
         "deleted_at": None,
@@ -3828,6 +3837,8 @@ async def backfill_missing_customers(
                 "aadhar": inv.get("customer_aadhar") or "",
                 "pan": inv.get("customer_pan") or "",
                 "prefix": inv.get("customer_prefix") or "",
+                "birthday": inv.get("customer_birthday") or None,
+                "anniversary": inv.get("customer_anniversary") or None,
                 "gstin": inv.get("customer_gstin") or None,
                 "business_name": inv.get("customer_business_name") or None,
                 "deleted_at": None,

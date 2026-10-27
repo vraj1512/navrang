@@ -88,6 +88,7 @@ const EMPTY_CUSTOMER = {
   prefix: '', name: '', father_name: '', whatsapp: '', phone: '', address: '',
   city: '', state: 'Gujarat', village: '', pincode: '', aadhar: '', pan: '',
   gstin: '', business_name: '', community: '',
+  birthday: '', anniversary: '',
   delivery_location: 'Gujarat', // Place of Supply (where goods are delivered)
 };
 const COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh', 'Other'];
@@ -602,6 +603,8 @@ export default function POSNew() {
   const [connectedBills, setConnectedBills] = useState([]);
   const [showConnect, setShowConnect] = useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+  const [occasionChanges, setOccasionChanges] = useState({});
+  const occasionCustomerId = useRef(null);
   const [customerDefaultGhat, setCustomerDefaultGhat] = useState({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
@@ -712,6 +715,13 @@ export default function POSNew() {
       setInvoiceDate((inv.created_at || '').slice(0, 10));
       setOldGoldExchange(inv.old_gold_exchange ? { ...inv.old_gold_exchange } : null);
       setSelectedCustomerId(inv.customer_id || null);
+      occasionCustomerId.current = inv.customer_id || null;
+      if (inv.customer_id) {
+        get(`/customers/${inv.customer_id}`).then(response => {
+          const profile = response.data || response;
+          setCustomer(current => ({ ...current, birthday: profile.birthday || '', anniversary: profile.anniversary || '' }));
+        }).catch(() => toast.error('Could not load customer dates'));
+      }
       const loadedCommunity = inv.customer_community || '';
       setOtherComm(!!loadedCommunity && !COMMUNITIES.includes(loadedCommunity));
       setCustomer({
@@ -811,7 +821,7 @@ export default function POSNew() {
   const { clearDraft } = useAutoDraft(
     'pos',
     user?.id,
-    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, editing, showForm },
+    { customer, items, payments, discountMode, discountAmt, discountPct, advanceAmount, advanceMode, advanceRef, notes, step, selectedCustomerId, occasionChanges, editing, showForm },
     (saved) => {
       if (saved.customer) setCustomer(saved.customer);
       if (saved.items?.length) setItems(saved.items.map(normalizeInvoiceItemTracking));
@@ -825,6 +835,7 @@ export default function POSNew() {
       if (saved.notes !== undefined) setNotes(saved.notes);
       if (saved.step && saved.step !== 'done') setStep(saved.step);
       if (saved.selectedCustomerId) setSelectedCustomerId(saved.selectedCustomerId);
+      if (saved.occasionChanges) setOccasionChanges(saved.occasionChanges);
       if (saved.editing) setEditing(normalizeInvoiceItemTracking(saved.editing));
       if (saved.showForm) setShowForm(true);
     },
@@ -941,7 +952,18 @@ export default function POSNew() {
     }
   }, []);
 
-  const selectCustomer = c => {
+  const selectCustomer = async c => {
+    // Dates are profile metadata. A failed read must never stop the cashier from
+    // billing this customer; fall back to whatever the search row already had.
+    let profile = c;
+    try {
+      const response = await get(`/customers/${c.id}`);
+      profile = response.data || response;
+    } catch {
+      toast.error('Could not load saved dates for this customer');
+    }
+    occasionCustomerId.current = c.id;
+    setOccasionChanges({});
     setAdvanceAmount('');
     setAdvanceMode('Cash');
     setAdvanceRef('');
@@ -955,6 +977,7 @@ export default function POSNew() {
       aadhar: c.aadhar || '',
       pan: c.pan || '',
       gstin: c.gstin || '', business_name: c.business_name || '', community: c.community || '',
+      birthday: profile.birthday || '', anniversary: profile.anniversary || '',
       delivery_location: 'Gujarat',
     });
     if (c.gstin) setCustomerType('firm'); else setCustomerType('individual');
@@ -967,6 +990,8 @@ export default function POSNew() {
   };
 
   const walkIn = () => {
+    occasionCustomerId.current = null;
+    setOccasionChanges({});
     setAdvanceAmount('');
     setAdvanceMode('Cash');
     setAdvanceRef('');
@@ -1250,6 +1275,7 @@ export default function POSNew() {
       customer_id: selectedCustomerId || null,
       customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
       customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+      customer_birthday: customer.birthday || null, customer_anniversary: customer.anniversary || null,
       customer_father_name: customerType === 'firm' ? (customer.name && customer.name !== customer.business_name ? customer.name : null) : (customer.father_name || null),
       customer_whatsapp: customer.whatsapp || null, customer_phone: customer.phone || null,
       customer_address: customer.address || null, customer_city: customer.city || null,
@@ -1287,6 +1313,8 @@ export default function POSNew() {
     customer_id: selectedCustomerId || null,
     customer_name: (customerType === 'firm' && customer.business_name) ? customer.business_name : customer.name,
     customer_prefix: customerType === 'firm' ? null : (customer.prefix || null),
+    customer_birthday: customer.birthday || null,
+    customer_anniversary: customer.anniversary || null,
     customer_father_name: customerType === 'firm'
       ? (customer.name && customer.name !== customer.business_name ? customer.name : null)
       : (customer.father_name || null),
@@ -1336,7 +1364,41 @@ export default function POSNew() {
     created_at: resolveCorrectionCreatedAt(correctionInvoice?.created_at, invoiceDate),
   });
 
-  // Checkout (verbatim)
+  const saveCustomerOccasions = async () => {
+    const changes = occasionChanges;
+    if (!Object.keys(changes).length) return selectedCustomerId;
+    let id = occasionCustomerId.current || selectedCustomerId;
+    if (id) {
+      const response = await get(`/customers/${id}`);
+      const profile = response.data || response;
+      await put(`/customers/${id}`, { name: profile.name, ...changes });
+    } else {
+      const response = await post('/customers', {
+        name: (customerType === 'firm' ? customer.business_name : customer.name).trim(),
+        contact: customer.whatsapp || customer.phone || null,
+        prefix: customer.prefix || null,
+        father_name: customer.father_name || null,
+        address: customer.address || null,
+        village: customer.village || null,
+        city: customer.city || null,
+        state: customer.state || null,
+        pincode: customer.pincode || null,
+        aadhar: customer.aadhar || null,
+        pan: customer.pan || null,
+        gstin: customer.gstin || null,
+        business_name: customer.business_name || null,
+        community: customer.community || null,
+        ...changes,
+      });
+      id = (response.data || response).id;
+      occasionCustomerId.current = id;
+      setSelectedCustomerId(id);
+    }
+    setOccasionChanges({});
+    return id;
+  };
+
+  // Checkout
   const checkout = async () => {
     if (submitting) return;
     if (!items.length) { toast.error('No items'); return; }
@@ -1357,8 +1419,9 @@ export default function POSNew() {
     setSubmitting(true);
     let invoiceId = resumeId;
     try {
+      const customerId = await saveCustomerOccasions();
       if (correctionInvoice) {
-        const response = await put(finalizedInvoiceCorrectionPath(correctionInvoice.id), buildCorrectionPayload());
+        const response = await put(finalizedInvoiceCorrectionPath(correctionInvoice.id), { ...buildCorrectionPayload(), customer_id: customerId || null });
         const corrected = response.data || response;
         setCorrectionInvoice(current => ({ ...current, updated_at: corrected.updated_at }));
         setFinalInvoice(corrected);
@@ -1367,6 +1430,7 @@ export default function POSNew() {
         return;
       }
       const payload = buildPayload(true);
+      payload.customer_id = customerId || null;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); }
       else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; }
       setResumeId(invoiceId);
@@ -1413,7 +1477,9 @@ export default function POSNew() {
     if (!validate()) { toast.error('Fix customer'); goStep('customer'); return; }
     setSubmitting(true);
     try {
+      const customerId = await saveCustomerOccasions();
       const payload = buildPayload(false);
+      payload.customer_id = customerId || null;
       let invoiceId = resumeId;
       if (resumeId) { await put(`/invoices/${resumeId}`, payload); await put(`/invoices/${resumeId}/to-estimate`); }
       else { const dr = await post('/invoices/draft', payload); invoiceId = (dr.data || dr).id; await put(`/invoices/${invoiceId}/to-estimate`); }
@@ -1457,7 +1523,7 @@ export default function POSNew() {
     if (navigator.share) { navigator.share({ title: 'Navrang Jewellers', text: txt }).catch(() => {}); }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
   };
-  const reset = () => { clearDraft(); draftKeyRef.current = null; finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
+  const reset = () => { clearDraft(); occasionCustomerId.current = null; setOccasionChanges({}); draftKeyRef.current = null; finalizeKeyRef.current = null; setStep('customer'); setCustomer({ ...EMPTY_CUSTOMER }); setCustomerType('individual'); setErrors({}); setItems([]); setPayments([{ mode: 'Cash', reference: '', amount: '' }]); setDiscountAmt(''); setDiscountPct(''); setDiscountMode('amount'); setAdvanceAmount(''); setAdvanceMode('Cash'); setAdvanceRef(''); setAdvanceAvailable(0); setPaymentDueDate(''); setFinalInvoice(null); setShowCashfree(false); setEditing({ ...EMPTY_ITEM }); setEditIdx(null); setShowForm(false); setItemErrors({}); setNotes(''); setConnectQ(''); setConnectResults([]); setConnectedBills([]); setShowConnect(false); setSelectedCustomerId(null); setResumeId(null); setCorrectionInvoice(null); setCorrectionTaxMode('cgst_sgst'); setInvoiceDate(''); setOldGoldExchange(null); };
 
   const searchConnect = async q => { if (q.length < 1) { setConnectResults([]); return; } try { const r = await get(`/invoices/search?q=${encodeURIComponent(q)}`); setConnectResults((r.data || r || []).filter(b => b.id !== finalInvoice?.id)); } catch { setConnectResults([]); } };
   const connectBill = async tid => { if (!finalInvoice?.id) return; try { await post(`/invoices/${finalInvoice.id}/connect/${tid}`); toast.success('Connected'); setConnectQ(''); setConnectResults([]); const r = await get(`/invoices/${finalInvoice.id}/connected`); setConnectedBills(r.data || r || []); } catch { toast.error('Failed'); } };
@@ -1903,6 +1969,10 @@ export default function POSNew() {
                   </>
                 )}
 
+                <div className="grid2">
+                  <div className="field"><label htmlFor="pos-birthday">Birthday</label><input id="pos-birthday" type="date" value={customer.birthday || ''} onChange={e => { const value = e.target.value; setCustomer(p => ({ ...p, birthday: value })); setOccasionChanges(p => ({ ...p, birthday: value || null })); }} /></div>
+                  <div className="field"><label htmlFor="pos-anniversary">Anniversary</label><input id="pos-anniversary" type="date" value={customer.anniversary || ''} onChange={e => { const value = e.target.value; setCustomer(p => ({ ...p, anniversary: value })); setOccasionChanges(p => ({ ...p, anniversary: value || null })); }} /></div>
+                </div>
                 <div className="grid2">
                   <div className={`field${errors.whatsapp ? ' err' : ''}`}>
                     <label>WhatsApp</label>

@@ -4,7 +4,7 @@ Customer, invoice, order, payment, and stock records remain the ERP source of
 truth. This router only records staff interactions and reviewable AI proposals.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -12,7 +12,8 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app import database
-from app.dependencies import require_customer_access
+from app.dependencies import require_customer_access, verify_firm_access
+from app.services.whatsapp_inbox_service import thread_key
 from app.models.customer_crm import (
     CustomerAIProposal,
     CustomerAIProposalCreate,
@@ -335,6 +336,91 @@ async def get_customer_crm_profile(
         "interactions": [_interaction_public(doc) for doc in interactions],
         "proposals": [_proposal_public(doc) for doc in proposals],
     }
+
+
+@router.get("/customers/{customer_id}/timeline")
+async def get_customer_timeline(
+    customer_id: str,
+    request: Request,
+    firm_id: str = Query("NJ"),
+    limit: int = Query(100, ge=1, le=200),
+    _: dict = Depends(require_customer_access),
+):
+    """Read-only history from ERP and CRM records, never AI drafts or inferred sends.
+
+    Phone-only inbox records qualify only when the contact uniquely identifies
+    this customer. Shared family numbers are never silently attributed.
+    """
+    customer = await _get_customer(customer_id)
+    if firm_id not in ("NJ", "IE1"):
+        raise HTTPException(status_code=400, detail="Unsupported firm")
+    verify_firm_access(firm_id, request)
+    match = {"$and": [{"customer_id": customer_id}, _firm_filter(firm_id), {"deleted_at": None}]}
+    phone = thread_key(customer.get("contact"))
+    unique_phone = False
+    if len(phone) == 10:
+        # Match the canonical Indian contact formats, including punctuation.
+        pattern = r"^\D*(?:(?:9\D*1|0)\D*)?" + r"\D*".join(phone) + r"\D*$"
+        owners = await database.db.customers.find({"contact": {"$regex": pattern}, "deleted_at": None}, {"id": 1}).limit(2).to_list(length=2)
+        unique_phone = len(owners) == 1 and owners[0].get("id") == customer_id
+    events = []
+    truncated = False
+
+    def add(doc, source, kind, at, summary, **details):
+        # Undated records remain visible, but are never assigned an invented date.
+        identity = doc.get("id") or doc.get("message_id") or doc.get("_id")
+        if identity is None:
+            return
+        events.append({
+            "id": f"{source}:{identity}", "source": source,
+            "source_id": str(identity), "type": kind, "at": at,
+            "summary": summary or "", "status": doc.get("status"), **details,
+        })
+
+    for source, sort_field in (
+        ("invoices", "created_at"), ("customer_interactions", "created_at"),
+        ("payment_reminders", "created_at"), ("whatsapp_messages", "created_at"),
+        ("whatsapp_events", "received_at"), ("whatsapp_notes", "created_at"),
+    ):
+        query = {"$and": [match, {"status": "Finalized"}]} if source == "invoices" else match
+        if source.startswith("whatsapp_") and unique_phone:
+            phone_match = {"$or": [{"phone": {"$in": [phone, f"+91{phone}", f"91{phone}", f"0{phone}"]}}, {"phone_key": phone}]}
+            query = {"$and": [_firm_filter(firm_id), {"deleted_at": None}, {"$or": [
+                {"customer_id": customer_id}, {"$and": [{"customer_id": None}, phone_match]},
+            ]}]}
+        if source == "whatsapp_events":
+            query = {"$and": [query, {"kind": "inbound"}]}
+        docs = await getattr(database.db, source).find(query).sort(sort_field, -1).limit(limit + 1).to_list(length=limit + 1)
+        truncated = truncated or len(docs) > limit
+        for doc in docs:
+            at = doc.get(sort_field)
+            if source == "invoices":
+                add(doc, source, "purchase", at, doc.get("invoice_number") or "Finalized purchase", amount=doc.get("grand_total"))
+            elif source == "customer_interactions":
+                add(doc, source, "note" if doc.get("interaction_type") == "note" else "interaction", at,
+                    doc.get("summary"), staff=doc.get("created_by_name"),
+                    interaction_type=doc.get("interaction_type"), follow_up_at=doc.get("follow_up_at"),
+                    follow_up_note=doc.get("follow_up_note"), completion_note=doc.get("completion_note"))
+            elif source == "payment_reminders":
+                add(doc, source, "reminder", at, "Payment reminder", due_at=doc.get("due_date"),
+                    amount=doc.get("amount"), reminder_type=doc.get("reminder_type"))
+            else:
+                is_note = source == "whatsapp_notes" or doc.get("direction") == "note" or doc.get("kind") == "note"
+                add(doc, source, "note" if is_note else "message", doc.get("sent_at") or at,
+                    doc.get("body") or doc.get("text"), staff=doc.get("staff") or doc.get("author"),
+                    direction=doc.get("direction") or ("in" if source == "whatsapp_events" else None))
+
+    def sort_key(event):
+        try:
+            parsed = datetime.fromisoformat(str(event["at"]).replace("Z", "+00:00"))
+            # Legacy naive ERP dates are IST.
+            return (parsed.replace(tzinfo=timezone(timedelta(hours=5, minutes=30))) if parsed.tzinfo is None else parsed).timestamp(), event["id"]
+        except (ValueError, TypeError):
+            return float("-inf"), event["id"]
+
+    events.sort(key=sort_key, reverse=True)
+    return {"events": events[:limit], "truncated": truncated or len(events) > limit,
+            "message_scope": "unique_contact" if unique_phone else "explicit_customer_links", "firm_id": firm_id}
 
 
 @router.post("/customers/{customer_id}/interactions", response_model=CustomerInteraction)
