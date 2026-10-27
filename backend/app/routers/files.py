@@ -3,7 +3,7 @@ File Upload API Routes
 Cloudflare R2 storage management for images
 """
 from fastapi import APIRouter, Depends, HTTPException, Request, File, UploadFile, Query
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from datetime import datetime, timezone
 import asyncio
 import hashlib
@@ -374,7 +374,7 @@ async def serve_image(
 
         # Return 307 Temporary Redirect
         # Browser will automatically follow redirect to presigned URL
-        from fastapi.responses import RedirectResponse
+        from fastapi.responses import RedirectResponse, StreamingResponse
         
         return RedirectResponse(
             url=presigned_url,
@@ -391,6 +391,47 @@ async def serve_image(
     except Exception as e:
         logging.error(f"Error serving image {image_key}: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to serve image")
+
+
+@router.get("/images/{image_key}/file")
+async def stream_image_file(
+    image_key: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Stream the image bytes through the API.
+
+    /api/images/{key} answers with a 307 to a presigned R2 URL, and the bucket
+    sends no Access-Control-Allow-Origin header. A browser can therefore paint
+    that image but can never read its bytes: fetch(), canvas.toBlob() and the
+    Web Share file attachment all fail. Sharing a card photo and downloading a
+    photo both need the bytes, so this route serves them from our own origin.
+    """
+    decoded_key = unquote(image_key)
+    if (
+        not decoded_key
+        or "/" in decoded_key
+        or "\\" in decoded_key
+        or ".." in decoded_key
+        or "\x00" in decoded_key
+    ):
+        raise HTTPException(status_code=400, detail="Invalid image key")
+
+    if not await _is_known_object(decoded_key):
+        raise HTTPException(status_code=404, detail="Image not found")
+
+    try:
+        client = get_r2_client()
+        obj = client.get_object(Bucket=Config.R2_BUCKET_NAME, Key=decoded_key)
+        return StreamingResponse(
+            obj["Body"].iter_chunks(chunk_size=64 * 1024),
+            media_type=obj.get("ContentType") or "image/jpeg",
+            headers={"Cache-Control": "private, max-age=300"},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error streaming image {decoded_key}: {str(e)}")
+        raise HTTPException(status_code=404, detail="Image not found")
 
 
 @router.get("/r2-images")

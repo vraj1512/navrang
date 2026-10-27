@@ -12,6 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
 from app import database
+from app.config import Config
+from app.services.r2_service import get_r2_client
 from app.dependencies import require_billing_view, verify_firm_access
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
@@ -67,6 +69,52 @@ def _trackable(invoice: dict) -> bool:
     return created[:10] >= CARD_TRACKING_START
 
 
+def _image_key(reference: str) -> str:
+    """R2 object key for a stored image reference, or '' when there is none."""
+    ref = (reference or "").strip()
+    if not ref:
+        return ""
+    if "/api/images/" in ref:
+        return ref.split("/api/images/")[-1].split("?")[0]
+    return ref.split("?")[0].rstrip("/").split("/")[-1]
+
+
+async def _exists_in_bucket(reference: str) -> bool:
+    key = _image_key(reference)
+    if not key:
+        return False
+    try:
+        client = get_r2_client()
+        await run_in_threadpool(client.head_object, Bucket=Config.R2_BUCKET_NAME, Key=key)
+        return True
+    except Exception:
+        return False
+
+
+async def _first_existing_image(item: dict, stock_item: Optional[dict]) -> Optional[str]:
+    """The first photo of this line that is still in the bucket.
+
+    invoice.item_image is whatever was current when the bill was written, and
+    images get replaced and purged, so that reference can point at an object
+    that no longer exists. The next candidates (the item's other photos, then
+    the stock item's photos) usually still resolve; without this fallback the
+    card renders with no photo at all and nothing can be shared.
+    """
+    candidates = [item.get("item_image"), *(item.get("item_images") or [])]
+    if stock_item:
+        candidates.extend(stock_item.get("image_urls") or [])
+        candidates.extend([stock_item.get("thumbnail_url"), stock_item.get("jewellery_image")])
+    seen = set()
+    for reference in candidates:
+        key = _image_key(reference)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        if await _exists_in_bucket(reference):
+            return reference
+    return None
+
+
 async def _stock_for_item(item: dict) -> Optional[dict]:
     lookup = []
     if item.get("item_id"):
@@ -75,7 +123,10 @@ async def _stock_for_item(item: dict) -> Optional[dict]:
         lookup.append({"barcode": item["barcode"]})
         lookup.append({"tag_number": item["barcode"]})
     for query in lookup:
-        doc = await database.db.stock_items.find_one(query, {"huids": 1, "barcode": 1})
+        doc = await database.db.stock_items.find_one(
+            query,
+            {"huids": 1, "barcode": 1, "image_urls": 1, "thumbnail_url": 1, "jewellery_image": 1},
+        )
         if doc:
             return doc
     return None
@@ -101,7 +152,7 @@ async def invoice_cards(
         stock_item = await _stock_for_item(item)
         centre = resolve_centre(stock_item)
         send = sends.get(item.get("item_id")) or sends.get(f"#{index}")
-        image = item.get("item_image") or next(iter(item.get("item_images") or []), None)
+        image = await _first_existing_image(item, stock_item)
         items.append({
             "item_id": item.get("item_id") or f"#{index}",
             "description": item.get("description"),

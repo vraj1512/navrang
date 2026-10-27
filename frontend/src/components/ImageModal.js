@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Button } from './ui/button';
 import { Download, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { fetchImageFile } from '../utils/imageUtils';
 
 const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotation = 0, onRotationChange }) => {
   const [imageError, setImageError] = useState(false);
@@ -138,9 +139,11 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotatio
     const filename = `${String(title || 'image-preview').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'image-preview'}.${extension}`;
 
     try {
-      const response = await fetch(imageUrl);
-      if (!response.ok) throw new Error('Image download failed');
-      const sourceBlob = await response.blob();
+      // imageUrl redirects to R2, which sends no CORS headers, so a plain
+      // fetch() cannot read the bytes. The streaming route serves them from our
+      // own origin and works for downloads.
+      const sourceBlob = await fetchImageFile(imageUrl, filename);
+      if (!sourceBlob) throw new Error('Image download failed');
       let downloadBlob = sourceBlob;
 
       // The saved orientation must also be reflected in the downloaded file,
