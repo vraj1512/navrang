@@ -12,7 +12,7 @@
 |---|---|---|
 | P0 | SEC-01 to SEC-04, SEC-06, SEC-07, SEC-15, DEC-04, OPS-01 | Security exposure or money/data integrity |
 | P1 | DEC-01 to DEC-03, DEC-05 to DEC-08, SEC-05, SEC-08 to SEC-14, OPS-02 to OPS-09, DOC-01 to DOC-04 | Owner decisions, live-data checks, small repo fixes |
-| P2 | DOC-05 to DOC-19, PERS-01 to PERS-03 | Documentation drift and personal planning |
+| P2 | DOC-05 to DOC-20, PERS-01 to PERS-03 | Documentation drift and personal planning |
 
 ---
 
@@ -74,12 +74,12 @@
 - **[DOC-11] `BACKUP_NOTE.md` path and drill claims disagree with other docs.** Sections use `/opt/navrang`, while `CLAUDE.md` and `deploy.sh` use `~/navrang`. The file also says the restore drill was never run, while `CLAUDE.md` says it passed on Sep 16. Pick one truth and fix both. Evidence: `BACKUP_NOTE.md:15-16`, `:98-101`, `:125-128`, `CLAUDE.md:22`, `:768-769`. Type: repo and external.
 - **[DOC-12] `CLAUDE.md` header date is stale.** It says "last rewritten 2026-09-29 against f9e02bb2", but the file carries 2026-10-07 and 2026-10-27 content and HEAD is `395c454b`. Update the header or drop the date. Evidence: `CLAUDE.md:5`, `:10`, `:64`. Type: repo.
 - **[DOC-13] `ProtectedRoute` OR logic is undocumented.** The module check uses `.some`, so any one module grants access. Add a comment that this is intentional, or change to `.every` if not. Evidence: `frontend/src/auth/ProtectedRoute.js:69`, `ROUTING_ISSUES_QUICK_REF.md:110-118`. Type: repo.
-- **[DOC-14] Backlog items not yet scheduled.** 29 native `window.confirm()` calls, an async-button loading-state audit, and the permission coverage audit are all open backlog. Evidence: `FRONTEND_BUG_REPORT.md:120-160`, `CLAUDE.md:823-830`. Type: repo.
+- **[DOC-14] Backlog items not yet scheduled.** 69 native `window.confirm()` calls, an async-button loading-state audit, and the permission coverage audit are all open backlog. Evidence: `FRONTEND_BUG_REPORT.md:120-160`, `frontend/src`, `CLAUDE.md:823-830`. Type: repo.
 - **[DOC-15] Customer-advances endpoint has no caller.** `GET /advances/customer/{customer_id}` exists but no frontend caller was found. Delete it or add the screen that uses it. Evidence: `backend/app/routers/advance.py:260`, `frontend/src`. Type: repo.
-- **[DOC-16] Undocumented `/suppliers` mapping.** Sidebar maps `/suppliers` to `Module1Dashboard`; add a comment or rename the route. Evidence: `frontend/src/components/Sidebar.js:289`, `ROUTING_ISSUES_QUICK_REF.md:140-145`. Type: repo.
 - **[DOC-17] `.claude` skills call graph tools that do not exist.** The four skills start with `get_minimal_context` and name `semantic_search_nodes_tool`, `query_graph_tool`, `refactor_tool` and similar tools. This repo exposes the `graphify` CLI and MCP server instead, so the skills fail on their first step. Rewrite them against `graphify query`, `graphify path`, `graphify explain` and the graphify MCP tools. Evidence: `.claude/skills/debug-issue/SKILL.md:12-25`, `.claude/skills/explore-codebase/SKILL.md:12-26`, `.claude/skills/refactor-safely/SKILL.md:12-16`, `.claude/skills/review-changes/SKILL.md:12-15`. Type: repo.
 - **[DOC-18] Silver master import is never read by the app.** The silver guide promises item-name suggestions and melting/touch auto-fill, but `silver_item_master` is written by the import script and read nowhere in `backend/` or `frontend/`. The Stock Entry field is a plain text input. Either wire the lookup or mark the import as catalog-only. Evidence: `backend/scripts/README_SILVER_IMPORT.md:90-95`, `backend/scripts/import_silver_items.py:101-126`, `frontend/src/pages/StockEntry.js:907`. Type: repo.
 - **[DOC-19] Silver import README uses a dead path.** It tells the operator to `cd /Users/vrajanandpara/documents/github/navrang/backend/scripts`, but that checkout does not exist. Use a repo-relative `cd backend/scripts`. Evidence: `backend/scripts/README_SILVER_IMPORT.md:63`. Type: repo.
+- **[DOC-20] GST root-cause docs conflict.** `GST_BUG_ANALYSIS.md` says an admin manually selected IGST for invoice `NJ/1/INV/0090`, while `GST_DELIVERY_LOCATION_FIX.md` says the automatic logic used `customer.state` instead of the delivery place. Reconcile the two before using either as a post-mortem. Evidence: `GST_BUG_ANALYSIS.md:5-20`, `GST_DELIVERY_LOCATION_FIX.md:17-37`. Type: repo.
 
 ## E. Personal and business
 
@@ -91,7 +91,7 @@
 
 ## Working tree note
 
-During this verification, an unrequested customer-feature change set appeared in the working tree. It was not part of the documentation task and was stashed safely as `stash@{0}` (`swarm side effect: unrequested customer feature edits`). It is not part of this ledger. Run `git stash show -p stash@{0}` to inspect it, or `git stash pop stash@{0}` to restore it.
+An unrequested customer-feature change set is present in the working tree. It is not part of this ledger. A snapshot from an earlier pass is in `stash@{0}`. The live files were left untouched because a separate session may be actively editing them. Do not commit them with documentation work.
 
 ## Coverage
 
@@ -106,4 +106,4 @@ All 66 tracked markdown files were triaged. Detail lives in `docs/_verify/`.
 | Personal | 12 files under `personal md/` | 4 open, 2 stale, 5 duplicate, 12 non-actionable |
 | READMEs, skills, changelog | Android, design, print bridge, widgets, `.claude/skills/`, `frontend/CHANGELOG.md` | 5 open, 2 stale, rest non-actionable |
 
-Everything not listed above was verified as fixed, stale, duplicate, or non-actionable and was cleared. The most important cleared items were: the 37 known test failures, the missing frontend CI test step, 27 pages missing `AppLayout`, non-transactional settlements and supplier returns, float money math, the IE1 clear orphan path, the GST and inventory bug reports, and the SECURITY_AUDIT findings that its own 2026-10-22 update marks as corrected.
+Everything not listed above was verified as fixed, stale, duplicate, or non-actionable and was cleared. The most important cleared items were: the 37 known test failures, the missing frontend CI test step, 27 pages given the shared navigation shell (4 remain), non-transactional settlements and supplier returns, float money math, the IE1 clear orphan path, the GST and inventory bug reports, and the SECURITY_AUDIT findings that its own 2026-10-22 update marks as corrected.
