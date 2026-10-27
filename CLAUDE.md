@@ -7,7 +7,9 @@ the git history and the live server. It had drifted: whole feature areas shipped
 previous version (tags and label printing, market rates, home-screen widgets, orders,
 Copper Core, stock sets) were missing, and several facts were wrong.
 
-**Current live snapshot (2026-10-07):**
+**Tree state (2026-10-27):** the customer feature commit `ae97bbb4` and the docs consolidation `c8d97405` are in the tree. What's New is generated from `frontend/src/git_updates.js` plus the release cards in `frontend/src/CHANGELOG_FRONTEND.js`. Confirm the live site with `/VERSION`, not git push.
+
+**Historical live snapshot (2026-10-07):** the block below is kept for context only. Do not treat it as current.
 
 - Public frontend `/VERSION` is `1943d20` (`https://nj.zexus.co/VERSION`). Origin `e95e784a` (IE1 melting) is **not live** until `deploy.sh`. What’s New shows the git timeline newest-first; old v1.x cards sit below. Confirm live with `/VERSION`, not git push.
 - Public API health is `ok` / scheduler `healthy` (`https://api.nj.zexus.co/health`).
@@ -779,12 +781,11 @@ GIT_SHA=<exported by deploy.sh; stamps /VERSION>
   decorator registered after it (see Architecture).
 - **Gunicorn runs 4 Uvicorn workers.** Consequences: the in-memory `SimpleRateLimitMiddleware`
   is effectively 4× its nominal limit, and the token-blacklist Redis fallback is per worker.
-  The `slowapi` Limiter is wired in `server.py` but **has no `@limiter.limit` decorators
-  anywhere**, so endpoint-level limits mentioned in docstrings (for example verify-firm
-  "3/minute") are **not actually enforced**. This is a known gap.
-- **Jinja invoice templates render with autoescape OFF** (`billing.py`, the `Environment(...)`
-  near the template loader). Until that is fixed, treat user-supplied invoice text fields as
-  untrusted HTML. Known gap.
+  The `slowapi` Limiter is wired in `server.py` and has decorators on `auth.py` and `webauthn.py`;
+  a global 600/min limit also runs. Broader per-route limits remain a hardening gap, tracked in
+  `MASTER.md`.
+- **Jinja invoice templates now use autoescape.** Both `billing.py` and
+  `services/invoice_renderer.py` call `select_autoescape`. The old XSS gap is closed.
 - **`frontend/public/VERSION` is generated**, not hand-edited: the `prebuild`/`prestart` npm
   scripts write `git rev-parse --short HEAD` into it, and the Docker build overwrites it from
   `GIT_SHA`. Ignore it in diffs.
@@ -793,11 +794,18 @@ GIT_SHA=<exported by deploy.sh; stamps /VERSION>
 
 ## Changelog Convention (MANDATORY)
 
-After every user-visible commit, add an entry to the versioned changelog so the shop sees it:
+After every user-visible commit, keep What's New current:
 
-1. Append a new version to `frontend/src/CHANGELOG_FRONTEND.js` (**at the bottom**; the page
-   reverses the list and tags the last entry `LATEST`).
-2. Each entry carries emoji, a short title, and a plain-English `eli5` line.
+1. Add the commit to `frontend/src/git_updates.js` with `{date, type, title, commit}`. The page
+   builds the dated timeline from this file. Use `feat` for a new capability, `fix` for a
+   correction, and `security` for a security fix. Do not include docs-only or test-only commits.
+2. For a release or a group of user-visible changes, append a version to
+   `frontend/src/CHANGELOG_FRONTEND.js` **at the bottom**; the page reverses the list and tags
+   the last entry `LATEST`. Each entry carries `version`, `date`, `title`, and
+   `changes: [{emoji, what, eli5}]`.
+3. If you add a commit after the release card, update the card or add a new version. Do not
+   leave What's New behind git.
+4. Run the frontend tests and build after editing either file.
 
 **Do not mention IE1, the second firm, or firm switching in any user-facing changelog entry.**
 
@@ -823,29 +831,13 @@ festivals, alerts, public read-only API).
 
 ### In progress or pending
 
-1. **Barcode scan → POS** (scan-to-add-item in billing)
-2. **Old gold exchange** (hallmark testing, exchange value calculation)
-3. **Online Munim migration** — the import tooling is done; the live data migration is not
-4. **Permission coverage audit** — some coarse role-only endpoints need action capabilities
-5. **Wiring the market-rate widgets** to a real endpoint in this backend
-6. **GST auto-submission for e-invoicing** (currently manual IRN paste-back)
+The single verified list of unresolved work is `MASTER.md`. Do not duplicate it here.
 
 ---
 
 ## Open Decisions (owner's call, do NOT auto-apply)
 
-| Issue | Recommended fix | Impact |
-|---|---|---|
-| ~~Hallmark charge ₹75 vs ₹45~~ | ✅ RESOLVED 2026-09-29 — owner ruled **₹75**. Now one constant in `app/utils/gold_rates.py`; charged, advertised and printed from it, pinned by `test_hallmark_rate_consistency.py` | — |
-| ~~Advances: cross-firm or firm-scoped~~ | ✅ RESOLVED 2026-09-29 — owner ruled **cross-firm**. Firm comparison removed from settlement and finalize; restore now keeps the advance's original firm | — |
-| Invoice-template XSS (autoescape off) | Add `autoescape=True` to the Jinja env | Script execution via invoice text fields |
-| Rate limits not enforced (no `@limiter.limit`) | Add decorators on login, verify-firm, webauthn | Password and passcode brute force |
-| Approvals not transactional | Wrap insert and approval flip in `with_transaction` | Stuck approved-without-settlement states |
-| Scheduler containers have no healthcheck | Add a lock-age heartbeat alert | Silent job outages |
-| `0.875` (21K) multiplier may remain in frontend copies | Centralise with a purity-rate helper | Cross-module price drift |
-| INV/0044 grand_total float dust (`185118.72164`) | One-time scrub, shared money path | Book precision |
-| Audit log collection is not write-protected at database level | Create a write-only MongoDB user | Tamper resistance |
-| `GALLERY_ENCRYPTION_KEY` is not in `.env.example` | Document its generation | New deploys fail without it |
+The verified open decisions live in `MASTER.md`. This section intentionally does not duplicate them. Resolved decisions belong in git history and `BUSINESS_RULES.md`.
 
 ---
 
