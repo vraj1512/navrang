@@ -47,13 +47,13 @@ export default function DirectorySummary({
   const both = facets.both || 0;
   const family = facets.family || 0;
   const families = facets.families || 0;
-  const reviewLabel = duplicatesLoading ? 'Checking' : duplicateCount ? `${duplicateCount} ${duplicateCount === 1 ? 'group' : 'groups'}` : 'Clear';
+  const reviewLabel = duplicatesLoading ? 'Checking' : duplicateCount ? `${duplicateCount} ${duplicateCount === 1 ? 'group' : 'groups'}` : 'None';
 
   return (
     <section aria-label="Directory summary" className="flex gap-2.5 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0 xl:grid-cols-5">
       <div className="shrink-0 md:col-span-2 xl:col-span-1">
         <Metric
-          label="Total relationships"
+          label="Customers"
           value={fmtNumber(total)}
           note="Active profiles, no deleted records"
           tone="dark"

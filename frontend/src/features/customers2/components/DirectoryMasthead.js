@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Download, MoreHorizontal, Plus, Printer, RefreshCw, Search, UserPlus, X } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 import { BTN_PRIMARY, FOCUS } from '../theme';
@@ -22,9 +22,47 @@ export default function DirectoryMasthead({
   repairing,
   exporting,
   printing,
+  onHeightChange,
+  searchPlaceholder = 'Search name, phone, father, city or tag',
+  reviewMode = false,
 }) {
+  const headerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  // The rail sticks below this header. Measuring beats a hardcoded offset that
+  // drifts every time a line of copy wraps.
+  useEffect(() => {
+    const element = headerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const publish = () => onHeightChange?.(Math.round(element.getBoundingClientRect().height));
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onHeightChange]);
+
+  // A native <details> menu stays open on outside clicks and Escape. Close it.
+  useEffect(() => {
+    const onPointerDown = (event) => {
+      const details = menuRef.current;
+      if (details?.open && !details.contains(event.target)) details.open = false;
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && menuRef.current?.open) {
+        menuRef.current.open = false;
+        menuRef.current.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E7DCC6] bg-[#F7F4EF]/95 backdrop-blur">
+    <header ref={headerRef} className="sticky top-0 z-30 border-b border-[#E7DCC6] bg-[#F7F4EF]/95 backdrop-blur">
       <div className="mx-auto max-w-[1440px] px-4 pb-3 pt-4 md:px-8 md:pb-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -47,7 +85,7 @@ export default function DirectoryMasthead({
               <span className="sm:hidden">New</span>
             </button>
 
-            <details className="relative">
+            <details ref={menuRef} className="relative">
               <summary
                 className={`grid h-10 w-10 cursor-pointer list-none place-items-center rounded-xl border border-[#D8CDBB] bg-white text-[#5B4A3E] transition-colors hover:border-[#B58A3A] ${FOCUS}`}
                 aria-label="More customer actions"
@@ -58,21 +96,26 @@ export default function DirectoryMasthead({
                 <button
                   type="button"
                   onClick={(event) => { closeMenu(event); onExport(); }}
-                  disabled={exporting}
+                  disabled={exporting || reviewMode}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[#2B1B12] hover:bg-[#FBF8F1] disabled:opacity-50"
                 >
                   <Download className="h-4 w-4 text-[#7E6C5C]" aria-hidden="true" />
-                  {exporting ? 'Building spreadsheet...' : 'Excel (filtered view)'}
+                  {exporting ? 'Building spreadsheet...' : 'Spreadsheet (filtered view)'}
                 </button>
                 <button
                   type="button"
                   onClick={(event) => { closeMenu(event); onPrint(); }}
-                  disabled={printing}
+                  disabled={printing || reviewMode}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[#2B1B12] hover:bg-[#FBF8F1] disabled:opacity-50"
                 >
                   <Printer className="h-4 w-4 text-[#7E6C5C]" aria-hidden="true" />
                   {printing ? 'Building roster...' : 'Print roster (PDF)'}
                 </button>
+                {reviewMode && (
+                  <p className="px-2.5 pb-1 pt-1 text-[11px] leading-4 text-[#7E6C5C]">
+                    Exit duplicate review to export or print the customer list.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={(event) => { closeMenu(event); onRefresh(); }}
@@ -102,9 +145,15 @@ export default function DirectoryMasthead({
             type="search"
             value={query}
             onChange={(event) => onQuery(event.target.value)}
-            placeholder="Search name, phone, father, city or tag"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) {
+                event.preventDefault();
+                onQuery('');
+              }
+            }}
+            placeholder={searchPlaceholder}
             aria-label="Search customers"
-            className="h-11 w-full rounded-xl border border-[#E0D4BF] bg-[#FFFDF8] pl-9 pr-9 text-sm text-[#1F1612] placeholder:text-[#7E6C5C] focus:border-[#B58A3A] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/25"
+            className="h-11 w-full appearance-none rounded-xl border border-[#E0D4BF] bg-[#FFFDF8] pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden text-sm text-[#1F1612] placeholder:text-[#7E6C5C] focus:border-[#B58A3A] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/25"
           />
           {query && (
             <button
