@@ -8,3 +8,27 @@
   width: 0;
   height: 0;
 }
+
+/* Keyboard focus: one visible ring for every control in the directory. The
+   pointer path keeps the component-level hover states without an outline. */
+.directory-surface :focus-visible:not(input):not(select):not(textarea) {
+  outline: 2px solid #8A4B19;
+  outline-offset: 2px;
+}
+
+.directory-surface summary:focus-visible {
+  border-radius: 10px;
+}
+
+/* Motion in this screen is feedback only (hover, disclosure chevron, pending
+   rows). Respect a user who asked for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  .directory-surface *,
+  .directory-surface *::before,
+  .directory-surface *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

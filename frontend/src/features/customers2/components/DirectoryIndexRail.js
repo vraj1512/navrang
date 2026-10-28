@@ -1,7 +1,7 @@
 import React from 'react';
 import { Archive, Home, PhoneOff, ScanSearch, Store, Users } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
-import { tagTitle } from '../lib/tags';
+import TagFilterPanel from './TagFilterPanel';
 
 const VIEWS = [
   { key: 'all', label: 'All customers', icon: Users, countKey: 'all' },
@@ -20,9 +20,14 @@ export default function DirectoryIndexRail({
   onTag,
   onReviewDuplicates,
   duplicateCount = 0,
+  stickyOffset = 148,
 }) {
   return (
-    <aside className="directory-rail-scrollbar hidden lg:block lg:sticky lg:top-[148px] lg:max-h-[calc(100vh-170px)] lg:overflow-y-auto">
+    <aside
+      aria-label="Directory navigation"
+      className="directory-rail-scrollbar hidden lg:block lg:sticky lg:overflow-y-auto"
+      style={{ top: stickyOffset, maxHeight: `calc(100vh - ${stickyOffset + 24}px)` }}
+    >
       <div className="space-y-4 pr-1">
         <section className="rounded-[16px] border border-[#E7DCC6] bg-white p-2">
           <div className="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7E6C5C]">
@@ -95,33 +100,18 @@ export default function DirectoryIndexRail({
 
         <section className="rounded-[16px] border border-[#E7DCC6] bg-white p-2">
           <div className="flex items-center justify-between px-2 pb-1 pt-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7E6C5C]">Manual tags</span>
-            <span className="font-mono text-[11px] text-[#7E6C5C]">{fmtNumber(facets.tagged || 0)}</span>
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7E6C5C]">Manual tags</h2>
+            <span className="font-mono text-[11px] text-[#7E6C5C]" title="Customers with at least one manual tag">
+              {fmtNumber(facets.tagged || 0)}
+            </span>
           </div>
-          {tagFacets.length === 0 ? (
-            <p className="px-2 pb-2 text-[11px] leading-4 text-[#7E6C5C]">
-              No manual tags yet. Tag one customer, or select rows and tag in bulk.
-            </p>
-          ) : (
-            <div className="space-y-0.5">
-              {tagFacets.slice(0, 10).map(({ tag, count }) => {
-                const active = activeTag === tag;
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => onTag(active ? '' : tag)}
-                    className={`flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-[11px] transition-colors ${
-                      active ? 'bg-[#F4E9E9] font-semibold text-[#5C0E1B]' : 'text-[#5B4A3E] hover:bg-[#FBF8F1]'
-                    }`}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{tagTitle(tag)}</span>
-                    <span className={`font-mono text-[11px] ${active ? 'text-[#5C0E1B]' : 'text-[#7E6C5C]'}`}>{fmtNumber(count)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <TagFilterPanel
+            entries={tagFacets}
+            activeTag={activeTag}
+            onTag={onTag}
+            idPrefix="rail-tags"
+            className="px-1 pb-1"
+          />
         </section>
       </div>
     </aside>

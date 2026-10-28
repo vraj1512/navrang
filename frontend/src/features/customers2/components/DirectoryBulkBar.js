@@ -1,8 +1,8 @@
 import React from 'react';
-import { Download, Tag, Users, X } from 'lucide-react';
+import { Tag, Users, X } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 
-export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, onExport, busy }) {
+export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, busy }) {
   if (!count) return null;
   return (
     <div
@@ -42,15 +42,6 @@ export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, o
         >
           <Users className="h-3.5 w-3.5" aria-hidden="true" />
           Join household
-        </button>
-        <button
-          type="button"
-          onClick={onExport}
-          disabled={busy}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/25 px-3 text-[11px] font-semibold text-[#FFFDF8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          Export
         </button>
       </div>
     </div>

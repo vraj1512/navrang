@@ -1,8 +1,16 @@
 import React from 'react';
-import { ArrowDownUp, X } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
-import { SOURCE_OPTIONS } from '../lib/tags';
+import { tagTitle } from '../lib/tags';
 import { FIELD_LABEL } from '../theme';
+
+const VIEW_OPTIONS = [
+  { value: 'all', label: 'All customers' },
+  { value: 'old', label: 'Omunim customers' },
+  { value: 'new', label: 'Navrang customers' },
+  { value: 'family', label: 'In a household' },
+  { value: 'no_phone', label: 'No phone number' },
+];
 
 const SORT_OPTIONS = [
   { value: 'name:asc', label: 'Name A-Z' },
@@ -73,19 +81,24 @@ export default function DirectoryFilters({
 }) {
   const cityOptions = cityOptionsFrom(cities);
   const sortValue = `${sort}:${direction}`;
-  const sourceValue = ['all', 'old', 'new'].includes(view) ? view : 'all';
+  const viewValue = ['all', 'old', 'new', 'family', 'no_phone'].includes(view) ? view : 'all';
+  // A filter can outlive its facet (a tag removed in bulk, a city that fell out
+  // of the top 30). Keep the option visible instead of silently showing "All".
+  const cityIsListed = cityOptions.some((option) => option.value === city);
+  const tagIsListed = tags.some((entry) => entry.tag === tag);
 
   return (
     <section className="border-b border-[#E7DCC6] px-3 py-3 md:px-4" aria-label="Directory filters">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-[1.05fr_1.15fr_1fr_1.2fr_auto]">
-        <SelectFilter label="Source" value={sourceValue} onChange={onView}>
-          {SOURCE_OPTIONS.map((option) => (
+        <SelectFilter label="View" value={viewValue} onChange={onView}>
+          {VIEW_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </SelectFilter>
 
         <SelectFilter label="City or village" value={city} onChange={onCity}>
           <option value="">All places</option>
+          {city && !cityIsListed && <option value={city}>{tidyCity(city)}</option>}
           {cityOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}{option.count ? ` (${fmtNumber(option.count)})` : ''}
@@ -96,8 +109,9 @@ export default function DirectoryFilters({
         {showTagFilter ? (
           <SelectFilter label="Manual tag" value={tag} onChange={onTag}>
             <option value="">All tags</option>
+            {tag && !tagIsListed && <option value={tag}>{tagTitle(tag)}</option>}
             {tags.map((entry) => (
-              <option key={entry.tag} value={entry.tag}>{entry.tag} ({fmtNumber(entry.count)})</option>
+              <option key={entry.tag} value={entry.tag}>{tagTitle(entry.tag)} ({fmtNumber(entry.count)})</option>
             ))}
           </SelectFilter>
         ) : (
@@ -124,14 +138,14 @@ export default function DirectoryFilters({
             disabled={!dirty}
             className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#D8CDBB] bg-white px-3 text-[11px] font-medium text-[#5B4A3E] transition-colors hover:border-[#B58A3A] disabled:cursor-default disabled:opacity-40 xl:w-auto"
           >
-            {dirty ? <X className="h-3 w-3" aria-hidden="true" /> : <ArrowDownUp className="h-3 w-3" aria-hidden="true" />}
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
             Clear filters
           </button>
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#7E6C5C]">
-        <span>
+        <span aria-live="polite">
           <span className="font-mono font-semibold text-[#1F1612]">{fmtNumber(resultCount)}</span>
           {' '}of{' '}
           <span className="font-mono">{fmtNumber(totalCount)}</span>

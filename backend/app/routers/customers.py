@@ -582,8 +582,11 @@ async def customer_directory(
         {"$unwind": "$tags"},
         {"$group": {"_id": "$tags", "count": {"$sum": 1}}},
         {"$sort": {"count": -1, "_id": 1}},
-        {"$limit": 20},
-    ]).to_list(length=20)
+        # The rail can search every tag, so send more than a screenful. Tags are
+        # tiny distinct values; 100 keeps the payload small and the list complete
+        # for a normal shop.
+        {"$limit": 100},
+    ]).to_list(length=100)
     city_rows = await database.db.customers.aggregate([
         {"$match": {**base, "city": {"$nin": [None, "", "NA"]}}},
         {"$group": {"_id": "$city", "count": {"$sum": 1}}},

@@ -38,7 +38,12 @@ function Member({ member }) {
   );
 }
 
-export default function DuplicateGroupList({ groups = [], loading, error, people, onReview, onRefresh, onExit }) {
+export default function DuplicateGroupList({ groups = [], loading, error, people, onReview, onRefresh, onExit, query = '', onClearQuery, totalGroups = 0 }) {
+  const filtering = Boolean(query.trim());
+  const summary = filtering
+    ? `${groups.length} of ${totalGroups} candidate ${totalGroups === 1 ? 'group' : 'groups'} match “${query.trim()}”.`
+    : `${groups.length ? `${groups.length} candidate ${groups.length === 1 ? 'group' : 'groups'}, ${people || 0} people.` : ''}`;
+
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7DCC6] px-4 py-3.5">
@@ -49,7 +54,7 @@ export default function DuplicateGroupList({ groups = [], loading, error, people
           </button>
           <h2 className="font-['Space_Grotesk'] text-lg font-semibold tracking-[-0.02em] text-[#1F1612]">Review duplicates</h2>
           <p className="mt-0.5 text-[11px] leading-5 text-[#7E6C5C]">
-            Nothing is merged until you choose a keeper and confirm. {groups.length ? `${groups.length} candidate ${groups.length === 1 ? 'group' : 'groups'}, ${people || 0} people.` : ''}
+            Nothing is merged until you choose a keeper and confirm. {summary}
           </p>
         </div>
         <button type="button" onClick={onRefresh} disabled={loading} className={BTN_SECONDARY}>
@@ -67,7 +72,7 @@ export default function DuplicateGroupList({ groups = [], loading, error, people
           actionLabel="Try again"
           onAction={onRefresh}
         />
-      ) : loading ? (
+      ) : loading && groups.length === 0 ? (
         <div className="space-y-2 p-3">
           {Array.from({ length: 2 }).map((_, index) => (
             <div key={index} className="rounded-[14px] border border-[#E7DCC6] bg-white p-3">
@@ -77,15 +82,25 @@ export default function DuplicateGroupList({ groups = [], loading, error, people
           ))}
         </div>
       ) : groups.length === 0 ? (
-        <EmptyState
-          title="No duplicate candidates"
-          body="No pair has enough matching evidence to review. Siblings and same-surname neighbours are left alone."
-          icon="users"
-          actionLabel="Back to all customers"
-          onAction={onExit}
-        />
+        filtering && totalGroups > 0 ? (
+          <EmptyState
+            title="No suggestions match this search"
+            body={`None of the ${totalGroups} candidate groups mention “${query.trim()}”. The full review list is still there.`}
+            icon="search"
+            actionLabel="Clear search"
+            onAction={onClearQuery}
+          />
+        ) : (
+          <EmptyState
+            title="No duplicate candidates"
+            body="No pair has enough matching evidence to review. Siblings and same-surname neighbours are left alone."
+            icon="users"
+            actionLabel="Back to all customers"
+            onAction={onExit}
+          />
+        )
       ) : (
-        <div className="space-y-2 p-3">
+        <div className={`space-y-2 p-3 ${loading ? 'opacity-60 transition-opacity duration-150' : ''}`}>
           {groups.map((group, index) => {
             const phones = (group.members || [])
               .map((member) => String(member.contact || '').replace(/\D/g, '').slice(-10))

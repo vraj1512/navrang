@@ -11,8 +11,8 @@ function Checkbox({ checked, onChange, label }) {
       aria-checked={checked}
       aria-label={label}
       onClick={(event) => { event.stopPropagation(); onChange(); }}
-      className={`grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border transition-colors ${
-        checked ? 'border-[#5C0E1B] bg-[#5C0E1B] text-[#FFFDF8]' : 'border-[#CFC1AB] bg-white text-transparent'
+      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border transition-colors ${
+        checked ? 'border-[#5C0E1B] bg-[#5C0E1B] text-[#FFFDF8]' : 'border-[#CFC1AB] bg-white text-transparent hover:border-[#B58A3A]'
       }`}
     >
       <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -46,83 +46,82 @@ export default function DirectoryMobileCards({
 }) {
   if (!loading && items.length === 0) return null;
 
+  const firstLoad = loading && items.length === 0;
+  const refreshing = loading && items.length > 0;
+
   return (
-    <div className="space-y-2 p-3 md:hidden">
-      {loading && <SkeletonCards />}
-      {!loading && items.map((item) => {
-        const selected = selectedIds.has(item.id);
-        const active = selectedId === item.id;
-        return (
-          <div
-            key={item.id}
-            data-row-id={item.id}
-            role="button"
-            tabIndex={0}
-            onClick={() => onOpen(item)}
-            onKeyDown={(event) => {
-              if (event.target !== event.currentTarget) return;
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                onOpen(item);
-              } else if (event.key === ' ') {
-                event.preventDefault();
-                onToggle(item.id);
-              }
-            }}
-            className={`cursor-pointer rounded-[16px] border bg-white p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/40 ${
-              active ? 'border-[#B58A3A]' : 'border-[#E7DCC6]'
-            } ${selected ? 'ring-1 ring-[#DCC3C3]' : ''}`}
-          >
-            <div className="flex items-start gap-2.5">
-              <Checkbox
-                checked={selected}
-                onChange={() => onToggle(item.id)}
-                label={`Select ${item.name}`}
-              />
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F0E8D6] font-['Space_Grotesk'] text-[11px] font-semibold text-[#5C0E1B]">
-                {initials(item.name)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-[14px] font-semibold text-[#1F1612]">{item.name}</div>
-                    <div className="truncate text-[11px] text-[#7E6C5C]">
-                      {[item.father_name ? `S/o ${item.father_name}` : '', cityLabel(item)].filter(Boolean).join(', ') || 'No father or city on file'}
+    <div className="space-y-2 p-3 md:hidden" aria-busy={loading ? 'true' : undefined}>
+      {firstLoad && <SkeletonCards />}
+      <div className={`space-y-2 ${refreshing ? 'opacity-60 transition-opacity duration-150' : ''}`}>
+        {!firstLoad && items.map((item) => {
+          const selected = selectedIds.has(item.id);
+          const active = selectedId === item.id;
+          return (
+            <article
+              key={item.id}
+              data-row-id={item.id}
+              tabIndex={-1}
+              className={`rounded-[16px] border bg-white p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/40 ${
+                active ? 'border-[#B58A3A]' : 'border-[#E7DCC6]'
+              } ${selected ? 'ring-1 ring-[#DCC3C3]' : ''}`}
+            >
+              <div className="flex items-start gap-2.5">
+                <Checkbox
+                  checked={selected}
+                  onChange={() => onToggle(item.id)}
+                  label={`Select ${item.name}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => onOpen(item)}
+                  className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B58A3A] focus-visible:ring-offset-2"
+                >
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F0E8D6] font-['Space_Grotesk'] text-[11px] font-semibold text-[#5C0E1B]">
+                    {initials(item.name)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-[14px] font-semibold text-[#1F1612]">{item.name}</div>
+                        <div className="truncate text-[11px] text-[#7E6C5C]">
+                          {[item.father_name ? `S/o ${item.father_name}` : '', cityLabel(item)].filter(Boolean).join(', ') || 'No father or city on file'}
+                        </div>
+                      </div>
+                      <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7E6C5C]" aria-hidden="true" />
+                    </div>
+
+                    <div className="mt-1.5">
+                      <TagChips autoTags={item.auto_tags} tags={[]} max={3} size="xs" />
+                    </div>
+
+                    <div className="mt-2 min-w-0">
+                      <div className="font-mono text-[11px] text-[#1F1612]">
+                        {item.phone_valid ? fmtPhone(item.contact) : <span className="font-sans text-[#7E6C5C]">No number</span>}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#7E6C5C]">
+                        {item.family_size > 1 ? (
+                          <>
+                            <Users className="h-3 w-3 text-[#B58A3A]" aria-hidden="true" />
+                            {item.family_size} linked
+                          </>
+                        ) : (
+                          <span>{item.family_id ? 'Linked' : 'Not linked'}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7E6C5C]" aria-hidden="true" />
-                </div>
-
-                <div className="mt-1.5">
-                  <TagChips autoTags={item.auto_tags} tags={[]} max={3} size="xs" />
-                </div>
-
-                <div className="mt-2 min-w-0">
-                  <div className="font-mono text-[11px] text-[#1F1612]">
-                    {item.phone_valid ? fmtPhone(item.contact) : <span className="font-sans text-[#7E6C5C]">No number</span>}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#7E6C5C]">
-                    {item.family_size > 1 ? (
-                      <>
-                        <Users className="h-3 w-3 text-[#B58A3A]" aria-hidden="true" />
-                        {item.family_size} linked
-                      </>
-                    ) : (
-                      <span>{item.family_id ? 'Linked' : 'Not linked'}</span>
-                    )}
-                  </div>
-                </div>
-
-                {item.tags?.length ? (
-                  <div className="mt-2 border-t border-[#F1E9D9] pt-2">
-                    <TagChips autoTags={[]} tags={item.tags} max={3} size="xs" onTagClick={onTagClick} />
-                  </div>
-                ) : null}
+                </button>
               </div>
-            </div>
-          </div>
-        );
-      })}
+
+              {item.tags?.length ? (
+                <div className="mt-2 border-t border-[#F1E9D9] pt-2 pl-[30px]">
+                  <TagChips autoTags={[]} tags={item.tags} max={3} size="xs" onTagClick={onTagClick} />
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

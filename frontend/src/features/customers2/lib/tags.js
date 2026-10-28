@@ -16,12 +16,6 @@ export const SOURCE_TAGS = {
   },
 };
 
-export const SOURCE_OPTIONS = [
-  { value: 'all', label: 'All sources' },
-  { value: 'old', label: 'Omunim' },
-  { value: 'new', label: 'Navrang' },
-];
-
 export const MANUAL_TAG_CLASS = 'border-[#E7DCC6] bg-[#FBF8F1] text-[#5C4A3F]';
 export const SUGGESTED_TAGS = ['vip', 'wholesale', 'bridal', 'nri', 'follow-up', 'old-customer', 'no-whatsapp'];
 export const RESERVED_TAGS = new Set(['old-erp', 'new-erp', 'merged', 'duplicate']);
@@ -33,6 +27,26 @@ export function tagLabel(tag) {
 export function tagTitle(tag) {
   const label = tagLabel(tag);
   return label ? label.charAt(0).toUpperCase() + label.slice(1) : label;
+}
+
+/**
+ * Tag search used by the directory rail. Matches the readable label and the raw
+ * slug, ranks exact and prefix matches first, and keeps count order inside a
+ * rank so the most used tags stay at the top.
+ */
+export function filterTagEntries(entries = [], query = '') {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return entries;
+  const ranked = [];
+  entries.forEach((entry, index) => {
+    const label = tagLabel(entry.tag);
+    const slug = String(entry.tag || '').toLowerCase();
+    if (!label.includes(needle) && !slug.includes(needle)) return;
+    const rank = label === needle || slug === needle ? 0 : label.startsWith(needle) || slug.startsWith(needle) ? 1 : 2;
+    ranked.push({ entry, rank, index });
+  });
+  ranked.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  return ranked.map((item) => item.entry);
 }
 
 export function normalizeTagInput(value) {

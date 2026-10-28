@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ChevronRight, ChevronsUpDown, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronRight, ChevronsUpDown, Users } from 'lucide-react';
 import TagChips from './TagChips';
 import { cityLabel, fmtDate, fmtPhone, initials } from '../lib/format';
 
@@ -37,7 +37,11 @@ function SortHeader({ field, label, sort, direction, onSort, align = 'left' }) {
       } ${align === 'right' ? 'justify-end' : ''}`}
     >
       {label}
-      <ChevronsUpDown className="h-3 w-3" aria-hidden="true" />
+      {active
+        ? (direction === 'asc'
+          ? <ArrowUp className="h-3 w-3" aria-hidden="true" />
+          : <ArrowDown className="h-3 w-3" aria-hidden="true" />)
+        : <ChevronsUpDown className="h-3 w-3" aria-hidden="true" />}
     </button>
   );
 }
@@ -72,15 +76,19 @@ export default function DirectoryTable({
 }) {
   const allSelected = items.length > 0 && items.every((item) => selectedIds.has(item.id));
   const someSelected = items.some((item) => selectedIds.has(item.id)) && !allSelected;
+  const firstLoad = loading && items.length === 0;
+  const refreshing = loading && items.length > 0;
 
   if (!loading && items.length === 0) return null;
 
+  const ariaSort = (field) => (sort === field ? (direction === 'asc' ? 'ascending' : 'descending') : 'none');
+
   return (
     <div className="hidden overflow-x-auto md:block">
-      <table className="w-full min-w-[900px] border-collapse text-left">
+      <table className="w-full min-w-[900px] border-collapse text-left" aria-busy={loading ? 'true' : undefined}>
         <thead className="border-b border-[#E7DCC6] bg-[#FBF8F1]">
           <tr>
-            <th className="w-10 px-3 py-2.5">
+            <th scope="col" className="w-10 px-3 py-2.5">
               <Checkbox
                 checked={allSelected}
                 indeterminate={someSelected}
@@ -88,22 +96,22 @@ export default function DirectoryTable({
                 label="Select every customer on this page"
               />
             </th>
-            <th className="px-3 py-2.5">
+            <th scope="col" className="px-3 py-2.5" aria-sort={ariaSort('name')}>
               <SortHeader field="name" label="Customer" sort={sort} direction={direction} onSort={onSort} />
             </th>
-            <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Source</th>
-            <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Phone</th>
-            <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Household</th>
-            <th className="px-3 py-2.5">
+            <th scope="col" className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Source</th>
+            <th scope="col" className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Phone</th>
+            <th scope="col" className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Household</th>
+            <th scope="col" className="px-3 py-2.5" aria-sort={ariaSort('last_bill')}>
               <SortHeader field="last_bill" label="Last old bill" sort={sort} direction={direction} onSort={onSort} />
             </th>
-            <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Tags</th>
-            <th className="w-8 px-2 py-2.5" aria-label="Open customer" />
+            <th scope="col" className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7E6C5C]">Tags</th>
+            <th scope="col" className="w-8 px-2 py-2.5" aria-label="Open customer" />
           </tr>
         </thead>
-        <tbody>
-          {loading && <SkeletonRows />}
-          {!loading && items.map((item) => {
+        <tbody className={refreshing ? 'opacity-60 transition-opacity duration-150' : undefined}>
+          {firstLoad && <SkeletonRows />}
+          {!firstLoad && items.map((item) => {
             const selected = selectedIds.has(item.id);
             const active = selectedId === item.id;
             const lastBill = item.legacy_last_invoice_date;

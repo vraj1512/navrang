@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { ChevronDown, Tag } from 'lucide-react';
 import AppLayout from '../../components/AppLayout';
 import { get, post } from '../../utils/api';
 import useDirectory from './hooks/useDirectory';
@@ -7,11 +8,15 @@ import useDuplicates from './hooks/useDuplicates';
 import { downloadCsv, sourceLabelList, todaySlug } from './lib/format';
 import { groupHouseholds } from './lib/households';
 import { buildRosterHtml, openRoster } from './lib/roster';
+import { tagTitle } from './lib/tags';
+import { filterDuplicateGroups } from './lib/duplicates';
 import DirectoryMasthead from './components/DirectoryMasthead';
 import DirectorySummary from './components/DirectorySummary';
 import CustomerQualityScorecard from './components/CustomerQualityScorecard';
 import SavedSegments from './components/SavedSegments';
 import CustomerCelebrations from '../../components/CustomerCelebrations';
+import Disclosure from './components/Disclosure';
+import TagFilterPanel from './components/TagFilterPanel';
 import DirectoryIndexRail from './components/DirectoryIndexRail';
 import DirectoryFilters from './components/DirectoryFilters';
 import DirectoryTable from './components/DirectoryTable';
@@ -58,6 +63,7 @@ export default function CustomerDirectoryPage() {
   const [printing, setPrinting] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [tagBusy, setTagBusy] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(148);
 
   const directory = useDirectory({
     q: query,
@@ -78,6 +84,19 @@ export default function CustomerDirectoryPage() {
   const cityFacets = data?.city_facets || [];
   const totalCount = facets[view] ?? data?.total ?? 0;
   const dirty = Boolean(query.trim() || city || tag || view !== 'all' || sort !== 'name' || direction !== 'asc' || reviewMode);
+
+  // A merge or delete on the last page can leave the page pointer past the end.
+  // Clamp it instead of showing a false "no customers" empty state.
+  useEffect(() => {
+    const totalPages = Number(data?.total_pages);
+    if (Number.isFinite(totalPages) && totalPages > 0 && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [data?.total_pages, page]);
+
+  // The search box stays visible while reviewing duplicates. Filter the review
+  // list instead of letting typing do nothing.
+  const duplicateGroups = useMemo(() => filterDuplicateGroups(duplicates.groups, query), [duplicates.groups, query]);
 
   useEffect(() => {
     setPage(1);
@@ -142,7 +161,11 @@ export default function CustomerDirectoryPage() {
     setSelected(null);
     if (id) {
       window.setTimeout(() => {
-        document.querySelector(`[data-row-id="${id}"]`)?.focus();
+        // Both the desktop row and the mobile card use this attribute. Focus the
+        // one that is actually visible, otherwise focus lands in a hidden table.
+        const candidates = Array.from(document.querySelectorAll(`[data-row-id="${id}"]`));
+        const visible = candidates.find((node) => node.offsetParent !== null) || candidates[0];
+        visible?.focus?.();
       }, 0);
     }
   };
@@ -333,7 +356,9 @@ export default function CustomerDirectoryPage() {
   };
 
   const showError = directory.error && !data;
-  const showEmpty = !directory.loading && !items.length && !showError;
+  const totalPagesKnown = Number(data?.total_pages) > 0;
+  const pageOutOfRange = totalPagesKnown && page > Number(data.total_pages);
+  const showEmpty = !directory.loading && !items.length && !showError && !pageOutOfRange;
   const emptyTitle = dirty ? 'No customers match this view' : 'No customers yet';
   const emptyBody = dirty
     ? 'Try another search, place, or tag. The source view and filters work together.'
@@ -341,7 +366,7 @@ export default function CustomerDirectoryPage() {
 
   return (
     <AppLayout>
-      <div data-directory-top className="min-h-[100dvh] bg-[#F7F4EF]">
+      <div data-directory-top className="directory-surface min-h-[100dvh] bg-[#F7F4EF]">
         <DirectoryMasthead
           total={facets.all || 0}
           oldCount={facets.old || 0}
@@ -356,6 +381,9 @@ export default function CustomerDirectoryPage() {
           repairing={repairing}
           exporting={exporting}
           printing={printing}
+          onHeightChange={setHeaderHeight}
+          searchPlaceholder={reviewMode ? 'Search these duplicate suggestions' : 'Search name, phone, father, city or tag'}
+          reviewMode={reviewMode}
         />
 
         <div className="mx-auto max-w-[1440px] px-4 pb-28 pt-4 md:px-8 md:pb-10 md:pt-5">
@@ -378,16 +406,22 @@ export default function CustomerDirectoryPage() {
             onDuplicates={() => { resetFilters(); selectView('duplicates'); }}
           />
 
-          <details className="mt-4 rounded-[18px] border border-[#E7DCC6] bg-white p-4">
-            <summary className="cursor-pointer font-semibold">Saved segments</summary>
-            <SavedSegments filters={{ q: query, view, city, tag, sort, direction }} onApply={(filters) => {
-              setQuery(filters.q || ''); setView(filters.view || 'all'); setCity(filters.city || '');
-              setTag(filters.tag || ''); setSort(filters.sort || 'name'); setDirection(filters.direction || 'asc');
-              setReviewMode(false); setPage(1);
-            }} />
-          </details>
+          <div className="mt-3 grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+            <Disclosure
+              title="Saved segments"
+              summary="Reusable filter sets"
+            >
+              <SavedSegments framed={false} filters={{ q: query, view, city, tag, sort, direction }} onApply={(filters) => {
+                setQuery(filters.q || ''); setView(filters.view || 'all'); setCity(filters.city || '');
+                setTag(filters.tag || ''); setSort(filters.sort || 'name'); setDirection(filters.direction || 'asc');
+                setReviewMode(false); setPage(1);
+              }} />
+            </Disclosure>
 
-          <CelebrationsPanel />
+            <Disclosure title="Birthdays and anniversaries" summary="This month">
+              <CustomerCelebrations />
+            </Disclosure>
+          </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
             <DirectoryIndexRail
@@ -396,6 +430,7 @@ export default function CustomerDirectoryPage() {
               activeView={reviewMode ? 'duplicates' : view}
               activeTag={tag}
               duplicateCount={duplicates.count}
+              stickyOffset={headerHeight}
               onView={selectView}
               onTag={(nextTag) => {
                 setReviewMode(false);
@@ -409,7 +444,10 @@ export default function CustomerDirectoryPage() {
               <div className="overflow-hidden rounded-[18px] border border-[#E7DCC6] bg-white shadow-[0_6px_20px_rgba(60,40,20,0.06)]">
                 {reviewMode ? (
                   <DuplicateGroupList
-                    groups={duplicates.groups}
+                    groups={duplicateGroups}
+                    totalGroups={duplicates.groups.length}
+                    query={query}
+                    onClearQuery={() => setQuery('')}
                     loading={duplicates.loading}
                     error={duplicates.error}
                     people={duplicates.people}
@@ -440,6 +478,33 @@ export default function CustomerDirectoryPage() {
                       resultCount={data?.total || 0}
                       totalCount={totalCount}
                     />
+
+                    {tagFacets.length > 0 && (
+                      <details className="group border-b border-[#E7DCC6] lg:hidden">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B4A3E] transition-colors hover:bg-[#FBF8F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B58A3A] md:px-4">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Tag className="h-3.5 w-3.5 text-[#7E6C5C]" aria-hidden="true" />
+                            Search tags
+                          </span>
+                          <span className="flex items-center gap-2 normal-case tracking-normal">
+                            {tag ? (
+                              <span className="rounded-full border border-[#DCC3C3] bg-[#F4E9E9] px-2 py-0.5 text-[11px] font-semibold text-[#5C0E1B]">{tagTitle(tag)}</span>
+                            ) : (
+                              <span className="text-[11px] font-normal text-[#7E6C5C]">{tagFacets.length} tags</span>
+                            )}
+                            <ChevronDown className="h-3.5 w-3.5 text-[#7E6C5C] transition-transform group-open:rotate-180" aria-hidden="true" />
+                          </span>
+                        </summary>
+                        <div className="px-3 pb-3 md:px-4">
+                          <TagFilterPanel
+                            entries={tagFacets}
+                            activeTag={tag}
+                            onTag={(nextTag) => { setTag(nextTag); setPage(1); }}
+                            idPrefix="mobile-tags"
+                          />
+                        </div>
+                      </details>
+                    )}
 
                     {directory.error && data && (
                       <div role="alert" className="border-b border-[#DCC3C3] bg-[#FBF1F1] px-4 py-2 text-[11px] font-medium text-[#8A1414]">
@@ -533,7 +598,6 @@ export default function CustomerDirectoryPage() {
             onClear={() => setSelectedIds(new Set())}
             onTag={openTagDialog}
             onHousehold={() => openHousehold()}
-            onExport={exportExcel}
             busy={tagBusy}
           />
         )}
@@ -588,12 +652,4 @@ export default function CustomerDirectoryPage() {
       </div>
     </AppLayout>
   );
-}
-
-function CelebrationsPanel() {
-  const [open, setOpen] = useState(false);
-  return <details className="mt-4 rounded-[18px] border border-[#E7DCC6] bg-white p-4" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer font-semibold">Birthdays and anniversaries</summary>
-    {open && <CustomerCelebrations />}
-  </details>;
 }
