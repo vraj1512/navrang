@@ -102,7 +102,7 @@ export default function DirectoryIndexRail({
           <div className="flex items-center justify-between px-2 pb-1 pt-1">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7E6C5C]">Manual tags</h2>
             <span className="font-mono text-[11px] text-[#7E6C5C]" title="Customers with at least one manual tag">
-              {fmtNumber(facets.tagged || 0)}
+              {fmtNumber(facets.tagged || 0)} tagged
             </span>
           </div>
           <TagFilterPanel
