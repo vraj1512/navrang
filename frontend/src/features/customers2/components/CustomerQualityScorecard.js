@@ -31,7 +31,7 @@ export default function CustomerQualityScorecard({
     ? 'Loading suggestions'
     : duplicatesError
       ? 'Suggestions unavailable'
-      : `${duplicateCount} suggested groups`;
+      : `${duplicateCount} suggested ${duplicateCount === 1 ? 'group' : 'groups'}`;
 
   return (
     <section
