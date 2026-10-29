@@ -46,6 +46,11 @@ def blank_query(field: str) -> Dict[str, Any]:
     ]}
 
 
+def not_blank_query(field: str) -> Dict[str, Any]:
+    """Mongo clause matching only values with real content."""
+    return {"$nor": [blank_query(field)]}
+
+
 def _blank(field: str) -> Dict[str, Any]:
     return blank_query(field)
 
@@ -119,8 +124,8 @@ def build_directory_query(
         city_clean = sanitize_mongodb_input(str(city).strip()[:60])
         if city_clean.lower() in {"unknown", "__unknown__"}:
             and_clauses.append({"$or": [
-                {"city": {"$in": [None, "", "NA"]}},
-                {"village": {"$in": [None, "", "NA"]}},
+                blank_query("city"),
+                blank_query("village"),
             ]})
         else:
             city_escaped = re.escape(city_clean)

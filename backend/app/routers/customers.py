@@ -34,6 +34,7 @@ from app.services.customer_directory_filters import (
     build_directory_query,
     is_blank,
     new_erp_query,
+    not_blank_query,
     no_phone_query,
 )
 
@@ -529,7 +530,7 @@ async def _families_without_address() -> list:
     all_ids = await database.db.customers.distinct("family_id", base)
     with_address = await database.db.customers.distinct(
         "family_id",
-        {**base, "address": {"$nin": [None, "", "NA"]}},
+        {**base, **not_blank_query("address")},
     )
     known = set(with_address)
     return [family_id for family_id in all_ids if family_id not in known]
@@ -701,7 +702,7 @@ async def customer_directory(
         {"$limit": 100},
     ]).to_list(length=100)
     city_rows = await database.db.customers.aggregate([
-        {"$match": {**base, "city": {"$nin": [None, "", "NA"]}}},
+        {"$match": {**base, **not_blank_query("city")}},
         {"$group": {"_id": "$city", "count": {"$sum": 1}}},
         {"$sort": {"count": -1, "_id": 1}},
         {"$limit": 30},
