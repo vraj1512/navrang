@@ -398,3 +398,18 @@ def test_merge_list_does_not_expose_invoice_phone_snapshots():
     projection = undo_rows.find_projections[-1] or {}
     assert projection.get("duplicates.phone_snapshot") == 0
     assert projection.get("duplicates.snapshot") == 0
+
+
+def test_undo_removes_the_merge_note_when_the_duplicate_had_none():
+    undo_rows = FakeCollection()
+    customers = FakeCollection([dict(DUPLICATE)])
+    _db(customer_merge_undo=undo_rows, customers=customers)
+
+    record = asyncio.run(merge_undo.record_merge(
+        KEEPER, [DUPLICATE], {}, {"id": "u1", "username": "admin"},
+    ))
+    # What the real merge writes onto the duplicate after recording.
+    customers.rows[0]["source_note"] = "Merged into Keeper (k1)"
+    asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    assert "source_note" not in customers.rows[0]

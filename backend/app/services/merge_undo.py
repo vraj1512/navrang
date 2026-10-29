@@ -184,6 +184,10 @@ async def undo_merge(merge_id: str, user: Optional[dict] = None) -> dict:
         snapshot.setdefault("updated_at", get_ist_now_isoformat())
 
         update: Dict[str, Any] = {"$unset": {"deleted_at": "", "merged_into": ""}}
+        # A merge writes "Merged into ..." into source_note. If the duplicate had
+        # no note before, put it back to absent instead of leaving a lie behind.
+        if "source_note" not in snapshot:
+            update["$unset"]["source_note"] = ""
         if snapshot:
             update["$set"] = snapshot
         await _collection("customers").update_one({"id": dup_id}, update)

@@ -178,6 +178,16 @@ def _choose_group_address(members: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _card_identity(group_key: str, members: List[Dict[str, Any]]):
+    """The card key and address one bucket of members belongs to."""
+    address = _choose_group_address(members)
+    if address["kind"] == "strong":
+        return address["signature"], address
+    if address["kind"] == "area":
+        return f"area:{group_key}:{_normalize(address['area'])}", address
+    return f"none:{group_key}", address
+
+
 def _card_payload(key: str, card: Dict[str, Any]) -> Dict[str, Any]:
     members = sorted(card["members"], key=lambda m: (m["name"], m["id"]))
     phones: List[str] = []
@@ -218,25 +228,39 @@ def build_mailing_cards(customers: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         groups.setdefault(_group_key(customer), []).append(customer)
 
     cards_by_key: Dict[str, Dict[str, Any]] = {}
+    split_families = 0
     for group_key in sorted(groups):
         members = groups[group_key]
-        address = _choose_group_address(members)
-        if address["kind"] == "strong":
-            card_key = address["signature"]
-        elif address["kind"] == "area":
-            card_key = f"area:{group_key}:{_normalize(address['area'])}"
-        else:
-            card_key = f"none:{group_key}"
+        buckets = [members]
+        if group_key.startswith("family:"):
+            by_signature: Dict[str, List[Dict[str, Any]]] = {}
+            unplaced: List[Dict[str, Any]] = []
+            for member in members:
+                signature = address_signature(member)
+                if signature:
+                    by_signature.setdefault(signature, []).append(member)
+                else:
+                    unplaced.append(member)
+            if len(by_signature) > 1:
+                # A household record with two different streets is not one
+                # doorstep. Print a card per address instead of sending one
+                # member to the other member's address.
+                split_families += 1
+                buckets = list(by_signature.values())
+                if unplaced:
+                    buckets.append(unplaced)
 
-        card = cards_by_key.setdefault(
-            card_key,
-            {"key": card_key, "address": address, "members": []},
-        )
-        # A shared strong address normally comes from one household, but two
-        # households on the same doorstep merge here. Keep the richer address.
-        if address["kind"] == "strong" and card["address"]["kind"] != "strong":
-            card["address"] = address
-        card["members"].extend(_member_record(member) for member in members)
+        for bucket in buckets:
+            card_key, address = _card_identity(group_key, bucket)
+            card = cards_by_key.setdefault(
+                card_key,
+                {"key": card_key, "address": address, "members": []},
+            )
+            # A shared strong address normally comes from one household, but two
+            # households on the same doorstep merge here. Keep the richer address.
+            if address["kind"] == "strong" and card["address"]["kind"] != "strong":
+                card["address"] = address
+            card["members"].extend(_member_record(member) for member in bucket)
 
     cards = [_card_payload(key, cards_by_key[key]) for key in sorted(cards_by_key)]
     for index, card in enumerate(cards, start=1):
@@ -249,6 +273,8 @@ def build_mailing_cards(customers: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
             seen_members[member_id] = seen_members.get(member_id, 0) + 1
     duplicate_members = sum(count - 1 for count in seen_members.values() if count > 1)
     people_on_cards = sum(card["member_count"] for card in cards)
+    active_ids = {str(customer.get("id")) for customer in active if customer.get("id")}
+    missing_members = len(active_ids - set(seen_members))
 
     return {
         "total": len(cards),
@@ -261,6 +287,8 @@ def build_mailing_cards(customers: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         "checks": {
             "duplicate_address_keys": len(keys) - len(set(keys)),
             "duplicate_members": duplicate_members,
+            "missing_members": missing_members,
+            "family_address_conflicts": split_families,
         },
         "preview": cards[:5],
     }
@@ -277,6 +305,10 @@ def _csv_bytes(header: List[str], rows: List[List[Any]]) -> bytes:
 
 def render_zip(result: Dict[str, Any]) -> bytes:
     """labels.csv + address_needed.csv + summary.txt, all in memory."""
+    # A card without a street cannot be printed. It must appear only in
+    # address_needed.csv, never in the sheet the label printer uses.
+    printable_cards = [card for card in result["cards"] if not card["needs_street"]]
+    needed_cards = [card for card in result["cards"] if card["needs_street"]]
     label_rows = [
         [
             card["card_no"],
@@ -288,20 +320,33 @@ def render_zip(result: Dict[str, Any]) -> bytes:
             card["pincode"],
             " / ".join(card["phones"]),
         ]
-        for card in result["cards"]
+        for card in printable_cards
     ]
     needed_rows = [
-        row for card, row in zip(result["cards"], label_rows) if card["needs_street"]
+        [
+            card["card_no"],
+            card["recipient"],
+            " / ".join(card["members"]),
+            card["line1"],
+            card["line2"],
+            card["state"],
+            card["pincode"],
+            " / ".join(card["phones"]),
+        ]
+        for card in needed_cards
     ]
 
     summary = "\n".join([
         "Navrang customer mailing list",
+        f"Printable labels: {len(label_rows)}",
         f"Cards: {result['total']}",
         f"People on cards: {result['people_on_cards']}",
         f"People needing a street address: {result['address_needed']}",
         f"Cards needing a street address: {result['address_needed_cards']}",
         f"Duplicate address keys: {result['checks']['duplicate_address_keys']}",
         f"Duplicate members: {result['checks']['duplicate_members']}",
+        f"Missing people: {result['checks']['missing_members']}",
+        f"Households split by address: {result['checks']['family_address_conflicts']}",
         "",
         "address_needed.csv lists the cards that cannot be mailed until a street",
         "address is filled in on the customer profile.",
