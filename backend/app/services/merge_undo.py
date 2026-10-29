@@ -26,10 +26,19 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from app import database
+from app.services.customer_directory import FILL_FIELDS
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 COLLECTION = "customer_merge_undo"
+
+# Every field a merge can change on the keeper. Undo puts these back, so the
+# keeper does not keep the duplicate's legacy totals (double counting) or a
+# family link it only inherited from the duplicate.
+KEEPER_FIELDS = tuple(FILL_FIELDS) + (
+    "legacy_invoice_count", "legacy_total_spend", "legacy_last_invoice_date",
+    "tags", "contact", "munim_user_id", "merged_count",
+)
 
 
 class MergeNotFound(Exception):
@@ -68,6 +77,7 @@ async def record_merge(
     moved_ids: Dict[str, Dict[str, List[str]]],
     user: Optional[dict] = None,
     moved_phones: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
+    keeper_after: Optional[dict] = None,
 ) -> dict:
     """Persist an undo record for a merge that just committed.
 
@@ -99,11 +109,16 @@ async def record_merge(
         })
 
     actor = _user_fields(user)
+    after_source = keeper_after if keeper_after is not None else keeper
+    keeper_snapshot = {field: keeper.get(field) for field in KEEPER_FIELDS}
+    keeper_after_snapshot = {field: after_source.get(field) for field in KEEPER_FIELDS}
     record = {
         "id": str(uuid.uuid4()),
         "keeper_id": str(keeper.get("id")),
         "keeper_name": keeper.get("name"),
         "keeper_merged_count": keeper.get("merged_count"),
+        "keeper_snapshot": keeper_snapshot,
+        "keeper_after": keeper_after_snapshot,
         "duplicates": duplicate_entries,
         "moved": union,
         "moved_counts": _moved_counts(union),
@@ -127,6 +142,8 @@ async def list_merges(limit: int = 50) -> List[dict]:
             "_id": 0,
             "duplicates.snapshot": 0,
             "duplicates.phone_snapshot": 0,
+            "keeper_snapshot": 0,
+            "keeper_after": 0,
             "moved": 0,
         })
         .sort("created_at", -1)
@@ -215,16 +232,42 @@ async def undo_merge(merge_id: str, user: Optional[dict] = None) -> dict:
 
         restored.append(dup_id)
 
-    # The keeper's "N merged" chip must go back to what it was before this merge.
-    before_count = record.get("keeper_merged_count")
-    if before_count is None:
-        await _collection("customers").update_one(
-            {"id": keeper_id}, {"$unset": {"merged_count": ""}}
-        )
+    # Put back every keeper field the merge filled, so legacy totals are not
+    # counted on both records and an inherited family link is not left behind.
+    # If someone edited a field after the merge, keep their edit and report it.
+    keeper_snapshot = record.get("keeper_snapshot") or {}
+    keeper_after = record.get("keeper_after") or {}
+    kept_keeper_fields: List[str] = []
+    if keeper_snapshot:
+        keeper_doc = await _collection("customers").find_one({"id": keeper_id}) or {}
+        set_fields: Dict[str, Any] = {}
+        unset_fields: List[str] = []
+        for field, before in keeper_snapshot.items():
+            if keeper_doc.get(field) != keeper_after.get(field):
+                kept_keeper_fields.append(field)
+                continue
+            if before is None:
+                unset_fields.append(field)
+            else:
+                set_fields[field] = before
+        keeper_update: Dict[str, Any] = {}
+        if set_fields:
+            keeper_update["$set"] = set_fields
+        if unset_fields:
+            keeper_update["$unset"] = {field: "" for field in unset_fields}
+        if keeper_update:
+            await _collection("customers").update_one({"id": keeper_id}, keeper_update)
     else:
-        await _collection("customers").update_one(
-            {"id": keeper_id}, {"$set": {"merged_count": before_count}}
-        )
+        # Older records only stored the count.
+        before_count = record.get("keeper_merged_count")
+        if before_count is None:
+            await _collection("customers").update_one(
+                {"id": keeper_id}, {"$unset": {"merged_count": ""}}
+            )
+        else:
+            await _collection("customers").update_one(
+                {"id": keeper_id}, {"$set": {"merged_count": before_count}}
+            )
 
     actor = _user_fields(user)
     undone_at = get_ist_now_isoformat()
@@ -259,5 +302,6 @@ async def undo_merge(merge_id: str, user: Optional[dict] = None) -> dict:
         "keeper_name": record.get("keeper_name"),
         "restored": restored,
         "moved_back": moved_back,
+        "keeper_fields_kept": kept_keeper_fields,
         "undone_at": undone_at,
     }
