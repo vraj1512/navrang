@@ -208,3 +208,34 @@ def test_family_members_at_two_streets_get_two_cards():
     assert result["checks"]["family_address_conflicts"] == 1
     assert sorted(_all_member_ids(result)) == ["a", "b"]
     assert {card["line1"] for card in result["cards"]} == {"5 Station Road", "9 Hill Road"}
+
+
+def test_a_village_name_in_the_address_field_is_not_a_street():
+    result = build_mailing_cards([
+        _customer(id="a", name="Ramesh", address="Dhandhusar", village="Dhandhusar", pincode="362002"),
+        _customer(id="b", name="Suresh", address="Junagadh", city="Junagadh", pincode="362001"),
+    ])
+
+    assert address_signature(_customer(address="Dhandhusar", village="Dhandhusar")) is None
+    assert result["address_needed"] == 2
+    assert all(card["needs_street"] for card in result["cards"])
+    payload = render_zip(result)
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        assert "Dhandhusar" not in archive.read("labels.csv").decode()
+        assert "Dhandhusar" in archive.read("address_needed.csv").decode()
+
+
+def test_at_post_plus_village_is_not_a_street():
+    result = build_mailing_cards([
+        _customer(id="a", address="At Post Dhandhusar", village="Dhandhusar", pincode="362002"),
+    ])
+    assert result["address_needed"] == 1
+    assert result["cards"][0]["needs_street"] is True
+
+
+def test_a_real_street_without_a_number_still_prints():
+    result = build_mailing_cards([
+        _customer(id="a", name="Ramesh", address="Main Road", city="Junagadh", pincode="362001"),
+    ])
+    assert result["address_needed"] == 0
+    assert result["cards"][0]["needs_street"] is False

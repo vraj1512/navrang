@@ -84,7 +84,30 @@ def _area_of(customer: Dict[str, Any]) -> str:
 
 
 def _street_of(customer: Dict[str, Any]) -> str:
-    return _clean(customer.get("address"))
+    """A real street line, not a village/city typed into the address field.
+
+    A single word with no number (Dhandhusar) or the address repeating the
+    village/city is not a doorstep. Printing it would send a label to the
+    whole village, so it goes to address_needed.csv instead.
+    """
+    text = _clean(customer.get("address"))
+    if not text:
+        return ""
+    normalized = _normalize(text)
+    for prefix in ("at post ", "at ", "post ", "village ", "gam ", "taluka ", "ta "):
+        if normalized.startswith(prefix):
+            normalized = normalized[len(prefix):].strip()
+    village = _normalize(customer.get("village"))
+    city = _normalize(customer.get("city"))
+    if normalized and (
+        normalized == village
+        or normalized == city
+        or normalized == f"{village} {city}".strip()
+    ):
+        return ""
+    if normalized and not re.search(r"\d", normalized) and len(normalized.split()) == 1:
+        return ""
+    return text
 
 
 def _group_key(customer: Dict[str, Any]) -> str:
