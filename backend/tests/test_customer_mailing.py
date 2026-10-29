@@ -140,6 +140,8 @@ def test_nobody_is_lost_and_nothings_counts_twice():
     assert sorted(_all_member_ids(result)) == sorted(c["id"] for c in customers)
     assert result["checks"]["duplicate_address_keys"] == 0
     assert result["checks"]["duplicate_members"] == 0
+    assert result["checks"]["missing_members"] == 0
+    assert result["checks"]["family_address_conflicts"] == 0
     # A customer with no address at all still gets an accountable card.
     assert result["address_needed"] == 4  # c, d+e, f
 
@@ -185,6 +187,24 @@ def test_zip_contains_labels_address_needed_and_summary():
     assert "9876543210" in labels
     # The area-only card is listed in address_needed.csv only.
     assert "Junagadh" in needed
+    assert "Junagadh" not in labels
     assert "12 Main Road" not in needed
+    assert "Printable labels: 1" in summary
     assert "Cards: 2" in summary
     assert "Duplicate members: 0" in summary
+    assert "Missing people: 0" in summary
+
+
+def test_family_members_at_two_streets_get_two_cards():
+    """A linked household with two real addresses must not lose one of them."""
+    result = build_mailing_cards([
+        _customer(id="a", name="Ramesh", address="5 Station Road", pincode="362001", family_id="f1"),
+        _customer(id="b", name="Suresh", address="9 Hill Road", pincode="362001", family_id="f1"),
+    ])
+
+    assert result["total"] == 2
+    assert result["people_on_cards"] == 2
+    assert result["checks"]["missing_members"] == 0
+    assert result["checks"]["family_address_conflicts"] == 1
+    assert sorted(_all_member_ids(result)) == ["a", "b"]
+    assert {card["line1"] for card in result["cards"]} == {"5 Station Road", "9 Hill Road"}

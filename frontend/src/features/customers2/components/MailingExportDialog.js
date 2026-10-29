@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertTriangle,
   Download,
+  Home,
   KeyRound,
   Loader2,
   MapPin,
@@ -94,9 +95,13 @@ export default function MailingExportDialog({ open, onOpenChange }) {
   const checks = data?.checks || {};
   const duplicateKeys = Number(checks.duplicate_address_keys || 0);
   const duplicateMembers = Number(checks.duplicate_members || 0);
+  const missingMembers = Number(checks.missing_members || 0);
+  const splits = Number(checks.family_address_conflicts || 0);
   const addressNeeded = Number(data?.address_needed || 0);
+  const printable = Math.max(0, Number(data?.total || 0) - Number(data?.address_needed_cards || 0));
   const preview = Array.isArray(data?.preview) ? data.preview : [];
   const ready = Boolean(data) && !loading;
+  const blocked = duplicateKeys > 0 || duplicateMembers > 0 || missingMembers > 0;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -109,8 +114,9 @@ export default function MailingExportDialog({ open, onOpenChange }) {
                 Export mailing labels
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-[11px] leading-5 text-[#7E6C5C]">
-                One card per address. Households share a single card, and nothing is
-                printed for a profile until the checks below are clean.
+                One card per address. A household with two different streets gets one
+                card per street. Profiles without a street stay in address_needed.csv
+                and never appear on the label sheet.
               </Dialog.Description>
             </div>
             <Dialog.Close className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#7E6C5C] hover:bg-[#F0E8D6]" aria-label="Close mailing export">
@@ -135,7 +141,7 @@ export default function MailingExportDialog({ open, onOpenChange }) {
 
             {!loading && data && (
               <>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <CheckCard
                     icon={KeyRound}
                     label="Duplicate addresses"
@@ -158,11 +164,25 @@ export default function MailingExportDialog({ open, onOpenChange }) {
                     muted={addressNeeded === 0}
                     note={addressNeeded === 0 ? 'All cards are mailable' : 'Listed in address_needed.csv'}
                   />
+                  <CheckCard
+                    icon={Home}
+                    label="Households split"
+                    value={splits}
+                    ok={splits === 0}
+                    note={splits === 0 ? 'One address per household' : 'Members at two streets got one card each'}
+                  />
                 </div>
 
+                {missingMembers > 0 && (
+                  <p className="mt-2 rounded-xl border border-[#DCC3C3] bg-[#F8EEEE] px-3 py-2 text-[11px] text-[#8A1414]">
+                    {fmtNumber(missingMembers)} people are missing from the cards. Do not print this export; tell the developer.
+                  </p>
+                )}
+
                 <div className={`mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[11px] text-[#5B4A3E] ${SURFACE_SOFT} px-3 py-2`}>
-                  <span><strong className="text-sm text-[#1F1612]">{fmtNumber(data.total)}</strong> cards</span>
-                  <span><strong className="text-sm text-[#1F1612]">{fmtNumber(data.people_on_cards)}</strong> people on cards</span>
+                  <span><strong className="text-sm text-[#1F1612]">{fmtNumber(printable)}</strong> printable labels</span>
+                  <span><strong className="text-sm text-[#1F1612]">{fmtNumber(data.total)}</strong> addresses</span>
+                  <span><strong className="text-sm text-[#1F1612]">{fmtNumber(data.people_on_cards)}</strong> people</span>
                   <span className="text-[#7E6C5C]">labels.csv · address_needed.csv · summary.txt</span>
                 </div>
 
@@ -210,7 +230,8 @@ export default function MailingExportDialog({ open, onOpenChange }) {
               type="button"
               className={BTN_PRIMARY}
               onClick={download}
-              disabled={!ready || downloading}
+              disabled={!ready || downloading || blocked}
+              title={blocked ? 'Resolve the duplicate or missing-person checks first' : undefined}
             >
               {downloading
                 ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

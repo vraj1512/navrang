@@ -29,7 +29,7 @@ import {
   SURFACE_SOFT,
 } from '../features/customers2/theme';
 
-const LIMIT = 300;
+const LIMIT = 1000;
 const EMPTY_FORM = { address: '', village: '', city: '', pincode: '' };
 
 // Mirrors the backend queue predicate, so the progress counts shrink the same
@@ -319,15 +319,17 @@ export default function AddressQueuePage() {
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
           <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
         </div>
-        <p className="mt-4 text-lg font-semibold text-[#1F1612]">This batch is done</p>
+        <p className="mt-4 text-lg font-semibold text-[#1F1612]">You reached the end of the queue</p>
         <p className="mx-auto mt-1 max-w-[42ch] text-sm text-[#7E6C5C]">
           {counts.total
-            ? `${counts.total} customers still need an address or pincode. Refresh to load the next batch of ${LIMIT}.`
+            ? (counts.total > items.length
+              ? `${counts.total} customers still need an address or pincode. Showing the first ${items.length}; save or skip through them and refresh to load the rest.`
+              : `${counts.total} customers still need an address or pincode. Refresh after saving to reload the queue.`)
             : 'Every customer now has a full address.'}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={load} className={`${ACTION} bg-emerald-600 text-white hover:bg-emerald-700`}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Load next batch
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Reload queue
           </button>
           <button type="button" onClick={previous} className={`${ACTION} border border-[#D8CDBB] bg-white text-[#1F1612] hover:border-[#B58A3A]`}>
             <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Back to last customer
