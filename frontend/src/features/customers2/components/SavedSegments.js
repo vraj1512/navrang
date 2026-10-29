@@ -76,7 +76,14 @@ export default function SavedSegments({ filters, onApply, framed = true }) {
         Saved filters are evaluated against the current directory, not a frozen customer list.
       </p>
 
-      {filters && (
+      {filters && filters.view === 'family_no_address' && (
+        <p className="mt-3 rounded-xl border border-[#E7DCC6] bg-[#FBF8F1] px-3 py-2 text-[11px] leading-4 text-[#7E6C5C]">
+          The household-address view needs a live household lookup, so it cannot be saved as a segment.
+          Save the customer-level No address view instead.
+        </p>
+      )}
+
+      {filters && filters.view !== 'family_no_address' && (
         <form onSubmit={save} className="mt-3 flex flex-wrap items-center gap-2">
           <input
             aria-label="Segment name"
