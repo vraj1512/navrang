@@ -19,14 +19,11 @@ from pydantic import BaseModel, Field, validator
 
 from app import database
 from app.dependencies import require_customer_access
+from app.services.customer_directory_filters import blank_query, is_blank
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 router = APIRouter(tags=["Customer Address Queue"])
-
-# Legacy imports wrote "NA" / "N/A" into address fields. They mean "not known"
-# exactly like an empty value, and the families rollup treats them that way.
-_BLANK_RE = r"^\s*(na|n/a)?\s*$"
 
 SUMMARY_FIELDS = (
     "id",
@@ -42,24 +39,14 @@ SUMMARY_FIELDS = (
 )
 
 
-def _blank_clause(field: str) -> dict:
-    """Match null, missing, empty/whitespace and legacy "NA" values."""
-    return {
-        "$or": [
-            {field: None},
-            {field: {"$regex": _BLANK_RE, "$options": "i"}},
-        ]
-    }
-
-
 def _all(*clauses: dict) -> dict:
     return {"$and": list(clauses)}
 
 
 ACTIVE = {"deleted_at": None}
 # No street line: a city or village alone cannot be mailed to.
-NO_ADDRESS = _blank_clause("address")
-NO_PINCODE = _blank_clause("pincode")
+NO_ADDRESS = blank_query("address")
+NO_PINCODE = blank_query("pincode")
 
 
 def _summary(doc: dict) -> dict:
@@ -68,12 +55,9 @@ def _summary(doc: dict) -> dict:
 
 def _needs(doc: dict) -> dict:
     """Python twin of the query above, used by tests and callers that already
-    hold the document. Kept deliberately narrow: None, blank and "NA"."""
-    def blank(value) -> bool:
-        return bool(re.fullmatch(_BLANK_RE, str(value if value is not None else ""), re.IGNORECASE))
-
-    no_address = blank(doc.get("address"))
-    no_pincode = blank(doc.get("pincode"))
+    hold the document. Delegates to the shared blank rule."""
+    no_address = is_blank(doc.get("address"))
+    no_pincode = is_blank(doc.get("pincode"))
     return {"no_address": no_address, "no_pincode": no_pincode}
 
 
