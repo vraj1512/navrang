@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Users, Search, Link2, Unlink, ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { Users, Search, Link2, Unlink, ChevronDown, ChevronUp, Plus, Tag, X } from 'lucide-react';
 import { get, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import { filterFamilies, familyGroupLabel } from './familiesUtils';
 
 const RELIGIONS = ['', 'Hindu', 'Muslim', 'Jain', 'Christian', 'Sikh', 'Buddhist', 'Parsi', 'Other'];
 const CASTE_SUGGESTIONS = [
@@ -29,11 +30,30 @@ function money(n) {
   return `₹${Number(n || 0).toLocaleString('en-IN')}`;
 }
 
+function GroupBadge({ family }) {
+  const label = familyGroupLabel(family);
+  const tone = family.group_mixed
+    ? 'border-amber-200 bg-amber-50 text-amber-700'
+    : label
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+      : 'border-gray-200 bg-gray-50 text-gray-500';
+  return (
+    <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${tone}`}>
+      {label || 'Group not set'}
+    </span>
+  );
+}
+
 function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy, setBusy }) {
   const [expanded, setExpanded] = useState({});
   const [addingTo, setAddingTo] = useState(null);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
+  const [familySearch, setFamilySearch] = useState('');
+  const [groupEdit, setGroupEdit] = useState(null);
+
+  const visibleFamilies = useMemo(() => filterFamilies(families, familySearch), [families, familySearch]);
+  const searching = familySearch.trim().length > 0;
 
   const link = async (customerIds) => {
     setBusy(true);
@@ -61,6 +81,38 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
     }
   };
 
+  const openGroup = (family) => {
+    setExpanded((previous) => ({ ...previous, [family.family_id]: true }));
+    setGroupEdit({
+      family_id: family.family_id,
+      religion: family.religion || '',
+      caste: family.caste || '',
+    });
+  };
+
+  const saveGroup = async (family) => {
+    if (!groupEdit) return;
+    if (family.group_mixed && !window.confirm(
+      'This household has members with different religion or caste. Saving will make every member match this one group. Continue?',
+    )) return;
+    setBusy(true);
+    try {
+      const response = await post('/customers/families/group', {
+        family_id: family.family_id,
+        religion: groupEdit.religion || '',
+        caste: groupEdit.caste || '',
+      });
+      const data = response.data || response;
+      toast.success(`${data.updated} household ${data.updated === 1 ? 'member' : 'members'} updated`);
+      setGroupEdit(null);
+      await onRefresh();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save the household group');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const searchCustomers = async (term) => {
     setSearch(term);
     if (term.trim().length < 2) { setResults([]); return; }
@@ -75,10 +127,37 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
 
   return (
     <div className="space-y-5">
-      <div className="text-sm text-gray-500">
-        {families.length} linked {families.length === 1 ? 'family' : 'families'} · {unlinked} customers not linked.
-        WhatsApp sends at most one message per linked family.
-        Spend covers finalized NJ invoices linked by customer ID, not imported purchase summaries. Udhar is the outstanding NJ debit balance.
+      <div className="space-y-3">
+        <div className="text-sm text-gray-500">
+          {families.length} linked {families.length === 1 ? 'family' : 'families'} · {unlinked} customers not linked.
+          WhatsApp sends at most one message per linked family.
+          Spend covers finalized NJ invoices linked by customer ID, not imported purchase summaries. Udhar is the outstanding NJ debit balance.
+        </div>
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            value={familySearch}
+            onChange={(e) => setFamilySearch(e.target.value)}
+            placeholder="Search households by name, member, phone, caste or religion"
+            aria-label="Search households"
+            className="w-full rounded-2xl border border-gray-200 bg-white py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300"
+          />
+          {familySearch && (
+            <button
+              type="button"
+              onClick={() => setFamilySearch('')}
+              aria-label="Clear household search"
+              className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {searching && (
+          <div className="text-xs text-gray-500" aria-live="polite">
+            {visibleFamilies.length} of {families.length} households match “{familySearch.trim()}”.
+          </div>
+        )}
       </div>
 
       {suggestions.length > 0 && (
@@ -116,30 +195,99 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
       )}
 
       <section>
-        <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Linked families</div>
+        <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
+          Linked families{searching ? ` (${visibleFamilies.length} of ${families.length})` : ''}
+        </div>
         <div className="space-y-2">
-          {families.map(f => {
+          {visibleFamilies.map(f => {
             const open = expanded[f.family_id];
             const rollup = rollups[f.family_id];
+            const editing = groupEdit?.family_id === f.family_id;
             return (
               <div key={f.family_id} className="bg-white border border-gray-100 rounded-2xl shadow-sm">
-                <button
-                  onClick={() => setExpanded(p => ({ ...p, [f.family_id]: !open }))}
-                  className="w-full flex items-center justify-between gap-3 p-3 text-left"
-                >
-                  <div>
-                    <div className="font-semibold text-gray-900">{f.name} household</div>
+                <div className="flex items-start gap-2 p-3">
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(p => ({ ...p, [f.family_id]: !open }))}
+                    aria-expanded={Boolean(open)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-gray-900">{f.name} household</span>
+                      <GroupBadge family={f} />
+                    </div>
                     <div className="text-xs text-gray-500">
                       {rollup ? rollup.member_count : f.member_count} members
-                      {f.caste ? ` · ${f.caste}` : ''}
                     </div>
                     {rollup && <div className="text-xs text-gray-500 mt-1">
                       {rollup.total_spend != null && <>Spend {money(rollup.total_spend)} · Udhar {money(rollup.udhar_balance)} · </>}
                       Shared phone {rollup.shared_phone || 'None'}
                     </div>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openGroup(f)}
+                    aria-expanded={editing}
+                    aria-label={`Set religion and caste for ${f.name} household`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-gray-600 transition-colors hover:border-emerald-300 hover:text-emerald-700"
+                  >
+                    <Tag size={12} /> Group
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(p => ({ ...p, [f.family_id]: !open }))}
+                    aria-label={open ? 'Collapse household' : 'Expand household'}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-gray-400 transition-colors hover:bg-gray-50"
+                  >
+                    {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                </div>
+
+                {editing && (
+                  <div className="border-t border-gray-50 bg-gray-50/60 px-3 py-2.5">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <label className="text-[11px] text-gray-500">
+                        <span className="mb-1 block font-semibold uppercase tracking-wider">Religion</span>
+                        <select
+                          value={groupEdit.religion}
+                          onChange={(e) => setGroupEdit(current => ({ ...current, religion: e.target.value }))}
+                          className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm"
+                        >
+                          {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Not set'}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-[11px] text-gray-500">
+                        <span className="mb-1 block font-semibold uppercase tracking-wider">Caste</span>
+                        <input
+                          list="family-caste-suggestions"
+                          value={groupEdit.caste}
+                          onChange={(e) => setGroupEdit(current => ({ ...current, caste: e.target.value }))}
+                          placeholder="Caste"
+                          className="w-36 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => saveGroup(f)}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        Save group
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGroupEdit(null)}
+                        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-gray-400">
+                      Applies to all {f.member_count} members of this household.
+                      {f.group_mixed ? ' Members currently disagree; saving makes them one group.' : ''}
+                    </p>
                   </div>
-                  {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
+                )}
                 {open && (
                   <div className="px-3 pb-3 border-t border-gray-50 pt-2 space-y-1.5">
                     {f.members.map(m => (
@@ -199,12 +347,27 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
               </div>
             );
           })}
+          {searching && visibleFamilies.length === 0 && families.length > 0 && (
+            <div className="text-center py-10 text-gray-400 text-sm">
+              No households match “{familySearch.trim()}”.
+              <button
+                type="button"
+                onClick={() => setFamilySearch('')}
+                className="ml-1 font-semibold text-emerald-700"
+              >
+                Clear search
+              </button>
+            </div>
+          )}
           {families.length === 0 && (
             <div className="text-center py-10 text-gray-400 text-sm">
               No families linked yet. Confirm a suggestion above to create one.
             </div>
           )}
         </div>
+        <datalist id="family-caste-suggestions">
+          {CASTE_SUGGESTIONS.map(c => <option key={c} value={c} />)}
+        </datalist>
       </section>
     </div>
   );
