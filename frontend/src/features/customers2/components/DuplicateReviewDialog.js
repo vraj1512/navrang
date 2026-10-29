@@ -88,6 +88,7 @@ function MemberColumn({ member, keeper, onKeep, conflict }) {
 
 export default function DuplicateReviewDialog({ open, onOpenChange, group, onMerged }) {
   const members = useMemo(() => group?.members || [], [group]);
+  const manual = Boolean(group?.manual);
   const [keeperId, setKeeperId] = useState('');
   const [allowDifferentPhones, setAllowDifferentPhones] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -154,10 +155,12 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
           <div className="flex items-start justify-between gap-4 border-b border-[#E7DCC6] px-5 py-4">
             <div>
               <Dialog.Title className="font-['Space_Grotesk'] text-lg font-semibold tracking-[-0.02em] text-[#1F1612]">
-                Review duplicate
+                {manual ? 'Merge customers' : 'Review duplicate'}
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-[11px] leading-5 text-[#7E6C5C]">
-                Choose the profile to keep. The other record is soft-deleted, never erased, and its references move to the keeper.
+                {manual
+                  ? 'Choose the profile to keep. The other record is soft-deleted, never erased, and its bills and notes move to the keeper.'
+                  : 'Choose the profile to keep. The other record is soft-deleted, never erased, and its references move to the keeper.'}
               </Dialog.Description>
             </div>
             <Dialog.Close className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#7E6C5C] hover:bg-[#F0E8D6]" aria-label="Close duplicate review">

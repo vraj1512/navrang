@@ -1001,6 +1001,54 @@ async def update_customer(
 
     return Customer(**update_result)
 
+# A force delete erases the profile and the records that only describe what the
+# customer owes or bought in Navrang. Accounting documents stay: they carry
+# their own name and amount, so a deleted profile never blanks a bill.
+PROFILE_ERASED_COLLECTIONS = [
+    "customer_debits",
+    "installment_plans",
+    "installment_payments",
+    "payment_reminders",
+    "sales_entries",
+]
+PROFILE_KEPT_COLLECTIONS = [
+    "invoices",
+    "orders",
+    "advances",
+    "customer_interactions",
+    "settlements",
+]
+
+
+@router.get("/customers/{customer_id}/delete-impact")
+async def customer_delete_impact(
+    customer_id: str,
+    _: dict = Depends(require_role([UserRole.ADMIN])),
+):
+    """What a permanent delete would erase or leave behind. Admin only."""
+    customer = await database.db.customers.find_one(
+        {"id": customer_id},
+        {"_id": 0, "id": 1, "name": 1, "contact": 1, "deleted_at": 1},
+    )
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    erased = {}
+    for collection in PROFILE_ERASED_COLLECTIONS:
+        erased[collection] = await database.db[collection].count_documents({"customer_id": customer_id})
+    kept = {}
+    for collection in PROFILE_KEPT_COLLECTIONS:
+        kept[collection] = await database.db[collection].count_documents({"customer_id": customer_id})
+
+    return {
+        "customer": customer,
+        "erased": erased,
+        "kept": kept,
+        "erased_total": sum(erased.values()),
+        "kept_total": sum(kept.values()),
+    }
+
+
 @router.delete("/customers/{customer_id}")
 async def delete_customer(
     customer_id: str,
@@ -1086,12 +1134,10 @@ async def delete_customer(
                 }
             )
 
-            # Delete all related records PERMANENTLY
-            await database.db.customer_debits.delete_many({"customer_id": customer_id})
-            await database.db.installment_plans.delete_many({"customer_id": customer_id})
-            await database.db.installment_payments.delete_many({"customer_id": customer_id})
-            await database.db.payment_reminders.delete_many({"customer_id": customer_id})
-            await database.db.sales_entries.delete_many({"customer_id": customer_id})
+            # Delete the profile's own records PERMANENTLY. Accounting documents
+            # (invoices, orders, advances, settlements) are kept on purpose.
+            for collection in PROFILE_ERASED_COLLECTIONS:
+                await database.db[collection].delete_many({"customer_id": customer_id})
 
             # Permanently delete customer record
             await database.db.customers.delete_one({"id": customer_id})
