@@ -12,7 +12,11 @@ from app.utils.security import sanitize_mongodb_input
 
 PHONE_REGEX = r"^(?:\+91)?[6-9][0-9]{9}$"
 
-VIEWS = ("all", "old", "new", "family", "no_phone")
+VIEWS = (
+    "all", "old", "new", "family", "no_phone",
+    "no_address", "no_pincode", "no_religion", "no_caste", "no_group",
+    "family_no_address",
+)
 
 
 def new_erp_query() -> Dict[str, Any]:
@@ -23,6 +27,32 @@ def no_phone_query() -> Dict[str, Any]:
     return {"$nor": [{"contact": {"$regex": PHONE_REGEX}}]}
 
 
+def _blank(field: str) -> Dict[str, Any]:
+    return {field: {"$in": [None, "", "NA"]}}
+
+
+def no_address_query() -> Dict[str, Any]:
+    """No street, village or city: the profile cannot be mailed."""
+    return {"$and": [_blank("address"), _blank("village"), _blank("city")]}
+
+
+def no_pincode_query() -> Dict[str, Any]:
+    return _blank("pincode")
+
+
+def no_religion_query() -> Dict[str, Any]:
+    return _blank("religion")
+
+
+def no_caste_query() -> Dict[str, Any]:
+    return _blank("caste")
+
+
+def no_group_query() -> Dict[str, Any]:
+    """Neither religion nor caste is recorded."""
+    return {"$and": [no_religion_query(), no_caste_query()]}
+
+
 def build_directory_query(
     q: Optional[str] = None,
     view: str = "all",
@@ -31,6 +61,7 @@ def build_directory_query(
 ) -> Dict[str, Any]:
     """The exact query the directory runs for these filters."""
     query: Dict[str, Any] = {"deleted_at": None}
+    and_clauses = []
     if view == "old":
         query["munim_user_id"] = {"$ne": None}
     elif view == "new":
@@ -39,12 +70,21 @@ def build_directory_query(
         query["family_id"] = {"$nin": [None, ""]}
     elif view == "no_phone":
         query.update(no_phone_query())
+    elif view == "no_address":
+        and_clauses.append(no_address_query())
+    elif view == "no_pincode":
+        and_clauses.append(no_pincode_query())
+    elif view == "no_religion":
+        and_clauses.append(no_religion_query())
+    elif view == "no_caste":
+        and_clauses.append(no_caste_query())
+    elif view == "no_group":
+        and_clauses.append(no_group_query())
 
     if tag:
         normalized = normalize_tag(tag)
         query["tags"] = normalized or "__no_such_tag__"
 
-    and_clauses = []
     if q:
         sanitized = sanitize_mongodb_input(str(q).strip()[:80])
         escaped = re.escape(sanitized)

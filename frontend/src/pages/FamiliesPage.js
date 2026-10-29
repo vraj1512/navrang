@@ -5,7 +5,13 @@ import { Users, Search, Link2, Unlink, ChevronDown, ChevronUp, Plus, Tag, X } fr
 import { get, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
-import { filterFamilies, familyGroupLabel } from './familiesUtils';
+import {
+  FAMILY_STATUS_FILTERS,
+  familyGroupLabel,
+  familyMatchesStatus,
+  familyStatusCounts,
+  filterFamilies,
+} from './familiesUtils';
 import { CASTE_SUGGESTIONS, RELIGIONS, casteSuggestions } from '../data/community';
 
 const REASON_LABEL = {
@@ -44,10 +50,16 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
   const [familySearch, setFamilySearch] = useState('');
+  const [familyStatus, setFamilyStatus] = useState('all');
   const [groupEdit, setGroupEdit] = useState(null);
 
-  const visibleFamilies = useMemo(() => filterFamilies(families, familySearch), [families, familySearch]);
+  const statusCounts = useMemo(() => familyStatusCounts(families), [families]);
+  const visibleFamilies = useMemo(
+    () => filterFamilies(families, familySearch).filter((family) => familyMatchesStatus(family, familyStatus)),
+    [families, familySearch, familyStatus],
+  );
   const searching = familySearch.trim().length > 0;
+  const filtered = searching || familyStatus !== 'all';
 
   const link = async (customerIds) => {
     setBusy(true);
@@ -147,9 +159,37 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             </button>
           )}
         </div>
-        {searching && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Household data filters">
+          {FAMILY_STATUS_FILTERS.map(({ key, label }) => {
+            const active = familyStatus === key;
+            const count = statusCounts[key] || 0;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFamilyStatus(key)}
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-gray-200 bg-white text-gray-600 hover:border-emerald-300 hover:text-emerald-700'
+                }`}
+              >
+                {label}
+                <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                  active ? 'bg-white/20 text-white' : count ? 'bg-amber-50 text-amber-700' : 'bg-gray-50 text-gray-400'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {filtered && (
           <div className="text-xs text-gray-500" aria-live="polite">
-            {visibleFamilies.length} of {families.length} households match “{familySearch.trim()}”.
+            {visibleFamilies.length} of {families.length} households
+            {searching ? ` match “${familySearch.trim()}”` : ''}
+            {familyStatus !== 'all' ? ` with ${FAMILY_STATUS_FILTERS.find((f) => f.key === familyStatus)?.label.toLowerCase()}` : ''}.
           </div>
         )}
       </div>
@@ -190,7 +230,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
 
       <section>
         <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-          Linked families{searching ? ` (${visibleFamilies.length} of ${families.length})` : ''}
+          Linked families{filtered ? ` (${visibleFamilies.length} of ${families.length})` : ''}
         </div>
         <div className="space-y-2">
           {visibleFamilies.map(f => {
@@ -350,6 +390,18 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                 className="ml-1 font-semibold text-emerald-700"
               >
                 Clear search
+              </button>
+            </div>
+          )}
+          {!searching && familyStatus !== 'all' && visibleFamilies.length === 0 && families.length > 0 && (
+            <div className="text-center py-10 text-gray-400 text-sm">
+              No household is missing this.
+              <button
+                type="button"
+                onClick={() => setFamilyStatus('all')}
+                className="ml-1 font-semibold text-emerald-700"
+              >
+                Show all
               </button>
             </div>
           )}

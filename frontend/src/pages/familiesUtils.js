@@ -33,3 +33,37 @@ export function filterFamilies(families, query) {
   if (!String(query || '').trim()) return list;
   return list.filter((family) => familyMatches(family, query));
 }
+export const FAMILY_STATUS_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'no_address', label: 'No address' },
+  { key: 'no_group', label: 'Group not set' },
+  { key: 'mixed', label: 'Mixed group' },
+];
+
+export function familyHasAddress(family) {
+  if (typeof family?.has_address === 'boolean') return family.has_address;
+  return (family?.members || []).some((member) => (
+    [member?.address, member?.village, member?.city]
+      .map((value) => String(value || '').trim())
+      .some((value) => value && value.toUpperCase() !== 'NA')
+  ));
+}
+
+export function familyMatchesStatus(family, status) {
+  if (status === 'no_address') return !familyHasAddress(family);
+  if (status === 'no_group') {
+    return !family?.group_mixed && !family?.religion && !family?.caste;
+  }
+  if (status === 'mixed') return Boolean(family?.group_mixed);
+  return true;
+}
+
+export function familyStatusCounts(families = []) {
+  const counts = { all: families.length, no_address: 0, no_group: 0, mixed: 0 };
+  families.forEach((family) => {
+    FAMILY_STATUS_FILTERS.slice(1).forEach(({ key }) => {
+      if (familyMatchesStatus(family, key)) counts[key] += 1;
+    });
+  });
+  return counts;
+}
