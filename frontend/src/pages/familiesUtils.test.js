@@ -61,7 +61,7 @@ const statusFamilies = [
 ];
 
 test('household address falls back to member fields', () => {
-  expect(familyHasAddress({ members: [{ address: '' }, { city: 'Rajkot' }] })).toBe(true);
+  expect(familyHasAddress({ members: [{ address: '' }, { city: 'Rajkot' }] })).toBe(false);
   expect(familyHasAddress({ members: [{ address: 'NA', village: '' }] })).toBe(false);
 });
 

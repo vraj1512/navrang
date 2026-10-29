@@ -306,6 +306,16 @@ def _household_group(members: list) -> tuple:
     return religion, caste, religion_mixed or caste_mixed
 
 
+def _family_has_address(members) -> bool:
+    """A household is mailable only when a member has a street line.
+
+    A village or city alone cannot be posted to, so counting it here would
+    make the Families page disagree with the directory's no_address view and
+    the address queue.
+    """
+    return any(str(member.get("address") or "").strip() for member in members)
+
+
 @router.get("/customers/families")
 async def list_families(
     family_id: Optional[str] = Query(None, max_length=64),
@@ -333,12 +343,7 @@ async def list_families(
         members.sort(key=lambda m: (-(m.get("legacy_total_spend") or 0), m.get("name") or ""))
         head = members[0]
         religion, caste, group_mixed = _household_group(members)
-        has_address = any(
-            str(m.get("address") or "").strip()
-            or str(m.get("village") or "").strip()
-            or str(m.get("city") or "").strip()
-            for m in members
-        )
+        has_address = _family_has_address(members)
         families.append({
             "family_id": group_id,
             "has_address": has_address,

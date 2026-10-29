@@ -83,11 +83,10 @@ def build_household(
     )
     head = ordered[0] if ordered else {}
     consensus = household_consensus(ordered)
-    has_address = any(
-        str(m.get(field) or "").strip()
-        for m in ordered
-        for field in ("address", "village", "city")
-    )
+    # A village or city alone cannot be mailed to, so it does not count as an
+    # address here. This matches the directory's no_address view, the address
+    # queue and the mailing export.
+    has_address = any(str(m.get("address") or "").strip() for m in ordered)
     legacy_dates = [
         str(m.get("legacy_last_invoice_date"))
         for m in ordered

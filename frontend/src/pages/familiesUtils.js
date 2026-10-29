@@ -42,11 +42,11 @@ export const FAMILY_STATUS_FILTERS = [
 
 export function familyHasAddress(family) {
   if (typeof family?.has_address === 'boolean') return family.has_address;
-  return (family?.members || []).some((member) => (
-    [member?.address, member?.village, member?.city]
-      .map((value) => String(value || '').trim())
-      .some((value) => value && value.toUpperCase() !== 'NA')
-  ));
+  // Same rule as the API: a village or city alone cannot be mailed to.
+  return (family?.members || []).some((member) => {
+    const street = String(member?.address || '').trim();
+    return Boolean(street) && street.toUpperCase() !== 'NA';
+  });
 }
 
 export function familyMatchesStatus(family, status) {
