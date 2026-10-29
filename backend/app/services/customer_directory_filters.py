@@ -27,8 +27,27 @@ def no_phone_query() -> Dict[str, Any]:
     return {"$nor": [{"contact": {"$regex": PHONE_REGEX}}]}
 
 
+BLANK_VALUES = ("", "na", "n/a", "-", "--", "null", "none", "nil")
+BLANK_RE = r"^\s*(na|n/?a|-{1,2}|null|none|nil)?\s*$"
+
+
+def is_blank(value: Any) -> bool:
+    """True for None, whitespace, and the placeholders the old ERP wrote."""
+    if value is None:
+        return True
+    return str(value).strip().casefold() in BLANK_VALUES
+
+
+def blank_query(field: str) -> Dict[str, Any]:
+    """Mongo clause matching every value ``is_blank`` treats as empty."""
+    return {"$or": [
+        {field: None},
+        {field: {"$regex": BLANK_RE, "$options": "i"}},
+    ]}
+
+
 def _blank(field: str) -> Dict[str, Any]:
-    return {field: {"$in": [None, "", "NA"]}}
+    return blank_query(field)
 
 
 def no_address_query() -> Dict[str, Any]:

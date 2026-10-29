@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from app import database
 from app.dependencies import require_customer_access
+from app.services.customer_directory_filters import BLANK_VALUES
 
 router = APIRouter()
 
@@ -53,9 +54,6 @@ PROJECTION = {
     "deleted_at": 1,
 }
 
-# Values the old ERP used to mean "nothing here".
-_BLANK_VALUES = {"", "na", "n/a", "-", "--", "null", "none", "nil"}
-
 LABEL_HEADER = [
     "card_no", "recipient", "members", "line1", "line2", "state", "pincode", "phones",
 ]
@@ -64,7 +62,7 @@ LABEL_HEADER = [
 def _clean(value: Any) -> str:
     """Trim, collapse internal whitespace, and treat legacy placeholders as blank."""
     text = " ".join(str(value or "").split())
-    if text.casefold() in _BLANK_VALUES:
+    if text.casefold() in BLANK_VALUES:
         return ""
     return text
 
@@ -73,7 +71,7 @@ def _normalize(value: Any) -> str:
     """Case/punctuation-insensitive key. 'Main Road,' and 'main road' match."""
     text = str(value or "").casefold()
     tokens = re.findall(r"[a-z0-9\u0900-\u097F]+", text)
-    return " ".join(token for token in tokens if token not in _BLANK_VALUES)
+    return " ".join(token for token in tokens if token not in BLANK_VALUES)
 
 
 def _pincode(value: Any) -> str:

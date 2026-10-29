@@ -23,6 +23,7 @@ from pymongo import UpdateOne
 
 from app import database
 from app.dependencies import require_customer_access
+from app.services.customer_directory_filters import is_blank
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -43,7 +44,7 @@ PINCODE_RE = re.compile(r"^\d{6}$")
 
 def _blank(value) -> bool:
     """A missing, None, or whitespace-only value counts as blank."""
-    return value is None or (isinstance(value, str) and not value.strip())
+    return is_blank(value)
 
 
 def _clean_ids(raw) -> List[str]:

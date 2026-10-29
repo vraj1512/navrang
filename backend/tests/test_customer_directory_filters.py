@@ -10,7 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.routers import customers  # noqa: E402
 from app.services.customer_directory_filters import (  # noqa: E402
+    blank_query,
     build_directory_query,
+    is_blank,
     no_address_query,
     no_group_query,
     no_pincode_query,
@@ -18,14 +20,24 @@ from app.services.customer_directory_filters import (  # noqa: E402
 
 
 def test_no_address_needs_a_street_line():
-    assert no_address_query() == {"address": {"$in": [None, "", "NA"]}}
-    assert no_pincode_query() == {"pincode": {"$in": [None, "", "NA"]}}
+    assert no_address_query() == blank_query("address")
+    assert no_pincode_query() == blank_query("pincode")
+
+
+def test_blank_matches_every_legacy_placeholder_and_keeps_place_names():
+    assert is_blank(None)
+    assert is_blank("   ")
+    assert is_blank("N/A")
+    assert is_blank("-")
+    assert is_blank("NULL")
+    assert not is_blank("Dhandhusar")
+    assert not is_blank("0")
 
 
 def test_no_group_needs_both_religion_and_caste_blank():
     query = no_group_query()
-    assert query["$and"][0] == {"religion": {"$in": [None, "", "NA"]}}
-    assert query["$and"][1] == {"caste": {"$in": [None, "", "NA"]}}
+    assert query["$and"][0] == blank_query("religion")
+    assert query["$and"][1] == blank_query("caste")
 
 
 def test_quality_view_combines_with_search_without_losing_clauses():

@@ -32,6 +32,7 @@ from app.services.customer_directory import (
 )
 from app.services.customer_directory_filters import (
     build_directory_query,
+    is_blank,
     new_erp_query,
     no_phone_query,
 )
@@ -313,7 +314,7 @@ def _family_has_address(members) -> bool:
     make the Families page disagree with the directory's no_address view and
     the address queue.
     """
-    return any(str(member.get("address") or "").strip() for member in members)
+    return any(not is_blank(member.get("address")) for member in members)
 
 
 @router.get("/customers/families")

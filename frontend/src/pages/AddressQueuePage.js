@@ -19,6 +19,7 @@ import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import { get, patch } from '../utils/api';
 import { whatsappHref } from '../features/customers2/lib/format';
+import { isBlankText } from '../features/customers2/lib/blank';
 import useOfflineAddressQueue from '../features/customers2/hooks/useOfflineAddressQueue';
 import {
   FIELD,
@@ -33,10 +34,7 @@ const EMPTY_FORM = { address: '', village: '', city: '', pincode: '' };
 
 // Mirrors the backend queue predicate, so the progress counts shrink the same
 // way the server's counts do after a save.
-const isBlank = (value) => {
-  const text = String(value ?? '').trim();
-  return !text || /^(na|n\/a)$/i.test(text);
-};
+const isBlank = (value) => isBlankText(value);
 const needsAddress = (customer) => isBlank(customer?.address);
 const needsPincode = (customer) => isBlank(customer?.pincode);
 const hasAddressGap = (customer) => needsAddress(customer) || needsPincode(customer);
