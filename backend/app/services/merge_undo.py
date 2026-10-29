@@ -63,6 +63,7 @@ async def record_merge(
     duplicates: List[dict],
     moved_ids: Dict[str, Dict[str, List[str]]],
     user: Optional[dict] = None,
+    moved_phones: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
 ) -> dict:
     """Persist an undo record for a merge that just committed.
 
@@ -90,6 +91,7 @@ async def record_merge(
             "snapshot": snapshot,
             "moved": per_collection,
             "moved_counts": _moved_counts(per_collection),
+            "phone_snapshot": (moved_phones or {}).get(dup_id) or {},
         })
 
     actor = _user_fields(user)
@@ -117,7 +119,12 @@ async def list_merges(limit: int = 50) -> List[dict]:
     limit = max(1, min(int(limit or 50), 200))
     cursor = (
         _collection(COLLECTION)
-        .find({}, {"_id": 0, "duplicates.snapshot": 0, "moved": 0})
+        .find({}, {
+            "_id": 0,
+            "duplicates.snapshot": 0,
+            "duplicates.phone_snapshot": 0,
+            "moved": 0,
+        })
         .sort("created_at", -1)
         .limit(limit)
     )
@@ -179,6 +186,13 @@ async def undo_merge(merge_id: str, user: Optional[dict] = None) -> dict:
             count = getattr(result, "modified_count", 0) or 0
             if count:
                 moved_back[name] = moved_back.get(name, 0) + count
+
+        # A merge rewrites invoice phone snapshots to the keeper's number. Put
+        # the exact pre-merge values back after the rows return to the duplicate.
+        for doc_id, fields in (entry.get("phone_snapshot") or {}).items():
+            await _collection("invoices").update_one(
+                {"id": doc_id, "customer_id": dup_id}, {"$set": fields}
+            )
 
         restored.append(dup_id)
 
