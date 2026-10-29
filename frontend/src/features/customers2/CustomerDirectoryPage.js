@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, Tag } from 'lucide-react';
 import AppLayout from '../../components/AppLayout';
 import { get, post } from '../../utils/api';
+import { useAuth } from '../../contexts/AuthContext';
 import useDirectory from './hooks/useDirectory';
 import useDuplicates from './hooks/useDuplicates';
 import { downloadCsv, sourceLabelList, todaySlug } from './lib/format';
@@ -23,6 +25,11 @@ import DirectoryTable from './components/DirectoryTable';
 import DirectoryMobileCards from './components/DirectoryMobileCards';
 import DirectoryPagination from './components/DirectoryPagination';
 import DirectoryBulkBar from './components/DirectoryBulkBar';
+import DirectoryDisplaySettings from './components/DirectoryDisplaySettings';
+import BulkEditDrawer from './components/BulkEditDrawer';
+import MergeHistoryDialog from './components/MergeHistoryDialog';
+import MailingExportDialog from './components/MailingExportDialog';
+import useDirectoryDisplay from './hooks/useDirectoryDisplay';
 import DirectoryDetailDrawer from './components/DirectoryDetailDrawer';
 import CustomerEditorDialog from './components/CustomerEditorDialog';
 import TagPickerDialog from './components/TagPickerDialog';
@@ -53,6 +60,8 @@ const VIEW_LABEL = {
 };
 
 export default function CustomerDirectoryPage() {
+  const { isAdmin } = useAuth();
+  const [searchParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [view, setView] = useState('all');
   const [city, setCity] = useState('');
@@ -73,7 +82,19 @@ export default function CustomerDirectoryPage() {
   const [printing, setPrinting] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [tagBusy, setTagBusy] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [mergeHistoryOpen, setMergeHistoryOpen] = useState(false);
+  const [mailingOpen, setMailingOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(148);
+
+  const display = useDirectoryDisplay();
+
+  useEffect(() => {
+    const openMailing = () => setMailingOpen(true);
+    window.addEventListener('navrang:mailing', openMailing);
+    return () => window.removeEventListener('navrang:mailing', openMailing);
+  }, []);
 
   const directory = useDirectory({
     q: query,
@@ -86,6 +107,15 @@ export default function CustomerDirectoryPage() {
     pageSize,
   });
   const duplicates = useDuplicates({ enabled: true });
+
+  // Deep links from the command palette: /customers?view=duplicates opens the
+  // duplicate review without a second click.
+  useEffect(() => {
+    if (searchParams.get('view') === 'duplicates') {
+      setReviewMode(true);
+      duplicates.reload();
+    }
+  }, []);
 
   const data = directory.data;
   const items = data?.items || [];
@@ -216,6 +246,28 @@ export default function CustomerDirectoryPage() {
   const openTagDialog = () => {
     if (!selectedCustomers.length) return;
     setTagDialog({ open: true, customers: selectedCustomers });
+  };
+
+  const applyBulkEdit = async ({ set: values, mode }) => {
+    if (!selectedCustomers.length) return;
+    setBulkBusy(true);
+    try {
+      const response = await post('/customer-bulk-update', {
+        customer_ids: selectedCustomers.map((customer) => customer.id),
+        set: values,
+        mode,
+      });
+      const updated = response.data?.updated ?? 0;
+      toast.success(`${updated} ${updated === 1 ? 'customer' : 'customers'} updated`);
+      setBulkEditOpen(false);
+      setSelectedIds(new Set());
+      directory.reload();
+      duplicates.reload();
+    } catch (err) {
+      toast.error(err?.sanitizedMessage || 'Could not apply the bulk edit');
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const applyBulkTag = async ({ tag: nextTag, mode }) => {
@@ -406,6 +458,7 @@ export default function CustomerDirectoryPage() {
           onNew={openNew}
           onExport={exportExcel}
           onPrint={printRoster}
+          onMailing={() => setMailingOpen(true)}
           onRefresh={refresh}
           onRepair={repairMissing}
           repairing={repairing}
@@ -468,6 +521,7 @@ export default function CustomerDirectoryPage() {
                 setPage(1);
               }}
               onReviewDuplicates={() => selectView('duplicates')}
+              onMergeHistory={isAdmin() ? () => setMergeHistoryOpen(true) : undefined}
             />
 
             <div className="min-w-0">
@@ -507,6 +561,14 @@ export default function CustomerDirectoryPage() {
                       onClear={resetFilters}
                       resultCount={data?.total || 0}
                       totalCount={totalCount}
+                      displaySettings={(
+                        <DirectoryDisplaySettings
+                          settings={display.settings}
+                          onDensity={display.setDensity}
+                          onToggle={display.toggleColumn}
+                          onReset={display.reset}
+                        />
+                      )}
                     />
 
                     {tagFacets.length > 0 && (
@@ -580,6 +642,8 @@ export default function CustomerDirectoryPage() {
                             setDirection(nextDirection);
                             setPage(1);
                           }}
+                          density={display.settings.density}
+                          columns={display.settings.columns}
                         />
                         <DirectoryMobileCards
                           items={items}
@@ -630,7 +694,8 @@ export default function CustomerDirectoryPage() {
             onTag={openTagDialog}
             onHousehold={() => openHousehold()}
             onMerge={openMergeSelected}
-            busy={tagBusy}
+            onEdit={() => setBulkEditOpen(true)}
+            busy={tagBusy || bulkBusy}
           />
         )}
 
@@ -645,6 +710,22 @@ export default function CustomerDirectoryPage() {
           onManualMerge={mergeFromDrawer}
           onTagsChanged={() => directory.reload()}
           onRefresh={refresh}
+        />
+
+        <MailingExportDialog open={mailingOpen} onOpenChange={setMailingOpen} />
+
+        <MergeHistoryDialog
+          open={mergeHistoryOpen}
+          onOpenChange={setMergeHistoryOpen}
+          onChanged={() => { directory.reload(); duplicates.reload(); }}
+        />
+
+        <BulkEditDrawer
+          open={bulkEditOpen}
+          onOpenChange={setBulkEditOpen}
+          count={selectedCustomers.length}
+          onApply={applyBulkEdit}
+          busy={bulkBusy}
         />
 
         <CustomerEditorDialog

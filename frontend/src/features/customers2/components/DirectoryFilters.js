@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 import { tagTitle } from '../lib/tags';
 import { FIELD_LABEL } from '../theme';
@@ -87,6 +87,7 @@ export default function DirectoryFilters({
   resultCount,
   totalCount,
   showTagFilter = true,
+  displaySettings = null,
 }) {
   const cityOptions = cityOptionsFrom(cities);
   const sortValue = `${sort}:${direction}`;
@@ -147,7 +148,21 @@ export default function DirectoryFilters({
           ))}
         </SelectFilter>
 
-        <div className="col-span-2 flex items-end md:col-span-4 xl:col-span-1">
+        <div className="col-span-2 flex items-end gap-1.5 md:col-span-4 xl:col-span-1">
+          {displaySettings && (
+            <details className="relative">
+              <summary
+                className="inline-flex h-9 cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl border border-[#D8CDBB] bg-white px-3 text-[11px] font-medium text-[#5B4A3E] transition-colors hover:border-[#B58A3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B58A3A]"
+                aria-label="Display settings"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                Display
+              </summary>
+              <div className="absolute right-0 top-full z-50 mt-2">
+                {displaySettings}
+              </div>
+            </details>
+          )}
           <button
             type="button"
             onClick={onClear}

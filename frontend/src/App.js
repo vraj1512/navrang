@@ -119,6 +119,8 @@ const HallmarkDispatch = lazy(() => import("./pages/HallmarkDispatch"));
 const CustomersPage = lazy(() => import("./pages/CustomersPage"));
 const CustomerDirectoryPage = lazy(() => import("./features/customers2/CustomerDirectoryPage"));
 const FamiliesPage = lazy(() => import("./pages/FamiliesPage"));
+const HouseholdPage = lazy(() => import("./features/customers2/HouseholdPage"));
+const AddressQueuePage = lazy(() => import("./pages/AddressQueuePage"));
 const CustomerSegmentsPage = lazy(() => import("./pages/CustomerSegmentsPage"));
 const GoldRatesPage = lazy(() => import('./pages/GoldRatesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -836,6 +838,15 @@ function App() {
 
                       {/* Previous directory: one release rollback path */}
                       <Route
+                        path="/customers/address-queue"
+                        element={
+                          <ProtectedRoute requiredModules={['customers']}>
+                            <AddressQueuePage />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      <Route
                         path="/customers/classic"
                         element={
                           <ProtectedRoute requiredModules={['customers']}>
@@ -858,6 +869,15 @@ function App() {
                         element={
                           <ProtectedRoute requiredModules={['customers']}>
                             <FamiliesPage />
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      <Route
+                        path="/households/:familyId"
+                        element={
+                          <ProtectedRoute requiredModules={['customers']}>
+                            <HouseholdPage />
                           </ProtectedRoute>
                         }
                       />

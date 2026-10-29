@@ -113,6 +113,11 @@ from app.routers.whatsapp_inbox import router as whatsapp_inbox_router
 from app.routers.whatsapp_inbox import conversations_router as whatsapp_conversations_router
 from app.routers.whatsapp_insights import router as whatsapp_insights_router
 from app.routers.customer_segments import router as customer_segments_router
+from app.routers.customer_household import router as customer_household_router
+from app.routers.customer_bulk import router as customer_bulk_router
+from app.routers.customer_merge_history import router as customer_merge_history_router
+from app.routers.customer_address_queue import router as customer_address_queue_router
+from app.routers.customer_mailing import router as customer_mailing_router
 from app.routers.whatsapp_segments import router as whatsapp_segments_router
 from app.routers.whatsapp_automations import router as whatsapp_automations_router
 from app.routers.whatsapp_contacts import router as whatsapp_contacts_router
@@ -386,7 +391,14 @@ app.include_router(users_router, prefix="/api")
 app.include_router(approvals_router, prefix="/api")
 app.include_router(modules_router, prefix="/api")
 app.include_router(family_rollups_router, prefix="/api")
+app.include_router(customer_bulk_router, prefix="/api")
+app.include_router(customer_merge_history_router, prefix="/api")
+app.include_router(customer_address_queue_router, prefix="/api")
+app.include_router(customer_mailing_router, prefix="/api")
 app.include_router(customers_router, prefix="/api")
+# Include after customers_router so /customers/families/suggestions and the
+# other exact family routes win before the /{family_id} detail route.
+app.include_router(customer_household_router, prefix="/api")
 app.include_router(customer_segments_router, prefix="/api")
 app.include_router(customer_crm_router, prefix="/api")
 app.include_router(ai_safety_router, prefix="/api")

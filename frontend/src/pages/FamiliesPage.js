@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Users, Search, Link2, Unlink, ChevronDown, ChevronUp, Plus, Tag, X } from 'lucide-react';
+import { Users, Home, Search, Link2, Unlink, ChevronDown, ChevronUp, Plus, Tag, X } from 'lucide-react';
 import { get, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
@@ -258,6 +258,13 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                       Shared phone {rollup.shared_phone || 'None'}
                     </div>}
                   </button>
+                  <Link
+                    to={`/households/${encodeURIComponent(f.family_id)}`}
+                    aria-label={`Open ${f.name} household`}
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white p-1.5 text-gray-500 transition-colors hover:border-emerald-300 hover:text-emerald-700"
+                  >
+                    <Home size={12} />
+                  </Link>
                   <button
                     type="button"
                     onClick={() => openGroup(f)}

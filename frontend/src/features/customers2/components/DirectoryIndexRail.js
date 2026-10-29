@@ -1,5 +1,5 @@
 import React from 'react';
-import { Archive, BookOpen, CircleSlash, Hash, Home, MapPinOff, PhoneOff, ScanSearch, Store, Tag, Users } from 'lucide-react';
+import { Archive, BookOpen, CircleSlash, Hash, History, Home, MapPinOff, PhoneOff, ScanSearch, Store, Tag, Users } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 import TagFilterPanel from './TagFilterPanel';
 
@@ -28,6 +28,7 @@ export default function DirectoryIndexRail({
   onView,
   onTag,
   onReviewDuplicates,
+  onMergeHistory,
   duplicateCount = 0,
   stickyOffset = 148,
 }) {
@@ -63,6 +64,16 @@ export default function DirectoryIndexRail({
                 </button>
               );
             })}
+            {onMergeHistory && (
+              <button
+                type="button"
+                onClick={onMergeHistory}
+                className="flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left text-[12px] text-[#5B4A3E] transition-colors hover:bg-[#FBF8F1]"
+              >
+                <History className="h-3.5 w-3.5 text-[#7E6C5C]" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">Merge history</span>
+              </button>
+            )}
             {duplicateCount > 0 && (
               <button
                 type="button"

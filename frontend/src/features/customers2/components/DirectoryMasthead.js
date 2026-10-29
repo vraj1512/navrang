@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Download, MoreHorizontal, Plus, Printer, RefreshCw, Search, UserPlus, X } from 'lucide-react';
+import { Download, Mail, MoreHorizontal, Plus, Printer, RefreshCw, Search, UserPlus, X } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 import { BTN_PRIMARY, FOCUS } from '../theme';
 
@@ -17,6 +17,7 @@ export default function DirectoryMasthead({
   onNew,
   onExport,
   onPrint,
+  onMailing,
   onRefresh,
   onRepair,
   repairing,
@@ -101,6 +102,15 @@ export default function DirectoryMasthead({
                 >
                   <Download className="h-4 w-4 text-[#7E6C5C]" aria-hidden="true" />
                   {exporting ? 'Building spreadsheet...' : 'Spreadsheet (filtered view)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={(event) => { closeMenu(event); onMailing?.(); }}
+                  disabled={reviewMode}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[#2B1B12] hover:bg-[#FBF8F1] disabled:opacity-50"
+                >
+                  <Mail className="h-4 w-4 text-[#7E6C5C]" aria-hidden="true" />
+                  Mailing labels (paper cards)
                 </button>
                 <button
                   type="button"
