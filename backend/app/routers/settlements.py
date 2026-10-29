@@ -39,6 +39,22 @@ router = APIRouter()
 R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 
+async def _pending_settlement_approval(settlement_id: str):
+    """A settlement that exists only inside an approval.
+
+    A staff-submitted settlement is not written to ``settlements`` until an
+    admin approves it; until then its id lives at ``pending_approvals.data.id``.
+    Editing or withdrawing it by that id must find the approval, not 404.
+    """
+    if not settlement_id:
+        return None
+    return await database.db.pending_approvals.find_one({
+        "type": "settlement",
+        "status": "pending",
+        "$or": [{"data.id": settlement_id}, {"id": settlement_id}],
+    })
+
+
 def get_financial_year() -> str:
     """
     Get current financial year (April-March cycle).
@@ -386,6 +402,49 @@ async def update_settlement(
     try:
         result = await database.db.settlements.find_one({"id": settlement_id})
         if not result:
+            pending = await _pending_settlement_approval(settlement_id)
+            if pending:
+                settlement_obj = Settlement(**settlement.dict())
+                supplier = await database.db.suppliers.find_one({
+                    "id": settlement_obj.supplier_id,
+                    "deleted_at": None,
+                })
+                if not supplier:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Supplier with ID '{settlement_obj.supplier_id}' not found or has been deleted. Please select an active supplier.",
+                    )
+                if settlement_obj.supplier_name != supplier["name"]:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Supplier name mismatch. Expected '{supplier['name']}', got '{settlement_obj.supplier_name}'",
+                    )
+                data = dict(pending.get("data") or {})
+                data.update({
+                    "supplier_id": settlement_obj.supplier_id,
+                    "supplier_name": settlement_obj.supplier_name,
+                    "settlement_type": getattr(settlement_obj.settlement_type, "value", settlement_obj.settlement_type),
+                    "amount": settlement_obj.amount,
+                    "rate_per_gram": settlement_obj.rate_per_gram,
+                    "cash_paid": settlement_obj.cash_paid,
+                    "notes": settlement_obj.notes,
+                    "insurance_value": settlement_obj.insurance_value,
+                    "courier": settlement_obj.courier,
+                })
+                now = get_ist_now_isoformat()
+                await database.db.pending_approvals.update_one(
+                    {"id": pending["id"], "status": "pending"},
+                    {"$set": {"data": data, "updated_at": now}},
+                )
+                await create_audit_log(
+                    action="settlement_pending_update",
+                    resource_type="settlement",
+                    resource_id=settlement_id,
+                    user=current_user,
+                    details={"approval_id": pending["id"], "fields": ["supplier_id", "supplier_name", "settlement_type", "amount", "cash_paid", "notes"]},
+                )
+                return Settlement(**data)
+        if not result:
             raise HTTPException(status_code=404, detail="Settlement not found")
 
         settlement_obj = Settlement(**settlement.dict())
@@ -478,8 +537,6 @@ async def update_settlement(
                 status_code=503,
                 detail="Settlement update transaction is unavailable. Nothing was changed.",
             )
-        from app.utils.audit import create_audit_log
-
         async def _update_in_transaction(active_session):
             tx_update_result = await database.db.settlements.find_one_and_update(
                 {
@@ -575,6 +632,28 @@ async def attach_settlement_voucher_images(
 
     result = await database.db.settlements.find_one({"id": settlement_id, "deleted_at": None})
     if not result:
+        pending = await _pending_settlement_approval(settlement_id)
+        if pending:
+            cleaned = []
+            for u in image_urls:
+                if not isinstance(u, str) or not u.strip():
+                    raise HTTPException(status_code=400, detail="image_urls must contain URL strings")
+                cleaned.append(u.strip())
+            data = dict(pending.get("data") or {})
+            existing = list(data.get("voucher_images") or [])
+            if data.get("voucher_image") and data["voucher_image"] not in existing:
+                existing.append(data["voucher_image"])
+            if len(existing) + len(cleaned) > 20:
+                raise HTTPException(status_code=400, detail=f"Maximum 20 voucher images per settlement (currently {len(existing)})")
+            new_list = existing + cleaned
+            data["voucher_images"] = new_list
+            data["voucher_image"] = data.get("voucher_image") or new_list[0]
+            await database.db.pending_approvals.update_one(
+                {"id": pending["id"], "status": "pending"},
+                {"$set": {"data": data, "updated_at": get_ist_now_isoformat()}},
+            )
+            return {"message": f"Attached {len(cleaned)} voucher image(s)", "voucher_images": new_list}
+    if not result:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
     existing = result.get("voucher_images") or []
@@ -626,6 +705,31 @@ async def delete_settlement(
     """Delete settlement, its images from R2, and invalidate related cache"""
     # Get settlement first to access supplier_id and images
     settlement = await database.db.settlements.find_one({"id": settlement_id})
+    if not settlement:
+        pending = await _pending_settlement_approval(settlement_id)
+        if pending:
+            now = get_ist_now_isoformat()
+            await database.db.pending_approvals.update_one(
+                {"id": pending["id"], "status": "pending"},
+                {"$set": {
+                    "status": "rejected",
+                    "rejected_by": current_user.get("username"),
+                    "rejected_at": now,
+                    "rejection_reason": "Withdrawn before approval",
+                    "updated_at": now,
+                }},
+            )
+            try:
+                await create_audit_log(
+                    action="settlement_pending_withdraw",
+                    resource_type="settlement",
+                    resource_id=settlement_id,
+                    user=current_user,
+                    details={"approval_id": pending["id"], "supplier_id": (pending.get("data") or {}).get("supplier_id")},
+                )
+            except Exception as audit_error:
+                logging.warning("Pending settlement withdraw audit failed for %s: %s", settlement_id, audit_error)
+            return {"message": "Pending settlement withdrawn", "approval_id": pending["id"]}
     if not settlement:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
@@ -910,6 +1014,20 @@ async def update_settlement_date(
 ):
     """Correct a settlement date. Admin only, blocked when the row is locked."""
     result = await database.db.settlements.find_one({"id": settlement_id})
+    if not result:
+        pending = await _pending_settlement_approval(settlement_id)
+        if pending:
+            data = dict(pending.get("data") or {})
+            old_date = data.get("settlement_date")
+            new_value = _reanchor_settlement_date(old_date, payload.date)
+            if new_value == old_date:
+                return {"id": settlement_id, "settlement_date": old_date, "changed": False}
+            data["settlement_date"] = new_value
+            await database.db.pending_approvals.update_one(
+                {"id": pending["id"], "status": "pending"},
+                {"$set": {"data": data, "updated_at": get_ist_now_isoformat()}},
+            )
+            return {"id": settlement_id, "settlement_date": new_value, "changed": True}
     if not result:
         raise HTTPException(status_code=404, detail="Settlement not found")
 
