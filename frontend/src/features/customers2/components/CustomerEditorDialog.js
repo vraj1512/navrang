@@ -3,13 +3,12 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { post, put } from '../../../utils/api';
+import { RELIGIONS, casteSuggestions } from '../../../data/community';
 import TagEditor from './TagEditor';
 import { BTN_PRIMARY, BTN_SECONDARY, FIELD, FIELD_LABEL } from '../theme';
 
 const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
-const RELIGIONS = ['', 'Hindu', 'Muslim', 'Jain', 'Christian', 'Sikh', 'Buddhist', 'Parsi', 'Other'];
 const STATES = ['Gujarat', 'Maharashtra', 'Rajasthan', 'Delhi', 'Uttar Pradesh', 'Madhya Pradesh', 'Karnataka', 'Tamil Nadu', 'Telangana', 'Andhra Pradesh', 'Kerala', 'Punjab', 'Haryana', 'Bihar', 'West Bengal', 'Odisha', 'Assam', 'Jharkhand', 'Chhattisgarh', 'Goa', 'Himachal Pradesh', 'Uttarakhand', 'Jammu & Kashmir', 'Other'];
-const CASTES = ['Patel', 'Patidar', 'Leuva Patel', 'Kadva Patel', 'Brahmin', 'Vania', 'Lohana', 'Darbar', 'Rajput', 'Koli', 'Vaghela', 'Rathod', 'Solanki', 'Parmar', 'Momin', 'Sheikh', 'Saiyed', 'Vora', 'Soni', 'Suthar'];
 
 function blankForm() {
   return {
@@ -236,7 +235,7 @@ export default function CustomerEditorDialog({ open, onOpenChange, customer, onS
                 <Field label="Caste / community">
                   <input value={form.caste} onChange={(event) => set('caste', event.target.value)} className={FIELD} list="customer-caste-options" placeholder="Only when known" />
                   <datalist id="customer-caste-options">
-                    {CASTES.map((value) => <option key={value} value={value} />)}
+                    {casteSuggestions(form.religion).map((value) => <option key={value} value={value} />)}
                   </datalist>
                 </Field>
               </div>
