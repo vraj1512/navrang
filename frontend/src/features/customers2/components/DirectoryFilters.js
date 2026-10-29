@@ -12,6 +12,15 @@ const VIEW_OPTIONS = [
   { value: 'no_phone', label: 'No phone number' },
 ];
 
+const QUALITY_VIEWS = [
+  { value: 'no_address', label: 'No address' },
+  { value: 'no_pincode', label: 'No PIN code' },
+  { value: 'family_no_address', label: 'Household has no address' },
+  { value: 'no_religion', label: 'No religion' },
+  { value: 'no_caste', label: 'No caste' },
+  { value: 'no_group', label: 'No religion or caste' },
+];
+
 const SORT_OPTIONS = [
   { value: 'name:asc', label: 'Name A-Z' },
   { value: 'name:desc', label: 'Name Z-A' },
@@ -81,7 +90,7 @@ export default function DirectoryFilters({
 }) {
   const cityOptions = cityOptionsFrom(cities);
   const sortValue = `${sort}:${direction}`;
-  const viewValue = ['all', 'old', 'new', 'family', 'no_phone'].includes(view) ? view : 'all';
+  const viewValue = [...VIEW_OPTIONS, ...QUALITY_VIEWS].some((option) => option.value === view) ? view : 'all';
   // A filter can outlive its facet (a tag removed in bulk, a city that fell out
   // of the top 30). Keep the option visible instead of silently showing "All".
   const cityIsListed = cityOptions.some((option) => option.value === city);
@@ -91,9 +100,16 @@ export default function DirectoryFilters({
     <section className="border-b border-[#E7DCC6] px-3 py-3 md:px-4" aria-label="Directory filters">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-[1.05fr_1.15fr_1fr_1.2fr_auto]">
         <SelectFilter label="View" value={viewValue} onChange={onView}>
-          {VIEW_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
+          <optgroup label="Customers">
+            {VIEW_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </optgroup>
+          <optgroup label="Data quality">
+            {QUALITY_VIEWS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </optgroup>
         </SelectFilter>
 
         <SelectFilter label="City or village" value={city} onChange={onCity}>

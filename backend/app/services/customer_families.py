@@ -69,6 +69,20 @@ def given_name(token: str) -> str:
     return token
 
 
+def _consonant_key(token: str) -> str:
+    """A rough phonetic key for Indian transliterations.
+
+    Mahammad, Mohmad, Muhammad and Mahmad all reduce to mhmd. Vowels carry most
+    of the spelling variation, consonants carry the name.
+    """
+    letters = [ch for ch in token if ch.isalpha() and ch not in "aeiou"]
+    out = []
+    for ch in letters:
+        if not out or out[-1] != ch:
+            out.append(ch)
+    return "".join(out)
+
+
 def same_person(name_a: Any, name_b: Any) -> bool:
     """Same individual under two spellings, not merely the same household."""
     a, b = name_tokens(name_a), name_tokens(name_b)
@@ -76,10 +90,12 @@ def same_person(name_a: Any, name_b: Any) -> bool:
         return False
     first_a, first_b = given_name(a[0]), given_name(b[0])
     shorter = min((first_a, first_b), key=len)
+    key_a, key_b = _consonant_key(first_a), _consonant_key(first_b)
     first_ok = (
         first_a == first_b
         or SequenceMatcher(None, first_a, first_b).ratio() >= 0.8
         or (len(shorter) >= 4 and (first_a.startswith(first_b) or first_b.startswith(first_a)))
+        or (len(key_a) >= 3 and key_a == key_b)
     )
     if not first_ok:
         return False

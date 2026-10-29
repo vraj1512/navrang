@@ -284,3 +284,12 @@ def test_family_group_endpoint_rejects_a_missing_household(monkeypatch):
             {"family_id": "missing", "religion": "Jain"}, {"username": "tester"},
         ))
     assert error.value.status_code == 404
+
+
+def test_same_person_accepts_transliteration_variants():
+    from app.services.customer_families import same_person
+
+    assert same_person("Mahammadbhai Mithubhai Solanki", "Mohmadbhai Solanki")
+    assert same_person("Muhammad Ali", "Mohmad Ali")
+    assert same_person("Mahammadbhai Solanki", "Mohmadbhai Patel") is False
+    assert same_person("Ramesh Shah", "Suresh Shah") is False

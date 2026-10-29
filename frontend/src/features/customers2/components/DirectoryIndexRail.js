@@ -1,5 +1,5 @@
 import React from 'react';
-import { Archive, Home, PhoneOff, ScanSearch, Store, Users } from 'lucide-react';
+import { Archive, BookOpen, CircleSlash, Hash, Home, MapPinOff, PhoneOff, ScanSearch, Store, Tag, Users } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 import TagFilterPanel from './TagFilterPanel';
 
@@ -9,6 +9,15 @@ const VIEWS = [
   { key: 'new', label: 'Navrang customers', icon: Store, countKey: 'new' },
   { key: 'family', label: 'In a household', icon: Home, countKey: 'family' },
   { key: 'no_phone', label: 'No phone number', icon: PhoneOff, countKey: 'no_phone' },
+];
+
+const QUALITY_VIEWS = [
+  { key: 'no_address', label: 'No address', icon: MapPinOff, countKey: 'no_address' },
+  { key: 'no_pincode', label: 'No PIN code', icon: Hash, countKey: 'no_pincode' },
+  { key: 'family_no_address', label: 'Household has no address', icon: Home, countKey: 'family_no_address' },
+  { key: 'no_religion', label: 'No religion', icon: BookOpen, countKey: 'no_religion' },
+  { key: 'no_caste', label: 'No caste', icon: Tag, countKey: 'no_caste' },
+  { key: 'no_group', label: 'No religion or caste', icon: CircleSlash, countKey: 'no_group' },
 ];
 
 export default function DirectoryIndexRail({
@@ -71,6 +80,43 @@ export default function DirectoryIndexRail({
               </button>
             )}
           </nav>
+        </section>
+
+        <section className="rounded-[16px] border border-[#E7DCC6] bg-white p-2">
+          <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7E6C5C]">Needs attention</h2>
+            <span className="text-[10px] font-medium text-[#9A8674]">live</span>
+          </div>
+          <nav className="space-y-0.5" aria-label="Data quality views">
+            {QUALITY_VIEWS.map(({ key, label, icon: Icon, countKey }) => {
+              const active = activeView === key;
+              const count = facets[countKey] || 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onView(key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left text-[12px] transition-colors ${
+                    active
+                      ? 'bg-[#FBF3E2] font-semibold text-[#5C0E1B] ring-1 ring-[#E3D3AE]'
+                      : 'text-[#5B4A3E] hover:bg-[#FBF8F1]'
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#8A5A12]' : 'text-[#9A8674]'}`} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] ${
+                    count > 0 ? 'bg-[#FBF3E2] font-semibold text-[#8A5A12]' : 'text-[#B8A894]'
+                  }`}>
+                    {fmtNumber(count)}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          <p className="mt-1.5 border-t border-[#EFE6D6] px-2 pt-2 text-[10px] leading-4 text-[#9A8674]">
+            Click a row to list only those customers.
+          </p>
         </section>
 
         <section className="rounded-[16px] border border-[#E7DCC6] bg-[#FFFDF8] p-3">

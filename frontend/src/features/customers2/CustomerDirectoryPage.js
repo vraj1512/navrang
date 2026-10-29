@@ -32,7 +32,11 @@ import DuplicateReviewDialog from './components/DuplicateReviewDialog';
 import EmptyState from './components/EmptyState';
 import './customers2.css';
 
-const SERVER_VIEWS = new Set(['all', 'old', 'new', 'family', 'no_phone']);
+const SERVER_VIEWS = new Set([
+  'all', 'old', 'new', 'family', 'no_phone',
+  'no_address', 'no_pincode', 'no_religion', 'no_caste', 'no_group',
+  'family_no_address',
+]);
 
 const VIEW_LABEL = {
   all: 'All customers',
@@ -40,6 +44,12 @@ const VIEW_LABEL = {
   new: 'Navrang only',
   family: 'Households only',
   no_phone: 'No phone number',
+  no_address: 'No address',
+  no_pincode: 'No PIN code',
+  no_religion: 'No religion',
+  no_caste: 'No caste',
+  no_group: 'No religion or caste',
+  family_no_address: 'Household has no address',
 };
 
 export default function CustomerDirectoryPage() {

@@ -272,6 +272,7 @@ def _family_brief(customer: dict) -> dict:
         "name": customer.get("name"),
         "contact": customer.get("contact"),
         "father_name": customer.get("father_name"),
+        "address": customer.get("address"),
         "city": customer.get("city"),
         "village": customer.get("village"),
         "religion": customer.get("religion"),
@@ -312,8 +313,8 @@ async def list_families(
     """Linked households, one row per family_id, plus the unlinked count."""
     projection = {
         "_id": 0, "id": 1, "name": 1, "contact": 1, "father_name": 1,
-        "city": 1, "village": 1, "religion": 1, "caste": 1, "family_id": 1,
-        "legacy_total_spend": 1,
+        "address": 1, "city": 1, "village": 1, "religion": 1, "caste": 1,
+        "family_id": 1, "legacy_total_spend": 1,
     }
     groups = {}
     unlinked = 0
@@ -331,8 +332,15 @@ async def list_families(
         members.sort(key=lambda m: (-(m.get("legacy_total_spend") or 0), m.get("name") or ""))
         head = members[0]
         religion, caste, group_mixed = _household_group(members)
+        has_address = any(
+            str(m.get("address") or "").strip()
+            or str(m.get("village") or "").strip()
+            or str(m.get("city") or "").strip()
+            for m in members
+        )
         families.append({
             "family_id": group_id,
+            "has_address": has_address,
             "name": head.get("name"),
             "member_count": len(members),
             "contacts": [m.get("contact") for m in members if m.get("contact")],
@@ -508,6 +516,25 @@ DIRECTORY_SORTS = {
 }
 
 
+async def _families_without_address() -> list:
+    """Family ids where no active member has a street, village or city."""
+    base = {"deleted_at": None, "family_id": {"$nin": [None, ""]}}
+    all_ids = await database.db.customers.distinct("family_id", base)
+    with_address = await database.db.customers.distinct(
+        "family_id",
+        {
+            **base,
+            "$or": [
+                {"address": {"$nin": [None, "", "NA"]}},
+                {"village": {"$nin": [None, "", "NA"]}},
+                {"city": {"$nin": [None, "", "NA"]}},
+            ],
+        },
+    )
+    known = set(with_address)
+    return [family_id for family_id in all_ids if family_id not in known]
+
+
 @router.get("/customers/directory")
 async def customer_directory(
     request: Request,
@@ -526,7 +553,13 @@ async def customer_directory(
     Kept separate from /customers so the old directory and the classic page keep
     their exact response shape while this one carries the extra fields.
     """
-    query = build_directory_query(q=q, view=view, city=city, tag=tag)
+    family_no_address_ids = None
+    if view == "family_no_address":
+        family_no_address_ids = await _families_without_address()
+        query = build_directory_query(q=q, view="all", city=city, tag=tag)
+        query["family_id"] = {"$in": family_no_address_ids}
+    else:
+        query = build_directory_query(q=q, view=view, city=city, tag=tag)
 
     sort_field = DIRECTORY_SORTS.get(sort, "name")
     sort_order = -1 if str(direction).lower() == "desc" else 1
@@ -636,8 +669,19 @@ async def customer_directory(
         }),
         "family": await database.db.customers.count_documents({**base, "family_id": {"$nin": [None, ""]}}),
         "no_phone": await database.db.customers.count_documents({**base, **no_phone_query()}),
+        "no_address": await database.db.customers.count_documents(build_directory_query(view="no_address")),
+        "no_pincode": await database.db.customers.count_documents(build_directory_query(view="no_pincode")),
+        "no_religion": await database.db.customers.count_documents(build_directory_query(view="no_religion")),
+        "no_caste": await database.db.customers.count_documents(build_directory_query(view="no_caste")),
+        "no_group": await database.db.customers.count_documents(build_directory_query(view="no_group")),
         "tagged": await database.db.customers.count_documents({**base, "tags": {"$exists": True, "$ne": []}}),
     }
+    if family_no_address_ids is None:
+        family_no_address_ids = await _families_without_address()
+    facets["family_no_address"] = await database.db.customers.count_documents({
+        **base,
+        "family_id": {"$in": family_no_address_ids},
+    })
     family_ids = await database.db.customers.distinct("family_id", {
         **base,
         "family_id": {"$nin": [None, ""]},
