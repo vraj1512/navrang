@@ -40,6 +40,10 @@ class MergeAlreadyUndone(Exception):
     """The merge has already been reversed; refusing to do it twice."""
 
 
+class MergeUndoConflict(Exception):
+    """A record in the merge no longer exists, so undo cannot be complete."""
+
+
 def _collection(name: str):
     db = database.db
     if db is None:
@@ -153,6 +157,17 @@ async def undo_merge(merge_id: str, user: Optional[dict] = None) -> dict:
     keeper_id = str(record.get("keeper_id") or "")
     restored: List[str] = []
     moved_back: Dict[str, int] = {}
+
+    # Refuse before writing anything if a merged-away record was hard-deleted
+    # after the merge. Otherwise the invoices would move to a customer that no
+    # longer exists and the undo would still report success.
+    missing = []
+    for entry in record.get("duplicates") or []:
+        dup_id = str(entry.get("id") or "")
+        if dup_id and not await _collection("customers").find_one({"id": dup_id}):
+            missing.append(dup_id)
+    if missing:
+        raise MergeUndoConflict(", ".join(missing))
 
     for entry in record.get("duplicates") or []:
         dup_id = str(entry.get("id") or "")

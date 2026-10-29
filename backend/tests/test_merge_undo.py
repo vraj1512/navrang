@@ -315,3 +315,21 @@ def test_undo_restores_invoice_phone_snapshot():
     assert row["customer_id"] == "d1"
     assert row["customer_phone"] == "9876543210"
     assert row["customer_whatsapp"] == "9876543210"
+
+
+def test_undo_refuses_when_a_duplicate_was_hard_deleted():
+    undo_rows = FakeCollection()
+    customers = FakeCollection([])  # duplicate d1 no longer exists
+    invoices = FakeCollection([{"id": "i1", "customer_id": "k1"}])
+    _db(customer_merge_undo=undo_rows, customers=customers, invoices=invoices)
+
+    record = asyncio.run(merge_undo.record_merge(
+        KEEPER,
+        [DUPLICATE],
+        {"d1": {"invoices": ["i1"]}},
+        {"id": "u1", "username": "admin"},
+    ))
+    with pytest.raises(merge_undo.MergeUndoConflict):
+        asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    assert asyncio.run(invoices.find_one({"id": "i1"}))["customer_id"] == "k1"

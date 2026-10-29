@@ -94,7 +94,7 @@ export default function CustomerDirectoryPage() {
     const openMailing = () => setMailingOpen(true);
     window.addEventListener('navrang:mailing', openMailing);
     return () => window.removeEventListener('navrang:mailing', openMailing);
-  }, []);
+  }, [searchParams]);
 
   const directory = useDirectory({
     q: query,
