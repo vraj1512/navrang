@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ExternalLink, Link2, MapPin, Merge, MessageCircle, Pencil,
-  Phone, ReceiptText, ScanSearch, Trash2, Unlink, Users, X,
+  Phone, ReceiptText, ScanSearch, Trash2, Unlink, Users, X, Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '../../../utils/api';
@@ -12,6 +12,7 @@ import TagChips from './TagChips';
 import TagEditor from './TagEditor';
 import MergeCustomerDialog from './MergeCustomerDialog';
 import DeleteCustomerDialog from './DeleteCustomerDialog';
+import MobileQuickActions from './MobileQuickActions';
 import { cityLabel, fmtDate, fmtMoney, fmtPhone, initials, whatsappHref } from '../lib/format';
 import { BTN_PRIMARY, BTN_SECONDARY } from '../theme';
 
@@ -62,6 +63,7 @@ export default function DirectoryDetailDrawer({
   const [unlinking, setUnlinking] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   // Keep the directory row's computed fields (invoices, auto tags, family size)
   // while the full record fills in the editable identity fields.
@@ -260,9 +262,16 @@ export default function DirectoryDetailDrawer({
             <Section
               title="Household"
               action={(
-                <Link to="/customer-families" className="text-[11px] font-medium text-[#5C0E1B] hover:underline">
-                  Manage all
-                </Link>
+                <div className="flex items-center gap-3">
+                  {data.family_id && (
+                    <Link to={`/households/${encodeURIComponent(data.family_id)}`} className="text-[11px] font-semibold text-[#5C0E1B] hover:underline">
+                      Open 360
+                    </Link>
+                  )}
+                  <Link to="/customer-families" className="text-[11px] font-medium text-[#5C0E1B] hover:underline">
+                    Manage all
+                  </Link>
+                </div>
               )}
             >
               {memberLoading ? (
@@ -413,6 +422,14 @@ export default function DirectoryDetailDrawer({
           </div>
 
           <div className="flex gap-2 border-t border-[#E7DCC6] bg-[#FBF8F1] px-5 py-3">
+            <button
+              type="button"
+              onClick={() => setQuickOpen(true)}
+              className={`${BTN_SECONDARY} md:hidden`}
+              aria-label="Open quick actions"
+            >
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
             <button type="button" onClick={() => onEdit?.(data)} className={`${BTN_PRIMARY} flex-1`}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               Edit customer
@@ -444,6 +461,21 @@ export default function DirectoryDetailDrawer({
       customer={data}
       onDeleted={afterDelete}
     />
+    {quickOpen && (
+      <MobileQuickActions
+        customer={{ ...data, phone: data.contact }}
+        onAddAddress={() => {
+          setQuickOpen(false);
+          onOpenChange?.(false);
+          navigate('/customers/address-queue');
+        }}
+        onMerge={() => {
+          setQuickOpen(false);
+          setMergeOpen(true);
+        }}
+        onClose={() => setQuickOpen(false)}
+      />
+    )}
     </>
   );
 }

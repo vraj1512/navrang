@@ -17,13 +17,8 @@ from app.services.customer_directory_filters import (  # noqa: E402
 )
 
 
-def test_no_address_needs_street_village_and_city_blank():
-    query = no_address_query()
-    assert query["$and"] == [
-        {"address": {"$in": [None, "", "NA"]}},
-        {"village": {"$in": [None, "", "NA"]}},
-        {"city": {"$in": [None, "", "NA"]}},
-    ]
+def test_no_address_needs_a_street_line():
+    assert no_address_query() == {"address": {"$in": [None, "", "NA"]}}
     assert no_pincode_query() == {"pincode": {"$in": [None, "", "NA"]}}
 
 

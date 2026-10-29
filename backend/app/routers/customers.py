@@ -18,6 +18,7 @@ from app.utils.pagination import paginate_results
 from app.dependencies import require_role, require_customer_access
 from app.utils.security import sanitize_mongodb_input
 from app.services.customer_families import family_suggestions, normalize_phone, surname_of
+from app.services import merge_undo
 from app.services.customer_directory import (
     IMPORT_DAY,
     REFERENCE_COLLECTIONS,
@@ -517,19 +518,12 @@ DIRECTORY_SORTS = {
 
 
 async def _families_without_address() -> list:
-    """Family ids where no active member has a street, village or city."""
+    """Family ids where no active member has a street line."""
     base = {"deleted_at": None, "family_id": {"$nin": [None, ""]}}
     all_ids = await database.db.customers.distinct("family_id", base)
     with_address = await database.db.customers.distinct(
         "family_id",
-        {
-            **base,
-            "$or": [
-                {"address": {"$nin": [None, "", "NA"]}},
-                {"village": {"$nin": [None, "", "NA"]}},
-                {"city": {"$nin": [None, "", "NA"]}},
-            ],
-        },
+        {**base, "address": {"$nin": [None, "", "NA"]}},
     )
     known = set(with_address)
     return [family_id for family_id in all_ids if family_id not in known]
@@ -789,9 +783,23 @@ async def merge_customers(
 
     now = get_ist_now_isoformat()
     moved = {}
+    # Exact ids repointed per duplicate, so a later undo can send each row back
+    # to the record it came from. Collected before the writes in `apply`.
+    moved_ids = {}
 
     async def apply(session=None):
         for duplicate, update in plans:
+            duplicate_rows = {}
+            for collection in REFERENCE_COLLECTIONS:
+                duplicate_rows[collection] = [
+                    doc["id"]
+                    async for doc in database.db[collection].find(
+                        {"customer_id": duplicate["id"]}, {"id": 1}
+                    )
+                ]
+            moved_ids[duplicate["id"]] = {
+                name: ids for name, ids in duplicate_rows.items() if ids
+            }
             if update.get("munim_user_id"):
                 await database.db.customers.update_one(
                     {"id": duplicate["id"]}, {"$unset": {"munim_user_id": ""}}, session=session
@@ -833,6 +841,15 @@ async def merge_customers(
                 await apply(None)
             else:
                 raise
+
+    # New merges only: older merges have no record and cannot be undone. The
+    # merge itself is already committed, so a recording failure must not turn a
+    # successful merge into an error the user would retry (the duplicates are
+    # gone by then). Log it and carry on.
+    try:
+        await merge_undo.record_merge(keeper, duplicates, moved_ids, current_user)
+    except Exception:
+        logging.exception("Merge committed but undo record failed for keeper %s", keeper_id)
 
     await create_audit_log(
         action="merge",

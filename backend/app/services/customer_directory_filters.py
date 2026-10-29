@@ -32,8 +32,8 @@ def _blank(field: str) -> Dict[str, Any]:
 
 
 def no_address_query() -> Dict[str, Any]:
-    """No street, village or city: the profile cannot be mailed."""
-    return {"$and": [_blank("address"), _blank("village"), _blank("city")]}
+    """No street line. A city or village alone cannot be mailed to."""
+    return _blank("address")
 
 
 def no_pincode_query() -> Dict[str, Any]:

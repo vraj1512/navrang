@@ -1,8 +1,8 @@
 import React from 'react';
-import { Merge, Tag, Users, X } from 'lucide-react';
+import { Merge, PencilLine, Tag, Users, X } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 
-export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, onMerge, busy }) {
+export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, onMerge, onEdit, busy }) {
   if (!count) return null;
   const canMerge = count === 2 && !busy;
   const mergeHint = canMerge ? 'Merge these two customers into one' : 'Select exactly two customers to merge';
@@ -29,9 +29,18 @@ export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, o
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          onClick={onTag}
+          onClick={onEdit}
           disabled={busy}
           className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#FFFDF8] px-3 text-[11px] font-semibold text-[#2B1B12] transition-colors hover:bg-[#F6EEDA] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
+          Edit
+        </button>
+        <button
+          type="button"
+          onClick={onTag}
+          disabled={busy}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/25 px-3 text-[11px] font-semibold text-[#FFFDF8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Tag className="h-3.5 w-3.5" aria-hidden="true" />
           Tag

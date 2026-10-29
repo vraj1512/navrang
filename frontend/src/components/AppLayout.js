@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './Sidebar';
 import BottomNavigation from './BottomNavigation';
+import CommandPalette from './CommandPalette';
 
 /**
  * AppLayout — wraps pages that need the sidebar + bottom nav.
@@ -35,6 +36,8 @@ export default function AppLayout({ children, hideBottomNavigation = false }) {
 
       {/* Mobile bottom navigation — hidden on md+ (sidebar takes over) */}
       {!hideBottomNavigation && <BottomNavigation />}
+
+      <CommandPalette />
     </div>
   );
 }
