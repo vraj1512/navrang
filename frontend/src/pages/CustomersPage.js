@@ -5,6 +5,7 @@ import { Search, Plus, ChevronLeft, MapPin, Phone, Pencil, Check, X, ChevronDown
 import { get, put, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import { RELIGIONS, casteSuggestions } from '../data/community';
 
 const AVATAR_COLORS = ['bg-emerald-600', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'];
 // Rows rendered at once. The directory is not paginated on this page, so a
@@ -14,12 +15,6 @@ const LIST_WINDOW = 100;
 const PREFIXES = ['', 'Mr.', 'Mrs.', 'Ms.', 'Shri', 'Smt.', 'Dr.'];
 const STATES = ['Gujarat','Maharashtra','Rajasthan','Delhi','Uttar Pradesh','Madhya Pradesh','Karnataka','Tamil Nadu','Telangana','Andhra Pradesh','Kerala','Punjab','Haryana','Bihar','West Bengal','Odisha','Assam','Jharkhand','Chhattisgarh','Goa','Himachal Pradesh','Uttarakhand','Jammu & Kashmir','Other'];
 const PRESET_COMMUNITIES = ['Hindu', 'Muslim', 'Jain', 'Vora', 'Patidar', 'Patel', 'Christian', 'Sikh'];
-const RELIGIONS = ['', 'Hindu', 'Muslim', 'Jain', 'Christian', 'Sikh', 'Buddhist', 'Parsi', 'Other'];
-const CASTE_SUGGESTIONS = [
-  'Patel', 'Patidar', 'Leuva Patel', 'Kadva Patel', 'Brahmin', 'Vania', 'Lohana',
-  'Darbar', 'Rajput', 'Koli', 'Vaghela', 'Rathod', 'Solanki', 'Parmar', 'Chandela',
-  'Momin', 'Sheikh', 'Saiyed', 'Vora', 'Soni', 'Suthar', 'Other',
-];
 
 function initials(name) {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -102,7 +97,7 @@ function EditForm({ customer, onSave, onCancel, saving }) {
           />
         </div>
         <datalist id="customer-caste-suggestions">
-          {CASTE_SUGGESTIONS.map(c => <option key={c} value={c} />)}
+          {casteSuggestions(form.religion).map(c => <option key={c} value={c} />)}
         </datalist>
       </div>
 

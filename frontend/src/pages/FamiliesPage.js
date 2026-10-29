@@ -6,13 +6,7 @@ import { get, post } from '../utils/api';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import { filterFamilies, familyGroupLabel } from './familiesUtils';
-
-const RELIGIONS = ['', 'Hindu', 'Muslim', 'Jain', 'Christian', 'Sikh', 'Buddhist', 'Parsi', 'Other'];
-const CASTE_SUGGESTIONS = [
-  'Patel', 'Patidar', 'Leuva Patel', 'Kadva Patel', 'Brahmin', 'Vania', 'Lohana',
-  'Darbar', 'Rajput', 'Koli', 'Vaghela', 'Rathod', 'Solanki', 'Parmar', 'Chandela',
-  'Momin', 'Sheikh', 'Saiyed', 'Vora', 'Jain', 'Soni', 'Suthar', 'Other',
-];
+import { CASTE_SUGGESTIONS, RELIGIONS, casteSuggestions } from '../data/community';
 
 const REASON_LABEL = {
   shared_phone: 'Same phone number',
@@ -366,7 +360,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
           )}
         </div>
         <datalist id="family-caste-suggestions">
-          {CASTE_SUGGESTIONS.map(c => <option key={c} value={c} />)}
+          {casteSuggestions(groupEdit?.religion).map(c => <option key={c} value={c} />)}
         </datalist>
       </section>
     </div>
