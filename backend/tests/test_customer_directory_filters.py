@@ -52,3 +52,7 @@ def test_families_without_address_uses_distinct_members(monkeypatch):
 
     assert result == ["f1", "f3"]
     assert db.customers.distinct.await_count == 2
+
+def test_family_address_requires_a_street_line():
+    assert customers._family_has_address([{"city": "Sihor"}, {"village": "Budhel"}]) is False
+    assert customers._family_has_address([{"city": "Sihor"}, {"address": "Main Road"}]) is True

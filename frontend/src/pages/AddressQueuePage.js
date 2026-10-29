@@ -303,7 +303,7 @@ export default function AddressQueuePage() {
         </div>
         <p className="mt-4 text-lg font-semibold text-[#1F1612]">Every customer has an address</p>
         <p className="mx-auto mt-1 max-w-[42ch] text-sm text-[#7E6C5C]">
-          Nothing is missing a street, village, city or pincode. The directory is ready to mail and route.
+          Nothing is missing a street line or a pincode. The directory is ready to mail and route.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={load} className={`${ACTION} border border-[#D8CDBB] bg-white text-[#1F1612] hover:border-[#B58A3A]`}>

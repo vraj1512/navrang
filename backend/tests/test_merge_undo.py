@@ -58,6 +58,7 @@ class FakeCollection:
         self.inserted = []
         self.updates = []
         self.many_updates = []
+        self.find_projections = []
 
     async def insert_one(self, doc, **kwargs):
         self.inserted.append(doc)
@@ -70,6 +71,7 @@ class FakeCollection:
         return None
 
     def find(self, query=None, projection=None):
+        self.find_projections.append(projection)
         return FakeCursor([dict(row) for row in self.rows if _matches(row, query)])
 
     def _apply(self, row, update):
@@ -333,3 +335,66 @@ def test_undo_refuses_when_a_duplicate_was_hard_deleted():
         asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
 
     assert asyncio.run(invoices.find_one({"id": "i1"}))["customer_id"] == "k1"
+
+
+def test_undo_handles_multiple_duplicates_and_restores_each_reference():
+    undo_rows = FakeCollection()
+    customers = FakeCollection([dict(DUPLICATE), {**DUPLICATE, "id": "d2", "name": "Duplicate Two"}])
+    invoices = FakeCollection([
+        {"id": "i1", "customer_id": "k1", "customer_phone": "k-phone"},
+        {"id": "i2", "customer_id": "k1", "customer_phone": "k-phone"},
+    ])
+    _db(customer_merge_undo=undo_rows, customers=customers, invoices=invoices)
+
+    record = asyncio.run(merge_undo.record_merge(
+        KEEPER,
+        [DUPLICATE, {**DUPLICATE, "id": "d2", "name": "Duplicate Two"}],
+        {"d1": {"invoices": ["i1"]}, "d2": {"invoices": ["i2"]}},
+        {"id": "u1", "username": "admin"},
+        moved_phones={
+            "d1": {"i1": {"customer_phone": "p1", "customer_whatsapp": "p1"}},
+            "d2": {"i2": {"customer_phone": "p2", "customer_whatsapp": "p2"}},
+        },
+    ))
+    summary = asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    assert sorted(summary["restored"]) == ["d1", "d2"]
+    assert asyncio.run(invoices.find_one({"id": "i1"}))["customer_id"] == "d1"
+    assert asyncio.run(invoices.find_one({"id": "i1"}))["customer_phone"] == "p1"
+    assert asyncio.run(invoices.find_one({"id": "i2"}))["customer_id"] == "d2"
+    assert asyncio.run(invoices.find_one({"id": "i2"}))["customer_phone"] == "p2"
+
+
+def test_undo_does_not_steal_a_reference_already_reassigned():
+    undo_rows = FakeCollection()
+    customers = FakeCollection([dict(DUPLICATE)])
+    invoices = FakeCollection([{"id": "i1", "customer_id": "someone-else"}])
+    _db(customer_merge_undo=undo_rows, customers=customers, invoices=invoices)
+
+    record = asyncio.run(merge_undo.record_merge(
+        KEEPER,
+        [DUPLICATE],
+        {"d1": {"invoices": ["i1"]}},
+        {"id": "u1", "username": "admin"},
+    ))
+    asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    assert asyncio.run(invoices.find_one({"id": "i1"}))["customer_id"] == "someone-else"
+
+
+def test_merge_list_does_not_expose_invoice_phone_snapshots():
+    undo_rows = FakeCollection()
+    _db(customer_merge_undo=undo_rows)
+    asyncio.run(merge_undo.record_merge(
+        KEEPER,
+        [DUPLICATE],
+        {"d1": {"invoices": ["i1"]}},
+        {"id": "u1", "username": "admin"},
+        moved_phones={"d1": {"i1": {"customer_phone": "p1"}}},
+    ))
+
+    rows = asyncio.run(merge_undo.list_merges())
+    assert rows
+    projection = undo_rows.find_projections[-1] or {}
+    assert projection.get("duplicates.phone_snapshot") == 0
+    assert projection.get("duplicates.snapshot") == 0

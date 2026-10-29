@@ -136,6 +136,14 @@ def test_household_without_any_address_is_flagged():
     assert result["has_address"] is False
 
 
+def test_a_city_or_village_alone_is_not_a_mailable_address():
+    result = module.build_household(
+        "fam1",
+        [_member(city="Sihor"), _member(id="b", village="Budhel")],
+    )
+    assert result["has_address"] is False
+
+
 @pytest.mark.asyncio
 async def test_endpoint_rolls_up_members_and_money(monkeypatch):
     customers = Customers([
