@@ -46,6 +46,7 @@ export default function DirectoryDetailDrawer({
   onEdit,
   onAddHousehold,
   onReviewDuplicates,
+  onManualMerge,
   onTagsChanged,
   onRefresh,
 }) {
@@ -163,7 +164,7 @@ export default function DirectoryDetailDrawer({
   const mergeWith = (candidate) => {
     if (!candidate) return;
     setMergeOpen(false);
-    onReviewDuplicates?.({
+    (onManualMerge || onReviewDuplicates)?.({
       members: [data, candidate],
       keeper_suggestion: data.id,
       manual: true,
@@ -306,18 +307,23 @@ export default function DirectoryDetailDrawer({
                     <Users className="h-3.5 w-3.5 text-[#B58A3A]" aria-hidden="true" />
                     Not linked to a household. One campaign message per household depends on this link.
                   </div>
-                  <button type="button" onClick={() => onAddHousehold?.(customer)} className={`${BTN_SECONDARY} mt-2 w-full`}>
-                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Add to household
-                  </button>
                 </div>
               )}
-              {otherMembers.length > 0 && (
-                <button type="button" onClick={() => onAddHousehold?.(customer)} className={`${BTN_SECONDARY} mt-2 w-full`}>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => onAddHousehold?.(customer)} className={`${BTN_SECONDARY} w-full`}>
                   <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add another person
+                  {otherMembers.length > 0 ? 'Add person' : 'Join household'}
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setMergeOpen(true)}
+                  className={`${BTN_SECONDARY} w-full`}
+                  aria-label={`Merge ${data.name} with another customer`}
+                >
+                  <Merge className="h-3.5 w-3.5" aria-hidden="true" />
+                  Merge
+                </button>
+              </div>
             </Section>
 
             <Section title="Legacy mapping">
@@ -379,10 +385,6 @@ export default function DirectoryDetailDrawer({
                   <button type="button" onClick={() => onReviewDuplicates?.(null)} className="font-medium text-[#5C0E1B] hover:underline">Scan all</button>
                 </div>
               )}
-              <button type="button" onClick={() => setMergeOpen(true)} className={`${BTN_SECONDARY} mt-2 w-full`}>
-                <Merge className="h-3.5 w-3.5" aria-hidden="true" />
-                Merge with another customer
-              </button>
             </Section>
 
             <Section title="Recent activity">

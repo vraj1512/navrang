@@ -707,6 +707,12 @@ async def merge_customers(
     keeper_id = str(payload.get("keeper_id") or "")
     duplicate_ids = [str(v) for v in (payload.get("duplicate_ids") or [])][:10]
     allow_different_phones = bool(payload.get("allow_different_phones"))
+    allow_weak_match = bool(payload.get("allow_weak_match"))
+    if allow_weak_match and not _is_admin(current_user):
+        raise HTTPException(
+            status_code=403,
+            detail="Only an admin can merge records without matching evidence",
+        )
     if not keeper_id or not duplicate_ids:
         raise HTTPException(status_code=400, detail="Choose a keeper and at least one duplicate")
 
@@ -724,7 +730,9 @@ async def merge_customers(
         raise HTTPException(status_code=404, detail="One or more duplicates were not found")
 
     for duplicate in duplicates:
-        allowed, reason = merge_check(keeper, duplicate, allow_different_phones)
+        allowed, reason = merge_check(
+            keeper, duplicate, allow_different_phones, allow_weak_match
+        )
         if not allowed:
             raise HTTPException(status_code=400, detail=reason)
 
@@ -791,6 +799,7 @@ async def merge_customers(
             "keeper": keeper.get("name"),
             "merged": [{"id": d["id"], "name": d.get("name")} for d in duplicates],
             "moved": moved,
+            "weak_match_override": bool(allow_weak_match),
         },
         ip_address=request.client.host if request.client else None,
     )

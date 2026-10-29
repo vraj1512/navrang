@@ -2,8 +2,13 @@
 
 import os
 import sys
+import asyncio
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
 
 from app.services.customer_directory import (  # noqa: E402
     duplicate_groups,
@@ -150,6 +155,61 @@ def test_merge_check_blocks_different_people_and_phones():
     bare = _customer(id="d5", name="Prakashbhai Mevada", father_name=None, contact=None)
     ok, reason = merge_check(keeper, bare, False)
     assert not ok and "evidence" in reason
+
+
+def test_weak_pair_is_refused_by_default():
+    """Same name and city, but nothing that corroborates the identity."""
+    keeper = _customer(id="k", name="Prakashbhai Mevada", city="Junagadh")
+    weak = _customer(id="d", name="Prakashbhai Mevada", city="Junagadh")
+
+    ok, reason = merge_check(keeper, weak, False)
+    assert not ok
+    assert "not enough matching evidence" in reason
+
+
+def test_weak_pair_is_allowed_when_weak_match_is_allowed():
+    keeper = _customer(id="k", name="Prakashbhai Mevada", city="Junagadh")
+    weak = _customer(id="d", name="Prakashbhai Mevada", city="Junagadh")
+
+    ok, reason = merge_check(keeper, weak, False, allow_weak_match=True)
+    assert ok and reason == ""
+
+
+def test_weak_match_override_still_blocks_conflicting_father_names():
+    keeper = _customer(id="k", name="Prakashbhai Mevada", father_name="Jagdishbhai")
+    other = _customer(id="d", name="Prakashbhai Mevada", father_name="Mohanbhai")
+
+    ok, reason = merge_check(keeper, other, True, allow_weak_match=True)
+    assert not ok and "father" in reason
+
+
+def test_weak_match_override_still_blocks_different_names():
+    keeper = _customer(id="k", name="Prakashbhai Mevada")
+    other = _customer(id="d", name="Daxaben Tank")
+
+    ok, reason = merge_check(keeper, other, True, allow_weak_match=True)
+    assert not ok and "names" in reason
+
+
+def test_merge_router_requires_admin_for_weak_match(monkeypatch):
+    from app.routers import customers as customers_router
+
+    # The gate fires before the database is touched, so no fake db is needed.
+    monkeypatch.setattr(
+        customers_router.database, "db", SimpleNamespace(customers=object())
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            customers_router.merge_customers(
+                request=SimpleNamespace(client=None),
+                payload={"keeper_id": "k", "duplicate_ids": ["d"], "allow_weak_match": True},
+                current_user={"id": "u1", "role": "staff"},
+            )
+        )
+
+    assert error.value.status_code == 403
+    assert error.value.detail == "Only an admin can merge records without matching evidence"
 
 
 def test_merge_update_sums_history_and_keeps_existing_fields():
