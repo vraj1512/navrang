@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, ExternalLink, Link2, MapPin, MessageCircle, Pencil,
-  Phone, ReceiptText, ScanSearch, Unlink, Users, X,
+  AlertTriangle, ExternalLink, Link2, MapPin, Merge, MessageCircle, Pencil,
+  Phone, ReceiptText, ScanSearch, Trash2, Unlink, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '../../../utils/api';
+import { useAuth } from '../../../contexts/AuthContext';
 import TagChips from './TagChips';
 import TagEditor from './TagEditor';
+import MergeCustomerDialog from './MergeCustomerDialog';
+import DeleteCustomerDialog from './DeleteCustomerDialog';
 import { cityLabel, fmtDate, fmtMoney, fmtPhone, initials, whatsappHref } from '../lib/format';
 import { BTN_PRIMARY, BTN_SECONDARY } from '../theme';
 
@@ -47,6 +50,7 @@ export default function DirectoryDetailDrawer({
   onRefresh,
 }) {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
   const [full, setFull] = useState(null);
   const [loadedFor, setLoadedFor] = useState(null);
   const [members, setMembers] = useState([]);
@@ -55,6 +59,8 @@ export default function DirectoryDetailDrawer({
   const [error, setError] = useState('');
   const [tagBusy, setTagBusy] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   // Keep the directory row's computed fields (invoices, auto tags, family size)
   // while the full record fills in the editable identity fields.
@@ -151,7 +157,28 @@ export default function DirectoryDetailDrawer({
     }
   };
 
+  // Hand the chosen pair to the existing review dialog. It already shows the
+  // side-by-side comparison, the phone-conflict switch and the server's refusal
+  // reasons, so a manual merge goes through exactly the same checks.
+  const mergeWith = (candidate) => {
+    if (!candidate) return;
+    setMergeOpen(false);
+    onReviewDuplicates?.({
+      members: [data, candidate],
+      keeper_suggestion: data.id,
+      manual: true,
+      reasons: [],
+    });
+  };
+
+  const afterDelete = () => {
+    setDeleteOpen(false);
+    onOpenChange?.(false);
+    onRefresh?.();
+  };
+
   return (
+    <>
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#2B1B12]/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0" />
@@ -352,6 +379,10 @@ export default function DirectoryDetailDrawer({
                   <button type="button" onClick={() => onReviewDuplicates?.(null)} className="font-medium text-[#5C0E1B] hover:underline">Scan all</button>
                 </div>
               )}
+              <button type="button" onClick={() => setMergeOpen(true)} className={`${BTN_SECONDARY} mt-2 w-full`}>
+                <Merge className="h-3.5 w-3.5" aria-hidden="true" />
+                Merge with another customer
+              </button>
             </Section>
 
             <Section title="Recent activity">
@@ -365,6 +396,18 @@ export default function DirectoryDetailDrawer({
                 </span>
               </div>
             </Section>
+
+            {isAdmin() && (
+              <Section title="Danger zone">
+                <p className="text-[11px] leading-4 text-[#7E6C5C]">
+                  Erase this profile and the balances attached to it. Bills already issued stay in your books.
+                </p>
+                <button type="button" onClick={() => setDeleteOpen(true)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#DCC3C3] bg-[#F8EEEE] px-3 text-[12px] font-semibold text-[#8A1414] transition-colors hover:bg-[#F3E0E0]">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete permanently
+                </button>
+              </Section>
+            )}
           </div>
 
           <div className="flex gap-2 border-t border-[#E7DCC6] bg-[#FBF8F1] px-5 py-3">
@@ -387,5 +430,18 @@ export default function DirectoryDetailDrawer({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+    <MergeCustomerDialog
+      open={mergeOpen}
+      onOpenChange={setMergeOpen}
+      customer={data}
+      onChosen={mergeWith}
+    />
+    <DeleteCustomerDialog
+      open={deleteOpen}
+      onOpenChange={setDeleteOpen}
+      customer={data}
+      onDeleted={afterDelete}
+    />
+    </>
   );
 }
