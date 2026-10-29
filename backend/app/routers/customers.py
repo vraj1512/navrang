@@ -281,6 +281,29 @@ def _family_brief(customer: dict) -> dict:
     }
 
 
+def _household_group(members: list) -> tuple:
+    """The group a household agrees on, and whether its members disagree.
+
+    A household label is only shown when every labelled member carries the same
+    value. Two spellings that differ only by case are one value. A household
+    where one member says Jain and another says Hindu is reported as mixed
+    rather than silently inheriting the head's label.
+    """
+    def consensus(field):
+        values = {}
+        for member in members:
+            value = str(member.get(field) or "").strip()
+            if value:
+                values.setdefault(value.casefold(), value)
+        if len(values) == 1:
+            return next(iter(values.values())), False
+        return None, len(values) > 1
+
+    religion, religion_mixed = consensus("religion")
+    caste, caste_mixed = consensus("caste")
+    return religion, caste, religion_mixed or caste_mixed
+
+
 @router.get("/customers/families")
 async def list_families(
     family_id: Optional[str] = Query(None, max_length=64),
@@ -307,13 +330,15 @@ async def list_families(
     for group_id, members in groups.items():
         members.sort(key=lambda m: (-(m.get("legacy_total_spend") or 0), m.get("name") or ""))
         head = members[0]
+        religion, caste, group_mixed = _household_group(members)
         families.append({
             "family_id": group_id,
             "name": head.get("name"),
             "member_count": len(members),
             "contacts": [m.get("contact") for m in members if m.get("contact")],
-            "religion": head.get("religion"),
-            "caste": head.get("caste"),
+            "religion": religion,
+            "caste": caste,
+            "group_mixed": group_mixed,
             "total_legacy_spend": round(sum(m.get("legacy_total_spend") or 0 for m in members), 2),
             "members": [_family_brief(m) for m in members],
         })
@@ -368,6 +393,50 @@ async def unlink_family(payload: dict, _: dict = Depends(require_customer_access
         {"$set": {"family_id": None, "updated_at": get_ist_now_isoformat()}},
     )
     return {"unlinked": result.modified_count}
+
+
+@router.post("/customers/families/group")
+async def set_family_group(payload: dict, current_user: dict = Depends(require_customer_access)):
+    """Set the religion and caste of every member of one household.
+
+    The payload replaces the whole group: sending only a religion clears the
+    caste. The family editor always sends both fields, so a blank field means
+    "clear it" rather than "leave it alone".
+    """
+    family_id = str(payload.get("family_id") or "").strip()
+    if not family_id:
+        raise HTTPException(status_code=400, detail="family_id is required")
+    religion = (payload.get("religion") or "").strip() or None
+    caste = (payload.get("caste") or "").strip() or None
+    if religion and len(religion) > 100:
+        raise HTTPException(status_code=400, detail="Religion is too long")
+    if caste and len(caste) > 100:
+        raise HTTPException(status_code=400, detail="Caste is too long")
+
+    result = await database.db.customers.update_many(
+        {"family_id": family_id, "deleted_at": None},
+        {"$set": {
+            "religion": religion,
+            "caste": caste,
+            "updated_at": get_ist_now_isoformat(),
+        }},
+    )
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Household not found")
+
+    await create_audit_log(
+        action="family_group",
+        resource_type="customer",
+        resource_id=family_id,
+        user=current_user,
+        details={"religion": religion, "caste": caste, "updated": result.modified_count},
+    )
+    return {
+        "family_id": family_id,
+        "updated": result.modified_count,
+        "religion": religion,
+        "caste": caste,
+    }
 
 
 @router.post("/customers/bulk-tag")

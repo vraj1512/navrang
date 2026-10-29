@@ -195,3 +195,92 @@ def test_audience_family_link_does_not_block_other_people():
     ]
     plan = plan_audience(customers, set(), set(), 100)
     assert plan["total"] == 2
+
+
+# ── household group ─────────────────────────────────────────────────────────
+
+import asyncio  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+from unittest.mock import AsyncMock  # noqa: E402
+
+import pytest  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+
+from app.routers import customers as customers_router  # noqa: E402
+
+
+class FakeFamilyCustomers:
+    def __init__(self, matched=2):
+        self.matched = matched
+        self.calls = []
+
+    async def update_many(self, query, update):
+        self.calls.append((query, update))
+        return SimpleNamespace(matched_count=self.matched, modified_count=self.matched)
+
+
+def test_household_group_agrees_case_insensitively():
+    members = [
+        {"religion": "Jain", "caste": "Vania"},
+        {"religion": "jain", "caste": "vania"},
+    ]
+    assert customers_router._household_group(members) == ("Jain", "Vania", False)
+
+
+def test_household_group_flags_members_who_disagree():
+    members = [{"religion": "Jain"}, {"religion": "Hindu"}]
+    religion, caste, mixed = customers_router._household_group(members)
+    assert religion is None
+    assert caste is None
+    assert mixed is True
+
+
+def test_household_group_ignores_blank_members():
+    members = [{"religion": "", "caste": None}, {"religion": "Hindu", "caste": "Lohana"}]
+    assert customers_router._household_group(members) == ("Hindu", "Lohana", False)
+
+
+def test_family_group_endpoint_writes_every_member(monkeypatch):
+    fake = FakeFamilyCustomers(matched=3)
+    audit = AsyncMock()
+    monkeypatch.setattr(customers_router.database, "db", SimpleNamespace(customers=fake))
+    monkeypatch.setattr(customers_router, "create_audit_log", audit)
+
+    result = asyncio.run(customers_router.set_family_group(
+        {"family_id": "f1", "religion": "Jain", "caste": "Vania"},
+        {"username": "tester"},
+    ))
+
+    assert result == {"family_id": "f1", "updated": 3, "religion": "Jain", "caste": "Vania"}
+    query, update = fake.calls[0]
+    assert query == {"family_id": "f1", "deleted_at": None}
+    assert update["$set"]["religion"] == "Jain"
+    assert update["$set"]["caste"] == "Vania"
+    assert update["$set"]["updated_at"]
+    audit.assert_awaited_once()
+
+
+def test_family_group_endpoint_blank_fields_clear_the_group(monkeypatch):
+    fake = FakeFamilyCustomers(matched=1)
+    monkeypatch.setattr(customers_router.database, "db", SimpleNamespace(customers=fake))
+    monkeypatch.setattr(customers_router, "create_audit_log", AsyncMock())
+
+    asyncio.run(customers_router.set_family_group(
+        {"family_id": "f1", "religion": "", "caste": "  "},
+        {"username": "tester"},
+    ))
+
+    assert fake.calls[0][1]["$set"]["religion"] is None
+    assert fake.calls[0][1]["$set"]["caste"] is None
+
+
+def test_family_group_endpoint_rejects_a_missing_household(monkeypatch):
+    fake = FakeFamilyCustomers(matched=0)
+    monkeypatch.setattr(customers_router.database, "db", SimpleNamespace(customers=fake))
+    monkeypatch.setattr(customers_router, "create_audit_log", AsyncMock())
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(customers_router.set_family_group(
+            {"family_id": "missing", "religion": "Jain"}, {"username": "tester"},
+        ))
+    assert error.value.status_code == 404
