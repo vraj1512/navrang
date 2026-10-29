@@ -1,9 +1,11 @@
 import React from 'react';
-import { Tag, Users, X } from 'lucide-react';
+import { Merge, Tag, Users, X } from 'lucide-react';
 import { fmtNumber } from '../lib/format';
 
-export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, busy }) {
+export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, onMerge, busy }) {
   if (!count) return null;
+  const canMerge = count === 2 && !busy;
+  const mergeHint = canMerge ? 'Merge these two customers into one' : 'Select exactly two customers to merge';
   return (
     <div
       className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-[720px] flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#6B1A27] bg-[#2B1B12] px-3 py-2 text-[#FFFDF8] shadow-[0_18px_40px_-16px_rgba(43,27,18,0.65)] md:bottom-6"
@@ -42,6 +44,17 @@ export default function DirectoryBulkBar({ count, onClear, onTag, onHousehold, b
         >
           <Users className="h-3.5 w-3.5" aria-hidden="true" />
           Join household
+        </button>
+        <button
+          type="button"
+          onClick={onMerge}
+          disabled={!canMerge}
+          title={mergeHint}
+          aria-label={mergeHint}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/25 px-3 text-[11px] font-semibold text-[#FFFDF8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Merge className="h-3.5 w-3.5" aria-hidden="true" />
+          Merge
         </button>
       </div>
     </div>

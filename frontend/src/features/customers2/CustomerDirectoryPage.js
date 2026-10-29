@@ -195,6 +195,14 @@ export default function CustomerDirectoryPage() {
     }
   };
 
+  // Manual merge started from the profile drawer: keep the drawer open behind the
+  // review dialog so the person can fall back to the profile if they cancel.
+  const mergeFromDrawer = (group) => {
+    if (!group) return;
+    setReviewGroup(group);
+    setReviewOpen(true);
+  };
+
   const openTagDialog = () => {
     if (!selectedCustomers.length) return;
     setTagDialog({ open: true, customers: selectedCustomers });
@@ -227,6 +235,18 @@ export default function CustomerDirectoryPage() {
     }
     if (selectedCustomers.length < 2) return;
     setHousehold({ open: true, customers: selectedCustomers, anchor: null });
+  };
+
+  const openMergeSelected = () => {
+    if (selectedCustomers.length !== 2) return;
+    setReviewGroup({
+      members: selectedCustomers,
+      keeper_suggestion: selectedCustomers[0].id,
+      manual: true,
+      reasons: [],
+    });
+    setReviewOpen(true);
+    setSelectedIds(new Set());
   };
 
   const householdLinked = () => {
@@ -585,7 +605,8 @@ export default function CustomerDirectoryPage() {
 
               {!reviewMode && (
                 <p className="mt-2 px-1 text-[11px] text-[#7E6C5C]">
-                  Click a row to open the profile, review a legacy mapping, or add a household link.
+                  Click a row to open the profile, review a legacy mapping, or add a household link. Tick exactly two
+                  customers to merge them.
                 </p>
               )}
             </div>
@@ -598,6 +619,7 @@ export default function CustomerDirectoryPage() {
             onClear={() => setSelectedIds(new Set())}
             onTag={openTagDialog}
             onHousehold={() => openHousehold()}
+            onMerge={openMergeSelected}
             busy={tagBusy}
           />
         )}
@@ -610,6 +632,7 @@ export default function CustomerDirectoryPage() {
           onEdit={openEdit}
           onAddHousehold={(anchor) => openHousehold(anchor)}
           onReviewDuplicates={reviewFromDrawer}
+          onManualMerge={mergeFromDrawer}
           onTagsChanged={() => directory.reload()}
           onRefresh={refresh}
         />
@@ -644,6 +667,7 @@ export default function CustomerDirectoryPage() {
           onMerged={(result) => {
             setReviewOpen(false);
             setReviewGroup(null);
+            setSelected(null);
             duplicates.discard([result?.keeper?.id]);
             directory.reload();
             duplicates.reload();

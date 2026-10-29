@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, ArrowRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { post } from '../../../utils/api';
+import { useAuth } from '../../../contexts/AuthContext';
 import TagChips from './TagChips';
 import { cityLabel, fmtDate, fmtPhone, initials } from '../lib/format';
 import { BTN_PRIMARY, BTN_SECONDARY } from '../theme';
@@ -89,8 +90,11 @@ function MemberColumn({ member, keeper, onKeep, conflict }) {
 export default function DuplicateReviewDialog({ open, onOpenChange, group, onMerged }) {
   const members = useMemo(() => group?.members || [], [group]);
   const manual = Boolean(group?.manual);
+  const { isAdmin } = useAuth();
   const [keeperId, setKeeperId] = useState('');
   const [allowDifferentPhones, setAllowDifferentPhones] = useState(false);
+  const [weakOverride, setWeakOverride] = useState(false);
+  const [serverOverride, setServerOverride] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -99,6 +103,8 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
     if (open && members.length) {
       setKeeperId(group?.keeper_suggestion || members[0]?.id || '');
       setAllowDifferentPhones(false);
+      setWeakOverride(false);
+      setServerOverride(false);
       setConfirmed(false);
       setBusy(false);
       setError('');
@@ -111,7 +117,17 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
     keeper && duplicates.some((member) => member.phone_valid && keeper.phone_valid && !samePhone(member, keeper)),
   );
   const alreadyFamily = Boolean(group?.already_family);
-  const canMerge = Boolean(keeper && duplicates.length && confirmed && !alreadyFamily && (!phoneConflict || allowDifferentPhones));
+  const pair = duplicates.length === 1 ? duplicates[0] : null;
+  const norm = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const sharedFather = Boolean(norm(keeper?.father_name)) && norm(keeper?.father_name) === norm(pair?.father_name);
+  const sharedAddress = Boolean(norm(keeper?.address)) && norm(keeper?.address) === norm(pair?.address);
+  const weakEvidence = manual && Boolean(pair) && !samePhone(keeper, pair) && !sharedFather && !sharedAddress;
+  const needsOverride = Boolean(pair) && (weakEvidence || serverOverride);
+  const canMerge = Boolean(
+    keeper && duplicates.length && confirmed && !alreadyFamily
+    && (!phoneConflict || allowDifferentPhones)
+    && (!needsOverride || (weakOverride && isAdmin())),
+  );
 
   const moves = useMemo(() => {
     if (!keeper) return [];
@@ -133,13 +149,16 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
         keeper_id: keeper.id,
         duplicate_ids: duplicates.map((member) => member.id),
         allow_different_phones: phoneConflict ? allowDifferentPhones : false,
+        allow_weak_match: needsOverride ? weakOverride : false,
       });
       toast.success(`Merged into ${keeper.name}`);
       onOpenChange(false);
       onMerged?.(response.data);
     } catch (err) {
       const message = err?.sanitizedMessage || err?.response?.data?.detail || 'The merge was refused';
-      setError(typeof message === 'string' ? message : 'The merge was refused');
+      const text = typeof message === 'string' ? message : 'The merge was refused';
+      setError(text);
+      if (/not enough matching evidence/i.test(text)) setServerOverride(true);
     } finally {
       setBusy(false);
     }
@@ -235,6 +254,37 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
               </div>
             )}
 
+            {needsOverride && (
+              <div className="mt-3 rounded-xl border border-[#E3D3AE] bg-[#FBF6E7] p-3">
+                <div className="flex gap-2 text-[11px] leading-4 text-[#7A5A14]">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {weakEvidence
+                      ? 'These records share no phone number, father name or address, so the server sees not enough evidence that they are one person.'
+                      : 'The server refused this pair because it could not confirm they are the same person.'}
+                  </span>
+                </div>
+                {isAdmin() ? (
+                  <label className="mt-2 flex items-start gap-2 text-[11px] text-[#5B4A3E]">
+                    <input
+                      type="checkbox"
+                      checked={weakOverride}
+                      onChange={(event) => {
+                        setWeakOverride(event.target.checked);
+                        setError('');
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-[#CFC1AB] accent-[#5C0E1B]"
+                    />
+                    I checked both profiles with the customer. Merge them anyway.
+                  </label>
+                ) : (
+                  <p className="mt-2 text-[11px] font-medium text-[#8A1414]">
+                    Only an admin can approve this merge. Ask an admin to review this pair.
+                  </p>
+                )}
+              </div>
+            )}
+
             <label className="mt-3 flex items-start gap-2 rounded-xl border border-[#E7DCC6] bg-white px-3 py-2.5 text-[11px] leading-5 text-[#5B4A3E]">
               <input
                 type="checkbox"
@@ -257,7 +307,7 @@ export default function DuplicateReviewDialog({ open, onOpenChange, group, onMer
               </Dialog.Close>
               <button type="button" onClick={merge} disabled={!canMerge || busy} className={BTN_PRIMARY}>
                 <Check className="h-4 w-4" aria-hidden="true" />
-                {busy ? 'Merging...' : `Merge into ${keeper?.name?.split(' ')[0] || 'keeper'}`}
+                {busy ? 'Merging...' : needsOverride ? 'Merge anyway' : `Merge into ${keeper?.name?.split(' ')[0] || 'keeper'}`}
               </button>
             </div>
           </div>

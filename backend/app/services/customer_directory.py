@@ -252,8 +252,20 @@ def duplicate_groups(customers: List[Dict[str, Any]], max_groups: int = 50) -> L
     return groups[:max_groups]
 
 
-def merge_check(keeper: Dict[str, Any], duplicate: Dict[str, Any], allow_different_phones: bool) -> Tuple[bool, str]:
-    """Re-check a merge on the server. Returns (allowed, reason)."""
+def merge_check(
+    keeper: Dict[str, Any],
+    duplicate: Dict[str, Any],
+    allow_different_phones: bool,
+    allow_weak_match: bool = False,
+) -> Tuple[bool, str]:
+    """Re-check a merge on the server. Returns (allowed, reason).
+
+    ``allow_weak_match`` lets an admin merge a pair a person picked by hand even
+    when ``_pair_evidence`` finds no corroborating evidence. Every identity
+    guard still applies: same id, deleted rows, names that are not the same
+    person, conflicting father names, and differing phones unless explicitly
+    allowed.
+    """
     if not keeper or not duplicate:
         return False, "Both customers are required"
     if keeper.get("id") == duplicate.get("id"):
@@ -272,7 +284,7 @@ def merge_check(keeper: Dict[str, Any], duplicate: Dict[str, Any], allow_differe
     dp = normalize_phone(duplicate.get("contact"))
     if kp and dp and kp != dp and not allow_different_phones:
         return False, "The two records have different phone numbers. Confirm that they are one person."
-    if _pair_evidence(keeper, duplicate) is None:
+    if not allow_weak_match and _pair_evidence(keeper, duplicate) is None:
         return False, "There is not enough matching evidence to merge these records"
     return True, ""
 
