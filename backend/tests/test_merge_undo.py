@@ -292,3 +292,26 @@ def test_merge_customers_records_move_ids_and_snapshot(monkeypatch):
     assert "merged_into" not in entry["snapshot"]
     assert entry["moved"] == {"invoices": ["i1", "i2"]}
     assert record["moved_counts"] == {"invoices": 2}
+
+
+def test_undo_restores_invoice_phone_snapshot():
+    undo_rows = FakeCollection()
+    customers = FakeCollection([dict(DUPLICATE)])
+    invoices = FakeCollection([
+        {"id": "i1", "customer_id": "k1", "customer_phone": "9999999999", "customer_whatsapp": "9999999999"},
+    ])
+    _db(customer_merge_undo=undo_rows, customers=customers, invoices=invoices)
+
+    record = asyncio.run(merge_undo.record_merge(
+        KEEPER,
+        [DUPLICATE],
+        {"d1": {"invoices": ["i1"]}},
+        {"id": "u1", "username": "admin"},
+        moved_phones={"d1": {"i1": {"customer_phone": "9876543210", "customer_whatsapp": "9876543210"}}},
+    ))
+    asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    row = asyncio.run(invoices.find_one({"id": "i1"}))
+    assert row["customer_id"] == "d1"
+    assert row["customer_phone"] == "9876543210"
+    assert row["customer_whatsapp"] == "9876543210"

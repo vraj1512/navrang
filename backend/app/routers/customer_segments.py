@@ -8,17 +8,29 @@ from pydantic import BaseModel, Field, validator
 from app import database
 from app.dependencies import require_customer_access
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.services.customer_directory_filters import VIEWS
 
 router = APIRouter(prefix="/customer-segments", tags=["Customer Segments"])
 
 
+# family_no_address is resolved with a household query in the directory endpoint,
+# not by build_directory_query, so it cannot be stored as a reusable segment.
+SEGMENT_VIEWS = tuple(view for view in VIEWS if view != "family_no_address")
+
+
 class DirectoryFilters(BaseModel):
     q: Optional[str] = Field(None, max_length=80)
-    view: Literal["all", "old", "new", "family", "no_phone"] = "all"
+    view: str = "all"
     city: Optional[str] = Field(None, max_length=60)
     tag: Optional[str] = Field(None, max_length=80)
     sort: Literal["name", "created", "spend", "last_bill", "bills"] = "name"
     direction: Literal["asc", "desc"] = "asc"
+
+    @validator("view")
+    def known_view(cls, value):
+        if value not in SEGMENT_VIEWS:
+            raise ValueError(f"view must be one of: {', '.join(SEGMENT_VIEWS)}")
+        return value
 
     class Config:
         extra = "forbid"

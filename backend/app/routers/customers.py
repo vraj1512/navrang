@@ -786,20 +786,34 @@ async def merge_customers(
     # Exact ids repointed per duplicate, so a later undo can send each row back
     # to the record it came from. Collected before the writes in `apply`.
     moved_ids = {}
+    moved_phones = {}
 
     async def apply(session=None):
         for duplicate, update in plans:
             duplicate_rows = {}
+            phone_rows = {}
             for collection in REFERENCE_COLLECTIONS:
-                duplicate_rows[collection] = [
-                    doc["id"]
-                    async for doc in database.db[collection].find(
-                        {"customer_id": duplicate["id"]}, {"id": 1}
+                projection = {"id": 1}
+                if collection == "invoices":
+                    projection.update({"customer_phone": 1, "customer_whatsapp": 1})
+                docs = [
+                    doc async for doc in database.db[collection].find(
+                        {"customer_id": duplicate["id"]}, projection
                     )
                 ]
+                duplicate_rows[collection] = [doc["id"] for doc in docs]
+                if collection == "invoices":
+                    phone_rows = {
+                        doc["id"]: {
+                            "customer_phone": doc.get("customer_phone"),
+                            "customer_whatsapp": doc.get("customer_whatsapp"),
+                        }
+                        for doc in docs
+                    }
             moved_ids[duplicate["id"]] = {
                 name: ids for name, ids in duplicate_rows.items() if ids
             }
+            moved_phones[duplicate["id"]] = phone_rows
             if update.get("munim_user_id"):
                 await database.db.customers.update_one(
                     {"id": duplicate["id"]}, {"$unset": {"munim_user_id": ""}}, session=session
@@ -847,7 +861,9 @@ async def merge_customers(
     # successful merge into an error the user would retry (the duplicates are
     # gone by then). Log it and carry on.
     try:
-        await merge_undo.record_merge(keeper, duplicates, moved_ids, current_user)
+        await merge_undo.record_merge(
+            keeper, duplicates, moved_ids, current_user, moved_phones
+        )
     except Exception:
         logging.exception("Merge committed but undo record failed for keeper %s", keeper_id)
 

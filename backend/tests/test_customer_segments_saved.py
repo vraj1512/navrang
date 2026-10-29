@@ -59,4 +59,8 @@ def test_segment_validation():
     with pytest.raises(ValidationError):
         segments.SegmentSpec(name='test', filters={'view': 'bogus'})
     with pytest.raises(ValidationError):
+        segments.SegmentSpec(name='test', filters={'view': 'family_no_address'})
+    for view in ('no_address', 'no_pincode', 'no_religion', 'no_caste', 'no_group'):
+        assert segments.SegmentSpec(name='test', filters={'view': view}).filters.view == view
+    with pytest.raises(ValidationError):
         segments.SegmentSpec(name='test', filters={'unexpected': 'value'})
