@@ -869,7 +869,7 @@ async def merge_customers(
     # gone by then). Log it and carry on.
     try:
         await merge_undo.record_merge(
-            keeper, duplicates, moved_ids, current_user, moved_phones
+            keeper, duplicates, moved_ids, current_user, moved_phones, keeper_after=merged
         )
     except Exception:
         logging.exception("Merge committed but undo record failed for keeper %s", keeper_id)

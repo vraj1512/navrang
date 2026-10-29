@@ -13,7 +13,7 @@ from fastapi import HTTPException  # noqa: E402
 from app import database  # noqa: E402
 from app.routers import customer_merge_history as history_router  # noqa: E402
 from app.routers import customers as customers_router  # noqa: E402
-from app.services.customer_directory import REFERENCE_COLLECTIONS  # noqa: E402
+from app.services.customer_directory import REFERENCE_COLLECTIONS, merge_update  # noqa: E402
 from app.services import merge_undo  # noqa: E402
 
 
@@ -413,3 +413,46 @@ def test_undo_removes_the_merge_note_when_the_duplicate_had_none():
     asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
 
     assert "source_note" not in customers.rows[0]
+
+
+def test_undo_restores_keeper_totals_and_inherited_fields():
+    undo_rows = FakeCollection()
+    keeper = {**KEEPER, "legacy_total_spend": 0, "legacy_invoice_count": 0, "merged_count": None}
+    duplicate = {
+        **DUPLICATE,
+        "legacy_total_spend": 500,
+        "legacy_invoice_count": 2,
+        "family_id": "f1",
+    }
+    merged = {**keeper, **merge_update(keeper, duplicate)}
+    customers = FakeCollection([merged, dict(duplicate)])
+    _db(customer_merge_undo=undo_rows, customers=customers)
+
+    record = asyncio.run(merge_undo.record_merge(
+        keeper, [duplicate], {}, {"id": "u1", "username": "admin"}, keeper_after=merged,
+    ))
+    asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    row = asyncio.run(customers.find_one({"id": "k1"}))
+    assert row["legacy_total_spend"] == 0
+    assert row["legacy_invoice_count"] == 0
+    assert "contact" not in row
+    assert "family_id" not in row
+    assert "merged_count" not in row
+
+
+def test_undo_keeps_a_keeper_field_edited_after_the_merge():
+    undo_rows = FakeCollection()
+    keeper = {**KEEPER, "merged_count": None}
+    merged = {**keeper, **merge_update(keeper, DUPLICATE)}
+    customers = FakeCollection([merged, dict(DUPLICATE)])
+    _db(customer_merge_undo=undo_rows, customers=customers)
+
+    record = asyncio.run(merge_undo.record_merge(
+        keeper, [DUPLICATE], {}, {"id": "u1", "username": "admin"}, keeper_after=merged,
+    ))
+    customers.rows[0]["contact"] = "9000000000"  # edited after the merge
+    summary = asyncio.run(merge_undo.undo_merge(record["id"], {"id": "u1", "username": "admin"}))
+
+    assert customers.rows[0]["contact"] == "9000000000"
+    assert "contact" in summary["keeper_fields_kept"]
