@@ -40,4 +40,9 @@ async def undo_customer_merge(
         raise HTTPException(status_code=404, detail="Merge record not found")
     except merge_undo.MergeAlreadyUndone:
         raise HTTPException(status_code=409, detail="This merge was already undone")
+    except merge_undo.MergeUndoConflict:
+        raise HTTPException(
+            status_code=409,
+            detail="A merged-away record no longer exists. Nothing was undone.",
+        )
     return summary
