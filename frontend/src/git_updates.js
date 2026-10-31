@@ -1,4 +1,4 @@
-// Auto-generated from git log @ 2026-10-31T05:16:00Z
+// Auto-generated from git log @ 2026-10-31T05:31:00Z
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
@@ -1694,7 +1694,9 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: implement multi-firm support by scoping advances and invoices to firm_id across API endpoints and frontend context.",commit:"040eb26"},
     {type:"feat",title:"feat: secure firm activation with SHA-256 hashing and update Docker build to support environment variable injection",commit:"77d9aba"},
     {type:"chore",title:"refactor: improve mobile responsiveness and touch-friendly interface across navigation and UI components",commit:"2ff4c24"},
-    {type:"fix",title:"fix: bypass OPTIONS requests in middleware and prevent duplicate firm_id parameters in API requests",commit:"ace1574"}
+    {type:"fix",title:"fix: bypass OPTIONS requests in middleware and prevent duplicate firm_id parameters in API requests",commit:"ace1574"},
+    {type:"feat",title:"feat: implement multi-firm isolation with secure IE1 access control and firm-scoped data handling",commit:"7d9bb616"},
+    {type:"feat",title:"feat: add support for tax-free invoices for IE1 firm with dedicated template",commit:"c77175c9"}
   ]},
   {date:"2026-05-02",updates:[
     {type:"feat",title:"feat: support firm token authentication via query parameters for browser-based document generation",commit:"0205a04"},
@@ -1706,7 +1708,8 @@ const GIT_UPDATES = [
     {type:"chore",title:"Update Sidebar.js",commit:"aba47dc"},
     {type:"fix",title:"fix: exclude cancelled and deleted invoices from duplicate number checks and update invoice template localization to Gujarati",commit:"a6f646d"},
     {type:"feat",title:"feat: update invoice templates, enforce partial uniqueness for active invoice numbers, and handle duplicate key errors on update",commit:"968cdd5"},
-    {type:"chore",title:"refactor: ignore firm_id parameter in installment retrieval to correctly fetch all customer plans",commit:"1c045f9"}
+    {type:"chore",title:"refactor: ignore firm_id parameter in installment retrieval to correctly fetch all customer plans",commit:"1c045f9"},
+    {type:"fix",title:"fix: include firm_id in all API requests to resolve IE1 finalize errors and document in updates log",commit:"2aeab037"}
   ]},
   {date:"2026-05-04",updates:[
     {type:"feat",title:"feat: add HUID compliance filter to invoice list, enable trash support for invoices with audit logging, and refine sidebar UI and settlement job safety.",commit:"87bd303"},
@@ -1777,11 +1780,13 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix: CA Pack download now wipes ZIP file + Redis entry + sweeps stale leftovers",commit:"d05e56f"},
     {type:"fix",title:"fix: CA Pack no longer hangs forever when one invoice render gets stuck",commit:"ce0e487"},
     {type:"feat",title:"feat: NJ invoice PDF shows how the advance was received (CASH / UPI / BANK etc.)",commit:"3703509"},
-    {type:"fix",title:"fix: bulletproof CA Pack right-edge trim — !important clamps + max-width on all sections",commit:"18f36c2"}
+    {type:"fix",title:"fix: bulletproof CA Pack right-edge trim — !important clamps + max-width on all sections",commit:"18f36c2"},
+    {type:"fix",title:"fix: harden CA Pack filter to absolutely exclude quotations and IE1 invoices",commit:"f4df25e9"}
   ]},
   {date:"2026-05-14",updates:[
     {type:"feat",title:"feat: Digital Delivery Challan module (CGST Rule 55)",commit:"a4796d2"},
-    {type:"fix",title:"fix(challan): defense-in-depth — validate payload.firm_id + atomic token gen",commit:"b04fd2e"}
+    {type:"fix",title:"fix(challan): defense-in-depth — validate payload.firm_id + atomic token gen",commit:"b04fd2e"},
+    {type:"fix",title:"fix(challan): IE1 firm isolation + cleanup based on pre-deploy review",commit:"1a241c5c"}
   ]},
   {date:"2026-05-18",updates:[
     {type:"chore",title:"perf: implement invoice asset caching and optimize Google Font loading for faster rendering",commit:"8b2df8f"},
@@ -1814,7 +1819,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: implement rate limiting and safety verification for orphaned image management endpoints",commit:"d347cd9"},
     {type:"feat",title:"feat: add REACT_APP_SECOND_FIRM_HASH build argument to frontend service in docker-compose.yml",commit:"40b5bb2"},
     {type:"chore",title:"docs(changelog): note invoice-list 403 hotfix",commit:"afe5860"},
-    {type:"feat",title:"feat: add image picker gallery for invoicing and restore estimate conversion functionality",commit:"63c4805"}
+    {type:"feat",title:"feat: add image picker gallery for invoicing and restore estimate conversion functionality",commit:"63c4805"},
+    {type:"fix",title:"fix(ie1): accept client-side SHA-256 hash as firm token",commit:"88854c30"}
   ]},
   {date:"2026-05-22",updates:[
     {type:"fix",title:"fix: update customer indexing and contact handling to allow multiple phone-less entries via null values",commit:"95ab0e3"},
@@ -1853,7 +1859,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(invoices): HUID comma-split search — find any code in multi-HUID items",commit:"4339c04"},
     {type:"fix",title:"fix(r2): gallery broken images + 193 false orphans",commit:"3b6d6ed"},
     {type:"fix",title:"fix(backup): Backup Now button actually runs mongodump and saves archive",commit:"15b4dc7"},
-    {type:"fix",title:"fix(backup): Dockerfile — arch=arm64 only for MongoDB tools apt source",commit:"3138636"}
+    {type:"fix",title:"fix(backup): Dockerfile — arch=arm64 only for MongoDB tools apt source",commit:"3138636"},
+    {type:"feat",title:"feat(pos+customers): hide HUID for IE1, expand community dropdown, customer KYC update-back",commit:"fa218ee3"}
   ]},
   {date:"2026-05-24",updates:[
     {type:"fix",title:"fix(docker): pin backend base to python:3.11-slim-bookworm",commit:"490399b"},
@@ -1922,18 +1929,22 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(invoice): auto-fill purity declaration in T&C buy-back clause from item purities",commit:"1b9343c"},
     {type:"chore",title:"style(invoice): strike only the number (keep 'GOLD'), bold all purity values",commit:"95a1211"},
     {type:"feat",title:"feat(billing): lock finalized invoice grand_total against gross tampering (BUG-035)",commit:"39ffe47"},
-    {type:"fix",title:"fix: improve concurrency safeguards, audit logging, and data integrity across financial routers",commit:"1bb6d0f"}
+    {type:"fix",title:"fix: improve concurrency safeguards, audit logging, and data integrity across financial routers",commit:"1bb6d0f"},
+    {type:"feat",title:"feat: auto-hide the Less-weight column on invoices when no item has it (NJ + IE1)",commit:"e5f7da26"},
+    {type:"fix",title:"fix: safe bug-audit fixes — info-leak msgs, IST timestamps, query caps, IE1 receipts, dashboard cash field",commit:"5c72a808"}
   ]},
   {date:"2026-06-30",updates:[
     {type:"feat",title:"feat: add v1_einvoice HTML template and update billing router to support invoice generation",commit:"5b4800b"},
     {type:"feat",title:"feat(einvoice): print IRN + signed QR on NJ e-invoiced bills",commit:"24e89c9"},
-    {type:"feat",title:"feat(ledger): printable supplier gold statement (passbook) for diary tally",commit:"b289c08"}
+    {type:"feat",title:"feat(ledger): printable supplier gold statement (passbook) for diary tally",commit:"b289c08"},
+    {type:"feat",title:"feat(billing): convert draft/estimate between firm series (NJ↔IE1)",commit:"8c6fc2b8"}
   ]},
   {date:"2026-07-05",updates:[
     {type:"fix",title:"fix(billing): resume draft/estimate recomputes item totals; firm-convert UX",commit:"9ef20e2"},
     {type:"fix",title:"fix(billing): Save as Estimate no longer demotes to Draft",commit:"d86a6cb"},
     {type:"fix",title:"fix(exports): CA-pack ZIP renders invoice PDFs (add purity_decl to shared renderer)",commit:"d5d004f"},
-    {type:"fix",title:"fix(orders): order templates always 500 due to stale db import; add back button",commit:"9e4be94"}
+    {type:"fix",title:"fix(orders): order templates always 500 due to stale db import; add back button",commit:"9e4be94"},
+    {type:"fix",title:"fix(billing): passcode-gate the NJ->IE1 convert reveal",commit:"8488f80b"}
   ]},
   {date:"2026-07-06",updates:[
     {type:"fix",title:"fix(billing): edit-items on finalized invoice no longer zeroes making charge",commit:"39eeca9"},
@@ -2196,7 +2207,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat: implement ApprovalReviewWorkspace component for detailed inspection of approval requests",commit:"db42747"},
     {type:"feat",title:"feat: add image download and rotate utilities, improve supplier wastage auto-filling, and finalize stock normalization logic",commit:"4f80bb0"},
     {type:"chore",title:"refactor: normalize imported HUID weights to gross piece weight during Munim dump parsing and batch entry processing",commit:"a3fc4eb"},
-    {type:"feat",title:"feat: normalize HUID slot weights to gross weight during stock import prefill",commit:"bc5297b"}
+    {type:"feat",title:"feat: normalize HUID slot weights to gross weight during stock import prefill",commit:"bc5297b"},
+    {type:"fix",title:"fix: require admin review for restricted HUID IE1 sales",commit:"4079fb77"}
   ]},
   {date:"2026-08-14",updates:[
     {type:"fix",title:"fix: add GST tax mode validation warning for Gujarat customers",commit:"ffc5a7d"},
@@ -2298,7 +2310,8 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix live HUID manager search",commit:"68da881"},
     {type:"chore",title:"upgrade gold rates and POS rate source",commit:"88a4beb"},
     {type:"chore",title:"scope sold stock and HUID source notes",commit:"7edc84f"},
-    {type:"chore",title:"Update Updates.js",commit:"91c756b"}
+    {type:"chore",title:"Update Updates.js",commit:"91c756b"},
+    {type:"feat",title:"feat: make IE1 an owner-wide read view",commit:"323383d3"}
   ]},
   {date:"2026-08-27",updates:[
     {type:"chore",title:"add optional split-rate POS billing",commit:"60d6406"},
@@ -2358,7 +2371,7 @@ const GIT_UPDATES = [
   ]},
   {date:"2026-09-09",updates:[
     {type:"chore",title:"security: harden auth, XSS, rate limits, secrets hygiene and infrastructure",commit:"c77243f"},
-    {type:"fix",title:"fix(billing): prevent duplicate invoices on network retry/n/n- Store idempotency_key on Invoice model and reuse it in POST /invoices/draft/n- Generate draftKeyRef once per POS/POSNew checkout/estimate session and clear on success/reset/n- Customer upsert already handles DuplicateKeyError gracefully (no 500 -> no retry storm)/n- Add regression tests for draft idempotency and customer contact collision recovery/n- Update changelog and VERSION",commit:"1fc8d34"},
+    {type:"fix",title:"fix(billing): prevent duplicate invoices on network retry - idempotency key, draft key ref, collision recovery and tests",commit:"1fc8d34"},
     {type:"chore",title:"docs: update changelog commit hash for invoice duplicate fix",commit:"13553bf"},
     {type:"fix",title:"fix(rate-limit): disable SlowAPI import-time request-arg check",commit:"7a73c2f"},
     {type:"fix",title:"fix(rate-limit): remove SlowAPI decorators and use middleware limiter",commit:"c466097"},
@@ -2387,7 +2400,9 @@ const GIT_UPDATES = [
   {date:"2026-09-15",updates:[
     {type:"feat",title:"feat(stock): admin link-invoice endpoint marks sold with dual weights",commit:"0c39d69"},
     {type:"feat",title:"feat(stock): invoice finder with preview for link-invoice",commit:"a6426e3"},
-    {type:"feat",title:"feat(billing): Clear dialog shows advance becoming 0 with real numbers",commit:"245943c"}
+    {type:"feat",title:"feat(billing): Clear dialog shows advance becoming 0 with real numbers",commit:"245943c"},
+    {type:"feat",title:"feat(billing): admin Clear action permanently removes IE1 bills without restores",commit:"5fecb087"},
+    {type:"feat",title:"feat(stock): link-invoice pushes HUIDs to HUID Manager on IE1 sale",commit:"1f6f3ebb"}
   ]},
   {date:"2026-09-16",updates:[
     {type:"fix",title:"fix(ops): repair nightly backups + real backup health + System Ops portal",commit:"4267eca"},
@@ -2395,7 +2410,8 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(auth): unknown-username login returned 500 (malformed 54-char dummy bcrypt hash); reuse valid _DUMMY_HASH -> clean 401",commit:"fc55017"},
     {type:"chore",title:"docs: mark Issues 1+6 FIXED with today's restore-drill evidence",commit:"327b2da"},
     {type:"chore",title:"security(docs): redact 5 live production secrets from SECURITY_AUDIT.md",commit:"1bbe2dc"},
-    {type:"feat",title:"feat(ops): System Ops portal shows book-consistency banner (Issue 3)",commit:"d076e9f"}
+    {type:"feat",title:"feat(ops): System Ops portal shows book-consistency banner (Issue 3)",commit:"d076e9f"},
+    {type:"fix",title:"fix(billing): IE1 clear is now atomic + nightly book-consistency check (Issue 3)",commit:"d767b834"}
   ]},
   {date:"2026-09-17",updates:[
     {type:"feat",title:"feat(ops): Telegram backup alerts (bot token in .env; auto chat-id discovery)",commit:"b5573d3"},
@@ -2406,7 +2422,8 @@ const GIT_UPDATES = [
     {type:"fix",title:"Fix heal script false positives: stock may reference invoice by number or id",commit:"e158257"},
     {type:"fix",title:"Fix checker dual-dialect bug + Decimal test comparisons; seed fake suppliers",commit:"571ca81"},
     {type:"fix",title:"Fix new test payloads to match real model requirements",commit:"14ca73f"},
-    {type:"chore",title:"Audit logs with explicit session propagate failures (transactional callers)",commit:"b6e9591"}
+    {type:"chore",title:"Audit logs with explicit session propagate failures (transactional callers)",commit:"b6e9591"},
+    {type:"fix",title:"fix(ops): portal 403 in IE1 mode - force firm_id=NJ on system-ops calls",commit:"22105418"}
   ]},
   {date:"2026-09-18",updates:[
     {type:"feat",title:"Feature: supplier hard purge (archive -> gallery copy -> transactional delete)",commit:"58fcce2"},
@@ -2493,7 +2510,8 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(advances): admin-only permanent delete with amount-typed confirmation",commit:"35b084c"},
     {type:"chore",title:"docs: record advance hard-purge + firm-agnostic list policy decisions",commit:"d327497"},
     {type:"chore",title:"chore(hallmark): one-time reprice script 45 -> 75 for in-stock items",commit:"e7aa26e"},
-    {type:"fix",title:"fix(hallmark): reprice script catches float-dust 45s (half-paise tolerance)",commit:"957e126"}
+    {type:"fix",title:"fix(hallmark): reprice script catches float-dust 45s (half-paise tolerance)",commit:"957e126"},
+    {type:"feat",title:"feat(hallmark): update BIS hallmarking charge from 45 to 75 per piece",commit:"8ab76eba"}
   ]},
   {date:"2026-09-25",updates:[
     {type:"fix",title:"fix(billing): invoice deletion crash when restoring purged advance",commit:"1dc5a35"},
@@ -2525,7 +2543,8 @@ const GIT_UPDATES = [
     {type:"chore",title:"docs(whats-new): v1.8.0 - delete-bill stock choice + send HUIDs to Manager",commit:"0d19b15"},
     {type:"chore",title:"test(huid): fix expectation - only the released code moves, the others stay",commit:"a5e1b35"},
     {type:"fix",title:"fix(billing): HUID pull-back must never break the stock/advance restore",commit:"ff28d43"},
-    {type:"feat",title:"feat(rates): Radhika market snapshot service, API and rates UI",commit:"24afc12"}
+    {type:"feat",title:"feat(rates): Radhika market snapshot service, API and rates UI",commit:"24afc12"},
+    {type:"fix",title:"fix(huid): a HUID lives in exactly one place (IE1 sale moves it, not copies)",commit:"ad90773a"}
   ]},
   {date:"2026-09-29",updates:[
     {type:"feat",title:"feat(tags): profile-driven label printing with ELI5 size + X/Y editor",commit:"75bd012"},
@@ -2555,7 +2574,8 @@ const GIT_UPDATES = [
   ]},
   {date:"2026-10-01",updates:[
     {type:"fix",title:"fix(staff): owner-only figures, correct permissions, firm-scoped queues",commit:"1f919b8"},
-    {type:"fix",title:"fix(staff): honest load failures, actionable counts, dismissible mobile search",commit:"0b8cba1"}
+    {type:"fix",title:"fix(staff): honest load failures, actionable counts, dismissible mobile search",commit:"0b8cba1"},
+    {type:"fix",title:"fix(staff): correct today counts and close IE1 firm-scope gaps",commit:"fdab2ef5"}
   ]},
   {date:"2026-10-05",updates:[
     {type:"fix",title:"fix(ledger): stop supplier detail load from depending on approvals",commit:"dbb708f"},
@@ -2588,10 +2608,54 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(invoices): show linked stock product in invoice details",commit:"426765b"},
     {type:"fix",title:"fix(invoices): support slash-containing linked invoice numbers",commit:"1c16dd7"},
     {type:"fix",title:"fix(stock): canonicalize item name and category as uppercase",commit:"052a37b"},
-    {type:"fix",title:"fix(updates): restore missing typeConfig so /updates loads",commit:"1943d20"}
+    {type:"fix",title:"fix(updates): restore missing typeConfig so /updates loads",commit:"1943d20"},
+    {type:"feat",title:"feat(pwa): native-feeling install, icon, and launch screens",commit:"12dcc8ff"},
+    {type:"fix",title:"fix(updates): show git timeline newest-first above old changelog",commit:"2a768d36"}
+  ]},
+  {date:"2026-10-08",updates:[
+    {type:"fix",title:"fix(auth): allow unauthenticated login-policy lookup",commit:"5fa57ac6"},
+    {type:"fix",title:"fix(auth): NameError on Optional in login-exemption request",commit:"456ec485"},
+    {type:"feat",title:"feat(auth): shop-locked sign-in with admin time-boxed passes + PWA upgrades",commit:"c3e4fe6b"},
+    {type:"fix",title:"fix(command-center): stop weather/clock overlapping pipeline tabs on mobile",commit:"a5368b8f"},
+    {type:"fix",title:"fix(pwa): correct iPhone 16 Pro Max launch screen size",commit:"12687306"}
+  ]},
+  {date:"2026-10-12",updates:[
+    {type:"feat",title:"feat(suppliers): free local OCR exhibition card capture (Option A)",commit:"280c8304"}
+  ]},
+  {date:"2026-10-14",updates:[
+    {type:"fix",title:"fix(cards): pick the right way up using tesseract's orientation detector",commit:"849603e6"},
+    {type:"fix",title:"fix(cards): never store an empty string where no value exists",commit:"cb3570d1"},
+    {type:"fix",title:"fix(cards): read rotated cards on busy backgrounds instead of emitting noise",commit:"23f3530e"},
+    {type:"fix",title:"fix(cards): merge polish found by running real two-sided cards",commit:"2c5bbc01"},
+    {type:"fix",title:"fix(cards): two-sided capture, app-wide image compression, OCR bug fixes",commit:"ffdf959c"}
+  ]},
+  {date:"2026-10-15",updates:[
+    {type:"feat",title:"feat(cards): opt-in vision-model OCR engine (OCR_ENGINE=vlm)",commit:"648db4f4"}
   ]},
   {date:"2026-10-20",updates:[
-    {type:"feat",title:"feat(ie1): add owner-only melting with HUID hand-off",commit:"e95e784"}
+    {type:"feat",title:"feat(ie1): add owner-only melting with HUID hand-off",commit:"e95e784"},
+    {type:"fix",title:"fix(pwa): stop serving HTML for image paths, use the dark logo on the root path",commit:"92bde382"},
+    {type:"fix",title:"fix(pwa): no user-facing surface still shows the dark logo",commit:"111a56a3"},
+    {type:"fix",title:"fix(pwa): remove the dark icon from iOS's choices entirely",commit:"d6b62031"},
+    {type:"fix",title:"fix(pwa): the home-screen icon was a dark tile, so the logo never appeared",commit:"ba8f591f"},
+    {type:"fix",title:"fix(auth): biometric sign-in now obeys the login geofence",commit:"c89963a0"},
+    {type:"fix",title:"fix(orders): firm-scope the remaining ten order mutations",commit:"68f55eb0"},
+    {type:"fix",title:"fix(orders): firm-scope order cancel and payment recording",commit:"d30ed53e"},
+    {type:"fix",title:"fix(analytics): scope sales-trend and top-suppliers to the caller's firm",commit:"c1be8556"},
+    {type:"revert",title:"revert(pwa): restore the icon setup that was working, and stop Print double-opening",commit:"6c9d145f"},
+    {type:"fix",title:"fix(pwa): manifest had no 180x180 icon, so iOS fell back to a generic tile",commit:"ec706aed"},
+    {type:"fix",title:"fix(search): global search returned soft-deleted records",commit:"698c8c80"},
+    {type:"fix",title:"fix(scheduler): stamp the watchdog heartbeat at startup",commit:"80dfe33c"},
+    {type:"fix",title:"fix(scheduler): watchdog runs immediately on start, not 15 min later",commit:"1758a459"},
+    {type:"fix",title:"fix(auth): verify body firm_id instead of trusting it",commit:"2ccdcc0b"},
+    {type:"fix",title:"fix(auth): logout never deactivated its session",commit:"38d4476b"},
+    {type:"fix",title:"fix(pwa): iOS home-screen icon still blank - use a never-seen URL",commit:"b30fc7c9"},
+    {type:"fix",title:"fix(pwa): iOS home-screen icon showed blank",commit:"0a885d5d"},
+    {type:"fix",title:"fix(pwa): eleven mobile bugs found by a four-agent audit",commit:"2e9b4291"},
+    {type:"fix",title:"fix(print): make invoice printing work from the iOS home-screen PWA",commit:"cf762b14"},
+    {type:"feat",title:"feat(cards): let card OCR run on its own vision provider",commit:"2932a915"},
+    {type:"fix",title:"fix(cards): make the vision engine actually run, and stop it fusing phones",commit:"72fd9ae7"},
+    {type:"fix",title:"fix(cards): stop letter-shaped noise from being saved as a firm name",commit:"2ea6afbe"}
   ]},
   {date:"2026-10-21",updates:[
     {type:"fix",title:"fix(firms): lock the IE1 passcode per user, label cross-firm rows",commit:"f2e06df"},
@@ -2601,7 +2665,18 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(gallery): budget, karat and sort filters on the customer page",commit:"031fabf"},
     {type:"feat",title:"feat(gallery): group by type and heaviest-first sorts",commit:"ba487eb"},
     {type:"feat",title:"feat(stock-gallery): customer shortlist sent straight to the portal",commit:"d464923"},
-    {type:"fix",title:"fix(stock-gallery): PIN lockout, no page teardown on a blip, no tag resend on rename",commit:"1cb43ea"}
+    {type:"fix",title:"fix(stock-gallery): PIN lockout, no page teardown on a blip, no tag resend on rename",commit:"1cb43ea"},
+    {type:"fix",title:"fix(stock-gallery): emit UTC offsets so IST times show correctly",commit:"3c6501cb"},
+    {type:"feat",title:"feat(stock-gallery): Back closes the photo, teach the tap, delete links for good",commit:"2d8410af"},
+    {type:"fix",title:"fix(stock-gallery): share cap follows what the viewer can render",commit:"c066d8d4"},
+    {type:"fix",title:"fix(billing): send firm_id to invoice cards so IE1 bills stop labelled NJ",commit:"9d88a9c4"},
+    {type:"fix",title:"fix(billing): invoice lists show the session's firm, not NJ by default",commit:"57b65ac1"},
+    {type:"feat",title:"feat(whatsapp): order updates via AiSensy and a connection status card",commit:"2b8598b5"},
+    {type:"feat",title:"feat(whatsapp): send payment reminders through AiSensy",commit:"1be13ea5"},
+    {type:"fix",title:"fix(whatsapp): harden AiSensy client and document go-live",commit:"e75b2533"},
+    {type:"fix",title:"fix(pwa): serve iOS icon from a fresh URL so WebKit re-fetches it",commit:"63a26954"},
+    {type:"fix",title:"fix(pwa): manifest declared no 180x180 icon, which is the size iOS uses",commit:"f0e9710d"},
+    {type:"fix",title:"fix(stock): IE1 could not see NJ-sold tags at all",commit:"ce4c430f"}
   ]},
   {date:"2026-10-22",updates:[
     {type:"feat",title:"feat(cards): send invoice lines as jewellery cards, with sent tracking",commit:"c66ac8e"},
@@ -2610,7 +2685,10 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(invoices): staff can attach item photos on a finalized bill",commit:"f266edd"},
     {type:"fix",title:"fix(billing): IE1 bills never print Aadhaar or PAN",commit:"ee3f507"},
     {type:"fix",title:"fix(auth): drop biometric credentials when a password changes",commit:"dddd841"},
-    {type:"fix",title:"fix(orders): scope receipt lookup to the caller's firm",commit:"434cbdd"}
+    {type:"fix",title:"fix(orders): scope receipt lookup to the caller's firm",commit:"434cbdd"},
+    {type:"fix",title:"fix(files): require known object keys before signing R2 URLs",commit:"8169419b"},
+    {type:"fix",title:"fix(pdf): escape user text before ReportLab paragraphs",commit:"3d6e9ad8"},
+    {type:"fix",title:"fix(stock-gallery): keep the customer's name behind the PIN",commit:"0f0963ed"}
   ]},
   {date:"2026-10-23",updates:[
     {type:"feat",title:"feat(reviews): ask for a Google review from inside the invoice",commit:"480e915"},
@@ -2620,12 +2698,37 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(motion): one motion system for the whole ERP",commit:"65e97c7"},
     {type:"fix",title:"fix(auth): device-lock login waits for the shop location",commit:"3ae4413"},
     {type:"fix",title:"fix(invoices): set bill dates from the CA sales register",commit:"b6d707a"},
-    {type:"fix",title:"fix(pwa): bump the static cache so the new offline card reaches installed apps",commit:"5252a40"}
+    {type:"fix",title:"fix(pwa): bump the static cache so the new offline card reaches installed apps",commit:"5252a40"},
+    {type:"feat",title:"feat(reviews): track who was already asked for a review",commit:"91729c98"},
+    {type:"feat",title:"feat(whatsapp): report the order-update campaign in settings",commit:"f661cb7f"},
+    {type:"perf",title:"perf(motion): cut every duration roughly in half",commit:"393ec81a"},
+    {type:"fix",title:"fix(motion): keep fixed nav steady, stop animating layout",commit:"8ad018f7"},
+    {type:"feat",title:"feat(ui): apply the motion system to the kit, PWA shell and ERP screens",commit:"8a54481a"}
   ]},
   {date:"2026-10-24",updates:[
     {type:"feat",title:"feat(whatsapp): saved audiences, and an honest quota note",commit:"58fe11b8"},
     {type:"fix",title:"fix(whatsapp): broken chat threads, and the real send quota",commit:"60cac995"},
-    {type:"fix",title:"fix(pwa): two bottom navs and a missing 32px; feat(whatsapp): automations",commit:"7067f0ed"}
+    {type:"fix",title:"fix(pwa): two bottom navs and a missing 32px; feat(whatsapp): automations",commit:"7067f0ed"},
+    {type:"feat",title:"feat(whatsapp): chat inbox, and split the hub into four tabs",commit:"e08c68e8"},
+    {type:"fix",title:"fix(whatsapp): read the campaign audience from invoices, not customers",commit:"1c5f29e0"},
+    {type:"feat",title:"feat(nav): put WhatsApp in the sidebar",commit:"af938daa"},
+    {type:"fix",title:"fix(whatsapp): stop reporting a messaging tier Meta does not publish",commit:"57201511"},
+    {type:"feat",title:"feat(whatsapp): campaign sender with brakes",commit:"1f80e371"},
+    {type:"feat",title:"feat(whatsapp): write and submit templates from the ERP",commit:"e126a493"},
+    {type:"fix",title:"fix(whatsapp): five awaited calls destructured into three names",commit:"35ec61d1"},
+    {type:"fix",title:"fix(whatsapp): pass WCAG AA and drop banned em-dashes in the hub",commit:"9e4fb69a"},
+    {type:"feat",title:"feat(whatsapp): surface the numbers registry in the hub",commit:"7a881235"},
+    {type:"feat",title:"feat(whatsapp): route marketing templates to /marketing_messages behind a flag",commit:"b0cc958e"},
+    {type:"fix",title:"fix(whatsapp): use documented error 131026, and stop claiming absence",commit:"135b7177"},
+    {type:"fix",title:"fix(whatsapp): import Query, or the backend fails to boot",commit:"ede3cc6e"},
+    {type:"feat",title:"feat(whatsapp): learn presence and profile name in POS from real webhook signals",commit:"b6847fc9"},
+    {type:"fix",title:"fix(whatsapp): return the webhook challenge as raw text",commit:"685adced"},
+    {type:"fix",title:"fix(whatsapp): refuse unsigned Meta webhooks",commit:"39ab0846"},
+    {type:"fix",title:"fix(whatsapp): never strip an existing country code in to_e164",commit:"8b9dba40"},
+    {type:"feat",title:"feat(whatsapp): direct Meta Cloud API lane — webhooks, delivery truth, opt-outs",commit:"52d7cecb"},
+    {type:"perf",title:"perf(motion): stop infinite repaint animations on POS and Counter",commit:"4020ed7e"},
+    {type:"perf",title:"perf(motion): cap list stagger at 8 rows — it animated every row",commit:"96c6f854"},
+    {type:"fix",title:"fix(whatsapp): pace AiSensy sends so Meta stops throttling them",commit:"2598ca8e"}
   ]},
   {date:"2026-10-25",updates:[
     {type:"feat",title:"feat(ledger): supplier ledger 2.0 - goods left, settlements right",commit:"c2e05cf1"},
@@ -2635,7 +2738,14 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(ledger): carry the supplier into the three forms the ledger links to",commit:"c24a8270"},
     {type:"fix",title:"fix(ledger): unstuck scrolling, and the edit dialog's missing entry id",commit:"34c5183b"},
     {type:"fix",title:"fix(ledger): label and lock rows the current firm cannot write",commit:"e0c09196"},
-    {type:"feat",title:"feat(firms): an admin may correct the other firm's supplier books",commit:"801f4389"}
+    {type:"feat",title:"feat(firms): an admin may correct the other firm's supplier books",commit:"801f4389"},
+    {type:"fix",title:"fix(scheduler): 10h bound for the rag interval job, not 6h",commit:"37b12caf"},
+    {type:"fix",title:"fix(inbox): fill template placeholders in the stored thread",commit:"35f52674"},
+    {type:"fix",title:"fix: make the full test suite green and close the last UI gaps",commit:"0105e4f0"},
+    {type:"feat",title:"feat(ledger): scroll the two columns independently, tighten mobile",commit:"800184ad"},
+    {type:"fix",title:"fix(import): unescape MySQL strings, document dump coverage findings",commit:"36c7f7ba"},
+    {type:"fix",title:"fix(whatsapp): three defects the live webhook probes exposed",commit:"5b66421a"},
+    {type:"fix",title:"fix(ledger): 'Reset to date order' now actually resets",commit:"677cf8c9"}
   ]},
   {date:"2026-10-26",updates:[
     {type:"feat",title:"feat(approvals): a second door, built on the supplier ledger",commit:"9d3d8921"},
@@ -2650,7 +2760,16 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(billing): reset card photos per bill and skip them on the untracked prompt",commit:"5d35f598"},
     {type:"fix",title:"fix(billing): hand over the card photo when the fetch failed, never deny it",commit:"b299ff28"},
     {type:"fix",title:"fix(whatsapp): send the bearer token on the media download hop",commit:"6bde1ddf"},
-    {type:"fix",title:"fix(whatsapp): parse template lifecycle webhooks instead of dumping them as noise",commit:"baa1dbca"}
+    {type:"fix",title:"fix(whatsapp): parse template lifecycle webhooks instead of dumping them as noise",commit:"baa1dbca"},
+    {type:"fix",title:"fix(customers): remove remaining Omunim spend and duplicate actions when clean",commit:"5bedb4e7"},
+    {type:"fix",title:"fix(customers): hide Omunim spend column and clear merged duplicate cards immediately",commit:"a0f61327"},
+    {type:"fix",title:"fix(customers): remove the rail scrollbar artifact",commit:"3222b3af"},
+    {type:"fix",title:"fix(customers): hide the rail scrollbar and keep the empty tag label on one line",commit:"0cb4acf3"},
+    {type:"fix",title:"fix(customers): show the phone in the merge preview when it fills an empty keeper",commit:"9c720cb3"},
+    {type:"fix",title:"fix(festivals): file festival greetings as MARKETING, not UTILITY",commit:"16a2d30c"},
+    {type:"fix",title:"fix(festivals): correct five 2027 dates against published panchang",commit:"7b09da9b"},
+    {type:"fix",title:"fix(approvals): the supplier filter never matched a jewellery entry",commit:"5806c6f2"},
+    {type:"fix",title:"fix(approvals): make the rebuilt queue the one you actually land on",commit:"14713514"}
   ]},
   {date:"2026-10-27",updates:[
     {type:"fix",title:"fix(billing): make card photos shippable and stop the dead-reference blank",commit:"7c4a57c5"},
@@ -2661,10 +2780,11 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(stock): a sold tag keeps a photo the browser can actually load",commit:"711cc49e"},
     {type:"fix",title:"fix(ui): give remaining pages the shared navigation shell",commit:"395c454b"},
     {type:"feat",title:"feat(customers): household money, quality scorecard, saved segments, timeline and occasions",commit:"ae97bbb4"},
-    {type:"fix",title:"fix(ops): the health screen reports real backup health",commit:"68c8ee10"},
-    {type:"fix",title:"fix(ui): complete the shared navigation shell",commit:"68c8ee10"},
+    {type:"fix",title:"fix: close the safe validation findings",commit:"68c8ee10"},
     {type:"fix",title:"fix(stock): product photos load from old URLs and supplier tags",commit:"9f594b24"},
-    {type:"fix",title:"fix(stock): the stock list loads again instead of asking for a request body",commit:"5a379c26"}
+    {type:"fix",title:"fix(stock): the stock list loads again instead of asking for a request body",commit:"5a379c26"},
+    {type:"feat",title:"feat(whats-new): add Oct 24-27 timeline and v2.2.0 release card",commit:"87bcb647"},
+    {type:"fix",title:"fix(updates): the header version follows the changelog instead of a hardcoded v2.0",commit:"c24feb87"}
   ]},
   {date:"2026-10-28",updates:[
     {type:"fix",title:"fix(customers): a craft pass on the directory and searchable tags",commit:"0bda3f6a"},
