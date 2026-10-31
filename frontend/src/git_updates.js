@@ -1,4 +1,4 @@
-// Auto-generated from git log @ 2026-10-07T09:40:00Z
+// Auto-generated from git log @ 2026-10-31T05:16:00Z
 // Skipped commits matching IE1/BIS hallmark initiative.
 
 const GIT_UPDATES = [
@@ -2665,6 +2665,28 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(ui): complete the shared navigation shell",commit:"68c8ee10"},
     {type:"fix",title:"fix(stock): product photos load from old URLs and supplier tags",commit:"9f594b24"},
     {type:"fix",title:"fix(stock): the stock list loads again instead of asking for a request body",commit:"5a379c26"}
+  ]},
+  {date:"2026-10-28",updates:[
+    {type:"fix",title:"fix(customers): a craft pass on the directory and searchable tags",commit:"0bda3f6a"},
+    {type:"fix",title:"fix(customers): pluralize duplicate groups and label the tag count",commit:"22fad3f5"}
+  ]},
+  {date:"2026-10-29",updates:[
+    {type:"fix",title:"fix(customers): restore keeper fields on merge undo",commit:"0c9bdf46"},
+    {type:"fix",title:"fix(customers): unify what counts as an empty customer field",commit:"159b1417"},
+    {type:"feat",title:"feat(customers): add Mer and Khoja caste suggestions by religion",commit:"167a2886"},
+    {type:"fix",title:"fix(customers): explain unsavable household-address segment",commit:"358e5d94"},
+    {type:"fix",title:"fix(customers): use the shared blank rule in city facets and household counts",commit:"47f0fdf5"},
+    {type:"feat",title:"feat(customers): merge without matching evidence, and merge from the directory",commit:"54430a0d"},
+    {type:"feat",title:"feat(customers): add merge and permanent delete to the profile",commit:"845c4512"},
+    {type:"fix",title:"fix(customers): treat a household as addressed only with a street line",commit:"84752788"},
+    {type:"fix",title:"fix(customers): never print a village name as a street address",commit:"8cfb567f"},
+    {type:"fix",title:"fix(customers): keep unmailable cards out of labels and split conflicting households",commit:"b2a449ad"},
+    {type:"fix",title:"fix(customers): refuse merge undo when a duplicate was hard-deleted",commit:"b3307275"},
+    {type:"fix",title:"fix(settlements): resolve ids that still live in an approval",commit:"b4d87134"},
+    {type:"feat",title:"feat(customers): quality views, household filters, transliteration merge",commit:"b74e4193"},
+    {type:"feat",title:"feat(customers): ten directory features",commit:"d23efd9b"},
+    {type:"feat",title:"feat(families): search households and set their religion and caste",commit:"e7359a63"},
+    {type:"fix",title:"fix(customers): save quality-view segments and restore invoice phones on undo",commit:"fb71e01a"}
   ]}
 ];
 export default GIT_UPDATES;
