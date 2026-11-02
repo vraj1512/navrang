@@ -118,9 +118,15 @@ class CustomerCreate(BaseModel):
 
     @validator('contact', pre=True)
     def validate_contact(cls, v):
-        if v is None or v == '':
+        if v is None:
             return None
-        if not str(v).replace('+', '').replace('-', '').replace(' ', '').isdigit():
+        # Some clients stringify an empty field or a null as "None"/"null".
+        # Treat those as "no phone" instead of storing a fake number or
+        # rejecting the form, so they can never collide on the unique index.
+        text = str(v).strip()
+        if text == '' or text.lower() in {'none', 'null', 'nan', 'undefined'}:
+            return None
+        if not text.replace('+', '').replace('-', '').replace(' ', '').isdigit():
             raise ValueError('Contact must contain only digits, +, -, and spaces')
         return v
 

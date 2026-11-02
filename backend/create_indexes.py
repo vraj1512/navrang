@@ -9,6 +9,7 @@ Run this script after deploying to create all necessary database indexes.
 import os
 import asyncio
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import OperationFailure
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -54,10 +55,19 @@ async def create_indexes():
         await db.customers.create_index("name", name="idx_customers_name")
         await db.customers.create_index("contact", name="idx_customers_contact")
         await db.customers.create_index("created_at", name="idx_customers_created_at")
-        # Sparse: only imported rows carry these. The unique munim_user_id is
-        # what makes re-running the old-ERP import safe.
+        # Only imported rows carry a real id. The unique munim_user_id is what
+        # makes re-running the old-ERP import safe. Partial (not sparse): a
+        # sparse unique index would also index the explicit null that every
+        # API-created customer used to carry, blocking all later inserts.
+        try:
+            await db.customers.drop_index("idx_customers_munim_user_id")
+        except OperationFailure:
+            pass
         await db.customers.create_index(
-            "munim_user_id", unique=True, sparse=True, name="idx_customers_munim_user_id"
+            "munim_user_id",
+            unique=True,
+            name="idx_customers_munim_user_id",
+            partialFilterExpression={"munim_user_id": {"$type": "string", "$gt": ""}},
         )
         await db.customers.create_index("family_id", name="idx_customers_family_id")
         await db.customers.create_index("tags", name="idx_customers_tags")
