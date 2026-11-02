@@ -82,7 +82,7 @@ def has_street_expr(field: str = "address") -> Dict[str, Any]:
     }}
     village = {"$toLower": _trim("village")}
     city = {"$toLower": _trim("city")}
-    one_word = {"$eq": [{"$size": {"$split": [street, " "]}}, 1]}
+    one_word = {"$not": {"$regexMatch": {"input": street, "regex": r"\s"}}}
     no_digit = {"$not": {"$regexMatch": {"input": street, "regex": "[0-9]"}}}
     blank = {"$regexMatch": {"input": address, "regex": BLANK_RE, "options": "i"}}
     return {"$and": [
