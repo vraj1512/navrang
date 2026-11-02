@@ -32,6 +32,8 @@ from app.services.customer_directory import (
 )
 from app.services.customer_directory_filters import (
     build_directory_query,
+    has_street,
+    has_street_query,
     is_blank,
     new_erp_query,
     not_blank_query,
@@ -337,7 +339,7 @@ def _family_has_address(members) -> bool:
     make the Families page disagree with the directory's no_address view and
     the address queue.
     """
-    return any(not is_blank(member.get("address")) for member in members)
+    return any(has_street(member) for member in members)
 
 
 @router.get("/customers/families")
@@ -552,7 +554,7 @@ async def _families_without_address() -> list:
     all_ids = await database.db.customers.distinct("family_id", base)
     with_address = await database.db.customers.distinct(
         "family_id",
-        {**base, **not_blank_query("address")},
+        {**base, **has_street_query("address")},
     )
     known = set(with_address)
     return [family_id for family_id in all_ids if family_id not in known]

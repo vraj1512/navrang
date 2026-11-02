@@ -51,13 +51,82 @@ def not_blank_query(field: str) -> Dict[str, Any]:
     return {"$nor": [blank_query(field)]}
 
 
+def _trim(field: str) -> Dict[str, Any]:
+    return {"$trim": {"input": {"$toString": {"$ifNull": ["$" + field, ""]}}}}
+
+
+def has_street_expr(field: str = "address") -> Dict[str, Any]:
+    """Mongo expression: the address is a real street, not a village name.
+
+    A single word with no number (Dhandhusar) or an address that repeats the
+    village/city is not a doorstep. This mirrors customer_mailing._street_of.
+    """
+    address = _trim(field)
+    lower = {"$toLower": address}
+    # At Post Dhandhusar is still Dhandhusar, not a house address.
+    prefix = {"$regexFind": {
+        "input": lower,
+        "regex": r"^(at post |at |post |village |gam |taluka |ta )",
+    }}
+    street = {"$let": {
+        "vars": {"m": prefix},
+        "in": {"$cond": [
+            {"$eq": ["$$m", None]},
+            lower,
+            {"$substrCP": [
+                lower,
+                {"$strLenCP": "$$m.match"},
+                {"$subtract": [{"$strLenCP": lower}, {"$strLenCP": "$$m.match"}]},
+            ]},
+        ]},
+    }}
+    village = {"$toLower": _trim("village")}
+    city = {"$toLower": _trim("city")}
+    one_word = {"$eq": [{"$size": {"$split": [street, " "]}}, 1]}
+    no_digit = {"$not": {"$regexMatch": {"input": street, "regex": "[0-9]"}}}
+    blank = {"$regexMatch": {"input": address, "regex": BLANK_RE, "options": "i"}}
+    return {"$and": [
+        {"$not": blank},
+        {"$not": {"$and": [one_word, no_digit]}},
+        {"$not": {"$eq": [street, village]}},
+        {"$not": {"$eq": [street, city]}},
+    ]}
+
+
+def has_street_query(field: str = "address") -> Dict[str, Any]:
+    return {"$expr": has_street_expr(field)}
+
+
+def no_street_query(field: str = "address") -> Dict[str, Any]:
+    return {"$expr": {"$not": has_street_expr(field)}}
+
+
+def has_street(customer: Dict[str, Any]) -> bool:
+    """Python twin of has_street_expr, including the At/Post prefixes."""
+    address = re.sub(r"\s+", " ", str(customer.get("address") or "")).strip()
+    if is_blank(address):
+        return False
+    normalized = address.casefold()
+    for prefix in ("at post ", "at ", "post ", "village ", "gam ", "taluka ", "ta "):
+        if normalized.startswith(prefix):
+            normalized = normalized[len(prefix):].strip()
+            break
+    village = " ".join(str(customer.get("village") or "").casefold().split())
+    city = " ".join(str(customer.get("city") or "").casefold().split())
+    if normalized and normalized in {village, city, f"{village} {city}".strip()}:
+        return False
+    if normalized and not re.search(r"\d", normalized) and len(normalized.split()) == 1:
+        return False
+    return True
+
+
 def _blank(field: str) -> Dict[str, Any]:
     return blank_query(field)
 
 
 def no_address_query() -> Dict[str, Any]:
     """No street line. A city or village alone cannot be mailed to."""
-    return _blank("address")
+    return no_street_query("address")
 
 
 def no_pincode_query() -> Dict[str, Any]:

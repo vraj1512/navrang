@@ -42,6 +42,12 @@ def _matches(doc, query):
         elif key == "$nor":
             if any(_matches(doc, clause) for clause in condition):
                 return False
+        elif key == "$expr":
+            # The queue's only expression is "no street line". Use the Python
+            # twin so the stand-in and the real query agree on Dhandhusar.
+            from app.services.customer_directory_filters import has_street
+            if has_street(doc):
+                return False
         else:
             value = doc.get(key)
             if isinstance(condition, dict):

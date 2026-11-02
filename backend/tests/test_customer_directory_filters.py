@@ -12,6 +12,7 @@ from app.routers import customers  # noqa: E402
 from app.services.customer_directory_filters import (  # noqa: E402
     blank_query,
     build_directory_query,
+    has_street,
     is_blank,
     not_blank_query,
     no_address_query,
@@ -21,8 +22,17 @@ from app.services.customer_directory_filters import (  # noqa: E402
 
 
 def test_no_address_needs_a_street_line():
-    assert no_address_query() == blank_query("address")
+    assert "$expr" in no_address_query()
     assert no_pincode_query() == blank_query("pincode")
+
+
+def test_village_names_are_not_streets():
+    assert has_street({"address": "Dhandhusar", "village": "Dhandhusar"}) is False
+    assert has_street({"address": "dhandhusar", "city": "Junagadh"}) is False
+    assert has_street({"address": "At Post Dhandhusar", "village": "Dhandhusar"}) is False
+    assert has_street({"address": "Main Road", "city": "Junagadh"}) is True
+    assert has_street({"address": "Plot 12, Dhandhusar", "village": "Dhandhusar"}) is True
+    assert has_street({"address": "", "city": "Junagadh"}) is False
 
 
 def test_blank_matches_every_legacy_placeholder_and_keeps_place_names():
@@ -73,9 +83,7 @@ def test_families_without_address_uses_distinct_members(monkeypatch):
 
     assert result == ["f1", "f3"]
     assert db.customers.distinct.await_count == 2
-    assert db.customers.distinct.call_args_list[1].args[1]["$nor"] == [
-        blank_query("address")
-    ]
+    assert "$expr" in db.customers.distinct.call_args_list[1].args[1]
 
 def test_family_address_requires_a_street_line():
     assert customers._family_has_address([{"city": "Sihor"}, {"village": "Budhel"}]) is False
