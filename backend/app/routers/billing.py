@@ -972,20 +972,37 @@ async def save_location(
 # Path is /billing/customer-search to avoid conflict with
 # customers router's GET /customers/{customer_id} which would capture "search"
 
+def _customer_search_query(raw: str) -> dict:
+    """Every word must match the name or phone, in any order.
+
+    "Vijay Gohel" must find "Vijaykumar Gohel" and "Gohel Vijay". A phone
+    token also matches when the stored number has spaces, dashes or +91.
+    """
+    tokens = [token for token in str(raw or "").strip().split() if token][:8]
+    if not tokens:
+        return {"deleted_at": None, "id": "__no_customer_search__"}
+    clauses = []
+    for token in tokens:
+        digits = re.sub(r"\D", "", token)
+        contact_regex = (
+            r"\D*".join(re.escape(ch) for ch in digits)
+            if len(digits) >= 3
+            else re.escape(token)
+        )
+        clauses.append({"$or": [
+            {"name": {"$regex": re.escape(token), "$options": "i"}},
+            {"contact": {"$regex": contact_regex, "$options": "i"}},
+        ]})
+    return {"deleted_at": None, "$and": clauses}
+
+
 @router.get("/billing/customer-search")
 async def search_customers_for_billing(
     q: str = Query(..., min_length=2, description="Search by name, phone, or WhatsApp"),
     current_user: dict = Depends(get_current_user)
 ):
     """Search customers for POS billing — returns ALL matching customers (name A→Z)"""
-    safe_q = re.escape(q.strip())
-    query = {
-        "deleted_at": None,
-        "$or": [
-            {"name": {"$regex": safe_q, "$options": "i"}},
-            {"contact": {"$regex": safe_q, "$options": "i"}},
-        ]
-    }
+    query = _customer_search_query(q)
     cursor = database.db.customers.find(query).sort("name", 1)
     results = []
     async for doc in cursor:

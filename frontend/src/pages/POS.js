@@ -23,6 +23,7 @@ import { stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
 import SplitRateEditor, { splitRateError } from '../components/SplitRateEditor';
 import { calculateSplitRate, serializeRateSplits } from '../utils/rateSplits';
+import { loadRecentSearches, rememberSearch } from './posSearchHistory';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const PURITY_OPTIONS = ['24K', '22K', '21K', '20K', '18K', '14K', '9K', '24K Bar', '24K Coin', 'Silver', '999 Silver Bar', '98 Silver Chorsa', 'Platinum'];
@@ -161,44 +162,78 @@ function StepProgress({ current }) {
 
 // ─── Customer Search ─────────────────────────────────────────────────────────
 function CustomerSearch({ onSelect }) {
-  const [q, setQ] = useState(''), [results, setResults] = useState([]), [show, setShow] = useState(false), [loading, setLoading] = useState(false), [searched, setSearched] = useState(false);
+  const [q, setQ] = useState(''), [results, setResults] = useState([]), [recent, setRecent] = useState(() => loadRecentSearches()), [show, setShow] = useState(false), [loading, setLoading] = useState(false), [searched, setSearched] = useState(false), [active, setActive] = useState(-1);
   const ref = useRef(null), timer = useRef(null), requestRef = useRef(0);
   useEffect(() => { const h = e => { if (ref.current && !ref.current.contains(e.target)) setShow(false); }; document.addEventListener('mousedown', h); return () => { document.removeEventListener('mousedown', h); clearTimeout(timer.current); requestRef.current += 1; }; }, []);
   const search = useCallback(async (value) => {
     const v = value.trim(), requestId = ++requestRef.current;
-    if (v.length < 2) { setResults([]); setSearched(false); setShow(false); setLoading(false); return; }
+    if (v.length < 2) { setResults([]); setSearched(false); setShow(v.length === 0); setLoading(false); setActive(-1); return; }
     setLoading(true);
     try {
       const r = await get(`/billing/customer-search?q=${encodeURIComponent(v)}`);
       if (requestId !== requestRef.current) return;
-      setResults(r.data || r || []); setSearched(true); setShow(true);
+      setResults(r.data || r || []); setSearched(true); setShow(true); setActive(-1);
     } catch {
       if (requestId !== requestRef.current) return;
       setResults([]); setSearched(false); setShow(false);
     } finally { if (requestId === requestRef.current) setLoading(false); }
   }, []);
+  const hasQuery = Boolean(q.trim());
+  const options = hasQuery ? results : recent;
+  const menuOpen = show && (hasQuery ? searched : recent.length > 0);
+  const choose = (customer) => {
+    if (hasQuery) setRecent(rememberSearch(q));
+    requestRef.current += 1;
+    onSelect(customer);
+    setQ(''); setShow(false); setSearched(false); setLoading(false); setActive(-1);
+  };
+  const applyRecent = (term) => {
+    setQ(term); setShow(false); setSearched(false); setActive(-1);
+    search(term);
+  };
+  const onKeyDown = (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!menuOpen) setShow(true);
+      setActive((index) => Math.min(index + 1, Math.max(options.length - 1, 0)));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive((index) => Math.max(index - 1, 0));
+    } else if (event.key === 'Enter' && menuOpen && active >= 0 && options[active]) {
+      event.preventDefault();
+      if (hasQuery) choose(options[active]); else applyRecent(options[active]);
+    } else if (event.key === 'Escape') {
+      setShow(false); setActive(-1);
+    }
+  };
   return (
     <div ref={ref} className="relative">
       <div className="relative">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-        <input value={q} onChange={e => { const value = e.target.value; requestRef.current += 1; setQ(value); setShow(false); setSearched(false); setLoading(false); clearTimeout(timer.current); timer.current = setTimeout(() => search(value), 300); }}
-          onFocus={() => searched && setShow(true)}
+        <input value={q} onChange={e => { const value = e.target.value; requestRef.current += 1; setQ(value); setShow(value.trim() === ''); setSearched(false); setLoading(false); setActive(-1); clearTimeout(timer.current); timer.current = setTimeout(() => search(value), 300); }}
+          onFocus={() => { if (hasQuery ? searched : recent.length > 0) setShow(true); }}
+          onKeyDown={onKeyDown}
           placeholder="Find existing customer by name or phone"
           aria-label="Search existing customers"
+          role="combobox"
+          aria-expanded={menuOpen}
+          aria-controls="pos-customer-search-results"
+          aria-autocomplete="list"
+          autoComplete="off"
           className="w-full h-11 pl-10 pr-10 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition-all" />
         {loading && <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-emerald-600" size={16} />}
       </div>
-      {show && searched && (
-        <div className="absolute z-30 w-full mt-2 overflow-hidden bg-white rounded-lg border border-slate-200 shadow-xl shadow-slate-900/10">
+      {menuOpen && (
+        <div id="pos-customer-search-results" className="absolute z-30 w-full mt-2 overflow-hidden bg-white rounded-lg border border-slate-200 shadow-xl shadow-slate-900/10">
           <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-100">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Existing customers</span>
-            <span className="text-[10px] text-slate-400">{results.length} found</span>
+            <span className="text-[10px] font-bold uppercase text-slate-500">{hasQuery ? 'Existing customers' : 'Recent searches'}</span>
+            <span className="text-[10px] text-slate-400">{hasQuery ? `${results.length} found` : `${recent.length} recent`}</span>
           </div>
-          {results.length > 0 ? (
-            <div className="max-h-72 overflow-auto divide-y divide-slate-100">
-              {results.map(c => (
-                <button type="button" key={c.id} onClick={() => { requestRef.current += 1; onSelect(c); setQ(''); setShow(false); setSearched(false); setLoading(false); }}
-                  className="group w-full min-h-[58px] text-left px-3 py-2.5 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none transition-colors">
+          {hasQuery ? (results.length > 0 ? (
+            <div role="listbox" className="max-h-72 overflow-auto divide-y divide-slate-100">
+              {results.map((c, index) => (
+                <button type="button" role="option" aria-selected={index === active} key={c.id} onMouseEnter={() => setActive(index)} onClick={() => choose(c)}
+                  className={`group w-full min-h-[58px] text-left px-3 py-2.5 focus:outline-none transition-colors ${index === active ? 'bg-emerald-50' : 'hover:bg-emerald-50 focus:bg-emerald-50'}`}>
                   <div className="flex items-center gap-3">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-700"><User size={16} /></span>
                     <span className="min-w-0 flex-1">
@@ -214,6 +249,17 @@ function CustomerSearch({ onSelect }) {
             <div className="px-4 py-4 text-center">
               <p className="text-sm font-semibold text-slate-700">No existing customer found</p>
               <p className="mt-0.5 text-xs text-slate-500">Enter the new customer details below.</p>
+            </div>
+          )) : (
+            <div role="listbox" className="max-h-72 overflow-auto divide-y divide-slate-100">
+              {recent.map((term, index) => (
+                <button type="button" role="option" aria-selected={index === active} key={term} onMouseEnter={() => setActive(index)} onClick={() => applyRecent(term)}
+                  className={`group flex w-full min-h-[44px] items-center gap-3 px-3 py-2.5 text-left focus:outline-none transition-colors ${index === active ? 'bg-emerald-50' : 'hover:bg-emerald-50 focus:bg-emerald-50'}`}>
+                  <Search size={15} className="shrink-0 text-slate-400 group-hover:text-emerald-600" />
+                  <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{term}</span>
+                  <ChevronRight size={15} className="shrink-0 text-slate-300 group-hover:text-emerald-600" />
+                </button>
+              ))}
             </div>
           )}
         </div>
