@@ -170,6 +170,26 @@ async def create_database_indexes():
         # CRITICAL FIX: Add phone number index for fast customer lookup by phone
         # This is used on every order creation when searching for existing customers
         await safe_create_index(db.customers, "contact", name="idx_customers_contact")
+        # Old-ERP identity. Unique so a re-run of the Munim importer cannot
+        # insert the same legacy customer twice.
+        #
+        # This must be PARTIAL, not sparse. A sparse unique index still indexes
+        # a document where the field exists with a null value, so one
+        # API-created customer with `munim_user_id: None` made every later
+        # customer insert fail with E11000 on `{munim_user_id: null}`. The API
+        # reported that as "Customer with phone number <x> already exists",
+        # even when no customer had that phone. Only real string ids are
+        # indexed now, so any number of new-ERP customers can share the absent
+        # value. safe_create_index migrates the old sparse definition in place.
+        await safe_create_index(
+            db.customers,
+            "munim_user_id",
+            unique=True,
+            name="idx_customers_munim_user_id",
+            partialFilterExpression={
+                "munim_user_id": {"$type": "string", "$gt": ""},
+            },
+        )
 
         # Suppliers collection
         await safe_create_index(db.suppliers, "id", unique=True, name="idx_suppliers_id")

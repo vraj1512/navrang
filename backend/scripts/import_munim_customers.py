@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 
 from pymongo import MongoClient
+from pymongo.errors import OperationFailure
 
 IST = timezone(timedelta(hours=5, minutes=30))
 FILL_FIELDS = [
@@ -349,10 +350,19 @@ def main():
     records = payload["customers"][: args.limit or None]
 
     client, db = connect()
-    # The database-level guard against a double import. Safe to create on an
-    # existing collection: rows without munim_user_id are ignored by sparse.
+    # The database-level guard against a double import. Partial (not sparse):
+    # only documents with a real string id are indexed, so rows without a
+    # munim id can coexist. Sparse would index an explicit null and allow only
+    # one customer without the field.
+    try:
+        db.customers.drop_index("idx_customers_munim_user_id")
+    except OperationFailure:
+        pass
     db.customers.create_index(
-        "munim_user_id", unique=True, sparse=True, name="idx_customers_munim_user_id"
+        "munim_user_id",
+        unique=True,
+        name="idx_customers_munim_user_id",
+        partialFilterExpression={"munim_user_id": {"$type": "string", "$gt": ""}},
     )
     db.customers.create_index("family_id", name="idx_customers_family_id")
     existing_docs, by_munim, by_phone, by_name_city = load_existing(db)

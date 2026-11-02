@@ -89,7 +89,16 @@ async def create_customer(
         customer.contact = sanitized_phone
 
     customer_obj = Customer(**customer.dict())
-    
+
+    # Never write optional fields as explicit nulls. The customers collection
+    # has unique indexes on fields that are absent for most rows (notably
+    # munim_user_id, the old-ERP id). A unique index treats an explicit null as
+    # a value, so dumping the full model — which includes every Optional field
+    # as None — made the second such customer impossible to insert. The
+    # resulting DuplicateKeyError was reported as "phone number already
+    # exists", pointing at a phone that did not exist (or at "None").
+    insert_doc = customer_obj.dict(exclude_none=True)
+
     try:
         if customer_obj.contact:
             # Only a real phone can identify an existing customer. A null/empty
@@ -101,7 +110,7 @@ async def create_customer(
                     "deleted_at": None
                 },
                 {
-                    "$setOnInsert": customer_obj.dict()
+                    "$setOnInsert": insert_doc
                 },
                 upsert=True,
                 return_document=False
@@ -112,14 +121,27 @@ async def create_customer(
                     detail=f"Customer with phone number {customer_obj.contact} already exists"
                 )
         else:
-            await database.db.customers.insert_one(customer_obj.dict())
+            await database.db.customers.insert_one(insert_doc)
 
         return customer_obj
-    except DuplicateKeyError:
+    except DuplicateKeyError as exc:
+        # A DuplicateKeyError does not prove the phone is taken: several
+        # unique indexes exist on this collection (id, contact, munim_user_id).
+        # Name the real conflict instead of blaming the phone.
+        key_pattern = (getattr(exc, "details", None) or {}).get("keyPattern") or {}
+        if "contact" in key_pattern:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Customer with phone number {customer_obj.contact} already exists"
+            ) from exc
+        logging.exception(
+            "Customer create hit unique index %s (contact=%s)",
+            key_pattern, customer_obj.contact,
+        )
         raise HTTPException(
             status_code=409,
-            detail=f"Customer with phone number {customer_obj.contact} already exists"
-        )
+            detail="Could not create the customer because a duplicate record exists. Please retry.",
+        ) from exc
 
 @router.get("/customers")
 async def get_customers(
