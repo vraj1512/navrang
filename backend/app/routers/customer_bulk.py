@@ -23,7 +23,7 @@ from pymongo import UpdateOne
 
 from app import database
 from app.dependencies import require_customer_access
-from app.services.customer_directory_filters import is_blank
+from app.services.customer_directory_filters import has_street, is_blank
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -137,11 +137,11 @@ async def _fill_blank(ids: List[str], fields: Dict[str, str], now: str) -> int:
         doc_id = doc.get("id")
         if not doc_id:
             continue
-        set_values = {
-            field: value
-            for field, value in fields.items()
-            if _blank(doc.get(field))
-        }
+        set_values = {}
+        for field, value in fields.items():
+            missing = not has_street(doc) if field == "address" else _blank(doc.get(field))
+            if missing:
+                set_values[field] = value
         if not set_values:
             continue
         set_values["updated_at"] = now

@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, validator
 
 from app import database
 from app.dependencies import require_customer_access
-from app.services.customer_directory_filters import blank_query, is_blank
+from app.services.customer_directory_filters import blank_query, has_street, is_blank, no_address_query
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
 
@@ -45,7 +45,7 @@ def _all(*clauses: dict) -> dict:
 
 ACTIVE = {"deleted_at": None}
 # No street line: a city or village alone cannot be mailed to.
-NO_ADDRESS = blank_query("address")
+NO_ADDRESS = no_address_query()
 NO_PINCODE = blank_query("pincode")
 
 
@@ -56,7 +56,7 @@ def _summary(doc: dict) -> dict:
 def _needs(doc: dict) -> dict:
     """Python twin of the query above, used by tests and callers that already
     hold the document. Delegates to the shared blank rule."""
-    no_address = is_blank(doc.get("address"))
+    no_address = not has_street(doc)
     no_pincode = is_blank(doc.get("pincode"))
     return {"no_address": no_address, "no_pincode": no_pincode}
 

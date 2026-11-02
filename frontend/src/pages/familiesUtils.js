@@ -1,5 +1,5 @@
 /** Label and search helpers for the Families page. */
-import { isBlankText } from '../features/customers2/lib/blank';
+import { hasStreetText } from '../features/customers2/lib/blank';
 
 export function familyGroupLabel(family) {
   if (family?.group_mixed) return 'Mixed group';
@@ -44,7 +44,7 @@ export const FAMILY_STATUS_FILTERS = [
 export function familyHasAddress(family) {
   if (typeof family?.has_address === 'boolean') return family.has_address;
   // Same rule as the API: a village or city alone cannot be mailed to.
-  return (family?.members || []).some((member) => !isBlankText(member?.address));
+  return (family?.members || []).some((member) => hasStreetText(member));
 }
 
 export function familyMatchesStatus(family, status) {

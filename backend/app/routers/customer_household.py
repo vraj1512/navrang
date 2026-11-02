@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app import database
 from app.dependencies import require_customer_access
-from app.services.customer_directory_filters import is_blank
+from app.services.customer_directory_filters import has_street
 
 router = APIRouter()
 
@@ -87,7 +87,7 @@ def build_household(
     # A village or city alone cannot be mailed to, so it does not count as an
     # address here. This matches the directory's no_address view, the address
     # queue and the mailing export.
-    has_address = any(not is_blank(m.get("address")) for m in ordered)
+    has_address = any(has_street(m) for m in ordered)
     legacy_dates = [
         str(m.get("legacy_last_invoice_date"))
         for m in ordered
