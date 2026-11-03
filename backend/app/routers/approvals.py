@@ -23,7 +23,14 @@ from app.dependencies import (
     firm_scope_filter, firm_document_guard, require_document_firm,
 )
 
-_approval_guard = firm_document_guard("pending_approvals", "approval_id")
+# The approvals list is firm-scoped like the supplier books: the IE1 owner-wide
+# view deliberately includes NJ rows. Without this exception an admin in that
+# view could SEE every pending entry but every approve/reject returned
+# 404 "Not found" from the cross-firm write guard. Only admins may cross firms;
+# staff still get 404 for the other firm's rows.
+_approval_guard = firm_document_guard(
+    "pending_approvals", "approval_id", allow_admin_cross_firm=True
+)
 from app.services.cache_service import invalidate_cache
 from app.services.r2_service import get_r2_client
 
@@ -512,12 +519,19 @@ async def bulk_approve_entries(
     # Track self-approval attempts for security monitoring
     self_approval_attempts = []
 
+    is_admin = current_user.get("role") == UserRole.ADMIN.value
+
     for approval_id in approval_ids:
         try:
             # SECURITY: Get approval first to validate before atomic update
             approval = await database.db.pending_approvals.find_one({"id": approval_id})
             if approval:
-                require_document_firm(approval, request)
+                # Admin in the IE1 owner-wide view may clear an NJ row; the
+                # list shows it there, so rejecting the write with 404 would
+                # leave the entry stuck. Staff remain firm-locked.
+                require_document_firm(
+                    approval, request, allow_cross_firm=is_admin
+                )
             if not approval:
                 results["failed"].append({
                     "id": approval_id,
@@ -662,6 +676,15 @@ async def edit_and_approve_entry(
     original_approval = await database.db.pending_approvals.find_one({"id": approval_id})
     if not original_approval:
         raise HTTPException(status_code=404, detail="Approval not found")
+
+    # Same owner-wide rule as approve/reject. This endpoint previously skipped
+    # the firm check entirely, so it both blocked the legitimate IE1-admin case
+    # and allowed any caller with approvals access to edit the other firm's row.
+    require_document_firm(
+        original_approval,
+        request,
+        allow_cross_firm=current_user.get("role") == UserRole.ADMIN.value,
+    )
 
     # SECURITY FIX: Four-eyes principle - prevent self-approval
     if original_approval.get("submitted_by") == current_user.get("username"):

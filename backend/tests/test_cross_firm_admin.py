@@ -148,8 +148,13 @@ def test_cross_firm_note_reaches_the_audit_details():
     assert cross_firm_write_note(SimpleNamespace(state=SimpleNamespace())) == {}
 
 
-def test_only_the_supplier_collections_opt_in():
-    """A structural guard: if someone opts invoices in later, this fails."""
+def test_only_the_supplier_books_and_approvals_opt_in():
+    """A structural guard: if someone opts invoices in later, this fails.
+
+    Approvals joined the list because the IE1 owner-wide view lists NJ pending
+    entries; without the exception they were visible but every approve/reject
+    returned 404. Invoices and advances stay strict.
+    """
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1]
@@ -159,4 +164,9 @@ def test_only_the_supplier_collections_opt_in():
         if "allow_admin_cross_firm=True" in text:
             opted.append(path.name)
 
-    assert sorted(opted) == ["jewellery.py", "settlements.py", "supplier_returns.py"]
+    assert sorted(opted) == [
+        "approvals.py",
+        "jewellery.py",
+        "settlements.py",
+        "supplier_returns.py",
+    ]
