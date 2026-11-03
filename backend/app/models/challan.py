@@ -12,6 +12,7 @@ from app.utils.datetime_utils import get_ist_now_isoformat
 PURITY_HSN_MAP = {
     "22K": "7113", "18K": "7113", "14K": "7113", "9K": "7113",
     "Gold": "7113", "gold": "7113",
+    "Unrefined Gold": "7108", "Dore": "7108",
     "Silver": "7114", "silver": "7114",
     "925 Silver": "7114", "92.5 Silver": "7114",
     "999 Silver": "7114", ".999 Silver": "7114",
