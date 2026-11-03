@@ -106,7 +106,8 @@ doc = {
     },
 }
 
-tmp = out_file + ".tmp"
+# Unique temp name: a slow run must never move another run's temp file.
+tmp = f"{out_file}.{os.getpid()}.tmp"
 with open(tmp, "w") as f:
     json.dump(doc, f, indent=1)
 os.replace(tmp, out_file)
