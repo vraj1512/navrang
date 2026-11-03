@@ -11,13 +11,13 @@ import {
 
 // HSN lookup by purity — mirrors PURITY_HSN_MAP in models/challan.py
 const PURITY_HSN_MAP = {
-  '22K': '7113', '18K': '7113', '14K': '7113', '9K': '7113', 'Gold': '7113',
+  '22K': '7113', '18K': '7113', '14K': '7113', '9K': '7113', 'Gold': '7113', 'Unrefined Gold': '7108',
   'Silver': '7114', '925 Silver': '7114', '92.5 Silver': '7114',
   '999 Silver': '7114', '.999 Silver': '7114', '98 Silver': '7114',
   'Platinum': '7115',
 };
 
-const PURITY_OPTIONS = ['22K', '18K', '14K', '9K', 'Silver', '925 Silver', '999 Silver', '98 Silver', 'Platinum', 'Other'];
+const PURITY_OPTIONS = ['22K', '18K', '14K', '9K', 'Unrefined Gold', 'Silver', '925 Silver', '999 Silver', '98 Silver', 'Platinum', 'Other'];
 const PURPOSE_OPTIONS = ['Job Work', 'Sale on Approval', 'Payment', 'Exhibition', 'Branch Transfer', 'Other'];
 
 const BLANK_ITEM = { description: '', purity: 'Silver', hsn: '7114', gross_weight: '', net_weight: '', stone_weight: '', taxable_value: '' };
