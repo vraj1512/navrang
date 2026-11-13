@@ -36,15 +36,46 @@ class FakeCollection:
         self.rows = rows or []
         self.updates = []
 
-    def find(self, *_args, **_kwargs):
-        return Cursor(self.rows)
+    def find(self, query=None, *_args, **_kwargs):
+        rows = self.rows
+        # Honour the status filter the endpoint applies: cancelled invoices
+        # release their serial, so they must not appear in the high-water mark.
+        status_filter = (query or {}).get("status")
+        if isinstance(status_filter, dict) and "$ne" in status_filter:
+            rows = [r for r in rows if r.get("status") != status_filter["$ne"]]
+        return Cursor(rows)
 
     async def update_one(self, query, update, upsert=False):
         self.updates.append((query, update))
 
+        class Result:
+            matched_count = 1
+            upserted_id = None
+
+        return Result()
+
+    async def insert_one(self, document):
+        self.inserted = getattr(self, "inserted", [])
+        self.inserted.append(document)
+
+    async def find_one(self, *_args, **_kwargs):
+        return getattr(self, "single", None)
+
+    async def count_documents(self, *_args, **_kwargs):
+        return 0
+
 
 def install(monkeypatch, invoice_numbers):
-    invoices = FakeCollection([{"invoice_number": n} for n in invoice_numbers])
+    """`invoice_numbers` items are a number, or a (number, status) pair."""
+    rows = []
+    for entry in invoice_numbers:
+        if isinstance(entry, tuple):
+            number, status = entry
+            rows.append({"invoice_number": number, "status": status})
+        else:
+            rows.append({"invoice_number": entry, "status": "Finalized"})
+
+    invoices = FakeCollection(rows)
     counters = FakeCollection()
     audits = FakeCollection()
     monkeypatch.setattr(billing.database, "db", SimpleNamespace(
@@ -87,3 +118,74 @@ def test_force_allows_reusing_a_number(monkeypatch):
     reset(100, force=True)
 
     assert counters.updates[0][1]["$set"]["sequence_value"] == 99
+
+
+def test_cancelled_serial_still_blocks_its_number(monkeypatch):
+    """A cancelled invoice keeps its number reserved.
+
+    Production state on 2026-11-06: 0157 finalized, 0158 and 0160 cancelled.
+    The allocator skips any serial an invoice already holds, so 0158 is not
+    free. Resetting to it must be refused, and the message must name the number
+    the allocator will actually take next.
+    """
+    install(
+        monkeypatch,
+        [
+            ("NJ/1/INV/0157", "Finalized"),
+            ("NJ/1/INV/0158", "Cancelled"),
+            ("NJ/1/INV/0160", "Cancelled"),
+        ],
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        reset(158)
+
+    assert exc.value.status_code == 409
+    assert "through 160 are already used" in exc.value.detail
+    assert "next free number is NJ/1/INV/0161" in exc.value.detail
+
+
+def test_repair_counter_counts_cancelled_serials(monkeypatch):
+    """Repair must land on the highest occupied serial, cancelled included.
+
+    Counting only live invoices left the counter at 157 while 0158 and 0160
+    were still reserved, so the operator could not tell which number the next
+    invoice would receive.
+    """
+    counters = install(
+        monkeypatch,
+        [
+            ("NJ/1/INV/0157", "Finalized"),
+            ("NJ/1/INV/0158", "Cancelled"),
+            ("NJ/1/INV/0160", "Cancelled"),
+        ],
+    )
+    counters.single = {"sequence_value": 150}
+
+    result = asyncio.run(
+        billing.repair_invoice_counter(
+            request=None,
+            firm_id="NJ",
+            current_user={"username": "test", "role": "admin"},
+        )
+    )
+
+    assert result["new_sequence"] == 160
+    assert counters.updates[0][1]["$set"]["sequence_value"] == 160
+
+
+def test_a_live_invoice_still_blocks_its_own_serial(monkeypatch):
+    """Cancelled rows are ignored; live ones never are."""
+    install(
+        monkeypatch,
+        [
+            ("NJ/1/INV/0158", "Cancelled"),
+            ("NJ/1/INV/0159", "Finalized"),
+        ],
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        reset(159)
+
+    assert exc.value.status_code == 409
+    assert "through 159" in exc.value.detail

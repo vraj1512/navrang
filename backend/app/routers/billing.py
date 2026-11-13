@@ -4029,11 +4029,13 @@ async def repair_invoice_counter(
 ):
     """Safely lower a jumped-ahead invoice counter down to the first unused number.
 
-    Never reuses a number that was ever issued: the target is the high-water mark
-    across all live (non-cancelled) invoice numbers AND numbers permanently consumed
-    via finalized-to-estimate. Refuses to run while a bill is mid-finalize so it can
-    never race the counter increment. Only moves the counter when it disagrees with
-    the true high-water mark. Admin-only, audited.
+    The target is the high-water mark across every invoice serial in use, whatever
+    its status, plus numbers permanently consumed via finalized-to-estimate. Taking
+    only live invoices (the original rule) left the counter below serials a
+    cancelled bill still holds, so the allocator had to skip them and the operator
+    could not tell which number the next invoice would get. Refuses to run while a
+    bill is mid-finalize so it can never race the counter increment. Only moves the
+    counter when it disagrees with the true high-water mark. Admin-only, audited.
     """
     firm_id = (firm_id or "NJ").strip()
     if firm_id not in _VALID_INVOICE_FIRMS:
@@ -4056,7 +4058,7 @@ async def repair_invoice_counter(
 
     prefix = _invoice_number_prefix(firm_id)
     number_regex = f"^{re.escape(prefix)}\\d+$"
-    query = {"invoice_number": {"$regex": number_regex}, "status": {"$ne": InvoiceStatus.CANCELLED.value}, **firm_scope}
+    query = {"invoice_number": {"$regex": number_regex}, **firm_scope}
 
     highest_sequence = 0
     async for inv in database.db.invoices.find(query, {"invoice_number": 1}):
@@ -4133,8 +4135,17 @@ async def reset_invoice_counter(
     firm_id = verify_firm_access(firm_id, request)
     counter_key = f"invoice_number_{firm_id}"
 
-    # Never reuse a number already present on an invoice or marked consumed by audit.
-    # The explicit force flag remains the only opt-in for an exceptional correction.
+    # Refuse any number already present on an invoice, whatever its status.
+    #
+    # This mirrors the allocator: `_allocate_next_invoice_number_in_session`
+    # increments the counter and skips a serial that any invoice already holds,
+    # cancelled included. Counting only live invoices here (the first attempt at
+    # this fix) made the endpoint accept 158 while the allocator would walk past
+    # it to 161, so the operator set 158 and still did not get 0161. A guard
+    # that disagrees with the allocator is worse than no guard.
+    #
+    # The explicit force flag remains the only opt-in for an exceptional
+    # correction.
     if not force:
         firm_scope = (
             {"firm_id": "IE1"}
@@ -4161,7 +4172,13 @@ async def reset_invoice_counter(
         if new_start <= highest_sequence:
             raise HTTPException(
                 status_code=409,
-                detail=f"Cannot reset to {new_start}: invoice numbers through {highest_sequence} are already used. Choose a higher number or use the audited repair flow.",
+                detail=(
+                    f"Cannot reset to {new_start}: invoice numbers through "
+                    f"{highest_sequence} are already used. The next free number is "
+                    f"{_format_invoice_number_for_firm(firm_id, highest_sequence + 1)}. "
+                    "Use that number, or run Repair Counter to set the counter to "
+                    "the highest serial already issued."
+                ),
             )
 
     # Set counter to new_start - 1 so first invoice generated gets new_start
