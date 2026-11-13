@@ -384,9 +384,24 @@ class Config:
         if cls.CASHFREE_RELEASE_POLICY not in {"settled", "verified"}:
             raise ValueError("CASHFREE_RELEASE_POLICY must be either 'settled' or 'verified'.")
         if cls.ENVIRONMENT.lower() == "production" and cls.CASHFREE_PAYMENT_POSTING_ENABLED:
-            if cls.CASHFREE_RELEASE_POLICY != "settled":
-                raise ValueError(
-                    "Production Cashfree posting requires CASHFREE_RELEASE_POLICY=settled."
+            # Owner decision 2026-11-08: `verified` is now allowed in
+            # production, not just `settled`. Both values are validated above,
+            # so anything reaching here is one of the two.
+            #
+            # `settled` holds an invoice frozen until Cashfree transfers the
+            # money with a UTR, which for T+1 cards means the invoice cannot be
+            # edited, collected against, split or reverted for a day, and the
+            # payment cannot be posted, so a customer standing at the counter
+            # cannot get an invoice showing what they just paid.
+            #
+            # With `verified`, posting trusts Cashfree's PAID status instead of
+            # waiting for the transfer. That is the owner's risk call, and it is
+            # recorded in the payment audit entry (`release_policy`). Counter
+            # risk: a chargeback after goods are released.
+            if cls.CASHFREE_RELEASE_POLICY == "verified":
+                logging.warning(
+                    "Cashfree release policy is 'verified' in production: "
+                    "payments post on Cashfree PAID without waiting for settlement."
                 )
         if cls.ENVIRONMENT.lower() == "production" and cls.CASHFREE_REFUNDS_ENABLED:
             raise ValueError(
