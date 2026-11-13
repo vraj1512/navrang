@@ -8,6 +8,7 @@ ERP so the owner has one source of truth.
 
 from copy import deepcopy
 from datetime import datetime, timezone
+import math
 from typing import Any
 
 from app import database
@@ -47,6 +48,11 @@ def _clamp(value: Any, low: float, high: float, fallback: float) -> float:
     try:
         number = float(value)
     except (TypeError, ValueError):
+        return fallback
+    # Audit F7: min/max with NaN returns the low bound (pct → 0 → ₹0/g gold
+    # quote) and +inf clamps to the high bound (18K at full 24K price).
+    # Non-finite input is invalid: fall back to the profile default.
+    if not math.isfinite(number):
         return fallback
     return min(high, max(low, number))
 

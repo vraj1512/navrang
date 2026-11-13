@@ -11,6 +11,7 @@ Complete order lifecycle:
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import date, timedelta, datetime
+from decimal import Decimal
 from typing import Optional, List
 import hashlib
 import json
@@ -48,6 +49,7 @@ from app.dependencies import (
 from app.utils.datetime_utils import get_ist_now_isoformat, get_ist_now
 from app.utils.audit import create_audit_log
 from app.utils.gold_rates import GOLD_21K_FACTOR
+from app.utils.money_utils import money_round, to_decimal
 from app.utils.doc_utils import sanitize_doc
 from app.utils.pagination import paginate_results
 from app.services.r2_service import delete_files_from_r2
@@ -279,20 +281,24 @@ async def get_rate_for_purity(purity: str, rate_date: Optional[str] = None) -> f
     if normalized == '20K':
         saved_rate_20k = rate.get("rate_20k")
         if saved_rate_20k and saved_rate_20k > 0:
-            return round(saved_rate_20k, 2)
-        return round(rate_24k * 0.89, 2)
+            return float(money_round(saved_rate_20k))
+        # Audit F3: Decimal HALF-UP, not banker's round() (14200.5×0.89 tie).
+        return float(money_round(to_decimal(rate_24k) * Decimal("0.89")))
 
     multipliers = {
-        '24K': 1.0,
-        '22K': rate["rate_22k"] / rate_24k if rate["rate_22k"] else 0.916,
-        '18K': 0.75,
-        '14K': 0.585,
+        '24K': Decimal('1'),
+        '22K': (
+            to_decimal(rate["rate_22k"]) / to_decimal(rate_24k)
+            if rate["rate_22k"] else Decimal("0.916")
+        ),
+        '18K': Decimal("0.75"),
+        '14K': Decimal("0.585"),
         # Exact 21/24 factor from the shared helper (rounded-rate-derived
         # factor would distort the result by up to half a paisa).
-        '21K': float(GOLD_21K_FACTOR),
+        '21K': GOLD_21K_FACTOR,
     }
 
-    return round(rate_24k * multipliers.get(normalized, 0.916), 2)
+    return float(money_round(to_decimal(rate_24k) * multipliers.get(normalized, Decimal("0.916"))))
 
 
 async def validate_gold_rate(client_rate: float, purity: str = "22K") -> float:
@@ -1371,7 +1377,7 @@ def _payment_request_fingerprint(payment_data: OrderPaymentCreate) -> str:
     if hasattr(payment_method, "value"):
         payment_method = payment_method.value
     canonical = {
-        "amount": round(float(payment_data.amount or 0), 2),
+        "amount": float(money_round(payment_data.amount or 0)),
         "payment_date": payment_data.payment_date,
         "payment_method": str(payment_method),
         "notes": payment_data.notes,
@@ -1420,16 +1426,18 @@ def _payment_balance_projection(order: dict, payment_amount: float) -> tuple[boo
     stored_balance = float(
         order.get("balance_remaining", order["grand_total"] - current_total_paid)
     )
-    current_balance = max(round(stored_balance, 2), 0.0)
+    # Audit F3: every rupee amount below goes through Decimal HALF-UP, not
+    # banker's round(), so exact half-paise ties never lose a paisa.
+    current_balance = max(float(money_round(stored_balance)), 0.0)
     grand_total = float(order.get("grand_total", 0) or 0)
     existing_overpayment = max(
-        round(float(order.get("overpayment_amount", 0) or 0), 2),
-        round(current_total_paid - grand_total, 2),
-        round(-stored_balance, 2),
+        float(money_round(order.get("overpayment_amount", 0) or 0)),
+        float(money_round(to_decimal(current_total_paid) - to_decimal(grand_total))),
+        float(money_round(-stored_balance)),
         0.0,
     )
-    new_excess = max(round(payment_amount - current_balance, 2), 0.0)
-    overpayment_after = round(existing_overpayment + new_excess, 2)
+    new_excess = max(float(money_round(to_decimal(payment_amount) - to_decimal(current_balance))), 0.0)
+    overpayment_after = float(money_round(to_decimal(existing_overpayment) + to_decimal(new_excess)))
     if overpayment_after > 1.0 + PAYMENT_TOLERANCE:
         raise HTTPException(
             status_code=400,
@@ -1438,7 +1446,7 @@ def _payment_balance_projection(order: dict, payment_amount: float) -> tuple[boo
                 f"₹{overpayment_after:.2f}. Maximum overpayment allowed is ₹1.00"
             ),
         )
-    balance_after = max(round(current_balance - payment_amount, 2), 0.0)
+    balance_after = max(float(money_round(to_decimal(current_balance) - to_decimal(payment_amount))), 0.0)
     return new_excess > PAYMENT_TOLERANCE, balance_after, overpayment_after
 
 
@@ -1491,7 +1499,7 @@ async def _record_payment_atomic(
                     _payment_balance_projection(order, payment_amount)
                 )
                 current_total_paid = float(order.get("total_paid", 0) or 0)
-                total_paid_after = round(current_total_paid + payment_amount, 2)
+                total_paid_after = float(money_round(to_decimal(current_total_paid) + to_decimal(payment_amount)))
                 payment_count = int(order.get("payment_count", 0) or 0) + 1
                 payment_percentage = min(
                     round((total_paid_after / float(order["grand_total"])) * 100, 2),
@@ -1620,13 +1628,17 @@ async def record_payment(
         purity = payment_data.gold_purity or "22K"
         validated_rate = await validate_gold_rate(payment_data.gold_rate_used, purity)
         rate = validated_rate or await get_rate_for_purity(purity)
-        gold_value = round(payment_data.gold_weight_grams * rate, 2)
+        # Audit F3: Decimal HALF-UP — round(1.01×7202.5, 2) gave 7274.52
+        # instead of 7274.53. Gold tender value must follow shop rule §1.1.
+        gold_value = float(money_round(
+            to_decimal(payment_data.gold_weight_grams) * to_decimal(rate)
+        ))
         # Use gold value as payment amount if not specified
         if not payment_data.amount or payment_data.amount == gold_value:
             payment_data.amount = gold_value
 
-    # Normalize payment amount (round to 2 decimals)
-    payment_amount = round(float(payment_data.amount or 0), 2)
+    # Normalize payment amount (Decimal HALF-UP to 2 decimals)
+    payment_amount = float(money_round(payment_data.amount or 0))
     payment_data.amount = payment_amount
 
     if payment_amount <= 0:
@@ -2194,11 +2206,11 @@ async def get_sales_analytics(
         },
         "summary": {
             "total_orders": total_orders,
-            "total_sales": round(total_sales, 2),
-            "total_collected": round(total_collected, 2),
-            "total_pending": round(total_pending, 2),
+            "total_sales": float(money_round(total_sales)),
+            "total_collected": float(money_round(total_collected)),
+            "total_pending": float(money_round(total_pending)),
             "collection_percentage": round((total_collected / total_sales * 100) if total_sales > 0 else 0, 2),
-            "average_order_value": round(total_sales / total_orders, 2) if total_orders > 0 else 0
+            "average_order_value": float(money_round(to_decimal(total_sales) / total_orders)) if total_orders > 0 else 0
         },
         "by_status": status_breakdown,
         "by_item_type": item_type_sales,
@@ -2261,7 +2273,7 @@ async def get_pending_collections(
     total_pending = sum(o["balance_remaining"] for o in pending_orders)
 
     return {
-        "total_pending_amount": round(total_pending, 2),
+        "total_pending_amount": float(money_round(total_pending)),
         "pending_orders_count": len(pending_orders),
         "orders": pending_orders
     }
@@ -2982,7 +2994,7 @@ async def get_order_today_stats(
 
     return {
         "today_booked": today_stats.get("count", 0),
-        "today_value": round(today_stats.get("total_value", 0), 2),
+        "today_value": float(money_round(today_stats.get("total_value", 0))),
         "in_progress_count": in_progress_count,
         "ready_count": ready_count,
         "delivered_today": delivered_today

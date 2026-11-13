@@ -102,7 +102,7 @@ def _cashfree_payment_number(value) -> Optional[float]:
         number = float(value or 0)
     except (TypeError, ValueError, OverflowError):
         return None
-    return round(number, 2) if math.isfinite(number) else None
+    return _round_money(number) if math.isfinite(number) else None
 
 
 def _cashfree_payment_fingerprint(payment: dict) -> tuple:
@@ -1450,8 +1450,8 @@ def _advance_restore_values(advance: dict, restore_amount: float) -> tuple[float
             status_code=409,
             detail=f"Advance {advance.get('id', '')} cannot restore the requested amount",
         )
-    remaining_after = round(remaining_amount + restore_amount, 2)
-    used_after = round(used_amount - restore_amount, 2)
+    remaining_after = _round_money(remaining_amount + restore_amount)
+    used_after = _round_money(used_amount - restore_amount)
     if remaining_after > original_amount + 0.005 or used_after < -0.005:
         raise HTTPException(
             status_code=409,
@@ -1584,7 +1584,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
         running_total = totals_by_advance.get(advance_id, 0) + amount
         if not math.isfinite(running_total):
             raise HTTPException(status_code=409, detail="Invoice has a non-finite advance breakdown")
-        totals_by_advance[advance_id] = round(running_total, 2)
+        totals_by_advance[advance_id] = _round_money(running_total)
         # First recorded firm wins; entries are per advance and stable.
         entry_firm = str(entry.get("firm_id") or "").strip()
         if entry_firm and advance_id not in firms_by_advance:
@@ -1595,7 +1595,7 @@ async def _restore_invoice_advances_in_session(invoice: dict, *, session) -> Non
             invoice_advance_amount = float(invoice.get("advance_amount"))
         except (TypeError, ValueError, OverflowError) as exc:
             raise HTTPException(status_code=409, detail="Invoice has an invalid advance total") from exc
-        breakdown_total = round(sum(totals_by_advance.values()), 2)
+        breakdown_total = _round_money(sum(totals_by_advance.values()))
         if (
             not math.isfinite(invoice_advance_amount)
             or invoice_advance_amount <= 0
@@ -2886,7 +2886,8 @@ async def update_draft_invoice(
         grand_total = float(merged.get("grand_total", 0) or 0)
         paid_total = _net_invoice_payment_total(merged.get("payments") or [])
         advance = float(merged.get("advance_amount", 0) or 0)
-        clean["balance_due"] = round(max(0, grand_total - paid_total - advance), 2)
+        # Audit F6: Decimal HALF-UP, not banker's round() (9.625 → 9.63).
+        clean["balance_due"] = _round_money(max(0.0, grand_total - paid_total - advance))
 
     clean["updated_at"] = get_ist_now_isoformat()
 
@@ -3938,8 +3939,8 @@ async def recalculate_all_balances(
         grand_total = float(inv.get("grand_total", 0) or 0)
         paid_total = _net_invoice_payment_total(inv.get("payments") or [])
         advance = float(inv.get("advance_amount", 0) or 0)
-        new_balance = round(max(0, grand_total - paid_total - advance), 2)
-        old_balance = round(float(inv.get("balance_due", 0) or 0), 2)
+        new_balance = _round_money(max(0.0, grand_total - paid_total - advance))
+        old_balance = _round_money(float(inv.get("balance_due", 0) or 0))
         if abs(new_balance - old_balance) > 0.01:
             await database.db.invoices.update_one(
                 {"id": invoice_id},
@@ -4456,7 +4457,7 @@ async def _normalize_active_advance_in_session(advance: dict, *, session) -> dic
 
     raw_remaining = advance.get("remaining_amount")
     if raw_remaining is None:
-        remaining_amount = round(original_amount - used_amount, 2)
+        remaining_amount = _round_money(original_amount - used_amount)
         balance_match: dict = {
             "id": advance_id,
             "status": "Active",
@@ -4557,7 +4558,10 @@ def _validate_invoice_for_finalization(
     if advance_amount > 0 and not invoice.get("customer_id"):
         raise HTTPException(status_code=400, detail="Select a customer before applying an advance")
 
-    payments_total = sum(payment_amounts)
+    # Audit F4: count NET payments (amount minus refunded_amount), exactly like
+    # the correction/append paths (_net_invoice_payment_total). Summing gross
+    # amounts blocked fully-paid bills that carried a partial refund.
+    payments_total = _net_invoice_payment_total(invoice.get("payments", []))
     max_payable = grand_total - advance_amount
     if payments_total > max_payable + 1:
         raise HTTPException(
@@ -4797,7 +4801,7 @@ async def _finalize_invoice_in_transaction(
 
         advance_payment_method = existing.get("advance_payment_method")
         if available < requested_advance and advance_payment_method:
-            shortfall = round(requested_advance - available, 2)
+            shortfall = _round_money(requested_advance - available)
             new_advance = {
                 "id": str(__import__("uuid").uuid4()),
                 "customer_id": customer_id,
@@ -4860,7 +4864,7 @@ async def _finalize_invoice_in_transaction(
                 "amount": deduct,
                 "firm_id": advance.get("firm_id") or "NJ",
             })
-            remaining_to_deduct = round(remaining_to_deduct - deduct, 2)
+            remaining_to_deduct = _round_money(remaining_to_deduct - deduct)
 
         if remaining_to_deduct > 0:
             raise HTTPException(
@@ -4868,10 +4872,11 @@ async def _finalize_invoice_in_transaction(
                 detail="The requested customer advance is no longer available. Refresh and try again.",
             )
 
-    payments_total = sum(float(payment.get("amount", 0) or 0) for payment in existing.get("payments", []))
-    corrected_balance = round(
-        max(0, float(existing.get("grand_total", 0) or 0) - payments_total - requested_advance),
-        2,
+    # Audit F4/F5: net payments (refunds deducted) and Decimal HALF-UP paise.
+    # Python round() stored 9.62 for an exact 9.625 tie instead of 9.63.
+    payments_total = _net_invoice_payment_total(existing.get("payments", []))
+    corrected_balance = _round_money(
+        max(0.0, float(existing.get("grand_total", 0) or 0) - payments_total - requested_advance)
     )
     final_values = {
         "status": InvoiceStatus.FINALIZED.value,
@@ -5109,43 +5114,43 @@ def _convert_firm_money(inv: dict, target_firm: str) -> dict:
                 + float(it.get("making_charge_amount") or 0)
                 + float(it.get("addons_total") or 0)
             )
-        base = round(float(base or 0), 2)
+        base = _round_money(float(base or 0))
         if base < 0:
             raise ValueError("negative item base")
-        cgst = round(base * 0.015, 2) if add_gst else 0.0
-        sgst = round(base * 0.015, 2) if add_gst else 0.0
+        cgst = _round_money(base * 0.015) if add_gst else 0.0
+        sgst = _round_money(base * 0.015) if add_gst else 0.0
         it["cgst_amount"] = cgst
         it["sgst_amount"] = sgst
         it["igst_amount"] = 0.0  # convert defaults to intra-state/none; operator sets IGST in POS if needed
         it["total_value_before_tax"] = base
-        it["total_value"] = round(base + cgst + sgst, 2)
+        it["total_value"] = _round_money(base + cgst + sgst)
         gross += it["total_value"]
         cgst_sum += cgst
         sgst_sum += sgst
         new_items.append(it)
 
-    gross = round(gross, 2)
+    gross = _round_money(gross)
     disc_pct = inv.get("discount_percent")
     if disc_pct:
-        discount = round(gross * float(disc_pct) / 100.0, 2)
+        discount = _round_money(gross * float(disc_pct) / 100.0)
     else:
-        discount = round(float(inv.get("discount_amount") or 0), 2)
+        discount = _round_money(float(inv.get("discount_amount") or 0))
     discount = max(0.0, min(discount, gross))
     after_discount = max(0.0, gross - discount)
     # Half-up rounding to match JS Math.round (POS). Python round() is banker's
     # rounding (X.5 → nearest even), which would diverge by ₹1 on exact X.50 totals.
     # after_discount is always >= 0 here, so int(x + 0.5) is exact half-up parity.
     grand_total = float(int(after_discount + 0.5))  # POS: Math.round(afterDiscount)
-    round_off = round(grand_total - after_discount, 2)
-    subtotal = round(
-        sum(i["total_value"] - i["cgst_amount"] - i["sgst_amount"] for i in new_items), 2
+    round_off = _round_money(grand_total - after_discount)
+    subtotal = _round_money(
+        sum(i["total_value"] - i["cgst_amount"] - i["sgst_amount"] for i in new_items)
     )
     if items and grand_total <= 0:
         raise ValueError("non-positive grand_total")
 
-    paid = sum(float(p.get("amount") or 0) for p in (inv.get("payments") or []))
+    paid = _net_invoice_payment_total(inv.get("payments") or [])
     advance = float(inv.get("advance_amount") or 0)
-    balance_due = round(max(0.0, grand_total - advance - paid), 2)
+    balance_due = _round_money(max(0.0, grand_total - advance - paid))
 
     return {
         "items": new_items,
@@ -5153,12 +5158,12 @@ def _convert_firm_money(inv: dict, target_firm: str) -> dict:
         "discount_amount": discount,
         "tax_details": {
             "cgst_percent": 1.5 if add_gst else 0,
-            "cgst_amount": round(cgst_sum, 2),
+            "cgst_amount": _round_money(cgst_sum),
             "sgst_percent": 1.5 if add_gst else 0,
-            "sgst_amount": round(sgst_sum, 2),
+            "sgst_amount": _round_money(sgst_sum),
             "igst_percent": 0,
             "igst_amount": 0.0,
-            "total_tax": round(cgst_sum + sgst_sum, 2),
+            "total_tax": _round_money(cgst_sum + sgst_sum),
         },
         "grand_total": grand_total,
         "round_off": round_off,

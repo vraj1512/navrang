@@ -1,16 +1,13 @@
-"""AUDIT 2026-11-14: reproducible gold-weight / rounding / storage findings.
+"""AUDIT 2026-11-14: gold-weight / rounding / storage regression suite.
 
 Read-only audit additions. These tests touch NO database: every helper is pure
 or runs against the in-process FakeDatabase harness from the finalize tests.
 
-Two groups:
-  * plain tests   -> invariants that PASS today (regression guards)
-  * @xfail(strict=True) -> confirmed BUGS. The test asserts the CORRECT
-    behaviour and fails against current code. When a fix lands, pytest reports
-    XPASS(strict) and fails the suite, forcing the marker to be removed.
-
-Findings are numbered F1..F7 and cross-referenced in
-docs/AUDIT_GOLD_MONEY_2026-11-14.md.
+History: findings F1..F7 were first pinned as strict xfails against the buggy
+code. All seven were FIXED on 2026-11-14 (owner-approved making rule: fraction
+.001-.500 -> half gram, above .500 -> next whole gram) and the markers were
+converted to plain regression tests. If any assertion below fails again, the
+corresponding bug has regressed — see docs/AUDIT_GOLD_MONEY_2026-11-14.md.
 """
 import asyncio
 import os
@@ -68,10 +65,10 @@ def _unstock_invoice(**overrides):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# F1: making-charge billable weight — backend falls through for fractions the
-# frontend rounds. calculate_making_weight('5.495') returns 5.495 but
-# frontend/src/utils/makingWeight.js returns 5.5 (frac rounded to 3dp first).
-# Gold value is unaffected; per-gram making charges diverge by up to ₹0.5×rate.
+# F1 (FIXED): making-charge billable weight. Owner rule 2026-11-14:
+#   exact whole grams stay; fraction .001-.500 -> half gram; above .500 ->
+#   next whole gram. Backend and frontend must agree on every 3dp weight.
+# Gold value is unaffected; only per-gram making charges use this weight.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_making_weight_whole_and_half_rules_hold():
@@ -83,30 +80,25 @@ def test_making_weight_whole_and_half_rules_hold():
     assert calculate_making_weight("1.80") == Decimal("2")
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F1 BUG: fraction .495 falls through every band (0.01-0.49 / 0.50 / "
-    "0.51-0.99) and is billed raw. Frontend makingWeight.js rounds frac to "
-    "3dp then maps .495 -> .5, so POS preview says 5.5g while the server "
-    "bills 5.495g. Fix: quantize weight to 3dp and compare with < 0.5 / >= 0.5 "
-    "instead of closed decimal bands."
-))
+def test_making_weight_owner_rule_boundaries():
+    """Owner spec: 5.001-5.499 -> 5.5g making; 5.51-5.999 -> 6g making."""
+    for w in ("5.001", "5.1", "5.25", "5.495", "5.499", "5.500"):
+        assert calculate_making_weight(w) == Decimal("5.5"), w
+    for w in ("5.501", "5.51", "5.75", "5.995", "5.999"):
+        assert calculate_making_weight(w) == Decimal("6"), w
+    assert calculate_making_weight("5.000") == Decimal("5")
+    assert calculate_making_weight("0.001") == Decimal("0.5")
+    assert calculate_making_weight("0.501") == Decimal("1")
+
+
 def test_making_weight_fraction_495_matches_frontend():
     assert calculate_making_weight("5.495") == Decimal("5.5")
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F1 BUG: fraction .995 also falls through. Expected 6.0 per the shop "
-    "rule (.51-.99 rounds up, and .995 is above .51). Server bills 5.995g."
-))
 def test_making_weight_fraction_995_rounds_up():
     assert calculate_making_weight("5.995") == Decimal("6")
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F1 BUG (money impact): billing._making_billable_weight(5.495) keeps "
-    "5.495 so a /g making charge of ₹850 stores ₹4670.75 while the POS "
-    "preview (frontend makingBillableWeight -> 5.5) shows ₹4675.00."
-))
 def test_billing_making_amount_matches_pos_preview_for_495():
     money = billing._recalculate_invoice_money(
         [{
@@ -139,9 +131,9 @@ def test_gold_value_never_uses_billable_weight():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# F2: gold_rates._round_rate uses Python round() (banker's) although the module
-# imports the shared Decimal HALF-UP helper. Introduced with the rate-profile
-# billing lane (commit 4b302bb9). ₹0.01/g underquote at exact half-paise.
+# F2 (FIXED): gold_rates._round_rate now uses Decimal HALF-UP (money_round)
+# and profile products are exact Decimal math. Rates are money: an exact
+# half-paise tie must go UP (108722.265 -> 108722.27).
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_round_rate_matches_money_round_on_non_half_values():
@@ -149,20 +141,10 @@ def test_round_rate_matches_money_round_on_non_half_values():
     assert gold_rates._round_rate(None) is None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F2 BUG: _round_rate(7200.125) == 7200.12 (banker's). Shop rule §1.1 is "
-    "HALF-UP -> 7200.13. gold_rates.py already imports gold_21k_rate_rounded "
-    "which uses money_round; _round_rate must do the same."
-))
 def test_profile_round_rate_is_half_up():
     assert gold_rates._round_rate(7200.125) == 7200.13
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F2 BUG: real Radhika-shaped input. cash_10g=1200025 -> base 120002.5, "
-    "wacrm pct_22k=90.6 -> 108722.265. round() gives 108722.26, HALF-UP "
-    "gives 108722.27. POS bills the underquoted rate all day."
-))
 def test_profile_derived_22k_rate_is_half_up():
     rate = SimpleNamespace(
         cash_10g=1200025.0, gst_10g=1200100.0, rate_24k=120002.5, rate_24k_gst=None,
@@ -173,16 +155,10 @@ def test_profile_derived_22k_rate_is_half_up():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# F3: orders.py gold payments and rate derivation still use float round()
-# (lines ~282-295, ~1623-1629) while billing migrated to Decimal HALF-UP.
+# F3 (FIXED): orders.py gold payments, rate derivation and balances now use
+# Decimal HALF-UP like billing. Gold tender 1.01g × 7202.5 must store 7274.53.
 # ─────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F3 BUG: orders.record_payment computes gold_value = "
-    "round(1.01 * 7202.5, 2) = 7274.52. Decimal HALF-UP gives 7274.53. "
-    "Same class as the INV/0044 incident; orders never migrated. "
-    "Fix: money_round(to_decimal(w) * to_decimal(rate))."
-))
 def test_orders_gold_payment_value_is_half_up(monkeypatch):
     from app.routers import orders
     from app.models.order import OrderPaymentCreate
@@ -230,17 +206,32 @@ def test_orders_gold_payment_value_is_half_up(monkeypatch):
     assert captured["gold_value"] == 7274.53
 
 
-def test_orders_rate_derivation_uses_bankers_round_documented():
-    """Non-half values agree; this guards the exact divergent inputs only."""
-    from app.utils.money_utils import money_round as mr
-    assert round(14200.5 * 0.89, 2) != float(mr(Decimal("14200.5") * Decimal("0.89")))
+def test_orders_rate_derivation_is_half_up(monkeypatch):
+    """20K fallback: 14200.5 × 0.89 = 12638.445 must round UP to 12638.45."""
+    from app.routers import orders
+
+    rates = SimpleNamespace(find_one=AsyncMock(return_value={
+        "rate_24k": 14200.5, "rate_22k": 13064.46, "rate_20k": None,
+    }))
+    monkeypatch.setattr(orders.database, "db", SimpleNamespace(gold_rates=rates))
+    assert asyncio.run(orders.get_rate_for_purity("20K")) == 12638.45
+
+
+def test_orders_balance_projection_half_up_tie():
+    """Balance math: 200.00 − 190.375 = 9.625 must store 9.63, not 9.62."""
+    from app.routers import orders
+
+    order = {"grand_total": 200.0, "total_paid": 0.0, "balance_remaining": 200.0}
+    is_over, balance_after, over_after = orders._payment_balance_projection(order, 190.375)
+    assert is_over is False
+    assert balance_after == 9.63
+    assert over_after == 0.0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# F4: finalize payment guard counts GROSS amounts, ignoring refunded_amount.
-# A fully-paid ₹900 bill with a ₹1500 payment refunded ₹600 is BLOCKED, while
-# correction/append paths use _net_invoice_payment_total (net). Same invoice,
-# two different rules.
+# F4 (FIXED): finalize payment guard now counts NET payments
+# (amount − refunded_amount), matching correction/append paths. A fully-paid
+# bill carrying a partial refund finalizes; a true net overpay still blocks.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_finalize_guard_accepts_exact_net_payment():
@@ -249,38 +240,33 @@ def test_finalize_guard_accepts_exact_net_payment():
     assert billing._validate_invoice_for_finalization(invoice, "NJ", None) is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F4 BUG: net paid = 1500-600 = 900 == grand_total, yet finalization is "
-    "rejected because the guard sums gross amounts (billing.py ~4560). "
-    "Fix: use _net_invoice_payment_total like lines 3057/3276 do."
-))
 def test_finalize_guard_uses_net_payments_after_refund():
     invoice = _unstock_invoice(grand_total=900.0,
                                payments=[{"amount": 1500.0, "refunded_amount": 600.0}])
     assert billing._validate_invoice_for_finalization(invoice, "NJ", None) is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F4 BUG (tolerance case): amount 1001.40 with refund 1.00 -> net paid "
-    "1000.40, inside the Rs.1 tolerance on a 1000 bill. The guard compares "
-    "GROSS 1001.40 > 1001 and wrongly blocks finalization."
-))
-def test_finalize_guard_net_overpay_is_rejected():
+def test_finalize_guard_net_overpay_within_tolerance_allowed():
     invoice = _unstock_invoice(grand_total=1000.0,
                                payments=[{"amount": 1001.4, "refunded_amount": 1.0}])
     assert billing._validate_invoice_for_finalization(invoice, "NJ", None) is False
 
 
+def test_finalize_guard_true_net_overpay_still_rejected():
+    """Refunds must not become a loophole: net 1500 on a 900 bill is blocked."""
+    invoice = _unstock_invoice(grand_total=900.0,
+                               payments=[{"amount": 1500.0, "refunded_amount": 0}])
+    with pytest.raises(HTTPException) as exc:
+        billing._validate_invoice_for_finalization(invoice, "NJ", None)
+    assert exc.value.status_code == 400
+    assert "exceed payable" in exc.value.detail
+
+
 # ─────────────────────────────────────────────────────────────────────────────
-# F5: finalize writes balance_due with Python round() and float subtraction
-# (billing.py ~4874). Money rule §1.1 says Decimal HALF-UP everywhere.
+# F5 (FIXED): finalize writes balance_due with Decimal HALF-UP and net
+# payments. 200 − 190.375 = 9.625 must store 9.63.
 # ─────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F5 BUG: finalize computes balance_due = round(200.0 - 190.375, 2) "
-    "= round(9.625, 2) = 9.62 (banker's). HALF-UP requires 9.63. "
-    "Fix: _round_money via Decimal (billing.py ~4874)."
-))
 def test_finalize_balance_due_is_half_up(monkeypatch):
     state = install_database(monkeypatch, advance_amount=0, existing_advance=0)
     state.invoice = _unstock_invoice(
@@ -317,20 +303,16 @@ def test_finalize_balance_due_plain_case(monkeypatch):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# F6: update_draft_invoice recomputes balance_due with Python round()
-# (billing.py ~2891) — same banker's tie hole as F5, on the edit path.
+# F6 (FIXED): update_draft_invoice recomputes balance_due with Decimal
+# HALF-UP. Same 9.625 tie as F5, on the edit path.
 # ─────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F6 BUG: PUT /invoices/{id} sets balance_due = round(200 - 190.375, 2) "
-    "= round(9.625, 2) = 9.62 (banker's). HALF-UP requires 9.63."
-))
 def test_update_invoice_balance_due_is_half_up(monkeypatch):
     captured = {}
 
     class FakeInvoices:
         async def find_one(self, query, *a, **k):
-            return captured.get("updated")
+            return captured.get("updated", captured["existing"])
 
         async def find_one_and_update(self, query, update, **k):
             captured["set"] = update["$set"]
@@ -356,9 +338,9 @@ def test_update_invoice_balance_due_is_half_up(monkeypatch):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# F7: rate-profile normalizer silently maps NaN -> 0 and +Infinity -> 100.
-# A NaN percent yields rate_22k = 0.0 (free gold quote); Infinity yields 100%
-# (24K price for 18K). Invalid input must fall back to the DEFAULT, not clamp.
+# F7 (FIXED): rate-profile normalizer rejects non-finite values and falls
+# back to the profile default (NaN no longer becomes 0% = free gold; +inf no
+# longer becomes 100% = 24K price for 18K). Finite out-of-range still clamps.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_normalize_profile_clamps_finite_out_of_range():
@@ -367,22 +349,20 @@ def test_normalize_profile_clamps_finite_out_of_range():
     assert p["pct_18k"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F7 BUG: NaN percent becomes 0 (min/max comparisons with NaN are False), "
-    "so the derived 22K rate is ₹0.00/g. Expected: fall back to default 92."
-))
 def test_normalize_profile_nan_falls_back_to_default():
     p = normalize_profile("billing", {"pct_22k": float("nan")})
     assert p["pct_22k"] == 92
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F7 BUG: +Infinity clamps to 100 -> 18K quoted at the full 24K rate. "
-    "Expected: fall back to default 75."
-))
 def test_normalize_profile_infinity_falls_back_to_default():
     p = normalize_profile("billing", {"pct_18k": float("inf")})
     assert p["pct_18k"] == 75
+
+
+def test_normalize_profile_nan_string_falls_back_to_default():
+    p = normalize_profile("wacrm", {"pct_22k": "NaN", "silver_999_markup": "-Infinity"})
+    assert p["pct_22k"] == 90.6
+    assert p["silver_999_markup"] == 2000
 
 
 # ─────────────────────────────────────────────────────────────────────────────

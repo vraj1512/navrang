@@ -1,6 +1,7 @@
 # Audit: Gold-Weight Math, Invoice Rounding, MongoDB Money Storage
 
 **Date:** 2026-11-14 · **Auditor:** Jcode (read-only audit + test additions)
+**Status:** ✅ **ALL CODE FINDINGS F1–F8 FIXED 2026-11-14** (owner-approved making rule). Data findings D1–D8 remain owner-review items; production untouched.
 **Repo:** `~/Downloads/navrang` @ `9031b3a7` (main) · **Scope:** backend billing/orders/gold-rates, frontend POS/correction utils, stored data
 **Safety:** No production system was contacted. Data study used the local read-only snapshot `~/nj-audit/data/core.json` (346 invoices, 1160 stock items, captured 2026-10-31). All new tests run against pure functions or in-process fakes; no DB writes anywhere.
 
@@ -17,12 +18,16 @@
 
 | Suite | Result |
 |---|---|
-| Full backend (`pytest -q`) | **1685 passed, 1 skipped, 12 xfailed** (16.2 s) |
-| New audit file alone | 10 passed (regression guards), 12 strict-xfail (bug reproductions F1–F7) |
-| Frontend `makingWeight.audit.test.js` | 5 passed |
-| Baseline before changes | 1663 passed, 1 skipped; after: same 1663 + 22 new audit tests, nothing broken |
+| Full backend (`pytest -q`) **after fixes** | **1701 passed, 1 skipped, 0 failed** (27.3 s) |
+| Audit file after fixes | 26 passed, 0 xfail (all 12 former bug repros now plain regression tests, +4 new boundary tests) |
+| Frontend full suite (`craco test`) after fixes | **58 suites, 346 tests passed** (incl. 7 owner-rule making-weight tests) |
+| Baseline before audit | 1663 passed, 1 skipped |
 
-The 12 xfails assert the **correct** behaviour and fail against today's code. `strict=True` means when a fix lands, pytest reports XPASS and fails the run until the marker is removed — the bugs cannot be silently forgotten.
+The 12 former `xfail(strict=True)` markers were converted to plain tests once the
+fixes landed: every assertion now pins the CORRECT behaviour, so any regression
+fails CI immediately. Owner rule applied for F1: net weight `5.001–5.499 g` →
+making on `5.5 g`; `5.501–5.999 g` → making on `6 g`; exact `.500` stays `.5`;
+exact whole grams unchanged. Gold value always uses the actual weight.
 
 ## 3. Findings (code bugs, reproducible)
 
@@ -100,17 +105,26 @@ Replay of all **306 finalized invoices** through the current server recalculator
 - **Customer directory series (Oct 27–29, ~25 commits):** merge/undo, households, blank-field rules; outside money scope, spot-checked merge-undo guards — no financial writes.
 - **Validation hardening (`68c8ee10`, Oct 27):** closed the "safe validation" findings; the same day **IE1/0327** was created with dusty silver values (D1) — the dust fix landed later (`BUSINESS_RULES` verified at `f9e02bb2`, Sep 29, but the IE1 silver path evidently bypassed it until the `_recalculate_invoice_money` rollout).
 
-## 6. Suggested fix order
+## 6. Fixes implemented (2026-11-14, owner-approved)
 
-1. **F4** (one-line, unblocks legitimate finalization) + **F5/F6** (`_round_money`, two lines).
-2. **F2** (`_round_rate` → `money_round`, Decimal products) — live billing lane, fix before the next rate tie.
-3. **F7** (`isfinite` fallback) — one line.
-4. **F3** (orders migration) — mechanical, ~10 call sites, add the same tie tests.
-5. **F1** — needs an owner decision on .495/.995 semantics, then change both ends together.
-6. **D1/D4/D5** — owner-reviewed data corrections via the existing scrub script (dry-run first). Never bulk-recompute finalized totals (D6).
-7. **F8** comment fix + BUSINESS_RULES §1.5 wording.
+All code findings fixed in one pass; every former xfail is now a passing
+regression test. Files changed:
 
-Every fix flips its strict xfail to XPASS, which fails CI until the marker is removed — the test file is the checklist.
+| Finding | Fix | Files |
+|---|---|---|
+| F1 | Making weight quantized to 3dp; bands `≤ .500 → +0.5`, `> .500 → +1`; exact wholes unchanged. Same logic both ends. | `money_utils.py`, `frontend/src/utils/makingWeight.js` |
+| F2 | `_round_rate` → `money_round`; new `_rate_pct` Decimal helper; profile bases/percentages in Decimal; all legacy `round(rate*x,2)` sites migrated (today/date/sync/create/history/purity lookup/trend diffs). | `gold_rates.py` |
+| F3 | Orders rate derivation, gold-tender value, payment normalization, balance projection, overpayment, totals and analytics → Decimal HALF-UP. | `orders.py` |
+| F4 | Finalize guard + finalize balance use `_net_invoice_payment_total` (refunds deducted); true net overpay still rejected (new test). | `billing.py` |
+| F5/F6 | `balance_due` on finalize, edit, balance-repair and firm-convert paths → `_round_money`; advance deduction loop, restore, breakdown totals, shortfall, cashfree number, firm-convert GST/discount/tax all → `_round_money`. | `billing.py` |
+| F7 | `_clamp` rejects non-finite values (`math.isfinite`) → profile defaults (92/75 etc.). | `rate_profiles.py` |
+| F8 | `money_round` docstring corrected (HALF-UP ≠ banker's); BUSINESS_RULES §1.5 rewritten with the owner rule, §1.7 now documents NET payments. | `money_utils.py`, `BUSINESS_RULES.md` |
+
+Still open (owner decisions, NOT code): D1 dust scrub (dry-run first via
+`backend/scripts/scrub_invoice_money_dust.py`), D4 INV/0057 ₹200 overpayment
+review, D5 IE1/0048 ₹38,980 line/subtotal gap review, D7 stock 4dp weights
+normalization, D8 long-term Decimal128/paise-integer storage migration.
+Never bulk-recompute finalized totals (D6 legacy convention).
 
 ## 7. Artifacts
 
