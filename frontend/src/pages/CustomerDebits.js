@@ -234,7 +234,7 @@ const CustomerDebits = () => {
       {/* Header */}
       <div className="max-w-6xl mx-auto mb-5">
         <div className="flex items-center gap-3 mb-1">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="hover:bg-white/60">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="hover:bg-muted">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
@@ -271,7 +271,7 @@ const CustomerDebits = () => {
 
       {/* Tabs */}
       <div className="max-w-6xl mx-auto mb-4">
-        <div className="flex gap-1 bg-white/60 dark:bg-stone-800/60 rounded-lg p-1 w-fit border border-stone-200 dark:border-stone-700">
+        <div className="flex gap-1 bg-card dark:bg-stone-800/60 rounded-lg p-1 w-fit border border-stone-200 dark:border-stone-700">
           <button
             onClick={() => { setActiveTab('debits'); setSearchTerm(''); }}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -313,7 +313,7 @@ const CustomerDebits = () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {activeTab === 'debits' ? (
             <>
-              <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
+              <Card className="p-3 bg-card dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Total Entries</p>
                 <p className="text-xl font-bold text-stone-800 dark:text-white">{filteredDebits.length}</p>
               </Card>
@@ -321,13 +321,13 @@ const CustomerDebits = () => {
                 <p className="text-xs text-destructive">Outstanding</p>
                 <p className="text-xl font-bold text-destructive">{fmtINR(debitsTotal)}</p>
               </Card>
-              <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
+              <Card className="p-3 bg-card dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Pending</p>
                 <p className="text-xl font-bold text-[#7A591D] dark:text-[#C89B4B]">
                   {filteredDebits.filter(d => ['pending', 'partial'].includes((d.status || '').toLowerCase())).length}
                 </p>
               </Card>
-              <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
+              <Card className="p-3 bg-card dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Overdue</p>
                 <p className="text-xl font-bold text-destructive">
                   {filteredDebits.filter(d => d.status === 'overdue').length}
@@ -336,21 +336,21 @@ const CustomerDebits = () => {
             </>
           ) : (
             <>
-              <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
+              <Card className="p-3 bg-card dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Invoices</p>
                 <p className="text-xl font-bold text-stone-800 dark:text-white">{filteredInvoices.length}</p>
               </Card>
-              <Card className="p-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border-[#D9C9A8] dark:border-amber-800 text-center">
+              <Card className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] text-center">
                 <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">Total Balance Due</p>
                 <p className="text-xl font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtINR(invoicesTotal)}</p>
               </Card>
-              <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
+              <Card className="p-3 bg-card dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Customers</p>
                 <p className="text-xl font-bold text-stone-800 dark:text-white">
                   {new Set(filteredInvoices.map(i => i.customer_id || i.customer_name)).size}
                 </p>
               </Card>
-              <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
+              <Card className="p-3 bg-card dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Oldest (days)</p>
                 <p className="text-xl font-bold text-destructive">
                   {filteredInvoices.length > 0
@@ -470,7 +470,7 @@ const CustomerDebits = () => {
 
       {/* Search + Status filter bar */}
       <div className="max-w-6xl mx-auto mb-4">
-        <Card className="p-3 bg-white/80 dark:bg-stone-800/90 backdrop-blur-sm">
+        <Card className="p-3 bg-card dark:bg-stone-800/90 backdrop-blur-sm">
           <div className="flex flex-col md:flex-row gap-3">
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-500 dark:text-stone-400" />
@@ -503,11 +503,11 @@ const CustomerDebits = () => {
       {activeTab === 'debits' && (
         <div className="max-w-6xl mx-auto space-y-3">
           {loading ? (
-            <Card className="p-12 bg-white/80 dark:bg-stone-800/90 text-center">
+            <Card className="p-12 bg-card dark:bg-stone-800/90 text-center">
               <p className="text-stone-500 dark:text-stone-400">Loading udhar entries…</p>
             </Card>
           ) : filteredDebits.length === 0 ? (
-            <Card className="p-12 bg-white/80 dark:bg-stone-800/90 text-center">
+            <Card className="p-12 bg-card dark:bg-stone-800/90 text-center">
               <CreditCard className="h-14 w-14 mx-auto mb-3 text-stone-300 dark:text-stone-300" />
               <p className="text-stone-500 dark:text-stone-400 text-lg">No udhar entries found</p>
               <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">Showing {firmLabel} firm data only</p>
@@ -528,7 +528,7 @@ const CustomerDebits = () => {
                       {currentFirmId === 'IE1' && (
                         <Badge className={debit.firm_id === 'IE1'
                           ? 'bg-[#F1ECE3] text-[#5C4A3F] dark:bg-muted dark:text-[#A08D7B] text-xs'
-                          : 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-900/40 dark:text-[#C89B4B] text-xs'}>
+                          : 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-[#3A2F1D] dark:text-[#C89B4B] text-xs'}>
                           {debit.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                         </Badge>
                       )}
@@ -586,7 +586,7 @@ const CustomerDebits = () => {
       {/* ── REMINDERS TAB: create form ── */}
       {activeTab === 'reminders' && showReminderForm && (
         <div className="max-w-6xl mx-auto mb-5">
-          <Card className="p-5 bg-white/90 dark:bg-stone-800/90 border border-border">
+          <Card className="p-5 bg-card dark:bg-stone-800/90 border border-border">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold dark:text-white">New Payment Reminder</h2>
               <button onClick={() => setShowReminderForm(false)} className="text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300">
@@ -673,11 +673,11 @@ const CustomerDebits = () => {
       {activeTab === 'reminders' && (
         <div className="max-w-6xl mx-auto space-y-3">
           {remindersLoading ? (
-            <Card className="p-12 bg-white/80 dark:bg-stone-800/90 text-center">
+            <Card className="p-12 bg-card dark:bg-stone-800/90 text-center">
               <p className="text-stone-500 dark:text-stone-400">Loading reminders…</p>
             </Card>
           ) : filteredRemindersList.length === 0 ? (
-            <Card className="p-12 bg-white/80 dark:bg-stone-800/90 text-center">
+            <Card className="p-12 bg-card dark:bg-stone-800/90 text-center">
               <Bell className="h-10 w-10 mx-auto text-stone-300 mb-3" />
               <p className="text-stone-500 dark:text-stone-400">No reminders found</p>
             </Card>
@@ -685,7 +685,7 @@ const CustomerDebits = () => {
             const amt = r.amount ?? r.amount_due ?? 0;
             const isOverdue = r.due_date && new Date(r.due_date) < new Date(new Date().toDateString());
             return (
-              <Card key={r.id} className="p-4 bg-white/90 dark:bg-stone-800/90 border border-stone-100 dark:border-stone-700">
+              <Card key={r.id} className="p-4 bg-card dark:bg-stone-800/90 border border-stone-100 dark:border-stone-700">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -725,11 +725,11 @@ const CustomerDebits = () => {
       {activeTab === 'invoices' && (
         <div className="max-w-6xl mx-auto space-y-3">
           {invoicesLoading ? (
-            <Card className="p-12 bg-white/80 dark:bg-stone-800/90 text-center">
+            <Card className="p-12 bg-card dark:bg-stone-800/90 text-center">
               <p className="text-stone-500 dark:text-stone-400">Loading invoices…</p>
             </Card>
           ) : filteredInvoices.length === 0 ? (
-            <Card className="p-12 bg-white/80 dark:bg-stone-800/90 text-center">
+            <Card className="p-12 bg-card dark:bg-stone-800/90 text-center">
               <FileText className="h-14 w-14 mx-auto mb-3 text-stone-300 dark:text-stone-300" />
               <p className="text-stone-500 dark:text-stone-400 text-lg">No invoices with outstanding balance</p>
               <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">All {firmLabel} invoices are fully paid</p>
@@ -783,7 +783,7 @@ const CustomerDebits = () => {
                   <Button
                     size="sm" variant="outline"
                     onClick={() => navigate(`/invoices`)}
-                    className="shrink-0 border-[#D9C9A8] text-[#7A591D] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:border-amber-700 dark:text-[#C89B4B]"
+                    className="shrink-0 border-[#D9C9A8] text-[#7A591D] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:border-[#6B5836] dark:text-[#C89B4B]"
                   >
                     <ExternalLink className="h-4 w-4 mr-1" />
                     View Invoice
@@ -798,7 +798,7 @@ const CustomerDebits = () => {
       {/* ── Payment Modal ── */}
       {paymentModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-sm p-5 bg-white dark:bg-stone-800 shadow-2xl">
+          <Card className="w-full max-w-sm p-5 bg-white dark:bg-stone-800 shadow-card-lg">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-stone-800 dark:text-white">Record Payment</h3>
               <button onClick={() => setPaymentModal(null)} className="text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300">

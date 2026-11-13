@@ -557,7 +557,7 @@ export default function StockList() {
             )}
             <button
               onClick={() => navigate('/stock/new')}
-              className="flex items-center gap-1 bg-[#B58A3A] text-white text-sm px-3 py-2 rounded-lg hover:bg-amber-700"
+              className="flex items-center gap-1 bg-[#B58A3A] text-white text-sm px-3 py-2 rounded-lg hover:bg-[#9C7530]"
             >
               <Plus size={16} /> Add item
             </button>
@@ -567,19 +567,19 @@ export default function StockList() {
         {/* Stats */}
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-            <div className="bg-white border rounded-lg p-3">
+            <div className="bg-card border rounded-lg p-3">
               <div className="text-xs text-stone-500 dark:text-stone-400">Ready for sale</div>
               <div className="text-xl font-semibold text-[hsl(var(--success))]">{stats.ready_items_in_stock ?? stats.total_items_in_stock ?? '-'}</div>
             </div>
-            <div className="bg-white border rounded-lg p-3">
+            <div className="bg-card border rounded-lg p-3">
               <div className="text-xs text-stone-500 dark:text-stone-400">Tag work pending</div>
               <div className="text-xl font-semibold text-[#7A591D] dark:text-[#C89B4B]">{stats.tag_pending_items ?? '-'}</div>
             </div>
-            <div className="bg-white border rounded-lg p-3">
+            <div className="bg-card border rounded-lg p-3">
               <div className="text-xs text-stone-500 dark:text-stone-400">All in-stock records</div>
               <div className="text-xl font-semibold">{stats.total_items_in_stock ?? '-'}</div>
             </div>
-            <div className="bg-white border rounded-lg p-3">
+            <div className="bg-card border rounded-lg p-3">
               <div className="text-xs text-stone-500 dark:text-stone-400">Showing</div>
               <div className="text-xl font-semibold">{total} matches</div>
             </div>
@@ -597,7 +597,7 @@ export default function StockList() {
                 const id = batch.batch_id || batch.id;
                 const count = batch.item_count ?? batch.total_items ?? batch.count ?? batch.items?.length ?? 0;
                 return (
-                  <button key={id} type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(id)}`)} className="min-w-[14rem] rounded-xl border border-[#E7D9BE] bg-white p-3 text-left transition hover:border-[#B58A3A]">
+                  <button key={id} type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(id)}`)} className="min-w-[14rem] rounded-xl border border-[#E7D9BE] bg-card p-3 text-left transition hover:border-[#B58A3A]">
                     <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-semibold text-[#5C0E1B]">{id}</span><ChevronRight size={14} className="text-[#9A8674]" /></div>
                     <div className="mt-1 truncate text-xs text-[#5C4A3F]">{batch.supplier_name || batch.supplier_names?.join(', ') || 'Supplier'} · {count} items</div>
                     <div className="mt-2 text-[10px] text-[#9A8674]">{Math.max(0, count - (batch.print_pending_count ?? count))} sent to print · {batch.tag_ready_count ?? batch.attached_count ?? batch.verified_count ?? 0} scanned</div>
@@ -611,7 +611,7 @@ export default function StockList() {
         {/* Filters */}
         <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 p-2">
           <div className="flex flex-wrap gap-2">
-          <div className="flex items-center gap-1 bg-white border rounded-lg px-2 flex-1 min-w-[180px]">
+          <div className="flex items-center gap-1 bg-card border rounded-lg px-2 flex-1 min-w-[180px]">
             <Search size={16} className="text-stone-500 dark:text-stone-400" />
             <input
               value={search}
@@ -620,24 +620,24 @@ export default function StockList() {
               className="py-2 text-sm outline-none w-full"
             />
           </div>
-          <select value={productFilter} onChange={(e) => { setPage(1); setProductFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm min-w-[150px]">
+          <select value={productFilter} onChange={(e) => { setPage(1); setProductFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm min-w-[150px]">
             <option value="">All products</option>
             {stockOptions.products.map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
-          <select value={categoryFilter} onChange={(e) => { setPage(1); setCategoryFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm">
+          <select value={categoryFilter} onChange={(e) => { setPage(1); setCategoryFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm">
             <option value="">All categories</option>
             {stockOptions.categories.map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
           <select
             value={statusFilter}
             onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
-            className="bg-white border rounded-lg px-2 py-2 text-sm"
+            className="bg-card border rounded-lg px-2 py-2 text-sm"
           >
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
           </select>
           {canPrintStock && tagProfiles.length > 0 && (
-            <label className="inline-flex items-center gap-1 bg-white border rounded-lg px-2 py-2 text-sm" title="Which tag roll is loaded in the printer">
+            <label className="inline-flex items-center gap-1 bg-card border rounded-lg px-2 py-2 text-sm" title="Which tag roll is loaded in the printer">
               <Printer size={15} className="text-stone-500 dark:text-stone-400" />
               <select value={printProfile} onChange={(e) => setPrintProfile(e.target.value)} className="outline-none bg-transparent text-sm">
                 {tagProfiles.map((p) => (
@@ -654,29 +654,29 @@ export default function StockList() {
           {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-destructive hover:bg-[hsl(var(--destructive)/0.08)]" title="Clear all filters"><X size={15} /> Clear</button>}
           </div>
           {showMoreFilters && <div className="mt-2 grid gap-2 border-t border-stone-200 pt-2 sm:grid-cols-2 lg:grid-cols-4">
-          <select value={subcategoryFilter} onChange={(e) => { setPage(1); setSubcategoryFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All subcategories</option>{stockOptions.subcategories.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <label className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Size<input type="text" value={sizeFilter} onChange={(e) => { setPage(1); setSizeFilter(e.target.value); }} placeholder="e.g. 14" className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
-          <select value={purityFilter} onChange={(e) => { setPage(1); setPurityFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All purities</option>{stockOptions.purities.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <select value={metalFilter} onChange={(e) => { setPage(1); setMetalFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All metals</option>{stockOptions.metals.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={subcategoryFilter} onChange={(e) => { setPage(1); setSubcategoryFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All subcategories</option>{stockOptions.subcategories.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <label className="rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Size<input type="text" value={sizeFilter} onChange={(e) => { setPage(1); setSizeFilter(e.target.value); }} placeholder="e.g. 14" className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <select value={purityFilter} onChange={(e) => { setPage(1); setPurityFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All purities</option>{stockOptions.purities.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={metalFilter} onChange={(e) => { setPage(1); setMetalFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All metals</option>{stockOptions.metals.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select
             value={tagFilter}
             onChange={(e) => { setPage(1); setTagFilter(e.target.value); }}
-            className="bg-white border rounded-lg px-2 py-2 text-sm"
+            className="bg-card border rounded-lg px-2 py-2 text-sm"
           >
             <option value="">All tag stages</option>
             <option value="pending">Needs tag work</option>
             <option value="complete">Attached and tallied</option>
           </select>
-          <select value={supplierFilter} onChange={(e) => { setPage(1); setSupplierFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All suppliers</option>{stockOptions.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
-          <select value={imageFilter} onChange={(e) => { setPage(1); setImageFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">Any photo state</option><option value="true">With product photo</option><option value="false">Without product photo</option></select>
-          <select value={huidFilter} onChange={(e) => { setPage(1); setHuidFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">Any HUID state</option><option value="true">With HUID</option><option value="false">Without HUID</option></select>
-          <select value={locationFilter} onChange={(e) => { setPage(1); setLocationFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All locations</option>{(stockOptions.locations.length ? stockOptions.locations : LOCATION_OPTIONS).map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <select value={batchFilter} onChange={(e) => { setPage(1); setBatchFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All batches</option>{stockOptions.batches.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <select value={storageFilter} onChange={(e) => { setPage(1); setStorageFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All trays / boxes</option>{stockOptions.storage_locations.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400"><Calendar size={14} /><span>From</span><input type="date" value={dateFrom} onChange={(e) => { setPage(1); setDateFrom(e.target.value); }} className="min-w-0 flex-1 text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
-          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400"><Calendar size={14} /><span>To</span><input type="date" value={dateTo} onChange={(e) => { setPage(1); setDateTo(e.target.value); }} className="min-w-0 flex-1 text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
-          <label className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Min net g<input type="number" min="0" step="0.001" value={minNetWeight} onChange={(e) => { setPage(1); setMinNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
-          <label className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Max net g<input type="number" min="0" step="0.001" value={maxNetWeight} onChange={(e) => { setPage(1); setMaxNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <select value={supplierFilter} onChange={(e) => { setPage(1); setSupplierFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All suppliers</option>{stockOptions.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
+          <select value={imageFilter} onChange={(e) => { setPage(1); setImageFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">Any photo state</option><option value="true">With product photo</option><option value="false">Without product photo</option></select>
+          <select value={huidFilter} onChange={(e) => { setPage(1); setHuidFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">Any HUID state</option><option value="true">With HUID</option><option value="false">Without HUID</option></select>
+          <select value={locationFilter} onChange={(e) => { setPage(1); setLocationFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All locations</option>{(stockOptions.locations.length ? stockOptions.locations : LOCATION_OPTIONS).map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={batchFilter} onChange={(e) => { setPage(1); setBatchFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All batches</option>{stockOptions.batches.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <select value={storageFilter} onChange={(e) => { setPage(1); setStorageFilter(e.target.value); }} className="bg-card border rounded-lg px-2 py-2 text-sm"><option value="">All trays / boxes</option>{stockOptions.storage_locations.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400"><Calendar size={14} /><span>From</span><input type="date" value={dateFrom} onChange={(e) => { setPage(1); setDateFrom(e.target.value); }} className="min-w-0 flex-1 text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400"><Calendar size={14} /><span>To</span><input type="date" value={dateTo} onChange={(e) => { setPage(1); setDateTo(e.target.value); }} className="min-w-0 flex-1 text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <label className="rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Min net g<input type="number" min="0" step="0.001" value={minNetWeight} onChange={(e) => { setPage(1); setMinNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <label className="rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Max net g<input type="number" min="0" step="0.001" value={maxNetWeight} onChange={(e) => { setPage(1); setMaxNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
           </div>}
         </div>
 
@@ -692,7 +692,7 @@ export default function StockList() {
               const tagWorkflow = TAG_WORKFLOW[tagState] || TAG_WORKFLOW.product_added;
               const TagIcon = tagWorkflow.Icon;
               return (
-              <div key={it.id} className="bg-white border rounded-lg p-3">
+              <div key={it.id} className="bg-card border rounded-lg p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -843,7 +843,7 @@ export default function StockList() {
       </div>
       {linkModal && linkModal.item && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !linkSaving && setLinkModal(null)}>
-          <div className="w-full max-w-md rounded-t-2xl bg-white p-4 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Link invoice · tag #{linkModal.item.tag_number}</h2>
               <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
@@ -913,7 +913,7 @@ export default function StockList() {
       )}
       {setModal && setModal.item && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !setSaving && setSetModal(null)}>
-          <div className="w-full max-w-md rounded-t-2xl bg-white p-4 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Combine size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Combine into set · tag #{setModal.item.tag_number}</h2>
               <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
@@ -958,7 +958,7 @@ export default function StockList() {
       )}
       {findOpen && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => setFindOpen(false)}>
-          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-card shadow-card-lg md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-stone-100 p-4">
               <h3 className="text-base font-semibold">Find finalized bill</h3>
               <button type="button" onClick={() => setFindOpen(false)} className="rounded p-1 hover:bg-stone-100" aria-label="Close"><X size={18} /></button>

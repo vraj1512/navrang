@@ -171,7 +171,7 @@ export default function ChallanDetail() {
           {/* Action buttons */}
           <div className="flex gap-2 flex-wrap">
             <button onClick={downloadPDF}
-              className="flex items-center gap-1.5 bg-[#B58A3A] hover:bg-amber-700 text-white text-sm font-semibold px-4 py-2 rounded-xl">
+              className="flex items-center gap-1.5 bg-[#B58A3A] hover:bg-[#9C7530] text-white text-sm font-semibold px-4 py-2 rounded-xl">
               <Download className="h-4 w-4" /> Download PDF (3 Copies)
             </button>
             <button onClick={shareWhatsApp}
@@ -231,7 +231,7 @@ export default function ChallanDetail() {
                   )}
                 </div>
               ))}
-              <div className="px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20">
+              <div className="px-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
                 <div className="flex justify-between text-sm font-bold">
                   <span className="text-stone-700 dark:text-stone-300">Total</span>
                   <div className="text-right">
@@ -302,7 +302,7 @@ export default function ChallanDetail() {
       {/* Close/Reconcile Modal */}
       {showCloseModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center p-4">
-          <div className="bg-white dark:bg-stone-800 w-full max-w-md rounded-2xl shadow-2xl p-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-stone-800 w-full max-w-md rounded-2xl shadow-card-lg p-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-stone-900 dark:text-white">Receive & Close Challan</h3>
               <button onClick={() => setShowCloseModal(false)}><X className="h-5 w-5 text-stone-500 dark:text-stone-400" /></button>

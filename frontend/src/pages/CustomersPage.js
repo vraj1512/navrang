@@ -66,7 +66,7 @@ function EditForm({ customer, onSave, onCancel, saving }) {
       {/* Name row */}
       <div className="flex gap-2">
         <select value={form.prefix} onChange={e => f('prefix', e.target.value)}
-          className="border border-stone-200 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)] w-20">
+          className="border border-stone-200 rounded-lg px-2 py-2 text-sm bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)] w-20">
           {PREFIXES.map(p => <option key={p} value={p}>{p || '--'}</option>)}
         </select>
         <input value={form.name} onChange={e => f('name', e.target.value)}
@@ -84,7 +84,7 @@ function EditForm({ customer, onSave, onCancel, saving }) {
           <select
             value={form.religion || (PRESET_COMMUNITIES.includes(form.community) ? form.community : '')}
             onChange={e => f('religion', e.target.value)}
-            className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)]"
+            className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)]"
           >
             {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Religion (optional)'}</option>)}
           </select>
@@ -136,7 +136,7 @@ function EditForm({ customer, onSave, onCancel, saving }) {
         <input value={form.city} onChange={e => f('city', e.target.value)}
           placeholder="City / District" className="border border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
         <select value={form.state} onChange={e => f('state', e.target.value)}
-          className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)]">
+          className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)]">
           {STATES.map(s => <option key={s}>{s}</option>)}
         </select>
         <input value={form.pincode} onChange={e => f('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -292,7 +292,7 @@ export default function CustomersPage() {
   return (
     <AppLayout>
       {/* ── MOBILE HEADER ── */}
-      <div className="md:hidden flex items-center justify-between px-4 py-4 bg-white border-b border-stone-100">
+      <div className="md:hidden flex items-center justify-between px-4 py-4 bg-card border-b border-stone-100">
         <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-stone-700 dark:text-stone-300 text-sm font-medium">
           <ChevronLeft size={18} /> Back
         </button>
@@ -301,7 +301,7 @@ export default function CustomersPage() {
       </div>
 
       {/* ── DESKTOP HEADER ── */}
-      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-card">
         <div>
           <div className="font-bold text-stone-900 dark:text-stone-100 text-xl">Customers</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">{customers.length} customers · tap Edit to update details</div>
@@ -321,7 +321,7 @@ export default function CustomersPage() {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by name or phone..."
-            className="w-full pl-9 pr-4 py-2.5 bg-white rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-9 pr-4 py-2.5 bg-card rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -446,7 +446,7 @@ export default function CustomersPage() {
           {hidden > 0 && (
             <button
               onClick={() => setVisibleCount(n => n + LIST_WINDOW)}
-              className="mt-1 w-full rounded-2xl border border-stone-200 bg-white py-3 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
+              className="mt-1 w-full rounded-2xl border border-stone-200 bg-card py-3 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
             >
               Show {Math.min(hidden, LIST_WINDOW)} more of {filtered.length}
             </button>

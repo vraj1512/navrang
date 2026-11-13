@@ -35,7 +35,7 @@ const SupplierGallery = () => {
 
   return (
     <div className="min-h-screen bg-muted">
-      <div className="bg-primary text-white shadow-2xl">
+      <div className="bg-primary text-white shadow-card-lg">
         <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
           <button
             onClick={() => navigate("/")}
@@ -73,7 +73,7 @@ const SupplierGallery = () => {
         ) : (
           <div className="space-y-8">
             {Object.entries(bySupplier).map(([supplierId, supplierFiles]) => (
-              <Card key={supplierId} className="bg-white shadow-xl">
+              <Card key={supplierId} className="bg-card shadow-card-lg">
                 <div className="p-4 sm:p-6">
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">

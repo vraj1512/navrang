@@ -87,7 +87,7 @@ const DebitPaymentModal = ({
     >
       <Card
         ref={modalRef}
-        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-card-lg max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >

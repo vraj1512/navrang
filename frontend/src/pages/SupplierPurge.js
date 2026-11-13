@@ -112,7 +112,7 @@ const SupplierPurge = () => {
   return (
     <div className="min-h-screen bg-muted">
       {/* Header */}
-      <div className="bg-destructive text-white shadow-2xl">
+      <div className="bg-destructive text-white shadow-card-lg">
         <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
           <button
             onClick={() => navigate("/")}
@@ -138,7 +138,7 @@ const SupplierPurge = () => {
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Warning */}
-        <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-700">
+        <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#6B5836]">
           <div className="p-4 sm:p-6">
             <div className="flex items-start gap-3 sm:gap-4">
               <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
@@ -165,7 +165,7 @@ const SupplierPurge = () => {
         </Card>
 
         {/* Supplier picker */}
-        <Card className="bg-white dark:bg-stone-800 shadow-xl">
+        <Card className="bg-white dark:bg-stone-800 shadow-card-lg">
           <div className="p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-3">
               <Database className="w-6 h-6 text-destructive" />
@@ -182,7 +182,7 @@ const SupplierPurge = () => {
                 value={supplierId}
                 onChange={(e) => setSupplierId(e.target.value)}
                 disabled={loading}
-                className="w-full px-4 py-3 border-2 border-stone-300 rounded-lg bg-white focus:border-[hsl(var(--destructive)/0.3)] focus:ring-2 focus:ring-red-200 transition-colors"
+                className="w-full px-4 py-3 border-2 border-stone-300 rounded-lg bg-card focus:border-[hsl(var(--destructive)/0.3)] focus:ring-2 focus:ring-red-200 transition-colors"
               >
                 <option value="">
                   -- Select a supplier ({suppliers.length} total) --
@@ -200,7 +200,7 @@ const SupplierPurge = () => {
 
         {/* Preview */}
         {supplierId && (
-          <Card className="bg-white shadow-xl">
+          <Card className="bg-card shadow-card-lg">
             <div className="p-4 sm:p-6 space-y-4">
               <div className="flex items-center gap-3">
                 <Eye className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
@@ -356,7 +356,7 @@ const SupplierPurge = () => {
             onClick={() => !loading && setFinalConfirmOpen(false)}
           >
             <div
-              className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4"
+              className="bg-card rounded-xl shadow-card-lg max-w-md w-full p-6 space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3">
@@ -398,7 +398,7 @@ const SupplierPurge = () => {
 
         {/* Result */}
         {result && (
-          <Card className="bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-xl">
+          <Card className="bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-card-lg">
             <div className="p-4 sm:p-6">
               <div className="flex items-start gap-3 sm:gap-4">
                 <CheckCircle className="w-8 h-8 text-[hsl(var(--success))] flex-shrink-0 mt-1" />
@@ -406,7 +406,7 @@ const SupplierPurge = () => {
                   <h3 className="text-lg sm:text-xl font-bold text-[hsl(var(--success))] mb-3">
                     ✅ Purge complete
                   </h3>
-                  <div className="bg-white rounded-lg p-4 text-sm space-y-1">
+                  <div className="bg-card rounded-lg p-4 text-sm space-y-1">
                     <div>
                       <strong>Deleted:</strong> {result.deleted.entries}{" "}
                       entries ({result.deleted.shared_entries_rebalanced}{" "}

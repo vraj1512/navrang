@@ -107,19 +107,19 @@ const DebitProgressCard = ({
 
         {/* Payment Summary */}
         <div className="grid grid-cols-3 gap-3 mb-4">
-          <div className="text-center p-3 bg-white rounded-lg border border-stone-200">
+          <div className="text-center p-3 bg-card rounded-lg border border-stone-200">
             <p className="text-xs text-stone-500 dark:text-stone-400 uppercase tracking-wide mb-1">Paid</p>
             <p className="text-sm font-bold text-[hsl(var(--success))]">
               ₹{paidAmount.toLocaleString('en-IN')}
             </p>
           </div>
-          <div className="text-center p-3 bg-white rounded-lg border border-stone-200">
+          <div className="text-center p-3 bg-card rounded-lg border border-stone-200">
             <p className="text-xs text-stone-500 dark:text-stone-400 uppercase tracking-wide mb-1">Remaining</p>
             <p className={`text-sm font-bold ${isPaid ? 'text-stone-600 dark:text-stone-300' : colors.accent}`}>
               ₹{Math.max(0, remainingAmount).toLocaleString('en-IN')}
             </p>
           </div>
-          <div className="text-center p-3 bg-white rounded-lg border border-stone-200">
+          <div className="text-center p-3 bg-card rounded-lg border border-stone-200">
             <p className="text-xs text-stone-500 dark:text-stone-400 uppercase tracking-wide mb-1">Progress</p>
             <p className="text-sm font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">
               {Math.round(progressPercent)}%
@@ -138,7 +138,7 @@ const DebitProgressCard = ({
         </div>
 
         {/* Due Date Info */}
-        <div className="mb-4 p-3 bg-white rounded-lg border border-stone-200">
+        <div className="mb-4 p-3 bg-card rounded-lg border border-stone-200">
           <div className="space-y-2">
             {debit.due_date && (
               <div className="flex items-center justify-between">
@@ -212,7 +212,7 @@ const DebitProgressCard = ({
               </Button>
               <Button
                 onClick={() => onDelete(debit)}
-                className="col-span-2 bg-white hover:bg-[hsl(var(--destructive)/0.08)] text-destructive border-2 border-[hsl(var(--destructive)/0.3)] hover:border-[hsl(var(--destructive)/0.3)] text-sm"
+                className="col-span-2 bg-card hover:bg-[hsl(var(--destructive)/0.08)] text-destructive border-2 border-[hsl(var(--destructive)/0.3)] hover:border-[hsl(var(--destructive)/0.3)] text-sm"
               >
                 🗑️ Delete
               </Button>
@@ -227,7 +227,7 @@ const DebitProgressCard = ({
               </Button>
               <Button
                 onClick={() => onDelete(debit)}
-                className="bg-white hover:bg-[hsl(var(--destructive)/0.08)] text-destructive border-2 border-[hsl(var(--destructive)/0.3)] hover:border-[hsl(var(--destructive)/0.3)] text-sm"
+                className="bg-card hover:bg-[hsl(var(--destructive)/0.08)] text-destructive border-2 border-[hsl(var(--destructive)/0.3)] hover:border-[hsl(var(--destructive)/0.3)] text-sm"
               >
                 🗑️ Delete
               </Button>

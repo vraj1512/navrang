@@ -888,7 +888,7 @@ function SingleStockEntry({ tagNumber }) {
           </section>
         )}
 
-        <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
+        <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
           <section>
           <div className="mb-3 text-xs font-semibold text-stone-500 dark:text-stone-400">WHAT IS THIS ITEM?</div>
           <Field label="Metal *">
@@ -1143,7 +1143,7 @@ function SingleStockEntry({ tagNumber }) {
             <button
               onClick={save}
               disabled={saving}
-              className="flex items-center gap-1 bg-[#B58A3A] text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50"
+              className="flex items-center gap-1 bg-[#B58A3A] text-white px-4 py-2.5 rounded-lg hover:bg-[#9C7530] disabled:opacity-50"
             >
               <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : (existingRfidTag ? 'Save & attach existing tag' : 'Save & print tag'))}
             </button>
@@ -1228,7 +1228,7 @@ function SingleStockEntry({ tagNumber }) {
               onClick={queuePrint}
               aria-label="Print RFID tag"
               disabled={printing || ['sold', 'melted'].includes(f.status) || !!f.invoice_id || !!f.deleted_at}
-              className="grid min-h-12 w-14 place-items-center rounded-xl border border-[#E7D9BE] bg-white text-[#5C0E1B] disabled:opacity-50"
+              className="grid min-h-12 w-14 place-items-center rounded-xl border border-[#E7D9BE] bg-card text-[#5C0E1B] disabled:opacity-50"
             >
               <Printer size={19} />
             </button>

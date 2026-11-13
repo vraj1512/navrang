@@ -644,8 +644,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
 
       {showEinvoice && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-3" onClick={() => setShowEinvoice(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
-            <div className="sticky top-0 bg-white border-b border-stone-100 px-5 py-3 flex items-center justify-between">
+          <div className="bg-card rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-card-lg" onClick={e => e.stopPropagation()}>
+            <div className="sticky top-0 bg-card border-b border-stone-100 px-5 py-3 flex items-center justify-between">
               <div>
                 <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><ReceiptIcon size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> E-Invoice (NIC IRP)</div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">{invoice.invoice_number} · GSTIN: {invoice.customer_gstin}</div>
@@ -756,7 +756,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       )}
       {previewItemIdx !== null && detail?.items?.[previewItemIdx]?.item_image && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={() => setPreviewItemIdx(null)}>
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-card shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
               <div>
                 <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">{detail.items[previewItemIdx].description || 'Invoice item image'}</h3>
@@ -802,7 +802,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       )}
       {showDueDate && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setShowDueDate(false)}>
-          <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-xs rounded-2xl bg-card p-5 shadow-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3">
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Payment due date</h3>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">{invoice.invoice_number} · reminder date for the pending amount</p>
@@ -825,7 +825,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       )}
       {showReview && (
         <div className="fixed inset-0 z-[66] flex items-center justify-center bg-black/55 p-4" onClick={() => !reviewBusy && setShowReview(false)}>
-          <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-w-xs rounded-2xl bg-card p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
             <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Ask for a Google review</h3>
             <p className="mt-1 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
               Sends to {invoice.customer_name || 'this customer'} on WhatsApp. Pick the language.
@@ -898,7 +898,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       )}
       {deleteChoice && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setDeleteChoice(null)}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-start gap-2">
               <Trash2 size={18} className="mt-0.5 shrink-0 text-destructive" />
               <div>

@@ -538,7 +538,7 @@ const UserManagement = () => {
           </div>
           <Button
             onClick={() => setShowAddForm(!showAddForm)}
-            className="bg-[#B58A3A] hover:bg-amber-700 text-white font-medium px-6 py-2 rounded-lg transition-colors"
+            className="bg-[#B58A3A] hover:bg-[#9C7530] text-white font-medium px-6 py-2 rounded-lg transition-colors"
           >
             {showAddForm ? 'Cancel' : 'Add New User'}
           </Button>
@@ -546,7 +546,7 @@ const UserManagement = () => {
 
         {/* Add User Form */}
         {showAddForm && (
-          <Card className="mb-6 p-6 border border-[#D9C9A8] dark:border-amber-800 shadow-sm bg-white dark:bg-stone-800">
+          <Card className="mb-6 p-6 border border-[#D9C9A8] dark:border-[#4A3D2A] shadow-sm bg-white dark:bg-stone-800">
             <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">Create New User</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -628,8 +628,8 @@ const UserManagement = () => {
                         onClick={() => applyAccessProfile(profile, 'create')}
                         className={`border px-3 py-2 text-left transition-colors ${
                           formData.permission_profile === profile.id
-                            ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-amber-900/30'
-                            : 'border-stone-200 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:border-stone-600 dark:hover:border-amber-700'
+                            ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]'
+                            : 'border-stone-200 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:border-stone-600 dark:hover:border-[#6B5836]'
                         }`}
                       >
                         <span className="block text-sm font-medium text-stone-900 dark:text-stone-100">{profile.name}</span>
@@ -645,7 +645,7 @@ const UserManagement = () => {
                   disabled={!passwordValidation.isValid}
                   className={`px-6 py-2 rounded-lg font-medium transition-colors ${
                     passwordValidation.isValid 
-                      ? 'bg-[#B58A3A] hover:bg-amber-700 text-white' 
+                      ? 'bg-[#B58A3A] hover:bg-[#9C7530] text-white' 
                       : 'bg-stone-400 cursor-not-allowed text-stone-200'
                   }`}
                 >
@@ -683,7 +683,7 @@ const UserManagement = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {users.map((userData) => (
-              <Card key={userData.id} className="p-4 border border-[#D9C9A8] dark:border-amber-800 shadow-sm hover:shadow-md transition-shadow bg-white dark:bg-stone-800">
+              <Card key={userData.id} className="p-4 border border-[#D9C9A8] dark:border-[#4A3D2A] shadow-sm hover:shadow-md transition-shadow bg-white dark:bg-stone-800">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1">
                     <h3 className="font-semibold text-stone-900 dark:text-stone-100">{userData.full_name}</h3>
@@ -749,7 +749,7 @@ const UserManagement = () => {
                           className={`flex-1 py-1 px-3 rounded text-sm font-medium transition-colors ${
                             userData.is_active === false
                               ? 'bg-[hsl(var(--success)/0.08)] hover:bg-green-200 dark:bg-[hsl(var(--success)/0.1)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
-                              : 'bg-[#E9D9B4]/40 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:bg-amber-900/30 dark:hover:bg-amber-900/50 text-[#7A591D] dark:text-[#C89B4B]'
+                              : 'bg-[#E9D9B4]/40 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:bg-[#3A2F1D] dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
                           }`}
                         >
                           {userData.is_active === false ? 'Enable Login' : 'Disable Login'}
@@ -763,7 +763,7 @@ const UserManagement = () => {
                       </>
                     )}
                     {userData.id === user?.id && (
-                      <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-amber-900/20 text-[#7A591D] dark:text-[#C89B4B] py-1 px-3 rounded text-xs font-medium text-center border border-[#D9C9A8] dark:border-amber-800">
+                      <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] py-1 px-3 rounded text-xs font-medium text-center border border-[#D9C9A8] dark:border-[#4A3D2A]">
                         (You)
                       </div>
                     )}
@@ -982,7 +982,7 @@ const UserManagement = () => {
                                         <span className={`px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                                           module.risk === 'critical'
                                             ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive dark:bg-[hsl(var(--destructive)/0.1)] dark:text-destructive'
-                                            : 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-950/50 dark:text-[#C89B4B]'
+                                            : 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-[#3A2F1D] dark:text-[#C89B4B]'
                                         }`}>{module.risk}</span>
                                       )}
                                     </div>

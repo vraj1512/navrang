@@ -293,7 +293,7 @@ const TimelineEntry = ({
               size="sm"
               variant="ghost"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="hover:bg-white/60"
+              className="hover:bg-muted"
             >
               {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
             </Button>
@@ -622,7 +622,7 @@ const TimelineEntry = ({
                   e.stopPropagation();
                   onEdit && onEdit(entry);
                 }}
-                className="bg-[#B58A3A] hover:bg-amber-700 text-white rounded-lg px-4 py-2 font-semibold"
+                className="bg-[#B58A3A] hover:bg-[#9C7530] text-white rounded-lg px-4 py-2 font-semibold"
               >
                 <Edit2 className="w-4 h-4 mr-1" />
                 Edit
@@ -653,10 +653,10 @@ const TimelineEntry = ({
 
       {/* EXPANDED DETAILS */}
       {isExpanded && !isSettlement && entry.items && entry.items.length > 0 && (
-        <div className="border-t border-stone-200 bg-white/50 p-6 space-y-3">
+        <div className="border-t border-stone-200 bg-card p-6 space-y-3">
           <h4 className="font-bold text-stone-900 dark:text-stone-100 mb-3">Item Details</h4>
           {entry.items.map((item, idx) => (
-            <div key={idx} className="bg-white rounded-xl p-5 border-2 border-border shadow-sm">
+            <div key={idx} className="bg-card rounded-xl p-5 border-2 border-border shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center text-lg font-bold shadow-md">

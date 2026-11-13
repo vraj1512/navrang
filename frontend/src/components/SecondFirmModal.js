@@ -134,7 +134,7 @@ export default function SecondFirmModal({ onClose, mode = 'switch' }) {
 
           {/* Spinner while checking */}
           {checking && (
-            <div className="absolute w-2 h-2 rounded-full bg-white/50 animate-pulse" />
+            <div className="absolute w-2 h-2 rounded-full bg-card animate-pulse" />
           )}
 
           {/* Numpad */}

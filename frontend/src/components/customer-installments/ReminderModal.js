@@ -86,7 +86,7 @@ const ReminderModal = ({
     >
       <Card
         ref={modalRef}
-        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-card-lg max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -130,7 +130,7 @@ const ReminderModal = ({
 
           {/* Target Details - Plan */}
           {target.type === 'plan' && (
-            <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg border border-[#D9C9A8] dark:border-amber-700">
+            <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border border-[#D9C9A8] dark:border-[#6B5836]">
               <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
                 Installment Plan - ₹{target.data.installment_amount?.toLocaleString('en-IN')} / {target.data.frequency}
               </p>
@@ -175,7 +175,7 @@ const ReminderModal = ({
             </div>
 
             {/* Reminder Info */}
-            <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-lg border border-[#D9C9A8] dark:border-amber-700">
+            <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-lg border border-[#D9C9A8] dark:border-[#6B5836]">
               <div className="flex items-start gap-3">
                 <AlertCircle className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
                 <div>

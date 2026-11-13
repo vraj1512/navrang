@@ -40,7 +40,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
     if (!hasRequiredRole) {
       return (
         <div className="min-h-screen bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
+          <div className="bg-card rounded-xl shadow-lg p-8 max-w-md w-full text-center">
             <div className="w-16 h-16 bg-[hsl(var(--destructive)/0.08)] rounded-full flex items-center justify-center mx-auto mb-4">
               <svg className="w-8 h-8 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
@@ -53,7 +53,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
             </p>
             <button
               onClick={() => window.history.back()}
-              className="bg-[#B58A3A] text-white px-6 py-2 rounded-lg hover:bg-amber-700 transition-colors font-medium"
+              className="bg-[#B58A3A] text-white px-6 py-2 rounded-lg hover:bg-[#9C7530] transition-colors font-medium"
             >
               Go Back
             </button>
@@ -73,7 +73,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
     if (!hasAccess) {
       return (
         <div className="min-h-screen bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
+          <div className="bg-card rounded-xl shadow-lg p-8 max-w-md w-full text-center">
             <div className="w-16 h-16 bg-[hsl(var(--destructive)/0.08)] rounded-full flex items-center justify-center mx-auto mb-4">
               <svg className="w-8 h-8 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -85,7 +85,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
             </p>
             <button
               onClick={() => window.history.back()}
-              className="bg-[#B58A3A] text-white px-6 py-2 rounded-lg hover:bg-amber-700 transition-colors font-medium"
+              className="bg-[#B58A3A] text-white px-6 py-2 rounded-lg hover:bg-[#9C7530] transition-colors font-medium"
             >
               Go Back
             </button>

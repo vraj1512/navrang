@@ -132,7 +132,7 @@ const KarigarDashboard = () => {
       entry: { icon: Sparkles, color: 'text-[#5C4A3F] dark:text-[#CBBBA9]', bg: 'bg-[#F1ECE3] dark:bg-muted' },
       settlement: { icon: CheckCircle, color: 'text-[hsl(var(--success))]', bg: 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]' },
       order: { icon: Package, color: 'text-[#5C4A3F] dark:text-[#CBBBA9]', bg: 'bg-[#F1ECE3] dark:bg-muted' },
-      approval: { icon: Clock, color: 'text-[#7A591D] dark:text-[#C89B4B]', bg: 'bg-[#E9D9B4]/40 dark:bg-amber-900/20' }
+      approval: { icon: Clock, color: 'text-[#7A591D] dark:text-[#C89B4B]', bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]' }
     };
 
     const config = typeConfig[item.type] || typeConfig.entry;
@@ -269,11 +269,11 @@ const KarigarDashboard = () => {
 
             {/* Pending Approvals Alert */}
             {stats.pendingApprovals > 0 && (
-              <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl p-4">
+              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-4">
                 <div className="flex items-center gap-3">
                   <AlertCircle className="w-6 h-6 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
                   <div className="flex-1">
-                    <p className="font-semibold text-[#7A591D] dark:text-amber-100">
+                    <p className="font-semibold text-[#7A591D] dark:text-[#E9D9B4]">
                       {stats.pendingApprovals} submission(s) pending approval
                     </p>
                     <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">
@@ -282,7 +282,7 @@ const KarigarDashboard = () => {
                   </div>
                   <button
                     onClick={() => handleNavigate('/notifications')}
-                    className="px-4 py-2 bg-[#B58A3A] hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition-colors"
+                    className="px-4 py-2 bg-[#B58A3A] hover:bg-[#9C7530] text-white rounded-lg text-sm font-medium transition-colors"
                   >
                     View
                   </button>

@@ -228,7 +228,7 @@ export default function AdvanceMoney() {
       <BillingPipeline active="advance" />
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
         <div>
           <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Advance Money</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400">Track customer advance deposits</p>
@@ -250,7 +250,7 @@ export default function AdvanceMoney() {
       </div>
 
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
         <span className="font-bold text-stone-900 dark:text-stone-100 text-base">Advance Money</span>
         <div className="flex items-center gap-2">
           <button onClick={fetchAdvances} className="w-9 h-9 border border-stone-200 rounded-xl flex items-center justify-center">
@@ -316,7 +316,7 @@ export default function AdvanceMoney() {
         {/* Advance cards */}
         <div className="flex flex-col gap-3">
           {filtered.map(adv => (
-            <div key={adv.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+            <div key={adv.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
               <div className="flex items-start justify-between mb-2">
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-stone-900 dark:text-stone-100 truncate">{adv.customer_name}</div>
@@ -376,7 +376,7 @@ export default function AdvanceMoney() {
       {/* Use Advance Modal */}
       {showUseModal && useTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeUseModal}>
-          <div className="bg-white rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Use Advance</h2>
               <button onClick={closeUseModal} className="p-1 rounded-lg hover:bg-stone-100">
@@ -401,7 +401,7 @@ export default function AdvanceMoney() {
                   placeholder="Search invoice number or customer..."
                 />
                 {useInvoiceResults.length > 0 && !useSelectedInvoice && (
-                  <div className="mt-1 bg-white border border-stone-200 rounded-xl shadow-lg max-h-32 overflow-y-auto">
+                  <div className="mt-1 bg-card border border-stone-200 rounded-xl shadow-lg max-h-32 overflow-y-auto">
                     {useInvoiceResults.map(inv => (
                       <button
                         key={inv.id}
@@ -453,7 +453,7 @@ export default function AdvanceMoney() {
       {/* Add Advance Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeAddModal}>
-          <div className="bg-white rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">New Advance</h2>
               <button onClick={closeAddModal} className="p-1 rounded-lg hover:bg-stone-100">
@@ -475,7 +475,7 @@ export default function AdvanceMoney() {
                   placeholder="Find existing customer..."
                 />
                 {customerResults.length > 0 && !form.customer_id && (
-                  <div className="mt-1 bg-white border border-stone-200 rounded-xl shadow-lg max-h-40 overflow-y-auto">
+                  <div className="mt-1 bg-card border border-stone-200 rounded-xl shadow-lg max-h-40 overflow-y-auto">
                     {customerResults.map(c => (
                       <button
                         key={c.id}

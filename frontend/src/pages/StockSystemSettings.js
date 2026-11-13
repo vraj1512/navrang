@@ -125,7 +125,7 @@ export default function StockSystemSettings() {
   return (
     <AppLayout>
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 md:px-6 py-4 border-b border-stone-100 bg-white sticky top-0 z-30">
+      <div className="flex items-center gap-3 px-4 md:px-6 py-4 border-b border-stone-100 bg-card sticky top-0 z-30">
         <button onClick={() => navigate('/admin')} className="w-10 h-10 -ml-2 flex items-center justify-center rounded-lg hover:bg-stone-100 active:bg-stone-200">
           <ArrowLeft size={18} className="text-stone-600 dark:text-stone-300" />
         </button>
@@ -138,7 +138,7 @@ export default function StockSystemSettings() {
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8 space-y-6 max-w-3xl">
 
         {/* PRINT MODE TOGGLE */}
-        <section className="bg-white border border-stone-200 rounded-xl p-4">
+        <section className="bg-card border border-stone-200 rounded-xl p-4">
           <div className="flex items-start gap-3 mb-3">
             <div className="w-10 h-10 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0">
               <Printer size={20} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
@@ -167,7 +167,7 @@ export default function StockSystemSettings() {
               disabled={updatingPrintMode}
               className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
                 printMode?.print_mode_enabled
-                  ? 'bg-[#B58A3A] hover:bg-amber-700 text-white'
+                  ? 'bg-[#B58A3A] hover:bg-[#9C7530] text-white'
                   : 'bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white'
               } disabled:opacity-50`}
             >
@@ -186,7 +186,7 @@ export default function StockSystemSettings() {
         <TagProfileSettings />
 
         {/* BULK PRINT TAGS */}
-        <section className="bg-white border border-stone-200 rounded-xl p-4">
+        <section className="bg-card border border-stone-200 rounded-xl p-4">
           <div className="flex items-start gap-3 mb-3">
             <div className="w-10 h-10 rounded-lg bg-[hsl(var(--success)/0.08)] flex items-center justify-center flex-shrink-0">
               <Printer size={20} className="text-[hsl(var(--success))]" />
@@ -254,7 +254,7 @@ export default function StockSystemSettings() {
         </section>
 
         {/* RESET TAG COUNTER */}
-        <section className="bg-white border border-[hsl(var(--destructive)/0.3)] rounded-xl p-4">
+        <section className="bg-card border border-[hsl(var(--destructive)/0.3)] rounded-xl p-4">
           <div className="flex items-start gap-3 mb-3">
             <div className="w-10 h-10 rounded-lg bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center flex-shrink-0">
               <Hash size={20} className="text-destructive" />

@@ -121,7 +121,7 @@ const PaymentReminders = () => {
             variant="ghost"
             size="sm"
             onClick={() => navigate('/')}
-            className="hover:bg-white/60 dark:hover:bg-stone-700/60"
+            className="hover:bg-muted dark:hover:bg-stone-700/60"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>

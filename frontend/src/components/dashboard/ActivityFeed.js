@@ -40,7 +40,7 @@ const ActivityFeed = () => {
             icon = 'Sparkles';
             color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
             bgColor = 'bg-[#F1ECE3] dark:bg-muted';
-            title = `📝 ${item.description}`;
+            title = item.description;
             // Include supplier_id AND entry_id for auto-selection and highlight
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&entry=${item.id}` : '/ledger';
             break;
@@ -48,7 +48,7 @@ const ActivityFeed = () => {
             icon = 'HandCoins';
             color = 'text-[hsl(var(--success))] dark:text-[hsl(var(--success))]';
             bgColor = 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]';
-            title = `💰 ${item.description}`;
+            title = item.description;
             // Include supplier_id AND settlement_id for auto-selection and highlight
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&settlement=${item.id}` : '/ledger';
             break;
@@ -56,21 +56,21 @@ const ActivityFeed = () => {
             icon = 'ShoppingCart';
             color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
             bgColor = 'bg-[#F1ECE3] dark:bg-muted';
-            title = `🛒 ${item.description}`;
+            title = item.description;
             path = `/orders/${item.id}`;
             break;
           case 'return':
             icon = 'PackageX';
             color = 'text-destructive dark:text-destructive';
             bgColor = 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]';
-            title = `📦 ${item.description}`;
+            title = item.description;
             path = '/supplier-returns';
             break;
           case 'approval':
             icon = 'CheckSquare';
             color = 'text-[#7A591D] dark:text-[#C89B4B]';
-            bgColor = 'bg-[#E9D9B4]/40 dark:bg-amber-900/20';
-            title = `✅ ${item.description}`;
+            bgColor = 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]';
+            title = item.description;
             path = '/notifications';
             break;
           default:

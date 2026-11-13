@@ -39,7 +39,7 @@ const InstallmentPlansView = ({
               </div>
               <div>
                 <h4 className="text-2xl font-bold text-white">Installment Plans</h4>
-                <p className="text-[hsl(var(--success))]">
+                <p className="text-white/80">
                   {installmentPlans.length} {installmentPlans.length === 1 ? 'plan' : 'plans'} active
                 </p>
               </div>
@@ -52,7 +52,7 @@ const InstallmentPlansView = ({
                   onClick={() => onViewModeChange('grid')}
                   className={`flex items-center gap-2 px-4 py-2.5 font-semibold transition-colors duration-300 ${
                     viewMode === 'grid'
-                      ? 'bg-white text-[hsl(var(--success))] shadow-lg scale-105'
+                      ? 'bg-white text-[hsl(var(--success))] shadow-lg'
                       : 'bg-transparent text-white hover:bg-white/10'
                   }`}
                 >
@@ -63,7 +63,7 @@ const InstallmentPlansView = ({
                   onClick={() => onViewModeChange('calendar')}
                   className={`flex items-center gap-2 px-4 py-2.5 font-semibold transition-colors duration-300 ${
                     viewMode === 'calendar'
-                      ? 'bg-white text-[hsl(var(--success))] shadow-lg scale-105'
+                      ? 'bg-white text-[hsl(var(--success))] shadow-lg'
                       : 'bg-transparent text-white hover:bg-white/10'
                   }`}
                 >
@@ -97,7 +97,7 @@ const InstallmentPlansView = ({
               onAddPlan();
             }}
             type="button"
-            className="bg-[hsl(var(--success))] text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-colors duration-300"
+            className="bg-[hsl(var(--success))] text-white px-8 py-4 text-lg font-semibold shadow-card-lg hover:shadow-card-lg transition-colors duration-300"
           >
             <TrendingUp className="h-5 w-5 mr-2" />
             Create First Plan
@@ -142,16 +142,16 @@ const InstallmentPlansView = ({
 
       {/* Selected Plan Details */}
       {selectedPlan && (
-        <Card className="overflow-hidden border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-2xl">
+        <Card className="overflow-hidden border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-card-lg">
           {/* Header */}
           <div className="bg-[hsl(var(--success))] p-6">
             <div className="flex justify-between items-start">
               <div>
                 <h4 className="text-2xl font-bold text-white mb-2">Plan Details</h4>
-                <p className="text-[hsl(var(--success))] text-lg font-semibold">
+                <p className="text-white text-lg font-semibold">
                   Total: ₹{selectedPlan.total_amount?.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[hsl(var(--success))] text-sm mt-1">
+                <p className="text-white/80 text-sm mt-1">
                   Installment: ₹{selectedPlan.installment_amount?.toLocaleString('en-IN')} / {selectedPlan.frequency}
                 </p>
               </div>

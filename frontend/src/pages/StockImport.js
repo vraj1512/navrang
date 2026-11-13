@@ -26,7 +26,7 @@ function PieceCard({ piece, status, onAdd, onLink, onPrint, onSkip, busy }) {
   const pending = pieceStatus === 'pending';
   const skipped = pieceStatus === 'skipped';
   return (
-    <article className="rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)] transition hover:border-[#D9C394] hover:shadow-[0_16px_36px_rgba(73,43,18,.08)]">
+    <article className="rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)] transition hover:border-[#D9C394] hover:shadow-[0_16px_36px_rgba(73,43,18,.08)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -280,7 +280,7 @@ export default function StockImport() {
         </header>
 
         <div className="mx-auto max-w-[1100px] px-4 py-5 md:px-6">
-          <section className="mb-5 rounded-2xl border border-[#E7D9BE] bg-white p-4">
+          <section className="mb-5 rounded-2xl border border-[#E7D9BE] bg-card p-4">
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Imported so far</div>
@@ -297,7 +297,7 @@ export default function StockImport() {
             </div>
           </section>
 
-          <div className="mb-4 grid gap-3 rounded-2xl border border-[#E7D9BE] bg-white p-3 lg:grid-cols-[1fr_auto]">
+          <div className="mb-4 grid gap-3 rounded-2xl border border-[#E7D9BE] bg-card p-3 lg:grid-cols-[1fr_auto]">
             <form onSubmit={onSearch} className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9A8674]" />
@@ -305,7 +305,7 @@ export default function StockImport() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search HUID, old code, barcode, name, or weight (g)"
-                  className="w-full rounded-xl border border-[#E7D9BE] bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
+                  className="w-full rounded-xl border border-[#E7D9BE] bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
                 />
               </div>
               <button type="submit" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#5C0E1B] text-white transition hover:bg-[#76172A] active:scale-95" aria-label="Search old stock"><Search size={17} /></button>
@@ -322,7 +322,7 @@ export default function StockImport() {
             </div>
           </div>
 
-          <details className="mb-4 rounded-xl border border-[#E7D9BE] bg-white px-3 py-2.5 text-sm text-[#7A685C]">
+          <details className="mb-4 rounded-xl border border-[#E7D9BE] bg-card px-3 py-2.5 text-sm text-[#7A685C]">
             <summary className="cursor-pointer select-none font-semibold text-[#5C0E1B]">Import setup</summary>
             <div className="mt-3 flex flex-wrap gap-2 border-t border-[#EFE5D2] pt-3">
               <button type="button" onClick={loadTrialPieces} disabled={busyRef === '__seed__'} className="min-h-10 rounded-xl border border-[#E7D9BE] px-3 text-sm font-semibold text-[#5C0E1B] hover:bg-[#F5EEDC] disabled:opacity-60">Load 5 trial products</button>
@@ -342,7 +342,7 @@ export default function StockImport() {
           {loading ? (
             <div className="grid gap-3 md:grid-cols-2" aria-label="Loading old stock products">
               {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="animate-pulse rounded-2xl border border-[#E7D9BE] bg-white p-4">
+                <div key={index} className="animate-pulse rounded-2xl border border-[#E7D9BE] bg-card p-4">
                   <div className="h-5 w-2/3 rounded bg-[#EFE5D2]" />
                   <div className="mt-3 h-16 rounded-xl bg-[#F7F4EF]" />
                   <div className="mt-3 h-11 rounded-xl bg-[#EFE5D2]" />
@@ -350,7 +350,7 @@ export default function StockImport() {
               ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E7D9BE] bg-white px-5 py-16 text-center text-[#9A8674]">
+            <div className="rounded-2xl border border-dashed border-[#E7D9BE] bg-card px-5 py-16 text-center text-[#9A8674]">
               <PackageSearch className="mx-auto mb-2" />
               <p className="font-semibold text-[#5C4A3F]">No products found</p>
               <p className="mx-auto mt-1 max-w-md text-sm">{appliedSearch || category ? 'Clear the search or choose another category.' : status === 'pending' ? 'There are no pending products to import.' : `There are no ${status} products.`}</p>

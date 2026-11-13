@@ -289,7 +289,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
             <section className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
               <AlertTriangle size={15} className="shrink-0" />
               <span>An online payment request is already {blockingRequest.status === 'ACTIVE' ? 'awaiting customer payment' : 'awaiting owner confirmation'} for this invoice. Resolve it in the Cashfree panel first.</span>
-              <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="ml-auto shrink-0 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] px-3 py-1.5 text-amber-950">Open Cashfree panel</button>
+              <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="ml-auto shrink-0 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] px-3 py-1.5 text-[#3A2F1D]">Open Cashfree panel</button>
             </section>
           )}
 
@@ -309,7 +309,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
               {result.link ? (
                 <div className="space-y-3 border border-[#E7D9BE] bg-[#FFFDF8] p-4">
                   <p className="text-sm font-bold text-[#241813]">Payment link for the rest: {money(result.link.requested_amount)}</p>
-                  <p className="break-all rounded-lg bg-white p-2 font-mono text-[11px] text-[#5C4A3F]">{result.link.public_url}</p>
+                  <p className="break-all rounded-lg bg-card p-2 font-mono text-[11px] text-[#5C4A3F]">{result.link.public_url}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {whatsappEnabled && (
                       <button onClick={sendWhatsapp} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#128C7E] text-sm font-semibold text-white disabled:opacity-50">

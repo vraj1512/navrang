@@ -103,7 +103,7 @@ const PurgeModule = () => {
       <ConfirmDialog {...confirmDialog} onClose={() => setConfirmDialog({ ...confirmDialog, open: false })} />
 
       {/* Modern Header */}
-      <div className="bg-destructive text-white shadow-2xl">
+      <div className="bg-destructive text-white shadow-card-lg">
         <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
           <button
             onClick={() => navigate("/")}
@@ -129,17 +129,17 @@ const PurgeModule = () => {
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Warning Card */}
-        <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-700">
+        <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#6B5836]">
           <div className="p-4 sm:p-6">
             <div className="flex items-start gap-3 sm:gap-4">
               <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
               <div className="flex-1 min-w-0">
-                <h3 className="text-lg sm:text-xl font-bold text-[#7A591D] dark:text-amber-100 mb-2">
+                <h3 className="text-lg sm:text-xl font-bold text-[#7A591D] dark:text-[#E9D9B4] mb-2">
                   ⚠️ Critical Warning
                 </h3>
                 <div className="text-sm sm:text-base text-[#7A591D] dark:text-[#C89B4B] space-y-2">
                   <p>
-                    This module <strong>permanently deletes ALL transaction data</strong> for suppliers with <strong className="text-[#7A591D] dark:text-amber-100">zero balance</strong> (0g fine and ₹0 cash).
+                    This module <strong>permanently deletes ALL transaction data</strong> for suppliers with <strong className="text-[#7A591D] dark:text-[#E9D9B4]">zero balance</strong> (0g fine and ₹0 cash).
                   </p>
                   <ul className="list-disc list-inside space-y-1 ml-2">
                     <li>Deletes <strong>ALL</strong> jewellery entries (no pagination limits)</li>
@@ -156,7 +156,7 @@ const PurgeModule = () => {
         </Card>
 
         {/* Main Selection Card */}
-        <Card className="bg-white dark:bg-stone-800 shadow-xl">
+        <Card className="bg-white dark:bg-stone-800 shadow-card-lg">
           <div className="p-4 sm:p-6">
             <div className="flex items-center gap-3 mb-6">
               <Database className="w-6 h-6 text-destructive" />
@@ -253,7 +253,7 @@ const PurgeModule = () => {
 
         {/* Purge Result Card */}
         {purgeResult && (
-          <Card className="bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <Card className="bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-card-lg animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="p-4 sm:p-6">
               <div className="flex items-start gap-3 sm:gap-4">
                 <CheckCircle className="w-6 h-6 sm:w-8 sm:h-8 text-[hsl(var(--success))] flex-shrink-0 mt-1" />

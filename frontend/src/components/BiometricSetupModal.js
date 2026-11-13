@@ -104,7 +104,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
       onClick={handleDismiss}
     >
       <div
-        className="relative max-w-md w-full bg-white dark:bg-stone-800 rounded-3xl shadow-2xl border border-[hsl(var(--success)/0.3)] dark:border-stone-700 animate-bio-slide-up"
+        className="relative max-w-md w-full bg-white dark:bg-stone-800 rounded-3xl shadow-card-lg border border-[hsl(var(--success)/0.3)] dark:border-stone-700 animate-bio-slide-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close button */}
@@ -179,7 +179,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
             <button
               onClick={handleEnableBiometric}
               disabled={isLoading}
-              className="w-full bg-[hsl(var(--success))] text-white py-3.5 px-4 rounded-xl font-semibold text-base focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform"
+              className="w-full bg-[hsl(var(--success))] text-white py-3.5 px-4 rounded-xl font-semibold text-base focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-card-lg transform"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center">

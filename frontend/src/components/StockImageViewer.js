@@ -237,7 +237,7 @@ export default function StockImageViewer({
       <span aria-hidden className={`pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full bg-white/95 px-4 py-2 text-center text-xs font-semibold text-[#5C0E1B] shadow-lg transition-opacity duration-700 ${showHint ? 'opacity-100' : 'opacity-0'}`}>
         Tap ✕ or press Back to close
       </span>
-      <div className="flex max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label={title || 'Jewellery photos'} onClick={(event) => event.stopPropagation()}>
+      <div className="flex max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-card shadow-card-lg" role="dialog" aria-modal="true" aria-label={title || 'Jewellery photos'} onClick={(event) => event.stopPropagation()}>
         <header className="flex min-h-14 items-center justify-between gap-3 border-b border-[#E7D9BE] px-3 py-2 sm:px-4">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-[#241813] sm:text-base">{title || 'Jewellery photos'}</h2>

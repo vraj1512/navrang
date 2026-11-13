@@ -283,10 +283,10 @@ export default function PublicCashfreePayment() {
 
   return (
     <main className="min-h-[100dvh] bg-[#F7F4EF] px-3 py-[max(1rem,env(safe-area-inset-top))] text-[#241813] sm:px-5 sm:py-8">
-      <div className="mx-auto max-w-lg overflow-hidden rounded-lg bg-white shadow-[0_18px_55px_rgba(60,40,20,0.12)]">
+      <div className="mx-auto max-w-lg overflow-hidden rounded-lg bg-card shadow-[0_18px_55px_rgba(60,40,20,0.12)]">
         <header className="bg-[#5C0E1B] px-5 py-5 text-[#FFF8EC]">
           <div className="flex items-center gap-3">
-            <img src="/logo192.png" alt="Navrang Jewellers" className="h-12 w-12 rounded-lg bg-white object-contain p-1" />
+            <img src="/logo192.png" alt="Navrang Jewellers" className="h-12 w-12 rounded-lg bg-card object-contain p-1" />
             <div><h1 className="text-lg font-semibold">Navrang Jewellers</h1><p className="text-xs text-[#E9D9B4]">Secure invoice payment</p></div>
           </div>
         </header>
@@ -354,7 +354,7 @@ function MethodButton({ active, icon: Icon, label, onClick }) {
 }
 
 function SecureField({ id, label }) {
-  return <label className="block"><span className="mb-1.5 block text-xs font-semibold text-[#5C4A3F]">{label}</span><div id={id} className="min-h-11 rounded-lg border border-[#D9CEBE] bg-white px-3 py-2" /></label>;
+  return <label className="block"><span className="mb-1.5 block text-xs font-semibold text-[#5C4A3F]">{label}</span><div id={id} className="min-h-11 rounded-lg border border-[#D9CEBE] bg-card px-3 py-2" /></label>;
 }
 
 function StatePage({ success = false, pending = false, title, message }) {

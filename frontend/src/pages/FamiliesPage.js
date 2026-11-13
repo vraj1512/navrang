@@ -146,7 +146,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             onChange={(e) => setFamilySearch(e.target.value)}
             placeholder="Search households by name, member, phone, caste or religion"
             aria-label="Search households"
-            className="w-full rounded-2xl border border-stone-200 bg-white py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full rounded-2xl border border-stone-200 bg-card py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
           {familySearch && (
             <button
@@ -201,7 +201,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
           </div>
           <div className="space-y-2">
             {suggestions.slice(0, 40).map((s, i) => (
-              <div key={`${s.reason}-${i}`} className="bg-white border border-stone-100 rounded-2xl p-3 shadow-sm">
+              <div key={`${s.reason}-${i}`} className="bg-card border border-stone-100 rounded-2xl p-3 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${CONFIDENCE_STYLE[s.confidence]}`}>
                     {REASON_LABEL[s.reason] || s.reason}
@@ -238,7 +238,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             const rollup = rollups[f.family_id];
             const editing = groupEdit?.family_id === f.family_id;
             return (
-              <div key={f.family_id} className="bg-white border border-stone-100 rounded-2xl shadow-sm">
+              <div key={f.family_id} className="bg-card border border-stone-100 rounded-2xl shadow-sm">
                 <div className="flex items-start gap-2 p-3">
                   <button
                     type="button"
@@ -261,7 +261,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                   <Link
                     to={`/households/${encodeURIComponent(f.family_id)}`}
                     aria-label={`Open ${f.name} household`}
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white p-1.5 text-stone-500 dark:text-stone-400 transition-colors hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-card p-1.5 text-stone-500 dark:text-stone-400 transition-colors hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
                   >
                     <Home size={12} />
                   </Link>
@@ -270,7 +270,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                     onClick={() => openGroup(f)}
                     aria-expanded={editing}
                     aria-label={`Set religion and caste for ${f.name} household`}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300 transition-colors hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300 transition-colors hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
                   >
                     <Tag size={12} /> Group
                   </button>
@@ -292,7 +292,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                         <select
                           value={groupEdit.religion}
                           onChange={(e) => setGroupEdit(current => ({ ...current, religion: e.target.value }))}
-                          className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
+                          className="rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-sm"
                         >
                           {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Not set'}</option>)}
                         </select>
@@ -304,7 +304,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                           value={groupEdit.caste}
                           onChange={(e) => setGroupEdit(current => ({ ...current, caste: e.target.value }))}
                           placeholder="Caste"
-                          className="w-36 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
+                          className="w-36 rounded-lg border border-stone-200 bg-card px-2 py-1.5 text-sm"
                         />
                       </label>
                       <button
@@ -318,7 +318,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                       <button
                         type="button"
                         onClick={() => setGroupEdit(null)}
-                        className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300"
+                        className="rounded-lg border border-stone-200 bg-card px-3 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300"
                       >
                         Cancel
                       </button>
@@ -491,14 +491,14 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Filter surname..."
-          className="w-full pl-9 pr-4 py-2.5 bg-white rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full pl-9 pr-4 py-2.5 bg-card rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
       <div className="space-y-2">
         {filtered.map(row => {
           const edit = edits[row.surname] || {};
           return (
-            <div key={row.surname} className="bg-white border border-stone-100 rounded-2xl p-3 shadow-sm">
+            <div key={row.surname} className="bg-card border border-stone-100 rounded-2xl p-3 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold text-stone-900 dark:text-stone-100 capitalize">{row.surname}</div>
@@ -512,7 +512,7 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
                 <select
                   value={edit.religion ?? ''}
                   onChange={e => setEdits(p => ({ ...p, [row.surname]: { ...edit, religion: e.target.value } }))}
-                  className="border border-stone-200 rounded-lg px-2 py-1.5 text-sm bg-white"
+                  className="border border-stone-200 rounded-lg px-2 py-1.5 text-sm bg-card"
                 >
                   {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Religion'}</option>)}
                 </select>
@@ -574,7 +574,7 @@ export default function FamiliesPage() {
 
   return (
     <AppLayout>
-      <div className="px-4 md:px-8 py-5 border-b border-stone-100 bg-white">
+      <div className="px-4 md:px-8 py-5 border-b border-stone-100 bg-card">
         <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
           <Link to="/customers" className="hover:text-[hsl(var(--success))]">Customers</Link>
           <span>/</span>

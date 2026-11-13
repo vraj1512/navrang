@@ -42,7 +42,7 @@ export default function CustomerSegmentsPage() {
 
   return (
     <AppLayout>
-      <header className="flex items-center gap-3 px-4 md:px-8 py-4 bg-white border-b border-stone-100">
+      <header className="flex items-center gap-3 px-4 md:px-8 py-4 bg-card border-b border-stone-100">
         <button onClick={() => navigate('/customers')} className="text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100" aria-label="Back to customers"><ChevronLeft size={20} /></button>
         <div className="min-w-0">
           <h1 className="font-bold text-stone-900 dark:text-stone-100">Customer Segments</h1>
@@ -83,7 +83,7 @@ export default function CustomerSegmentsPage() {
         ) : customers.length === 0 ? (
           <div className="py-16 text-center text-stone-500 dark:text-stone-400 text-sm">No customers match this segment.</div>
         ) : (
-          <div className="bg-white border border-stone-100 rounded-lg overflow-hidden">
+          <div className="bg-card border border-stone-100 rounded-lg overflow-hidden">
             {customers.map(customer => (
               <button
                 key={customer.id}

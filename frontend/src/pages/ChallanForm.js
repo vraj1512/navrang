@@ -389,7 +389,7 @@ export default function ChallanForm() {
               </button>
 
               {/* Summary */}
-              <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl p-4 grid grid-cols-2 gap-3 text-sm">
+              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <span className="text-stone-500 dark:text-stone-400 text-xs">Total Net Weight</span>
                   <p className="font-bold text-stone-900 dark:text-white">{totalNW.toFixed(3)} g</p>
@@ -456,7 +456,7 @@ export default function ChallanForm() {
             )}
             {step < 3 ? (
               <button disabled={!canNext()} onClick={() => setStep(s => s + 1)}
-                className="flex-1 py-3 bg-[#B58A3A] hover:bg-amber-700 text-white rounded-xl text-sm font-bold disabled:opacity-40 flex items-center justify-center gap-2">
+                className="flex-1 py-3 bg-[#B58A3A] hover:bg-[#9C7530] text-white rounded-xl text-sm font-bold disabled:opacity-40 flex items-center justify-center gap-2">
                 Next <ArrowRight className="h-4 w-4" />
               </button>
             ) : (

@@ -389,7 +389,7 @@ export default function SupplierCardCapture() {
                       <select
                         value={item.label}
                         onChange={e => setExtraLabel(card.key, i, e.target.value)}
-                        className="h-8 text-xs rounded-md border border-border bg-white px-1.5 shrink-0 max-w-[46%]"
+                        className="h-8 text-xs rounded-md border border-border bg-card px-1.5 shrink-0 max-w-[46%]"
                       >
                         {EXTRA_LABELS.map(opt => (
                           <option key={opt.value} value={opt.value}>{opt.label}</option>

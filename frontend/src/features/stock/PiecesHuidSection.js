@@ -91,7 +91,7 @@ export default function PiecesHuidSection({
             <p className="mt-1 text-[11px] leading-snug text-[#9A8674]">Each piece gets its own hallmark HUID. When sold in the second series, these move to the HUID Manager.</p>
           </div>
         </div>
-        <span className="hidden shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-center font-mono text-[11px] text-[#9A8674] ring-1 ring-[#E7D9BE] sm:block">
+        <span className="hidden shrink-0 rounded-lg bg-card px-2.5 py-1.5 text-center font-mono text-[11px] text-[#9A8674] ring-1 ring-[#E7D9BE] sm:block">
           <span className="font-semibold text-[hsl(var(--success))]">{taggedCount}</span>/{count} tagged
         </span>
       </div>
@@ -108,7 +108,7 @@ export default function PiecesHuidSection({
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <div className="flex flex-col gap-1.5">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9A8674]">Quantity (pieces)</span>
-          <div className="flex items-center gap-1 rounded-xl border border-[#E7D9BE] bg-white p-1">
+          <div className="flex items-center gap-1 rounded-xl border border-[#E7D9BE] bg-card p-1">
             <button type="button" aria-label="Fewer pieces" disabled={fixedQty} onClick={() => setCount(count - 1)} className="grid h-11 w-11 place-items-center rounded-lg text-[#5C0E1B] transition hover:bg-[#5C0E1B]/8 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35">
               <Minus size={18} />
             </button>
@@ -197,7 +197,7 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
 
       {enableHuidManagerImport && (
         <div className="mb-2.5 flex flex-wrap gap-2">
-          <button type="button" onClick={onOpenManager} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#B58A3A]/40 bg-white px-3 text-xs font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#F7EEDB]">
+          <button type="button" onClick={onOpenManager} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#B58A3A]/40 bg-card px-3 text-xs font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#F7EEDB]">
             <Database size={14} /> {importedFromManager ? 'Change HUID Manager import' : 'Find in HUID Manager'}
           </button>
           {importedFromManager && (

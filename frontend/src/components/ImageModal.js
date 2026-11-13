@@ -206,7 +206,7 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotatio
       onClick={onClose}
     >
       <div
-        className="relative max-w-6xl max-h-[90vh] w-full h-full flex flex-col bg-white dark:bg-stone-900 rounded-lg shadow-2xl overflow-hidden"
+        className="relative max-w-6xl max-h-[90vh] w-full h-full flex flex-col bg-white dark:bg-stone-900 rounded-lg shadow-card-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-4 border-b dark:border-stone-700 bg-primary">
@@ -215,7 +215,7 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotatio
             <Button onClick={resetView} className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm">Reset</Button>
             <Button onClick={rotateImage} title="Rotate image" aria-label="Rotate image" className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm"><RotateCw size={16} /></Button>
             <Button onClick={downloadImage} title="Download image" aria-label="Download image" className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm"><Download size={16} /></Button>
-            <Button onClick={onClose} className="bg-white hover:bg-stone-100 text-stone-800 dark:text-stone-100 px-4 py-2 rounded-lg font-medium">Close</Button>
+            <Button onClick={onClose} className="bg-card hover:bg-stone-100 text-stone-800 dark:text-stone-100 px-4 py-2 rounded-lg font-medium">Close</Button>
           </div>
         </div>
 

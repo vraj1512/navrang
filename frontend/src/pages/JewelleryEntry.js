@@ -962,10 +962,7 @@ const JewelleryEntry = () => {
                         <button
                           type="button"
                           onClick={() => openImageBrowser('voucher')}
-                          className={`
-                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors
-                            border-border dark:border-border bg-muted dark:bg-muted hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted
-                          `}
+                          className={`flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors border-border dark:border-border bg-muted dark:bg-muted hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted`}
                         >
                           <FolderOpen className="w-10 h-10 text-[#5C4A3F] dark:text-[#CBBBA9] mb-2" />
                           <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-medium">Browse Gallery</span>
@@ -1654,10 +1651,7 @@ const JewelleryEntry = () => {
                     <button
                       type="button"
                       onClick={() => openImageBrowser('voucher')}
-                      className={`
-                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors
-                        border-border dark:border-border bg-muted dark:bg-muted hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted
-                      `}
+                      className={`flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors border-border dark:border-border bg-muted dark:bg-muted hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted`}
                     >
                       <FolderOpen className="w-10 h-10 text-[#5C4A3F] dark:text-[#CBBBA9] mb-2" />
                       <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-medium">Browse Gallery</span>

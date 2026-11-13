@@ -134,7 +134,7 @@ const AnalyticsHubDashboard = () => {
           <Card className="bg-[#B58A3A] p-4 sm:p-6 lg:p-8">
             <div className="flex items-center justify-between gap-4">
               <div className="flex-1">
-                <p className="text-amber-100 dark:text-[#C89B4B] text-xs sm:text-sm uppercase mb-2">Fine Gold Pending (grams)</p>
+                <p className="text-[#E9D9B4] dark:text-[#C89B4B] text-xs sm:text-sm uppercase mb-2">Fine Gold Pending (grams)</p>
                 <p className="text-white text-2xl sm:text-3xl lg:text-4xl font-bold">{loading ? '...' : `${metrics.totalFinePending?.toFixed(3)}g`}</p>
                 <p className="text-[#7A591D] dark:text-[#C89B4B] text-xs mt-1">Across all supplier accounts</p>
               </div>

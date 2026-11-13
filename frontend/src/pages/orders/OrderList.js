@@ -177,7 +177,7 @@ function OrderCard({ order, onRefresh }) {
 
   return (
     <div
-      className="bg-white border border-stone-200 rounded-xl shadow-sm hover:border-[hsl(var(--success)/0.3)] hover:shadow-md transition-colors cursor-pointer overflow-hidden"
+      className="bg-card border border-stone-200 rounded-xl shadow-sm hover:border-[hsl(var(--success)/0.3)] hover:shadow-md transition-colors cursor-pointer overflow-hidden"
       onClick={() => setExpanded(v => !v)}
     >
       {/* ── Collapsed row ─────────────────────────────── */}
@@ -255,7 +255,7 @@ function OrderCard({ order, onRefresh }) {
                 {order.items.map((item, idx) => (
                   <div
                     key={item.id || idx}
-                    className="flex items-center justify-between text-xs bg-white rounded-lg px-3 py-2 border border-stone-100"
+                    className="flex items-center justify-between text-xs bg-card rounded-lg px-3 py-2 border border-stone-100"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Package size={12} className="text-[hsl(var(--success))] flex-shrink-0" />
@@ -278,15 +278,15 @@ function OrderCard({ order, onRefresh }) {
 
           {/* Payment summary */}
           <div className="px-3 md:px-4 py-2 grid grid-cols-3 gap-2 text-center">
-            <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
+            <div className="bg-card rounded-lg px-2 py-1.5 border border-stone-100">
               <p className="text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">Total</p>
               <p className="text-xs font-bold text-stone-900 dark:text-stone-100">{fmtCurrency(totalAmount)}</p>
             </div>
-            <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
+            <div className="bg-card rounded-lg px-2 py-1.5 border border-stone-100">
               <p className="text-[10px] text-[hsl(var(--success))] mb-0.5">Paid</p>
               <p className="text-xs font-bold text-[hsl(var(--success))]">{fmtCurrency(paidAmount)}</p>
             </div>
-            <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
+            <div className="bg-card rounded-lg px-2 py-1.5 border border-stone-100">
               <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] mb-0.5">Balance</p>
               <p className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtCurrency(balance)}</p>
             </div>
@@ -331,7 +331,7 @@ function OrderCard({ order, onRefresh }) {
 
             <button
               onClick={handlePrintReceipt}
-              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-stone-200 bg-white hover:bg-stone-50 active:bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-semibold rounded-lg transition-colors"
+              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-stone-200 bg-card hover:bg-stone-50 active:bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-semibold rounded-lg transition-colors"
             >
               <FileText size={13} />
               Print Receipt
@@ -468,7 +468,7 @@ export default function OrderList() {
       <OrderPipeline />
 
       {/* ── Desktop header ─────────────────────────────────────────────────── */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
         <div>
           <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Orders</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400">{total} total records</p>
@@ -503,7 +503,7 @@ export default function OrderList() {
 
       {/* ── Mobile header ──────────────────────────────────────────────────── */}
       <div className="md:hidden">
-        <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+        <div className="flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
           <span className="font-bold text-stone-900 dark:text-stone-100 text-base">Orders</span>
           <div className="flex items-center gap-2">
             <button
@@ -531,7 +531,7 @@ export default function OrderList() {
 
         {/* Mobile search bar */}
         {showSearch && (
-          <div className="px-4 py-2 bg-white border-b border-stone-100">
+          <div className="px-4 py-2 bg-card border-b border-stone-100">
             <div className="relative">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
               <input
@@ -555,7 +555,7 @@ export default function OrderList() {
       </div>
 
       {/* ── Filters ────────────────────────────────────────────────────────── */}
-      <div className="px-4 md:px-6 py-3 bg-white border-b border-stone-100">
+      <div className="px-4 md:px-6 py-3 bg-card border-b border-stone-100">
         {/* Status pills */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar mb-2.5">
           {STATUS_FILTERS.map(f => {

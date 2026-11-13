@@ -173,7 +173,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
           {/* Scan Order Form Tab */}
           <TabsContent value="form" className="space-y-4">
-            <div className="border-2 border-dashed border-border rounded-lg p-8 bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
+            <div className="border-2 border-dashed border-border rounded-lg p-8 bg-card hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
               <label className="flex flex-col items-center gap-3 cursor-pointer">
                 <Camera className="h-16 w-16 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                 <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold text-center">
@@ -214,7 +214,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
             {/* Scanned Data Display */}
             {scannedData && (
-              <div className="p-4 bg-white rounded-lg border-2 border-border space-y-3">
+              <div className="p-4 bg-card rounded-lg border-2 border-border space-y-3">
                 <p className="text-sm font-bold text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
                   <Scan className="h-4 w-4" />
                   Scanned Order Data:
@@ -272,7 +272,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
           {/* Detect Jewelry Tab */}
           <TabsContent value="jewelry" className="space-y-4">
-            <div className="border-2 border-dashed border-border rounded-lg p-8 bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
+            <div className="border-2 border-dashed border-border rounded-lg p-8 bg-card hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
               <label className="flex flex-col items-center gap-3 cursor-pointer">
                 <ImageIcon className="h-16 w-16 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                 <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold text-center">
@@ -313,7 +313,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
             {/* Jewelry Detection Results */}
             {jewelryData && (
-              <div className="p-4 bg-white rounded-lg border-2 border-border space-y-3">
+              <div className="p-4 bg-card rounded-lg border-2 border-border space-y-3">
                 <p className="text-sm font-bold text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
                   <ImageIcon className="h-4 w-4" />
                   AI Detected Jewelry:

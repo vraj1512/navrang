@@ -281,7 +281,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
           role="dialog"
           aria-modal="true"
           aria-label="Search invoices, customers and modules"
-          className="fixed inset-0 z-[10000] bg-white/95 dark:bg-stone-900/95 backdrop-blur-xl lg:hidden"
+          className="fixed inset-0 z-[10000] bg-card dark:bg-stone-900/95 backdrop-blur-xl lg:hidden"
         >
           <div className="flex flex-col h-full p-4">
             {/* Mobile Search Header */}
@@ -429,7 +429,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
             zIndex: 9999,
             transformOrigin: 'top center'
           }}
-          className="m-pop bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-2xl shadow-2xl max-h-[400px] overflow-y-auto"
+          className="m-pop bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-2xl shadow-card-lg max-h-[400px] overflow-y-auto"
         >
           {(filteredModules.length > 0 || invoiceResults.length > 0 || customerResults.length > 0) ? (
             <div className="p-2">

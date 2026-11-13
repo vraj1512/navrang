@@ -44,8 +44,8 @@ export default function SplitRateEditor({ item, setItem, formatMoney }) {
           <div className="grid grid-cols-[1fr_1fr_28px] gap-2 text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase"><span>Weight (g)</span><span>Rate/g (₹)</span><span /></div>
           {parts.map((part, index) => (
             <div key={index} className="grid grid-cols-[1fr_1fr_28px] gap-2">
-              <input type="number" min="0" step="0.001" value={part.weight} onChange={e => update(index, 'weight', e.target.value)} placeholder="0.000" className="w-full border border-stone-300 rounded-md px-2 py-2 text-sm bg-white" />
-              <input type="number" min="0" step="0.01" value={part.rate} onChange={e => update(index, 'rate', e.target.value)} placeholder="0.00" className="w-full border border-stone-300 rounded-md px-2 py-2 text-sm bg-white" />
+              <input type="number" min="0" step="0.001" value={part.weight} onChange={e => update(index, 'weight', e.target.value)} placeholder="0.000" className="w-full border border-stone-300 rounded-md px-2 py-2 text-sm bg-card" />
+              <input type="number" min="0" step="0.01" value={part.rate} onChange={e => update(index, 'rate', e.target.value)} placeholder="0.00" className="w-full border border-stone-300 rounded-md px-2 py-2 text-sm bg-card" />
               <button type="button" aria-label={'Remove rate portion ' + (index + 1)} disabled={parts.length <= 2} onClick={() => updateParts(parts.filter((_, i) => i !== index))} className="flex items-center justify-center text-stone-500 dark:text-stone-400 disabled:opacity-25"><X size={15} /></button>
             </div>
           ))}

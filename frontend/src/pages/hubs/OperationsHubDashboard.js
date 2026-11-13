@@ -172,7 +172,7 @@ const OperationsHubDashboard = () => {
                           <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 truncate">{item.submitted_by_name}</p>
                         </div>
                       </div>
-                      <span className="text-xs px-2 py-1 rounded-full bg-[#E9D9B4]/40 dark:bg-amber-900/30 text-[#7A591D] dark:text-[#C89B4B] font-bold flex-shrink-0">
+                      <span className="text-xs px-2 py-1 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] font-bold flex-shrink-0">
                         Pending
                       </span>
                     </div>

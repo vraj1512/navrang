@@ -399,7 +399,7 @@ const PaymentModals = ({
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" disabled={isSubmittingPlan} className="flex-1 bg-[#B58A3A] hover:bg-amber-700 text-white h-12 font-semibold">
+            <Button type="submit" disabled={isSubmittingPlan} className="flex-1 bg-[#B58A3A] hover:bg-[#9C7530] text-white h-12 font-semibold">
               {isSubmittingPlan ? 'Creating...' : 'Create Plan'}
             </Button>
             <Button
@@ -559,7 +559,7 @@ const PaymentModals = ({
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" className="flex-1 bg-[#B58A3A] hover:bg-amber-700 text-white h-12 font-semibold">
+            <Button type="submit" className="flex-1 bg-[#B58A3A] hover:bg-[#9C7530] text-white h-12 font-semibold">
               Update Payment
             </Button>
             <Button
@@ -781,7 +781,7 @@ const PaymentModals = ({
         maxWidth="max-w-2xl"
       >
         <div className="space-y-6">
-          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-700">
+          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-xl border-2 border-[#D9C9A8] dark:border-[#6B5836]">
             <img
               src={generatedVoucher}
               alt="Payment Voucher"
@@ -881,7 +881,7 @@ const PaymentModals = ({
         )}
 
         {followUpTarget?.type === 'plan' && (
-          <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg border border-[#D9C9A8] dark:border-amber-700">
+          <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border border-[#D9C9A8] dark:border-[#6B5836]">
             <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
               Installment Plan - ₹{followUpTarget.data.installment_amount?.toLocaleString('en-IN')} / {followUpTarget.data.frequency}
             </p>

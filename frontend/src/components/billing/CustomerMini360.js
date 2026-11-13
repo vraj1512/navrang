@@ -31,7 +31,7 @@ export default function CustomerMini360({ customerId, onAdvanceFound }) {
 
   if (!customerId) return null;
   if (loading) return (
-    <div className="bg-white rounded-xl border border-stone-100 p-3 flex items-center justify-center">
+    <div className="bg-card rounded-xl border border-stone-100 p-3 flex items-center justify-center">
       <Loader2 size={16} className="animate-spin text-stone-500 dark:text-stone-400" />
       <span className="text-xs text-stone-500 dark:text-stone-400 ml-2">Loading history...</span>
     </div>

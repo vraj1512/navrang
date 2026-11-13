@@ -65,7 +65,7 @@ const formatItemType = (item) => {
 // ─── Skeleton Cards ──────────────────────────────────────────────────────────
 
 const SkeletonCard = () => (
-  <div className="bg-white rounded-2xl border border-stone-100 p-4 animate-pulse shadow-sm">
+  <div className="bg-card rounded-2xl border border-stone-100 p-4 animate-pulse shadow-sm">
     <div className="h-5 bg-stone-200 rounded w-2/5 mb-3" />
     <div className="h-4 bg-stone-100 rounded w-3/5 mb-2" />
     <div className="h-4 bg-stone-100 rounded w-1/2 mb-4" />
@@ -79,7 +79,7 @@ const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, loading }) =
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+      <div className="bg-card rounded-2xl shadow-card-lg w-full max-w-sm p-6">
         <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-2">{title}</h3>
         <p className="text-stone-600 dark:text-stone-300 text-sm mb-6">{message}</p>
         <div className="flex gap-3">
@@ -160,7 +160,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
           <button
             onClick={() => onStartWork(item)}
             disabled={isLoading}
-            className="w-full py-3.5 bg-[#B58A3A] hover:bg-[#B58A3A] active:bg-amber-700 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-3.5 bg-[#B58A3A] hover:bg-[#B58A3A] active:bg-[#9C7530] text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isLoading
               ? <><Loader2 className="h-4 w-4 animate-spin" /> Starting...</>
@@ -429,7 +429,7 @@ const KarigarDashboard = () => {
         {!loading && error && (
           <button
             onClick={fetchMyItems}
-            className="w-full bg-white border-2 border-[hsl(var(--destructive)/0.3)] rounded-2xl p-8 text-center shadow-sm active:bg-[hsl(var(--destructive)/0.08)] transition-colors"
+            className="w-full bg-card border-2 border-[hsl(var(--destructive)/0.3)] rounded-2xl p-8 text-center shadow-sm active:bg-[hsl(var(--destructive)/0.08)] transition-colors"
           >
             <AlertTriangle className="h-10 w-10 text-destructive mx-auto mb-3" />
             <p className="text-destructive font-semibold text-base mb-1">{error}</p>
@@ -439,7 +439,7 @@ const KarigarDashboard = () => {
 
         {/* Empty */}
         {!loading && !error && items.length === 0 && (
-          <div className="bg-white border border-stone-100 rounded-2xl p-10 text-center shadow-sm">
+          <div className="bg-card border border-stone-100 rounded-2xl p-10 text-center shadow-sm">
             <div className="w-16 h-16 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-full flex items-center justify-center mx-auto mb-4">
               <Hammer className="h-8 w-8 text-[#7A591D] dark:text-[#C89B4B]" />
             </div>

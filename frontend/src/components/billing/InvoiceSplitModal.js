@@ -98,7 +98,7 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl bg-white shadow-2xl sm:rounded-xl" onMouseDown={event => event.stopPropagation()}>
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl bg-card shadow-card-lg sm:rounded-xl" onMouseDown={event => event.stopPropagation()}>
         <header className="flex items-start justify-between border-b border-stone-200 px-4 py-3 sm:px-5">
           <div><div className="flex items-center gap-2 text-sm font-bold text-stone-900 dark:text-stone-100"><Scissors size={17} /> Split finalized invoice</div><p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{invoice.invoice_number} keeps its number; the moved items get the next {firmId} number.</p></div>
           <button onClick={onClose} className="rounded-md p-2 text-stone-500 dark:text-stone-400 transition-transform active:scale-95" aria-label="Close"><X size={18} /></button>
@@ -109,8 +109,8 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
           <div className="space-y-2">
             {items.map((item, index) => (
               <label key={`${item.barcode || 'manual'}-${index}`} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 ${selected.has(index) ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]' : 'border-stone-200'}`}>
-                <input type="checkbox" checked={selected.has(index)} onChange={() => toggle(index)} className="h-4 w-4 accent-amber-600" />
-                <span className="flex h-6 w-6 items-center justify-center rounded bg-white text-[10px] font-bold text-stone-600 dark:text-stone-300">{index + 1}</span>
+                <input type="checkbox" checked={selected.has(index)} onChange={() => toggle(index)} className="h-4 w-4 accent-[#B58A3A]" />
+                <span className="flex h-6 w-6 items-center justify-center rounded bg-card text-[10px] font-bold text-stone-600 dark:text-stone-300">{index + 1}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-stone-800 dark:text-stone-100">{item.description || 'Item'}{item.barcode ? ` · Tag ${item.barcode}` : ''}</span><span className="text-[10px] text-stone-500 dark:text-stone-400">{item.purity} · {item.net_weight}g · {item.huid || 'No HUID'}</span></span>
                 <span className="text-xs font-bold text-stone-900 dark:text-stone-100">₹{fmt(item.total_value || (number(item.total_value_before_tax) + number(item.cgst_amount) + number(item.sgst_amount) + number(item.igst_amount)))}</span>
               </label>

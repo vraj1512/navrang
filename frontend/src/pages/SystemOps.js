@@ -111,7 +111,7 @@ function ConsistencyBanner({ consistency }) {
 
 function StatCard({ icon: Icon, label, value, sub }) {
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-stone-200 bg-card p-4 shadow-sm">
       <div className="flex items-center gap-2 text-stone-500 dark:text-stone-400 text-xs font-medium uppercase tracking-wide">
         <Icon size={14} /> {label}
       </div>
@@ -190,7 +190,7 @@ export default function SystemOps() {
         <button
           onClick={load}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium shadow-sm hover:bg-stone-50 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-card px-3 py-2 text-sm font-medium shadow-sm hover:bg-stone-50 disabled:opacity-50"
         >
           <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           Refresh
@@ -242,7 +242,7 @@ export default function SystemOps() {
 
       {/* Memory bar */}
       {snapshot?.memory?.total_kb > 0 && (
-        <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-stone-200 bg-card p-4 shadow-sm">
           <div className="flex justify-between text-sm text-stone-500 dark:text-stone-400 mb-1">
             <span className="font-medium uppercase tracking-wide text-xs flex items-center gap-1">
               <Activity size={13} /> Memory
@@ -262,7 +262,7 @@ export default function SystemOps() {
       )}
 
       {/* Docker containers */}
-      <div className="rounded-xl border border-stone-200 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-xl border border-stone-200 bg-card shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-stone-100 font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-2">
           <Container size={16} /> Docker containers
         </div>
@@ -295,7 +295,7 @@ export default function SystemOps() {
       </div>
 
       {/* Cron jobs */}
-      <div className="rounded-xl border border-stone-200 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-xl border border-stone-200 bg-card shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-stone-100 font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-2">
           <Clock size={16} /> Cron jobs (host)
         </div>

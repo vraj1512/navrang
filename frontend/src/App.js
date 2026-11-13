@@ -1102,7 +1102,7 @@ function App() {
                         description: 'text-stone-700 dark:text-stone-300 text-xs',
                         success: 'border-l-emerald-500 dark:border-l-emerald-600',
                         error: 'border-l-red-500 dark:border-l-red-600',
-                        warning: 'border-l-amber-500 dark:border-l-amber-600',
+                        warning: 'border-l-[#B58A3A] dark:border-l-[#9C7530]',
                         info: 'border-l-blue-500 dark:border-l-blue-600',
                       }
                     }}

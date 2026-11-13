@@ -20,7 +20,7 @@ const CustomerDetails = ({
   if (!customer) return null;
 
   return (
-    <Card className="overflow-hidden border-2 border-border shadow-xl">
+    <Card className="overflow-hidden border-2 border-border shadow-card-lg">
       {/* Header with Gradient */}
       <div className="bg-primary p-6">
         <div className="flex flex-col lg:flex-row justify-between items-start gap-6">
@@ -39,14 +39,14 @@ const CustomerDetails = ({
                 <h3 className="text-2xl font-bold text-white mb-2">{customer.name}</h3>
 
                 {customer.contact && (
-                  <div className="flex items-center gap-2 text-blue-50 mb-1.5">
+                  <div className="flex items-center gap-2 text-white/80 mb-1.5">
                     <Phone className="h-4 w-4" />
                     <span className="font-medium">{customer.contact}</span>
                   </div>
                 )}
 
                 {customer.address && (
-                  <div className="flex items-center gap-2 text-blue-50">
+                  <div className="flex items-center gap-2 text-white/80">
                     <MapPin className="h-4 w-4" />
                     <span className="text-sm">{customer.address}</span>
                   </div>
@@ -78,7 +78,7 @@ const CustomerDetails = ({
                 onClick={() => onTabChange('installments')}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-lg transition-colors duration-300 w-full lg:w-auto ${
                   activeTab === 'installments'
-                    ? 'bg-white text-[#5C4A3F] dark:text-[#CBBBA9] shadow-lg'
+                    ? 'bg-white text-[#5C4A3F] shadow-lg'
                     : 'text-white hover:bg-white/10'
                 }`}
               >
@@ -86,7 +86,7 @@ const CustomerDetails = ({
                 Installments
                 <span className={`ml-auto px-2 py-0.5 rounded-full text-xs font-bold ${
                   activeTab === 'installments'
-                    ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
+                    ? 'bg-[#F1ECE3] text-[#5C4A3F]'
                     : 'bg-white/20 text-white'
                 }`}>
                   {installmentCount}
@@ -97,7 +97,7 @@ const CustomerDetails = ({
                 onClick={() => onTabChange('debits')}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-lg transition-colors duration-300 mt-1.5 w-full lg:w-auto ${
                   activeTab === 'debits'
-                    ? 'bg-white text-[#5C4A3F] dark:text-[#CBBBA9] shadow-lg'
+                    ? 'bg-white text-[#5C4A3F] shadow-lg'
                     : 'text-white hover:bg-white/10'
                 }`}
               >
@@ -105,7 +105,7 @@ const CustomerDetails = ({
                 Pending Bills
                 <span className={`ml-auto px-2 py-0.5 rounded-full text-xs font-bold ${
                   activeTab === 'debits'
-                    ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
+                    ? 'bg-[#F1ECE3] text-[#5C4A3F]'
                     : 'bg-white/20 text-white'
                 }`}>
                   {debitCount}
@@ -124,7 +124,7 @@ const CustomerDetails = ({
                   onAddInstallment();
                 }}
                 type="button"
-                className="bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 group"
+                className="bg-card hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold shadow-lg hover:shadow-card-lg transition-colors duration-300 group"
               >
                 <Plus className="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform" />
                 New Installment
@@ -138,7 +138,7 @@ const CustomerDetails = ({
                   onAddDebit();
                 }}
                 type="button"
-                className="bg-white/90 hover:bg-white text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 group"
+                className="bg-card hover:bg-card text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold shadow-lg hover:shadow-card-lg transition-colors duration-300 group"
               >
                 <Plus className="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform" />
                 Add Pending Bill

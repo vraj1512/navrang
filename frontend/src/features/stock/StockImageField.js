@@ -144,7 +144,7 @@ export default function StockImageField({ label, value, onChange, rotations = []
             <button type="button" onClick={() => openFilePicker(index)} className="absolute left-1 bottom-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white shadow-sm hover:bg-black/80" aria-label={`Retake ${label} ${index + 1}`}>
               Retake
             </button>
-            <button type="button" onClick={() => remove(index)} className="absolute right-1 top-1 rounded-md bg-white/90 p-1 text-[#5C0E1B] shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100" aria-label={`Remove ${label}`}>
+            <button type="button" onClick={() => remove(index)} className="absolute right-1 top-1 rounded-md bg-card p-1 text-[#5C0E1B] shadow-sm opacity-100 md:opacity-0 md:group-hover:opacity-100" aria-label={`Remove ${label}`}>
               <X size={13} />
             </button>
           </div>

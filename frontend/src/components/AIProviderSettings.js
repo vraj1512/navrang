@@ -120,7 +120,7 @@ export default function AIProviderSettings() {
       <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase flex items-center gap-1.5">
         <Bot size={13} /> AI Assistant
       </div>
-      <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-4 space-y-3">
+      <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4 space-y-3">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400"><Loader2 size={15} className="animate-spin" /> Loading…</div>
         ) : (

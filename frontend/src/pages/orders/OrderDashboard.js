@@ -84,10 +84,10 @@ const OrderDashboard = () => {
   const getStatusColor = (status) => {
     const colors = {
       booked: 'bg-[#F1ECE3] text-[#5C4A3F] dark:bg-muted dark:text-[#A08D7B]',
-      in_progress: 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-900/30 dark:text-[#C89B4B]',
+      in_progress: 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-[#3A2F1D] dark:text-[#C89B4B]',
       ready: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] dark:bg-[hsl(var(--success)/0.1)] dark:text-[hsl(var(--success))]',
       delivered: 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
-      on_hold: 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-900/30 dark:text-[#C89B4B]',
+      on_hold: 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-[#3A2F1D] dark:text-[#C89B4B]',
       cancelled: 'bg-[hsl(var(--destructive)/0.08)] text-destructive dark:bg-[hsl(var(--destructive)/0.1)] dark:text-destructive'
     };
     return colors[status] || 'bg-stone-100 text-stone-700 dark:text-stone-300';
@@ -233,7 +233,7 @@ const OrderDashboard = () => {
                 value: loading ? null : (summary?.in_progress ?? 0),
                 icon: Clock,
                 color: 'text-[#7A591D] dark:text-[#C89B4B]',
-                bg: 'bg-[#E9D9B4]/40 dark:bg-amber-900/20'
+                bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]'
               },
               {
                 label: 'Ready',
@@ -271,7 +271,7 @@ const OrderDashboard = () => {
 
           {/* ── Urgency alerts ── */}
           {!loading && (summary?.overdue > 0 || dueToday.length > 0) && (
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-700 rounded-xl">
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#6B5836] rounded-xl">
               <AlertCircle className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
               <div className="flex flex-wrap gap-4">
                 {summary?.overdue > 0 && (
@@ -337,7 +337,7 @@ const OrderDashboard = () => {
             </Card>
 
             <Card className="p-4 bg-white dark:bg-stone-800 border-2">
-              <div className="w-10 h-10 bg-[#E9D9B4]/40 dark:bg-amber-900/30 rounded-lg flex items-center justify-center mb-3">
+              <div className="w-10 h-10 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg flex items-center justify-center mb-3">
                 <Package className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B]" />
               </div>
               {loading ? <Skeleton className="h-8 w-16 mb-1" /> : (
@@ -486,7 +486,7 @@ const OrderDashboard = () => {
                       return (
                         <tr key={row.label} className="hover:bg-stone-50 dark:hover:bg-stone-700/30 transition-colors">
                           <td className="px-4 py-3">
-                            <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-amber-900/20 px-2 py-0.5 rounded text-xs">
+                            <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 rounded text-xs">
                               {row.label}
                             </span>
                           </td>

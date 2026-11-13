@@ -831,7 +831,7 @@ const LedgerView = () => {
 
       <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-6 md:py-8">
         {/* 🎨 REDESIGNED: Supplier Selection Card with Modern Gradient Design */}
-        <Card className="bg-card rounded-2xl shadow-xl border-2 border-stone-200 dark:border-stone-700 p-6 md:p-8 mb-6 animate-fadeIn">
+        <Card className="bg-card rounded-2xl shadow-card-lg border-2 border-stone-200 dark:border-stone-700 p-6 md:p-8 mb-6 animate-fadeIn">
           <div className="flex items-center mb-6">
             <div className="bg-[hsl(var(--success))] p-3 rounded-xl mr-3 shadow-lg">
               <Scale className="w-6 h-6 text-white" />
@@ -881,7 +881,7 @@ const LedgerView = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8 animate-fadeIn" style={{ animationDelay: '0.1s' }}>
               <Button
                 onClick={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
-                className="bg-[hsl(var(--success))] text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-colors transform"
+                className="bg-[hsl(var(--success))] text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-card-lg flex items-center justify-center gap-3 font-semibold transition-colors transform"
               >
                 <div className="bg-white/15 p-2 rounded-lg">
                   <HandCoins className="w-5 h-5" />
@@ -890,7 +890,7 @@ const LedgerView = () => {
               </Button>
               <Button
                 onClick={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
-                className="bg-primary text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-colors transform"
+                className="bg-primary text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-card-lg flex items-center justify-center gap-3 font-semibold transition-colors transform"
               >
                 <div className="bg-white/15 p-2 rounded-lg">
                   <Plus className="w-5 h-5" />
@@ -1017,7 +1017,7 @@ const LedgerView = () => {
 
             {/* Empty State */}
             {(!filteredEntries || filteredEntries.length === 0) && (
-              <Card className="bg-white dark:bg-stone-800 p-12 rounded-3xl text-center shadow-xl">
+              <Card className="bg-white dark:bg-stone-800 p-12 rounded-3xl text-center shadow-card-lg">
                 <div className="text-6xl mb-4">🔍</div>
                 <p className="text-2xl text-stone-600 dark:text-stone-300 font-semibold">
                   {searchTerm || selectedFilter !== 'all'
@@ -1101,8 +1101,8 @@ const LedgerView = () => {
               <div>
                 <Label className="text-base font-semibold mb-3 block dark:text-stone-200">Items</Label>
                 {editingEntry.items && editingEntry.items.map((item, idx) => (
-                  <div key={idx} className="mb-6 p-6 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-800">
-                    <h4 className="font-bold text-lg mb-4 text-[#7A591D] dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
+                  <div key={idx} className="mb-6 p-6 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
+                    <h4 className="font-bold text-lg mb-4 text-[#7A591D] dark:text-[#E9D9B4]">Item {idx + 1} - {item.supplier_name}</h4>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
@@ -1245,7 +1245,7 @@ const LedgerView = () => {
           {editingSettlement && (
             <div className="space-y-4 mt-4">
               {/* Display current settlement info */}
-              <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 p-4 rounded-xl border border-[#D9C9A8] dark:border-amber-800">
+              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A]">
                 <p className="text-sm text-[#7A591D] dark:text-[#C89B4B] font-semibold mb-1">
                   💡 Editing settlement will update the ledger balance immediately.
                 </p>
@@ -1403,7 +1403,7 @@ const LedgerView = () => {
           {supplierDetails && supplierDetails.calculation_breakdown && (
             <div className="space-y-6 mt-4">
               {/* Fine Metal Calculation */}
-              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-5 border-2 border-[#D9C9A8] dark:border-amber-800">
+              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-5 border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
                 <h3 className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B] mb-4 flex items-center gap-2">
                   <Scale className="w-5 h-5" />
                   Fine Metal Balance
@@ -1427,10 +1427,10 @@ const LedgerView = () => {
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_returned.toFixed(3)}g
                     </span>
                   </div>
-                  <hr className="border-[#D9C9A8] dark:border-amber-700 my-3" />
+                  <hr className="border-[#D9C9A8] dark:border-[#6B5836] my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-[#7A591D] dark:text-amber-100">BALANCE:</span>
-                    <span className="text-[#7A591D] dark:text-amber-100 text-2xl">
+                    <span className="text-[#7A591D] dark:text-[#E9D9B4]">BALANCE:</span>
+                    <span className="text-[#7A591D] dark:text-[#E9D9B4] text-2xl">
                       {supplierDetails.calculation_breakdown.fine_calculation.balance.toFixed(3)}g
                     </span>
                   </div>

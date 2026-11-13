@@ -72,7 +72,7 @@ const DashboardKPIs = () => {
       {tiles.map((tile) => (
         <div
           key={tile.label}
-          className="bg-white rounded-[14px] border border-stone-100 p-4 sm:p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.07)] flex flex-col gap-2"
+          className="bg-card rounded-[14px] border border-stone-100 p-4 sm:p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.07)] flex flex-col gap-2"
         >
           {/* Header */}
           <div className="flex items-center justify-between">

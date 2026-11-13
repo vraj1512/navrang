@@ -67,7 +67,7 @@ export default function BringBackChallanList() {
 
   const statusColor = (status) => {
     if (status === 'delivered') return 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] dark:bg-[hsl(var(--success)/0.1)] dark:text-[hsl(var(--success))]';
-    if (status === 'pending') return 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-900/30 dark:text-[#C89B4B]';
+    if (status === 'pending') return 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-[#3A2F1D] dark:text-[#C89B4B]';
     return 'bg-stone-100 text-stone-800 dark:bg-stone-700 dark:text-stone-300';
   };
 
@@ -101,7 +101,7 @@ export default function BringBackChallanList() {
               <div className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-medium">Total Challans</div>
               <div className="text-2xl font-bold text-[#5C4A3F] dark:text-[#A08D7B] mt-1">{stats.total}</div>
             </div>
-            <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg p-3">
+            <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-3">
               <div className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-medium">Pending Delivery</div>
               <div className="text-2xl font-bold text-[#7A591D] dark:text-[#C89B4B] mt-1">{stats.pending}</div>
             </div>

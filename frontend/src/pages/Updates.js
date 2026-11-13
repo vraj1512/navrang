@@ -11,11 +11,11 @@ import GIT_UPDATES from '../git_updates';
 const UPDATES = GIT_UPDATES;
 
 const typeConfig = {
-  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', dot: 'bg-[hsl(var(--success))]', emoji: '✨' },
-  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', dot: 'bg-[#B58A3A]', emoji: '🐛' },
-  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', dot: 'bg-[#F1ECE3] dark:bg-[#2A231D]', emoji: '🔧' },
-  security: { icon: Shield, label: 'Security', color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', dot: 'bg-destructive', emoji: '🛡️' },
-  chore: { icon: Wrench, label: 'Chore', color: 'bg-stone-100 text-stone-700 dark:text-stone-300', dot: 'bg-stone-400', emoji: '🧹' },
+  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', dot: 'bg-[hsl(var(--success))]' },
+  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', dot: 'bg-[#B58A3A]' },
+  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', dot: 'bg-[#F1ECE3] dark:bg-[#2A231D]' },
+  security: { icon: Shield, label: 'Security', color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', dot: 'bg-destructive' },
+  chore: { icon: Wrench, label: 'Chore', color: 'bg-stone-100 text-stone-700 dark:text-stone-300', dot: 'bg-stone-400' },
 };
 
 function splitSentences(text) {
@@ -31,11 +31,9 @@ function makeRealExample(update) {
 }
 
 function explainUpdate(update) {
-  const cfg = typeConfig[update.type] || typeConfig.feat;
   const sentences = splitSentences(update.desc);
   return {
     ...update,
-    emoji: update.emoji || cfg.emoji,
     eli5: update.eli5 || sentences[0] || update.desc,
     example: makeRealExample(update),
   };
@@ -130,9 +128,9 @@ export default function Updates() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" size={14} />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search updates..."
-              className="w-full pl-9 pr-3 py-2.5 bg-white border-2 border-stone-200 rounded-xl text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] transition-colors" />
+              className="w-full pl-9 pr-3 py-2.5 bg-card border-2 border-stone-200 rounded-xl text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] transition-colors" />
           </div>
-          <div className="flex bg-white border-2 border-stone-200 rounded-xl overflow-hidden">
+          <div className="flex bg-card border-2 border-stone-200 rounded-xl overflow-hidden">
             {[{ id: 'all', label: 'All' }, { id: 'feat', label: 'New' }, { id: 'fix', label: 'Fixes' }].map(f => (
               <button key={f.id} onClick={() => setFilter(f.id)}
                 className={`px-3 py-2 text-xs font-semibold transition-colors ${filter === f.id ? 'bg-[hsl(var(--success))] text-white' : 'text-stone-500 dark:text-stone-400 hover:bg-stone-50'}`}>
@@ -145,7 +143,7 @@ export default function Updates() {
         {allUpdates.map(day => {
           const isOpen = expanded[day.date] !== false; // default open
           return (
-            <div key={day.date} className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+            <div key={day.date} className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
               <button onClick={() => toggleDay(day.date)}
                 className="w-full flex items-center justify-between px-4 py-3 hover:bg-stone-50 transition-colors">
                 <div className="flex items-center gap-3">
@@ -169,7 +167,7 @@ export default function Updates() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${cfg.color} flex items-center gap-1`}>
-                              <span aria-hidden="true">{u.emoji}</span><Icon size={10} /> {cfg.label}
+                              <Icon size={10} /> {cfg.label}
                             </span>
                             <span className="text-sm font-semibold text-stone-800 dark:text-stone-100">{u.title}</span>
                           </div>
@@ -207,7 +205,7 @@ export default function Updates() {
                 <ul className="space-y-2.5">
                   {entry.changes.map((c, i) => (
                     <li key={i} className="flex gap-2.5">
-                      <span className="text-lg leading-6">{c.emoji}</span>
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B58A3A]" aria-hidden="true" />
                       <div className="min-w-0">
                         <div className="text-[13px] font-semibold text-stone-800 dark:text-stone-100">{c.what}</div>
                         <div className="text-[12px] leading-5 text-stone-500 dark:text-stone-400">{c.eli5}</div>

@@ -61,12 +61,12 @@ function CampaignTracker({ tracker, title = 'Cashfree campaign tracker' }) {
             <p className="mt-0.5 text-[11px] leading-4 text-[#7A685C]">{tracker.month} · {tracker.transaction_count} verified transaction{tracker.transaction_count === 1 ? '' : 's'}</p>
           </div>
         </div>
-        <a href={tracker.terms_url} target="_blank" rel="noopener noreferrer" className="flex h-9 shrink-0 items-center gap-1.5 border border-[#D9CEBE] bg-white px-2.5 text-[11px] font-semibold text-[#5C0E1B]" aria-label="Open official Cashfree campaign terms">
+        <a href={tracker.terms_url} target="_blank" rel="noopener noreferrer" className="flex h-9 shrink-0 items-center gap-1.5 border border-[#D9CEBE] bg-card px-2.5 text-[11px] font-semibold text-[#5C0E1B]" aria-label="Open official Cashfree campaign terms">
           Terms <ExternalLink size={12} />
         </a>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 divide-x divide-[#E7D9BE] border-y border-[#E7D9BE] bg-white py-3">
+      <div className="mt-4 grid grid-cols-3 divide-x divide-[#E7D9BE] border-y border-[#E7D9BE] bg-card py-3">
         <div className="min-w-0 px-2 first:pl-0">
           <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><IndianRupee size={11} />Monthly GTV</div>
           <p className="mt-1 truncate text-sm font-bold text-[#241813]">{money(tracker.total_gtv)}</p>
@@ -325,7 +325,7 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
 
           {active && (
             <section className="text-center">
-              <div className="mx-auto w-fit rounded-lg border border-[#E7D9BE] bg-white p-3"><QRCodeSVG value={active.public_url} size={210} level="H" includeMargin /></div>
+              <div className="mx-auto w-fit rounded-lg border border-[#E7D9BE] bg-card p-3"><QRCodeSVG value={active.public_url} size={210} level="H" includeMargin /></div>
               <p className="mt-3 text-2xl font-semibold text-[#5C0E1B]">{money(active.requested_amount)}</p>
               <p className="mt-1 text-xs text-[#7A685C]">Awaiting payment on the approved Navrang Jewellers website.</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -341,12 +341,12 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
 
           {pendingPost && (
             <section className="border-2 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4">
-              <div className="flex gap-3"><ShieldCheck className="shrink-0 text-[#7A591D] dark:text-[#C89B4B]" /><div><p className="text-sm font-bold text-amber-950">{pendingPost.refund_alert ? 'Cashfree refund requires owner review' : 'Cashfree reports payment success'}</p><p className="mt-1 text-xs leading-5 text-[#7A591D] dark:text-[#C89B4B]">{pendingPost.review_reason || `Amount ${money(pendingPost.gateway_verified_amount || pendingPost.requested_amount)}. This is not posted to the invoice yet. Check the Cashfree Dashboard transaction and bank reference before confirming.`}</p></div></div>
-              {releasePolicy === 'settled' && <p className="mt-3 border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] bg-white px-3 py-2 text-xs font-semibold leading-5 text-amber-950">Posting requires Cashfree settlement SUCCESS and a bank settlement UTR. Gateway PAID alone is not enough.</p>}
+              <div className="flex gap-3"><ShieldCheck className="shrink-0 text-[#7A591D] dark:text-[#C89B4B]" /><div><p className="text-sm font-bold text-[#3A2F1D]">{pendingPost.refund_alert ? 'Cashfree refund requires owner review' : 'Cashfree reports payment success'}</p><p className="mt-1 text-xs leading-5 text-[#7A591D] dark:text-[#C89B4B]">{pendingPost.review_reason || `Amount ${money(pendingPost.gateway_verified_amount || pendingPost.requested_amount)}. This is not posted to the invoice yet. Check the Cashfree Dashboard transaction and bank reference before confirming.`}</p></div></div>
+              {releasePolicy === 'settled' && <p className="mt-3 border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] bg-card px-3 py-2 text-xs font-semibold leading-5 text-[#3A2F1D]">Posting requires Cashfree settlement SUCCESS and a bank settlement UTR. Gateway PAID alone is not enough.</p>}
               {!pendingPost.refund_alert && admin && postingEnabled ? (
                 <button onClick={() => postPayment(pendingPost)} disabled={busy} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-bold text-white disabled:opacity-50"><CheckCircle2 size={17} /> {releasePolicy === 'settled' ? 'Check settlement and post' : 'Re-verify and post payment'}</button>
               ) : (
-                <div className="mt-4 flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-white p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]"><LockKeyhole size={15} className="shrink-0" />{pendingPost.refund_alert ? 'Do not release goods. Resolve this refund in Cashfree Dashboard and accounting.' : admin ? 'Invoice posting is locked until sandbox acceptance is complete.' : 'An admin must confirm and post this payment.'}</div>
+                <div className="mt-4 flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-card p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]"><LockKeyhole size={15} className="shrink-0" />{pendingPost.refund_alert ? 'Do not release goods. Resolve this refund in Cashfree Dashboard and accounting.' : admin ? 'Invoice posting is locked until sandbox acceptance is complete.' : 'An admin must confirm and post this payment.'}</div>
               )}
               <button onClick={() => verifyRequest(pendingPost)} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center gap-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-50"><RefreshCw size={15} /> Recheck Cashfree status</button>
             </section>

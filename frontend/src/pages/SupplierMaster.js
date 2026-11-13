@@ -352,14 +352,14 @@ const SupplierMaster = () => {
           <div className="mb-6 md:mb-8 animate-fadeIn flex flex-wrap gap-3">
             <Button
               onClick={() => navigate('/supplier-card-capture')}
-              className="bg-[#B58A3A] text-white font-semibold px-6 py-6 text-lg rounded-2xl shadow-lg hover:shadow-xl transition-colors duration-300"
+              className="bg-[#B58A3A] text-white font-semibold px-6 py-6 text-lg rounded-2xl shadow-lg hover:shadow-card-lg transition-colors duration-300"
               data-testid="capture-card-btn"
             >
               📷 Scan Exhibition Cards
             </Button>
             <Button
               onClick={() => setShowForm(true)}
-              className="bg-[hsl(var(--success))] text-white font-semibold px-8 py-6 text-lg rounded-2xl shadow-lg hover:shadow-xl transition-colors duration-300"
+              className="bg-[hsl(var(--success))] text-white font-semibold px-8 py-6 text-lg rounded-2xl shadow-lg hover:shadow-card-lg transition-colors duration-300"
               data-testid="add-supplier-btn"
             >
               + Add New Supplier
@@ -370,7 +370,7 @@ const SupplierMaster = () => {
         {/* Add/Edit Form */}
         {showForm && (
           <div className="mb-8 animate-fadeIn">
-            <Card className="bg-card p-6 md:p-8 rounded-2xl shadow-xl border-2 border-stone-200 dark:border-stone-700">
+            <Card className="bg-card p-6 md:p-8 rounded-2xl shadow-card-lg border-2 border-stone-200 dark:border-stone-700">
               <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">
                 {editingId ? "Edit Supplier" : "Add New Supplier"}
               </h2>
@@ -525,7 +525,7 @@ const SupplierMaster = () => {
                 </div>
 
                 {/* Default Wastage Settings */}
-                <div className="border-t border-[#D9C9A8] dark:border-amber-800 pt-6">
+                <div className="border-t border-[#D9C9A8] dark:border-[#4A3D2A] pt-6">
                   <Label className="label-text text-lg font-semibold mb-3">Default Wastage Settings (Optional)</Label>
                   <p className="text-sm text-[#7A591D] dark:text-[#C89B4B] mb-4">
                     Set default wastage % for each purity level. This will auto-fill when adding jewellery.
@@ -565,11 +565,11 @@ const SupplierMaster = () => {
                   {/* Display Existing Wastage Defaults */}
                   {Object.keys(formData.default_wastage).length > 0 && (
                     <div className="bg-[#E9D9B4]/40 dark:bg-stone-700 rounded-lg p-4">
-                      <p className="text-sm font-semibold text-[#7A591D] dark:text-amber-100 mb-2">Configured Defaults:</p>
+                      <p className="text-sm font-semibold text-[#7A591D] dark:text-[#E9D9B4] mb-2">Configured Defaults:</p>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(formData.default_wastage).map(([purity, wastage]) => (
-                          <div key={purity} className="bg-white dark:bg-stone-600 px-3 py-2 rounded-lg border border-[#D9C9A8] dark:border-amber-700 flex items-center gap-2">
-                            <span className="text-[#7A591D] dark:text-amber-100 font-medium">
+                          <div key={purity} className="bg-white dark:bg-stone-600 px-3 py-2 rounded-lg border border-[#D9C9A8] dark:border-[#6B5836] flex items-center gap-2">
+                            <span className="text-[#7A591D] dark:text-[#E9D9B4] font-medium">
                               {purity}% → {wastage}%
                             </span>
                             <button
@@ -589,7 +589,7 @@ const SupplierMaster = () => {
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Button
                     type="submit"
-                    className="flex-1 bg-[hsl(var(--success))] text-white font-semibold py-6 rounded-xl shadow-lg hover:shadow-xl transition-colors"
+                    className="flex-1 bg-[hsl(var(--success))] text-white font-semibold py-6 rounded-xl shadow-lg hover:shadow-card-lg transition-colors"
                     data-testid="save-supplier-btn"
                   >
                     {editingId ? "Update Supplier" : "Save Supplier"}
@@ -676,7 +676,7 @@ const SupplierMaster = () => {
                   return (
                     <Card
                       key={supplier.id}
-                      className="group relative overflow-hidden bg-card border-2 border-stone-200 dark:border-stone-700 hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] transition-colors duration-300 hover:shadow-2xl p-5"
+                      className="group relative overflow-hidden bg-card border-2 border-stone-200 dark:border-stone-700 hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] transition-colors duration-300 hover:shadow-card-lg p-5"
                       data-testid={`supplier-card-${supplier.id}`}
                     >
                       {/* Edit/Delete Buttons */}
@@ -729,7 +729,7 @@ const SupplierMaster = () => {
                       <div className="grid grid-cols-2 gap-2 mb-4">
                         <div className={`p-3 rounded-xl text-center ${
                           balance.finePending > 0
-                            ? 'bg-[#E9D9B4]/40 dark:bg-amber-900/20 border-2 border-[#D9C9A8] dark:border-amber-800'
+                            ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#4A3D2A]'
                             : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]'
                         }`}>
                           <p className="text-[10px] uppercase font-semibold text-stone-600 dark:text-stone-400 mb-1">

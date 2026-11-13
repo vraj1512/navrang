@@ -120,7 +120,7 @@ export default function UserActivityPanel({ user, onClose }) {
               <div className="flex items-center gap-2 text-xs font-medium uppercase text-stone-500 dark:text-stone-400"><ShieldCheck className="h-4 w-4" /> Active devices</div>
               <div className="mt-2 text-2xl font-semibold text-stone-950 dark:text-white">{summary.active_sessions || 0}</div>
             </div>
-            <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 px-3 py-3 dark:bg-amber-950/30">
+            <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 px-3 py-3 dark:bg-[#3A2F1D]">
               <div className="flex items-center gap-2 text-xs font-medium uppercase text-stone-500 dark:text-stone-400"><AlertTriangle className="h-4 w-4" /> Denied requests</div>
               <div className="mt-2 text-2xl font-semibold text-stone-950 dark:text-white">{summary.access_denied_count || 0}</div>
             </div>

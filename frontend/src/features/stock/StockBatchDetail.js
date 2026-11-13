@@ -189,7 +189,7 @@ export default function StockBatchDetail() {
   return (
     <AppLayout>
       <main className="min-h-screen bg-[#FBF8F1] pb-24 text-[#1F1612]">
-        <header className="border-b border-[#E7D9BE] bg-white">
+        <header className="border-b border-[#E7D9BE] bg-card">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6">
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => navigate('/stock')} className="rounded-xl p-2 hover:bg-[#F5EEDC]" aria-label="Back to stock"><ArrowLeft size={20} /></button>
@@ -207,7 +207,7 @@ export default function StockBatchDetail() {
         </header>
 
         <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 md:px-6 md:py-6">
-          <section className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white shadow-[0_12px_30px_rgba(73,43,18,.05)] md:grid-cols-4">
+          <section className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card shadow-[0_12px_30px_rgba(73,43,18,.05)] md:grid-cols-4">
             <div className="p-3 md:p-5"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Saved</div><div className="mt-1 font-mono text-xl font-semibold">{items.length}</div></div>
             <div className="border-l border-[#E7D9BE] p-3 md:p-5"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Printed</div><div className="mt-1 font-mono text-xl font-semibold">{printedCount}</div></div>
             <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-5"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">No tag</div><div className="mt-1 font-mono text-xl font-semibold">{noTagCount}</div></div>
@@ -215,7 +215,7 @@ export default function StockBatchDetail() {
           </section>
 
           {batchMeta && (
-            <section className="flex flex-wrap gap-x-6 gap-y-2 border-y border-[#E7D9BE] bg-white px-4 py-3 text-xs text-[#6E5B46]">
+            <section className="flex flex-wrap gap-x-6 gap-y-2 border-y border-[#E7D9BE] bg-card px-4 py-3 text-xs text-[#6E5B46]">
               <span>Declared <b className="font-mono text-[#1F1612]">{batchMeta.declared_gross_weight_grams == null ? '—' : `${Number(batchMeta.declared_gross_weight_grams).toFixed(3)}g`}</b></span>
               <span>Entered <b className="font-mono text-[#1F1612]">{Number(batchMeta.entered_gross_weight_grams || 0).toFixed(3)}g</b></span>
               <span>Difference <b className="font-mono text-[#1F1612]">{batchMeta.gross_difference_grams == null ? '—' : `${Number(batchMeta.gross_difference_grams) >= 0 ? '+' : ''}${Number(batchMeta.gross_difference_grams).toFixed(3)}g`}</b></span>
@@ -223,19 +223,19 @@ export default function StockBatchDetail() {
             </section>
           )}
 
-          <section className="border-y border-[#D9C9AD] bg-white px-4 py-4 md:flex md:items-center md:justify-between md:gap-5">
+          <section className="border-y border-[#D9C9AD] bg-card px-4 py-4 md:flex md:items-center md:justify-between md:gap-5">
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#2D211B] p-2.5 text-white">{filter === 'excluded' ? <RotateCcw size={18} /> : <CircleOff size={18} />}</div>
               <div><h2 className="text-sm font-semibold">Hallmark dispatch eligibility</h2><p className="mt-1 text-xs leading-5 text-[#6E5B46]">{filter === 'excluded' ? 'These products were completed before dispatch tracking. Select products to restore them.' : 'Select products below that were already completed before this module.'}</p></div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 md:mt-0 md:justify-end">
-              <button type="button" onClick={() => setHallmarkSelection(new Set(filteredItems.map((item) => Number(item.tag_number))))} disabled={hallmarkUpdating || !filteredItems.length} className="rounded-lg border border-[#B99E68] bg-white px-3 py-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-40">Select visible</button>
+              <button type="button" onClick={() => setHallmarkSelection(new Set(filteredItems.map((item) => Number(item.tag_number))))} disabled={hallmarkUpdating || !filteredItems.length} className="rounded-lg border border-[#B99E68] bg-card px-3 py-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-40">Select visible</button>
               {filter === 'excluded' ? <>
                 <button type="button" onClick={() => updateHallmarkExclusion({ excluded: false })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-[hsl(var(--success))] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><RotateCcw size={14} /> Restore selected</button>
-                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: false })} disabled={hallmarkUpdating || !items.some((item) => item.hallmark_dispatch_excluded)} className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-white px-3 py-2 text-xs font-semibold text-[hsl(var(--success))] disabled:opacity-40">Restore all</button>
+                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: false })} disabled={hallmarkUpdating || !items.some((item) => item.hallmark_dispatch_excluded)} className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-card px-3 py-2 text-xs font-semibold text-[hsl(var(--success))] disabled:opacity-40">Restore all</button>
               </> : <>
                 <button type="button" onClick={() => updateHallmarkExclusion({ excluded: true })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-[#5C0E1B] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><CircleOff size={14} /> Mark selected completed</button>
-                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: true })} disabled={hallmarkUpdating || !items.some((item) => !item.hallmark_dispatch_excluded)} className="rounded-lg border border-[#5C0E1B] bg-white px-3 py-2 text-xs font-semibold text-[#5C0E1B] disabled:opacity-40">Mark whole batch</button>
+                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: true })} disabled={hallmarkUpdating || !items.some((item) => !item.hallmark_dispatch_excluded)} className="rounded-lg border border-[#5C0E1B] bg-card px-3 py-2 text-xs font-semibold text-[#5C0E1B] disabled:opacity-40">Mark whole batch</button>
               </>}
             </div>
           </section>
@@ -246,9 +246,9 @@ export default function StockBatchDetail() {
               <div><h2 className="font-semibold">Print selected tags in list order</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-[#6E5B46]">Selection never changes the saved order. Heavy no-HUID items can stay untagged or be manually selected here.</p></div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 md:mt-0 md:justify-end">
-              <button type="button" onClick={selectRecommended} disabled={printing} className="rounded-lg border border-[#B99E68] bg-white px-3 py-2 text-xs font-semibold text-[#5C4A3F] hover:bg-[#FFFDF8]">Recommended</button>
-              <button type="button" onClick={selectVisible} disabled={printing || !filteredItems.some(canQueue)} className="rounded-lg border border-[#B99E68] bg-white px-3 py-2 text-xs font-semibold text-[#5C4A3F] hover:bg-[#FFFDF8]">Select visible</button>
-              <button type="button" onClick={() => setSelectedTags(new Set())} disabled={printing || selectedTags.size === 0} className="rounded-lg border border-[#B99E68] bg-white px-3 py-2 text-xs font-semibold text-[#5C4A3F] hover:bg-[#FFFDF8]">Clear</button>
+              <button type="button" onClick={selectRecommended} disabled={printing} className="rounded-lg border border-[#B99E68] bg-card px-3 py-2 text-xs font-semibold text-[#5C4A3F] hover:bg-[#FFFDF8]">Recommended</button>
+              <button type="button" onClick={selectVisible} disabled={printing || !filteredItems.some(canQueue)} className="rounded-lg border border-[#B99E68] bg-card px-3 py-2 text-xs font-semibold text-[#5C4A3F] hover:bg-[#FFFDF8]">Select visible</button>
+              <button type="button" onClick={() => setSelectedTags(new Set())} disabled={printing || selectedTags.size === 0} className="rounded-lg border border-[#B99E68] bg-card px-3 py-2 text-xs font-semibold text-[#5C4A3F] hover:bg-[#FFFDF8]">Clear</button>
               <button type="button" onClick={bulkPrint} disabled={printing || !selectedPrintable.length} className="flex items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#76172A] active:scale-[.99] disabled:opacity-45">
                 {printing ? <Loader2 size={17} className="animate-spin" /> : <Printer size={17} />}
                 {printing ? 'Queueing…' : selectedPrintable.length ? `Print selected ${selectedPrintable.length}` : 'Select tags'}
@@ -275,9 +275,9 @@ export default function StockBatchDetail() {
           </section>
 
           {filteredItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D6C08E] bg-white p-10 text-center text-sm text-[#7A685C]">{filter === 'excluded' ? 'No products are marked already completed.' : 'No products match this filter.'}</div>
+            <div className="rounded-2xl border border-dashed border-[#D6C08E] bg-card p-10 text-center text-sm text-[#7A685C]">{filter === 'excluded' ? 'No products are marked already completed.' : 'No products match this filter.'}</div>
           ) : (
-            <section className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white">
+            <section className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card">
               <div className="hidden grid-cols-[3rem_4rem_7rem_1fr_8rem_11rem_3rem] gap-3 border-b border-[#E7D9BE] bg-[#F5EEDC] px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#7A685C] md:grid">
                 <span>Print</span><span>Choose</span><span>Tag</span><span>Item</span><span>Weight</span><span>Tag status</span><span />
               </div>
@@ -314,8 +314,8 @@ export default function StockBatchDetail() {
 
           <section className="grid gap-3 md:grid-cols-3">
             <div className="rounded-2xl bg-[#5C0E1B] p-4 text-white"><PackageCheck size={19} className="text-[#D8BB7B]" /><div className="mt-3 text-sm font-semibold">1. Items saved</div><p className="mt-1 text-xs text-[#E6D7BE]">Each product now has its own ERP tag number.</p></div>
-            <div className="rounded-2xl border border-[#E7D9BE] bg-white p-4"><Printer size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">2. Print and attach</div><p className="mt-1 text-xs text-[#7A685C]">Keep the printed order and attach every label to the matching item.</p></div>
-            <div className="rounded-2xl border border-[#E7D9BE] bg-white p-4"><ScanLine size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">3. Bulk scan on UTouch2</div><p className="mt-1 text-xs text-[#7A685C]">The gun verifies all attached tags. You can name the tray or box afterward.</p></div>
+            <div className="rounded-2xl border border-[#E7D9BE] bg-card p-4"><Printer size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">2. Print and attach</div><p className="mt-1 text-xs text-[#7A685C]">Keep the printed order and attach every label to the matching item.</p></div>
+            <div className="rounded-2xl border border-[#E7D9BE] bg-card p-4"><ScanLine size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">3. Bulk scan on UTouch2</div><p className="mt-1 text-xs text-[#7A685C]">The gun verifies all attached tags. You can name the tray or box afterward.</p></div>
           </section>
         </div>
       </main>

@@ -170,7 +170,7 @@ const ScanOrderEntry = () => {
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-24 md:pb-0">
       {/* Header */}
-      <div className="bg-[hsl(var(--success))] shadow-2xl sticky top-0 z-10">
+      <div className="bg-[hsl(var(--success))] shadow-card-lg sticky top-0 z-10">
         <div className="p-3 md:p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -205,12 +205,12 @@ const ScanOrderEntry = () => {
 
       <div className="p-3 md:p-4 space-y-4 md:space-y-6 max-w-4xl mx-auto">
         {/* Upload/Capture Interface */}
-        <Card className="p-6 md:p-8 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-6 md:p-8 bg-card border-2 border-stone-200 shadow-card-lg">
           <div className="text-center">
             {!selectedImage ? (
               <>
                 <div className="mb-6">
-                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-2xl">
+                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-card-lg">
                     <Camera className="h-12 w-12 md:h-16 md:w-16 text-white" />
                   </div>
                 </div>
@@ -240,7 +240,7 @@ const ScanOrderEntry = () => {
                   <Button
                     size="lg"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="bg-[hsl(var(--success))] text-white font-bold shadow-xl"
+                    className="bg-[hsl(var(--success))] text-white font-bold shadow-card-lg"
                   >
                     <Camera className="h-5 w-5 mr-2" />
                     Take Photo
@@ -270,7 +270,7 @@ const ScanOrderEntry = () => {
                     onClick={handleScan}
                     disabled={processing}
                     size="lg"
-                    className="bg-[hsl(var(--success))] text-white font-bold shadow-xl"
+                    className="bg-[hsl(var(--success))] text-white font-bold shadow-card-lg"
                   >
                     {processing ? (
                       <>
@@ -301,7 +301,7 @@ const ScanOrderEntry = () => {
 
         {/* Extracted Data Preview */}
         {extractedData && (
-          <Card className="p-4 md:p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-xl">
+          <Card className="p-4 md:p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-card-lg">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg md:text-xl font-bold text-[hsl(var(--success))] flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5" />
@@ -314,7 +314,7 @@ const ScanOrderEntry = () => {
 
             {/* Raw OCR Text */}
             {extractedData.raw_text && (
-              <div className="mb-4 p-3 bg-white/60 rounded-lg max-h-32 overflow-y-auto">
+              <div className="mb-4 p-3 bg-card rounded-lg max-h-32 overflow-y-auto">
                 <p className="text-xs text-[hsl(var(--success))] mb-1 font-semibold">OCR Text:</p>
                 <p className="text-sm text-[hsl(var(--success))] whitespace-pre-wrap">{extractedData.raw_text}</p>
               </div>
@@ -380,7 +380,7 @@ const ScanOrderEntry = () => {
         )}
 
         {/* Instructions */}
-        <Card className="p-4 md:p-6 bg-muted border-2 border-border shadow-xl">
+        <Card className="p-4 md:p-6 bg-muted border-2 border-border shadow-card-lg">
           <h3 className="font-bold mb-3 text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
             Tips for best results:
@@ -396,7 +396,7 @@ const ScanOrderEntry = () => {
         </Card>
 
         {/* Example */}
-        <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-4 md:p-6 bg-card border-2 border-stone-200 shadow-card-lg">
           <h3 className="font-bold mb-3 text-[hsl(var(--success))]">What to capture:</h3>
           <div className="space-y-2 text-sm text-[hsl(var(--success))]">
             <p>✓ Customer name and phone number</p>

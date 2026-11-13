@@ -34,7 +34,7 @@ function SettingsRow({ label, value, amber, onClick, hasInfo }) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center justify-between px-4 py-3.5 bg-white hover:bg-stone-50 border-b border-stone-50 last:border-0 text-left"
+      className="w-full flex items-center justify-between px-4 py-3.5 bg-card hover:bg-stone-50 border-b border-stone-50 last:border-0 text-left"
     >
       <span className="text-sm font-medium text-stone-800 dark:text-stone-100">{label}</span>
       <div className="flex items-center gap-1.5">
@@ -58,7 +58,7 @@ function SettingsSection({ title, rows, navigate }) {
   return (
     <div className="mb-4">
       <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">{title}</div>
-      <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
         {rows.map(row => (
           <SettingsRow
             key={row.label}
@@ -134,7 +134,7 @@ function NotificationSettings() {
   return (
     <div className="mb-4">
       <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">Notifications</div>
-      <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <Bell size={18} className="text-[#7A591D] dark:text-[#C89B4B] shrink-0" />
@@ -175,12 +175,12 @@ export default function SettingsPage() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-center px-4 py-4 bg-white border-b border-stone-100">
+      <div className="md:hidden flex items-center justify-center px-4 py-4 bg-card border-b border-stone-100">
         <span className="font-bold text-stone-900 dark:text-stone-100">Settings</span>
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-card">
         <div>
           <div className="font-bold text-stone-900 dark:text-stone-100 text-xl">Settings</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">Manage your store configuration</div>
@@ -189,7 +189,7 @@ export default function SettingsPage() {
 
       <div className="px-4 md:px-8 py-4 pb-bottom-nav md:pb-8 bg-[#FAFBFC]">
         {/* Profile card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-5 mb-4 text-center">
+        <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-5 mb-4 text-center">
           <div className="w-16 h-16 rounded-full bg-[hsl(var(--success))] flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">
             NJ
           </div>
@@ -209,7 +209,7 @@ export default function SettingsPage() {
         {/* Install help — staff keep losing the app after reinstalls */}
         <div className="mb-4">
           <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">Install the app</div>
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden px-4 py-3.5 text-sm text-stone-600 dark:text-stone-300">
+          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden px-4 py-3.5 text-sm text-stone-600 dark:text-stone-300">
             {isIosDevice ? (
               <p>
                 Open this site in <b>Safari</b> → tap <b>Share</b> → <b>Add to Home Screen</b>.
@@ -231,7 +231,7 @@ export default function SettingsPage() {
         {/* Danger zone */}
         <div className="mb-6">
           <div className="px-4 py-2 text-xs font-bold text-destructive tracking-wider uppercase">Danger Zone</div>
-          <div className="bg-white rounded-2xl shadow-sm border border-[hsl(var(--destructive)/0.3)] overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-[hsl(var(--destructive)/0.3)] overflow-hidden">
             {isAdmin && (
               <button
                 className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-[hsl(var(--destructive)/0.08)] border-b border-[hsl(var(--destructive)/0.3)] text-left"
@@ -255,7 +255,7 @@ export default function SettingsPage() {
       {/* Logout confirm modal */}
       {showLogoutConfirm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center">
-          <div className="bg-white rounded-t-3xl md:rounded-2xl p-6 w-full md:max-w-sm">
+          <div className="bg-card rounded-t-3xl md:rounded-2xl p-6 w-full md:max-w-sm">
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="text-[#7A591D] dark:text-[#C89B4B]" size={20} />
               <div className="font-bold text-stone-900 dark:text-stone-100">Logout?</div>

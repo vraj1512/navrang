@@ -212,7 +212,7 @@ export default function RateProfilesCard() {
   const lastUpdated = formatUpdatedAt(updatedAt);
 
   return (
-    <section className="mb-4 overflow-hidden rounded-lg border border-[#E8E0D2] bg-white">
+    <section className="mb-4 overflow-hidden rounded-lg border border-[#E8E0D2] bg-card">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E8E0D2] bg-[#FAF8F3] px-4 py-3">
         <div>
           <h2 className="font-bold text-stone-900 dark:text-stone-100">Customer rate profiles</h2>
@@ -227,7 +227,7 @@ export default function RateProfilesCard() {
       </div>
 
       <div className="border-b border-[#E8E0D2] px-4 py-3">
-        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#E8E0D2] bg-white p-1" role="tablist" aria-label="Customer rate profiles">
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#E8E0D2] bg-card p-1" role="tablist" aria-label="Customer rate profiles">
           {PROFILE_TABS.map((tab) => {
             const tabErrors = Object.values(errorsByProfile[tab.id] || {}).filter(Boolean).length;
             return (
@@ -238,7 +238,7 @@ export default function RateProfilesCard() {
                 aria-selected={activeId === tab.id}
                 onClick={() => setActiveId(tab.id)}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
-                  activeId === tab.id ? 'bg-amber-700 text-white' : 'text-stone-600 dark:text-stone-300 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
+                  activeId === tab.id ? 'bg-[#9C7530] text-white' : 'text-stone-600 dark:text-stone-300 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
                 }`}
               >
                 {tab.label}
@@ -277,7 +277,7 @@ export default function RateProfilesCard() {
                 value={activeProfile.plan || 'cash'}
                 onChange={(event) => changeField('plan', event.target.value)}
                 disabled={saving}
-                className="h-10 w-full rounded-lg border border-[#E8E0D2] bg-white px-3 text-sm text-stone-900 dark:text-stone-100 focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:outline-none focus:ring-2 focus:ring-ring"
+                className="h-10 w-full rounded-lg border border-[#E8E0D2] bg-card px-3 text-sm text-stone-900 dark:text-stone-100 focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 {PLAN_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
@@ -385,7 +385,7 @@ export default function RateProfilesCard() {
                 type="button"
                 onClick={save}
                 disabled={saving || !dirty}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-amber-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#9C7530] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#8A6A2C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B58A3A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save profiles'}
               </button>

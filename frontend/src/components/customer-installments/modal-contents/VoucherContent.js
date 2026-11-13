@@ -34,7 +34,7 @@ const VoucherContent = ({ voucherUrl, onDownload, onShare, onClose }) => {
       </div>
 
       {/* Voucher Image */}
-      <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-4 border-2 border-[#D9C9A8] dark:border-amber-700">
+      <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-4 border-2 border-[#D9C9A8] dark:border-[#6B5836]">
         <img
           src={voucherUrl}
           alt="Payment Voucher"

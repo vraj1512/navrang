@@ -81,7 +81,7 @@ function SectionError({ message, onRetry }) {
       <button
         type="button"
         onClick={onRetry}
-        className="min-h-10 shrink-0 rounded-lg border border-[hsl(var(--destructive)/0.3)] bg-white px-3 text-xs font-semibold text-destructive"
+        className="min-h-10 shrink-0 rounded-lg border border-[hsl(var(--destructive)/0.3)] bg-card px-3 text-xs font-semibold text-destructive"
       >
         Retry
       </button>
@@ -246,7 +246,7 @@ export default function GoldInventory() {
 
   return (
     <AppLayout>
-      <div className="flex items-center justify-between border-b border-stone-100 bg-white px-4 py-3 md:hidden">
+      <div className="flex items-center justify-between border-b border-stone-100 bg-card px-4 py-3 md:hidden">
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -266,7 +266,7 @@ export default function GoldInventory() {
         </button>
       </div>
 
-      <div className="hidden items-center justify-between border-b border-stone-100 bg-white px-8 py-5 md:flex">
+      <div className="hidden items-center justify-between border-b border-stone-100 bg-card px-8 py-5 md:flex">
         <div>
           <div className="text-xl font-bold text-stone-900 dark:text-stone-100">Gold Inventory</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">
@@ -284,19 +284,19 @@ export default function GoldInventory() {
 
       <div className="px-4 py-4 pb-24 md:px-8 md:pb-8">
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="rounded-lg border border-stone-100 bg-white p-3 shadow-sm">
+          <div className="rounded-lg border border-stone-100 bg-card p-3 shadow-sm">
             <div className="mb-1 text-xs text-stone-500 dark:text-stone-400">Total Stock</div>
             <div className="break-words text-base font-bold text-stone-900 dark:text-stone-100">
               {balanceLoading ? '…' : fmtWeight(totals.total_stock_grams)}
             </div>
           </div>
-          <div className="rounded-lg border border-stone-100 bg-white p-3 shadow-sm">
+          <div className="rounded-lg border border-stone-100 bg-card p-3 shadow-sm">
             <div className="mb-1 text-xs text-stone-500 dark:text-stone-400">Available</div>
             <div className="break-words text-base font-bold text-[hsl(var(--success))]">
               {balanceLoading ? '…' : fmtWeight(totals.total_available_grams)}
             </div>
           </div>
-          <div className="col-span-2 rounded-lg border border-stone-100 bg-white p-3 shadow-sm sm:col-span-1">
+          <div className="col-span-2 rounded-lg border border-stone-100 bg-card p-3 shadow-sm sm:col-span-1">
             <div className="mb-1 text-xs text-stone-500 dark:text-stone-400">Total Value</div>
             <div className="break-words text-base font-bold text-stone-900 dark:text-stone-100">
               {balanceLoading ? '…' : fmtMoney(totals.total_value)}
@@ -328,13 +328,13 @@ export default function GoldInventory() {
           ) : balanceLoading ? (
             <div className="py-6 text-center text-sm text-stone-500 dark:text-stone-400">Loading balances…</div>
           ) : balances.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-stone-200 bg-white py-6 text-center text-sm text-stone-500 dark:text-stone-400">
+            <div className="rounded-lg border border-dashed border-stone-200 bg-card py-6 text-center text-sm text-stone-500 dark:text-stone-400">
               No balance found for {activePurity === 'All' ? 'any purity' : activePurity}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {balances.map((balance) => (
-                <div key={balance.id || balance._id || balance.purity} className="rounded-lg border border-stone-100 bg-white p-4 shadow-sm">
+                <div key={balance.id || balance._id || balance.purity} className="rounded-lg border border-stone-100 bg-card p-4 shadow-sm">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="text-sm font-bold text-stone-900 dark:text-stone-100">{balance.purity || 'Unknown'}</div>
                     <span className="shrink-0 rounded-md bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-1 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
@@ -367,7 +367,7 @@ export default function GoldInventory() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search transactions..."
-            className="min-h-11 w-full rounded-lg border border-stone-200 bg-white py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="min-h-11 w-full rounded-lg border border-stone-200 bg-card py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -400,7 +400,7 @@ export default function GoldInventory() {
               const details = transactionDetails(tx);
 
               return (
-                <div key={tx.id || tx._id} className="rounded-lg border border-stone-100 bg-white p-3 shadow-sm">
+                <div key={tx.id || tx._id} className="rounded-lg border border-stone-100 bg-card p-3 shadow-sm">
                   <div className="mb-1 flex items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       {presentation.inbound ? (
