@@ -2807,7 +2807,7 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(customers): ten directory features",commit:"d23efd9b"},
     {type:"feat",title:"feat(families): search households and set their religion and caste",commit:"e7359a63"},
     {type:"fix",title:"fix(customers): save quality-view segments and restore invoice phones on undo",commit:"fb71e01a"}
-  ]}
+  ]},
   {date:"2026-11-02",updates:[
     {type:"fix",title:"fix(customers): stop null unique keys from blocking every create",commit:"fb9db042"},
     {type:"fix",title:"fix(customers): treat a village name in the address field as no street",commit:"b5bb6f39"},
