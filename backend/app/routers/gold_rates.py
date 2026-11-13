@@ -30,6 +30,7 @@ from app.utils.audit import create_audit_log
 from app.utils.gold_rates import gold_21k_rate_rounded
 from app.services.cache_service import invalidate_cache
 from app.services import cache_service
+from app.services.rate_profiles import PROFILE_IDS, get_rate_profile
 from app.services.radhika_rate_service import (
     MAX_GOLD_RATE_PER_GRAM,
     RadhikaRateError,
@@ -51,11 +52,51 @@ def _safe_remote_address(request=None):
 router = APIRouter(tags=["Gold Rates"])
 
 
+def _round_rate(value):
+    return round(float(value), 2) if value is not None else None
+
+
+def _profile_rate_values(rate_obj: GoldRate, profile: dict) -> dict:
+    """Derive per-gram rates from a billing rate profile.
+
+    The profile stores percentages of a 24K base plus the plan that selects
+    which stored 10g figure (cash or GST) acts as that base. ``both`` uses
+    cash here because POS bills on the cash plan by default.
+    """
+    cash_base = rate_obj.cash_10g / 10 if rate_obj.cash_10g else None
+    gst_base = rate_obj.gst_10g / 10 if rate_obj.gst_10g else None
+    plan = profile.get("plan") or "cash"
+
+    if plan == "gst":
+        base = gst_base or rate_obj.rate_24k_gst or cash_base or rate_obj.rate_24k
+    else:
+        base = cash_base or rate_obj.rate_24k or gst_base or rate_obj.rate_24k_gst
+    gst_24k = gst_base or rate_obj.rate_24k_gst or base
+
+    def pct(field: str) -> float:
+        return float(profile.get(field) or 0)
+
+    return {
+        "rate_24k": _round_rate(base),
+        "rate_24k_gst": _round_rate(gst_24k),
+        "rate_22k": _round_rate(base * pct("pct_22k") / 100),
+        "rate_22k_gst": _round_rate(gst_24k * pct("pct_22k") / 100),
+        "rate_20k": _round_rate(base * pct("pct_20k") / 100),
+        "rate_18k": _round_rate(base * pct("pct_18k") / 100),
+        "rate_14k": _round_rate(base * 0.585),
+    }
+
+
 # ============== TODAY'S RATE ==============
 
 @router.get("/gold-rates/today", response_model=TodayRateResponse)
 async def get_today_rate(
     request: Request,
+    profile: Optional[str] = Query(
+        None,
+        description="Optional rate profile id (for example 'billing'). "
+        "When set, the response rates are derived from that profile instead of the stored columns.",
+    ),
     _: dict = Depends(require_role([UserRole.ADMIN, UserRole.STAFF, UserRole.KARIGAR]))
 ):
     """
@@ -85,6 +126,20 @@ async def get_today_rate(
 
     rate_obj = GoldRate(**rate)
 
+    profile_id = None
+    profile_data = None
+    if profile is not None:
+        profile_id = profile.strip().lower()
+        if profile_id not in PROFILE_IDS:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Unknown rate profile '{profile}'. "
+                    f"Expected one of: {', '.join(PROFILE_IDS)}"
+                ),
+            )
+        profile_data = await get_rate_profile(profile_id)
+
     # Calculate trend if we have yesterday's rate
     yesterday = (today_date - timedelta(days=1)).isoformat()
     yesterday_rate = await database.db.gold_rates.find_one({"rate_date": yesterday, "deleted_at": None})
@@ -101,17 +156,37 @@ async def get_today_rate(
             trend = "stable"
         change = round(diff, 2)
 
+    if profile_data:
+        derived = _profile_rate_values(rate_obj, profile_data)
+        rate_24k = derived["rate_24k"]
+        rate_24k_gst = derived["rate_24k_gst"]
+        rate_22k = derived["rate_22k"]
+        rate_22k_gst = derived["rate_22k_gst"]
+        rate_20k = derived["rate_20k"]
+        rate_18k = derived["rate_18k"]
+        rate_14k = derived["rate_14k"]
+    else:
+        rate_24k = rate_obj.rate_24k
+        rate_24k_gst = rate_obj.rate_24k_gst
+        rate_22k = rate_obj.rate_22k
+        rate_22k_gst = rate_obj.rate_22k_gst or (
+            round(rate_obj.rate_24k_gst * 0.92, 2) if rate_obj.rate_24k_gst else None
+        )
+        rate_20k = rate_obj.rate_20k
+        rate_18k = rate_obj.rate_18k
+        rate_14k = rate_obj.rate_14k
+
     return TodayRateResponse(
         date=rate_obj.rate_date,
-        rate_24k=rate_obj.rate_24k,
-        rate_24k_gst=rate_obj.rate_24k_gst,
-        rate_22k_gst=rate_obj.rate_22k_gst or (round(rate_obj.rate_24k_gst * 0.92, 2) if rate_obj.rate_24k_gst else None),
+        rate_24k=rate_24k,
+        rate_24k_gst=rate_24k_gst,
+        rate_22k_gst=rate_22k_gst,
         cash_10g=rate_obj.cash_10g,
         gst_10g=rate_obj.gst_10g,
-        rate_22k=rate_obj.rate_22k,
-        rate_20k=rate_obj.rate_20k,
-        rate_18k=rate_obj.rate_18k,
-        rate_14k=rate_obj.rate_14k,
+        rate_22k=rate_22k,
+        rate_20k=rate_20k,
+        rate_18k=rate_18k,
+        rate_14k=rate_14k,
         silver_rate=rate_obj.silver_rate,
         market_name=rate_obj.market_name or "Ahmedabad",
         trend=trend,
@@ -119,6 +194,8 @@ async def get_today_rate(
         last_updated=rate_obj.updated_at or rate_obj.created_at,
         source=rate_obj.source,
         source_updated_at=rate_obj.source_updated_at,
+        profile=profile_id,
+        profile_plan=profile_data["plan"] if profile_data else None,
     )
 
 
@@ -689,7 +766,7 @@ async def get_rate_for_purity(
     # Normalize purity
     purity = purity.upper().replace(' ', '').replace('KT', 'K')
     purity_map = {
-        '24': '24K', '24K': '24K', '999': '24K',
+        '24': '24K', '24K': '24K',
         '22': '22K', '22K': '22K', '916': '22K',
         '21': '21K', '21K': '21K', '875': '21K', '87.5': '21K',
         '20': '20K', '20K': '20K', '833': '20K',
@@ -697,6 +774,9 @@ async def get_rate_for_purity(
         '14': '14K', '14K': '14K', '585': '14K',
     }
     normalized = purity_map.get(purity, purity)
+
+    if normalized == "999":
+        raise HTTPException(status_code=400, detail="999 gold rate is not available")
 
     # Get rate for date (exclude soft-deleted)
     if rate_date:

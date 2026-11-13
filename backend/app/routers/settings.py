@@ -2,7 +2,9 @@
 App Settings Router
 Manage app-wide settings like invoice theme preference.
 """
-from typing import Optional
+from typing import Any, Dict, Optional
+import logging
+import os
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -13,10 +15,77 @@ from app.dependencies import get_current_user, require_admin
 from app.services.ai_provider_service import invalidate_ai_provider_cache
 from app.utils.audit import create_audit_log
 from app.utils.datetime_utils import get_ist_now_isoformat
+from app.services.rate_profiles import (
+    PROFILE_IDS,
+    get_rate_profile,
+    get_rate_profiles,
+    save_rate_profiles,
+)
 
 
 
 router = APIRouter(tags=["Settings"])
+
+
+class RateProfilesUpdate(BaseModel):
+    profiles: Dict[str, Any]
+
+
+async def _sync_wacrm_rate_profile(profile: Dict[str, Any]) -> None:
+    """Push the WACRM profile immediately; the 5-minute refresh is a fallback."""
+    secret = os.getenv("WACRM_RATE_SYNC_SECRET", "").strip()
+    if not secret:
+        return
+    url = os.getenv(
+        "WACRM_RATE_SYNC_URL",
+        "https://crm.strixlab.ai/api/internal/rate-profile-sync",
+    )
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            response = await client.post(
+                url,
+                headers={"x-rate-sync-secret": secret},
+                json={"profile": profile},
+            )
+            if response.status_code >= 400:
+                logging.warning("WACRM rate-profile sync returned %s", response.status_code)
+    except Exception as exc:  # noqa: BLE001 - save must not fail on CRM outage
+        logging.warning("WACRM rate-profile sync failed: %s", exc)
+
+
+@router.get("/settings/rate-profiles")
+async def read_rate_profiles(current_user: dict = Depends(require_admin)):
+    """All customer-facing rate profiles. Admin only."""
+    return await get_rate_profiles()
+
+
+@router.put("/settings/rate-profiles")
+async def write_rate_profiles(
+    body: RateProfilesUpdate,
+    current_user: dict = Depends(require_admin),
+):
+    """Replace the WACRM, website, and billing rate profiles. Admin only."""
+    result = await save_rate_profiles(body.profiles, current_user)
+    await _sync_wacrm_rate_profile(result["profiles"]["wacrm"])
+    await create_audit_log(
+        action="rate_profiles_updated",
+        resource_type="settings",
+        resource_id="rate_profiles",
+        user=current_user,
+        details={"profiles": sorted(body.profiles.keys())},
+    )
+    return result
+
+
+@router.get("/rate-profiles/{profile_id}")
+async def read_rate_profile(profile_id: str):
+    """Public read-only profile for WACRM, the website, and other consumers."""
+    if profile_id not in PROFILE_IDS:
+        raise HTTPException(status_code=404, detail="Unknown rate profile")
+    try:
+        return await get_rate_profile(profile_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown rate profile")
 @router.get("/settings/login-geofence")
 async def get_login_geofence(current_user: dict = Depends(require_admin)):
     """Read the login-location policy. Admin only — it exposes the shop centre."""

@@ -32,6 +32,7 @@ PUBLIC_PATH_PREFIXES: Iterable[str] = {
     "/delivery",  # 📦 DELIVERY: QR code delivery confirmation (suppliers have no login)
     "/api/delivery/",  # 📦 DELIVERY: API endpoints for confirmation and lookup
     "/api/v1/",  # Public REST API: auth is the X-API-Key header, checked per route
+    "/api/rate-profiles/",  # Public read-only rate percentages for WACRM and website
 }
 
 
