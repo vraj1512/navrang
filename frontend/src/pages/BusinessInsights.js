@@ -149,7 +149,7 @@ export default function BusinessInsights() {
                 <ul className="space-y-2">
                   {health.checks.map((c, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm">
-                      {c.healthy ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--success))]" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9C7530] dark:text-[#C89B4B]" />}
+                      {c.healthy ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--success))]" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#7A591D] dark:text-[#C89B4B]" />}
                       <span className="text-stone-700 dark:text-stone-300"><strong>{c.check}</strong> · {String(c.checked_at || '').slice(0, 19)} · {String(c.message ?? '')}</span>
                     </li>
                   ))}

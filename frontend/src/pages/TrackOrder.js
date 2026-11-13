@@ -86,10 +86,10 @@ const TrackOrder = () => {
   const getStatusIcon = (status) => {
     const icons = {
       booked: <Clock className="h-6 w-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />,
-      in_progress: <Package className="h-6 w-6 text-[#9C7530] dark:text-[#C89B4B]" />,
+      in_progress: <Package className="h-6 w-6 text-[#7A591D] dark:text-[#C89B4B]" />,
       ready: <CheckCircle className="h-6 w-6 text-[hsl(var(--success))]" />,
       delivered: <CheckCircle className="h-6 w-6 text-[hsl(var(--success))]" />,
-      on_hold: <AlertCircle className="h-6 w-6 text-[#9C7530] dark:text-[#C89B4B]" />,
+      on_hold: <AlertCircle className="h-6 w-6 text-[#7A591D] dark:text-[#C89B4B]" />,
       cancelled: <AlertCircle className="h-6 w-6 text-destructive" />
     };
     return icons[status] || <Package className="h-6 w-6 text-stone-500 dark:text-stone-400" />;
@@ -98,10 +98,10 @@ const TrackOrder = () => {
   const getStatusColor = (status) => {
     const colors = {
       booked: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
-      in_progress: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+      in_progress: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
       ready: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
       delivered: 'bg-green-200 text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
-      on_hold: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+      on_hold: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
       cancelled: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]'
     };
     return colors[status] || 'bg-stone-100 text-stone-700 dark:text-stone-300 border-stone-300';
@@ -229,7 +229,7 @@ const TrackOrder = () => {
               </div>
               <div>
                 <p className="text-sm text-stone-500 dark:text-stone-400">Balance</p>
-                <p className="text-xl font-bold text-[#9C7530] dark:text-[#C89B4B]">
+                <p className="text-xl font-bold text-[#7A591D] dark:text-[#C89B4B]">
                   ₹{order.balance_remaining?.toLocaleString('en-IN')}
                 </p>
               </div>

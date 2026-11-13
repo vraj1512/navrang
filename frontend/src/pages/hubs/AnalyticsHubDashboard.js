@@ -136,7 +136,7 @@ const AnalyticsHubDashboard = () => {
               <div className="flex-1">
                 <p className="text-amber-100 dark:text-[#C89B4B] text-xs sm:text-sm uppercase mb-2">Fine Gold Pending (grams)</p>
                 <p className="text-white text-2xl sm:text-3xl lg:text-4xl font-bold">{loading ? '...' : `${metrics.totalFinePending?.toFixed(3)}g`}</p>
-                <p className="text-[#9C7530] dark:text-[#C89B4B] text-xs mt-1">Across all supplier accounts</p>
+                <p className="text-[#7A591D] dark:text-[#C89B4B] text-xs mt-1">Across all supplier accounts</p>
               </div>
               <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
                 <TrendingUp className="w-8 h-8 sm:w-10 sm:h-10 text-white" />

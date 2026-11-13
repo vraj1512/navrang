@@ -281,7 +281,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
             {isSecondFirmMode ? (
               <span>
                 IE1 Firm
-                <span className="ml-1.5 text-[9px] font-bold text-[#9C7530] bg-[#EBDCB6] px-1.5 py-0.5 rounded-full align-middle">
+                <span className="ml-1.5 text-[9px] font-bold text-[#7A591D] bg-[#EBDCB6] px-1.5 py-0.5 rounded-full align-middle">
                   ACTIVE
                 </span>
               </span>
@@ -377,7 +377,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           <span
             className={[
               'text-[10px] font-mono transition-colors',
-              isSecondFirmMode ? 'text-[#9C7530] dark:text-[#C89B4B] font-bold' : 'text-muted-foreground',
+              isSecondFirmMode ? 'text-[#7A591D] dark:text-[#C89B4B] font-bold' : 'text-muted-foreground',
             ].join(' ')}
           >
             {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}

@@ -52,17 +52,17 @@ const ADDON_TYPES = [
   { type: 'Oxodized', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
   { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive' },
   { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
-  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' },
   { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-stone-50 text-stone-600 dark:text-stone-300' },
 ];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const PURITY_COLORS = {
-  '24K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
-  '24K Bar': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
-  '24K Coin': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
-  '22K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
-  '21K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
-  '20K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '24K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '24K Bar': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '24K Coin': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '22K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '21K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '20K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
   '18K': 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border border-border',
   '14K': 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border border-border',
   '9K': 'bg-[hsl(var(--destructive)/0.08)] text-destructive border border-[hsl(var(--destructive)/0.3)]',
@@ -819,16 +819,16 @@ export default function POS() {
         ))}
         {isB2B && <div className="flex items-center gap-1 text-[10px] text-[#5C4A3F] dark:text-[#CBBBA9] mt-1"><span className="bg-muted px-1.5 py-0.5 rounded">B2B</span><span>{customer.gstin}</span></div>}
         {discount > 0 && <div className="flex justify-between text-xs text-destructive"><span>Discount</span><span>-₹{fmtINR(discount)}</span></div>}
-        {advance > 0 && <div className="flex justify-between text-xs text-[#9C7530] dark:text-[#C89B4B]"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
+        {advance > 0 && <div className="flex justify-between text-xs text-[#7A591D] dark:text-[#C89B4B]"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
         {roundOff !== 0 && <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400"><span>Round off</span><span>{roundOff > 0 ? '+' : ''}₹{roundOff.toFixed(2)}</span></div>}
       </div>
       <div className="flex justify-between items-end mt-3 pt-3 border-t border-stone-700">
         <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">Grand Total</span>
         <span className="text-2xl font-bold text-[hsl(var(--success))]">₹{fmtINR(grandTotal)}</span>
       </div>
-      {advance > 0 && <div className="flex justify-between text-xs mt-1 text-[#9C7530] dark:text-[#C89B4B] font-semibold"><span>Net Payable</span><span>₹{fmtINR(netPayable)}</span></div>}
+      {advance > 0 && <div className="flex justify-between text-xs mt-1 text-[#7A591D] dark:text-[#C89B4B] font-semibold"><span>Net Payable</span><span>₹{fmtINR(netPayable)}</span></div>}
       {step === 'payment' && totalPaid > 0 && balanceDue !== 0 && (
-        <div className={`flex justify-between text-xs mt-1 font-bold ${balanceDue > 0 ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-[hsl(var(--success))]'}`}>
+        <div className={`flex justify-between text-xs mt-1 font-bold ${balanceDue > 0 ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-[hsl(var(--success))]'}`}>
           <span>{balanceDue > 0 ? 'Balance Due' : 'Advance (CR)'}</span><span>₹{fmtINR(Math.abs(balanceDue))}</span>
         </div>
       )}
@@ -967,7 +967,7 @@ export default function POS() {
                       </div>
                     </div>
                     {isB2B && taxMode === 'igst' && (
-                      <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded px-2 py-1">
+                      <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded px-2 py-1">
                         ⚠️ Inter-state — IGST 3% will apply
                       </p>
                     )}
@@ -1029,7 +1029,7 @@ export default function POS() {
                     <Input label="WhatsApp Number" value={customer.whatsapp} onChange={e => { setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) })); }} error={errors.whatsapp} maxLength={10} inputMode="numeric" placeholder="Optional" />
                     {dupCustomer && (
                       <div className="mt-1.5 flex items-center gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2">
-                        <span className="text-xs text-[#9C7530] dark:text-[#C89B4B] flex-1">⚠️ <strong>{dupCustomer.name}</strong> already has this number</span>
+                        <span className="text-xs text-[#7A591D] dark:text-[#C89B4B] flex-1">⚠️ <strong>{dupCustomer.name}</strong> already has this number</span>
                         <button onClick={() => { selectCustomer(dupCustomer); setDupCustomer(null); toast.success(`Loaded ${dupCustomer.name}`); }}
                           className="text-[11px] font-semibold bg-[#B58A3A] text-white px-2 py-1 rounded-md whitespace-nowrap">Use Existing</button>
                       </div>
@@ -1120,10 +1120,10 @@ export default function POS() {
             <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
               {goldRates && (
                 <div className="flex items-center gap-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl px-3 py-2 text-xs">
-                  <span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">Today's Rate:</span>
-                  <span className="text-[#9C7530] dark:text-[#C89B4B]">24K: ₹{goldRates.rate_24k?.toLocaleString('en-IN')}</span>
-                  <span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold">22K: ₹{goldRates.rate_22k?.toLocaleString('en-IN')}</span>
-                  <span className="text-[#9C7530] dark:text-[#C89B4B]">18K: ₹{goldRates.rate_18k?.toLocaleString('en-IN')}</span>
+                  <span className="font-bold text-[#7A591D] dark:text-[#C89B4B]">Today's Rate:</span>
+                  <span className="text-[#7A591D] dark:text-[#C89B4B]">24K: ₹{goldRates.rate_24k?.toLocaleString('en-IN')}</span>
+                  <span className="text-[#7A591D] dark:text-[#C89B4B] font-semibold">22K: ₹{goldRates.rate_22k?.toLocaleString('en-IN')}</span>
+                  <span className="text-[#7A591D] dark:text-[#C89B4B]">18K: ₹{goldRates.rate_18k?.toLocaleString('en-IN')}</span>
                   {goldRates.trend && <span className={`ml-auto font-semibold ${goldRates.trend === 'up' ? 'text-destructive' : goldRates.trend === 'down' ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}`}>{goldRates.trend === 'up' ? '▲' : goldRates.trend === 'down' ? '▼' : '—'} {goldRates.change_from_yesterday ? `₹${Math.abs(goldRates.change_from_yesterday)}` : ''}</span>}
                 </div>
               )}
@@ -1166,14 +1166,14 @@ export default function POS() {
                   <SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} />
                   {/* Ghat */}
                   <div className="flex items-center gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2">
-                    <span className="text-[10px] font-bold text-[#9C7530] dark:text-[#C89B4B] uppercase tracking-wider whitespace-nowrap">Ghat</span>
+                    <span className="text-[10px] font-bold text-[#7A591D] dark:text-[#C89B4B] uppercase tracking-wider whitespace-nowrap">Ghat</span>
                     <div className="flex border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-md overflow-hidden">
                       <button type="button"
                         onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type === 'weight' ? null : 'weight', ghat_value: '' }))}
-                        className={`px-2.5 py-1 text-[11px] font-bold transition-colors ${editing.ghat_type === 'weight' ? 'bg-[#B58A3A] text-white' : 'bg-white text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'}`}>g</button>
+                        className={`px-2.5 py-1 text-[11px] font-bold transition-colors ${editing.ghat_type === 'weight' ? 'bg-[#B58A3A] text-white' : 'bg-white text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'}`}>g</button>
                       <button type="button"
                         onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type === 'amount' ? null : 'amount', ghat_value: '' }))}
-                        className={`px-2.5 py-1 text-[11px] font-bold border-l border-[#D9C9A8] dark:border-[#4A3D2A] transition-colors ${editing.ghat_type === 'amount' ? 'bg-[#B58A3A] text-white' : 'bg-white text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'}`}>₹</button>
+                        className={`px-2.5 py-1 text-[11px] font-bold border-l border-[#D9C9A8] dark:border-[#4A3D2A] transition-colors ${editing.ghat_type === 'amount' ? 'bg-[#B58A3A] text-white' : 'bg-white text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'}`}>₹</button>
                     </div>
                     {editing.ghat_type ? (
                       <input type="number" step={editing.ghat_type === 'weight' ? '0.001' : '1'}
@@ -1182,13 +1182,13 @@ export default function POS() {
                         placeholder={editing.ghat_type === 'weight' ? '0.000 g' : '0 ₹'}
                         className="w-24 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-md px-2 py-1 text-xs focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] bg-white" />
                     ) : (
-                      <span className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] italic">None — tap g or ₹ to add</span>
+                      <span className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] italic">None — tap g or ₹ to add</span>
                     )}
                     {editing.ghat_type && parseFloat(editing.ghat_value) > 0 && parseFloat(editing.metal_rate) > 0 && (() => {
                       const rate = parseFloat(editing.metal_rate) || 0;
                       const val = parseFloat(editing.ghat_value) || 0;
                       const amt = editing.ghat_type === 'weight' ? val * rate : val;
-                      return <span className="text-[10px] font-semibold text-[#9C7530] dark:text-[#C89B4B] ml-auto whitespace-nowrap">= ₹{fmtINR(amt)} <span className="font-normal opacity-70">(taxable)</span></span>;
+                      return <span className="text-[10px] font-semibold text-[#7A591D] dark:text-[#C89B4B] ml-auto whitespace-nowrap">= ₹{fmtINR(amt)} <span className="font-normal opacity-70">(taxable)</span></span>;
                     })()}
                   </div>
                   {/* Making */}
@@ -1246,7 +1246,7 @@ export default function POS() {
                       <Input label={`HUID${(parseInt(editing.qty) || 1) > 1 ? ` (${editing.qty} codes, comma-separated)` : ''}`} value={editing.huid}
                         onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
                         placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
-                      {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B]">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
+                      {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B]">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
                     </>
                   )}
                   {/* Item Image */}
@@ -1259,7 +1259,7 @@ export default function POS() {
                     <button
                       type="button"
                       onClick={() => setPickerOpen(true)}
-                      className="p-1.5 text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] rounded-lg"
+                      className="p-1.5 text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] rounded-lg"
                       title="Browse gallery"
                     >
                       <Images size={16} />
@@ -1278,7 +1278,7 @@ export default function POS() {
                     <div className="bg-stone-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
                       <div className="flex flex-wrap gap-x-3 text-[10px] text-stone-500 dark:text-stone-400">
                         <span>Metal: ₹{fmtINR(p.metal_value)}</span>
-                        {p.ghat_amount > 0 && <span className="text-[#9C7530] dark:text-[#C89B4B]">Ghat: ₹{fmtINR(p.ghat_amount)}</span>}
+                        {p.ghat_amount > 0 && <span className="text-[#7A591D] dark:text-[#C89B4B]">Ghat: ₹{fmtINR(p.ghat_amount)}</span>}
                         {p.making_charge_amount > 0 && <span>Making: ₹{fmtINR(p.making_charge_amount)}</span>}
                         {p.addons_total > 0 && <span>Addons: ₹{fmtINR(p.addons_total)}</span>}
                         {!isSecondFirmMode && <span>GST: ₹{fmtINR(p.cgst_amount + p.sgst_amount)}</span>}
@@ -1294,8 +1294,8 @@ export default function POS() {
                 <div key={i} className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2"><span className="font-semibold text-stone-800 dark:text-stone-100 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-stone-100 text-stone-600 dark:text-stone-300 border border-stone-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] rounded">Unstock</span>}</div>
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g{it.ghat_type && it.ghat_amount > 0 ? <span className="text-[#9C7530] dark:text-[#C89B4B]"> · Ghat:₹{fmtINR(it.ghat_amount)}{it.ghat_type === 'weight' ? ` (${parseFloat(it.ghat_value||0).toFixed(3)}g)` : ''}</span> : null}</div>
+                      <div className="flex items-center gap-2"><span className="font-semibold text-stone-800 dark:text-stone-100 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-stone-100 text-stone-600 dark:text-stone-300 border border-stone-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] rounded">Unstock</span>}</div>
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g{it.ghat_type && it.ghat_amount > 0 ? <span className="text-[#7A591D] dark:text-[#C89B4B]"> · Ghat:₹{fmtINR(it.ghat_amount)}{it.ghat_type === 'weight' ? ` (${parseFloat(it.ghat_value||0).toFixed(3)}g)` : ''}</span> : null}</div>
                       {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-stone-50 text-stone-600 dark:text-stone-300'}`}>{a.label || a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
                       {it.huid && !isSecondFirmMode && <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
@@ -1337,7 +1337,7 @@ export default function POS() {
               </div>
               {/* Advance */}
               <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
-                <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-[#9C7530] dark:text-[#C89B4B]" /> Advance Paid Earlier</span>
+                <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-[#7A591D] dark:text-[#C89B4B]" /> Advance Paid Earlier</span>
                 <div className="flex gap-2 items-center mb-2">
                   <Input className="flex-1" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} onBlur={() => setAdvanceAmount(advance > 0 ? String(advance) : '')} placeholder="₹ Advance amount" />
                   <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}
@@ -1351,7 +1351,7 @@ export default function POS() {
                     className="w-full border-2 border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] mb-2" />
                 )}
                 {advance > 0 && (
-                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+                  <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
                     ₹{fmtINR(advance)} via {advanceMode}{advanceRef ? ` · ${advanceRef}` : ''} — Net payable: ₹{fmtINR(netPayable)}
                   </p>
                 )}
@@ -1374,19 +1374,19 @@ export default function POS() {
               {balanceDue > 0.5 && (
                 <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B]">⏰ Set Reminder — ₹{fmtINR(balanceDue)} still due</span>
+                    <span className="text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B]">⏰ Set Reminder — ₹{fmtINR(balanceDue)} still due</span>
                   </div>
-                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] mb-3">When should this customer pay the remaining balance? Set a date and the system will highlight it as overdue after that date.</p>
+                  <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] mb-3">When should this customer pay the remaining balance? Set a date and the system will highlight it as overdue after that date.</p>
                   <div className="flex items-center gap-3">
                     <input type="date" value={paymentDueDate} onChange={e => setPaymentDueDate(e.target.value)}
                       min={new Date().toISOString().split('T')[0]}
                       className="flex-1 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]" />
                     {paymentDueDate && (
-                      <button onClick={() => setPaymentDueDate('')} className="text-xs text-[#9C7530] dark:text-[#C89B4B] underline">Clear</button>
+                      <button onClick={() => setPaymentDueDate('')} className="text-xs text-[#7A591D] dark:text-[#C89B4B] underline">Clear</button>
                     )}
                   </div>
                   {paymentDueDate && (
-                    <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-medium mt-2">
+                    <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-medium mt-2">
                       Reminder set for {new Date(paymentDueDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
                     </p>
                   )}
@@ -1400,7 +1400,7 @@ export default function POS() {
               <div className="lg:hidden"><Summary /></div>
               <div className="flex gap-2">
                 <button onClick={() => !submitting && goStep('items')} disabled={submitting} className="py-3 px-4 border-2 border-stone-200 rounded-xl text-stone-600 dark:text-stone-300 text-sm font-medium flex items-center justify-center gap-1 disabled:opacity-40"><ChevronLeft size={16} /> Back</button>
-                <button onClick={saveEstimate} disabled={submitting || !items.length} className="flex-1 py-3.5 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
+                <button onClick={saveEstimate} disabled={submitting || !items.length} className="flex-1 py-3.5 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
                   Save as Estimate
                 </button>
                 <button onClick={checkout} disabled={submitting || !items.length} className="flex-[2] py-3.5 bg-[hsl(var(--success))] text-white rounded-xl font-semibold disabled:opacity-40 flex items-center justify-center gap-2 shadow-lg shadow-card">

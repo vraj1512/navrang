@@ -125,7 +125,7 @@ export default function LoginGeofenceSettings() {
           <div className="text-xs text-stone-500 dark:text-stone-400 mb-1.5">
             Shop centre {hasCentre
               ? <span className="font-mono text-stone-700 dark:text-stone-200">{config.center_lat}, {config.center_lng}</span>
-              : <span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold">not set — sign-in stays unlocked</span>}
+              : <span className="text-[#7A591D] dark:text-[#C89B4B] font-semibold">not set — sign-in stays unlocked</span>}
           </div>
           <button
             type="button"

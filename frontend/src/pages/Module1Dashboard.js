@@ -96,7 +96,7 @@ const Module1Dashboard = () => {
                   <span className="px-2 py-1 bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] text-xs rounded-full font-medium">
                     Active
                   </span>
-                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-[#9C7530] dark:group-hover:text-[#C89B4B] transition-colors" />
+                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-[#7A591D] dark:group-hover:text-[#C89B4B] transition-colors" />
                 </div>
               </div>
             </Card>
@@ -106,7 +106,7 @@ const Module1Dashboard = () => {
         {/* Quick Stats */}
         <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="p-5 border border-border text-center bg-card">
-            <div className="text-xl font-semibold text-[#9C7530] dark:text-[#C89B4B] mb-1">Active</div>
+            <div className="text-xl font-semibold text-[#7A591D] dark:text-[#C89B4B] mb-1">Active</div>
             <div className="text-sm text-muted-foreground">All systems operational</div>
           </Card>
           <Card className="p-5 border border-border text-center bg-card">

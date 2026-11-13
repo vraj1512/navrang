@@ -84,8 +84,8 @@ const InstallmentPaymentContent = ({ plan, paymentForm: initialPaymentForm, onFo
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-medium">Remaining</p>
-            <p className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">
+            <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-medium">Remaining</p>
+            <p className="text-sm font-bold text-[#7A591D] dark:text-[#C89B4B]">
               ₹{remainingAmount.toLocaleString('en-IN')}
             </p>
           </div>

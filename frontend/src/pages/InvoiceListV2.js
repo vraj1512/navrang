@@ -69,7 +69,7 @@ function ExportModal({ onClose, currentFirmId }) {
             <div className="w-full max-w-sm rounded-t-3xl md:rounded-2xl p-5 shadow-2xl" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>
                         <Download size={18} />
                     </div>
                     <div className="flex-1">
@@ -183,13 +183,13 @@ function CaPackModal({ onClose, currentFirmId }) {
     };
 
     const pct = job?.total ? Math.round((job.progress || 0) / job.total * 100) : 0;
-    const statusColor = { done: '#1F6A3F', error: '#8A1414', queued: '#9A6B18', processing: '#9C7530' };
+    const statusColor = { done: '#1F6A3F', error: '#8A1414', queued: '#9A6B18', processing: '#7A591D' };
 
     return (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
             <div className="w-full max-w-sm rounded-t-3xl md:rounded-2xl p-5 shadow-2xl" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
                 <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>
                         <Download size={18} />
                     </div>
                     <div className="flex-1">
@@ -216,7 +216,7 @@ function CaPackModal({ onClose, currentFirmId }) {
                             </div>
                         </div>
                         {startInv && endInv && parseInt(endInv) >= parseInt(startInv) && (
-                            <div className="rounded-xl px-3 py-2 mb-3 text-xs font-semibold" style={{ backgroundColor: 'rgba(181,138,58,0.12)', color: '#9C7530' }}>
+                            <div className="rounded-xl px-3 py-2 mb-3 text-xs font-semibold" style={{ backgroundColor: 'rgba(181,138,58,0.12)', color: '#7A591D' }}>
                                 Up to {parseInt(endInv) - parseInt(startInv) + 1} invoices will be packed
                             </div>
                         )}
@@ -255,7 +255,7 @@ function CaPackModal({ onClose, currentFirmId }) {
                                         style={{
                                             transform: `scaleX(${pct / 100})`,
                                             transition: 'transform var(--motion-dur-slow) var(--motion-ease-in-out)',
-                                            background: 'linear-gradient(90deg, #9C7530, #B58A3A)',
+                                            background: 'linear-gradient(90deg, #7A591D, #B58A3A)',
                                         }} />
                                 </div>
                             </div>
@@ -565,7 +565,7 @@ export default function InvoiceListV2() {
                         <button onClick={() => setShowCaPack(true)}
                             className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
                             style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
-                            <Download size={14} /> CA Pack <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>ZIP</span>
+                            <Download size={14} /> CA Pack <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>ZIP</span>
                         </button>
                     )}
                     <div className="flex-1" />
@@ -579,7 +579,7 @@ export default function InvoiceListV2() {
                         } catch (e) { toast.error(getApiErrorMessage(e, 'Failed')); }
                     }} className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
-                        Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Admin</span>
+                        Fix balances <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>Admin</span>
                     </button>
                     <button onClick={handleResetCounter} disabled={resetting}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50"
@@ -589,7 +589,7 @@ export default function InvoiceListV2() {
                     <button onClick={handleRepairCounter} disabled={repairing}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50"
                         style={{ backgroundColor: COLORS.card, borderColor: COLORS.rule, color: COLORS.inkSoft }}>
-                        <Hash size={14} /> {repairing ? 'Checking…' : 'Fix missing invoice #'} <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#9C7530' }}>Safe</span>
+                        <Hash size={14} /> {repairing ? 'Checking…' : 'Fix missing invoice #'} <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>Safe</span>
                     </button>
                 </div>
             )}
@@ -624,9 +624,9 @@ export default function InvoiceListV2() {
                     <div className="md:hidden flex items-center gap-2 mb-3 px-3 py-2 rounded-xl"
                         style={{ backgroundColor: 'rgba(181,138,58,0.12)', border: `1px solid ${COLORS.gold}` }}>
                         <Search size={13} style={{ color: COLORS.gold, flexShrink: 0 }} />
-                        <span className="text-xs font-semibold flex-1 truncate" style={{ color: '#9C7530' }}>"{search}"</span>
+                        <span className="text-xs font-semibold flex-1 truncate" style={{ color: '#7A591D' }}>"{search}"</span>
                         <button onClick={() => setSearch('')} className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
-                            style={{ backgroundColor: 'rgba(181,138,58,0.25)', color: '#9C7530' }}>
+                            style={{ backgroundColor: 'rgba(181,138,58,0.25)', color: '#7A591D' }}>
                             <X size={10} />
                         </button>
                     </div>
@@ -662,7 +662,7 @@ export default function InvoiceListV2() {
                             className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
                             style={missingHuid
                                 ? { backgroundColor: COLORS.gold, color: '#241608', border: 'none' }
-                                : { backgroundColor: COLORS.card2, border: `1.5px solid ${COLORS.gold}`, color: '#9C7530' }}>
+                                : { backgroundColor: COLORS.card2, border: `1.5px solid ${COLORS.gold}`, color: '#7A591D' }}>
                             <Shield size={13} />
                             Missing HUID{missingHuid ? ` (${total})` : ''}
                         </button>

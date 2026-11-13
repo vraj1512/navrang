@@ -177,12 +177,12 @@ const ReminderModal = ({
             {/* Reminder Info */}
             <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-lg border border-[#D9C9A8] dark:border-amber-700">
               <div className="flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-medium text-[#9C7530] dark:text-[#C89B4B]">
+                  <p className="text-sm font-medium text-[#7A591D] dark:text-[#C89B4B]">
                     ⏰ Reminder Schedule
                   </p>
-                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] mt-1">
+                  <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] mt-1">
                     You'll get a notification on this date between 11am-8pm IST to call the customer
                   </p>
                 </div>

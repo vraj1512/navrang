@@ -88,7 +88,7 @@ export default function ApprovalsWidget() {
         </div>
         <button
           onClick={() => navigate('/approvals')}
-          className="flex items-center gap-1 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:underline"
+          className="flex items-center gap-1 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:underline"
         >
           View All <ArrowRight size={11} />
         </button>
@@ -110,7 +110,7 @@ export default function ApprovalsWidget() {
                 isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/10' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]'
               }`}>
                 {isRestrictedHuidSale
-                  ? <Sparkles size={14} className="text-[#9C7530] dark:text-[#C89B4B]" />
+                  ? <Sparkles size={14} className="text-[#7A591D] dark:text-[#C89B4B]" />
                   : isSettlement
                   ? <HandCoins size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
                   : <Sparkles size={14} className="text-[hsl(var(--success))]" />
@@ -121,7 +121,7 @@ export default function ApprovalsWidget() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${
-                    isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#9C7530] dark:text-[#C89B4B]' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
+                    isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#7A591D] dark:text-[#C89B4B]' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
                   }`}>{isRestrictedHuidSale ? 'HUID sale' : isSettlement ? 'Settl.' : 'Entry'}</span>
                   <FirmBadge firmId={approval.firm_id} />
                   <span className="text-[11px] font-bold text-stone-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
@@ -153,7 +153,7 @@ export default function ApprovalsWidget() {
       <div className="px-4 py-2.5 border-t border-stone-100 dark:border-white/[0.06]">
         <button
           onClick={() => navigate('/approvals')}
-          className="w-full text-center text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:text-[#9C7530] dark:hover:text-[#C89B4B] py-1 transition-colors"
+          className="w-full text-center text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:text-[#7A591D] dark:hover:text-[#C89B4B] py-1 transition-colors"
         >
           Open Approvals Command Center →
         </button>

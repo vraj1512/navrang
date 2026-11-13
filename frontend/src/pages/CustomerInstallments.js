@@ -747,7 +747,7 @@ const CustomerInstallments = () => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'paid': return 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]';
-      case 'partial': return 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]';
+      case 'partial': return 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]';
       case 'overdue': return 'bg-[hsl(var(--destructive)/0.08)] text-destructive';
       default: return 'bg-stone-100 text-stone-800 dark:text-stone-100';
     }

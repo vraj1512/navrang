@@ -126,7 +126,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
                 <Fingerprint className="w-10 h-10 text-white" />
               </div>
               <div className="absolute -top-1 -right-1">
-                <Sparkles className="w-6 h-6 text-[#9C7530] dark:text-[#C89B4B] drop-shadow-lg" />
+                <Sparkles className="w-6 h-6 text-[#7A591D] dark:text-[#C89B4B] drop-shadow-lg" />
               </div>
             </div>
           </div>

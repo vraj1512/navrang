@@ -650,7 +650,7 @@ export default function R2ImageManager() {
                 <div className="flex items-center gap-2">
                   <h1 className="text-base font-bold text-stone-900 dark:text-white leading-tight">R2 Image Manager</h1>
                   {isSecondFirmMode ? (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-amber-500/30">IE1</span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-amber-500/30">IE1</span>
                   ) : (
                     <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-400">NJ</span>
                   )}
@@ -864,7 +864,7 @@ export default function R2ImageManager() {
               )}
               {!duplicatesLoading && duplicates && duplicates.groups?.length > 0 && (
                 <>
-                  <div className="bg-[#E9D9B4]/40 dark:bg-amber-500/10 border border-[#D9C9A8] dark:border-amber-500/20 rounded-xl p-3 text-xs text-[#9C7530] dark:text-[#C89B4B]">
+                  <div className="bg-[#E9D9B4]/40 dark:bg-amber-500/10 border border-[#D9C9A8] dark:border-amber-500/20 rounded-xl p-3 text-xs text-[#7A591D] dark:text-[#C89B4B]">
                     <span className="font-semibold">{duplicates.total_groups}</span> duplicate group{duplicates.total_groups !== 1 ? 's' : ''} found.
                   </div>
                   <div className="space-y-3">
@@ -933,15 +933,15 @@ export default function R2ImageManager() {
 
                   {/* Orphaned callout */}
                   <div className="bg-[#E9D9B4]/40 dark:bg-amber-500/10 border border-[#D9C9A8] dark:border-amber-500/20 rounded-xl p-4 flex items-start gap-3">
-                    <AlertTriangle size={16} className="text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
+                    <AlertTriangle size={16} className="text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B]">Check for orphaned files</p>
-                      <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] mt-0.5">
+                      <p className="text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B]">Check for orphaned files</p>
+                      <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] mt-0.5">
                         Files in R2 not linked to any record waste storage space. Run an orphaned scan to find and remove them.
                       </p>
                       <button
                         onClick={() => setTab('orphaned')}
-                        className="mt-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] underline underline-offset-2"
+                        className="mt-2 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] underline underline-offset-2"
                       >
                         Go to Orphaned tab →
                       </button>

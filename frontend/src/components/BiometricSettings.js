@@ -144,8 +144,8 @@ const BiometricSettings = ({ onClose }) => {
           </>
         ) : (
           <>
-            <AlertCircle className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" />
-            <span className="text-sm font-medium text-[#9C7530] dark:text-[#C89B4B]">
+            <AlertCircle className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
+            <span className="text-sm font-medium text-[#7A591D] dark:text-[#C89B4B]">
               Not Enabled
             </span>
           </>
@@ -154,7 +154,7 @@ const BiometricSettings = ({ onClose }) => {
 
       {!isSupported && (
         <div className="p-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800">
-          <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+          <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
             Biometric authentication is not supported on this device or browser.
           </p>
         </div>

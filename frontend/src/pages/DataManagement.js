@@ -232,7 +232,7 @@ const DataManagement = () => {
                 <span className={`ml-2 text-xs px-2 py-1 rounded ${
                   entry.status === 'paid' ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]' :
                   entry.status === 'overdue' ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive' :
-                  'bg-[#E9D9B4]/40 dark:bg-amber-900/30 text-[#9C7530] dark:text-[#C89B4B]'
+                  'bg-[#E9D9B4]/40 dark:bg-amber-900/30 text-[#7A591D] dark:text-[#C89B4B]'
                 }`}>
                   {entry.status.toUpperCase()}
                 </span>
@@ -289,7 +289,7 @@ const DataManagement = () => {
                       </div>
                       <div>
                         <p className="text-xs text-stone-500 dark:text-stone-400">Fine Payable:</p>
-                        <p className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B]">{item.fine_payable}g</p>
+                        <p className="text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B]">{item.fine_payable}g</p>
                       </div>
                       {item.touch && (
                         <div>

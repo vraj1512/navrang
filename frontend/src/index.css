@@ -107,7 +107,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
         --nj-ink-soft: #5C4A3F;
         --nj-ink-mute: #8A7565;
         --nj-gold: #B58A3A;
-        --nj-gold-ink: #9C7530;     /* gold dark enough for small text on paper */
+        --nj-gold-ink: #7A591D;     /* gold dark enough for small text on paper */
         --nj-gold-soft: #E9D9B4;
         --nj-wine: #5C0E1B;
         --nj-wine-soft: #7A1F2E;
@@ -347,7 +347,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
     --nj-ink-soft: #5C4A3F;
     --nj-ink-mute: #8A7565;
     --nj-gold: #B58A3A;
-    --nj-gold-ink: #9C7530;
+    --nj-gold-ink: #7A591D;
     --nj-gold-soft: #E9D9B4;
     --nj-wine: #5C0E1B;
     --nj-wine-soft: #7A1F2E;

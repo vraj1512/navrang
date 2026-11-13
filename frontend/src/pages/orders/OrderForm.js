@@ -1058,17 +1058,17 @@ const OrderForm = () => {
                 {customerActiveOrders !== null && customerActiveOrders.length > 0 && (
                   <div className="mt-3 p-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
-                      <ClipboardList className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" />
-                      <span className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                      <ClipboardList className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
+                      <span className="text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                         {customerActiveOrders.length} active order{customerActiveOrders.length !== 1 ? 's' : ''} in progress
                       </span>
                     </div>
                     <div className="space-y-1">
                       {customerActiveOrders.map((ord) => (
-                        <div key={ord.id} className="flex items-center justify-between text-xs text-[#9C7530] dark:text-[#C89B4B]">
+                        <div key={ord.id} className="flex items-center justify-between text-xs text-[#7A591D] dark:text-[#C89B4B]">
                           <span className="font-medium">{ord.order_number || ord.id?.slice(-6)}</span>
                           {ord.expected_delivery_date && (
-                            <span className="text-[#9C7530] dark:text-[#C89B4B]">
+                            <span className="text-[#7A591D] dark:text-[#C89B4B]">
                               Due {new Date(ord.expected_delivery_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
                             </span>
                           )}
@@ -1515,7 +1515,7 @@ const OrderForm = () => {
           <div className="space-y-3 md:space-y-4">
             <Card className="p-4 md:p-6 bg-card border-stone-200 dark:border-stone-700 shadow-xl">
               <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
-                <Calendar className="h-4 w-4 md:h-5 md:w-5 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Calendar className="h-4 w-4 md:h-5 md:w-5 text-[#7A591D] dark:text-[#C89B4B]" />
                 Delivery Details
               </h3>
               <div className="space-y-4">
@@ -1658,7 +1658,7 @@ const OrderForm = () => {
                       <span>Advance Payment:</span>
                       <span className="font-semibold">{formatCurrency(parseFloat(advancePayment.amount))}</span>
                     </div>
-                    <div className="flex justify-between text-[#9C7530] dark:text-[#C89B4B] font-bold">
+                    <div className="flex justify-between text-[#7A591D] dark:text-[#C89B4B] font-bold">
                       <span>Balance:</span>
                       <span>{formatCurrency(totals.grandTotal - parseFloat(advancePayment.amount))}</span>
                     </div>

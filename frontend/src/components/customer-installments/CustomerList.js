@@ -59,7 +59,7 @@ const CustomerList = ({
               onAddCustomer();
             }}
             type="button"
-            className="bg-white hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 w-full lg:w-auto group"
+            className="bg-white hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 w-full lg:w-auto group"
           >
             <UserPlus className="h-5 w-5 mr-2 transition-transform" />
             Add New Customer
@@ -71,7 +71,7 @@ const CustomerList = ({
       <div className="p-6 bg-muted">
         <form onSubmit={onSearch} className="flex gap-3 mb-4">
           <div className="flex-1 relative group">
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 group-focus-within:text-[#9C7530] dark:group-focus-within:text-[#C89B4B] h-5 w-5 transition-colors" />
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 group-focus-within:text-[#7A591D] dark:group-focus-within:text-[#C89B4B] h-5 w-5 transition-colors" />
             <Input
               type="text"
               value={searchInput}
@@ -135,11 +135,11 @@ const CustomerList = ({
             <div className="relative">
               <div className="animate-spin rounded-full h-16 w-16 border-4 border-[#D9C9A8] dark:border-[#4A3D2A] border-t-amber-600"></div>
               <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-                <Users className="h-6 w-6 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Users className="h-6 w-6 text-[#7A591D] dark:text-[#C89B4B]" />
               </div>
             </div>
           </div>
-          <p className="mt-4 text-[#9C7530] dark:text-[#C89B4B] font-medium text-lg">Loading customers...</p>
+          <p className="mt-4 text-[#7A591D] dark:text-[#C89B4B] font-medium text-lg">Loading customers...</p>
         </div>
       )}
 
@@ -186,8 +186,8 @@ const CustomerList = ({
                           )}
                           <p className={`font-bold text-lg truncate ${
                             isSelected
-                              ? 'text-[#9C7530] dark:text-amber-100'
-                              : 'text-stone-900 dark:text-stone-100 group-hover/button:text-[#9C7530] dark:button:text-[#C89B4B] dark:group-hover/button:text-[#9C7530] dark:button:text-[#C89B4B]'
+                              ? 'text-[#7A591D] dark:text-amber-100'
+                              : 'text-stone-900 dark:text-stone-100 group-hover/button:text-[#7A591D] dark:button:text-[#C89B4B] dark:group-hover/button:text-[#7A591D] dark:button:text-[#C89B4B]'
                           }`}>
                             {customer.name}
                           </p>
@@ -289,7 +289,7 @@ const CustomerList = ({
               <p className="text-stone-600 dark:text-stone-400 text-lg font-medium">
                 No customers found
                 {searchTerm && (
-                  <span className="block mt-2 text-[#9C7530] dark:text-[#C89B4B]">
+                  <span className="block mt-2 text-[#7A591D] dark:text-[#C89B4B]">
                     matching "{searchTerm}"
                   </span>
                 )}

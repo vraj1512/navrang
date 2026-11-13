@@ -375,18 +375,18 @@ export default function AddressQueuePage() {
             {currentAddress ? (
               <p className="mt-1 text-sm leading-5 text-[#1F1612]">{currentAddress}</p>
             ) : (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-[#9C7530] dark:text-[#C89B4B]">
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-[#7A591D] dark:text-[#C89B4B]">
                 <MapPin className="h-4 w-4" aria-hidden="true" /> Nothing on file
               </p>
             )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {needsAddress(current) ? (
-                <span className="inline-flex items-center rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[11px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                <span className="inline-flex items-center rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[11px] font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                   No street address
                 </span>
               ) : null}
               {needsPincode(current) ? (
-                <span className="inline-flex items-center rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[11px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                <span className="inline-flex items-center rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[11px] font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                   No pincode
                 </span>
               ) : null}

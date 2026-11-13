@@ -400,7 +400,7 @@ export default function TagProfileSettings() {
                   <CheckCircle2 size={11} /> tested
                 </span>
               ) : (
-                <span className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] flex items-center gap-1">
+                <span className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] flex items-center gap-1">
                   <AlertTriangle size={11} /> not tested yet
                 </span>
               )}
@@ -532,10 +532,10 @@ export default function TagProfileSettings() {
 
           {!profile?.verified && todoTune.length > 0 && (
             <div className="mb-3 p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] mb-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] mb-1">
                 <AlertTriangle size={13} /> This tag is not tested yet. Please check:
               </div>
-              <ul className="list-disc ml-5 text-[11px] text-[#9C7530] dark:text-[#C89B4B] space-y-0.5">
+              <ul className="list-disc ml-5 text-[11px] text-[#7A591D] dark:text-[#C89B4B] space-y-0.5">
                 {todoTune.map((item, i) => (
                   <li key={i}>{item}</li>
                 ))}
@@ -689,7 +689,7 @@ export default function TagProfileSettings() {
               </div>
 
               <div className="p-3 rounded-lg bg-amber-50/50 border border-amber-100">
-                <div className="text-[11px] font-bold text-[#9C7530] dark:text-[#C89B4B] mb-2">FONTS (the size of the printed words)</div>
+                <div className="text-[11px] font-bold text-[#7A591D] dark:text-[#C89B4B] mb-2">FONTS (the size of the printed words)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <FontSelect label="Front lines" value={front.font ?? '3'} onChange={(v) => patch(['layout', 'front', 'font'], v)} />
                   <FontSelect label="HUID" value={back.huid?.font ?? '3'} onChange={(v) => patch(['layout', 'back', 'huid', 'font'], v)} />

@@ -13,7 +13,7 @@ import {
 
 const HEALTH_STYLES = {
   ok: { icon: CheckCircle2, cls: 'text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]', label: 'BACKUP OK' },
-  stale: { icon: AlertTriangle, cls: 'text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]', label: 'BACKUP STALE' },
+  stale: { icon: AlertTriangle, cls: 'text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]', label: 'BACKUP STALE' },
   failing: { icon: AlertTriangle, cls: 'text-destructive bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)]', label: 'BACKUP FAILING' },
   unknown: { icon: HelpCircle, cls: 'text-stone-600 dark:text-stone-300 bg-stone-50 border-stone-200', label: 'BACKUP UNKNOWN' },
 };

@@ -527,7 +527,7 @@ const SupplierMaster = () => {
                 {/* Default Wastage Settings */}
                 <div className="border-t border-[#D9C9A8] dark:border-amber-800 pt-6">
                   <Label className="label-text text-lg font-semibold mb-3">Default Wastage Settings (Optional)</Label>
-                  <p className="text-sm text-[#9C7530] dark:text-[#C89B4B] mb-4">
+                  <p className="text-sm text-[#7A591D] dark:text-[#C89B4B] mb-4">
                     Set default wastage % for each purity level. This will auto-fill when adding jewellery.
                   </p>
 
@@ -565,11 +565,11 @@ const SupplierMaster = () => {
                   {/* Display Existing Wastage Defaults */}
                   {Object.keys(formData.default_wastage).length > 0 && (
                     <div className="bg-[#E9D9B4]/40 dark:bg-stone-700 rounded-lg p-4">
-                      <p className="text-sm font-semibold text-[#9C7530] dark:text-amber-100 mb-2">Configured Defaults:</p>
+                      <p className="text-sm font-semibold text-[#7A591D] dark:text-amber-100 mb-2">Configured Defaults:</p>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(formData.default_wastage).map(([purity, wastage]) => (
                           <div key={purity} className="bg-white dark:bg-stone-600 px-3 py-2 rounded-lg border border-[#D9C9A8] dark:border-amber-700 flex items-center gap-2">
-                            <span className="text-[#9C7530] dark:text-amber-100 font-medium">
+                            <span className="text-[#7A591D] dark:text-amber-100 font-medium">
                               {purity}% → {wastage}%
                             </span>
                             <button
@@ -737,7 +737,7 @@ const SupplierMaster = () => {
                           </p>
                           <p className={`text-base font-bold ${
                             balance.finePending > 0
-                              ? 'text-[#9C7530] dark:text-[#C89B4B]'
+                              ? 'text-[#7A591D] dark:text-[#C89B4B]'
                               : 'text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
                           }`}>
                             {balance.finePending.toFixed(3)}g

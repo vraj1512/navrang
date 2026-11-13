@@ -87,7 +87,7 @@ export default function AdminControlPanel() {
     blue:    'bg-[#F1ECE3] dark:bg-[#2A231D] border-border text-[#5C4A3F] dark:text-[#CBBBA9]',
     violet:  'bg-[#F1ECE3] dark:bg-[#2A231D] border-border text-[#5C4A3F] dark:text-[#CBBBA9]',
     slate:   'bg-stone-50 border-stone-200 text-stone-700 dark:text-stone-300',
-    amber:   'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B]',
+    amber:   'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B]',
     red:     'bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)] text-destructive',
     emerald: 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))]',
   };

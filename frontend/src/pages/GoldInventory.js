@@ -232,7 +232,7 @@ export default function GoldInventory() {
     return (
       <AppLayout>
         <div className="flex min-h-64 flex-col items-center justify-center p-8 text-center">
-          <AlertCircle size={38} className="mb-4 text-[#9C7530] dark:text-[#C89B4B]" />
+          <AlertCircle size={38} className="mb-4 text-[#7A591D] dark:text-[#C89B4B]" />
           <h2 className="mb-2 text-xl font-semibold text-stone-700 dark:text-stone-300">Inventory Access Required</h2>
           <p className="max-w-sm text-sm text-stone-500 dark:text-stone-400">
             You don't have permission to view gold inventory. Ask your admin to enable
@@ -337,7 +337,7 @@ export default function GoldInventory() {
                 <div key={balance.id || balance._id || balance.purity} className="rounded-lg border border-stone-100 bg-white p-4 shadow-sm">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="text-sm font-bold text-stone-900 dark:text-stone-100">{balance.purity || 'Unknown'}</div>
-                    <span className="shrink-0 rounded-md bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-1 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                    <span className="shrink-0 rounded-md bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-1 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                       {fmtMoney(balance.current_rate_per_gram)}/g
                     </span>
                   </div>
@@ -348,7 +348,7 @@ export default function GoldInventory() {
                     </div>
                     <div className="min-w-0">
                       <div className="text-stone-500 dark:text-stone-400">Allocated</div>
-                      <div className="break-words font-semibold text-[#9C7530] dark:text-[#C89B4B]">{fmtWeight(balance.allocated_stock_grams)}</div>
+                      <div className="break-words font-semibold text-[#7A591D] dark:text-[#C89B4B]">{fmtWeight(balance.allocated_stock_grams)}</div>
                     </div>
                     <div className="min-w-0">
                       <div className="text-stone-500 dark:text-stone-400">Available</div>

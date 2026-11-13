@@ -17,7 +17,7 @@ const fmtL = n => {
 function KpiCard({ label, value, sub, icon: Icon, color = 'emerald', loading }) {
   const colors = {
     emerald: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
-    amber: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-amber-100',
+    amber: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-amber-100',
     blue: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
     red: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
     purple: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
@@ -275,7 +275,7 @@ export default function ReportsPage() {
                   <div className="text-right">
                     <div className="text-sm font-bold text-[hsl(var(--success))]">{fmt(inv.grand_total)}</div>
                     {(inv.balance_due || 0) > 0.5 && (
-                      <div className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] font-semibold">Due: {fmt(inv.balance_due)}</div>
+                      <div className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] font-semibold">Due: {fmt(inv.balance_due)}</div>
                     )}
                   </div>
                 </div>

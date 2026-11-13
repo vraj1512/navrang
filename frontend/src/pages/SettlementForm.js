@@ -452,7 +452,7 @@ const SettlementForm = () => {
                     `}>
                       {isCompleted ? <Check className="w-4 h-4 sm:w-6 sm:h-6" /> : <StepIcon className="w-4 h-4 sm:w-6 sm:h-6" />}
                     </div>
-                    <span className={`text-[10px] sm:text-xs mt-1 sm:mt-2 font-medium ${isActive ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`}>
+                    <span className={`text-[10px] sm:text-xs mt-1 sm:mt-2 font-medium ${isActive ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`}>
                       {step.title}
                     </span>
                   </div>
@@ -472,7 +472,7 @@ const SettlementForm = () => {
           {currentStep === 1 && (
             <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
-                <Users className="w-8 h-8 text-[#9C7530] dark:text-[#C89B4B] mr-3" />
+                <Users className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Select Supplier</h2>
               </div>
 
@@ -501,18 +501,18 @@ const SettlementForm = () => {
                 {/* Current Balance */}
                 {selectedSupplier && (
                   <div className="mt-6 p-6 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-800">
-                    <h3 className="text-xl font-bold text-[#9C7530] dark:text-amber-100 mb-4 flex items-center">
+                    <h3 className="text-xl font-bold text-[#7A591D] dark:text-amber-100 mb-4 flex items-center">
                       <CheckCircle className="w-5 h-5 mr-2" />
                       Current Balance:
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[#9C7530] dark:text-[#C89B4B] mb-2 text-sm">Fine Payable:</p>
-                        <p className="text-3xl font-bold text-[#9C7530] dark:text-amber-100">{balance.fine.toFixed(3)}g</p>
+                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">Fine Payable:</p>
+                        <p className="text-3xl font-bold text-[#7A591D] dark:text-amber-100">{balance.fine.toFixed(3)}g</p>
                       </div>
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
-                        <p className="text-[#9C7530] dark:text-[#C89B4B] mb-2 text-sm">Cash Payable:</p>
-                        <p className="text-3xl font-bold text-[#9C7530] dark:text-amber-100">₹{balance.cash.toFixed(2)}</p>
+                        <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">Cash Payable:</p>
+                        <p className="text-3xl font-bold text-[#7A591D] dark:text-amber-100">₹{balance.cash.toFixed(2)}</p>
                       </div>
                     </div>
                   </div>
@@ -536,7 +536,7 @@ const SettlementForm = () => {
           {currentStep === 2 && (
             <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
-                <DollarSign className="w-8 h-8 text-[#9C7530] dark:text-[#C89B4B] mr-3" />
+                <DollarSign className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Settlement Details</h2>
               </div>
 
@@ -687,7 +687,7 @@ const SettlementForm = () => {
             <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
-                  <Truck className="w-8 h-8 text-[#9C7530] dark:text-[#C89B4B] mr-3" />
+                  <Truck className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
                   <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Courier & Insurance</h2>
                 </div>
                 <span className="text-sm text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-700 px-3 py-1 rounded-full">Optional</span>
@@ -699,13 +699,13 @@ const SettlementForm = () => {
               <div className="space-y-6">
                 {/* Shipment Summary */}
                 <div className="p-4 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg border border-[#D9C9A8] dark:border-amber-800">
-                  <p className="text-sm font-semibold text-[#9C7530] dark:text-amber-100 mb-2">
+                  <p className="text-sm font-semibold text-[#7A591D] dark:text-amber-100 mb-2">
                     Shipment Details:
                   </p>
-                  <p className="text-lg font-bold text-[#9C7530] dark:text-[#C89B4B]">
+                  <p className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">
                     {amount}g Fine Gold (999 purity)
                   </p>
-                  <p className="text-sm text-[#9C7530] dark:text-[#C89B4B]">
+                  <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">
                     To: {selectedSupplier?.name}
                   </p>
                 </div>
@@ -781,7 +781,7 @@ const SettlementForm = () => {
                   </label>
 
                   {uploadingVoucher && (
-                    <div className="flex items-center gap-2 mt-3 text-[#9C7530] dark:text-[#C89B4B]">
+                    <div className="flex items-center gap-2 mt-3 text-[#7A591D] dark:text-[#C89B4B]">
                       <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -854,18 +854,18 @@ const SettlementForm = () => {
           {currentStep === 4 && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex items-center mb-4">
-                <Eye className="w-8 h-8 text-[#9C7530] dark:text-[#C89B4B] mr-3" />
+                <Eye className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Review Settlement</h2>
               </div>
 
               {/* Supplier Summary */}
               <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3 flex items-center">
-                  <Users className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B] mr-2" />
+                  <Users className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                   Supplier
                 </h3>
                 <div className="flex items-center">
-                  <CheckCircle className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B] mr-2" />
+                  <CheckCircle className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                   <div>
                     <p className="font-medium text-stone-900 dark:text-white">{selectedSupplier?.name}</p>
                     {selectedSupplier?.contact && (
@@ -878,7 +878,7 @@ const SettlementForm = () => {
               {/* Settlement Details Summary */}
               <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-4 flex items-center">
-                  <DollarSign className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B] mr-2" />
+                  <DollarSign className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                   Settlement Details
                 </h3>
                 <div className="space-y-3">
@@ -892,7 +892,7 @@ const SettlementForm = () => {
                   </div>
                   <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                     <span className="text-stone-600 dark:text-stone-400">Amount:</span>
-                    <span className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">
+                    <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] text-lg">
                       {settlementType === "money" ? `₹${amount}` : `${amount}g`}
                     </span>
                   </div>
@@ -924,7 +924,7 @@ const SettlementForm = () => {
               {(selectedCourier || insuranceValue) && (
                 <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
                   <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-4 flex items-center">
-                    <Truck className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B] mr-2" />
+                    <Truck className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                     Voucher Details
                   </h3>
                   <div className="space-y-3">
@@ -937,7 +937,7 @@ const SettlementForm = () => {
                     {insuranceValue && (
                       <div className="flex justify-between items-center p-3 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                         <span className="text-stone-600 dark:text-stone-400">Insurance Value:</span>
-                        <span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">₹{parseFloat(insuranceValue).toLocaleString('en-IN')}</span>
+                        <span className="font-bold text-[#7A591D] dark:text-[#C89B4B]">₹{parseFloat(insuranceValue).toLocaleString('en-IN')}</span>
                       </div>
                     )}
                   </div>

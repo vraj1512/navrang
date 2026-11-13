@@ -73,7 +73,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
               onClick={() => switchTab('entries')}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === 'entries'
-                  ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                  ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
                   : 'text-stone-500 dark:text-stone-400 hover:bg-stone-100'
               }`}
             >
@@ -83,7 +83,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
               onClick={() => switchTab('invoices')}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === 'invoices'
-                  ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                  ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
                   : 'text-stone-500 dark:text-stone-400 hover:bg-stone-100'
               }`}
             >

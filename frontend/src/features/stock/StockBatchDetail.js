@@ -10,10 +10,10 @@ import { get, post } from '../../utils/api';
 import { getBatchItems, isStoredTagPrintRecommended } from './stockBatchUtils';
 
 const FLOW = {
-  product_added: { label: 'Ready to print', className: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]', Icon: Tag },
+  product_added: { label: 'Ready to print', className: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', Icon: Tag },
   print_queued: { label: 'In print queue', className: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
   printing: { label: 'Printing', className: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
-  tag_printed: { label: 'Printed — attach tag', className: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]', Icon: ScanLine },
+  tag_printed: { label: 'Printed — attach tag', className: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', Icon: ScanLine },
   print_failed: { label: 'Print failed', className: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', Icon: CircleAlert },
   print_unknown: { label: 'Check printer', className: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', Icon: CircleAlert },
   attached_tallied: { label: 'Attached and scanned', className: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', Icon: CheckCircle2 },
@@ -194,7 +194,7 @@ export default function StockBatchDetail() {
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => navigate('/stock')} className="rounded-xl p-2 hover:bg-[#F5EEDC]" aria-label="Back to stock"><ArrowLeft size={20} /></button>
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#9C7530]">Stock batch</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#7A591D]">Stock batch</p>
                 <h1 className="font-mono text-lg font-semibold md:text-xl">{batchId}</h1>
                 <p className="text-xs text-[#7A685C]">{batch?.supplier_name || items[0]?.supplier_name || 'Supplier'} · {items.length} items</p>
               </div>
@@ -301,7 +301,7 @@ export default function StockBatchDetail() {
                         <span className="md:hidden">{filter === 'excluded' ? 'Restore' : 'Hallmark done'}</span>
                       </label>
                       <div className="font-mono text-sm font-semibold text-[#5C0E1B]">#{item.tag_number}</div>
-                      <div><div className="font-semibold">{item.item_name}</div><div className="mt-0.5 text-xs text-[#7A685C]">{item.category} · {item.purity} · wastage {Number(item.wastage_percent || 0)}%{item.storage_location_name ? ` · ${item.storage_location_name}` : ''}</div><div className="mt-1 text-[10px] font-semibold uppercase text-[#9C7530]">{item.hallmark_dispatch_excluded ? 'Hallmark already completed' : recommendation ? (item.tag_print_reason === 'has_huid' ? 'Has HUID' : 'Under 2g') : item.tag_print_reason === 'manual' ? 'Manually selected' : 'Not recommended'}</div></div>
+                      <div><div className="font-semibold">{item.item_name}</div><div className="mt-0.5 text-xs text-[#7A685C]">{item.category} · {item.purity} · wastage {Number(item.wastage_percent || 0)}%{item.storage_location_name ? ` · ${item.storage_location_name}` : ''}</div><div className="mt-1 text-[10px] font-semibold uppercase text-[#7A591D]">{item.hallmark_dispatch_excluded ? 'Hallmark already completed' : recommendation ? (item.tag_print_reason === 'has_huid' ? 'Has HUID' : 'Under 2g') : item.tag_print_reason === 'manual' ? 'Manually selected' : 'Not recommended'}</div></div>
                       <div className="font-mono text-xs"><div>{Number(item.gross_weight_grams || 0).toFixed(3)}g G</div><div className="text-[#9A8674]">{Number(item.net_weight_grams || 0).toFixed(3)}g N</div></div>
                       <div><span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${flow.className}`}><Icon size={13} /> {flow.label}</span></div>
                       <button type="button" onClick={() => navigate(`/stock/${item.tag_number}/edit`)} className="rounded-lg p-2 text-[#7A685C] hover:bg-[#F5EEDC]" aria-label={`Open tag ${item.tag_number}`}><Pencil size={15} /></button>
@@ -314,8 +314,8 @@ export default function StockBatchDetail() {
 
           <section className="grid gap-3 md:grid-cols-3">
             <div className="rounded-2xl bg-[#5C0E1B] p-4 text-white"><PackageCheck size={19} className="text-[#D8BB7B]" /><div className="mt-3 text-sm font-semibold">1. Items saved</div><p className="mt-1 text-xs text-[#E6D7BE]">Each product now has its own ERP tag number.</p></div>
-            <div className="rounded-2xl border border-[#E7D9BE] bg-white p-4"><Printer size={19} className="text-[#9C7530]" /><div className="mt-3 text-sm font-semibold">2. Print and attach</div><p className="mt-1 text-xs text-[#7A685C]">Keep the printed order and attach every label to the matching item.</p></div>
-            <div className="rounded-2xl border border-[#E7D9BE] bg-white p-4"><ScanLine size={19} className="text-[#9C7530]" /><div className="mt-3 text-sm font-semibold">3. Bulk scan on UTouch2</div><p className="mt-1 text-xs text-[#7A685C]">The gun verifies all attached tags. You can name the tray or box afterward.</p></div>
+            <div className="rounded-2xl border border-[#E7D9BE] bg-white p-4"><Printer size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">2. Print and attach</div><p className="mt-1 text-xs text-[#7A685C]">Keep the printed order and attach every label to the matching item.</p></div>
+            <div className="rounded-2xl border border-[#E7D9BE] bg-white p-4"><ScanLine size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">3. Bulk scan on UTouch2</div><p className="mt-1 text-xs text-[#7A685C]">The gun verifies all attached tags. You can name the tray or box afterward.</p></div>
           </section>
         </div>
       </main>

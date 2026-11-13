@@ -250,7 +250,7 @@ const MasterLedgerAnalytics = () => {
             {/* Key Metrics - Fine Gold */}
             <div>
               <h2 className="text-xl font-bold text-stone-800 dark:text-white mb-4 flex items-center gap-2">
-                <Scale className="h-6 w-6 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Scale className="h-6 w-6 text-[#7A591D] dark:text-[#C89B4B]" />
                 Fine Gold Analytics
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -295,24 +295,24 @@ const MasterLedgerAnalytics = () => {
                     : '    border-stone-200 dark:border-stone-700'
                 } border-2 hover:shadow-xl transition-colors`}>
                   <div className="flex items-center justify-between mb-2">
-                    <Scale className="h-8 w-8 text-[#9C7530] dark:text-[#C89B4B]" />
+                    <Scale className="h-8 w-8 text-[#7A591D] dark:text-[#C89B4B]" />
                     {analytics.netFineBalance > 0 ? (
-                      <TrendingUp className="h-5 w-5 text-[#9C7530] dark:text-[#C89B4B]" />
+                      <TrendingUp className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B]" />
                     ) : (
                       <TrendingDown className="h-5 w-5 text-stone-600 dark:text-stone-300" />
                     )}
                   </div>
-                  <p className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B] uppercase tracking-wide mb-1">
+                  <p className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B] uppercase tracking-wide mb-1">
                     Net Fine Balance
                   </p>
                   <p className={`text-3xl font-bold ${
                     analytics.netFineBalance > 0
-                      ? 'text-[#9C7530] dark:text-amber-100'
+                      ? 'text-[#7A591D] dark:text-amber-100'
                       : 'text-stone-900 dark:text-stone-100'
                   }`}>
                     {analytics.netFineBalance > 0 ? '+' : ''}{analytics.netFineBalance.toFixed(3)}g
                   </p>
-                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] mt-2">
+                  <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] mt-2">
                     {analytics.netFineBalance > 0 ? 'Pending from supplier' : 'All settled'}
                   </p>
                 </Card>
@@ -452,7 +452,7 @@ const MasterLedgerAnalytics = () => {
                         <div className="space-y-2">
                           <div className="flex justify-between text-sm">
                             <span className="text-stone-600 dark:text-stone-400">Fine Gold:</span>
-                            <span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">{data.fine.toFixed(3)}g</span>
+                            <span className="font-bold text-[#7A591D] dark:text-[#C89B4B]">{data.fine.toFixed(3)}g</span>
                           </div>
                           {data.cash > 0 && (
                             <div className="flex justify-between text-sm">
@@ -478,13 +478,13 @@ const MasterLedgerAnalytics = () => {
                 {analytics.settlementsByType.fine_metal.count > 0 && (
                   <Card className="p-6 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-800">
                     <div className="flex items-center gap-3 mb-3">
-                      <Scale className="h-8 w-8 text-[#9C7530] dark:text-[#C89B4B]" />
+                      <Scale className="h-8 w-8 text-[#7A591D] dark:text-[#C89B4B]" />
                       <div>
-                        <p className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B] uppercase">Fine Metal</p>
-                        <p className="text-sm text-[#9C7530] dark:text-[#C89B4B]">{analytics.settlementsByType.fine_metal.count} payments</p>
+                        <p className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B] uppercase">Fine Metal</p>
+                        <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">{analytics.settlementsByType.fine_metal.count} payments</p>
                       </div>
                     </div>
-                    <p className="text-2xl font-bold text-[#9C7530] dark:text-amber-100">
+                    <p className="text-2xl font-bold text-[#7A591D] dark:text-amber-100">
                       {analytics.settlementsByType.fine_metal.amount.toFixed(3)}g
                     </p>
                   </Card>

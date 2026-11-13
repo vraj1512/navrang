@@ -278,7 +278,7 @@ export default function AISearch({ firmId = 'NJ' }) {
             <Sparkles className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
             <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">AI Search</h2>
             {firmId === 'IE1' && !bothFirms && (
-              <span className="px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] text-xs font-medium">IE1</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] text-xs font-medium">IE1</span>
             )}
             {indexStatus && (
               <span className="text-xs text-stone-500 dark:text-stone-400">{indexStatus.total_docs} records indexed</span>

@@ -9,14 +9,14 @@ import BottomNavigation from '../components/BottomNavigation';
 
 const TYPE_COLORS = {
   Customer: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
-  Order: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  Order: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
   Invoice: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
   User: 'bg-[hsl(var(--destructive)/0.08)] text-destructive',
   'Bring Back Challan': 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
   'Stock Item': 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
-  'Jewellery Entry': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  'Jewellery Entry': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
   'HUID Entry': 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
-  Settlement: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  Settlement: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
   'Cash Deposit': 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
   'Installment Plan': 'bg-[hsl(var(--destructive)/0.08)] text-destructive',
   default: 'bg-stone-100 text-stone-600 dark:text-stone-300',

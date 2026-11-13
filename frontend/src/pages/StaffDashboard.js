@@ -329,8 +329,8 @@ const StaffDashboard = () => {
               <div className="text-lg font-bold text-[#5C4A3F] dark:text-[#A08D7B]">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
             </div>}
             {isOwner && <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-amber-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
-              <div className="text-[9px] font-bold tracking-wider text-[#9C7530] dark:text-[#C89B4B] uppercase">Cash Due</div>
-              <div className="text-lg font-bold text-[#9C7530] dark:text-[#C89B4B]">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
+              <div className="text-[9px] font-bold tracking-wider text-[#7A591D] dark:text-[#C89B4B] uppercase">Cash Due</div>
+              <div className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
             </div>}
             {isOwner && <div className="flex-1 bg-[#F1ECE3] dark:bg-muted rounded-xl px-3 py-2.5 text-center min-w-0">
               <div className="text-[9px] font-bold tracking-wider text-[#5C4A3F] dark:text-[#CBBBA9] uppercase">Fine Due</div>
@@ -504,10 +504,10 @@ const StaffDashboard = () => {
             {canManageApprovals && stats.pendingApprovals > 0 && (
               <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl p-4">
                 <div className="flex items-center gap-3">
-                  <AlertCircle className="w-6 h-6 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0" />
+                  <AlertCircle className="w-6 h-6 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
                   <div className="flex-1">
-                    <p className="font-semibold text-[#9C7530] dark:text-amber-100">You have {stats.pendingApprovals} pending approval(s)</p>
-                    <p className="text-sm text-[#9C7530] dark:text-[#C89B4B]">Your submissions are waiting for admin review</p>
+                    <p className="font-semibold text-[#7A591D] dark:text-amber-100">You have {stats.pendingApprovals} pending approval(s)</p>
+                    <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">Your submissions are waiting for admin review</p>
                   </div>
                   <button
                     onClick={() => handleNavigate('/notifications')}

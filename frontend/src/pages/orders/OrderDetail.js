@@ -504,7 +504,7 @@ const OrderDetail = () => {
                 <div>
                   <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     {order.order_number}
-                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[#9C7530] dark:text-[#C89B4B] animate-pulse" />
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[#7A591D] dark:text-[#C89B4B] animate-pulse" />
                   </h1>
                   <p className="text-[10px] md:text-xs text-[hsl(var(--success))]">Premium Jewellery Order</p>
                 </div>
@@ -732,7 +732,7 @@ const OrderDetail = () => {
                   {/* Karigar name and expected completion */}
                   <div className="flex flex-wrap gap-2 text-xs">
                     {item.karigar_name && (
-                      <span className="flex items-center gap-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] px-2 py-1 rounded-full">
+                      <span className="flex items-center gap-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B] px-2 py-1 rounded-full">
                         <User className="h-3 w-3" />
                         {item.karigar_name}
                       </span>
@@ -884,23 +884,23 @@ const OrderDetail = () => {
                         </div>
                         {payment.is_gold_payment && (
                           <div className="mt-3 p-3 bg-amber-100/60 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
-                            <p className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
+                            <p className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
                             <div className="grid grid-cols-2 gap-2 text-xs">
                               <div>
-                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Weight</p>
-                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{payment.gold_weight_grams}g</p>
+                                <p className="text-[#7A591D] dark:text-[#C89B4B]">Weight</p>
+                                <p className="font-semibold text-[#7A591D] dark:text-[#C89B4B]">{payment.gold_weight_grams}g</p>
                               </div>
                               <div>
-                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Purity</p>
-                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{payment.gold_purity}</p>
+                                <p className="text-[#7A591D] dark:text-[#C89B4B]">Purity</p>
+                                <p className="font-semibold text-[#7A591D] dark:text-[#C89B4B]">{payment.gold_purity}</p>
                               </div>
                               <div>
-                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Rate</p>
-                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{formatCurrency(payment.gold_rate_used)}/g</p>
+                                <p className="text-[#7A591D] dark:text-[#C89B4B]">Rate</p>
+                                <p className="font-semibold text-[#7A591D] dark:text-[#C89B4B]">{formatCurrency(payment.gold_rate_used)}/g</p>
                               </div>
                               <div>
-                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Gold Value</p>
-                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{formatCurrency(payment.gold_value)}</p>
+                                <p className="text-[#7A591D] dark:text-[#C89B4B]">Gold Value</p>
+                                <p className="font-semibold text-[#7A591D] dark:text-[#C89B4B]">{formatCurrency(payment.gold_value)}</p>
                               </div>
                             </div>
                           </div>
@@ -1018,7 +1018,7 @@ const OrderDetail = () => {
               {/* Gold Payment Fields - Conditional */}
               {paymentForm.is_gold_payment && (
                 <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg p-4 space-y-3">
-                  <p className="text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
+                  <p className="text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
 
                   {/* Gold Weight */}
                   <div>
@@ -1265,7 +1265,7 @@ const OrderDetail = () => {
                       type="button"
                       onClick={() => setDeliveryForm({ ...deliveryForm, customer_rating: rating })}
                       className={`text-3xl transition-colors ${
-                        rating <= deliveryForm.customer_rating ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-300'
+                        rating <= deliveryForm.customer_rating ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-300'
                       }`}
                     >
                       ⭐

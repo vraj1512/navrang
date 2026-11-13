@@ -154,7 +154,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
         {/* Quick action hint */}
         {(finePending > 0 || cashPending > 0) && (
           <div className="mt-4 p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
-            <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+            <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
               💡 <span className="font-semibold">Quick Tip:</span> Click "Record Settlement" below to clear pending amounts
             </p>
           </div>

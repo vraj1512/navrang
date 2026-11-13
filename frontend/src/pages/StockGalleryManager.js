@@ -43,7 +43,7 @@ function parseTags(value) {
 
 function stateClass(state) {
   return {
-    active: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', expiring: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+    active: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', expiring: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
     expired: 'bg-stone-100 text-stone-600 dark:text-stone-300', revoked: 'bg-[hsl(var(--destructive)/0.08)] text-destructive',
     sold_out: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
   }[state] || 'bg-stone-100 text-stone-600 dark:text-stone-300';

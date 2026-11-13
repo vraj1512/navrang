@@ -104,10 +104,10 @@ const OrderHubDashboard = () => {
     {
       label: 'In Progress',
       value: metrics.in_progress,
-      color: 'text-[#9C7530] dark:text-[#C89B4B]',
+      color: 'text-[#7A591D] dark:text-[#C89B4B]',
       bg: 'bg-[#E9D9B4]/40 dark:bg-amber-900/20',
       icon: Clock,
-      iconColor: 'text-[#9C7530] dark:text-[#C89B4B]'
+      iconColor: 'text-[#7A591D] dark:text-[#C89B4B]'
     },
     {
       label: 'Ready for Pickup',
@@ -218,12 +218,12 @@ const OrderHubDashboard = () => {
         {/* ── Urgency alert bar ── */}
         {showAlert && (
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl">
-            <AlertCircle className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0" />
+            <AlertCircle className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
             <div className="flex flex-wrap gap-4 flex-1">
               {metrics.overdue > 0 && (
                 <button
                   onClick={() => navigate('/orders?status=in_progress')}
-                  className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:underline"
+                  className="text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:underline"
                 >
                   {metrics.overdue} order{metrics.overdue !== 1 ? 's' : ''} overdue
                 </button>
@@ -237,7 +237,7 @@ const OrderHubDashboard = () => {
                 </button>
               )}
             </div>
-            <ChevronRight className="w-4 h-4 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 hidden sm:block" />
+            <ChevronRight className="w-4 h-4 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 hidden sm:block" />
           </div>
         )}
 
@@ -311,7 +311,7 @@ const OrderHubDashboard = () => {
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B]" />
+              <Users className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B]" />
               Karigar Workload
             </h2>
             <button
@@ -356,7 +356,7 @@ const OrderHubDashboard = () => {
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="w-8 h-8 rounded-full bg-[#E9D9B4]/40 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
-                          <span className="text-[#9C7530] dark:text-[#C89B4B] font-bold text-xs">
+                          <span className="text-[#7A591D] dark:text-[#C89B4B] font-bold text-xs">
                             {name.charAt(0).toUpperCase()}
                           </span>
                         </div>

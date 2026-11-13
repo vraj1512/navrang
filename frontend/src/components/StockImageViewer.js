@@ -271,7 +271,7 @@ export default function StockImageViewer({
         {normalizedImages.length > 1 && (
           <div className="flex gap-2 overflow-x-auto border-t border-[#E7D9BE] bg-[#F7F4EF] px-3 py-2 sm:px-4">
             {normalizedImages.map((image, imageIndex) => (
-              <button type="button" key={image.url} onClick={() => setIndex(imageIndex)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 bg-white ${imageIndex === index ? 'border-[#9C7530]' : 'border-transparent opacity-70 hover:opacity-100'}`} aria-label={`View photo ${imageIndex + 1}`}>
+              <button type="button" key={image.url} onClick={() => setIndex(imageIndex)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 bg-white ${imageIndex === index ? 'border-[#7A591D]' : 'border-transparent opacity-70 hover:opacity-100'}`} aria-label={`View photo ${imageIndex + 1}`}>
                 <img src={image.url} alt="" className="h-full w-full object-cover" style={{ transform: `rotate(${rotationOverrides[image.url] ?? image.rotation}deg)` }} />
               </button>
             ))}

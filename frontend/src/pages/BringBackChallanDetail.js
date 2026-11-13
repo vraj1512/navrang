@@ -108,7 +108,7 @@ export default function BringBackChallanDetail() {
               <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">{challan.supplier_name}</p>
             </div>
           </div>
-          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${delivered ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
+          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${delivered ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'}`}>
             {delivered ? 'Delivered' : 'Pending'}
           </span>
         </div>

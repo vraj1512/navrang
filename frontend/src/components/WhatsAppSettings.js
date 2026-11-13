@@ -19,7 +19,7 @@ export default function WhatsAppSettings() {
         <div className="flex items-center gap-2">
           <MessageCircle size={15} className={on ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'} />
           <span className="text-sm font-semibold text-stone-900 dark:text-stone-100">AiSensy</span>
-          <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${on ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
+          <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${on ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'}`}>
             {on ? 'Connected' : 'Not configured'}
           </span>
         </div>

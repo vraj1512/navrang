@@ -347,7 +347,7 @@ const PaymentReminders = () => {
                         <p className="text-stone-500 dark:text-stone-400"><em>{reminder.notes}</em></p>
                       )}
                       {reminder.retry_count > 0 && (
-                        <p className="text-[#9C7530] dark:text-[#C89B4B]">Retries: {reminder.retry_count}</p>
+                        <p className="text-[#7A591D] dark:text-[#C89B4B]">Retries: {reminder.retry_count}</p>
                       )}
                     </div>
                   </div>

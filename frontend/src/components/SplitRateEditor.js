@@ -31,7 +31,7 @@ export default function SplitRateEditor({ item, setItem, formatMoney }) {
   const update = (index, field, value) => updateParts(parts.map((part, i) => i === index ? { ...part, [field]: value } : part));
   const toggleClass = 'relative w-10 h-6 rounded-full transition-colors ' + (enabled ? 'bg-[hsl(var(--success))]' : 'bg-stone-300');
   const thumbClass = 'absolute top-1 w-4 h-4 rounded-full bg-white transition-colors ' + (enabled ? 'left-5' : 'left-1');
-  const summaryClass = 'flex flex-wrap justify-between gap-2 rounded-md px-3 py-2 text-xs ' + (Math.abs(remaining) <= 0.001 ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]');
+  const summaryClass = 'flex flex-wrap justify-between gap-2 rounded-md px-3 py-2 text-xs ' + (Math.abs(remaining) <= 0.001 ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]');
 
   return (
     <div className="border border-stone-200 rounded-lg p-3 bg-stone-50/70">

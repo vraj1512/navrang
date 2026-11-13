@@ -1102,7 +1102,7 @@ const LedgerView = () => {
                 <Label className="text-base font-semibold mb-3 block dark:text-stone-200">Items</Label>
                 {editingEntry.items && editingEntry.items.map((item, idx) => (
                   <div key={idx} className="mb-6 p-6 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-800">
-                    <h4 className="font-bold text-lg mb-4 text-[#9C7530] dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
+                    <h4 className="font-bold text-lg mb-4 text-[#7A591D] dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
@@ -1246,10 +1246,10 @@ const LedgerView = () => {
             <div className="space-y-4 mt-4">
               {/* Display current settlement info */}
               <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 p-4 rounded-xl border border-[#D9C9A8] dark:border-amber-800">
-                <p className="text-sm text-[#9C7530] dark:text-[#C89B4B] font-semibold mb-1">
+                <p className="text-sm text-[#7A591D] dark:text-[#C89B4B] font-semibold mb-1">
                   💡 Editing settlement will update the ledger balance immediately.
                 </p>
-                <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+                <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
                   Original: {editingSettlement.type || editingSettlement.settlement_type} - {editingSettlement.amount_display || `${editingSettlement.amount}g`}
                 </p>
               </div>
@@ -1301,7 +1301,7 @@ const LedgerView = () => {
                   className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                   placeholder="e.g., 24.21"
                 />
-                <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-semibold mt-1">
+                <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-semibold mt-1">
                   ⚠️ Example: Enter 24.21 for 24.21 grams (not 24)
                 </p>
               </div>
@@ -1404,14 +1404,14 @@ const LedgerView = () => {
             <div className="space-y-6 mt-4">
               {/* Fine Metal Calculation */}
               <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-5 border-2 border-[#D9C9A8] dark:border-amber-800">
-                <h3 className="text-lg font-bold text-[#9C7530] dark:text-[#C89B4B] mb-4 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B] mb-4 flex items-center gap-2">
                   <Scale className="w-5 h-5" />
                   Fine Metal Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
                     <span className="text-stone-700 dark:text-stone-300">Total from Entries:</span>
-                    <span className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">
+                    <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] text-lg">
                       +{supplierDetails.calculation_breakdown.fine_calculation.total_from_entries.toFixed(3)}g
                     </span>
                   </div>
@@ -1429,8 +1429,8 @@ const LedgerView = () => {
                   </div>
                   <hr className="border-[#D9C9A8] dark:border-amber-700 my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-[#9C7530] dark:text-amber-100">BALANCE:</span>
-                    <span className="text-[#9C7530] dark:text-amber-100 text-2xl">
+                    <span className="text-[#7A591D] dark:text-amber-100">BALANCE:</span>
+                    <span className="text-[#7A591D] dark:text-amber-100 text-2xl">
                       {supplierDetails.calculation_breakdown.fine_calculation.balance.toFixed(3)}g
                     </span>
                   </div>
@@ -1455,7 +1455,7 @@ const LedgerView = () => {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-stone-700 dark:text-stone-300">Rate Cut Conversions:</span>
-                    <span className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">
+                    <span className="font-bold text-[#7A591D] dark:text-[#C89B4B] text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_rate_cut_added.toLocaleString()}
                     </span>
                   </div>

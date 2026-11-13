@@ -358,6 +358,6 @@ function SecureField({ id, label }) {
 }
 
 function StatePage({ success = false, pending = false, title, message }) {
-  const tone = success ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : pending ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'bg-[#F1E6CE] text-[#7A5B22]';
+  const tone = success ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : pending ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' : 'bg-[#F1E6CE] text-[#7A5B22]';
   return <main className="grid min-h-[100dvh] place-items-center bg-[#F7F4EF] px-5 text-center"><div className="max-w-md"><div className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${tone}`}>{success ? <CheckCircle2 size={34} /> : pending ? <ShieldAlert size={32} /> : <Building2 size={30} />}</div><h1 className="mt-4 text-xl font-semibold text-[#241813]">{title}</h1><p className="mt-2 text-sm leading-6 text-[#6E5A4E]">{message}</p><p className="mt-5 text-xs text-[#9A8674]">Navrang Jewellers · Junagadh</p></div></main>;
 }

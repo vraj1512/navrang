@@ -53,7 +53,7 @@ const STYLES = `
   --bg:#F7F4EF; --card:#FFFFFF; --card-2:#FBF8F1;
   --ink:#1F1612; --ink-soft:#5C4A3F; --ink-mute:#9A8674;
   --wine:#5C0E1B; --wine-soft:#7A1F2E;
-  --gold:#B58A3A; --gold-deep:#9C7530; --gold-soft:#EBDCB6;
+  --gold:#B58A3A; --gold-deep:#7A591D; --gold-soft:#EBDCB6;
   --rule:#E7DCC6; --rule-soft:#F0E8D6; --red:#8A1414; --green:#1F6A3F;
   --sh:0 6px 20px rgba(60,40,20,.06);
   --sh-soft:0 4px 14px rgba(84,52,18,.06);

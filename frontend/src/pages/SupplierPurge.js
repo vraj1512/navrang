@@ -141,8 +141,8 @@ const SupplierPurge = () => {
         <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-700">
           <div className="p-4 sm:p-6">
             <div className="flex items-start gap-3 sm:gap-4">
-              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
-              <div className="text-sm sm:text-base text-[#9C7530] dark:text-[#C89B4B] space-y-1">
+              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
+              <div className="text-sm sm:text-base text-[#7A591D] dark:text-[#C89B4B] space-y-1">
                 <p className="font-bold text-lg">Read this first</p>
                 <p>
                   Hard purge <strong>permanently deletes</strong> the supplier's
@@ -276,10 +276,10 @@ const SupplierPurge = () => {
                       </p>
                     </div>
                     <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A]">
-                      <div className="flex items-center gap-2 font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                      <div className="flex items-center gap-2 font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                         <FileX className="w-4 h-4" /> Vouchers deleted from R2
                       </div>
-                      <p className="text-[#9C7530] dark:text-[#C89B4B] mt-1">
+                      <p className="text-[#7A591D] dark:text-[#C89B4B] mt-1">
                         {preview.r2.voucher_files_to_delete} voucher image(s)/PDF(s)
                         removed from cloud storage
                       </p>
@@ -298,7 +298,7 @@ const SupplierPurge = () => {
                     </div>
                   </div>
 
-                  <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg text-sm text-[#9C7530] dark:text-[#C89B4B]">
+                  <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg text-sm text-[#7A591D] dark:text-[#C89B4B]">
                     <strong>Balance after purge:</strong>{" "}
                     {preview.balance_if_purged_now.total_fine_pending}g fine / ₹
                     {preview.balance_if_purged_now.total_cash_pending} cash —
@@ -323,7 +323,7 @@ const SupplierPurge = () => {
                     {preview.balance_if_purged_now &&
                       (preview.balance_if_purged_now.total_fine_pending !== 0 ||
                         preview.balance_if_purged_now.total_cash_pending !== 0) && (
-                        <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg text-sm text-[#9C7530] dark:text-[#C89B4B]">
+                        <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg text-sm text-[#7A591D] dark:text-[#C89B4B]">
                           <strong>Force mode:</strong> current balance is{" "}
                           {preview.balance_if_purged_now.total_fine_pending}g / ₹
                           {preview.balance_if_purged_now.total_cash_pending}.
@@ -425,7 +425,7 @@ const SupplierPurge = () => {
                       <strong>Vouchers deleted from R2:</strong>{" "}
                       {result.r2_voucher_files_deleted}
                       {result.r2_voucher_files_failed > 0 && (
-                        <span className="text-[#9C7530] dark:text-[#C89B4B]">
+                        <span className="text-[#7A591D] dark:text-[#C89B4B]">
                           {" "}
                           ({result.r2_voucher_files_failed} failed — retry-safe,
                           see logs)

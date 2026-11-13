@@ -94,10 +94,10 @@ const fmtDate = dateStr => {
 function statusBadgeClass(status) {
   const map = {
     booked:      'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
-    in_progress: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+    in_progress: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
     ready:       'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
     delivered:   'bg-stone-100 text-stone-600 dark:text-stone-300 border-stone-200',
-    on_hold:     'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+    on_hold:     'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
     cancelled:   'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
   };
   return map[status] || 'bg-stone-100 text-stone-600 dark:text-stone-300 border-stone-200';
@@ -128,7 +128,7 @@ function dueDateClass(dateStr) {
   const todayStr = now.toISOString().split('T')[0];
   const dueStr   = due.toISOString().split('T')[0];
   if (dueStr < todayStr) return 'text-destructive font-semibold';
-  if (dueStr === todayStr) return 'text-[#9C7530] dark:text-[#C89B4B] font-semibold';
+  if (dueStr === todayStr) return 'text-[#7A591D] dark:text-[#C89B4B] font-semibold';
   return 'text-[hsl(var(--success))]';
 }
 
@@ -204,7 +204,7 @@ function OrderCard({ order, onRefresh }) {
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                 {order.order_number}
                 {currentFirmId === 'IE1' && (
-                  <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${order.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
+                  <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${order.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'}`}>
                     {order.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                   </span>
                 )}
@@ -287,8 +287,8 @@ function OrderCard({ order, onRefresh }) {
               <p className="text-xs font-bold text-[hsl(var(--success))]">{fmtCurrency(paidAmount)}</p>
             </div>
             <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
-              <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] mb-0.5">Balance</p>
-              <p className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmtCurrency(balance)}</p>
+              <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] mb-0.5">Balance</p>
+              <p className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtCurrency(balance)}</p>
             </div>
           </div>
 
@@ -303,7 +303,7 @@ function OrderCard({ order, onRefresh }) {
               const today = new Date().toISOString().split('T')[0];
               const due   = new Date(order.expected_delivery_date).toISOString().split('T')[0];
               if (due < today) return <span className="flex items-center gap-0.5 text-destructive ml-1"><AlertCircle size={11} /> Overdue</span>;
-              if (due === today) return <span className="text-[#9C7530] dark:text-[#C89B4B] ml-1">Due today</span>;
+              if (due === today) return <span className="text-[#7A591D] dark:text-[#C89B4B] ml-1">Due today</span>;
               return null;
             })()}
           </div>

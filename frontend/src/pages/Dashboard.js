@@ -338,7 +338,7 @@ const Dashboard = () => {
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card text-foreground border border-border hover:bg-muted transition-colors text-xs font-medium flex-shrink-0"
                 title="Live KPIs, activity, orders"
               >
-                <LayoutGrid size={13} className="text-[#9C7530] dark:text-[#C89B4B]" />
+                <LayoutGrid size={13} className="text-[#7A591D] dark:text-[#C89B4B]" />
                 Command Center
               </button>
             )}
@@ -362,7 +362,7 @@ const Dashboard = () => {
                     if (user?.biometric_enabled) setShowBiometricPopover(!showBiometricPopover);
                     else setShowBiometricModal(true);
                   }}
-                  className={`p-2 rounded-lg transition-colors relative ${ user?.biometric_enabled ? 'bg-[#F1ECE3] text-[#9C7530] dark:bg-[#2A231D] dark:text-[#C89B4B]' : 'hover:bg-muted hover:text-foreground' }`}
+                  className={`p-2 rounded-lg transition-colors relative ${ user?.biometric_enabled ? 'bg-[#F1ECE3] text-[#7A591D] dark:bg-[#2A231D] dark:text-[#C89B4B]' : 'hover:bg-muted hover:text-foreground' }`}
                   title={user?.biometric_enabled ? 'View Passkeys' : 'Setup Biometric'}
                 >
                   <Fingerprint className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -437,7 +437,7 @@ const Dashboard = () => {
             <div className="flex gap-2 flex-wrap m-stagger">
               {[
                 { l: 'Bills',    v: todaySummary.todayCount,                              value: 'text-foreground' },
-                { l: 'Amount',   v: `₹${(todaySummary.todayAmount / 100000).toFixed(2)}L`, value: 'text-[#9C7530] dark:text-[#C89B4B]' },
+                { l: 'Amount',   v: `₹${(todaySummary.todayAmount / 100000).toFixed(2)}L`, value: 'text-[#7A591D] dark:text-[#C89B4B]' },
                 { l: 'Cash Due', v: `₹${(todaySummary.cashPending / 1000).toFixed(0)}K`,  value: 'text-destructive' },
                 { l: 'Fine Due', v: `${(todaySummary.finePending || 0).toFixed(2)}g`,     value: 'text-destructive' },
               ].map((k) => (
@@ -558,7 +558,7 @@ const Dashboard = () => {
                       onClick={() => navigate(hub.path)}
                       className="bg-card border border-border rounded-card p-3 sm:p-3.5 hover:border-foreground/15 hover:shadow-card-hover m-lift text-left flex flex-col gap-2 touch-manipulation min-h-[80px]"
                     >
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F1ECE3] text-[#9C7530] dark:bg-[#2A231D] dark:text-[#C89B4B] grid place-items-center">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F1ECE3] text-[#7A591D] dark:bg-[#2A231D] dark:text-[#C89B4B] grid place-items-center">
                         <hub.icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                       </div>
                       <div>
@@ -639,7 +639,7 @@ const Dashboard = () => {
           <div>
             <div className="bg-card border border-border rounded-card-lg p-3.5 sm:p-4 lg:sticky lg:top-[72px]">
               <div className="flex items-center gap-2 mb-3">
-                <Activity className="w-4 h-4 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Activity className="w-4 h-4 text-[#7A591D] dark:text-[#C89B4B]" />
                 <h3 className="font-semibold text-[13px] text-foreground">Recent Activity</h3>
                 <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#B58A3A]" /> Live

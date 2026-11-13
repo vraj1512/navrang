@@ -130,7 +130,7 @@ export default function AIProviderSettings() {
                 Point the assistant and search at any OpenAI-compatible provider.
               </p>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                configured ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                configured ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
               }`}>
                 {configured ? 'Connected' : 'Not set'}
               </span>

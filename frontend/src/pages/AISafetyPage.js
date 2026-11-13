@@ -82,7 +82,7 @@ export default function AISafetyPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-stone-900 dark:text-stone-100">{LABELS[event.action] || event.action}</span><span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${event.decision === 'blocked' ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive' : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'}`}>{event.decision}</span><span className="text-[10px] text-stone-500 dark:text-stone-400">{event.policy_code}</span></div>
                   <p className="text-xs text-stone-600 dark:text-stone-300 mt-1">{event.reason}</p>
-                  {event.detected_signals?.length > 0 && <p className="text-[11px] text-[#9C7530] dark:text-[#C89B4B] mt-1">Signals: {event.detected_signals.join(', ')}</p>}
+                  {event.detected_signals?.length > 0 && <p className="text-[11px] text-[#7A591D] dark:text-[#C89B4B] mt-1">Signals: {event.detected_signals.join(', ')}</p>}
                   <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">{event.username || 'System'} · {event.timestamp ? new Date(event.timestamp).toLocaleString('en-IN') : ''}</p>
                 </div>
               </div>
