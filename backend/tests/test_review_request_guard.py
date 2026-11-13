@@ -60,6 +60,11 @@ def run(monkeypatch, already_asked):
         calls.append(kwargs)
         return {"campaign": "GOOGLE MAP REVIEWS GUJARATI", "message_id": "abc"}
 
+    # This suite guards the AiSensy lane. Pin the sender so the ambient
+    # REVIEW_SENDER (wacrm on the VPS) cannot route the send elsewhere.
+    from app.config import Config
+    monkeypatch.setattr(Config, "REVIEW_SENDER", "aisensy")
+
     import app.services.aisensy_service as svc
     monkeypatch.setattr(svc, "send_review_request", fake_send)
 

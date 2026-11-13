@@ -538,12 +538,26 @@ def test_production_cannot_post_sandbox_cashfree_payments(monkeypatch):
         Config.validate()
 
 
-def test_production_posting_requires_settled_policy(monkeypatch):
+def test_production_posting_accepts_verified_policy(monkeypatch, caplog):
+    # Owner decision 2026-11-08: 'verified' posts on Cashfree PAID without
+    # waiting for settlement, so the counter customer gets the invoice the
+    # same day. Validation must pass and warn, not raise.
     monkeypatch.setattr(Config, "ENVIRONMENT", "production")
     monkeypatch.setattr(Config, "CASHFREE_PAYMENT_POSTING_ENABLED", True)
     monkeypatch.setattr(Config, "CASHFREE_RELEASE_POLICY", "verified")
 
-    with pytest.raises(ValueError, match="requires CASHFREE_RELEASE_POLICY=settled"):
+    with caplog.at_level("WARNING"):
+        Config.validate()
+
+    assert any("verified" in rec.message for rec in caplog.records)
+
+
+def test_production_posting_rejects_unknown_policy(monkeypatch):
+    monkeypatch.setattr(Config, "ENVIRONMENT", "production")
+    monkeypatch.setattr(Config, "CASHFREE_PAYMENT_POSTING_ENABLED", True)
+    monkeypatch.setattr(Config, "CASHFREE_RELEASE_POLICY", "whenever")
+
+    with pytest.raises(ValueError, match="CASHFREE_RELEASE_POLICY"):
         Config.validate()
 
 
