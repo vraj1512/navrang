@@ -104,9 +104,9 @@ function SectionHead({ n, title, sub, badge }) {
 }
 
 function statusTone(s) {
-  if (s === 'created') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-  if (s === 'failed') return 'border-red-200 bg-red-50 text-red-800';
-  if (s === 'saving') return 'border-blue-200 bg-blue-50 text-blue-800';
+  if (s === 'created') return 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]';
+  if (s === 'failed') return 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] text-destructive';
+  if (s === 'saving') return 'border-border bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]';
   return 'border-[#E7D9BE] bg-white text-[#5C4A3F]';
 }
 
@@ -120,7 +120,7 @@ const ItemCard = memo(function ItemCard({ row, index, active, onSelect }) {
       type="button"
       onClick={() => onSelect(index)}
       aria-label={`Edit item ${index + 1}: ${row.item_name || 'New item'}`}
-      className={`group relative w-full rounded-2xl border p-3.5 text-left transition-all ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
+      className={`group relative w-full rounded-2xl border p-3.5 text-left transition-colors ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
     >
       {active && <span className="absolute left-0 top-3.5 h-8 w-1 rounded-r-full bg-[#5C0E1B]" />}
       <div className="flex items-start justify-between gap-2">
@@ -129,7 +129,7 @@ const ItemCard = memo(function ItemCard({ row, index, active, onSelect }) {
           <span className="truncate text-[.98rem] font-semibold text-[#1F1612]">{row.item_name || 'New item'}</span>
         </div>
         {isCreated
-          ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check size={13} strokeWidth={2.6} /></span>
+          ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[hsl(var(--success))] text-white"><Check size={13} strokeWidth={2.6} /></span>
           : isFailed
             ? <span className="h-2 w-2 shrink-0 rounded-full bg-[#9B2C3D] mt-1" />
             : <span className="shrink-0 rounded-full bg-[#B58A3A]/12 px-1.5 py-0.5 text-[.6rem] font-semibold uppercase tracking-wide text-[#B58A3A]">Draft</span>}
@@ -195,10 +195,10 @@ function ExtraCharges({ row, onAddAddon, onUpdateAddon, onRemoveAddon }) {
                   <span className="text-[.62rem] uppercase tracking-wide text-[#9A8674]">Charge</span>
                   <input className={Fh + ' font-medium'} value={addon.label ?? addon.addon_type} onChange={(e) => onUpdateAddon(i, 'label', e.target.value)} />
                 </div>
-                {meta.hasQty && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Qty</span><input type="number" min="1" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-14 px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.quantity} onChange={(e) => onUpdateAddon(i, 'quantity', e.target.value)} /></div>}
+                {meta.hasQty && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Qty</span><input type="number" min="1" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-14 px-2 font-mono disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.quantity} onChange={(e) => onUpdateAddon(i, 'quantity', e.target.value)} /></div>}
                 {meta.hasWeight && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Wt(g)</span><input type="number" step="0.001" className={F + ' h-10 w-16 px-2 font-mono'} value={addon.weight} onChange={(e) => onUpdateAddon(i, 'weight', e.target.value)} /></div>}
-                {(meta.hasQty || meta.hasWeight) && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Rate</span><input type="number" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-20 px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.rate} onChange={(e) => onUpdateAddon(i, 'rate', e.target.value)} /></div>}
-                <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Amount ₹</span><input type="number" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-24 px-2 font-mono font-semibold disabled:bg-gray-100 disabled:text-gray-500'} value={addon.amount} onChange={(e) => onUpdateAddon(i, 'amount', parseFloat(e.target.value) || 0)} /></div>
+                {(meta.hasQty || meta.hasWeight) && <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Rate</span><input type="number" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-20 px-2 font-mono disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.rate} onChange={(e) => onUpdateAddon(i, 'rate', e.target.value)} /></div>}
+                <div className="flex flex-col gap-1"><span className="text-[.62rem] uppercase text-[#9A8674]">Amount ₹</span><input type="number" disabled={addon.addon_type === 'Hallmark'} className={F + ' h-10 w-24 px-2 font-mono font-semibold disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.amount} onChange={(e) => onUpdateAddon(i, 'amount', parseFloat(e.target.value) || 0)} /></div>
                 <button type="button" aria-label="Remove" onClick={() => onRemoveAddon(i)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={16} strokeWidth={2.2} /></button>
               </div>
             );
@@ -230,7 +230,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {row.create_status === 'created' && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[.7rem] font-semibold text-emerald-700"><Check size={12} strokeWidth={3} />Saved</span>}
+          {row.create_status === 'created' && <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--success)/0.08)] px-2.5 py-1 text-[.7rem] font-semibold text-[hsl(var(--success))]"><Check size={12} strokeWidth={3} />Saved</span>}
           {onRequestRemove && row.create_status !== 'created' && (
             <button
               type="button"
@@ -246,7 +246,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
       </div>
 
       <div className="space-y-6 p-5">
-        {row.create_error && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">{row.create_error}</div>}
+        {row.create_error && <div className="rounded-xl border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] px-3 py-2.5 text-sm text-destructive">{row.create_error}</div>}
 
         {/* 1 · What is this item */}
         <section>
@@ -342,7 +342,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           </>
         )}
         {!isSilverRow(row) && isCopperCoreRow(row) && (
-          <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+          <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
             Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
           </div>
         )}
@@ -435,7 +435,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
 
         {/* Footer */}
         <div className="flex flex-col gap-3 border-t border-[#EFE5D2] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className={'flex items-center gap-1.5 text-[.8rem] ' + (missing.length ? 'text-[#9B2C3D]' : 'text-emerald-700')} aria-live="polite">
+          <p className={'flex items-center gap-1.5 text-[.8rem] ' + (missing.length ? 'text-[#9B2C3D]' : 'text-[hsl(var(--success))]')} aria-live="polite">
             {missing.length
               ? <><AlertTriangle size={14} strokeWidth={2.2} />Complete: {missing.join(', ')}</>
               : <><Check size={14} strokeWidth={2.2} />This item is ready to review</>}
@@ -959,7 +959,7 @@ export default function StockBatchEntry() {
           <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white md:grid-cols-5">
             <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Items</div><div className="font-mono text-xl font-semibold">{rows.length}</div></div>
             <div className="border-l border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{fmt(totalGross, 3)}g</div></div>
-            <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Difference</div><div className={`font-mono text-xl font-semibold ${grossDifference !== null && Math.abs(grossDifference) >= 0.0005 ? 'text-[#9B2C3D]' : 'text-emerald-700'}`}>{grossDifference === null ? '—' : `${grossDifference >= 0 ? '+' : ''}${fmt(grossDifference, 3)}g`}</div></div>
+            <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Difference</div><div className={`font-mono text-xl font-semibold ${grossDifference !== null && Math.abs(grossDifference) >= 0.0005 ? 'text-[#9B2C3D]' : 'text-[hsl(var(--success))]'}`}>{grossDifference === null ? '—' : `${grossDifference >= 0 ? '+' : ''}${fmt(grossDifference, 3)}g`}</div></div>
             <div className="border-l border-t border-[#E7D9BE] p-3 md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Selected tags</div><div className="font-mono text-xl font-semibold text-[#5C0E1B]">{selectedPrintCount}</div></div>
             <div className="col-span-2 border-t border-[#E7D9BE] p-3 md:col-span-1 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Net</div><div className="font-mono text-xl font-semibold">{fmt(totalNet, 3)}g</div></div>
           </div>
@@ -1068,9 +1068,9 @@ export default function StockBatchEntry() {
                   <div>
                     <p className="font-semibold text-[#1F1612]">{r.item_name} <span className="font-normal text-[#9A8674]">· {r.category}</span></p>
                     <p className="text-[.78rem] text-[#7A685C]">{r.purity} · wastage {r.wastage_percent}% · gross {fmt(r.gross_weight_grams, 3)}g · net {fmt(net, 3)}g</p>
-                    {!isMunimImport && <p className={`mt-1 text-[.7rem] font-semibold ${printDecision.selected ? 'text-[#7A5A24]' : printDecision.intent === 'print_later' ? 'text-blue-700' : 'text-[#7A685C]'}`}>{printDecision.selected ? `Print · ${printDecision.label}` : printDecision.intent === 'print_later' ? `Print later · ${printDecision.label}` : 'No physical tag required'}</p>}
+                    {!isMunimImport && <p className={`mt-1 text-[.7rem] font-semibold ${printDecision.selected ? 'text-[#7A5A24]' : printDecision.intent === 'print_later' ? 'text-[#5C4A3F] dark:text-[#CBBBA9]' : 'text-[#7A685C]'}`}>{printDecision.selected ? `Print · ${printDecision.label}` : printDecision.intent === 'print_later' ? `Print later · ${printDecision.label}` : 'No physical tag required'}</p>}
                   </div>
-                  <span className={`text-xs font-semibold ${r.create_status === 'created' ? 'text-emerald-700' : r.create_error ? 'text-[#9B2C3D]' : 'text-[#7A5A24]'}`}>
+                  <span className={`text-xs font-semibold ${r.create_status === 'created' ? 'text-[hsl(var(--success))]' : r.create_error ? 'text-[#9B2C3D]' : 'text-[#7A5A24]'}`}>
                     {r.create_status === 'created' ? `Tag #${r.created_tag_number}` : r.create_error || 'Ready'}
                   </span>
                 </div>

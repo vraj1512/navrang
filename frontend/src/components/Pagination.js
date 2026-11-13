@@ -80,7 +80,7 @@ const Pagination = ({
   const pageNumbers = getPageNumbers();
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-gray-200 sm:px-6">
+    <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-stone-200 sm:px-6">
       {/* Mobile view */}
       <div className="flex justify-between flex-1 sm:hidden">
         <Button
@@ -91,7 +91,7 @@ const Pagination = ({
         >
           Previous
         </Button>
-        <span className="text-sm text-gray-700">
+        <span className="text-sm text-stone-700 dark:text-stone-300">
           Page {currentPage} of {totalPages}
         </span>
         <Button
@@ -107,7 +107,7 @@ const Pagination = ({
       {/* Desktop view */}
       <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm text-gray-700">
+          <p className="text-sm text-stone-700 dark:text-stone-300">
             Showing <span className="font-medium">{startItem}</span> to{' '}
             <span className="font-medium">{endItem}</span> of{' '}
             <span className="font-medium">{totalItems}</span> results
@@ -144,7 +144,7 @@ const Pagination = ({
                 return (
                   <span
                     key={`ellipsis-${index}`}
-                    className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-700 ring-1 ring-inset ring-gray-300 focus:outline-offset-0"
+                    className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-stone-700 dark:text-stone-300 ring-1 ring-inset ring-stone-300 focus:outline-offset-0"
                   >
                     ...
                   </span>

@@ -215,12 +215,12 @@ export default function RateProfilesCard() {
     <section className="mb-4 overflow-hidden rounded-lg border border-[#E8E0D2] bg-white">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E8E0D2] bg-[#FAF8F3] px-4 py-3">
         <div>
-          <h2 className="font-bold text-gray-900">Customer rate profiles</h2>
-          <p className="mt-1 text-xs text-gray-500">
+          <h2 className="font-bold text-stone-900 dark:text-stone-100">Customer rate profiles</h2>
+          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
             Percentages applied to the 24K base rate, plus silver markups.
           </p>
         </div>
-        <div className="text-right text-xs text-gray-500">
+        <div className="text-right text-xs text-stone-500 dark:text-stone-400">
           {lastUpdated && <div>Updated {lastUpdated}</div>}
           {updatedBy && <div className="mt-0.5">by {updatedBy}</div>}
         </div>
@@ -238,7 +238,7 @@ export default function RateProfilesCard() {
                 aria-selected={activeId === tab.id}
                 onClick={() => setActiveId(tab.id)}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
-                  activeId === tab.id ? 'bg-amber-700 text-white' : 'text-gray-600 hover:bg-amber-50'
+                  activeId === tab.id ? 'bg-amber-700 text-white' : 'text-stone-600 dark:text-stone-300 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
                 }`}
               >
                 {tab.label}
@@ -246,7 +246,7 @@ export default function RateProfilesCard() {
                   <span
                     title={`${tabErrors} field${tabErrors === 1 ? '' : 's'} need attention`}
                     className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold ${
-                      activeId === tab.id ? 'bg-white text-red-600' : 'bg-red-100 text-red-700'
+                      activeId === tab.id ? 'bg-white text-destructive' : 'bg-[hsl(var(--destructive)/0.08)] text-destructive'
                     }`}
                   >
                     {tabErrors}
@@ -259,25 +259,25 @@ export default function RateProfilesCard() {
       </div>
 
       {loading ? (
-        <div className="px-4 py-8 text-center text-sm text-gray-400">Loading rate profiles…</div>
+        <div className="px-4 py-8 text-center text-sm text-stone-500 dark:text-stone-400">Loading rate profiles…</div>
       ) : loadError ? (
-        <div role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
+        <div role="alert" className="m-4 rounded-lg border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] px-3 py-3 text-sm text-destructive">
           <div>{loadError}</div>
           <button type="button" onClick={load} className="mt-2 font-semibold underline">Try again</button>
         </div>
       ) : (
         <div className="px-4 py-4">
-          <div className="mb-1 text-sm font-semibold text-gray-900">{PROFILE_TABS.find((tab) => tab.id === activeId)?.label}</div>
-          <p className="mb-4 text-xs text-gray-500">{PROFILE_TABS.find((tab) => tab.id === activeId)?.hint}</p>
+          <div className="mb-1 text-sm font-semibold text-stone-900 dark:text-stone-100">{PROFILE_TABS.find((tab) => tab.id === activeId)?.label}</div>
+          <p className="mb-4 text-xs text-stone-500 dark:text-stone-400">{PROFILE_TABS.find((tab) => tab.id === activeId)?.hint}</p>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">Plan</span>
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Plan</span>
               <select
                 value={activeProfile.plan || 'cash'}
                 onChange={(event) => changeField('plan', event.target.value)}
                 disabled={saving}
-                className="h-10 w-full rounded-lg border border-[#E8E0D2] bg-white px-3 text-sm text-gray-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-200"
+                className="h-10 w-full rounded-lg border border-[#E8E0D2] bg-white px-3 text-sm text-stone-900 dark:text-stone-100 focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 {PLAN_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
@@ -292,7 +292,7 @@ export default function RateProfilesCard() {
               const showError = Boolean(error) && Boolean(touched[activeId]?.[field.key]);
               return (
                 <label key={field.key} className="block">
-                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">{field.label}</span>
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{field.label}</span>
                   <div className="relative">
                     <input
                       type="number"
@@ -309,15 +309,15 @@ export default function RateProfilesCard() {
                       disabled={saving}
                       aria-invalid={showError}
                       aria-label={`${activeId} ${field.label}`}
-                      className={`h-10 w-full rounded-lg border bg-white px-3 pr-8 text-sm tabular-nums text-gray-900 focus:outline-none focus:ring-2 ${
+                      className={`h-10 w-full rounded-lg border bg-white px-3 pr-8 text-sm tabular-nums text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 ${
                         showError
-                          ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
-                          : 'border-[#E8E0D2] focus:border-amber-600 focus:ring-amber-200'
+                          ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)] focus:ring-red-100'
+                          : 'border-[#E8E0D2] focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:ring-ring'
                       }`}
                     />
-                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-400">%</span>
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-stone-500 dark:text-stone-400">%</span>
                   </div>
-                  <span className={`mt-1 block text-[11px] ${showError ? 'text-red-600' : 'text-gray-400'}`}>
+                  <span className={`mt-1 block text-[11px] ${showError ? 'text-destructive' : 'text-stone-500 dark:text-stone-400'}`}>
                     {showError ? error : field.hint}
                   </span>
                 </label>
@@ -331,9 +331,9 @@ export default function RateProfilesCard() {
               const showError = Boolean(error) && Boolean(touched[activeId]?.[field.key]);
               return (
                 <label key={field.key} className="block">
-                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">{field.label}</span>
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{field.label}</span>
                   <div className="relative">
-                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-gray-400">₹</span>
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-stone-500 dark:text-stone-400">₹</span>
                     <input
                       type="number"
                       min="0"
@@ -349,14 +349,14 @@ export default function RateProfilesCard() {
                       disabled={saving}
                       aria-invalid={showError}
                       aria-label={`${activeId} ${field.label}`}
-                      className={`h-10 w-full rounded-lg border bg-white pl-7 pr-3 text-sm tabular-nums text-gray-900 focus:outline-none focus:ring-2 ${
+                      className={`h-10 w-full rounded-lg border bg-white pl-7 pr-3 text-sm tabular-nums text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 ${
                         showError
-                          ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
-                          : 'border-[#E8E0D2] focus:border-amber-600 focus:ring-amber-200'
+                          ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)] focus:ring-red-100'
+                          : 'border-[#E8E0D2] focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:ring-ring'
                       }`}
                     />
                   </div>
-                  <span className={`mt-1 block text-[11px] ${showError ? 'text-red-600' : 'text-gray-400'}`}>
+                  <span className={`mt-1 block text-[11px] ${showError ? 'text-destructive' : 'text-stone-500 dark:text-stone-400'}`}>
                     {showError ? error : field.hint}
                   </span>
                 </label>
@@ -365,7 +365,7 @@ export default function RateProfilesCard() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E0D2] pt-4">
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-stone-500 dark:text-stone-400">
               {errorCount > 0
                 ? `${errorCount} field${errorCount === 1 ? '' : 's'} need attention.`
                 : dirty
@@ -377,7 +377,7 @@ export default function RateProfilesCard() {
                 type="button"
                 onClick={resetDraft}
                 disabled={saving || !dirty}
-                className="h-10 rounded-lg border border-[#E8E0D2] px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-10 rounded-lg border border-[#E8E0D2] px-3 text-sm font-semibold text-stone-700 dark:text-stone-300 transition-colors hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Reset
               </button>

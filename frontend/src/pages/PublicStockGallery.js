@@ -203,7 +203,7 @@ export default function PublicStockGallery() {
           {gallery.customer_label && <p className="mt-1 text-sm text-[#6F6259]">Prepared for {gallery.customer_label}</p>}
           <p className="mt-4 text-sm text-[#6F6259]">Enter the PIN sent with this private collection.</p>
           <input value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(event) => event.key === 'Enter' && unlock()} inputMode="numeric" autoFocus placeholder="4–6 digit PIN" className="mt-4 h-12 w-full rounded-lg border border-[#D9D0C6] px-3 text-center font-mono text-lg tracking-[0.3em] outline-none focus:border-[#9C7530]" />
-          {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+          {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
           <button onClick={unlock} disabled={unlocking} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white disabled:opacity-50">{unlocking ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />} View collection</button>
         </div>
       </main>
@@ -261,7 +261,7 @@ export default function PublicStockGallery() {
           {gallery.expires_at ? ` \u00b7 your selection is held until ${new Date(gallery.expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}
         </p>
         {!openedOnce && filteredItems.length > 0 && (
-          <p className="mb-3 animate-pulse text-center text-xs font-semibold text-[#7A1A2C]">Tap a photo to see it larger</p>
+          <p className="mb-3 text-center text-xs font-medium text-[#7A1A2C]">Tap a photo to see it larger</p>
         )}
         {filteredItems.length === 0 ? <div className="flex min-h-[40vh] flex-col items-center justify-center text-center text-[#766A61]"><ImageOff size={36} className="mb-3 text-[#B2A69D]" /><p className="font-semibold text-[#453930]">No items match</p><button type="button" onClick={() => { setSearch(''); setCategory(''); setPurity(''); setPriceBand(''); setSort(''); }} className="mt-2 text-sm font-semibold text-[#7A1A2C] hover:underline">Show all pieces</button></div> : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{filteredItems.map((item) => { const imageEntries = getStockImageEntries(item).map((entry) => ({ url: entry.reference, rotation: entry.rotation })); const imageUrl = imageEntries[0]?.url; return (

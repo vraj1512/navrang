@@ -219,27 +219,27 @@ const NotificationCenter = () => {
     <AppLayout>
       <div className="min-h-screen bg-[#FAFBFC] dark:bg-[#0F172A]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
         {/* ── HEADER ── */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
+        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
           <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500 grid place-items-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[#B58A3A] grid place-items-center flex-shrink-0">
                 <Bell className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-gray-900 dark:text-white leading-tight">Approvals & Alerts</h1>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                <h1 className="text-lg font-bold text-stone-900 dark:text-white leading-tight">Approvals & Alerts</h1>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400">
                   {isLoading ? 'Loading…' : `${pendingApprovals.length} pending · ${paymentReminders.length} reminders`}
                 </p>
               </div>
             </div>
-            <button onClick={fetchPendingApprovals} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors" title="Refresh">
-              <RefreshCw size={16} className={`text-gray-500 ${isLoading ? 'animate-spin' : ''}`} />
+            <button onClick={fetchPendingApprovals} className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-white/5 transition-colors" title="Refresh">
+              <RefreshCw size={16} className={`text-stone-500 dark:text-stone-400 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* ── TABS ── */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-100 dark:border-white/10 px-4 sm:px-6">
+        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6">
           <div className="mx-auto flex max-w-[1800px] gap-0">
             {[
               { id: 'approvals', label: 'Approvals', count: pendingApprovals.length, Icon: CheckCircle },
@@ -250,8 +250,8 @@ const NotificationCenter = () => {
                 onClick={() => setActiveTab(id)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors ${
                   activeTab === id
-                    ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                    ? 'border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
+                    : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 dark:hover:text-stone-300'
                 }`}
               >
                 <Icon size={14} />
@@ -259,8 +259,8 @@ const NotificationCenter = () => {
                 {count > 0 && (
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                     activeTab === id
-                      ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-                      : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-400'
+                      ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
+                      : 'bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-400'
                   }`}>{count}</span>
                 )}
               </button>
@@ -272,14 +272,14 @@ const NotificationCenter = () => {
         <div className="mx-auto max-w-[1800px] px-4 py-5 pb-24 sm:px-6 sm:pb-8">
 
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-3 text-gray-400">
+            <div className="flex flex-col items-center justify-center py-20 gap-3 text-stone-500 dark:text-stone-400">
               <RefreshCw size={28} className="animate-spin" />
               <span className="text-sm">Loading notifications…</span>
             </div>
           ) : totalCount === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-3 text-gray-400">
-              <CheckCircle size={40} className="text-emerald-300" />
-              <h3 className="text-base font-semibold text-gray-700 dark:text-gray-300">All Caught Up!</h3>
+            <div className="flex flex-col items-center justify-center py-20 gap-3 text-stone-500 dark:text-stone-400">
+              <CheckCircle size={40} className="text-[hsl(var(--success))]" />
+              <h3 className="text-base font-semibold text-stone-700 dark:text-stone-300">All Caught Up!</h3>
               <p className="text-sm">No pending notifications right now.</p>
             </div>
           ) : (
@@ -288,7 +288,7 @@ const NotificationCenter = () => {
               {/* ══ APPROVALS TAB ══ */}
               {activeTab === 'approvals' && (
                 <div className="mx-auto max-w-[1800px] px-4 pt-4 sm:px-6">
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
                     This screen still has bulk approve, edit-and-approve and PDF download. The
                     everyday queue now lives with the supplier ledger:{" "}
                     <a className="font-semibold underline" href="/approvals">
@@ -317,43 +317,43 @@ const NotificationCenter = () => {
                 <div className="space-y-3">
 
                   {paymentReminders.length === 0 ? (
-                    <div className="flex flex-col items-center py-16 gap-2 text-gray-400">
-                      <CheckCircle size={32} className="text-emerald-300" />
+                    <div className="flex flex-col items-center py-16 gap-2 text-stone-500 dark:text-stone-400">
+                      <CheckCircle size={32} className="text-[hsl(var(--success))]" />
                       <p className="text-sm font-medium">No payment reminders</p>
                     </div>
                   ) : paymentReminders.map((reminder) => (
                     <div key={reminder.id} className={`bg-white dark:bg-white/[0.03] rounded-2xl border overflow-hidden flex ${
                       reminder.reminder_type === 'overdue'
-                        ? 'border-red-200 dark:border-red-500/30'
-                        : 'border-amber-200 dark:border-amber-500/30'
+                        ? 'border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)]'
+                        : 'border-[#D9C9A8] dark:border-amber-500/30'
                     }`}>
-                      <div className={`w-1 flex-shrink-0 ${reminder.reminder_type === 'overdue' ? 'bg-red-500' : 'bg-amber-400'}`} />
+                      <div className={`w-1 flex-shrink-0 ${reminder.reminder_type === 'overdue' ? 'bg-destructive' : 'bg-[#B58A3A]'}`} />
                       <div className="flex-1 p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3">
                             <div className={`w-9 h-9 rounded-xl flex-shrink-0 grid place-items-center ${
-                              reminder.reminder_type === 'overdue' ? 'bg-red-50 dark:bg-red-500/10' : 'bg-amber-50 dark:bg-amber-500/10'
+                              reminder.reminder_type === 'overdue' ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]' : 'bg-[#E9D9B4]/40 dark:bg-amber-500/10'
                             }`}>
-                              <AlertTriangle size={16} className={reminder.reminder_type === 'overdue' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'} />
+                              <AlertTriangle size={16} className={reminder.reminder_type === 'overdue' ? 'text-destructive dark:text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'} />
                             </div>
                             <div>
                               <div className="flex items-center gap-2 mb-0.5">
                                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide ${
                                   reminder.reminder_type === 'overdue'
-                                    ? 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400'
-                                    : 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                                    ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive'
+                                    : 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#9C7530] dark:text-[#C89B4B]'
                                 }`}>
                                   {reminder.reminder_type === 'overdue' ? '⚠ Overdue' : 'Due Today'}
                                 </span>
                                 {reminder.status === 'sent' && (
-                                  <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+                                  <span className="text-[9px] font-medium text-[hsl(var(--success))] flex items-center gap-0.5">
                                     <CheckCircle size={9} /> Notified
                                   </span>
                                 )}
                               </div>
-                              <h3 className="text-[14px] font-bold text-gray-900 dark:text-white">{reminder.customer_name}</h3>
-                              <div className="flex items-center gap-3 mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                                <span className="font-bold text-gray-800 dark:text-gray-200 text-sm">{fmt(reminder.amount)}</span>
+                              <h3 className="text-[14px] font-bold text-stone-900 dark:text-white">{reminder.customer_name}</h3>
+                              <div className="flex items-center gap-3 mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                                <span className="font-bold text-stone-800 dark:text-stone-200 text-sm">{fmt(reminder.amount)}</span>
                                 <span className="flex items-center gap-1"><Clock size={9} />{new Date(reminder.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
                               </div>
                             </div>
@@ -361,7 +361,7 @@ const NotificationCenter = () => {
                           <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 flex-shrink-0">
                             <button
                               onClick={() => navigate(`/customer-installments?customer_id=${reminder.customer_id}`)}
-                              className="flex items-center gap-1 text-xs bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 px-2.5 py-1.5 rounded-lg font-semibold hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors"
+                              className="flex items-center gap-1 text-xs bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9] px-2.5 py-1.5 rounded-lg font-semibold hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors"
                             >
                               <Eye size={11} /> View
                             </button>
@@ -376,7 +376,7 @@ const NotificationCenter = () => {
                                   toast.error(`Failed: ${typeof detail === 'object' ? JSON.stringify(detail) : detail}`);
                                 }
                               }}
-                              className="flex items-center gap-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg font-semibold transition-colors"
+                              className="flex items-center gap-1 text-xs bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-2.5 py-1.5 rounded-lg font-semibold transition-colors"
                             >
                               <CheckCircle size={11} /> Mark Paid
                             </button>
@@ -395,26 +395,26 @@ const NotificationCenter = () => {
       {/* ══ REJECT MODAL ══ */}
       {showRejectModal && selectedApproval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setShowRejectModal(false)}>
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-slate-100 dark:border-white/10">
-              <h2 className="font-bold text-gray-900 dark:text-white text-base">Reject Entry</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="p-5 border-b border-stone-100 dark:border-white/10">
+              <h2 className="font-bold text-stone-900 dark:text-white text-base">Reject Entry</h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                 {getSupplierName(selectedApproval)} — {formatAmount(selectedApproval.data, selectedApproval.type)}
               </p>
             </div>
             <div className="p-5">
-              <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 block mb-1.5">Reason for rejection *</label>
+              <label className="text-xs font-semibold text-stone-700 dark:text-stone-300 block mb-1.5">Reason for rejection *</label>
               <textarea
                 value={rejectReason}
                 onChange={e => setRejectReason(e.target.value)}
                 placeholder="Explain why this entry is being rejected…"
-                className="w-full border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-red-400 dark:focus:border-red-500 bg-white dark:bg-white/5 text-gray-900 dark:text-white resize-none"
+                className="w-full border border-stone-200 dark:border-white/10 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--destructive)/0.3)] dark:focus:border-[hsl(var(--destructive)/0.3)] bg-white dark:bg-white/5 text-stone-900 dark:text-white resize-none"
                 rows={4}
                 autoFocus
               />
               <div className="flex gap-2 mt-4">
-                <button onClick={() => setShowRejectModal(false)} className="flex-1 py-2.5 rounded-xl text-sm text-gray-600 dark:text-gray-400 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors font-semibold">Cancel</button>
-                <button onClick={handleReject} disabled={!rejectReason.trim()} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 transition-colors">Reject Entry</button>
+                <button onClick={() => setShowRejectModal(false)} className="flex-1 py-2.5 rounded-xl text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 transition-colors font-semibold">Cancel</button>
+                <button onClick={handleReject} disabled={!rejectReason.trim()} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-destructive hover:bg-destructive disabled:opacity-50 transition-colors">Reject Entry</button>
               </div>
             </div>
           </div>
@@ -424,18 +424,18 @@ const NotificationCenter = () => {
       {/* ══ EDIT & APPROVE MODAL ══ */}
       {showEditModal && selectedApproval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setShowEditModal(false)}>
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between sticky top-0 bg-white dark:bg-gray-900">
+          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="p-5 border-b border-stone-100 dark:border-white/10 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900">
               <div>
-                <h2 className="font-bold text-gray-900 dark:text-white text-base">Edit &amp; Approve</h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{getSupplierName(selectedApproval)}</p>
+                <h2 className="font-bold text-stone-900 dark:text-white text-base">Edit &amp; Approve</h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{getSupplierName(selectedApproval)}</p>
               </div>
-              <button onClick={() => setShowEditModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-gray-500"><XCircle size={18} /></button>
+              <button onClick={() => setShowEditModal(false)} className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-white/10 text-stone-500 dark:text-stone-400"><XCircle size={18} /></button>
             </div>
             <div className="p-5 space-y-4">
               {selectedApproval.type === 'jewellery_entry' && editedData.items && editedData.items.map((item, i) => (
-                <div key={i} className="border border-slate-100 dark:border-white/10 rounded-xl p-4 space-y-3">
-                  <h4 className="font-bold text-gray-800 dark:text-gray-200 text-sm">{item.supplier_name} — Item {i + 1}</h4>
+                <div key={i} className="border border-stone-100 dark:border-white/10 rounded-xl p-4 space-y-3">
+                  <h4 className="font-bold text-stone-800 dark:text-stone-200 text-sm">{item.supplier_name} — Item {i + 1}</h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     {[
                       { k: 'gross_weight', l: 'Gross Weight (g)', type: 'number' },
@@ -446,7 +446,7 @@ const NotificationCenter = () => {
                       { k: 'extra_charges', l: 'Extra Charges (₹)', type: 'number' },
                     ].map(({ k, l, type }) => (
                       <div key={k}>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 block mb-1">{l}</label>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 block mb-1">{l}</label>
                         <input
                           type={type}
                           value={item[k] || ''}
@@ -457,12 +457,12 @@ const NotificationCenter = () => {
                             newItems[i].fine_payable = fp;
                             setEditedData({ items: newItems });
                           }}
-                          className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-blue-400 bg-white dark:bg-white/5 text-gray-900 dark:text-white"
+                          className="w-full border border-stone-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-border bg-white dark:bg-white/5 text-stone-900 dark:text-white"
                         />
                       </div>
                     ))}
                   </div>
-                  <div className="bg-emerald-50 dark:bg-emerald-500/10 rounded-lg px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
+                  <div className="bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-lg px-3 py-2 text-xs text-[hsl(var(--success))] font-semibold">
                     Fine Payable: {fmtG(item.fine_payable)}
                   </div>
                 </div>
@@ -471,12 +471,12 @@ const NotificationCenter = () => {
               {selectedApproval.type === 'settlement' && (
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 block mb-1">Amount</label>
-                    <input type="number" value={editedData.amount || ''} onChange={e => setEditedData(p => ({ ...p, amount: parseFloat(e.target.value) || 0 }))} className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-blue-400 bg-white dark:bg-white/5 text-gray-900 dark:text-white" />
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 block mb-1">Amount</label>
+                    <input type="number" value={editedData.amount || ''} onChange={e => setEditedData(p => ({ ...p, amount: parseFloat(e.target.value) || 0 }))} className="w-full border border-stone-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-border bg-white dark:bg-white/5 text-stone-900 dark:text-white" />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 block mb-1">Payment Mode</label>
-                    <select value={editedData.mode || ''} onChange={e => setEditedData(p => ({ ...p, mode: e.target.value }))} className="w-full border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-blue-400 bg-white dark:bg-white/5 text-gray-900 dark:text-white">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 block mb-1">Payment Mode</label>
+                    <select value={editedData.mode || ''} onChange={e => setEditedData(p => ({ ...p, mode: e.target.value }))} className="w-full border border-stone-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:border-border bg-white dark:bg-white/5 text-stone-900 dark:text-white">
                       {['Cash', 'Bank Transfer', 'Cheque', 'UPI', 'RTGS', 'NEFT'].map(m => <option key={m} value={m}>{m}</option>)}
                     </select>
                   </div>
@@ -484,8 +484,8 @@ const NotificationCenter = () => {
               )}
 
               <div className="flex gap-2 pt-2">
-                <button onClick={() => setShowEditModal(false)} className="flex-1 py-2.5 rounded-xl text-sm text-gray-600 dark:text-gray-400 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 font-semibold transition-colors">Cancel</button>
-                <button onClick={handleEditAndApprove} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors">Save &amp; Approve</button>
+                <button onClick={() => setShowEditModal(false)} className="flex-1 py-2.5 rounded-xl text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 font-semibold transition-colors">Cancel</button>
+                <button onClick={handleEditAndApprove} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] transition-colors">Save &amp; Approve</button>
               </div>
             </div>
           </div>

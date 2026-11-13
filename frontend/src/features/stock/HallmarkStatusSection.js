@@ -19,8 +19,8 @@ const STATES = [
     Icon: ShieldCheck,
     label: 'BIS hallmark present',
     detail: 'The BIS triangle mark is visible. Add the HUID number when it becomes available.',
-    border: 'border-emerald-300 bg-emerald-50/70',
-    tone: 'text-emerald-800',
+    border: 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)]',
+    tone: 'text-[hsl(var(--success))]',
   },
   {
     value: 'not_hallmarked',
@@ -29,8 +29,8 @@ const STATES = [
     Icon: CircleSlash2,
     label: 'Not yet hallmarked',
     detail: 'No hallmark stamp. This item needs to be sent to a hallmarking centre.',
-    border: 'border-amber-200 bg-amber-50/60',
-    tone: 'text-amber-700',
+    border: 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-amber-50/60',
+    tone: 'text-[#9C7530] dark:text-[#C89B4B]',
   },
 ];
 
@@ -87,7 +87,7 @@ export default function HallmarkStatusSection({ hallmarkState, hasBisHallmark, h
         })}
       </div>
       {effectiveHallmarkState === 'not_hallmarked' && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2.5 text-[11px] text-[#9C7530] dark:text-[#C89B4B]">
           <CircleSlash2 size={13} className="mt-0.5 shrink-0" />
           <span>It will appear in <strong>Needs Hallmarking</strong> so it can be sent to the centre later.</span>
         </div>
@@ -99,7 +99,7 @@ export default function HallmarkStatusSection({ hallmarkState, hasBisHallmark, h
         </div>
       )}
       {effectiveHallmarkState === 'stamped_no_huid' && hasBisHallmark && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[11px] text-emerald-800">
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] px-3 py-2.5 text-[11px] text-[hsl(var(--success))]">
           <ShieldCheck size={13} className="mt-0.5 shrink-0" />
           <span>BIS hallmark is saved. Add the HUID number when it becomes available.</span>
         </div>

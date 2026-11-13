@@ -73,8 +73,8 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
               onClick={() => switchTab('entries')}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === 'entries'
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'text-gray-500 hover:bg-gray-100'
+                  ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                  : 'text-stone-500 dark:text-stone-400 hover:bg-stone-100'
               }`}
             >
               Jewellery Items
@@ -83,8 +83,8 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
               onClick={() => switchTab('invoices')}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === 'invoices'
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'text-gray-500 hover:bg-gray-100'
+                  ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                  : 'text-stone-500 dark:text-stone-400 hover:bg-stone-100'
               }`}
             >
               Invoice Photos
@@ -92,7 +92,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:bg-gray-100 rounded-lg"
+            className="p-1.5 text-stone-500 dark:text-stone-400 hover:bg-stone-100 rounded-lg"
             aria-label="Close"
           >
             <X size={18} />
@@ -104,24 +104,24 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
           {loading ? (
             <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="aspect-square bg-slate-200 animate-pulse rounded-lg" />
+                <div key={i} className="aspect-square bg-stone-200 animate-pulse rounded-lg" />
               ))}
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+            <div className="flex flex-col items-center justify-center py-12 text-stone-500 dark:text-stone-400">
               <p className="text-sm mb-3">{error}</p>
               <button
                 onClick={() => setRetryKey(k => k + 1)}
-                className="text-sm px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg"
+                className="text-sm px-3 py-1.5 bg-stone-100 hover:bg-stone-200 rounded-lg"
               >
                 Retry
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-gray-400">
+            <div className="flex flex-col items-center justify-center py-12 text-stone-500 dark:text-stone-400">
               <Images size={40} className="mb-3 opacity-40" />
               <p className="text-sm">No images found</p>
-              <p className="text-xs mt-1 text-gray-300">
+              <p className="text-xs mt-1 text-stone-300">
                 {activeTab === 'entries'
                   ? 'Upload photos in Jewellery Entries to see them here'
                   : 'Photos attached to invoice items will appear here'}
@@ -133,7 +133,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
                 <button
                   key={`${img.image_url}-${i}`}
                   type="button"
-                  className="aspect-square relative overflow-hidden rounded-lg border-2 border-transparent hover:border-amber-500 focus:border-amber-500 focus:outline-none cursor-pointer transition-all group"
+                  className="aspect-square relative overflow-hidden rounded-lg border-2 border-transparent hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] focus:outline-none cursor-pointer transition-colors group"
                   onClick={() => { onSelect(img.image_url); onClose(); }}
                   title={img.description}
                 >
@@ -149,9 +149,9 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
                   {/* Fallback shown when img fails to load */}
                   <span
                     style={{ display: 'none' }}
-                    className="absolute inset-0 bg-slate-100 flex items-center justify-center"
+                    className="absolute inset-0 bg-stone-100 flex items-center justify-center"
                   >
-                    <Images size={20} className="text-slate-300" />
+                    <Images size={20} className="text-stone-300" />
                   </span>
                   {/* Description overlay on hover */}
                   <span className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-xs p-1 opacity-0 group-hover:opacity-100 transition-opacity truncate text-left">
@@ -165,13 +165,13 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
 
         {/* Footer: image count + pagination */}
         {!loading && !error && total > 0 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t flex-shrink-0 text-sm text-gray-600">
+          <div className="flex items-center justify-between px-4 py-3 border-t flex-shrink-0 text-sm text-stone-600 dark:text-stone-300">
             <span>{total} image{total !== 1 ? 's' : ''}</span>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPage(p => p - 1)}
                 disabled={page === 1}
-                className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1.5 rounded hover:bg-stone-100 disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label="Previous page"
               >
                 <ChevronLeft size={16} />
@@ -180,7 +180,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
               <button
                 onClick={() => setPage(p => p + 1)}
                 disabled={!hasNext}
-                className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1.5 rounded hover:bg-stone-100 disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label="Next page"
               >
                 <ChevronRight size={16} />

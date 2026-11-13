@@ -413,14 +413,14 @@ const OrderDetail = () => {
 
   const getStatusColor = (status) => {
     const colors = {
-      'booked': 'bg-gradient-to-r from-blue-500 to-blue-600',
-      'in_progress': 'bg-gradient-to-r from-emerald-500 to-yellow-500',
-      'ready': 'bg-gradient-to-r from-green-500 to-emerald-500',
-      'delivered': 'bg-gradient-to-r from-gray-500 to-gray-600',
-      'on_hold': 'bg-gradient-to-r from-orange-500 to-orange-600',
-      'cancelled': 'bg-gradient-to-r from-red-500 to-red-600'
+      'booked': 'bg-primary',
+      'in_progress': 'bg-[hsl(var(--success))]',
+      'ready': 'bg-[hsl(var(--success))]',
+      'delivered': 'bg-primary',
+      'on_hold': 'bg-[#B58A3A]',
+      'cancelled': 'bg-destructive'
     };
-    return colors[status] || 'bg-gradient-to-r from-gray-500 to-gray-600';
+    return colors[status] || 'bg-primary';
   };
 
   const getStatusLabel = (status) => {
@@ -455,9 +455,9 @@ const OrderDetail = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br bg-gray-50 p-4">
-        <Card className="p-8 animate-pulse bg-white/80 border-gray-200">
-          <div className="h-40 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded"></div>
+      <div className="min-h-screen bg-stone-50 p-4">
+        <Card className="p-8 animate-pulse bg-card border-stone-200">
+          <div className="h-40 bg-[hsl(var(--success)/0.08)] rounded"></div>
         </Card>
       </div>
     );
@@ -465,15 +465,15 @@ const OrderDetail = () => {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-gradient-to-br bg-gray-50 p-4">
-        <Card className="p-8 text-center bg-white/80 backdrop-blur-sm border-gray-200">
-          <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Package className="h-8 w-8 text-emerald-600" />
+      <div className="min-h-screen bg-stone-50 p-4">
+        <Card className="p-8 text-center bg-white/80 backdrop-blur-sm border-stone-200">
+          <div className="bg-[hsl(var(--success)/0.08)] w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Package className="h-8 w-8 text-[hsl(var(--success))]" />
           </div>
-          <p className="text-emerald-900 font-semibold mb-4">Order not found</p>
+          <p className="text-[hsl(var(--success))] font-semibold mb-4">Order not found</p>
           <Button
             onClick={() => navigate('/orders')}
-            className="bg-gradient-to-r from-emerald-600 to-yellow-600 hover:from-emerald-700 hover:to-yellow-700 text-white font-bold"
+            className="bg-[hsl(var(--success))] text-white font-bold"
           >
             Back to Orders
           </Button>
@@ -483,9 +483,9 @@ const OrderDetail = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-24 md:pb-0">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-24 md:pb-0">
       {/* 🏆 LUXURY GOLD HEADER */}
-      <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
+      <div className="bg-[hsl(var(--success))] shadow-2xl sticky top-0 z-10">
         <div className="p-3 md:p-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2 md:gap-3">
@@ -493,20 +493,20 @@ const OrderDetail = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate('/orders')}
-                className="text-white hover:bg-white/20 backdrop-blur-sm p-2"
+                className="text-white hover:bg-white/15 p-2"
               >
                 <ArrowLeft className="h-4 w-4 md:h-5 md:w-5" />
               </Button>
               <div className="flex items-center gap-2 md:gap-3">
-                <div className="bg-white/20 backdrop-blur-sm p-1.5 md:p-2 rounded-lg md:rounded-xl">
-                  <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6 text-white animate-pulse" />
+                <div className="bg-white/15 p-1.5 md:p-2 rounded-lg md:rounded-xl">
+                  <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6 text-white" />
                 </div>
                 <div>
                   <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     {order.order_number}
-                    <Star className="h-3 w-3 md:h-4 md:w-4 text-yellow-200 animate-pulse" />
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[#9C7530] dark:text-[#C89B4B] animate-pulse" />
                   </h1>
-                  <p className="text-[10px] md:text-xs text-emerald-100">Premium Jewellery Order</p>
+                  <p className="text-[10px] md:text-xs text-[hsl(var(--success))]">Premium Jewellery Order</p>
                 </div>
               </div>
             </div>
@@ -520,7 +520,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => setShowStatusModal(true)}
-              className="bg-gradient-to-r from-purple-500 to-purple-600 text-white hover:from-purple-600 hover:to-purple-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              className="bg-primary text-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
               <Star className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               <span className="hidden sm:inline">Change</span> Status
@@ -528,7 +528,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => navigate(`/orders/${id}/edit`)}
-              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              className="bg-white/90 text-[hsl(var(--success))] hover:bg-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
               <Edit className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               Edit
@@ -536,7 +536,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => setShowCloneModal(true)}
-              className="bg-gradient-to-r from-indigo-500 to-indigo-600 text-white hover:from-indigo-600 hover:to-indigo-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              className="bg-primary text-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
               <Copy className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               Clone
@@ -544,7 +544,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => downloadPdf(`/orders/${id}/pdf`, `Order_${order.order_number}.pdf`)}
-              className="bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              className="bg-primary text-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
               <Download className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               PDF
@@ -553,7 +553,7 @@ const OrderDetail = () => {
               <Button
                 size="sm"
                 onClick={() => setShowDeliveryModal(true)}
-                className="bg-gradient-to-r from-green-600 to-emerald-700 text-white hover:from-green-700 hover:to-emerald-800 font-semibold animate-pulse text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+                className="bg-[hsl(var(--success))] text-white font-semibold animate-pulse text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
               >
                 <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                 Deliver
@@ -563,7 +563,7 @@ const OrderDetail = () => {
               <Button
                 size="sm"
                 onClick={handleWhatsAppUpdate}
-                className="bg-gradient-to-r from-green-500 to-teal-500 text-white hover:from-green-600 hover:to-teal-600 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+                className="bg-[hsl(var(--success))] text-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
               >
                 <MessageCircle className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                 WhatsApp
@@ -572,7 +572,7 @@ const OrderDetail = () => {
             <Button
               size="sm"
               onClick={() => setShowPaymentModal(true)}
-              className="bg-white/90 text-emerald-700 hover:bg-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+              className="bg-white/90 text-[hsl(var(--success))] hover:bg-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
             >
               <Plus className="h-3 w-3 md:h-4 md:w-4 mr-1" />
               <span className="hidden sm:inline">Add</span> Payment
@@ -581,7 +581,7 @@ const OrderDetail = () => {
               <Button
                 size="sm"
                 onClick={() => setShowForceDeleteModal(true)}
-                className="bg-gradient-to-r from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+                className="bg-destructive text-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
               >
                 <Trash2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                 <span className="hidden sm:inline">Force</span> Delete
@@ -596,48 +596,48 @@ const OrderDetail = () => {
 
       <div className="p-3 md:p-4 space-y-3 md:space-y-4">
         {/* Customer Info - Premium Card */}
-        <Card className="p-4 md:p-5 bg-gradient-to-br from-white via-amber-50/30 to-yellow-50/30 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-1.5 md:p-2 rounded-lg">
-              <User className="h-4 w-4 md:h-5 md:w-5 text-emerald-600" />
+        <Card className="p-4 md:p-5 bg-background backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-[hsl(var(--success))] flex items-center gap-2">
+            <div className="bg-[hsl(var(--success)/0.08)] p-1.5 md:p-2 rounded-lg">
+              <User className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
             </div>
             Customer Information
           </h3>
           <div className="space-y-3">
-            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-gray-200">
-              <User className="h-5 w-5 text-emerald-600" />
+            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-stone-200">
+              <User className="h-5 w-5 text-[hsl(var(--success))]" />
               <div>
-                <p className="text-xs text-emerald-700">Name</p>
-                <p className="font-bold text-emerald-900">{order.customer_name}</p>
+                <p className="text-xs text-[hsl(var(--success))]">Name</p>
+                <p className="font-bold text-[hsl(var(--success))]">{order.customer_name}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-gray-200">
-              <Phone className="h-5 w-5 text-emerald-600" />
+            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-stone-200">
+              <Phone className="h-5 w-5 text-[hsl(var(--success))]" />
               <div>
-                <p className="text-xs text-emerald-700">Phone</p>
+                <p className="text-xs text-[hsl(var(--success))]">Phone</p>
                 <a
                   href={`tel:${order.customer_phone}`}
-                  className="font-bold text-blue-600 hover:underline"
+                  className="font-bold text-[#5C4A3F] dark:text-[#CBBBA9] hover:underline"
                 >
                   {order.customer_phone}
                 </a>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded-lg border border-gray-300">
-              <Calendar className="h-5 w-5 text-emerald-700" />
+            <div className="flex items-center gap-3 p-3 bg-[hsl(var(--success)/0.08)] rounded-lg border border-stone-300">
+              <Calendar className="h-5 w-5 text-[hsl(var(--success))]" />
               <div>
-                <p className="text-xs text-emerald-700">Expected Delivery</p>
-                <p className="font-bold text-emerald-900">{formatDate(order.expected_delivery_date)}</p>
+                <p className="text-xs text-[hsl(var(--success))]">Expected Delivery</p>
+                <p className="font-bold text-[hsl(var(--success))]">{formatDate(order.expected_delivery_date)}</p>
               </div>
             </div>
           </div>
         </Card>
 
         {/* Order Items - Showcase Design */}
-        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-emerald-100 to-yellow-100 p-1.5 md:p-2 rounded-lg">
-              <Package className="h-4 w-4 md:h-5 md:w-5 text-emerald-600" />
+        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-[hsl(var(--success))] flex items-center gap-2">
+            <div className="bg-[hsl(var(--success)/0.08)] p-1.5 md:p-2 rounded-lg">
+              <Package className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
             </div>
             Order Items ({order.items?.length || 0})
           </h3>
@@ -645,39 +645,39 @@ const OrderDetail = () => {
             {order.items && order.items.map((item, idx) => (
               <div
                 key={item.id || idx}
-                className="p-4 bg-gradient-to-br bg-gray-50 rounded-xl border-2 border-gray-200 hover:border-gray-400 transition-all duration-300 hover:shadow-lg"
+                className="p-4 bg-stone-50 rounded-xl border-2 border-stone-200 hover:border-stone-400 transition-colors duration-300 hover:shadow-lg"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      <p className="font-bold text-lg text-emerald-900">{item.item_type}</p>
+                      <CheckCircle2 className="h-4 w-4 text-[hsl(var(--success))]" />
+                      <p className="font-bold text-lg text-[hsl(var(--success))]">{item.item_type}</p>
                     </div>
-                    <p className="text-sm text-emerald-700">{item.description}</p>
+                    <p className="text-sm text-[hsl(var(--success))]">{item.description}</p>
                   </div>
-                  <Badge className="bg-gradient-to-r from-emerald-500 to-yellow-500 text-white border-0 shadow-md">
+                  <Badge className="bg-[hsl(var(--success))] text-white border-0 shadow-md">
                     {item.purity}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">
-                  <div className="text-center p-2 bg-white/60 rounded-lg border border-gray-200">
-                    <p className="text-xs text-emerald-700">Weight</p>
-                    <p className="font-bold text-emerald-900">{item.estimated_weight_grams}g</p>
+                  <div className="text-center p-2 bg-white/60 rounded-lg border border-stone-200">
+                    <p className="text-xs text-[hsl(var(--success))]">Weight</p>
+                    <p className="font-bold text-[hsl(var(--success))]">{item.estimated_weight_grams}g</p>
                   </div>
-                  <div className="text-center p-2 bg-white/60 rounded-lg border border-gray-200">
-                    <p className="text-xs text-emerald-700">Rate</p>
-                    <p className="font-bold text-emerald-900">₹{item.locked_gold_rate}/g</p>
+                  <div className="text-center p-2 bg-white/60 rounded-lg border border-stone-200">
+                    <p className="text-xs text-[hsl(var(--success))]">Rate</p>
+                    <p className="font-bold text-[hsl(var(--success))]">₹{item.locked_gold_rate}/g</p>
                   </div>
-                  <div className="text-center p-2 bg-gradient-to-r from-emerald-100 to-yellow-100 rounded-lg border border-gray-300">
-                    <p className="text-xs text-emerald-700">Total</p>
-                    <p className="font-bold text-emerald-900">{formatCurrency(item.item_total)}</p>
+                  <div className="text-center p-2 bg-[hsl(var(--success)/0.08)] rounded-lg border border-stone-300">
+                    <p className="text-xs text-[hsl(var(--success))]">Total</p>
+                    <p className="font-bold text-[hsl(var(--success))]">{formatCurrency(item.item_total)}</p>
                   </div>
                 </div>
 
                 {/* Item Design Images Gallery */}
                 {item.design_images && item.design_images.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-gray-200">
-                    <p className="text-xs text-emerald-700 font-semibold mb-2 flex items-center gap-1">
+                  <div className="mt-4 pt-3 border-t border-stone-200">
+                    <p className="text-xs text-[hsl(var(--success))] font-semibold mb-2 flex items-center gap-1">
                       <ImageIcon className="h-3 w-3" />
                       Design Images ({item.design_images.length})
                     </p>
@@ -687,7 +687,7 @@ const OrderDetail = () => {
                           <img
                             src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
                             alt={`${item.item_type} design ${imgIdx + 1}`}
-                            className="w-full aspect-square object-cover rounded-lg border-2 border-emerald-500 shadow-md cursor-pointer hover:scale-105 transition-transform"
+                            className="w-full aspect-square object-cover rounded-lg border-2 border-[hsl(var(--success)/0.3)] shadow-md cursor-pointer transition-transform"
                             onClick={() => window.open(`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`, '_blank')}
                             onError={(e) => {
                               e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2YzZjRmNiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5Y2EzYWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj5JbWFnZSBOb3QgRm91bmQ8L3RleHQ+PC9zdmc+';
@@ -706,7 +706,7 @@ const OrderDetail = () => {
                 )}
 
                 {/* Karigar Progress Section */}
-                <div className="mt-3 pt-3 border-t-2 border-gray-200 space-y-3">
+                <div className="mt-3 pt-3 border-t-2 border-stone-200 space-y-3">
                   {/* Progress Bar: Booked → In Progress → Done */}
                   {(() => {
                     const step = getItemProgressStep(item.item_status);
@@ -714,14 +714,14 @@ const OrderDetail = () => {
                     const progressPct = step === 0 ? '0%' : step === 1 ? '50%' : '100%';
                     return (
                       <div>
-                        <div className="flex justify-between text-xs text-gray-500 mb-1">
+                        <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400 mb-1">
                           {steps.map((s, i) => (
-                            <span key={s} className={i <= step ? 'font-semibold text-emerald-700' : ''}>{s}</span>
+                            <span key={s} className={i <= step ? 'font-semibold text-[hsl(var(--success))]' : ''}>{s}</span>
                           ))}
                         </div>
-                        <div className="relative h-2 rounded-full bg-gray-200 overflow-hidden">
+                        <div className="relative h-2 rounded-full bg-stone-200 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${step === 0 ? 'bg-blue-400' : step === 1 ? 'bg-amber-400' : 'bg-green-500'}`}
+                            className={`h-full rounded-full transition-colors duration-500 ${step === 0 ? 'bg-blue-400' : step === 1 ? 'bg-[#B58A3A]' : 'bg-[hsl(var(--success))]'}`}
                             style={{ width: progressPct }}
                           />
                         </div>
@@ -732,19 +732,19 @@ const OrderDetail = () => {
                   {/* Karigar name and expected completion */}
                   <div className="flex flex-wrap gap-2 text-xs">
                     {item.karigar_name && (
-                      <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2 py-1 rounded-full">
+                      <span className="flex items-center gap-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] px-2 py-1 rounded-full">
                         <User className="h-3 w-3" />
                         {item.karigar_name}
                       </span>
                     )}
                     {item.expected_completion_date && (
-                      <span className="flex items-center gap-1 bg-blue-50 border border-blue-200 text-blue-700 px-2 py-1 rounded-full">
+                      <span className="flex items-center gap-1 bg-[#F1ECE3] dark:bg-[#2A231D] border border-border text-[#5C4A3F] dark:text-[#CBBBA9] px-2 py-1 rounded-full">
                         <Calendar className="h-3 w-3" />
                         {formatDate(item.expected_completion_date)}
                       </span>
                     )}
                     {item.item_status && (
-                      <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700 border-gray-300 capitalize">
+                      <Badge variant="secondary" className="text-xs bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-stone-300 capitalize">
                         {item.item_status}
                       </Badge>
                     )}
@@ -755,7 +755,7 @@ const OrderDetail = () => {
                     <Button
                       size="sm"
                       onClick={() => handleMarkItemDone(item.id)}
-                      className="h-8 px-3 text-xs bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold"
+                      className="h-8 px-3 text-xs bg-[hsl(var(--success))] text-white font-semibold"
                     >
                       <CheckCircle2 className="h-3 w-3 mr-1.5" />
                       Mark Done
@@ -768,53 +768,53 @@ const OrderDetail = () => {
         </Card>
 
         {/* Financial Summary - Premium Gold Card */}
-        <Card className="p-4 md:p-5 bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-2xl">
+        <Card className="p-4 md:p-5 bg-[hsl(var(--success))] border-0 shadow-2xl">
           <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-white flex items-center gap-2 drop-shadow-lg">
-            <div className="bg-white/20 backdrop-blur-sm p-1.5 md:p-2 rounded-lg">
+            <div className="bg-white/15 p-1.5 md:p-2 rounded-lg">
               <IndianRupee className="h-4 w-4 md:h-5 md:w-5 text-white" />
             </div>
             Financial Summary
           </h3>
           <div className="space-y-3 text-white">
-            <div className="flex justify-between text-emerald-100">
+            <div className="flex justify-between text-[hsl(var(--success))]">
               <span>Subtotal</span>
               <span className="font-semibold">{formatCurrency(order.subtotal || 0)}</span>
             </div>
             {order.discount_amount > 0 && (
-              <div className="flex justify-between text-yellow-100">
+              <div className="flex justify-between text-amber-100">
                 <span>Discount {order.discount_percent && `(${order.discount_percent}%)`}</span>
                 <span className="font-semibold">- {formatCurrency(order.discount_amount)}</span>
               </div>
             )}
-            <div className="flex justify-between text-emerald-100">
+            <div className="flex justify-between text-[hsl(var(--success))]">
               <span>After Discount</span>
               <span className="font-semibold">{formatCurrency((order.subtotal || 0) - (order.discount_amount || 0))}</span>
             </div>
             {order.gst_applicable ? (
               <>
-                <div className="flex justify-between text-green-100">
+                <div className="flex justify-between text-[hsl(var(--success))]">
                   <span>CGST (1.5%)</span>
                   <span className="font-semibold">{formatCurrency(order.cgst || 0)}</span>
                 </div>
-                <div className="flex justify-between text-green-100">
+                <div className="flex justify-between text-[hsl(var(--success))]">
                   <span>SGST (1.5%)</span>
                   <span className="font-semibold">{formatCurrency(order.sgst || 0)}</span>
                 </div>
               </>
             ) : order.hallmark_charges > 0 && (
-              <div className="flex justify-between text-emerald-100">
+              <div className="flex justify-between text-[hsl(var(--success))]">
                 <span>Hallmark Charges</span>
                 <span className="font-semibold">+ {formatCurrency(order.hallmark_charges)}</span>
               </div>
             )}
             <div className="flex justify-between text-2xl font-bold pt-3 border-t-2 border-white/30 drop-shadow-lg">
               <span className="flex items-center gap-2">
-                <CheckCircle2 className="h-6 w-6 animate-pulse" />
+                <CheckCircle2 className="h-6 w-6" />
                 GRAND TOTAL
               </span>
               <span>{formatCurrency(order.grand_total)}</span>
             </div>
-            <div className="flex justify-between text-green-100 pt-3 border-t border-white/20">
+            <div className="flex justify-between text-[hsl(var(--success))] pt-3 border-t border-white/20">
               <span>Total Paid</span>
               <span className="font-semibold">{formatCurrency(order.total_paid)}</span>
             </div>
@@ -824,7 +824,7 @@ const OrderDetail = () => {
             </div>
 
             {/* Payment Progress */}
-            <div className="mt-4 p-4 bg-white/20 backdrop-blur-sm rounded-lg">
+            <div className="mt-4 p-4 bg-white/15 rounded-lg">
               <div className="flex items-center justify-between text-sm mb-2">
                 <span className="text-white font-semibold">Payment Progress</span>
                 <span className="font-bold text-white drop-shadow">
@@ -833,7 +833,7 @@ const OrderDetail = () => {
               </div>
               <div className="w-full bg-white/30 rounded-full h-3 overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-white via-emerald-100 to-white h-3 rounded-full transition-all duration-500 shadow-lg"
+                  className="bg-background h-3 rounded-full transition-colors duration-500 shadow-lg"
                   style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
                 ></div>
               </div>
@@ -842,15 +842,15 @@ const OrderDetail = () => {
         </Card>
 
         {/* Payment History — Timeline Layout */}
-        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-emerald-900 flex items-center gap-2">
-            <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-1.5 md:p-2 rounded-lg">
-              <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
+        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+          <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-[hsl(var(--success))] flex items-center gap-2">
+            <div className="bg-[hsl(var(--success)/0.08)] p-1.5 md:p-2 rounded-lg">
+              <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
             </div>
             Payment History ({payments.length})
           </h3>
           {payments.length === 0 ? (
-            <div className="text-center py-8 text-gray-400">
+            <div className="text-center py-8 text-stone-500 dark:text-stone-400">
               <IndianRupee className="h-10 w-10 mx-auto mb-2 opacity-40" />
               <p className="text-sm">No payments recorded yet</p>
             </div>
@@ -862,51 +862,51 @@ const OrderDetail = () => {
                 {payments.map((payment) => (
                   <div key={payment.id} className="relative flex gap-4">
                     {/* Timeline dot */}
-                    <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md border-2 border-white ${payment.is_gold_payment ? 'bg-yellow-400' : 'bg-green-500'}`}>
+                    <div className={`relative z-10 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md border-2 border-white ${payment.is_gold_payment ? 'bg-[#B58A3A]' : 'bg-[hsl(var(--success))]'}`}>
                       <IndianRupee className="h-3.5 w-3.5 text-white" />
                     </div>
                     {/* Payment card */}
                     <div className="flex-1 pb-2">
-                      <div className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 shadow-sm">
+                      <div className="p-4 bg-[hsl(var(--success)/0.08)] rounded-xl border-2 border-[hsl(var(--success)/0.3)] shadow-sm">
                         <div className="flex items-start justify-between mb-2">
                           <div>
-                            <p className="font-bold text-xl text-green-700">{formatCurrency(payment.amount)}</p>
+                            <p className="font-bold text-xl text-[hsl(var(--success))]">{formatCurrency(payment.amount)}</p>
                             {payment.receipt_number && (
-                              <p className="text-xs text-green-600 mt-0.5">{payment.receipt_number}</p>
+                              <p className="text-xs text-[hsl(var(--success))] mt-0.5">{payment.receipt_number}</p>
                             )}
                           </div>
                           <div className="text-right flex flex-col items-end gap-1">
-                            <p className="text-sm text-green-700 font-semibold">{formatDate(payment.payment_date)}</p>
-                            <Badge className="bg-green-600 text-white text-xs border-0 capitalize">
+                            <p className="text-sm text-[hsl(var(--success))] font-semibold">{formatDate(payment.payment_date)}</p>
+                            <Badge className="bg-[hsl(var(--success))] text-white text-xs border-0 capitalize">
                               {payment.payment_method}
                             </Badge>
                           </div>
                         </div>
                         {payment.is_gold_payment && (
-                          <div className="mt-3 p-3 bg-yellow-100/60 border border-yellow-300 rounded-lg">
-                            <p className="text-xs font-bold text-yellow-800 mb-2">Gold Payment Details</p>
+                          <div className="mt-3 p-3 bg-amber-100/60 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
+                            <p className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
                             <div className="grid grid-cols-2 gap-2 text-xs">
                               <div>
-                                <p className="text-yellow-700">Weight</p>
-                                <p className="font-semibold text-yellow-900">{payment.gold_weight_grams}g</p>
+                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Weight</p>
+                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{payment.gold_weight_grams}g</p>
                               </div>
                               <div>
-                                <p className="text-yellow-700">Purity</p>
-                                <p className="font-semibold text-yellow-900">{payment.gold_purity}</p>
+                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Purity</p>
+                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{payment.gold_purity}</p>
                               </div>
                               <div>
-                                <p className="text-yellow-700">Rate</p>
-                                <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_rate_used)}/g</p>
+                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Rate</p>
+                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{formatCurrency(payment.gold_rate_used)}/g</p>
                               </div>
                               <div>
-                                <p className="text-yellow-700">Gold Value</p>
-                                <p className="font-semibold text-yellow-900">{formatCurrency(payment.gold_value)}</p>
+                                <p className="text-[#9C7530] dark:text-[#C89B4B]">Gold Value</p>
+                                <p className="font-semibold text-[#9C7530] dark:text-[#C89B4B]">{formatCurrency(payment.gold_value)}</p>
                               </div>
                             </div>
                           </div>
                         )}
                         {payment.notes && (
-                          <p className="text-xs text-green-600 mt-2 p-2 bg-white/60 rounded border border-green-200">
+                          <p className="text-xs text-[hsl(var(--success))] mt-2 p-2 bg-white/60 rounded border border-[hsl(var(--success)/0.3)]">
                             {payment.notes}
                           </p>
                         )}
@@ -915,7 +915,7 @@ const OrderDetail = () => {
                             size="sm"
                             variant="outline"
                             onClick={() => downloadPdf(`/order-payments/${payment.id}/pdf`, `JamaChitti_${payment.receipt_number}.pdf`)}
-                            className="mt-3 border-green-300 text-green-700 hover:bg-green-50 text-xs h-8 px-3"
+                            className="mt-3 border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] text-xs h-8 px-3"
                             aria-label="Download payment receipt"
                           >
                             <FileText className="h-3 w-3 mr-1.5" />
@@ -933,7 +933,7 @@ const OrderDetail = () => {
 
         {/* Add Payment Button - Prominent CTA */}
         <Button
-          className="w-full h-14 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold shadow-2xl text-lg"
+          className="w-full h-14 bg-[hsl(var(--success))] text-white font-bold shadow-2xl text-lg"
           onClick={() => setShowPaymentModal(true)}
         >
           <Plus className="h-6 w-6 mr-2" />
@@ -944,7 +944,7 @@ const OrderDetail = () => {
         <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-emerald-900">Add Payment</DialogTitle>
+              <DialogTitle className="text-[hsl(var(--success))]">Add Payment</DialogTitle>
               <DialogDescription>
                 Add a payment for order {order?.order_number}. Balance remaining: {formatCurrency(order?.balance_remaining || 0)}
               </DialogDescription>
@@ -952,11 +952,11 @@ const OrderDetail = () => {
             <form onSubmit={handleAddPayment} className="space-y-4 mt-4">
               {/* Amount */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Payment Amount *
                 </label>
                 <div className="relative">
-                  <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-600" />
+                  <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[hsl(var(--success))]" />
                   <Input
                     type="number"
                     step="0.01"
@@ -967,20 +967,20 @@ const OrderDetail = () => {
                     required
                   />
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                   Maximum: {formatCurrency(order?.balance_remaining || 0)}
                 </p>
               </div>
 
               {/* Payment Method */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Payment Method *
                 </label>
                 <select
                   value={paymentForm.payment_method}
                   onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
                   required
                 >
                   <option value="cash">Cash</option>
@@ -992,7 +992,7 @@ const OrderDetail = () => {
               </div>
 
               {/* Gold Payment Toggle */}
-              <div className="border-t border-gray-200 pt-4">
+              <div className="border-t border-stone-200 pt-4">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1004,25 +1004,25 @@ const OrderDetail = () => {
                       gold_purity: e.target.checked ? paymentForm.gold_purity : '22K',
                       gold_rate_used: e.target.checked ? paymentForm.gold_rate_used : ''
                     })}
-                    className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 border-gray-300 rounded"
+                    className="w-4 h-4 text-[hsl(var(--success))] focus:ring-ring border-stone-300 rounded"
                   />
-                  <span className="text-sm font-semibold text-emerald-900">
+                  <span className="text-sm font-semibold text-[hsl(var(--success))]">
                     💰 Gold Payment (Old Gold Exchange)
                   </span>
                 </label>
-                <p className="text-xs text-gray-500 mt-1 ml-6">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 ml-6">
                   Customer is paying with old gold jewellery
                 </p>
               </div>
 
               {/* Gold Payment Fields - Conditional */}
               {paymentForm.is_gold_payment && (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 space-y-3">
-                  <p className="text-xs font-semibold text-yellow-800 mb-2">Gold Payment Details</p>
+                <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg p-4 space-y-3">
+                  <p className="text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
 
                   {/* Gold Weight */}
                   <div>
-                    <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                    <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                       Gold Weight (grams) *
                     </label>
                     <Input
@@ -1037,13 +1037,13 @@ const OrderDetail = () => {
 
                   {/* Gold Purity */}
                   <div>
-                    <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                    <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                       Gold Purity *
                     </label>
                     <select
                       value={paymentForm.gold_purity}
                       onChange={(e) => setPaymentForm({ ...paymentForm, gold_purity: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
                       required={paymentForm.is_gold_payment}
                     >
                       <option value="24K">24K (999)</option>
@@ -1056,11 +1056,11 @@ const OrderDetail = () => {
 
                   {/* Gold Rate */}
                   <div>
-                    <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                    <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                       Gold Rate (per gram)
                     </label>
                     <div className="relative">
-                      <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-600" />
+                      <IndianRupee className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[hsl(var(--success))]" />
                       <Input
                         type="number"
                         step="0.01"
@@ -1070,7 +1070,7 @@ const OrderDetail = () => {
                         className="pl-10"
                       />
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                       Optional - Will use today's rate if not specified
                     </p>
                   </div>
@@ -1079,14 +1079,14 @@ const OrderDetail = () => {
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Notes (Optional)
                 </label>
                 <textarea
                   placeholder="Payment notes or remarks"
                   value={paymentForm.notes}
                   onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring resize-none"
                   rows={3}
                 />
               </div>
@@ -1104,7 +1104,7 @@ const OrderDetail = () => {
                 </Button>
                 <Button
                   type="submit"
-                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+                  className="flex-1 bg-[hsl(var(--success))] text-white"
                   disabled={submittingPayment}
                 >
                   {submittingPayment ? 'Adding...' : 'Add Payment'}
@@ -1118,7 +1118,7 @@ const OrderDetail = () => {
         <Dialog open={showStatusModal} onOpenChange={setShowStatusModal}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-emerald-900">Change Order Status</DialogTitle>
+              <DialogTitle className="text-[hsl(var(--success))]">Change Order Status</DialogTitle>
               <DialogDescription>
                 Update order {order?.order_number} status. Current: <strong>{order?.status}</strong>
               </DialogDescription>
@@ -1126,13 +1126,13 @@ const OrderDetail = () => {
             <form onSubmit={handleStatusChange} className="space-y-4 mt-4">
               {/* New Status */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   New Status *
                 </label>
                 <select
                   value={statusForm.new_status}
                   onChange={(e) => setStatusForm({ ...statusForm, new_status: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
                   required
                 >
                   <option value="">Select status...</option>
@@ -1149,7 +1149,7 @@ const OrderDetail = () => {
               {/* Karigar Name (only for in_progress) */}
               {statusForm.new_status === 'in_progress' && (
                 <div>
-                  <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                  <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                     Karigar Name *
                   </label>
                   <Input
@@ -1160,7 +1160,7 @@ const OrderDetail = () => {
                     className="w-full"
                     required
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                     Required when moving to production
                   </p>
                 </div>
@@ -1168,14 +1168,14 @@ const OrderDetail = () => {
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Notes (Optional)
                 </label>
                 <textarea
                   placeholder="Reason for status change..."
                   value={statusForm.notes}
                   onChange={(e) => setStatusForm({ ...statusForm, notes: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring resize-none"
                   rows={3}
                 />
               </div>
@@ -1193,7 +1193,7 @@ const OrderDetail = () => {
                 </Button>
                 <Button
                   type="submit"
-                  className="flex-1 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white"
+                  className="flex-1 bg-primary text-white"
                   disabled={updatingStatus}
                 >
                   {updatingStatus ? 'Updating...' : 'Change Status'}
@@ -1207,7 +1207,7 @@ const OrderDetail = () => {
         <Dialog open={showDeliveryModal} onOpenChange={setShowDeliveryModal}>
           <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-emerald-900">🚚 Confirm Delivery</DialogTitle>
+              <DialogTitle className="text-[hsl(var(--success))]">🚚 Confirm Delivery</DialogTitle>
               <DialogDescription>
                 Mark order {order?.order_number} as delivered. Add photos, signature, and customer feedback.
               </DialogDescription>
@@ -1215,12 +1215,12 @@ const OrderDetail = () => {
             <form onSubmit={handleDeliveryConfirmation} className="space-y-4 mt-4">
               {/* Delivery Photos */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Delivery Photos ({deliveryForm.delivery_photos.length}/10)
                 </label>
-                <label className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-emerald-300 rounded-lg hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 transition-colors cursor-pointer">
-                  <Download className="w-5 h-5 text-emerald-600 mr-2" />
-                  <span className="text-sm text-emerald-700">Upload Delivery Photos</span>
+                <label className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-[hsl(var(--success)/0.3)] rounded-lg hover:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)] hover:bg-[hsl(var(--success)/0.08)] transition-colors cursor-pointer">
+                  <Download className="w-5 h-5 text-[hsl(var(--success))] mr-2" />
+                  <span className="text-sm text-[hsl(var(--success))]">Upload Delivery Photos</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -1235,7 +1235,7 @@ const OrderDetail = () => {
                         <img
                           src={`${process.env.REACT_APP_BACKEND_URL}${photo}`}
                           alt={`Delivery ${idx + 1}`}
-                          className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500"
+                          className="w-full h-24 object-cover rounded-lg border-2 border-[hsl(var(--success)/0.3)]"
                         />
                         <button
                           type="button"
@@ -1243,7 +1243,7 @@ const OrderDetail = () => {
                             ...prev,
                             delivery_photos: prev.delivery_photos.filter((_, i) => i !== idx)
                           }))}
-                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+                          className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1"
                         >
                           <Download className="h-3 w-3" />
                         </button>
@@ -1255,7 +1255,7 @@ const OrderDetail = () => {
 
               {/* Customer Rating */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Customer Rating (Optional)
                 </label>
                 <div className="flex gap-2">
@@ -1264,14 +1264,14 @@ const OrderDetail = () => {
                       key={rating}
                       type="button"
                       onClick={() => setDeliveryForm({ ...deliveryForm, customer_rating: rating })}
-                      className={`text-3xl transition-all ${
-                        rating <= deliveryForm.customer_rating ? 'text-yellow-400' : 'text-gray-300'
+                      className={`text-3xl transition-colors ${
+                        rating <= deliveryForm.customer_rating ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-300'
                       }`}
                     >
                       ⭐
                     </button>
                   ))}
-                  <span className="ml-2 text-sm text-gray-600 self-center">
+                  <span className="ml-2 text-sm text-stone-600 dark:text-stone-300 self-center">
                     {deliveryForm.customer_rating}/5
                   </span>
                 </div>
@@ -1279,28 +1279,28 @@ const OrderDetail = () => {
 
               {/* Customer Feedback */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Customer Feedback (Optional)
                 </label>
                 <textarea
                   placeholder="What did the customer say about the jewellery?"
                   value={deliveryForm.customer_feedback}
                   onChange={(e) => setDeliveryForm({ ...deliveryForm, customer_feedback: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring resize-none"
                   rows={3}
                 />
               </div>
 
               {/* Delivery Notes */}
               <div>
-                <label className="block text-sm font-semibold text-emerald-900 mb-2">
+                <label className="block text-sm font-semibold text-[hsl(var(--success))] mb-2">
                   Delivery Notes (Optional)
                 </label>
                 <textarea
                   placeholder="Any delivery notes or observations..."
                   value={deliveryForm.delivery_notes}
                   onChange={(e) => setDeliveryForm({ ...deliveryForm, delivery_notes: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  className="w-full px-3 py-2 border border-stone-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ring resize-none"
                   rows={2}
                 />
               </div>
@@ -1318,7 +1318,7 @@ const OrderDetail = () => {
                 </Button>
                 <Button
                   type="submit"
-                  className="flex-1 bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white"
+                  className="flex-1 bg-[hsl(var(--success))] text-white"
                   disabled={confirmingDelivery}
                 >
                   {confirmingDelivery ? 'Confirming...' : '✅ Confirm Delivery'}
@@ -1332,20 +1332,20 @@ const OrderDetail = () => {
         <Dialog open={showForceDeleteModal} onOpenChange={setShowForceDeleteModal}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-red-600">PERMANENT DELETE WARNING</DialogTitle>
+              <DialogTitle className="text-destructive">PERMANENT DELETE WARNING</DialogTitle>
               <DialogDescription className="space-y-3 pt-2">
-                <p className="font-bold text-gray-900 dark:text-gray-100">
-                  This will <span className="text-red-600">PERMANENTLY DELETE</span> this order and ALL its data:
+                <p className="font-bold text-stone-900 dark:text-stone-100">
+                  This will <span className="text-destructive">PERMANENTLY DELETE</span> this order and ALL its data:
                 </p>
-                <ul className="list-disc list-inside text-sm space-y-1 text-gray-700 dark:text-gray-300">
+                <ul className="list-disc list-inside text-sm space-y-1 text-stone-700 dark:text-stone-300">
                   <li>Order details and items</li>
                   <li>Payment history ({payments.length} payment{payments.length !== 1 ? 's' : ''})</li>
                   <li>Status history and audit logs</li>
                 </ul>
-                <p className="text-red-600 font-bold text-sm">
+                <p className="text-destructive font-bold text-sm">
                   This action CANNOT be undone!
                 </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-stone-600 dark:text-stone-400">
                   Order: <span className="font-mono font-bold">{order?.order_number}</span>
                 </p>
               </DialogDescription>
@@ -1364,7 +1364,7 @@ const OrderDetail = () => {
               <Button
                 type="button"
                 onClick={handleForceDelete}
-                className="flex-1 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold"
+                className="flex-1 bg-destructive text-white font-bold"
                 disabled={deletingOrder}
               >
                 {deletingOrder ? 'Deleting...' : 'DELETE FOREVER'}
@@ -1377,7 +1377,7 @@ const OrderDetail = () => {
         <Dialog open={showCloneModal} onOpenChange={setShowCloneModal}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-indigo-700 flex items-center gap-2">
+              <DialogTitle className="text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
                 <Copy className="h-5 w-5" />
                 Clone Order
               </DialogTitle>
@@ -1399,7 +1399,7 @@ const OrderDetail = () => {
               <Button
                 type="button"
                 onClick={handleCloneOrder}
-                className="flex-1 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-bold"
+                className="flex-1 bg-primary text-white font-bold"
                 disabled={cloning}
               >
                 {cloning ? 'Cloning...' : 'Clone / Reorder'}
@@ -1410,10 +1410,10 @@ const OrderDetail = () => {
       </div>
 
       {/* Sticky Bottom Bar — Mobile Only */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-2xl px-4 py-3 flex gap-2 safe-area-inset-bottom">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-stone-200 shadow-2xl px-4 py-3 flex gap-2 safe-area-inset-bottom">
         {order && !['delivered', 'cancelled'].includes(order.status) && (
           <Button
-            className="flex-1 h-11 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold text-sm"
+            className="flex-1 h-11 bg-[hsl(var(--success))] text-white font-bold text-sm"
             onClick={() => navigate(`/orders/${id}/edit`)}
           >
             <Edit className="h-4 w-4 mr-1.5" />
@@ -1421,14 +1421,14 @@ const OrderDetail = () => {
           </Button>
         )}
         <Button
-          className="flex-1 h-11 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-bold text-sm"
+          className="flex-1 h-11 bg-primary text-white font-bold text-sm"
           onClick={() => setShowCloneModal(true)}
         >
           <Copy className="h-4 w-4 mr-1.5" />
           Clone
         </Button>
         <Button
-          className="h-11 px-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold text-sm"
+          className="h-11 px-4 bg-primary text-white font-bold text-sm"
           onClick={() => downloadPdf(`/orders/${id}/pdf`, `Order_${order.order_number}.pdf`)}
           aria-label="Download PDF"
         >

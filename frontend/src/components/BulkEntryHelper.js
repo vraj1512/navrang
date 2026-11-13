@@ -170,14 +170,14 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
   return (
     <div className="space-y-6">
       {/* Quick Item Builder */}
-      <Card className="p-6 border-2 border-green-200 dark:border-green-800 bg-gradient-to-br from-green-50/50 to-emerald-50/50 dark:from-green-900/10 dark:to-emerald-900/10">
+      <Card className="p-6 border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)]">
         <div className="flex items-center gap-3 mb-4">
-          <div className="bg-green-500 p-2 rounded-lg">
+          <div className="bg-[hsl(var(--success))] p-2 rounded-lg">
             <Calculator className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Quick Item Builder</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Select items and enter quantities</p>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Quick Item Builder</h3>
+            <p className="text-sm text-stone-600 dark:text-stone-400">Select items and enter quantities</p>
           </div>
         </div>
 
@@ -188,48 +188,48 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
               <button
                 key={item.name}
                 onClick={() => toggleItem(item)}
-                className={`p-3 rounded-lg border-2 transition-all text-left ${
+                className={`p-3 rounded-lg border-2 transition-colors text-left ${
                   isSelected
-                    ? 'bg-green-100 dark:bg-green-900/30 border-green-500 dark:border-green-600 shadow-md'
-                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-green-300 dark:hover:border-green-600'
+                    ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-md'
+                    : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)]'
                 }`}
               >
                 <div className="text-2xl mb-1">{item.icon}</div>
-                <div className="text-xs font-semibold text-gray-900 dark:text-gray-100">{item.name}</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">({item.defaultPcsPerItem} pcs)</div>
+                <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">{item.name}</div>
+                <div className="text-xs text-stone-500 dark:text-stone-400">({item.defaultPcsPerItem} pcs)</div>
               </button>
             );
           })}
         </div>
 
         {/* Custom Item */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg p-4 border-2 border-dashed border-gray-300 dark:border-gray-600">
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Add Custom Item</p>
+        <div className="bg-white dark:bg-stone-800 rounded-lg p-4 border-2 border-dashed border-stone-300 dark:border-stone-600">
+          <p className="text-sm font-semibold text-stone-700 dark:text-stone-300 mb-3">Add Custom Item</p>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <Input
               placeholder="Item name"
               value={customItem.name}
               onChange={(e) => setCustomItem(prev => ({ ...prev, name: e.target.value }))}
-              className="md:col-span-2 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="md:col-span-2 dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
             <Input
               type="number"
               placeholder="Quantity"
               value={customItem.quantity}
               onChange={(e) => setCustomItem(prev => ({ ...prev, quantity: e.target.value }))}
-              className="dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
             <Input
               type="number"
               placeholder="Pcs/Item"
               value={customItem.pcsPerItem}
               onChange={(e) => setCustomItem(prev => ({ ...prev, pcsPerItem: e.target.value }))}
-              className="dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
           </div>
           <Button
             onClick={addCustomItem}
-            className="mt-3 bg-green-600 hover:bg-green-700 text-white w-full md:w-auto"
+            className="mt-3 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white w-full md:w-auto"
           >
             <Plus className="h-4 w-4 mr-2" />
             Add Custom Item
@@ -239,35 +239,35 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
 
       {/* Selected Items Details */}
       {selectedItems.length > 0 && (
-        <Card className="p-6 border-2 border-blue-200 dark:border-blue-800">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">Selected Items ({selectedItems.length})</h3>
+        <Card className="p-6 border-2 border-border">
+          <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-4">Selected Items ({selectedItems.length})</h3>
           <div className="space-y-3">
             {selectedItems.map((item, index) => (
-              <div key={index} className="flex items-center gap-3 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+              <div key={index} className="flex items-center gap-3 bg-stone-50 dark:bg-stone-800 p-3 rounded-lg">
                 <span className="text-2xl">{item.icon}</span>
                 <div className="flex-1">
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">{item.name}</p>
+                  <p className="font-semibold text-stone-900 dark:text-stone-100">{item.name}</p>
                   <div className="flex gap-3 mt-1">
                     <div>
-                      <Label className="text-xs dark:text-gray-400">Quantity</Label>
+                      <Label className="text-xs dark:text-stone-400">Quantity</Label>
                       <Input
                         type="number"
                         value={item.quantity}
                         onChange={(e) => updateItemQuantity(item.name, 'quantity', e.target.value)}
-                        className="h-8 w-20 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+                        className="h-8 w-20 dark:bg-stone-700 dark:text-white dark:border-stone-500"
                       />
                     </div>
                     <div>
-                      <Label className="text-xs dark:text-gray-400">Pcs/Item</Label>
+                      <Label className="text-xs dark:text-stone-400">Pcs/Item</Label>
                       <Input
                         type="number"
                         value={item.pcsPerItem}
                         onChange={(e) => updateItemQuantity(item.name, 'pcsPerItem', e.target.value)}
-                        className="h-8 w-20 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+                        className="h-8 w-20 dark:bg-stone-700 dark:text-white dark:border-stone-500"
                       />
                     </div>
                     <div className="flex items-end">
-                      <div className="text-sm font-bold text-green-600 dark:text-green-400">
+                      <div className="text-sm font-bold text-[hsl(var(--success))]">
                         = {item.quantity * item.pcsPerItem} pcs
                       </div>
                     </div>
@@ -276,7 +276,7 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
                 <Button
                   onClick={() => setSelectedItems(selectedItems.filter(i => i.name !== item.name))}
                   variant="outline"
-                  className="text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                  className="text-destructive hover:bg-[hsl(var(--destructive)/0.08)] dark:hover:bg-[hsl(var(--destructive)/0.1)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -285,10 +285,10 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
           </div>
 
           {/* Total Pieces */}
-          <div className="mt-4 p-4 bg-green-100 dark:bg-green-900/30 rounded-lg border-2 border-green-300 dark:border-green-700">
+          <div className="mt-4 p-4 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-lg border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]">
             <div className="flex justify-between items-center">
-              <span className="text-lg font-bold text-gray-900 dark:text-gray-100">Total Pieces:</span>
-              <span className="text-2xl font-bold text-green-600 dark:text-green-400">{totalPcs}</span>
+              <span className="text-lg font-bold text-stone-900 dark:text-stone-100">Total Pieces:</span>
+              <span className="text-2xl font-bold text-[hsl(var(--success))]">{totalPcs}</span>
             </div>
           </div>
         </Card>
@@ -296,16 +296,16 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
 
       {/* Auto Description Generator */}
       {selectedItems.length > 0 && (
-        <Card className="p-6 border-2 border-purple-200 dark:border-purple-800">
+        <Card className="p-6 border-2 border-border">
           <div className="flex justify-between items-start mb-3">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Generated Description</h3>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">Generated Description</h3>
             <Button onClick={copyDescription} variant="outline" className="h-8">
               <Copy className="h-4 w-4 mr-2" />
               Copy
             </Button>
           </div>
-          <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg border border-purple-200 dark:border-purple-700">
-            <p className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
+          <div className="bg-[#F1ECE3] dark:bg-muted p-4 rounded-lg border border-border">
+            <p className="text-sm text-stone-800 dark:text-stone-200 whitespace-pre-wrap">
               {generateDescription()}
             </p>
           </div>
@@ -313,50 +313,50 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
       )}
 
       {/* Combined Weights */}
-      <Card className="p-6 border-2 border-amber-200 dark:border-amber-800">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">Combined Weights (All Items)</h3>
+      <Card className="p-6 border-2 border-[#D9C9A8] dark:border-amber-800">
+        <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-4">Combined Weights (All Items)</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div>
-            <Label className="dark:text-gray-300">Gross Weight (gm) *</Label>
+            <Label className="dark:text-stone-300">Gross Weight (gm) *</Label>
             <Input
               type="number"
               step="0.001"
               value={bulkData.grossWeight}
               onChange={(e) => setBulkData(prev => ({ ...prev, grossWeight: e.target.value }))}
               placeholder="124.365"
-              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
           </div>
           <div>
-            <Label className="dark:text-gray-300">Less Weight (gm)</Label>
+            <Label className="dark:text-stone-300">Less Weight (gm)</Label>
             <Input
               type="number"
               step="0.001"
               value={bulkData.lessWeight}
               onChange={(e) => setBulkData(prev => ({ ...prev, lessWeight: e.target.value }))}
               placeholder="2.1"
-              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
           </div>
           <div>
-            <Label className="dark:text-gray-300">Net Weight (gm) *</Label>
+            <Label className="dark:text-stone-300">Net Weight (gm) *</Label>
             <Input
               type="number"
               value={bulkData.netWeight}
               readOnly
-              className="mt-1 bg-gray-100 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="mt-1 bg-stone-100 dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <Label className="dark:text-gray-300">Purity *</Label>
+            <Label className="dark:text-stone-300">Purity *</Label>
             <select
               value={bulkData.purity}
               onChange={(e) => setBulkData(prev => ({ ...prev, purity: e.target.value }))}
-              className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              className="w-full mt-1 px-3 py-2 border border-stone-300 dark:border-stone-600 rounded-md bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100"
             >
               <option value="999">999 - Pure Gold (24K)</option>
               <option value="92">92% - ~22K Gold</option>
@@ -365,33 +365,33 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
             </select>
           </div>
           <div>
-            <Label className="dark:text-gray-300">Wastage (%)</Label>
+            <Label className="dark:text-stone-300">Wastage (%)</Label>
             <Input
               type="number"
               step="0.01"
               value={bulkData.wastagePercent}
               onChange={(e) => setBulkData(prev => ({ ...prev, wastagePercent: e.target.value }))}
               placeholder="4"
-              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
           </div>
           <div>
-            <Label className="dark:text-gray-300">Fine Payable (gm)</Label>
+            <Label className="dark:text-stone-300">Fine Payable (gm)</Label>
             <Input
               type="number"
               value={bulkData.finePayable}
               readOnly
-              className="mt-1 bg-green-100 dark:bg-green-900/30 font-bold dark:text-white dark:border-green-800"
+              className="mt-1 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] font-bold dark:text-white dark:border-[hsl(var(--success)/0.3)]"
             />
           </div>
           <div>
-            <Label className="dark:text-gray-300">Extra Charges (₹)</Label>
+            <Label className="dark:text-stone-300">Extra Charges (₹)</Label>
             <Input
               type="number"
               value={bulkData.extraCharges}
               onChange={(e) => setBulkData(prev => ({ ...prev, extraCharges: e.target.value }))}
               placeholder="240"
-              className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-500"
+              className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-500"
             />
           </div>
         </div>
@@ -402,7 +402,7 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
         <Button
           onClick={handleGenerate}
           disabled={selectedItems.length === 0 || !bulkData.grossWeight}
-          className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-8 py-6 text-lg font-semibold shadow-xl"
+          className="bg-[hsl(var(--success))] text-white px-8 py-6 text-lg font-semibold shadow-xl"
         >
           <Check className="h-5 w-5 mr-2" />
           Generate Bulk Entry

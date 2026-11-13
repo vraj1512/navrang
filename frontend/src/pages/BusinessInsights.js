@@ -21,10 +21,10 @@ const TABS = [
 ];
 
 function Card({ title, children, tone = 'white' }) {
-  const bg = tone === 'amber' ? 'bg-amber-50 border-amber-200' : tone === 'green' ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-gray-200';
+  const bg = tone === 'amber' ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' : tone === 'green' ? 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]' : 'bg-white border-stone-200';
   return (
     <section className={`rounded-2xl border ${bg} p-4 shadow-sm`}>
-      {title && <h3 className="mb-3 text-sm font-bold text-gray-900">{title}</h3>}
+      {title && <h3 className="mb-3 text-sm font-bold text-stone-900 dark:text-stone-100">{title}</h3>}
       {children}
     </section>
   );
@@ -32,10 +32,10 @@ function Card({ title, children, tone = 'white' }) {
 
 function Stat({ label, value, sub }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-1 text-xl font-bold text-gray-900">{value}</p>
-      {sub && <p className="text-[11px] text-gray-500">{sub}</p>}
+    <div className="rounded-xl border border-stone-200 bg-white p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{label}</p>
+      <p className="mt-1 text-xl font-bold text-stone-900 dark:text-stone-100">{value}</p>
+      {sub && <p className="text-[11px] text-stone-500 dark:text-stone-400">{sub}</p>}
     </div>
   );
 }
@@ -103,15 +103,15 @@ export default function BusinessInsights() {
 
   return (
     <div className="min-h-screen bg-[#FAFBFC] pb-24">
-      <div className="flex items-center justify-between border-b border-gray-100 bg-white px-4 py-4 md:px-8">
+      <div className="flex items-center justify-between border-b border-stone-100 bg-white px-4 py-4 md:px-8">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/command-center')} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-gray-100" aria-label="Back"><ArrowLeft size={18} /></button>
+          <button onClick={() => navigate('/command-center')} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-stone-100" aria-label="Back"><ArrowLeft size={18} /></button>
           <div>
-            <h1 className="text-lg font-bold text-gray-900">Business Insights</h1>
-            <p className="text-xs text-gray-500">Health, ageing, duplicates, suppliers and activity</p>
+            <h1 className="text-lg font-bold text-stone-900 dark:text-stone-100">Business Insights</h1>
+            <p className="text-xs text-stone-500 dark:text-stone-400">Health, ageing, duplicates, suppliers and activity</p>
           </div>
         </div>
-        <button onClick={() => (tab === 'search' ? runSearch() : load(tab))} disabled={loading} className="flex h-10 items-center gap-1.5 rounded-xl border border-gray-200 px-3 text-sm font-semibold text-gray-700 disabled:opacity-50">
+        <button onClick={() => (tab === 'search' ? runSearch() : load(tab))} disabled={loading} className="flex h-10 items-center gap-1.5 rounded-xl border border-stone-200 px-3 text-sm font-semibold text-stone-700 dark:text-stone-300 disabled:opacity-50">
           {loading ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} Refresh
         </button>
       </div>
@@ -120,7 +120,7 @@ export default function BusinessInsights() {
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${tab === t.id ? 'bg-emerald-600 text-white' : 'border border-gray-200 bg-white text-gray-600'}`}>
+            <button key={t.id} onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${tab === t.id ? 'bg-[hsl(var(--success))] text-white' : 'border border-stone-200 bg-white text-stone-600 dark:text-stone-300'}`}>
               <Icon size={13} /> {t.label}
             </button>
           );
@@ -129,7 +129,7 @@ export default function BusinessInsights() {
 
       <div className="mx-auto max-w-6xl space-y-4 px-4 md:px-8">
         {loading && !health && !ageing && !dupes && !suppliers && !cash && !audit && (
-          <div className="grid place-items-center py-16"><Loader2 className="animate-spin text-emerald-600" /></div>
+          <div className="grid place-items-center py-16"><Loader2 className="animate-spin text-[hsl(var(--success))]" /></div>
         )}
 
         {tab === 'health' && health && (
@@ -149,12 +149,12 @@ export default function BusinessInsights() {
                 <ul className="space-y-2">
                   {health.checks.map((c, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm">
-                      {c.healthy ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />}
-                      <span className="text-gray-700"><strong>{c.check}</strong> · {String(c.checked_at || '').slice(0, 19)} · {String(c.message ?? '')}</span>
+                      {c.healthy ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--success))]" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9C7530] dark:text-[#C89B4B]" />}
+                      <span className="text-stone-700 dark:text-stone-300"><strong>{c.check}</strong> · {String(c.checked_at || '').slice(0, 19)} · {String(c.message ?? '')}</span>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-gray-500">No checks recorded yet.</p>}
+              ) : <p className="text-sm text-stone-500 dark:text-stone-400">No checks recorded yet.</p>}
             </Card>
           </>
         )}
@@ -170,22 +170,22 @@ export default function BusinessInsights() {
             </div>
             <Card title={`Dead stock (${ageing.dead_count})`}>
               <div className="mb-2 flex justify-end">
-                <button onClick={() => csvDownload(ageing.dead_stock || [], ['tag_number', 'item_name', 'category', 'purity', 'net_weight_grams', 'age_days', 'entry_date'], 'dead-stock.csv')} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700"><Download size={13} /> CSV</button>
+                <button onClick={() => csvDownload(ageing.dead_stock || [], ['tag_number', 'item_name', 'category', 'purity', 'net_weight_grams', 'age_days', 'entry_date'], 'dead-stock.csv')} className="flex items-center gap-1.5 rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-300"><Download size={13} /> CSV</button>
               </div>
               <div className="max-h-96 overflow-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase text-gray-500">
+                  <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                     <tr><th className="px-2 py-2">Tag</th><th className="px-2 py-2">Item</th><th className="px-2 py-2">Purity</th><th className="px-2 py-2">Net</th><th className="px-2 py-2">Age</th><th className="px-2 py-2">Entered</th></tr>
                   </thead>
                   <tbody>
                     {(ageing.dead_stock || []).map((r, i) => (
-                      <tr key={i} className="border-t border-gray-100">
+                      <tr key={i} className="border-t border-stone-100">
                         <td className="px-2 py-1.5 font-mono font-semibold">{r.tag_number}</td>
                         <td className="px-2 py-1.5">{r.item_name}</td>
                         <td className="px-2 py-1.5">{r.purity}</td>
                         <td className="px-2 py-1.5 font-mono">{grams(r.net_weight_grams)}</td>
                         <td className="px-2 py-1.5">{r.age_days}d</td>
-                        <td className="px-2 py-1.5 text-gray-500">{r.entry_date}</td>
+                        <td className="px-2 py-1.5 text-stone-500 dark:text-stone-400">{r.entry_date}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -202,13 +202,13 @@ export default function BusinessInsights() {
               {dupes.suspects?.length ? (
                 <ul className="space-y-2">
                   {dupes.suspects.map((s, i) => (
-                    <li key={i} className="rounded-lg border border-amber-200 bg-white p-3 text-sm">
-                      <div className="font-semibold text-gray-900">{s.customer_name} · {money(s.grand_total)}</div>
-                      <div className="text-xs text-gray-600">Bills {s.invoices?.join(' and ')} on {s.dates?.join(' / ')}</div>
+                    <li key={i} className="rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-white p-3 text-sm">
+                      <div className="font-semibold text-stone-900 dark:text-stone-100">{s.customer_name} · {money(s.grand_total)}</div>
+                      <div className="text-xs text-stone-600 dark:text-stone-300">Bills {s.invoices?.join(' and ')} on {s.dates?.join(' / ')}</div>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-emerald-800">No duplicate-looking bills found. ✅</p>}
+              ) : <p className="text-sm text-[hsl(var(--success))]">No duplicate-looking bills found. ✅</p>}
             </Card>
           </>
         )}
@@ -217,19 +217,19 @@ export default function BusinessInsights() {
           <Card title={`Supplier activity (${suppliers.count})`}>
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase text-gray-500">
+                <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                   <tr><th className="px-2 py-2">Supplier</th><th className="px-2 py-2">Entries</th><th className="px-2 py-2">Fine from entries</th><th className="px-2 py-2">Settlements</th><th className="px-2 py-2">Fine settled</th><th className="px-2 py-2">Cash settled</th><th className="px-2 py-2">Last entry</th></tr>
                 </thead>
                 <tbody>
                   {(suppliers.suppliers || []).map((s, i) => (
-                    <tr key={i} className="border-t border-gray-100">
+                    <tr key={i} className="border-t border-stone-100">
                       <td className="px-2 py-1.5 font-medium">{s.supplier_name}</td>
                       <td className="px-2 py-1.5">{s.entries}</td>
                       <td className="px-2 py-1.5 font-mono">{grams(s.fine_from_entries)}</td>
                       <td className="px-2 py-1.5">{s.settlements}</td>
                       <td className="px-2 py-1.5 font-mono">{grams(s.fine_settled)}</td>
                       <td className="px-2 py-1.5 font-mono">{money(s.cash_settled)}</td>
-                      <td className="px-2 py-1.5 text-gray-500">{String(s.last_entry || '').slice(0, 10)}</td>
+                      <td className="px-2 py-1.5 text-stone-500 dark:text-stone-400">{String(s.last_entry || '').slice(0, 10)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -248,10 +248,10 @@ export default function BusinessInsights() {
             <Card title="Collections by payment method">
               <ul className="space-y-1.5 text-sm">
                 {Object.entries(cash.collections_by_method || {}).sort((a, b) => b[1] - a[1]).map(([m, v]) => (
-                  <li key={m} className="flex justify-between border-b border-gray-100 pb-1"><span className="text-gray-700">{m}</span><span className="font-mono font-semibold">{money(v)}</span></li>
+                  <li key={m} className="flex justify-between border-b border-stone-100 pb-1"><span className="text-stone-700 dark:text-stone-300">{m}</span><span className="font-mono font-semibold">{money(v)}</span></li>
                 ))}
               </ul>
-              <p className="mt-3 text-[11px] text-gray-500">{cash.note}</p>
+              <p className="mt-3 text-[11px] text-stone-500 dark:text-stone-400">{cash.note}</p>
             </Card>
           </>
         )}
@@ -260,13 +260,13 @@ export default function BusinessInsights() {
           <Card title={`Recent activity (${audit.count})`}>
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase text-gray-500">
+                <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                   <tr><th className="px-2 py-2">When</th><th className="px-2 py-2">Action</th><th className="px-2 py-2">Type</th><th className="px-2 py-2">By</th><th className="px-2 py-2">Firm</th></tr>
                 </thead>
                 <tbody>
                   {(audit.entries || []).map((e, i) => (
-                    <tr key={i} className="border-t border-gray-100">
-                      <td className="px-2 py-1.5 text-gray-500">{String(e.timestamp || '').slice(0, 19)}</td>
+                    <tr key={i} className="border-t border-stone-100">
+                      <td className="px-2 py-1.5 text-stone-500 dark:text-stone-400">{String(e.timestamp || '').slice(0, 19)}</td>
                       <td className="px-2 py-1.5 font-semibold">{e.action}</td>
                       <td className="px-2 py-1.5">{e.resource_type}</td>
                       <td className="px-2 py-1.5">{e.user}</td>
@@ -282,8 +282,8 @@ export default function BusinessInsights() {
         {tab === 'search' && (
           <>
             <form onSubmit={runSearch} className="flex gap-2">
-              <input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Customer name, phone, invoice number or stock tag…" className="h-12 flex-1 rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-emerald-400" />
-              <button type="submit" disabled={loading} className="flex h-12 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white disabled:opacity-50">
+              <input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Customer name, phone, invoice number or stock tag…" className="h-12 flex-1 rounded-xl border border-stone-200 px-4 text-sm outline-none focus:border-[hsl(var(--success)/0.3)]" />
+              <button type="submit" disabled={loading} className="flex h-12 items-center gap-1.5 rounded-xl bg-[hsl(var(--success))] px-5 text-sm font-semibold text-white disabled:opacity-50">
                 {loading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Search
               </button>
             </form>
@@ -291,26 +291,26 @@ export default function BusinessInsights() {
               <div className="grid gap-3 md:grid-cols-3">
                 <Card title={`Customers (${search.customers?.length || 0})`}>
                   <ul className="space-y-1.5 text-sm">
-                    {(search.customers || []).map((c, i) => <li key={i} className="border-b border-gray-100 pb-1"><span className="font-medium">{c.name}</span> <span className="text-gray-500">{c.contact}</span></li>)}
-                    {!search.customers?.length && <li className="text-gray-500">None</li>}
+                    {(search.customers || []).map((c, i) => <li key={i} className="border-b border-stone-100 pb-1"><span className="font-medium">{c.name}</span> <span className="text-stone-500 dark:text-stone-400">{c.contact}</span></li>)}
+                    {!search.customers?.length && <li className="text-stone-500 dark:text-stone-400">None</li>}
                   </ul>
                 </Card>
                 <Card title={`Invoices (${search.invoices?.length || 0})`}>
                   <ul className="space-y-1.5 text-sm">
-                    {(search.invoices || []).map((i2, i) => <li key={i} className="border-b border-gray-100 pb-1"><span className="font-mono">{i2.invoice_number}</span> · {i2.customer_name} · {money(i2.grand_total)}</li>)}
-                    {!search.invoices?.length && <li className="text-gray-500">None</li>}
+                    {(search.invoices || []).map((i2, i) => <li key={i} className="border-b border-stone-100 pb-1"><span className="font-mono">{i2.invoice_number}</span> · {i2.customer_name} · {money(i2.grand_total)}</li>)}
+                    {!search.invoices?.length && <li className="text-stone-500 dark:text-stone-400">None</li>}
                   </ul>
                 </Card>
                 <Card title={`Stock (${search.stock?.length || 0})`}>
                   <ul className="space-y-1.5 text-sm">
-                    {(search.stock || []).map((s, i) => <li key={i} className="border-b border-gray-100 pb-1"><span className="font-mono font-semibold">{s.tag_number}</span> · {s.item_name} · {s.status} · {grams(s.net_weight_grams)}</li>)}
-                    {!search.stock?.length && <li className="text-gray-500">None</li>}
+                    {(search.stock || []).map((s, i) => <li key={i} className="border-b border-stone-100 pb-1"><span className="font-mono font-semibold">{s.tag_number}</span> · {s.item_name} · {s.status} · {grams(s.net_weight_grams)}</li>)}
+                    {!search.stock?.length && <li className="text-stone-500 dark:text-stone-400">None</li>}
                   </ul>
                 </Card>
                 <Card title={`Suppliers (${search.suppliers?.length || 0})`}>
                   <ul className="space-y-1.5 text-sm">
-                    {(search.suppliers || []).map((s, i) => <li key={i} className="border-b border-gray-100 pb-1"><span className="font-medium">{s.name}</span> <span className="text-gray-500">{s.contact}</span></li>)}
-                    {!search.suppliers?.length && <li className="text-gray-500">None</li>}
+                    {(search.suppliers || []).map((s, i) => <li key={i} className="border-b border-stone-100 pb-1"><span className="font-medium">{s.name}</span> <span className="text-stone-500 dark:text-stone-400">{s.contact}</span></li>)}
+                    {!search.suppliers?.length && <li className="text-stone-500 dark:text-stone-400">None</li>}
                   </ul>
                 </Card>
               </div>

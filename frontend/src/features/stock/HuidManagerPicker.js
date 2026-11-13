@@ -208,7 +208,7 @@ export default function HuidManagerPicker({
 
           <div className="mt-2 flex flex-wrap gap-2">
             {CENTRES.map(([value, label]) => (
-              <button key={value} type="button" onClick={() => { setCentre(value); setPage(1); }} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${centre === value ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-[#E7D9BE] bg-white text-[#6E5B4E]'}`}>
+              <button key={value} type="button" onClick={() => { setCentre(value); setPage(1); }} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${centre === value ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success))] text-white' : 'border-[#E7D9BE] bg-white text-[#6E5B4E]'}`}>
                 {label}
               </button>
             ))}
@@ -227,7 +227,7 @@ export default function HuidManagerPicker({
               ))}
             </div>
             <input type="number" min="0" step="0.001" value={weight} onChange={(event) => { setWeight(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#E7D9BE] bg-white px-3 font-mono text-sm outline-none focus:border-[#B58A3A]" placeholder="Weight (g)" />
-            <button type="button" onClick={resetFilters} className="h-10 rounded-lg px-3 text-xs font-semibold text-[#9B2C3D] hover:bg-red-50">Clear filters</button>
+            <button type="button" onClick={resetFilters} className="h-10 rounded-lg px-3 text-xs font-semibold text-[#9B2C3D] hover:bg-[hsl(var(--destructive)/0.08)]">Clear filters</button>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -247,7 +247,7 @@ export default function HuidManagerPicker({
           {loading ? (
             <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-[#9A8674]"><Loader2 size={18} className="animate-spin" /> Loading HUID entries</div>
           ) : error ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">{error}</div>
+            <div className="rounded-lg border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] px-3 py-3 text-sm text-destructive">{error}</div>
           ) : result.groups.length === 0 ? (
             <div className="flex min-h-48 items-center justify-center text-sm text-[#9A8674]">No available HUID matches these filters.</div>
           ) : (
@@ -287,7 +287,7 @@ export default function HuidManagerPicker({
                           className="rounded-lg border border-[#E7D9BE] bg-white p-3 text-left transition hover:border-[#B58A3A] hover:bg-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="font-mono text-base font-bold tracking-wider text-emerald-700">{entry.huid}</span>
+                            <span className="font-mono text-base font-bold tracking-wider text-[hsl(var(--success))]">{entry.huid}</span>
                             <span className="rounded-full bg-[#F7EEDB] px-2 py-0.5 text-[10px] font-semibold text-[#6E5B4E]">{entry.purity}</span>
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6E5B4E]">

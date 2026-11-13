@@ -10,15 +10,15 @@ import { get, post } from '../../utils/api';
 import { getBatchItems, isStoredTagPrintRecommended } from './stockBatchUtils';
 
 const FLOW = {
-  product_added: { label: 'Ready to print', className: 'bg-amber-50 text-amber-800', Icon: Tag },
-  print_queued: { label: 'In print queue', className: 'bg-blue-50 text-blue-800', Icon: Printer },
-  printing: { label: 'Printing', className: 'bg-blue-50 text-blue-800', Icon: Printer },
-  tag_printed: { label: 'Printed — attach tag', className: 'bg-orange-50 text-orange-800', Icon: ScanLine },
-  print_failed: { label: 'Print failed', className: 'bg-red-50 text-red-800', Icon: CircleAlert },
-  print_unknown: { label: 'Check printer', className: 'bg-red-50 text-red-800', Icon: CircleAlert },
-  attached_tallied: { label: 'Attached and scanned', className: 'bg-emerald-50 text-emerald-800', Icon: CheckCircle2 },
-  no_tag: { label: 'No physical tag', className: 'bg-stone-100 text-stone-700', Icon: Tags },
-  allow_no_tag_sale: { label: 'Selling without tag (admin)', className: 'bg-emerald-50 text-emerald-800', Icon: Tags },
+  product_added: { label: 'Ready to print', className: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]', Icon: Tag },
+  print_queued: { label: 'In print queue', className: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
+  printing: { label: 'Printing', className: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
+  tag_printed: { label: 'Printed — attach tag', className: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]', Icon: ScanLine },
+  print_failed: { label: 'Print failed', className: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', Icon: CircleAlert },
+  print_unknown: { label: 'Check printer', className: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', Icon: CircleAlert },
+  attached_tallied: { label: 'Attached and scanned', className: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', Icon: CheckCircle2 },
+  no_tag: { label: 'No physical tag', className: 'bg-stone-100 text-stone-700 dark:text-stone-300', Icon: Tags },
+  allow_no_tag_sale: { label: 'Selling without tag (admin)', className: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', Icon: Tags },
 };
 
 function workflow(item) {
@@ -231,8 +231,8 @@ export default function StockBatchDetail() {
             <div className="mt-3 flex flex-wrap gap-2 md:mt-0 md:justify-end">
               <button type="button" onClick={() => setHallmarkSelection(new Set(filteredItems.map((item) => Number(item.tag_number))))} disabled={hallmarkUpdating || !filteredItems.length} className="rounded-lg border border-[#B99E68] bg-white px-3 py-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-40">Select visible</button>
               {filter === 'excluded' ? <>
-                <button type="button" onClick={() => updateHallmarkExclusion({ excluded: false })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><RotateCcw size={14} /> Restore selected</button>
-                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: false })} disabled={hallmarkUpdating || !items.some((item) => item.hallmark_dispatch_excluded)} className="rounded-lg border border-emerald-700 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-40">Restore all</button>
+                <button type="button" onClick={() => updateHallmarkExclusion({ excluded: false })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-[hsl(var(--success))] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><RotateCcw size={14} /> Restore selected</button>
+                <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: false })} disabled={hallmarkUpdating || !items.some((item) => item.hallmark_dispatch_excluded)} className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-white px-3 py-2 text-xs font-semibold text-[hsl(var(--success))] disabled:opacity-40">Restore all</button>
               </> : <>
                 <button type="button" onClick={() => updateHallmarkExclusion({ excluded: true })} disabled={hallmarkUpdating || !hallmarkSelection.size} className="inline-flex items-center gap-2 rounded-lg bg-[#5C0E1B] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"><CircleOff size={14} /> Mark selected completed</button>
                 <button type="button" onClick={() => updateHallmarkExclusion({ wholeBatch: true, excluded: true })} disabled={hallmarkUpdating || !items.some((item) => !item.hallmark_dispatch_excluded)} className="rounded-lg border border-[#5C0E1B] bg-white px-3 py-2 text-xs font-semibold text-[#5C0E1B] disabled:opacity-40">Mark whole batch</button>

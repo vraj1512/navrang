@@ -64,56 +64,56 @@ export default function ApprovalsWidget() {
 
   if (loading) return null;
   if (approvals.length === 0) return (
-    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3">
-      <CheckCircle className="w-5 h-5 text-emerald-500 flex-shrink-0" />
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3">
+      <CheckCircle className="w-5 h-5 text-[hsl(var(--success))] flex-shrink-0" />
       <div>
-        <p className="text-sm font-semibold text-gray-800 dark:text-white">All Caught Up</p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">No pending approvals</p>
+        <p className="text-sm font-semibold text-stone-800 dark:text-white">All Caught Up</p>
+        <p className="text-xs text-stone-500 dark:text-stone-400">No pending approvals</p>
       </div>
     </div>
   );
 
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-amber-200 dark:border-amber-500/30 rounded-2xl overflow-hidden">
+    <div className="bg-white dark:bg-white/[0.03] border border-[#D9C9A8] dark:border-amber-500/30 rounded-2xl overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-amber-100 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/[0.05]">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-amber-500 grid place-items-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-[#B58A3A] grid place-items-center flex-shrink-0">
             <Bell className="w-3.5 h-3.5 text-white" />
           </div>
           <div>
-            <span className="text-sm font-bold text-gray-900 dark:text-white">Pending Approvals</span>
-            <span className="ml-2 text-[10px] font-bold bg-amber-500 text-white px-1.5 py-0.5 rounded-full">{approvals.length}{approvals.length === 5 ? '+' : ''}</span>
+            <span className="text-sm font-bold text-stone-900 dark:text-white">Pending Approvals</span>
+            <span className="ml-2 text-[10px] font-bold bg-[#B58A3A] text-white px-1.5 py-0.5 rounded-full">{approvals.length}{approvals.length === 5 ? '+' : ''}</span>
           </div>
         </div>
         <button
           onClick={() => navigate('/approvals')}
-          className="flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+          className="flex items-center gap-1 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:underline"
         >
           View All <ArrowRight size={11} />
         </button>
       </div>
 
       {/* Approval list */}
-      <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+      <div className="divide-y divide-stone-100 dark:divide-white/[0.06]">
         {approvals.map((approval) => {
           const isSettlement = approval.type === 'settlement';
           const isRestrictedHuidSale = approval.type === 'ie1_huid_sale';
           return (
             <div
               key={approval.id}
-              className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors"
+              className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors"
               onClick={() => navigate('/approvals')}
             >
               {/* Type icon */}
               <div className={`w-8 h-8 rounded-lg flex-shrink-0 grid place-items-center ${
-                isRestrictedHuidSale ? 'bg-amber-50 dark:bg-amber-500/10' : isSettlement ? 'bg-purple-50 dark:bg-purple-500/10' : 'bg-emerald-50 dark:bg-emerald-500/10'
+                isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/10' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]'
               }`}>
                 {isRestrictedHuidSale
-                  ? <Sparkles size={14} className="text-amber-600 dark:text-amber-400" />
+                  ? <Sparkles size={14} className="text-[#9C7530] dark:text-[#C89B4B]" />
                   : isSettlement
-                  ? <HandCoins size={14} className="text-purple-600 dark:text-purple-400" />
-                  : <Sparkles size={14} className="text-emerald-600 dark:text-emerald-400" />
+                  ? <HandCoins size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                  : <Sparkles size={14} className="text-[hsl(var(--success))]" />
                 }
               </div>
 
@@ -121,14 +121,14 @@ export default function ApprovalsWidget() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${
-                    isRestrictedHuidSale ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300' : isSettlement ? 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400' : 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                    isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#9C7530] dark:text-[#C89B4B]' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
                   }`}>{isRestrictedHuidSale ? 'HUID sale' : isSettlement ? 'Settl.' : 'Entry'}</span>
                   <FirmBadge firmId={approval.firm_id} />
-                  <span className="text-[11px] font-bold text-gray-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
+                  <span className="text-[11px] font-bold text-stone-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400">{isRestrictedHuidSale ? 'Open Approvals to verify HUID details' : formatAmount(approval.data, approval.type)}</span>
-                  <span className="text-[10px] text-gray-400 dark:text-gray-500">· {timeAgo(approval.submitted_at)}</span>
+                  <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{isRestrictedHuidSale ? 'Open Approvals to verify HUID details' : formatAmount(approval.data, approval.type)}</span>
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400">· {timeAgo(approval.submitted_at)}</span>
                 </div>
               </div>
 
@@ -136,12 +136,12 @@ export default function ApprovalsWidget() {
               {!isRestrictedHuidSale && <button
                 onClick={(e) => handleQuickApprove(e, approval.id)}
                 disabled={approvingId === approval.id}
-                className="flex-shrink-0 w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 grid place-items-center transition-colors disabled:opacity-50"
+                className="flex-shrink-0 w-7 h-7 rounded-lg bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] grid place-items-center transition-colors disabled:opacity-50"
                 title="Quick Approve"
               >
                 {approvingId === approval.id
-                  ? <RefreshCw size={12} className="text-emerald-600 animate-spin" />
-                  : <CheckCircle size={12} className="text-emerald-600 dark:text-emerald-400" />
+                  ? <RefreshCw size={12} className="text-[hsl(var(--success))] animate-spin" />
+                  : <CheckCircle size={12} className="text-[hsl(var(--success))]" />
                 }
               </button>}
             </div>
@@ -150,10 +150,10 @@ export default function ApprovalsWidget() {
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-2.5 border-t border-slate-100 dark:border-white/[0.06]">
+      <div className="px-4 py-2.5 border-t border-stone-100 dark:border-white/[0.06]">
         <button
           onClick={() => navigate('/approvals')}
-          className="w-full text-center text-xs font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 py-1 transition-colors"
+          className="w-full text-center text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:text-[#9C7530] dark:hover:text-[#C89B4B] py-1 transition-colors"
         >
           Open Approvals Command Center →
         </button>

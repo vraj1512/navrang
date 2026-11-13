@@ -104,14 +104,14 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
       onClick={handleDismiss}
     >
       <div
-        className="relative max-w-md w-full bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-emerald-100 dark:border-gray-700 animate-bio-slide-up"
+        className="relative max-w-md w-full bg-white dark:bg-stone-800 rounded-3xl shadow-2xl border border-[hsl(var(--success)/0.3)] dark:border-stone-700 animate-bio-slide-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close button */}
         <button
           onClick={handleDismiss}
           disabled={isLoading}
-          className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50"
+          className="absolute top-4 right-4 p-2 text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-colors rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-50"
           aria-label="Close"
         >
           <X className="w-5 h-5" />
@@ -122,54 +122,54 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
           {/* Icon */}
           <div className="flex justify-center mb-6">
             <div className="relative">
-              <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-green-500 dark:from-emerald-600 dark:to-green-600 rounded-2xl flex items-center justify-center shadow-lg">
+              <div className="w-20 h-20 bg-[hsl(var(--success))] rounded-2xl flex items-center justify-center shadow-lg">
                 <Fingerprint className="w-10 h-10 text-white" />
               </div>
               <div className="absolute -top-1 -right-1">
-                <Sparkles className="w-6 h-6 text-amber-400 drop-shadow-lg" />
+                <Sparkles className="w-6 h-6 text-[#9C7530] dark:text-[#C89B4B] drop-shadow-lg" />
               </div>
             </div>
           </div>
 
           {/* Title */}
-          <h2 className="text-2xl font-bold text-center mb-3 text-gray-900 dark:text-white">
+          <h2 className="text-2xl font-bold text-center mb-3 text-stone-900 dark:text-white">
             Unlock Navrang faster?
           </h2>
 
           {/* Description */}
-          <p className="text-center text-gray-600 dark:text-gray-300 mb-8">
-            Enable <span className="font-semibold text-emerald-600 dark:text-emerald-400">{biometricName}</span> for quick and secure login without typing your password.
+          <p className="text-center text-stone-600 dark:text-stone-300 mb-8">
+            Enable <span className="font-semibold text-[hsl(var(--success))]">{biometricName}</span> for quick and secure login without typing your password.
           </p>
 
           {/* Benefits */}
           <div className="space-y-3 mb-8">
-            <div className="flex items-start gap-3 p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-100 dark:border-emerald-800">
-              <div className="w-6 h-6 rounded-full bg-emerald-500 dark:bg-emerald-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="flex items-start gap-3 p-3 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-xl border border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]">
+              <div className="w-6 h-6 rounded-full bg-[hsl(var(--success))] dark:bg-[hsl(var(--success))] flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="text-white text-sm">✓</span>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Lightning Fast</h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Login in seconds with just a tap</p>
+                <h3 className="font-semibold text-stone-900 dark:text-white text-sm">Lightning Fast</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400">Login in seconds with just a tap</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800">
-              <div className="w-6 h-6 rounded-full bg-blue-500 dark:bg-blue-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="flex items-start gap-3 p-3 bg-[#F1ECE3] dark:bg-muted rounded-xl border border-border">
+              <div className="w-6 h-6 rounded-full bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="text-white text-sm">🔒</span>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Ultra Secure</h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Your biometric data never leaves your device</p>
+                <h3 className="font-semibold text-stone-900 dark:text-white text-sm">Ultra Secure</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400">Your biometric data never leaves your device</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-xl border border-purple-100 dark:border-purple-800">
-              <div className="w-6 h-6 rounded-full bg-purple-500 dark:bg-purple-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="flex items-start gap-3 p-3 bg-[#F1ECE3] dark:bg-muted rounded-xl border border-border">
+              <div className="w-6 h-6 rounded-full bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="text-white text-sm">⚡</span>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Always Available</h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Works even when offline</p>
+                <h3 className="font-semibold text-stone-900 dark:text-white text-sm">Always Available</h3>
+                <p className="text-xs text-stone-600 dark:text-stone-400">Works even when offline</p>
               </div>
             </div>
           </div>
@@ -179,7 +179,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
             <button
               onClick={handleEnableBiometric}
               disabled={isLoading}
-              className="w-full bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-500 dark:to-green-500 text-white py-3.5 px-4 rounded-xl font-semibold text-base hover:from-emerald-700 hover:to-green-700 dark:hover:from-emerald-600 dark:hover:to-green-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+              className="w-full bg-[hsl(var(--success))] text-white py-3.5 px-4 rounded-xl font-semibold text-base focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center">
@@ -197,14 +197,14 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
             <button
               onClick={handleDismiss}
               disabled={isLoading}
-              className="w-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 py-3 px-4 rounded-xl font-medium text-base hover:bg-gray-200 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-400 dark:focus:ring-gray-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-200 py-3 px-4 rounded-xl font-medium text-base hover:bg-stone-200 dark:hover:bg-stone-600 focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Maybe Later
             </button>
           </div>
 
           {/* Privacy Note */}
-          <p className="text-xs text-center text-gray-500 dark:text-gray-400 mt-6">
+          <p className="text-xs text-center text-stone-500 dark:text-stone-400 mt-6">
             Your biometric data stays on your device and is never sent to our servers
           </p>
         </div>

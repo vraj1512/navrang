@@ -1631,7 +1631,7 @@ export default function POSNew() {
 
   if (correctionRequested && invoiceLoadState !== 'ready') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">
+      <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm font-semibold text-stone-600 dark:text-stone-300">
         {invoiceLoadState === 'loading' ? 'Opening finalized invoice...' : 'Returning to invoices...'}
       </div>
     );

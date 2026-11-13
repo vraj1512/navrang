@@ -116,7 +116,7 @@ export default function StockSystemSettings() {
     return (
       <AppLayout>
         <div className="flex items-center justify-center h-64">
-          <RefreshCw size={32} className="animate-spin text-slate-400" />
+          <RefreshCw size={32} className="animate-spin text-stone-500 dark:text-stone-400" />
         </div>
       </AppLayout>
     );
@@ -125,40 +125,40 @@ export default function StockSystemSettings() {
   return (
     <AppLayout>
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 md:px-6 py-4 border-b border-slate-100 bg-white sticky top-0 z-30">
-        <button onClick={() => navigate('/admin')} className="w-10 h-10 -ml-2 flex items-center justify-center rounded-lg hover:bg-slate-100 active:bg-slate-200">
-          <ArrowLeft size={18} className="text-slate-600" />
+      <div className="flex items-center gap-3 px-4 md:px-6 py-4 border-b border-stone-100 bg-white sticky top-0 z-30">
+        <button onClick={() => navigate('/admin')} className="w-10 h-10 -ml-2 flex items-center justify-center rounded-lg hover:bg-stone-100 active:bg-stone-200">
+          <ArrowLeft size={18} className="text-stone-600 dark:text-stone-300" />
         </button>
         <div className="flex-1">
-          <h1 className="font-bold text-slate-900 text-lg">Stock System Settings</h1>
-          <p className="text-xs text-slate-500">Print mode, bulk print, tag counter</p>
+          <h1 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Stock System Settings</h1>
+          <p className="text-xs text-stone-500 dark:text-stone-400">Print mode, bulk print, tag counter</p>
         </div>
       </div>
 
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8 space-y-6 max-w-3xl">
 
         {/* PRINT MODE TOGGLE */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4">
+        <section className="bg-white border border-stone-200 rounded-xl p-4">
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
-              <Printer size={20} className="text-blue-600" />
+            <div className="w-10 h-10 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0">
+              <Printer size={20} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
             </div>
             <div className="flex-1">
-              <h2 className="text-sm font-bold text-slate-900">Print Mode</h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Print Mode</h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                 Disable printing system-wide to enter items with pre-printed tags. When off, stock entry and import skip tag printing entirely.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+          <div className="flex items-center justify-between p-3 bg-stone-50 rounded-lg border border-stone-200">
             <div className="flex items-center gap-2">
               {printMode?.print_mode_enabled ? (
-                <CheckCircle2 size={18} className="text-green-600" />
+                <CheckCircle2 size={18} className="text-[hsl(var(--success))]" />
               ) : (
-                <AlertTriangle size={18} className="text-amber-600" />
+                <AlertTriangle size={18} className="text-[#9C7530] dark:text-[#C89B4B]" />
               )}
-              <span className="text-sm font-semibold text-slate-700">
+              <span className="text-sm font-semibold text-stone-700 dark:text-stone-300">
                 {printMode?.print_mode_enabled ? 'Printing Enabled' : 'Printing Disabled'}
               </span>
             </div>
@@ -167,8 +167,8 @@ export default function StockSystemSettings() {
               disabled={updatingPrintMode}
               className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
                 printMode?.print_mode_enabled
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                  : 'bg-green-600 hover:bg-green-700 text-white'
+                  ? 'bg-[#B58A3A] hover:bg-amber-700 text-white'
+                  : 'bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white'
               } disabled:opacity-50`}
             >
               {updatingPrintMode ? 'Updating…' : (printMode?.print_mode_enabled ? 'Disable' : 'Enable')}
@@ -176,7 +176,7 @@ export default function StockSystemSettings() {
           </div>
 
           {printMode?.updated_by && (
-            <p className="text-xs text-slate-500 mt-2">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-2">
               Last updated by {printMode.updated_by} on {new Date(printMode.updated_at).toLocaleString('en-IN')}
             </p>
           )}
@@ -186,14 +186,14 @@ export default function StockSystemSettings() {
         <TagProfileSettings />
 
         {/* BULK PRINT TAGS */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4">
+        <section className="bg-white border border-stone-200 rounded-xl p-4">
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
-              <Printer size={20} className="text-emerald-600" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--success)/0.08)] flex items-center justify-center flex-shrink-0">
+              <Printer size={20} className="text-[hsl(var(--success))]" />
             </div>
             <div className="flex-1">
-              <h2 className="text-sm font-bold text-slate-900">Bulk Print Tags</h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Bulk Print Tags</h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                 Queue print jobs for multiple existing stock items. Enter tag numbers separated by spaces or commas.
               </p>
             </div>
@@ -203,46 +203,46 @@ export default function StockSystemSettings() {
             value={bulkTags}
             onChange={(e) => setBulkTags(e.target.value)}
             placeholder="14726 14727 14728, 14729, 14730..."
-            className="w-full p-3 border border-slate-200 rounded-lg text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full p-3 border border-stone-200 rounded-lg text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-ring"
             rows={4}
           />
 
           <button
             onClick={handleBulkPrint}
             disabled={bulkPrinting || !bulkTags.trim()}
-            className="mt-3 w-full px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            className="mt-3 w-full px-4 py-3 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white rounded-lg text-sm font-semibold disabled:opacity-50"
           >
             {bulkPrinting ? 'Queueing…' : 'Queue Print Jobs'}
           </button>
 
           {bulkResult && (
-            <div className="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-2">
+            <div className="mt-3 p-3 bg-stone-50 rounded-lg border border-stone-200 text-xs space-y-2">
               {bulkResult.print_mode_disabled && (
-                <div className="flex items-center gap-2 text-amber-700">
+                <div className="flex items-center gap-2 text-[#9C7530] dark:text-[#C89B4B]">
                   <AlertTriangle size={14} />
                   <span className="font-semibold">Print mode is disabled</span>
                 </div>
               )}
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <div className="font-bold text-green-600 text-lg">{bulkResult.queued}</div>
-                  <div className="text-slate-500">Queued</div>
+                  <div className="font-bold text-[hsl(var(--success))] text-lg">{bulkResult.queued}</div>
+                  <div className="text-stone-500 dark:text-stone-400">Queued</div>
                 </div>
                 <div>
-                  <div className="font-bold text-amber-600 text-lg">{bulkResult.skipped}</div>
-                  <div className="text-slate-500">Skipped</div>
+                  <div className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">{bulkResult.skipped}</div>
+                  <div className="text-stone-500 dark:text-stone-400">Skipped</div>
                 </div>
                 <div>
-                  <div className="font-bold text-red-600 text-lg">{bulkResult.failed}</div>
-                  <div className="text-slate-500">Failed</div>
+                  <div className="font-bold text-destructive text-lg">{bulkResult.failed}</div>
+                  <div className="text-stone-500 dark:text-stone-400">Failed</div>
                 </div>
               </div>
               {bulkResult.failed_items?.length > 0 && (
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-slate-600 font-semibold">Failed items</summary>
+                  <summary className="cursor-pointer text-stone-600 dark:text-stone-300 font-semibold">Failed items</summary>
                   <ul className="mt-2 space-y-1">
                     {bulkResult.failed_items.map((item, idx) => (
-                      <li key={idx} className="text-red-600">
+                      <li key={idx} className="text-destructive">
                         Tag {item.tag_number}: {item.reason}
                       </li>
                     ))}
@@ -254,23 +254,23 @@ export default function StockSystemSettings() {
         </section>
 
         {/* RESET TAG COUNTER */}
-        <section className="bg-white border border-red-200 rounded-xl p-4">
+        <section className="bg-white border border-[hsl(var(--destructive)/0.3)] rounded-xl p-4">
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center flex-shrink-0">
-              <Hash size={20} className="text-red-600" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center flex-shrink-0">
+              <Hash size={20} className="text-destructive" />
             </div>
             <div className="flex-1">
-              <h2 className="text-sm font-bold text-slate-900">Reset Tag Counter</h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Reset Tag Counter</h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                 Reset the tag number sequence. Use this after deleting wrongly-entered stock to reuse those tag numbers. Safety check enforced: new value must be greater than the highest existing tag.
               </p>
             </div>
           </div>
 
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg mb-3">
+          <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg mb-3">
             <div className="flex items-start gap-2">
-              <AlertTriangle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-amber-800">
+              <AlertTriangle size={16} className="text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
                 <strong>Warning:</strong> This is irreversible. The counter will start issuing new tag numbers from the value you set.
               </p>
             </div>
@@ -281,20 +281,20 @@ export default function StockSystemSettings() {
             value={counterValue}
             onChange={(e) => setCounterValue(e.target.value)}
             placeholder="Enter new counter value (e.g., 14756)"
-            className="w-full p-3 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-500"
+            className="w-full p-3 border border-stone-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-500"
             min={14000}
           />
 
           <button
             onClick={handleResetCounter}
             disabled={resettingCounter || !counterValue.trim()}
-            className="mt-3 w-full px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+            className="mt-3 w-full px-4 py-3 bg-destructive hover:bg-destructive text-white rounded-lg text-sm font-semibold disabled:opacity-50"
           >
             {resettingCounter ? 'Resetting…' : 'Reset Counter'}
           </button>
 
           {counterResult && (
-            <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg text-xs space-y-2 text-green-800">
+            <div className="mt-3 p-3 bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)] rounded-lg text-xs space-y-2 text-[hsl(var(--success))]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={14} />
                 <span className="font-semibold">Counter reset successful</span>

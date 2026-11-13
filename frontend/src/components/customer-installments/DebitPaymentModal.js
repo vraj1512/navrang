@@ -87,12 +87,12 @@ const DebitPaymentModal = ({
     >
       <Card
         ref={modalRef}
-        className="w-full max-w-md bg-white dark:bg-gray-800 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="sticky top-0 bg-gradient-to-r from-purple-600 to-purple-700 p-5 flex justify-between items-center z-10">
+        <div className="sticky top-0 bg-primary p-5 flex justify-between items-center z-10">
           <h3 className="text-xl font-bold text-white">💰 Record Debit Payment</h3>
           <button
             onClick={handleCloseClick}
@@ -106,11 +106,11 @@ const DebitPaymentModal = ({
         {/* Body */}
         <div className="p-6" onClick={(e) => e.stopPropagation()}>
           {/* Debit Info Card */}
-          <div className="mb-5 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
-            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          <div className="mb-5 p-4 bg-[#F1ECE3] dark:bg-muted rounded-lg border border-border">
+            <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
               {debit.description || 'Pending Bill'}
             </p>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1">
               Remaining: ₹{remainingAmount.toLocaleString('en-IN')}
             </p>
           </div>
@@ -119,11 +119,11 @@ const DebitPaymentModal = ({
           <form onSubmit={handleFormSubmit} className="space-y-5" onClick={(e) => e.stopPropagation()}>
             {/* Payment Amount */}
             <div>
-              <Label htmlFor="paymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+              <Label htmlFor="paymentAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
                 Payment Amount *
               </Label>
               <div className="relative mt-2">
-                <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
                 <Input
                   id="paymentAmount"
                   type="number"
@@ -136,7 +136,7 @@ const DebitPaymentModal = ({
                   }}
                   onClick={(e) => e.stopPropagation()}
                   onFocus={(e) => e.stopPropagation()}
-                  className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                   required
                   autoFocus
                 />
@@ -145,11 +145,11 @@ const DebitPaymentModal = ({
 
             {/* Payment Date */}
             <div>
-              <Label htmlFor="paymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+              <Label htmlFor="paymentDate" className="text-stone-700 dark:text-stone-300 font-semibold">
                 Payment Date *
               </Label>
               <div className="relative mt-2">
-                <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
                 <Input
                   id="paymentDate"
                   type="date"
@@ -160,7 +160,7 @@ const DebitPaymentModal = ({
                   }}
                   onClick={(e) => e.stopPropagation()}
                   onFocus={(e) => e.stopPropagation()}
-                  className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                   required
                 />
               </div>
@@ -168,11 +168,11 @@ const DebitPaymentModal = ({
 
             {/* Notes */}
             <div>
-              <Label htmlFor="notes" className="text-gray-700 dark:text-gray-300 font-semibold">
+              <Label htmlFor="notes" className="text-stone-700 dark:text-stone-300 font-semibold">
                 Notes (Optional)
               </Label>
               <div className="relative mt-2">
-                <FileText className="absolute left-3 top-3 text-gray-400 h-5 w-5" />
+                <FileText className="absolute left-3 top-3 text-stone-500 dark:text-stone-400 h-5 w-5" />
                 <textarea
                   id="notes"
                   value={paymentForm.notes}
@@ -184,7 +184,7 @@ const DebitPaymentModal = ({
                   onFocus={(e) => e.stopPropagation()}
                   placeholder="Payment method, check number, etc..."
                   rows="3"
-                  className="w-full pl-10 px-4 py-3 border-2 border-gray-300 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+                  className="w-full pl-10 px-4 py-3 border-2 border-stone-300 rounded-md dark:bg-stone-700 dark:border-stone-600 dark:text-stone-100"
                 />
               </div>
             </div>
@@ -193,7 +193,7 @@ const DebitPaymentModal = ({
             <div className="flex gap-3 pt-4">
               <Button
                 type="submit"
-                className="flex-1 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white h-12 font-semibold"
+                className="flex-1 bg-[hsl(var(--success))] text-white h-12 font-semibold"
                 onClick={(e) => e.stopPropagation()}
               >
                 💰 Record Payment
@@ -201,7 +201,7 @@ const DebitPaymentModal = ({
               <Button
                 type="button"
                 onClick={handleCloseClick}
-                className="bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500 text-gray-800 dark:text-gray-100 h-12 px-6"
+                className="bg-stone-300 dark:bg-stone-600 hover:bg-stone-400 dark:hover:bg-stone-500 text-stone-800 dark:text-stone-100 h-12 px-6"
               >
                 Cancel
               </Button>

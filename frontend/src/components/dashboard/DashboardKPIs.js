@@ -37,30 +37,30 @@ const DashboardKPIs = () => {
       label: "Today's Sales",
       value: kpis ? `₹${fmtINR(kpis.today_sales ?? kpis.totalSalesToday)}` : '—',
       icon: IndianRupee,
-      iconBg: 'bg-emerald-100',
-      iconClr: 'text-emerald-600',
+      iconBg: 'bg-[hsl(var(--success)/0.08)]',
+      iconClr: 'text-[hsl(var(--success))]',
       trend: kpis?.sales_growth,
     },
     {
       label: 'Invoices Today',
       value: kpis?.invoice_count_today ?? kpis?.invoicesToday ?? '—',
       icon: FileText,
-      iconBg: 'bg-blue-100',
-      iconClr: 'text-blue-600',
+      iconBg: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
+      iconClr: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
     },
     {
       label: 'GST Pending',
       value: kpis?.pending_gst ?? kpis?.pendingGST ?? '—',
       icon: Clock,
-      iconBg: 'bg-amber-100',
-      iconClr: 'text-amber-600',
+      iconBg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
+      iconClr: 'text-[#9C7530] dark:text-[#C89B4B]',
     },
     {
       label: 'Gold Rate (22K)',
       value: kpis?.gold_rate_22k ? `₹${fmtINR(kpis.gold_rate_22k)}/g` : '—',
       icon: Coins,
-      iconBg: 'bg-yellow-100',
-      iconClr: 'text-yellow-600',
+      iconBg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
+      iconClr: 'text-[#9C7530] dark:text-[#C89B4B]',
       amber: true,
     },
   ];
@@ -72,26 +72,26 @@ const DashboardKPIs = () => {
       {tiles.map((tile) => (
         <div
           key={tile.label}
-          className="bg-white rounded-[14px] border border-slate-100 p-4 sm:p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.07)] flex flex-col gap-2"
+          className="bg-white rounded-[14px] border border-stone-100 p-4 sm:p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.07)] flex flex-col gap-2"
         >
           {/* Header */}
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-medium text-slate-500">{tile.label}</span>
+            <span className="text-xs sm:text-sm font-medium text-stone-500 dark:text-stone-400">{tile.label}</span>
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${tile.iconBg}`}>
               {tile.icon && <tile.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${tile.iconClr}`} />}
             </div>
           </div>
           {/* Value */}
-          <div className={`text-xl sm:text-2xl font-bold tracking-tight ${tile.amber ? 'text-amber-700' : 'text-slate-900'}`}>
+          <div className={`text-xl sm:text-2xl font-bold tracking-tight ${tile.amber ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
             {loading ? (
-              <div className="h-7 w-24 bg-slate-100 rounded animate-pulse" />
+              <div className="h-7 w-24 bg-stone-100 rounded animate-pulse" />
             ) : (
               tile.value
             )}
           </div>
           {/* Trend */}
           {tile.trend != null && !loading && (
-            <div className={`flex items-center gap-1 text-xs font-medium ${tile.trend >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+            <div className={`flex items-center gap-1 text-xs font-medium ${tile.trend >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
               <TrendingUp className="w-3.5 h-3.5" />
               {Math.abs(tile.trend)}% vs yesterday
             </div>

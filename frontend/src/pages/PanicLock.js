@@ -60,13 +60,13 @@ export default function SystemVerify() {
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
-          className="w-full border-b-2 border-gray-200 text-center text-2xl tracking-widest py-3 focus:outline-none focus:border-gray-400 bg-transparent transition-all"
+          className="w-full border-b-2 border-stone-200 text-center text-2xl tracking-widest py-3 focus:outline-none focus:border-ring bg-transparent transition-colors"
           placeholder="· · · · · · · ·"
           maxLength={32}
         />
         <button
           type="submit"
-          className="w-full text-gray-300 text-xs py-2 hover:text-gray-400 transition-colors"
+          className="w-full text-stone-300 text-xs py-2 hover:text-stone-500 dark:hover:text-stone-400 transition-colors"
         >
           verify
         </button>

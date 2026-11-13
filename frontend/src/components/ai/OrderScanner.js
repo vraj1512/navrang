@@ -145,15 +145,15 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
   };
 
   return (
-    <Card className="p-6 bg-gradient-to-br from-blue-50 to-cyan-50 border-2 border-blue-300">
+    <Card className="p-6 bg-muted border-2 border-border">
       <div className="flex flex-col gap-4">
         {/* Header */}
         <div className="text-center">
-          <h3 className="text-lg font-bold text-blue-900 flex items-center justify-center gap-2">
+          <h3 className="text-lg font-bold text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center justify-center gap-2">
             <Camera className="h-5 w-5" />
             AI Vision Scanner
           </h3>
-          <p className="text-xs text-blue-700 mt-1">
+          <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">
             Scan order forms or detect jewelry from photos
           </p>
         </div>
@@ -173,13 +173,13 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
           {/* Scan Order Form Tab */}
           <TabsContent value="form" className="space-y-4">
-            <div className="border-2 border-dashed border-blue-300 rounded-lg p-8 bg-white hover:bg-blue-50 transition-colors">
+            <div className="border-2 border-dashed border-border rounded-lg p-8 bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
               <label className="flex flex-col items-center gap-3 cursor-pointer">
-                <Camera className="h-16 w-16 text-blue-400" />
-                <span className="text-sm text-blue-700 font-semibold text-center">
+                <Camera className="h-16 w-16 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold text-center">
                   {scanningForm ? 'Scanning with AI...' : 'Scan Handwritten or Printed Order Form'}
                 </span>
-                <p className="text-xs text-gray-600 text-center">
+                <p className="text-xs text-stone-600 dark:text-stone-300 text-center">
                   AI will extract customer details, items, and delivery dates
                 </p>
                 <input
@@ -195,7 +195,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
                   type="button"
                   onClick={() => formInputRef.current?.click()}
                   disabled={scanningForm}
-                  className="flex items-center gap-2 bg-gradient-to-r from-blue-500 to-cyan-600 text-white hover:from-blue-600 hover:to-cyan-700"
+                  className="flex items-center gap-2 bg-primary text-white"
                 >
                   {scanningForm ? (
                     <>
@@ -214,47 +214,47 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
             {/* Scanned Data Display */}
             {scannedData && (
-              <div className="p-4 bg-white rounded-lg border-2 border-blue-300 space-y-3">
-                <p className="text-sm font-bold text-blue-900 flex items-center gap-2">
+              <div className="p-4 bg-white rounded-lg border-2 border-border space-y-3">
+                <p className="text-sm font-bold text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
                   <Scan className="h-4 w-4" />
                   Scanned Order Data:
                 </p>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   {scannedData.customer_name && (
                     <div>
-                      <span className="text-gray-600">Customer:</span>
-                      <p className="font-semibold text-gray-900">{scannedData.customer_name}</p>
+                      <span className="text-stone-600 dark:text-stone-300">Customer:</span>
+                      <p className="font-semibold text-stone-900 dark:text-stone-100">{scannedData.customer_name}</p>
                     </div>
                   )}
                   {scannedData.customer_phone && (
                     <div>
-                      <span className="text-gray-600">Phone:</span>
-                      <p className="font-semibold text-gray-900">{scannedData.customer_phone}</p>
+                      <span className="text-stone-600 dark:text-stone-300">Phone:</span>
+                      <p className="font-semibold text-stone-900 dark:text-stone-100">{scannedData.customer_phone}</p>
                     </div>
                   )}
                   {scannedData.delivery_date && (
                     <div>
-                      <span className="text-gray-600">Delivery:</span>
-                      <p className="font-semibold text-gray-900">{scannedData.delivery_date}</p>
+                      <span className="text-stone-600 dark:text-stone-300">Delivery:</span>
+                      <p className="font-semibold text-stone-900 dark:text-stone-100">{scannedData.delivery_date}</p>
                     </div>
                   )}
                   {scannedData.advance_paid && (
                     <div>
-                      <span className="text-gray-600">Advance:</span>
-                      <p className="font-semibold text-gray-900">₹{scannedData.advance_paid}</p>
+                      <span className="text-stone-600 dark:text-stone-300">Advance:</span>
+                      <p className="font-semibold text-stone-900 dark:text-stone-100">₹{scannedData.advance_paid}</p>
                     </div>
                   )}
                 </div>
                 {scannedData.items && scannedData.items.length > 0 && (
                   <div>
-                    <span className="text-xs text-gray-600">Items ({scannedData.items.length}):</span>
+                    <span className="text-xs text-stone-600 dark:text-stone-300">Items ({scannedData.items.length}):</span>
                     <div className="mt-2 space-y-2">
                       {scannedData.items.map((item, idx) => (
-                        <div key={idx} className="p-2 bg-blue-50 rounded border border-blue-200">
-                          <p className="text-xs font-semibold text-blue-900">
+                        <div key={idx} className="p-2 bg-[#F1ECE3] dark:bg-[#2A231D] rounded border border-border">
+                          <p className="text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">
                             {item.item_type} - {item.purity}
                           </p>
-                          <p className="text-xs text-gray-700">
+                          <p className="text-xs text-stone-700 dark:text-stone-300">
                             {item.estimated_weight_grams}g | {item.description}
                           </p>
                         </div>
@@ -262,7 +262,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
                     </div>
                   </div>
                 )}
-                <div className="text-xs text-gray-500 flex items-center justify-between pt-2 border-t">
+                <div className="text-xs text-stone-500 dark:text-stone-400 flex items-center justify-between pt-2 border-t">
                   <span>Confidence: {((scannedData.confidence || 0) * 100).toFixed(0)}%</span>
                   <span>Language: {scannedData.form_language}</span>
                 </div>
@@ -272,13 +272,13 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
           {/* Detect Jewelry Tab */}
           <TabsContent value="jewelry" className="space-y-4">
-            <div className="border-2 border-dashed border-cyan-300 rounded-lg p-8 bg-white hover:bg-cyan-50 transition-colors">
+            <div className="border-2 border-dashed border-border rounded-lg p-8 bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
               <label className="flex flex-col items-center gap-3 cursor-pointer">
-                <ImageIcon className="h-16 w-16 text-cyan-400" />
-                <span className="text-sm text-cyan-700 font-semibold text-center">
+                <ImageIcon className="h-16 w-16 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold text-center">
                   {detectingJewelry ? 'Detecting with AI...' : 'Upload Jewelry Photo for AI Detection'}
                 </span>
-                <p className="text-xs text-gray-600 text-center">
+                <p className="text-xs text-stone-600 dark:text-stone-300 text-center">
                   AI will identify type, weight, purity, design style
                 </p>
                 <input
@@ -294,7 +294,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
                   type="button"
                   onClick={() => jewelryInputRef.current?.click()}
                   disabled={detectingJewelry}
-                  className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:from-cyan-600 hover:to-blue-700"
+                  className="flex items-center gap-2 bg-primary text-white"
                 >
                   {detectingJewelry ? (
                     <>
@@ -313,41 +313,41 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
 
             {/* Jewelry Detection Results */}
             {jewelryData && (
-              <div className="p-4 bg-white rounded-lg border-2 border-cyan-300 space-y-3">
-                <p className="text-sm font-bold text-cyan-900 flex items-center gap-2">
+              <div className="p-4 bg-white rounded-lg border-2 border-border space-y-3">
+                <p className="text-sm font-bold text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
                   <ImageIcon className="h-4 w-4" />
                   AI Detected Jewelry:
                 </p>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <span className="text-gray-600">Type:</span>
-                    <p className="font-semibold text-gray-900 capitalize">{jewelryData.item_type}</p>
+                    <span className="text-stone-600 dark:text-stone-300">Type:</span>
+                    <p className="font-semibold text-stone-900 dark:text-stone-100 capitalize">{jewelryData.item_type}</p>
                   </div>
                   <div>
-                    <span className="text-gray-600">Est. Weight:</span>
-                    <p className="font-semibold text-gray-900">{jewelryData.estimated_weight_grams}g</p>
+                    <span className="text-stone-600 dark:text-stone-300">Est. Weight:</span>
+                    <p className="font-semibold text-stone-900 dark:text-stone-100">{jewelryData.estimated_weight_grams}g</p>
                   </div>
                   <div>
-                    <span className="text-gray-600">Purity:</span>
-                    <p className="font-semibold text-gray-900">{jewelryData.purity_estimate}</p>
+                    <span className="text-stone-600 dark:text-stone-300">Purity:</span>
+                    <p className="font-semibold text-stone-900 dark:text-stone-100">{jewelryData.purity_estimate}</p>
                   </div>
                   <div>
-                    <span className="text-gray-600">Style:</span>
-                    <p className="font-semibold text-gray-900">{jewelryData.design_style}</p>
+                    <span className="text-stone-600 dark:text-stone-300">Style:</span>
+                    <p className="font-semibold text-stone-900 dark:text-stone-100">{jewelryData.design_style}</p>
                   </div>
                 </div>
                 <div>
-                  <span className="text-xs text-gray-600">Description:</span>
-                  <p className="text-xs text-gray-800 mt-1">{jewelryData.description}</p>
+                  <span className="text-xs text-stone-600 dark:text-stone-300">Description:</span>
+                  <p className="text-xs text-stone-800 dark:text-stone-100 mt-1">{jewelryData.description}</p>
                 </div>
                 {jewelryData.has_stones && (
-                  <div className="p-2 bg-yellow-50 rounded border border-yellow-300">
-                    <p className="text-xs text-yellow-800">
+                  <div className="p-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded border border-[#D9C9A8] dark:border-[#4A3D2A]">
+                    <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
                       💎 Stones detected: {jewelryData.stone_type_guess || 'Unknown type'}
                     </p>
                   </div>
                 )}
-                <div className="text-xs text-gray-500 pt-2 border-t">
+                <div className="text-xs text-stone-500 dark:text-stone-400 pt-2 border-t">
                   Confidence: {((jewelryData.confidence || 0) * 100).toFixed(0)}%
                 </div>
               </div>
@@ -358,19 +358,19 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
         {/* Image Preview */}
         {previewImage && (
           <div className="mt-4">
-            <p className="text-xs text-gray-600 mb-2">📷 Uploaded Image:</p>
+            <p className="text-xs text-stone-600 dark:text-stone-300 mb-2">📷 Uploaded Image:</p>
             <img
               src={previewImage}
               alt="Preview"
-              className="w-full max-h-64 object-contain rounded-lg border-2 border-gray-300"
+              className="w-full max-h-64 object-contain rounded-lg border-2 border-stone-300"
             />
           </div>
         )}
 
         {/* Instructions */}
-        <div className="p-3 bg-blue-100 rounded-lg border border-blue-300">
-          <p className="text-xs text-blue-800 font-semibold mb-1">💡 Tips for best results:</p>
-          <ul className="text-xs text-blue-700 space-y-1">
+        <div className="p-3 bg-[#F1ECE3] dark:bg-[#2A231D] rounded-lg border border-border">
+          <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold mb-1">💡 Tips for best results:</p>
+          <ul className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] space-y-1">
             <li>• Use good lighting and avoid shadows</li>
             <li>• Ensure text is clear and readable</li>
             <li>• Capture entire form or jewelry piece</li>

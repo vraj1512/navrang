@@ -53,7 +53,7 @@ function formatUpdatedAt(value) {
 }
 
 function TrendChart({ rates }) {
-  if (!rates.length) return <div className="py-6 text-center text-sm text-gray-400">No saved history yet</div>;
+  if (!rates.length) return <div className="py-6 text-center text-sm text-stone-500 dark:text-stone-400">No saved history yet</div>;
   const values = rates.map((entry) => Number(entry.rate_22k || 0));
   const max = Math.max(...values);
   const min = Math.min(...values);
@@ -64,8 +64,8 @@ function TrendChart({ rates }) {
         const height = ((Number(entry.rate_22k || 0) - min) / range) * 68 + 24;
         return (
           <div key={entry.id || entry.rate_date || index} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <div className="w-full rounded-t bg-amber-500" style={{ height: `${height}%`, opacity: 0.35 + ((index + 1) / rates.length) * 0.65 }} />
-            <span className="max-w-full truncate text-[10px] text-gray-500">
+            <div className="w-full rounded-t bg-[#B58A3A]" style={{ height: `${height}%`, opacity: 0.35 + ((index + 1) / rates.length) * 0.65 }} />
+            <span className="max-w-full truncate text-[10px] text-stone-500 dark:text-stone-400">
               {entry.rate_date ? new Date(`${entry.rate_date}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : 'Today'}
             </span>
           </div>
@@ -84,8 +84,8 @@ function formatNumber(value, options = {}) {
 // OHLC Card Component
 function OHLCCard({ label, value, color }) {
   return (
-    <div className="rounded-lg border border-gray-100 bg-white px-3 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{label}</div>
+    <div className="rounded-lg border border-stone-100 bg-white px-3 py-2">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">{label}</div>
       <div className={`text-lg font-bold tabular-nums ${color}`}>
         {value || '—'}
       </div>
@@ -99,22 +99,22 @@ function MarketItem({ label, value, unit, subtitle, highlight = false, netChange
   const isPositive = showChange && Number(netChange) >= 0;
   
   return (
-    <div className={`bg-white px-6 py-4 ${highlight ? 'border-l-4 border-amber-500' : ''}`}>
+    <div className={`bg-white px-6 py-4 ${highlight ? 'border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A]' : ''}`}>
       <div className="flex items-start justify-between gap-2 mb-2">
-        <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">{label}</div>
         {showChange && (
           <div className={`inline-flex items-center gap-1 text-xs font-semibold ${
-            isPositive ? 'text-emerald-700' : 'text-red-600'
+            isPositive ? 'text-[hsl(var(--success))]' : 'text-destructive'
           }`}>
             {isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
             {isPositive ? '+' : ''}{formatNumber(netChange, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         )}
       </div>
-      <div className={`text-2xl font-bold tabular-nums ${highlight ? 'text-amber-800' : 'text-gray-900'}`}>
+      <div className={`text-2xl font-bold tabular-nums ${highlight ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
         {value || '—'}
       </div>
-      {subtitle && <div className="text-xs text-gray-500 mt-1">{subtitle}</div>}
+      {subtitle && <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">{subtitle}</div>}
     </div>
   );
 }
@@ -125,15 +125,15 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
     return (
       <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-amber-50 to-orange-50">
-            <Globe size={20} className="text-amber-700" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
+            <Globe size={20} className="text-[#9C7530] dark:text-[#C89B4B]" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Radhika Live Market</h2>
-            <p className="text-xs text-gray-500">Real-time market feed · Updated continuously</p>
+            <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Radhika Live Market</h2>
+            <p className="text-xs text-stone-500 dark:text-stone-400">Real-time market feed · Updated continuously</p>
           </div>
         </div>
-        <div className="py-8 text-center text-sm text-gray-400">No market data available</div>
+        <div className="py-8 text-center text-sm text-stone-500 dark:text-stone-400">No market data available</div>
       </section>
     );
   }
@@ -164,9 +164,9 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
     const data = payload[0].payload;
     return (
       <div className="rounded-lg border border-[#E8E0D2] bg-white px-3 py-2 shadow-lg">
-        <div className="text-xs font-semibold text-gray-900 mb-1">{data.date}</div>
+        <div className="text-xs font-semibold text-stone-900 dark:text-stone-100 mb-1">{data.date}</div>
         {payload.map((entry, idx) => (
-          <div key={idx} className="text-xs text-gray-700">
+          <div key={idx} className="text-xs text-stone-700 dark:text-stone-300">
             <span className="font-medium">{entry.name}:</span>{' '}
             {entry.dataKey === 'goldUSD' 
               ? `$${formatNumber(entry.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -181,41 +181,41 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
   return (
     <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white overflow-hidden">
       {/* Header */}
-      <div className="border-b border-[#E8E0D2] bg-gradient-to-r from-amber-50 to-orange-50 px-6 py-4">
+      <div className="border-b border-[#E8E0D2] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-6 py-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
-              <Globe size={20} className="text-amber-700" />
+              <Globe size={20} className="text-[#9C7530] dark:text-[#C89B4B]" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Radhika Live Market</h2>
-              <p className="text-xs text-gray-600">Real-time market feed · Updated continuously</p>
+              <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Radhika Live Market</h2>
+              <p className="text-xs text-stone-600 dark:text-stone-300">Real-time market feed · Updated continuously</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             {isStale && (
-              <span className="text-xs font-semibold text-orange-600 bg-orange-50 px-2 py-1 rounded">Stale</span>
+              <span className="text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-1 rounded">Stale</span>
             )}
             {lastUpdated && (
-              <div className="text-xs text-gray-500">Updated {lastUpdated}</div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">Updated {lastUpdated}</div>
             )}
           </div>
         </div>
       </div>
 
       {/* Hero Numbers - 4 key items */}
-      <div className="border-b border-[#E8E0D2] bg-gradient-to-b from-white to-amber-50/30 px-6 py-5">
+      <div className="border-b border-[#E8E0D2] bg-background px-6 py-5">
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* GOLD$ (USD/oz) - Hero #1 */}
-          <div className="border-l-4 border-amber-500 pl-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Gold Spot</div>
-            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+          <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">Gold Spot</div>
+            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
               ${goldUSD.ltp ? formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
             </div>
-            <div className="text-xs text-gray-500 mt-0.5">USD per troy ounce</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">USD per troy ounce</div>
             {goldUSD.net_change != null && (
               <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
-                Number(goldUSD.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+                Number(goldUSD.net_change) >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'
               }`}>
                 {Number(goldUSD.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 {Number(goldUSD.net_change) >= 0 ? '+' : ''}${formatNumber(goldUSD.net_change, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -224,15 +224,15 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           </div>
 
           {/* $ (USD/INR) - Hero #2 */}
-          <div className="border-l-4 border-amber-500 pl-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">USD / INR</div>
-            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+          <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">USD / INR</div>
+            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
               ₹{usdInr.ltp ? formatNumber(usdInr.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
             </div>
-            <div className="text-xs text-gray-500 mt-0.5">Exchange rate</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Exchange rate</div>
             {usdInr.net_change != null && (
               <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
-                Number(usdInr.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+                Number(usdInr.net_change) >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'
               }`}>
                 {Number(usdInr.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 {Number(usdInr.net_change) >= 0 ? '+' : ''}₹{formatNumber(usdInr.net_change, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -241,15 +241,15 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           </div>
 
           {/* 1k-98.2 (Silver Chorsa) - Hero #3 */}
-          <div className="border-l-4 border-amber-500 pl-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Silver Chorsa</div>
-            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+          <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">Silver Chorsa</div>
+            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
               ₹{silverChorsa.ltp ? formatNumber(silverChorsa.ltp, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '—'}
             </div>
-            <div className="text-xs text-gray-500 mt-0.5">INR per kg · 98.2% purity</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">INR per kg · 98.2% purity</div>
             {silverChorsa.net_change != null && (
               <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
-                Number(silverChorsa.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+                Number(silverChorsa.net_change) >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'
               }`}>
                 {Number(silverChorsa.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 {Number(silverChorsa.net_change) >= 0 ? '+' : ''}₹{formatNumber(silverChorsa.net_change, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
@@ -258,15 +258,15 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           </div>
 
           {/* 1k999 (999 Silver) - Hero #4 */}
-          <div className="border-l-4 border-amber-500 pl-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Silver 999</div>
-            <div className="text-3xl font-bold text-amber-800 tabular-nums">
+          <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">Silver 999</div>
+            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
               ₹{silver999.ltp ? formatNumber(silver999.ltp, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '—'}
             </div>
-            <div className="text-xs text-gray-500 mt-0.5">INR per kg · 99.9% purity</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">INR per kg · 99.9% purity</div>
             {silver999.net_change != null && (
               <div className={`inline-flex items-center gap-1 mt-2 text-sm font-semibold ${
-                Number(silver999.net_change) >= 0 ? 'text-emerald-700' : 'text-red-600'
+                Number(silver999.net_change) >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'
               }`}>
                 {Number(silver999.net_change) >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 {Number(silver999.net_change) >= 0 ? '+' : ''}₹{formatNumber(silver999.net_change, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
@@ -278,13 +278,13 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
         {/* OHLC Strip for Gold */}
         {goldUSD.ltp && (
           <div className="mt-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Gold Spot OHLC</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">Gold Spot OHLC</div>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <OHLCCard label="Open" value={goldUSD.open ? `$${formatNumber(goldUSD.open, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-gray-700" />
-              <OHLCCard label="High" value={goldUSD.high ? `$${formatNumber(goldUSD.high, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-emerald-700" />
-              <OHLCCard label="Low" value={goldUSD.low ? `$${formatNumber(goldUSD.low, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-red-600" />
-              <OHLCCard label="Close" value={goldUSD.close ? `$${formatNumber(goldUSD.close, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-amber-800" />
-              <OHLCCard label="LTP" value={goldUSD.ltp ? `$${formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-amber-800" />
+              <OHLCCard label="Open" value={goldUSD.open ? `$${formatNumber(goldUSD.open, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-stone-700 dark:text-stone-300" />
+              <OHLCCard label="High" value={goldUSD.high ? `$${formatNumber(goldUSD.high, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[hsl(var(--success))]" />
+              <OHLCCard label="Low" value={goldUSD.low ? `$${formatNumber(goldUSD.low, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-destructive" />
+              <OHLCCard label="Close" value={goldUSD.close ? `$${formatNumber(goldUSD.close, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[#9C7530] dark:text-[#C89B4B]" />
+              <OHLCCard label="LTP" value={goldUSD.ltp ? `$${formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[#9C7530] dark:text-[#C89B4B]" />
             </div>
           </div>
         )}
@@ -293,7 +293,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
       {/* Gold Items */}
       <div className="border-b border-[#E8E0D2]">
         <div className="bg-[#FAF8F3] px-6 py-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Gold</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">Gold</h3>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E8E0D2]">
           {['10g', '92', '22c', '20c', '18c', '14c', '9c', 'GST', '(92)', '(22c)', '(20c)', '(18c)', '(14c)', '(9c)', 'Gold', 'GoldM'].map(key => {
@@ -315,7 +315,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
       {/* Silver Items */}
       <div className="border-b border-[#E8E0D2]">
         <div className="bg-[#FAF8F3] px-6 py-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Silver</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">Silver</h3>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E8E0D2]">
           {['SILVER$', '999GST', 'Silver', 'SilverM'].map(key => {
@@ -337,7 +337,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
       {/* Indices */}
       <div className="border-b border-[#E8E0D2]">
         <div className="bg-[#FAF8F3] px-6 py-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Indices</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">Indices</h3>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E8E0D2]">
           {['$-INDEX', 'SENSEX', 'NIFTY', 'BANKNIFTY', 'D-JONES', 'NASDAQ'].map(key => {
@@ -358,7 +358,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
       {/* Commodities */}
       <div className="border-b border-[#E8E0D2]">
         <div className="bg-[#FAF8F3] px-6 py-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">Commodities</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">Commodities</h3>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E8E0D2]">
           {['GNEW', 'GMINI', 'SNEW', 'SMINI', 'CR$', 'CrudeOil', 'C-OILNEW', 'Copper', 'COPPERNEW', 'Zinc', 'Lead', 'NaturalGas', 'Aluminium'].map(key => {
@@ -381,7 +381,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
         <div className="border-t border-[#E8E0D2] px-6 py-5 bg-[#FAF8F3]">
           {/* Range Selector */}
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-gray-900">Price Trends</h3>
+            <h3 className="font-bold text-stone-900 dark:text-stone-100">Price Trends</h3>
             <div className="inline-flex rounded-lg border border-[#E8E0D2] bg-white p-1">
               {[
                 { label: '30D', value: 30 },
@@ -396,7 +396,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedRange === value
                       ? 'bg-amber-700 text-white'
-                      : 'text-gray-600 hover:text-gray-900'
+                      : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100'
                   } disabled:opacity-50`}
                 >
                   {label}
@@ -408,7 +408,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* Gold Price Chart */}
           {chartData.some(d => d.goldUSD !== null) && (
             <div className="mb-6">
-              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Gold Spot (USD/oz)</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">Gold Spot (USD/oz)</div>
               <ResponsiveContainer width="100%" height={200}>
                 <AreaChart data={chartData}>
                   <defs>
@@ -447,7 +447,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* USD/INR Chart */}
           {chartData.some(d => d.usdInr !== null) && (
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">USD/INR Exchange Rate</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">USD/INR Exchange Rate</div>
               <ResponsiveContainer width="100%" height={160}>
                 <LineChart data={chartData}>
                   <XAxis 
@@ -627,12 +627,12 @@ export default function GoldRatesPage() {
         <header className="border-b border-[#E8E0D2] bg-white">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 md:px-8">
             <div className="flex min-w-0 items-center gap-3">
-              <button type="button" onClick={() => navigate(-1)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-lg hover:bg-gray-100" aria-label="Go back">
+              <button type="button" onClick={() => navigate(-1)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Go back">
                 <ChevronLeft size={20} />
               </button>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-bold text-gray-900 md:text-xl">Gold Rate Manager</h1>
-                <p className="truncate text-xs text-gray-500">Radhika Live · International Markets</p>
+                <h1 className="truncate text-lg font-bold text-stone-900 dark:text-stone-100 md:text-xl">Gold Rate Manager</h1>
+                <p className="truncate text-xs text-stone-500 dark:text-stone-400">Radhika Live · International Markets</p>
               </div>
             </div>
             <button type="button" onClick={syncNow} disabled={syncing} className="inline-flex h-10 items-center gap-2 rounded-lg bg-amber-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
@@ -658,9 +658,9 @@ export default function GoldRatesPage() {
           <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             {RATE_CARDS.map((card) => (
               <div key={card.key} className="rounded-lg border border-[#E8E0D2] bg-white p-4">
-                <div className="text-xs font-semibold uppercase text-gray-500">{card.label}</div>
-                <div className="mt-2 whitespace-nowrap text-lg font-bold tabular-nums text-gray-900 md:text-xl">{loading ? 'Loading…' : formatRate(savedRates?.[card.key], card.unit)}</div>
-                <div className="mt-1 text-xs text-gray-500">{card.detail}</div>
+                <div className="text-xs font-semibold uppercase text-stone-500 dark:text-stone-400">{card.label}</div>
+                <div className="mt-2 whitespace-nowrap text-lg font-bold tabular-nums text-stone-900 dark:text-stone-100 md:text-xl">{loading ? 'Loading…' : formatRate(savedRates?.[card.key], card.unit)}</div>
+                <div className="mt-1 text-xs text-stone-500 dark:text-stone-400">{card.detail}</div>
               </div>
             ))}
           </section>
@@ -668,10 +668,10 @@ export default function GoldRatesPage() {
           {user?.role === 'admin' && (
             <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><div className="font-semibold text-gray-900">POS 22K rate source</div><div className="mt-1 text-xs text-gray-500">Choose the rate used for new POS items.</div></div>
+                <div><div className="font-semibold text-stone-900 dark:text-stone-100">POS 22K rate source</div><div className="mt-1 text-xs text-stone-500 dark:text-stone-400">Choose the rate used for new POS items.</div></div>
                 <div className="flex rounded-lg border border-[#E8E0D2] p-1" role="group" aria-label="POS 22K rate source">
-                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('cash')} className={rateSource === 'cash' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-gray-600'}>22K Cash</button>
-                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('gst')} className={rateSource === 'gst' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-gray-600'}>22K GST</button>
+                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('cash')} className={rateSource === 'cash' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300'}>22K Cash</button>
+                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('gst')} className={rateSource === 'gst' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300'}>22K GST</button>
                 </div>
               </div>
             </section>
@@ -680,15 +680,15 @@ export default function GoldRatesPage() {
           {user?.role === 'admin' && <RateProfilesCard />}
 
           <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
-            <div className="font-semibold text-gray-900">{savedRates ? "Today's rate is ready" : "No rate saved yet"}</div>
-            <div className="mt-1 text-xs text-gray-500">
+            <div className="font-semibold text-stone-900 dark:text-stone-100">{savedRates ? "Today's rate is ready" : "No rate saved yet"}</div>
+            <div className="mt-1 text-xs text-stone-500 dark:text-stone-400">
               {lastUpdated ? `Last updated ${lastUpdated}` : "Use Update now to fetch today's Radhika rates."}
             </div>
-            <div className="mt-1 text-xs text-gray-500">Checks for new rates every 5 minutes.</div>
+            <div className="mt-1 text-xs text-stone-500 dark:text-stone-400">Checks for new rates every 5 minutes.</div>
           </section>
 
           {(loadError || syncError) && (
-            <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
+            <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] px-3 py-3 text-sm text-destructive">
               <AlertCircle size={18} className="mt-0.5 flex-none" />
               <span>{syncError || loadError}</span>
             </div>
@@ -696,9 +696,9 @@ export default function GoldRatesPage() {
 
           <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold text-gray-900">Two-year 916 history</h2>
+              <h2 className="font-bold text-stone-900 dark:text-stone-100">Two-year 916 history</h2>
               {savedRates?.change_from_yesterday != null && (
-                <span className={`inline-flex items-center gap-1 text-xs font-semibold ${savedRates.change_from_yesterday >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                <span className={`inline-flex items-center gap-1 text-xs font-semibold ${savedRates.change_from_yesterday >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
                   {savedRates.change_from_yesterday >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                   {savedRates.change_from_yesterday >= 0 ? '+' : ''}₹{money(savedRates.change_from_yesterday)}
                 </span>
@@ -708,10 +708,10 @@ export default function GoldRatesPage() {
           </section>
 
           <section className="overflow-hidden rounded-lg border border-[#E8E0D2] bg-white">
-            <div className="border-b border-gray-100 px-4 py-3 font-bold text-gray-900">Saved rates</div>
+            <div className="border-b border-stone-100 px-4 py-3 font-bold text-stone-900 dark:text-stone-100">Saved rates</div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[650px] text-sm">
-                <thead className="bg-[#FAF8F3] text-left text-xs uppercase text-gray-500">
+                <thead className="bg-[#FAF8F3] text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                   <tr>
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">24K Cash</th>
@@ -722,19 +722,19 @@ export default function GoldRatesPage() {
                     <th className="px-4 py-3">Source</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-stone-100">
                   {history.slice().reverse().map((entry) => (
                     <tr key={entry.id || entry.rate_date}>
-                      <td className="px-4 py-3 font-medium text-gray-800">{entry.rate_date}</td>
+                      <td className="px-4 py-3 font-medium text-stone-800 dark:text-stone-100">{entry.rate_date}</td>
                       <td className="px-4 py-3">₹{money(entry.rate_24k)}</td>
                       <td className="px-4 py-3">{entry.rate_24k_gst ? `₹${money(entry.rate_24k_gst)}` : '—'}</td>
-                      <td className="px-4 py-3 font-semibold text-amber-800">₹{money(entry.rate_22k)}</td>
-                      <td className="px-4 py-3 font-semibold text-emerald-800">{entry.rate_22k_gst ? `₹${money(entry.rate_22k_gst)}` : '—'}</td>
+                      <td className="px-4 py-3 font-semibold text-[#9C7530] dark:text-[#C89B4B]">₹{money(entry.rate_22k)}</td>
+                      <td className="px-4 py-3 font-semibold text-[hsl(var(--success))]">{entry.rate_22k_gst ? `₹${money(entry.rate_22k_gst)}` : '—'}</td>
                       <td className="px-4 py-3">{entry.rate_20k ? `₹${money(entry.rate_20k)}` : '—'}</td>
-                      <td className="px-4 py-3 text-gray-500">{entry.source === 'radhika_api' ? 'Radhika' : 'Manual'}</td>
+                      <td className="px-4 py-3 text-stone-500 dark:text-stone-400">{entry.source === 'radhika_api' ? 'Radhika' : 'Manual'}</td>
                     </tr>
                   ))}
-                  {!history.length && !loading && <tr><td colSpan="7" className="px-4 py-8 text-center text-gray-400">No saved rates</td></tr>}
+                  {!history.length && !loading && <tr><td colSpan="7" className="px-4 py-8 text-center text-stone-500 dark:text-stone-400">No saved rates</td></tr>}
                 </tbody>
               </table>
             </div>

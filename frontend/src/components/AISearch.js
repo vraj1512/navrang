@@ -20,7 +20,7 @@ function renderMarkdown(text) {
     const parts = str.split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g);
     return parts.map((part, i) => {
       if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__'))) {
-        return <strong key={`${baseKey}-${i}`} className="font-semibold text-gray-950">{part.slice(2, -2)}</strong>;
+        return <strong key={`${baseKey}-${i}`} className="font-semibold text-stone-950">{part.slice(2, -2)}</strong>;
       }
       if ((part.startsWith('*') && part.endsWith('*')) || (part.startsWith('_') && part.endsWith('_'))) {
         return <em key={`${baseKey}-${i}`} className="italic">{part.slice(1, -1)}</em>;
@@ -39,7 +39,7 @@ function renderMarkdown(text) {
     const textBlock = paragraph.join(' ').trim();
     if (textBlock) {
       blocks.push(
-        <p key={`p-${blocks.length}`} className="leading-relaxed text-gray-800">
+        <p key={`p-${blocks.length}`} className="leading-relaxed text-stone-800 dark:text-stone-100">
           {inline(textBlock, `p-${blocks.length}`)}
         </p>
       );
@@ -51,8 +51,8 @@ function renderMarkdown(text) {
     if (!listItems.length) return;
     const Tag = listType === 'ol' ? 'ol' : 'ul';
     const cls = listType === 'ol'
-      ? 'list-decimal list-outside pl-5 space-y-1.5 my-2 marker:text-violet-500'
-      : 'list-disc list-outside pl-5 space-y-1.5 my-2 marker:text-violet-500';
+      ? 'list-decimal list-outside pl-5 space-y-1.5 my-2 marker:text-[#5C4A3F] dark:marker:text-[#CBBBA9]'
+      : 'list-disc list-outside pl-5 space-y-1.5 my-2 marker:text-[#5C4A3F] dark:marker:text-[#CBBBA9]';
     blocks.push(<Tag key={`list-${blocks.length}`} className={cls}>{listItems}</Tag>);
     listItems = [];
     listType = null;
@@ -72,7 +72,7 @@ function renderMarkdown(text) {
       flushParagraph();
       flushList();
       blocks.push(
-        <p key={`h-${i}`} className="font-semibold text-gray-950 mt-3 mb-1">
+        <p key={`h-${i}`} className="font-semibold text-stone-950 mt-3 mb-1">
           {inline(heading[1], `h-${i}`)}
         </p>
       );
@@ -227,7 +227,7 @@ export default function AISearch({ firmId = 'NJ' }) {
   const TriggerButton = (
     <button
       onClick={() => setOpen(true)}
-      className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-medium shadow-md hover:from-violet-700 hover:to-indigo-700 transition-all active:scale-95"
+      className="flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-white text-sm font-medium shadow-md transition-colors active:scale-95"
       title="AI Search — ask anything about your data"
     >
       <Sparkles className="w-4 h-4" />
@@ -239,16 +239,16 @@ export default function AISearch({ firmId = 'NJ' }) {
   const SourcesList = ({ sources }) => {
     if (!sources?.length) return null;
     return (
-      <div className="mt-3 border-t border-gray-100 pt-3">
-        <p className="text-xs text-gray-400 font-medium mb-2 uppercase tracking-wide">Sources used</p>
+      <div className="mt-3 border-t border-stone-100 pt-3">
+        <p className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-2 uppercase tracking-wide">Sources used</p>
         <div className="flex flex-wrap gap-2">
           {sources.map((s, i) => (
             <span
               key={i}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-indigo-50 text-indigo-700 border border-indigo-100"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border border-border"
             >
               <Database className="w-3 h-3" />
-              {s.label || s.id} <span className="text-indigo-400">({s.collection})</span>
+              {s.label || s.id} <span className="text-[#5C4A3F] dark:text-[#CBBBA9]">({s.collection})</span>
             </span>
           ))}
         </div>
@@ -273,41 +273,41 @@ export default function AISearch({ firmId = 'NJ' }) {
       <div className="fixed inset-x-4 top-16 z-50 max-w-2xl mx-auto rounded-2xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-violet-600" />
-            <h2 className="text-base font-semibold text-gray-900">AI Search</h2>
+            <Sparkles className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+            <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">AI Search</h2>
             {firmId === 'IE1' && !bothFirms && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium">IE1</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] text-xs font-medium">IE1</span>
             )}
             {indexStatus && (
-              <span className="text-xs text-gray-400">{indexStatus.total_docs} records indexed</span>
+              <span className="text-xs text-stone-500 dark:text-stone-400">{indexStatus.total_docs} records indexed</span>
             )}
           </div>
-          <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={() => setOpen(false)} className="text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Search bar */}
-        <form onSubmit={handleSubmit} className="px-5 py-3 border-b border-gray-100">
-          <div className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-2.5 border border-gray-200 focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-100 transition-all">
-            <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
+        <form onSubmit={handleSubmit} className="px-5 py-3 border-b border-stone-100">
+          <div className="flex items-center gap-3 bg-stone-50 rounded-xl px-4 py-2.5 border border-stone-200 focus-within:border-border focus-within:ring-2 focus-within:ring-ring transition-colors">
+            <Search className="w-4 h-4 text-stone-500 dark:text-stone-400 flex-shrink-0" />
             <input
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="e.g. Ramesh ne pichle mahine kya kharida?"
-              className="flex-1 bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
+              className="flex-1 bg-transparent text-sm text-stone-800 dark:text-stone-100 placeholder-stone-400 outline-none"
               disabled={loading}
             />
             {loading ? (
-              <Loader2 className="w-4 h-4 text-violet-500 animate-spin" />
+              <Loader2 className="w-4 h-4 text-[#5C4A3F] dark:text-[#CBBBA9] animate-spin" />
             ) : (
               <button
                 type="submit"
                 disabled={!query.trim()}
-                className="text-violet-600 hover:text-violet-800 disabled:text-gray-300 transition-colors"
+                className="text-[#5C4A3F] dark:text-[#CBBBA9] hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9] disabled:text-stone-300 transition-colors"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -322,11 +322,11 @@ export default function AISearch({ firmId = 'NJ' }) {
           {!result && !loading && !error && (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">Try asking</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400 font-medium uppercase tracking-wide">Try asking</p>
                 <button
                   onClick={fetchSuggestions}
                   disabled={suggestLoading}
-                  className="flex items-center gap-1 text-xs text-gray-400 hover:text-violet-600 transition-colors disabled:opacity-40"
+                  className="flex items-center gap-1 text-xs text-stone-500 dark:text-stone-400 hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9] transition-colors disabled:opacity-40"
                   title="Generate new suggestions"
                 >
                   <RefreshCw className={`w-3 h-3 ${suggestLoading ? 'animate-spin' : ''}`} />
@@ -338,7 +338,7 @@ export default function AISearch({ firmId = 'NJ' }) {
                   <button
                     key={i}
                     onClick={() => handleExampleClick(q)}
-                    className="text-xs px-3 py-1.5 rounded-full bg-gray-100 hover:bg-violet-50 hover:text-violet-700 text-gray-600 border border-gray-200 hover:border-violet-200 transition-all"
+                    className="text-xs px-3 py-1.5 rounded-full bg-stone-100 hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9] text-stone-600 dark:text-stone-300 border border-stone-200 hover:border-border transition-colors"
                   >
                     {q}
                   </button>
@@ -350,15 +350,15 @@ export default function AISearch({ firmId = 'NJ' }) {
           {/* Loading skeleton */}
           {loading && (
             <div className="space-y-3 animate-pulse">
-              <div className="h-4 bg-gray-200 rounded w-3/4" />
-              <div className="h-4 bg-gray-200 rounded w-5/6" />
-              <div className="h-4 bg-gray-200 rounded w-1/2" />
+              <div className="h-4 bg-stone-200 rounded w-3/4" />
+              <div className="h-4 bg-stone-200 rounded w-5/6" />
+              <div className="h-4 bg-stone-200 rounded w-1/2" />
             </div>
           )}
 
           {/* Error */}
           {error && (
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-100 text-red-700">
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)] text-destructive">
               <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
               <p className="text-sm">{error}</p>
             </div>
@@ -368,21 +368,21 @@ export default function AISearch({ firmId = 'NJ' }) {
           {result && !loading && (
             <div className="space-y-1">
               <div className="flex items-center justify-between mb-1">
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">Answer</p>
-                <span className="text-xs text-gray-300">{result.model?.split('-').slice(1, 3).join(' ')}</span>
+                <p className="text-xs text-stone-500 dark:text-stone-400 font-medium uppercase tracking-wide">Answer</p>
+                <span className="text-xs text-stone-300">{result.model?.split('-').slice(1, 3).join(' ')}</span>
               </div>
-              <div className="bg-violet-50 border border-violet-100 rounded-xl p-4">
-                <div className="text-sm text-gray-800 space-y-2">{renderMarkdown(result.answer)}</div>
+              <div className="bg-[#F1ECE3] dark:bg-[#2A231D] border border-border rounded-xl p-4">
+                <div className="text-sm text-stone-800 dark:text-stone-100 space-y-2">{renderMarkdown(result.answer)}</div>
               </div>
               <SourcesList sources={result.sources} />
-              <p className="text-xs text-gray-300 text-right">{result.chunk_count} records searched</p>
+              <p className="text-xs text-stone-300 text-right">{result.chunk_count} records searched</p>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-gray-100 bg-gray-50">
-          <p className="text-xs text-gray-400 text-center">
+        <div className="px-5 py-3 border-t border-stone-100 bg-stone-50">
+          <p className="text-xs text-stone-500 dark:text-stone-400 text-center">
             Read-only · answers grounded in your data · admin only
           </p>
         </div>

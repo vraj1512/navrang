@@ -30,7 +30,7 @@ function setDeep(obj, path, value) {
 function NumField({ label, value, onChange, step = 0.1, min = 0, max = 300, hint }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
+      <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">{label}</span>
       <input
         type="number"
         value={value ?? ''}
@@ -38,9 +38,9 @@ function NumField({ label, value, onChange, step = 0.1, min = 0, max = 300, hint
         min={min}
         max={max}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-        className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+        className="w-full px-2 py-1.5 border border-stone-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
       />
-      {hint && <span className="text-[10px] leading-snug text-slate-400">{hint}</span>}
+      {hint && <span className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">{hint}</span>}
     </label>
   );
 }
@@ -48,14 +48,14 @@ function NumField({ label, value, onChange, step = 0.1, min = 0, max = 300, hint
 function TextField({ label, value, onChange, hint, placeholder }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
+      <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">{label}</span>
       <input
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+        className="w-full px-2 py-1.5 border border-stone-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
       />
-      {hint && <span className="text-[10px] leading-snug text-slate-400">{hint}</span>}
+      {hint && <span className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">{hint}</span>}
     </label>
   );
 }
@@ -63,8 +63,8 @@ function TextField({ label, value, onChange, hint, placeholder }) {
 function FontSelect({ label, value, onChange }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="px-2 py-1.5 border border-slate-200 rounded-md text-sm">
+      <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="px-2 py-1.5 border border-stone-200 rounded-md text-sm">
         {['1', '2', '3', '4', '5'].map((f) => <option key={f} value={f}>{f}</option>)}
       </select>
     </label>
@@ -101,8 +101,8 @@ function TagPreview({ profile, form }) {
   ];
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <div className="text-[11px] font-semibold text-slate-600 mb-2">
+    <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
+      <div className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 mb-2">
         Live preview (to scale) — {sizeW} × {sizeH} mm
       </div>
       <svg
@@ -148,7 +148,7 @@ function TagPreview({ profile, form }) {
           );
         })}
       </svg>
-      <div className="text-[10px] text-slate-500 mt-1 leading-snug">
+      <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-1 leading-snug">
         Blue = front flap · Green = back flap · Purple = money boxes · Yellow dashed = RFID chip area.
         This is a guide, not a perfect mock-up — always print one tag to confirm.
       </div>
@@ -349,14 +349,14 @@ export default function TagProfileSettings() {
   const isLearningTag = !!form && form.profile !== 'srk_tags' && !!srkReference;
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-4" data-testid="tag-profile-settings">
+    <section className="bg-white border border-stone-200 rounded-xl p-4" data-testid="tag-profile-settings">
       <div className="flex items-start gap-3 mb-3">
-        <div className="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center flex-shrink-0">
-          <Ruler size={20} className="text-violet-600" />
+        <div className="w-10 h-10 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0">
+          <Ruler size={20} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
         </div>
         <div className="flex-1">
-          <h2 className="text-sm font-bold text-slate-900">Tag &amp; Label Size</h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Tag &amp; Label Size</h2>
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
             Start with the green <strong>SRK current tag</strong>. It is the shop-tested example.
             Select <strong>Tagway</strong> to copy its working layout, then change only the values that
             are different on the Tagway roll. The drawing updates immediately; printing uses the saved profile.
@@ -365,7 +365,7 @@ export default function TagProfileSettings() {
       </div>
 
       {/* STEP 1: pick the tag */}
-      <div className="text-[11px] font-bold text-slate-700 mb-2">STEP 1 — Select the roll you loaded</div>
+      <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300 mb-2">STEP 1 — Select the roll you loaded</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
         {list.profiles.map((p) => (
           <button
@@ -374,43 +374,43 @@ export default function TagProfileSettings() {
             type="button"
             className={`text-left p-3 rounded-lg border transition-colors ${
               profile?.profile === p.profile
-                ? 'border-violet-400 bg-violet-50'
-                : 'border-slate-200 hover:bg-slate-50'
+                ? 'border-border bg-[#F1ECE3] dark:bg-[#2A231D]'
+                : 'border-stone-200 hover:bg-stone-50'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-slate-800">{p.display_name || p.profile}</span>
+              <span className="text-sm font-semibold text-stone-800 dark:text-stone-100">{p.display_name || p.profile}</span>
               {p.is_active ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-semibold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] font-semibold">
                   PRINTING NOW
                 </span>
-              ) : <span className="text-[10px] font-semibold text-slate-400">EDIT</span>}
+              ) : <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400">EDIT</span>}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">
               {p.size_mm ? `${p.size_mm[0]} × ${p.size_mm[1]} mm` : 'size not set'} · {p.chip || 'chip unknown'}
             </div>
             {(p.protocol || p.epc_memory_bits) && (
-              <div className="text-[10px] text-slate-400 mt-1">
+              <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-1">
                 {p.protocol || 'RFID protocol unknown'} · EPC {p.epc_memory_bits || '?'} bits
               </div>
             )}
             <div className="flex items-center gap-2 mt-1">
               {p.verified ? (
-                <span className="text-[10px] text-green-700 flex items-center gap-1">
+                <span className="text-[10px] text-[hsl(var(--success))] flex items-center gap-1">
                   <CheckCircle2 size={11} /> tested
                 </span>
               ) : (
-                <span className="text-[10px] text-amber-700 flex items-center gap-1">
+                <span className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] flex items-center gap-1">
                   <AlertTriangle size={11} /> not tested yet
                 </span>
               )}
-              {p.has_override && <span className="text-[10px] text-slate-400">edited</span>}
+              {p.has_override && <span className="text-[10px] text-stone-500 dark:text-stone-400">edited</span>}
             </div>
           </button>
         ))}
       </div>
 
-      <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-900">
+      <div className="mb-4 rounded-lg border border-border bg-[#F1ECE3] dark:bg-[#2A231D] px-3 py-2 text-[11px] leading-relaxed text-[#5C4A3F] dark:text-[#CBBBA9]">
         <strong>How this works:</strong> choosing a card opens that tag's settings only.
         After saving, choose <strong>Use this tag for printing</strong>. The Stock list selector then
         sends that exact profile with the print request, so Tagway cannot silently use SRK settings.
@@ -423,29 +423,29 @@ export default function TagProfileSettings() {
               setShowAddTag(true);
               setNewTagCopyFrom(form?.profile || list.profiles[0]?.profile || '');
             }}
-            className="text-xs font-semibold text-violet-700 hover:text-violet-900"
+            className="text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9] hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9]"
           >
             + Add a new tag (copies an existing one)
           </button>
         ) : (
-          <div className="p-3 rounded-lg border border-violet-200 bg-violet-50/50">
-            <div className="text-[11px] font-bold text-violet-800 mb-2">New tag</div>
+          <div className="p-3 rounded-lg border border-border bg-muted">
+            <div className="text-[11px] font-bold text-[#5C4A3F] dark:text-[#CBBBA9] mb-2">New tag</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-semibold text-slate-700">Name</span>
+                <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">Name</span>
                 <input
                   value={newTagName}
                   onChange={(e) => setNewTagName(e.target.value)}
                   placeholder="e.g. Tagway 68x26"
-                  className="px-2 py-1.5 border border-slate-200 rounded-md text-sm"
+                  className="px-2 py-1.5 border border-stone-200 rounded-md text-sm"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-semibold text-slate-700">Copy settings from</span>
+                <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">Copy settings from</span>
                 <select
                   value={newTagCopyFrom}
                   onChange={(e) => setNewTagCopyFrom(e.target.value)}
-                  className="px-2 py-1.5 border border-slate-200 rounded-md text-sm"
+                  className="px-2 py-1.5 border border-stone-200 rounded-md text-sm"
                 >
                   {list.profiles.map((p) => (
                     <option key={p.profile} value={p.profile}>{p.display_name || p.profile}</option>
@@ -456,19 +456,19 @@ export default function TagProfileSettings() {
                 <button
                   onClick={addTag}
                   disabled={adding || !newTagName.trim()}
-                  className="px-3 py-2 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
+                  className="px-3 py-2 rounded-lg text-sm font-semibold bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] disabled:opacity-50"
                 >
                   {adding ? 'Creating…' : 'Create'}
                 </button>
                 <button
                   onClick={() => setShowAddTag(false)}
-                  className="px-3 py-2 rounded-lg text-sm font-semibold border border-slate-200 text-slate-600"
+                  className="px-3 py-2 rounded-lg text-sm font-semibold border border-stone-200 text-stone-600 dark:text-stone-300"
                 >
                   Cancel
                 </button>
               </div>
             </div>
-            <div className="text-[10px] text-slate-500 mt-1">
+            <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-1">
               Name it after the tag (e.g. “Tagway 68x26”). You then set its size and X/Y on the next screen.
             </div>
           </div>
@@ -476,9 +476,9 @@ export default function TagProfileSettings() {
       </div>
 
       {form && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-stone-100 pt-3">
           <div className="flex items-center justify-between mb-3">
-            <div className="text-sm font-semibold text-slate-800">
+            <div className="text-sm font-semibold text-stone-800 dark:text-stone-100">
               STEP 2 — Adjust “{form.display_name || form.profile}”
             </div>
             <div className="flex items-center gap-2">
@@ -486,7 +486,7 @@ export default function TagProfileSettings() {
                 <button
                   onClick={deleteTag}
                   disabled={busy}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[hsl(var(--destructive)/0.3)] text-destructive hover:bg-[hsl(var(--destructive)/0.08)] disabled:opacity-50"
                 >
                   Delete tag
                 </button>
@@ -495,7 +495,7 @@ export default function TagProfileSettings() {
                 <button
                   onClick={() => useThisTag(form.profile)}
                   disabled={busy}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] disabled:opacity-50"
                 >
                   Use this tag for printing
                 </button>
@@ -504,11 +504,11 @@ export default function TagProfileSettings() {
           </div>
 
           {isLearningTag && (
-            <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+            <div className="mb-3 rounded-lg border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-bold text-emerald-900">Learn from the working SRK tag</div>
-                  <div className="mt-1 text-[11px] text-emerald-800">
+                  <div className="text-xs font-bold text-[hsl(var(--success))]">Learn from the working SRK tag</div>
+                  <div className="mt-1 text-[11px] text-[hsl(var(--success))]">
                     SRK is the known-good reference. Copy its layout into {form.display_name || 'this tag'},
                     then edit the Tagway size, gap, and positions below.
                   </div>
@@ -516,12 +516,12 @@ export default function TagProfileSettings() {
                 <button
                   type="button"
                   onClick={copySrkLayout}
-                  className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-white px-3 py-1.5 text-xs font-semibold text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]"
                 >
                   Copy SRK layout
                 </button>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-emerald-800 sm:grid-cols-4">
+              <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-[hsl(var(--success))] sm:grid-cols-4">
                 <span>SRK printer: {srkReference.tspl?.size_mm?.join(' × ')} mm</span>
                 <span>SRK gap: {srkReference.tspl?.gap_inch?.[0]} in</span>
                 <span>SRK direction: {srkReference.tspl?.direction}</span>
@@ -531,11 +531,11 @@ export default function TagProfileSettings() {
           )}
 
           {!profile?.verified && todoTune.length > 0 && (
-            <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 mb-1">
+            <div className="mb-3 p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] mb-1">
                 <AlertTriangle size={13} /> This tag is not tested yet. Please check:
               </div>
-              <ul className="list-disc ml-5 text-[11px] text-amber-800 space-y-0.5">
+              <ul className="list-disc ml-5 text-[11px] text-[#9C7530] dark:text-[#C89B4B] space-y-0.5">
                 {todoTune.map((item, i) => (
                   <li key={i}>{item}</li>
                 ))}
@@ -544,7 +544,7 @@ export default function TagProfileSettings() {
           )}
 
           <TagPreview profile={profile} form={form} />
-          <div className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-[11px] text-slate-600" role="status">
+          <div className="mt-2 rounded-md bg-stone-50 px-3 py-2 text-[11px] text-stone-600 dark:text-stone-300" role="status">
             {hasUnsavedChanges
               ? 'Live preview is showing unsaved edits. Save before printing.'
               : 'Live preview matches the saved profile.'}
@@ -554,7 +554,7 @@ export default function TagProfileSettings() {
             <button
               onClick={loadData}
               disabled={dataLoading}
-              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+              className="text-xs font-semibold text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100"
             >
               {dataLoading
                 ? 'Loading…'
@@ -564,18 +564,18 @@ export default function TagProfileSettings() {
             </button>
             {showData && printerData && (
               <div>
-                <div className="text-[10px] text-slate-500 mt-1">
-                  RFID code to write: <span className="font-mono text-slate-700">{printerData.rfid_epc}</span>
+                <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-1">
+                  RFID code to write: <span className="font-mono text-stone-700 dark:text-stone-300">{printerData.rfid_epc}</span>
                 </div>
-                <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-slate-900 text-slate-100 text-[10px] p-3">{printerData.tspl}</pre>
+                <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-stone-900 text-stone-100 text-[10px] p-3">{printerData.tspl}</pre>
               </div>
             )}
           </div>
 
           {/* Size + printer basics */}
           <div className="mt-4">
-            <div className="text-[11px] font-bold text-slate-700 mb-2">STEP 2 — Change the physical roll settings</div>
-            <div className="text-[10px] text-slate-500 mb-2">
+            <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300 mb-2">STEP 2 — Change the physical roll settings</div>
+            <div className="text-[10px] text-stone-500 dark:text-stone-400 mb-2">
               {(phys.label_width_mm || phys.label_length_mm) && (
                 <>
                   Supplier sticker: {phys.label_width_mm ?? '?'} × {phys.label_length_mm ?? '?'} mm
@@ -607,16 +607,16 @@ export default function TagProfileSettings() {
                 onChange={(v) => patch(['tspl', 'gap_inch', 0], v)}
               />
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-semibold text-slate-700">Feed direction</span>
+                <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">Feed direction</span>
                 <select
                   value={form.tspl?.direction ?? 1}
                   onChange={(e) => patch(['tspl', 'direction'], Number(e.target.value))}
-                  className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm"
+                  className="w-full px-2 py-1.5 border border-stone-200 rounded-md text-sm"
                 >
                   <option value={0}>0</option>
                   <option value={1}>1 (your current tags)</option>
                 </select>
-                <span className="text-[10px] leading-snug text-slate-400">Which way the tag is fed. Leave at 1 unless the tag prints upside-down.</span>
+                <span className="text-[10px] leading-snug text-stone-500 dark:text-stone-400">Which way the tag is fed. Leave at 1 unless the tag prints upside-down.</span>
               </label>
               <NumField
                 label="Ink darkness (density)"
@@ -642,15 +642,15 @@ export default function TagProfileSettings() {
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="mt-4 text-xs font-semibold text-violet-700 hover:text-violet-900"
+            className="mt-4 text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9] hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9]"
           >
             {showAdvanced ? 'Hide X/Y positions' : 'Show X/Y positions (where things sit)'}
           </button>
 
           {showAdvanced && (
             <div className="mt-3 space-y-4">
-              <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-100">
-                <div className="text-[11px] font-bold text-blue-800 mb-2">FRONT (top half) — the words and the logo</div>
+              <div className="p-3 rounded-lg bg-muted border border-border">
+                <div className="text-[11px] font-bold text-[#5C4A3F] dark:text-[#CBBBA9] mb-2">FRONT (top half) — the words and the logo</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <NumField label="Text X (mm)" value={form.layout?.text_x_mm} hint="How far the words start from the LEFT." onChange={(v) => patch(['layout', 'text_x_mm'], v)} />
                   <NumField label="First line Y (mm)" value={front.start_y_mm} hint="How far the first word starts from the TOP." onChange={(v) => patch(['layout', 'front', 'start_y_mm'], v)} />
@@ -658,8 +658,8 @@ export default function TagProfileSettings() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-emerald-50/50 border border-emerald-100">
-                <div className="text-[11px] font-bold text-emerald-800 mb-2">BACK (bottom half) — HUID, barcode, size, money boxes</div>
+              <div className="p-3 rounded-lg bg-[hsl(var(--success)/0.1)] border border-[hsl(var(--success)/0.3)]">
+                <div className="text-[11px] font-bold text-[hsl(var(--success))] mb-2">BACK (bottom half) — HUID, barcode, size, money boxes</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <NumField label="HUID X (mm)" value={back.huid?.x_mm} onChange={(v) => patch(['layout', 'back', 'huid', 'x_mm'], v)} />
                   <NumField label="HUID Y (mm)" value={back.huid?.y_mm} onChange={(v) => patch(['layout', 'back', 'huid', 'y_mm'], v)} />
@@ -678,8 +678,8 @@ export default function TagProfileSettings() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-[11px] font-bold text-slate-700 mb-2">LOGO (NJ mark)</div>
+              <div className="p-3 rounded-lg bg-stone-50 border border-stone-200">
+                <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300 mb-2">LOGO (NJ mark)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <NumField label="Logo X (mm)" value={logo.x_mm} hint="LEFT position of the logo." onChange={(v) => patch(['layout', 'logo', 'x_mm'], v)} />
                   <NumField label="Logo Y (mm)" value={logo.y_mm} hint="TOP position of the logo." onChange={(v) => patch(['layout', 'logo', 'y_mm'], v)} />
@@ -689,38 +689,38 @@ export default function TagProfileSettings() {
               </div>
 
               <div className="p-3 rounded-lg bg-amber-50/50 border border-amber-100">
-                <div className="text-[11px] font-bold text-amber-800 mb-2">FONTS (the size of the printed words)</div>
+                <div className="text-[11px] font-bold text-[#9C7530] dark:text-[#C89B4B] mb-2">FONTS (the size of the printed words)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <FontSelect label="Front lines" value={front.font ?? '3'} onChange={(v) => patch(['layout', 'front', 'font'], v)} />
                   <FontSelect label="HUID" value={back.huid?.font ?? '3'} onChange={(v) => patch(['layout', 'back', 'huid', 'font'], v)} />
                   <FontSelect label="Size text" value={back.size_text?.font ?? '3'} onChange={(v) => patch(['layout', 'back', 'size_text', 'font'], v)} />
                   <FontSelect label="Money boxes" value={charges.font ?? '2'} onChange={(v) => patch(['layout', 'back', 'charges', 'font'], v)} />
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">
+                <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-1">
                   1 = smallest, 5 = biggest. Your current tags use 3 for the words and 2 for the money boxes.
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-[11px] font-bold text-slate-700 mb-2">PRINTER EXTRAS (rarely changed)</div>
+              <div className="p-3 rounded-lg bg-stone-50 border border-stone-200">
+                <div className="text-[11px] font-bold text-stone-700 dark:text-stone-300 mb-2">PRINTER EXTRAS (rarely changed)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <NumField label="Reference X (mm)" value={form.tspl?.reference_mm?.[0]} hint="Start-of-print offset. Leave 0." onChange={(v) => patch(['tspl', 'reference_mm', 0], v)} />
                   <NumField label="Reference Y (mm)" value={form.tspl?.reference_mm?.[1]} hint="Leave 0 unless the whole layout is shifted." onChange={(v) => patch(['tspl', 'reference_mm', 1], v)} />
                   <NumField label="Copies per tag" value={form.tspl?.print_sets?.[0]} step={1} min={1} max={99} hint="Normally 1." onChange={(v) => patch(['tspl', 'print_sets', 0], v)} />
                 </div>
-                <label className="flex items-center gap-2 mt-2 text-xs text-slate-600">
+                <label className="flex items-center gap-2 mt-2 text-xs text-stone-600 dark:text-stone-300">
                   <input
                     type="checkbox"
                     checked={form.tspl?.clear_buffer !== false}
                     onChange={(e) => patch(['tspl', 'clear_buffer'], e.target.checked)}
-                    className="rounded border-slate-300"
+                    className="rounded border-stone-300"
                   />
                   Clear printer memory before each tag (leave on)
                 </label>
               </div>
 
-              <div className="p-3 rounded-lg bg-sky-50/50 border border-sky-100">
-                <div className="text-[11px] font-bold text-sky-800 mb-2">TAG FACTS (for your reference — does not change printing)</div>
+              <div className="p-3 rounded-lg bg-muted border border-border">
+                <div className="text-[11px] font-bold text-[#5C4A3F] dark:text-[#CBBBA9] mb-2">TAG FACTS (for your reference — does not change printing)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <TextField label="Inlay / protocol" value={form.tag?.protocol} placeholder="ISO/IEC 18000-6C · EPCglobal Class 1 Gen 2" hint="The RFID air-interface standard printed by the supplier." onChange={(v) => patch(['tag', 'protocol'], v)} />
                   <TextField label="Chip" value={form.tag?.chip} placeholder="e.g. Alien Higgs 10" hint="What the supplier says the chip is." onChange={(v) => patch(['tag', 'chip'], v)} />
@@ -729,25 +729,25 @@ export default function TagProfileSettings() {
                   <TextField label="Frequency (MHz)" value={form.tag?.frequency_mhz} placeholder="860-960" onChange={(v) => patch(['tag', 'frequency_mhz'], v)} />
                 </div>
                 <label className="flex flex-col gap-1 mt-3">
-                  <span className="text-[11px] font-semibold text-slate-700">Notes</span>
+                  <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">Notes</span>
                   <textarea
                     value={form.notes ?? ''}
                     onChange={(e) => patch(['notes'], e.target.value)}
                     rows={2}
                     placeholder="Anything the supplier told you about this tag."
-                    className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm resize-none"
+                    className="w-full px-2 py-1.5 border border-stone-200 rounded-md text-sm resize-none"
                   />
                 </label>
               </div>
             </div>
           )}
 
-          <label className="flex items-center gap-2 mt-4 text-xs text-slate-600">
+          <label className="flex items-center gap-2 mt-4 text-xs text-stone-600 dark:text-stone-300">
             <input
               type="checkbox"
               checked={!!form.verified}
               onChange={(e) => patch(['verified'], e.target.checked)}
-              className="rounded border-slate-300"
+              className="rounded border-stone-300"
             />
             I printed one tag with these settings and the scanner read it back correctly.
           </label>
@@ -756,14 +756,14 @@ export default function TagProfileSettings() {
             <button
               onClick={save}
               disabled={busy}
-              className="flex-1 px-4 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
+              className="flex-1 px-4 py-2.5 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-lg text-sm font-semibold disabled:opacity-50"
             >
               {busy ? 'Saving…' : hasUnsavedChanges ? 'Save changes' : 'Saved'}
             </button>
             <button
               onClick={reset}
               disabled={busy}
-              className="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-lg text-sm font-semibold text-slate-600 disabled:opacity-50"
+              className="px-4 py-2.5 border border-stone-200 hover:bg-stone-50 rounded-lg text-sm font-semibold text-stone-600 dark:text-stone-300 disabled:opacity-50"
             >
               <RefreshCw size={14} className="inline mr-1" /> Undo edits
             </button>

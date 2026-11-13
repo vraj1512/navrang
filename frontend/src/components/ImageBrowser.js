@@ -54,27 +54,27 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">Browse Images</h2>
-            <p className="text-sm text-gray-600 mt-1">
+            <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Browse Images</h2>
+            <p className="text-sm text-stone-600 dark:text-stone-300 mt-1">
               Select an image from your cloud storage
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            className="p-2 hover:bg-stone-100 rounded-lg transition-colors"
           >
-            <X className="w-6 h-6 text-gray-500" />
+            <X className="w-6 h-6 text-stone-500 dark:text-stone-400" />
           </button>
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex gap-2 px-6 py-4 border-b bg-gray-50">
+        <div className="flex gap-2 px-6 py-4 border-b bg-stone-50">
           <button
             onClick={() => setFilter('orphaned')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
               filter === 'orphaned'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-700 hover:bg-gray-100'
+                ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white'
+                : 'bg-white text-stone-700 dark:text-stone-300 hover:bg-stone-100'
             }`}
           >
             📦 Orphaned ({images.filter(img => img.is_orphaned).length})
@@ -83,8 +83,8 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
             onClick={() => setFilter('all')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
               filter === 'all'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-700 hover:bg-gray-100'
+                ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white'
+                : 'bg-white text-stone-700 dark:text-stone-300 hover:bg-stone-100'
             }`}
           >
             🖼️ All Images ({images.length})
@@ -95,11 +95,11 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
             <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-border"></div>
             </div>
           ) : typeFilteredImages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 text-gray-500">
-              <ImageIcon className="w-16 h-16 mb-4 text-gray-300" />
+            <div className="flex flex-col items-center justify-center h-64 text-stone-500 dark:text-stone-400">
+              <ImageIcon className="w-16 h-16 mb-4 text-stone-300" />
               <p className="text-lg font-medium">No {filter === 'orphaned' ? 'orphaned ' : ''}images found</p>
               <p className="text-sm mt-2">
                 {filter === 'orphaned'
@@ -112,7 +112,7 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
               {typeFilteredImages.map((image) => (
                 <div
                   key={image.key}
-                  className="group relative cursor-pointer rounded-lg overflow-hidden border-2 border-gray-200 hover:border-blue-500 transition-all hover:shadow-lg"
+                  className="group relative cursor-pointer rounded-lg overflow-hidden border-2 border-stone-200 hover:border-border transition-colors hover:shadow-lg"
                   onClick={() => handleSelectImage(image.key)}
                 >
                   <img
@@ -129,15 +129,15 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
                     </p>
                     <p className="text-xs mb-1">{image.size_mb} MB</p>
                     {image.is_orphaned ? (
-                      <span className="bg-amber-500 text-white text-xs px-2 py-1 rounded">
+                      <span className="bg-[#B58A3A] text-white text-xs px-2 py-1 rounded">
                         Orphaned
                       </span>
                     ) : (
-                      <span className="bg-green-500 text-white text-xs px-2 py-1 rounded">
+                      <span className="bg-[hsl(var(--success))] text-white text-xs px-2 py-1 rounded">
                         In Use ({image.entry_count})
                       </span>
                     )}
-                    <Button className="mt-2 bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1">
+                    <Button className="mt-2 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] text-xs px-3 py-1">
                       Select Image
                     </Button>
                   </div>
@@ -149,12 +149,12 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
 
         {/* Footer Info */}
         {!loading && typeFilteredImages.length > 0 && (
-          <div className="px-6 py-4 bg-gray-50 border-t flex items-center justify-between">
-            <div className="flex items-center gap-4 text-sm text-gray-600">
+          <div className="px-6 py-4 bg-stone-50 border-t flex items-center justify-between">
+            <div className="flex items-center gap-4 text-sm text-stone-600 dark:text-stone-300">
               <span>📊 Total: {typeFilteredImages.length} images</span>
               <span>📦 Orphaned: {typeFilteredImages.filter(img => img.is_orphaned).length}</span>
             </div>
-            <Button onClick={onClose} className="bg-gray-200 hover:bg-gray-300 text-gray-700">
+            <Button onClick={onClose} className="bg-stone-200 hover:bg-stone-300 text-stone-700 dark:text-stone-300">
               Cancel
             </Button>
           </div>

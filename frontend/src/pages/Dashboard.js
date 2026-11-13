@@ -17,39 +17,17 @@ import {
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
   TrendingUp, IndianRupee, LayoutGrid, Activity,
   Camera, ArrowLeft, Mic, ScanLine, Copy, Coins, Download, Database, Image,
-  Fingerprint, Trash2, ChevronRight, Wallet, Truck, Clock, CheckCircle, AlertCircle, MessageCircle
+  Fingerprint, Trash2, ChevronRight, ChevronDown, Wallet, Truck, Clock, CheckCircle,
+  AlertCircle, MessageCircle, ShieldCheck, ServerCog, Zap,
+  CloudSun, CloudFog, CloudRain, Snowflake, CloudDrizzle, CloudLightning, Thermometer,
 } from 'lucide-react';
-import AppLayout from '../components/AppLayout';
 
 /**
- * Navrang Jewellers — Admin Dashboard v2 (redesigned)
- * Editorial × Glass: Space Grotesk UI + Cormorant Garamond display numerals.
- * Drop-in replacement — every section preserved, fully restyled.
- * Previous version saved as Dashboard_OLD.js.
+ * Navrang Jewellers — Admin Dashboard
+ * Warm paper world per DESIGN.md: white cards on cream, wine primary,
+ * gold as the one accent, ink-tone module directory. Every section and
+ * behaviour of the previous version is preserved.
  */
-
-const TONE_CLASSES = {
-  emerald: {
-    bg: 'bg-emerald-50 dark:bg-emerald-500/10',
-    border: 'border-emerald-200 dark:border-emerald-500/30',
-    text: 'text-emerald-600 dark:text-emerald-400',
-  },
-  blue: {
-    bg: 'bg-blue-50 dark:bg-blue-500/10',
-    border: 'border-blue-200 dark:border-blue-500/30',
-    text: 'text-blue-600 dark:text-blue-400',
-  },
-  amber: {
-    bg: 'bg-amber-50 dark:bg-amber-500/10',
-    border: 'border-amber-200 dark:border-amber-500/30',
-    text: 'text-amber-600 dark:text-amber-400',
-  },
-  purple: {
-    bg: 'bg-purple-50 dark:bg-purple-500/10',
-    border: 'border-purple-200 dark:border-purple-500/30',
-    text: 'text-purple-600 dark:text-purple-400',
-  },
-};
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -87,18 +65,8 @@ const Dashboard = () => {
     else { setShowHiddenInput(false); setHiddenCode(''); }
   };
 
-  // ── Greeting + weather ──────────────────────────────────────────────────────
-  const [weather, setWeather] = useState(null); // { temp, icon, label }
-  const [greeting, setGreeting] = useState('');
-  const [greetingIcon, setGreetingIcon] = useState('');
-
-  useEffect(() => {
-    const hour = new Date().getHours();
-    if (hour >= 5  && hour < 12) { setGreeting('Good morning');   setGreetingIcon('🌅'); }
-    else if (hour >= 12 && hour < 17) { setGreeting('Good afternoon'); setGreetingIcon('☀️'); }
-    else if (hour >= 17 && hour < 21) { setGreeting('Good evening');   setGreetingIcon('🌆'); }
-    else                               { setGreeting('Good night');     setGreetingIcon('🌙'); }
-  }, []);
+  // ── Weather chip (quiet utility, not a greeting) ────────────────────────────
+  const [weather, setWeather] = useState(null); // { temp, Icon, label }
 
   useEffect(() => {
     // Junagadh, Gujarat default — browser geolocation overrides if available
@@ -110,16 +78,16 @@ const Dashboard = () => {
         const d = await r.json();
         const temp = Math.round(d.current.temperature_2m);
         const code = d.current.weather_code;
-        let icon, label;
-        if (code === 0)                                 { icon = '☀️';  label = 'Clear sky'; }
-        else if (code <= 3)                             { icon = '⛅';  label = 'Partly cloudy'; }
-        else if (code <= 48)                            { icon = '🌫️'; label = 'Foggy'; }
-        else if (code <= 67)                            { icon = '🌧️'; label = 'Rainy'; }
-        else if (code <= 77)                            { icon = '❄️';  label = 'Snow'; }
-        else if (code <= 82)                            { icon = '🌦️'; label = 'Showers'; }
-        else if (code <= 99)                            { icon = '⛈️';  label = 'Thunderstorm'; }
-        else                                            { icon = '🌡️'; label = 'Cloudy'; }
-        setWeather({ temp, icon, label });
+        let Icon, label;
+        if (code === 0)      { Icon = CloudSun;        label = 'Clear sky'; }
+        else if (code <= 3)  { Icon = CloudSun;        label = 'Partly cloudy'; }
+        else if (code <= 48) { Icon = CloudFog;        label = 'Foggy'; }
+        else if (code <= 67) { Icon = CloudRain;       label = 'Rainy'; }
+        else if (code <= 77) { Icon = Snowflake;       label = 'Snow'; }
+        else if (code <= 82) { Icon = CloudDrizzle;    label = 'Showers'; }
+        else if (code <= 99) { Icon = CloudLightning;  label = 'Thunderstorm'; }
+        else                 { Icon = Thermometer;     label = 'Cloudy'; }
+        setWeather({ temp, Icon, label });
       } catch { /* silently skip if offline */ }
     };
     if (navigator.geolocation) {
@@ -218,82 +186,82 @@ const Dashboard = () => {
 
   // ─── DATA ────────────────────────────────────────────────────────────────────
 
+  // One accent world: the primary action is wine, everything else is ink on sunk paper.
   const quickActionsAll = [
-    { title: 'New Invoice',     icon: IndianRupee, path: '/pos',             color: 'bg-emerald-600', desc: 'Create bill / POS' },
-    { title: 'Jewellery Entry', icon: Sparkles,    path: '/jewellery-entry', color: 'bg-purple-600',  desc: 'Add new stock' },
-    { title: 'Settlement',      icon: HandCoins,   path: '/settlement',      color: 'bg-teal-600',    desc: 'Supplier settlements' },
-    { title: 'New Order',       icon: PlusCircle,  path: '/orders/new',      color: 'bg-blue-600',    desc: 'Create order' },
-    { title: 'Advance',         icon: Wallet,      path: '/advance-money',   color: 'bg-amber-600',   desc: 'Record advance' },
-    { title: 'Parcel Delivery', icon: Truck,       path: '/parcel-delivery', color: 'bg-cyan-600',    desc: 'Track deliveries' },
+    { title: 'New Invoice',     icon: IndianRupee, path: '/pos',             hero: true, desc: 'Create bill / POS' },
+    { title: 'Jewellery Entry', icon: Sparkles,    path: '/jewellery-entry', desc: 'Add new stock' },
+    { title: 'Settlement',      icon: HandCoins,   path: '/settlement',      desc: 'Supplier settlements' },
+    { title: 'New Order',       icon: PlusCircle,  path: '/orders/new',      desc: 'Create order' },
+    { title: 'Advance',         icon: Wallet,      path: '/advance-money',   desc: 'Record advance' },
+    { title: 'Parcel Delivery', icon: Truck,       path: '/parcel-delivery', desc: 'Track deliveries' },
   ];
   const quickActions = quickActionsAll.filter(a => isVisible(a.path));
 
-  // Hubs reduced from 6 → 3 + AdminControlPanel. Finance Hub deleted (data lived elsewhere).
-  // AdminHub + SystemHub merged into /admin Control Panel.
   const hubDashboardsAll = [
-    { label: 'Order Hub',      path: '/orders/hub-dashboard',     icon: Package,    description: 'Orders, deliveries, tracking',      color: 'from-blue-500 to-blue-600',       tone: 'text-blue-600 dark:text-blue-400',       bgTone: 'bg-blue-50 dark:bg-blue-900/20' },
-    { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins,  description: 'Suppliers, inventory, settlements',  color: 'from-purple-500 to-purple-600',   tone: 'text-purple-600 dark:text-purple-400',   bgTone: 'bg-purple-50 dark:bg-purple-900/20' },
-    { label: 'Analytics Hub',  path: '/analytics/hub-dashboard',  icon: BarChart3,  description: 'Reports, insights, predictions',     color: 'from-cyan-500 to-cyan-600',       tone: 'text-cyan-600 dark:text-cyan-400',       bgTone: 'bg-cyan-50 dark:bg-cyan-900/20' },
-    { label: 'Command Center', path: '/command-center',           icon: LayoutGrid, description: 'Live KPIs, activity, watchlist', color: 'from-emerald-500 to-emerald-600', tone: 'text-emerald-600 dark:text-emerald-400', bgTone: 'bg-emerald-50 dark:bg-emerald-900/20', adminOnly: true },
-    { label: 'Admin Control', path: '/admin',                    icon: ShieldCheck, description: 'Users, system, backup, tools',       color: 'from-indigo-500 to-indigo-600',   tone: 'text-indigo-600 dark:text-indigo-400',   bgTone: 'bg-indigo-50 dark:bg-indigo-900/20', adminOnly: true },
+    { label: 'Order Hub',      path: '/orders/hub-dashboard',     icon: Package,     description: 'Orders, deliveries, tracking' },
+    { label: 'Operations Hub', path: '/operations/hub-dashboard', icon: HandCoins,   description: 'Suppliers, inventory, settlements' },
+    { label: 'Analytics Hub',  path: '/analytics/hub-dashboard',  icon: BarChart3,   description: 'Reports, insights, predictions' },
+    { label: 'Command Center', path: '/command-center',           icon: LayoutGrid,  description: 'Live KPIs, activity, watchlist', adminOnly: true },
+    { label: 'Admin Control',  path: '/admin',                    icon: ShieldCheck, description: 'Users, system, backup, tools', adminOnly: true },
   ];
   const hubDashboards = hubDashboardsAll.filter(h => isVisible(h.path) && (!h.adminOnly || isAdmin()));
 
-  // Modules — sorted A→Z within each category, categories in logical order
+  // Modules — sorted A→Z within each category, categories in logical order.
+  // Categorized with icons + ink tone, not hue (DESIGN.md rule).
   const allModulesAll = [
     // Billing & Sales — most used, top
-    { label: 'POS / Billing',         path: '/pos',                     icon: IndianRupee, color: 'text-emerald-600', category: 'Billing & Sales' },
-    { label: 'All Invoices',          path: '/invoices',                icon: Package,     color: 'text-blue-600',    category: 'Billing & Sales' },
-    { label: 'Pending Bills',         path: '/gst-queue',               icon: Clock,       color: 'text-amber-600',   category: 'Billing & Sales' },
-    { label: 'Advance Money',         path: '/advance-money',           icon: Wallet,      color: 'text-amber-600',   category: 'Billing & Sales' },
+    { label: 'POS / Billing',         path: '/pos',                     icon: IndianRupee, category: 'Billing & Sales' },
+    { label: 'All Invoices',          path: '/invoices',                icon: Package,     category: 'Billing & Sales' },
+    { label: 'Pending Bills',         path: '/gst-queue',               icon: Clock,       category: 'Billing & Sales' },
+    { label: 'Advance Money',         path: '/advance-money',           icon: Wallet,      category: 'Billing & Sales' },
     // Orders
-    { label: 'All Orders',            path: '/orders',                  icon: Package,     color: 'text-blue-600',    category: 'Orders' },
-    { label: 'New Order',             path: '/orders/new',              icon: PlusCircle,  color: 'text-blue-600',    category: 'Orders' },
-    { label: 'Order Templates',       path: '/orders/templates',        icon: Copy,        color: 'text-slate-600',   category: 'Orders' },
-    { label: 'Order Reports',         path: '/orders/reports',          icon: BarChart3,   color: 'text-violet-600',  category: 'Orders' },
-    { label: 'Karigar View',          path: '/orders/karigar',          icon: Users,       color: 'text-orange-600',  category: 'Orders' },
-    { label: 'Voice Entry',           path: '/orders/voice',            icon: Mic,         color: 'text-purple-700',  category: 'Orders' },
-    { label: 'Scan Entry',            path: '/orders/scan',             icon: ScanLine,    color: 'text-indigo-600',  category: 'Orders' },
+    { label: 'All Orders',            path: '/orders',                  icon: Package,     category: 'Orders' },
+    { label: 'New Order',             path: '/orders/new',              icon: PlusCircle,  category: 'Orders' },
+    { label: 'Order Templates',       path: '/orders/templates',        icon: Copy,        category: 'Orders' },
+    { label: 'Order Reports',         path: '/orders/reports',          icon: BarChart3,   category: 'Orders' },
+    { label: 'Karigar View',          path: '/orders/karigar',          icon: Users,       category: 'Orders' },
+    { label: 'Voice Entry',           path: '/orders/voice',            icon: Mic,         category: 'Orders' },
+    { label: 'Scan Entry',            path: '/orders/scan',             icon: ScanLine,    category: 'Orders' },
     // Operations
-    { label: 'Jewellery Entry',       path: '/jewellery-entry',         icon: Sparkles,    color: 'text-pink-600',    category: 'Operations' },
-    { label: 'Settlement',            path: '/settlement',              icon: HandCoins,   color: 'text-emerald-600', category: 'Operations' },
-    { label: 'Gold Inventory',        path: '/inventory',               icon: Coins,       color: 'text-amber-600',   category: 'Operations' },
-    { label: 'Parcel Delivery',       path: '/parcel-delivery',         icon: Truck,       color: 'text-cyan-600',    category: 'Operations' },
+    { label: 'Jewellery Entry',       path: '/jewellery-entry',         icon: Sparkles,    category: 'Operations' },
+    { label: 'Settlement',            path: '/settlement',              icon: HandCoins,   category: 'Operations' },
+    { label: 'Gold Inventory',        path: '/inventory',               icon: Coins,       category: 'Operations' },
+    { label: 'Parcel Delivery',       path: '/parcel-delivery',         icon: Truck,       category: 'Operations' },
     // People
-    { label: 'Customers',             path: '/customers',               icon: Users,       color: 'text-amber-600',   category: 'People' },
-    { label: 'Customer Installments', path: '/customer-installments',   icon: TrendingUp,  color: 'text-green-600',   category: 'People' },
-    { label: 'Customer Debits',       path: '/customer-debits',         icon: CreditCard,  color: 'text-red-600',     category: 'People' },
-    { label: 'Suppliers',             path: '/suppliers',               icon: Users,       color: 'text-purple-600',  category: 'People' },
+    { label: 'Customers',             path: '/customers',               icon: Users,       category: 'People' },
+    { label: 'Customer Installments', path: '/customer-installments',   icon: TrendingUp,  category: 'People' },
+    { label: 'Customer Debits',       path: '/customer-debits',         icon: CreditCard,  category: 'People' },
+    { label: 'Suppliers',             path: '/suppliers',               icon: Users,       category: 'People' },
     // Finance
-    { label: 'Cash Flow',             path: '/cash-flow',               icon: Wallet,      color: 'text-emerald-600', category: 'Finance' },
-    { label: 'Ledger',                path: '/ledger',                  icon: BarChart3,   color: 'text-cyan-600',    category: 'Finance' },
-    { label: 'Master Ledger',         path: '/master-ledger-analytics', icon: BarChart3,   color: 'text-indigo-600',  category: 'Finance' },
-    { label: 'Payment Reminders',     path: '/payment-reminders',       icon: Bell,        color: 'text-orange-600',  category: 'Finance' },
-    { label: 'WhatsApp',               path: '/whatsapp',                icon: MessageCircle, color: 'text-emerald-700', category: 'Finance' },
-    { label: 'Reports',               path: '/reports',                 icon: BarChart3,   color: 'text-violet-600',  category: 'Finance' },
+    { label: 'Cash Flow',             path: '/cash-flow',               icon: Wallet,      category: 'Finance' },
+    { label: 'Ledger',                path: '/ledger',                  icon: BarChart3,   category: 'Finance' },
+    { label: 'Master Ledger',         path: '/master-ledger-analytics', icon: BarChart3,   category: 'Finance' },
+    { label: 'Payment Reminders',     path: '/payment-reminders',       icon: Bell,        category: 'Finance' },
+    { label: 'WhatsApp',              path: '/whatsapp',                icon: MessageCircle, category: 'Finance' },
+    { label: 'Reports',               path: '/reports',                 icon: BarChart3,   category: 'Finance' },
     // Other
-    { label: 'Jewellery Card',        path: '/jewellery-card',          icon: Camera,      color: 'text-pink-600',    category: 'Other' },
+    { label: 'Jewellery Card',        path: '/jewellery-card',          icon: Camera,      category: 'Other' },
   ];
   const allModules = allModulesAll.filter(m => isVisible(m.path));
 
   const adminModulesAll = isAdmin() ? [
-    { label: 'Admin Control',             path: '/admin',            icon: ShieldCheck, color: 'text-emerald-600' },
-    { label: 'Command Center',            path: '/command-center',   icon: LayoutGrid,  color: 'text-green-600' },
-    { label: 'System Ops',                path: '/system-ops',       icon: ServerCog,   color: 'text-slate-600' },
-    { label: 'Users',                     path: '/users',            icon: Users,       color: 'text-indigo-600' },
-    { label: 'Notifications (Approvals)', path: '/notifications',    icon: Bell,        color: 'text-red-600' },
-    { label: 'Gold Rates',                path: '/gold-rates',       icon: IndianRupee, color: 'text-amber-600' },
-    { label: 'Supplier Returns',          path: '/supplier-returns', icon: ArrowLeft,   color: 'text-rose-600' },
-    { label: 'Export Center',             path: '/export-center',    icon: Download,    color: 'text-cyan-600' },
-    { label: 'Data Management',           path: '/data-management',  icon: Database,    color: 'text-gray-600' },
-    { label: 'Image Storage',             path: '/r2-images',        icon: Image,       color: 'text-violet-600' },
-    { label: 'Supplier Gallery',          path: '/supplier-gallery', icon: Image,       color: 'text-teal-600' },
-    { label: 'Supplier Purge',            path: '/supplier-purge',   icon: Trash2,      color: 'text-red-700' },
-    { label: 'Purge (Zero-Balance)',      path: '/purge',            icon: Trash2,      color: 'text-red-600' },
-    { label: 'Trash / Recycle Bin',       path: '/trash',            icon: Trash2,      color: 'text-red-500' },
-    { label: 'AI Safety',                 path: '/ai-safety',        icon: ShieldCheck, color: 'text-purple-600' },
-    { label: 'API Credits',               path: '/api-credits',      icon: Zap,         color: 'text-yellow-600' },
-    { label: 'Updates / Changelog',       path: '/updates',          icon: Sparkles,    color: 'text-emerald-600' },
+    { label: 'Admin Control',             path: '/admin',            icon: ShieldCheck },
+    { label: 'Command Center',            path: '/command-center',   icon: LayoutGrid },
+    { label: 'System Ops',                path: '/system-ops',       icon: ServerCog },
+    { label: 'Users',                     path: '/users',            icon: Users },
+    { label: 'Notifications (Approvals)', path: '/notifications',    icon: Bell },
+    { label: 'Gold Rates',                path: '/gold-rates',       icon: IndianRupee },
+    { label: 'Supplier Returns',          path: '/supplier-returns', icon: ArrowLeft },
+    { label: 'Export Center',             path: '/export-center',    icon: Download },
+    { label: 'Data Management',           path: '/data-management',  icon: Database },
+    { label: 'Image Storage',             path: '/r2-images',        icon: Image },
+    { label: 'Supplier Gallery',          path: '/supplier-gallery', icon: Image },
+    { label: 'Supplier Purge',            path: '/supplier-purge',   icon: Trash2, danger: true },
+    { label: 'Purge (Zero-Balance)',      path: '/purge',            icon: Trash2, danger: true },
+    { label: 'Trash / Recycle Bin',       path: '/trash',            icon: Trash2, danger: true },
+    { label: 'AI Safety',                 path: '/ai-safety',        icon: ShieldCheck },
+    { label: 'API Credits',               path: '/api-credits',      icon: Zap },
+    { label: 'Updates / Changelog',       path: '/updates',          icon: Sparkles },
   ] : [];
   const adminModules = adminModulesAll.filter(m => isVisible(m.path));
 
@@ -335,32 +303,29 @@ const Dashboard = () => {
 
   const SectionHeader = ({ icon: Icon, title, subtitle, danger }) => (
     <div className="flex items-center gap-2 pt-1 mb-1">
-      <Icon className={`w-4 h-4 flex-shrink-0 ${danger ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`} />
-      <h3 className={`text-[14px] font-bold tracking-tight whitespace-nowrap ${danger ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>{title}</h3>
-      {subtitle && <span className="text-[11px] text-gray-400 dark:text-gray-500 whitespace-nowrap hidden sm:inline">{subtitle}</span>}
-      <div className="flex-1 border-b border-dashed border-slate-200 dark:border-white/10 ml-1 min-w-0" />
+      <Icon className={`w-4 h-4 flex-shrink-0 ${danger ? 'text-destructive' : 'text-muted-foreground'}`} />
+      <h3 className={`text-[14px] font-semibold tracking-tight whitespace-nowrap ${danger ? 'text-destructive' : 'text-foreground'}`}>{title}</h3>
+      {subtitle && <span className="text-[11px] text-muted-foreground whitespace-nowrap hidden sm:inline">{subtitle}</span>}
+      <div className="flex-1 border-b border-border ml-1 min-w-0" />
     </div>
   );
 
   // ─── RENDER ──────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      className="min-h-screen bg-[#FAFBFC] dark:bg-[#0F172A] text-gray-900 dark:text-white"
-      style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}
-    >
+    <div className="min-h-screen bg-background text-foreground">
 
-      {/* ── HEADER ── sticky, glassmorphism ─────────────────────────────── */}
-      <header className="bg-white/90 dark:bg-[#0F172A]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 sticky top-0 z-50">
+      {/* ── HEADER ── sticky, quiet paper surface ───────────────────────── */}
+      <header className="bg-card border-b border-border sticky top-0 z-50">
         <div className="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3">
           <div className="flex items-center gap-2 sm:gap-3">
 
             {/* Brand */}
             <div className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer select-none" onClick={handleShopNameTap}>
-              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-600 text-white grid place-items-center font-extrabold text-[11px] sm:text-sm flex-shrink-0">NJ</div>
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#5C0E1B] text-[#EBDCB6] border border-[#B58A3A] grid place-items-center font-bold text-[11px] sm:text-sm flex-shrink-0">NJ</div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white leading-tight truncate">Navrang Jewellers</h1>
-                <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                <h1 className="text-sm sm:text-base font-semibold text-foreground leading-tight truncate">Navrang Jewellers</h1>
+                <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">
                   Admin · {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               </div>
@@ -370,10 +335,10 @@ const Dashboard = () => {
             {isAdmin() && (
               <button
                 onClick={() => navigate('/command-center')}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors text-xs font-semibold flex-shrink-0"
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card text-foreground border border-border hover:bg-muted transition-colors text-xs font-medium flex-shrink-0"
                 title="Live KPIs, activity, orders"
               >
-                <LayoutGrid size={13} />
+                <LayoutGrid size={13} className="text-[#9C7530] dark:text-[#C89B4B]" />
                 Command Center
               </button>
             )}
@@ -397,29 +362,25 @@ const Dashboard = () => {
                     if (user?.biometric_enabled) setShowBiometricPopover(!showBiometricPopover);
                     else setShowBiometricModal(true);
                   }}
-                  className={`p-2 rounded-lg transition-colors relative ${
-                    user?.biometric_enabled
-                      ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'
-                      : 'hover:bg-slate-100 dark:hover:bg-white/5 text-emerald-600 dark:text-emerald-400'
-                  }`}
+                  className={`p-2 rounded-lg transition-colors relative ${ user?.biometric_enabled ? 'bg-[#F1ECE3] text-[#9C7530] dark:bg-[#2A231D] dark:text-[#C89B4B]' : 'hover:bg-muted hover:text-foreground' }`}
                   title={user?.biometric_enabled ? 'View Passkeys' : 'Setup Biometric'}
                 >
                   <Fingerprint className="w-4 h-4 sm:w-5 sm:h-5" />
                   {user?.biometric_enabled && (
-                    <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                    <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-[#B58A3A] rounded-full" />
                   )}
                 </button>
                 {showBiometricPopover && user?.biometric_enabled && (
-                  <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50">
+                  <div className="absolute right-0 top-full mt-2 w-72 bg-card rounded-xl shadow-card-lg border border-border z-50">
                     <BiometricSettings onClose={() => setShowBiometricPopover(false)} />
                   </div>
                 )}
               </div>
 
-              <button onClick={toggleDarkMode} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors" title="Toggle theme">
+              <button onClick={toggleDarkMode} className="p-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors" title="Toggle theme">
                 {darkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
               </button>
-              <button onClick={handleLogout} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors text-gray-500 dark:text-gray-400" title="Logout">
+              <button onClick={handleLogout} className="p-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors" title="Logout">
                 <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             </div>
@@ -442,34 +403,32 @@ const Dashboard = () => {
               <button
                 key={a.path}
                 onClick={() => navigate(a.path)}
-                className="group flex flex-col items-center justify-center p-3 sm:p-3.5 bg-white dark:bg-white/[0.03] rounded-xl border border-slate-200 dark:border-white/10 hover:shadow-md hover:border-emerald-300 dark:hover:border-emerald-700 m-lift touch-manipulation"
+                className="flex flex-col items-center justify-center p-3 sm:p-3.5 bg-card rounded-card border border-border hover:border-foreground/15 hover:shadow-card-hover m-lift touch-manipulation"
               >
-                <div className={`w-10 h-10 rounded-xl ${a.color} flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform`}>
-                  <a.icon className="w-5 h-5 text-white" />
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-1.5 ${ a.hero ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD]' : 'bg-muted dark:text-[#CBBBA9]' }`}>
+                  <a.icon className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] sm:text-[12px] font-semibold text-gray-900 dark:text-white text-center leading-tight">{a.title}</span>
-                <span className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 hidden sm:block">{a.desc}</span>
+                <span className="text-[11px] sm:text-[12px] font-medium text-foreground text-center leading-tight">{a.title}</span>
+                <span className="text-[10px] text-muted-foreground mt-0.5 hidden sm:block">{a.desc}</span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* 2 — WELCOME + KPI STRIP */}
-        <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl px-4 sm:px-5 py-4 mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        {/* 2 — TODAY + KPI STRIP */}
+        <div className="bg-card border border-border rounded-card-lg px-4 sm:px-5 py-4 mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div>
-            <h2
-              className="text-[22px] sm:text-[28px] font-semibold leading-tight tracking-tight text-gray-900 dark:text-white"
-              style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
-            >
-              {greeting}{greeting ? ',' : 'Welcome,'} {user?.full_name?.split(' ')[0] || user?.username} {greetingIcon}
+            <h2 className="text-[22px] sm:text-[26px] font-semibold leading-tight tracking-tight text-foreground">
+              Today
             </h2>
-            <p className="text-[11px] sm:text-[12px] text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+            <p className="text-[11px] sm:text-[12px] text-muted-foreground mt-1 flex items-center gap-2">
               <span>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
               {weather && (
                 <span className="flex items-center gap-1">
-                  <span className="text-gray-300 dark:text-gray-600">·</span>
-                  <span>{weather.icon} {weather.temp}°C</span>
-                  <span className="hidden sm:inline text-gray-400">— {weather.label}</span>
+                  <span className="text-border">·</span>
+                  <weather.Icon className="w-3.5 h-3.5" />
+                  <span className="tabular-nums">{weather.temp}°C</span>
+                  <span className="hidden sm:inline">— {weather.label}</span>
                 </span>
               )}
             </p>
@@ -477,46 +436,40 @@ const Dashboard = () => {
           {showSummary && todaySummary && (
             <div className="flex gap-2 flex-wrap m-stagger">
               {[
-                { l: 'Bills',    v: todaySummary.todayCount,                              tone: 'emerald' },
-                { l: 'Amount',   v: `₹${(todaySummary.todayAmount / 100000).toFixed(2)}L`, tone: 'blue' },
-                { l: 'Cash Due', v: `₹${(todaySummary.cashPending / 1000).toFixed(0)}K`,  tone: 'amber' },
-                { l: 'Fine Due', v: `${(todaySummary.finePending || 0).toFixed(2)}g`,     tone: 'purple' },
-              ].map((k) => {
-                const tone = TONE_CLASSES[k.tone] || TONE_CLASSES.emerald;
-                return (
+                { l: 'Bills',    v: todaySummary.todayCount,                              value: 'text-foreground' },
+                { l: 'Amount',   v: `₹${(todaySummary.todayAmount / 100000).toFixed(2)}L`, value: 'text-[#9C7530] dark:text-[#C89B4B]' },
+                { l: 'Cash Due', v: `₹${(todaySummary.cashPending / 1000).toFixed(0)}K`,  value: 'text-destructive' },
+                { l: 'Fine Due', v: `${(todaySummary.finePending || 0).toFixed(2)}g`,     value: 'text-destructive' },
+              ].map((k) => (
                 <div
                   key={k.l}
-                  className={`px-3 sm:px-3.5 py-2 min-w-[76px] sm:min-w-[88px] rounded-xl ${tone.bg} border ${tone.border}`}
+                  className="px-3 sm:px-3.5 py-2 min-w-[76px] sm:min-w-[88px] rounded-xl bg-muted border border-border"
                 >
-                  <div className={`text-[8px] sm:text-[9px] font-bold tracking-[0.14em] uppercase ${tone.text}`}>{k.l}</div>
-                  <div
-                    className="text-[20px] sm:text-[22px] font-semibold leading-tight tabular-nums text-gray-900 dark:text-white mt-0.5"
-                    style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
-                  >{k.v}</div>
+                  <div className="text-[8px] sm:text-[9px] font-medium tracking-[0.1em] uppercase text-muted-foreground">{k.l}</div>
+                  <div className={`text-[20px] sm:text-[22px] font-semibold leading-tight tabular-nums mt-0.5 ${k.value}`}>{k.v}</div>
                 </div>
-              );
-              })}
+              ))}
             </div>
           )}
         </div>
 
         {/* 3 — PENDING ALERTS BAR */}
         {todaySummary && (todaySummary.pendingEstimates > 0 || deliveryStatus.pending.total > 0) && (
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl px-3 sm:px-4 py-2.5 mb-4 sm:mb-5 text-[12px] sm:text-[12.5px]">
-            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 bg-[hsl(var(--warning)/0.08)] border border-[hsl(var(--warning)/0.25)] rounded-xl px-3 sm:px-4 py-2.5 mb-4 sm:mb-5 text-[12px] sm:text-[12.5px]">
+            <AlertCircle className="w-4 h-4 text-[hsl(var(--warning))] flex-shrink-0" />
             {todaySummary.pendingEstimates > 0 && (
-              <button onClick={() => navigate('/gst-queue')} className="text-amber-700 dark:text-amber-300 hover:underline font-semibold touch-manipulation">
+              <button onClick={() => navigate('/gst-queue')} className="text-[hsl(var(--warning))] hover:underline font-medium touch-manipulation">
                 {todaySummary.pendingEstimates} pending estimates
               </button>
             )}
-            {todaySummary.pendingEstimates > 0 && deliveryStatus.pending.total > 0 && <span className="text-amber-400">·</span>}
+            {todaySummary.pendingEstimates > 0 && deliveryStatus.pending.total > 0 && <span className="text-[hsl(var(--warning)/0.5)]">·</span>}
             {deliveryStatus.pending.total > 0 && (
-              <button onClick={() => navigate('/parcel-delivery')} className="text-amber-700 dark:text-amber-300 hover:underline font-semibold touch-manipulation">
+              <button onClick={() => navigate('/parcel-delivery')} className="text-[hsl(var(--warning))] hover:underline font-medium touch-manipulation">
                 {deliveryStatus.pending.total} undelivered parcels
               </button>
             )}
             <div className="flex-1" />
-            <span className="text-[10px] sm:text-[11px] text-amber-600/70 dark:text-amber-400/70">Review now →</span>
+            <span className="text-[10px] sm:text-[11px] text-[hsl(var(--warning)/0.8)]">Review now →</span>
           </div>
         )}
 
@@ -538,39 +491,39 @@ const Dashboard = () => {
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {deliveryStatus.pending.total > 0 && (
-                    <div className="bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-cyan-500/10 dark:to-blue-500/10 border border-cyan-200 dark:border-cyan-500/30 rounded-xl p-3.5">
+                    <div className="bg-card border border-border rounded-card p-3.5">
                       <div className="flex items-center justify-between mb-2.5">
-                        <h4 className="font-bold text-cyan-800 dark:text-cyan-200 flex items-center gap-1.5 text-[12px]">
-                          <Clock className="w-3.5 h-3.5" /> Pending
+                        <h4 className="font-semibold text-foreground flex items-center gap-1.5 text-[12px]">
+                          <Clock className="w-3.5 h-3.5 text-[hsl(var(--warning))]" /> Pending
                         </h4>
-                        <span className="bg-cyan-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">{deliveryStatus.pending.total}</span>
+                        <span className="bg-[hsl(var(--warning)/0.12)] text-[hsl(var(--warning))] text-[10px] px-2 py-0.5 rounded-full font-medium tabular-nums">{deliveryStatus.pending.total}</span>
                       </div>
                       <div className="space-y-1.5 max-h-36 overflow-y-auto">
                         {[...deliveryStatus.pending.settlements, ...deliveryStatus.pending.supplier_returns].slice(0, 4).map((s) => (
-                          <div key={s.id} className="flex items-center justify-between text-[11.5px] bg-white/60 dark:bg-white/5 rounded-lg px-2.5 py-1.5">
-                            <span className="font-medium text-gray-800 dark:text-gray-200 truncate pr-2">{s.supplier_name}</span>
-                            <span className="text-gray-500 dark:text-gray-400 tabular-nums flex-shrink-0">{(s.amount || s.fine_metal_returned || 0).toFixed(3)}g</span>
+                          <div key={s.id} className="flex items-center justify-between text-[11.5px] bg-muted rounded-lg px-2.5 py-1.5">
+                            <span className="font-medium text-foreground truncate pr-2">{s.supplier_name}</span>
+                            <span className="text-muted-foreground tabular-nums font-mono flex-shrink-0">{(s.amount || s.fine_metal_returned || 0).toFixed(3)}g</span>
                           </div>
                         ))}
                       </div>
                     </div>
                   )}
                   {(deliveryStatus.recently_delivered.settlements.length > 0 || deliveryStatus.recently_delivered.supplier_returns.length > 0) && (
-                    <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-emerald-500/10 dark:to-green-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-3.5">
+                    <div className="bg-card border border-border rounded-card p-3.5">
                       <div className="flex items-center justify-between mb-2.5">
-                        <h4 className="font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5 text-[12px]">
-                          <CheckCircle className="w-3.5 h-3.5" /> Confirmed
+                        <h4 className="font-semibold text-foreground flex items-center gap-1.5 text-[12px]">
+                          <CheckCircle className="w-3.5 h-3.5 text-[hsl(var(--success))]" /> Confirmed
                         </h4>
-                        <span className="text-[9px] text-emerald-600/70 dark:text-emerald-400/70">last 24h</span>
+                        <span className="text-[9px] text-muted-foreground">last 24h</span>
                       </div>
                       <div className="space-y-1.5 max-h-36 overflow-y-auto">
                         {[...deliveryStatus.recently_delivered.settlements, ...deliveryStatus.recently_delivered.supplier_returns].slice(0, 4).map((s) => (
-                          <div key={s.id} className="flex items-center justify-between text-[11.5px] bg-white/60 dark:bg-white/5 rounded-lg px-2.5 py-1.5">
+                          <div key={s.id} className="flex items-center justify-between text-[11.5px] bg-muted rounded-lg px-2.5 py-1.5">
                             <div className="min-w-0">
-                              <div className="font-medium text-gray-800 dark:text-gray-200 truncate">{s.supplier_name}</div>
-                              <div className="text-[9px] text-gray-500 mt-0.5">by {s.delivery_confirmed_by}</div>
+                              <div className="font-medium text-foreground truncate">{s.supplier_name}</div>
+                              <div className="text-[9px] text-muted-foreground mt-0.5">by {s.delivery_confirmed_by}</div>
                             </div>
-                            <span className="text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold flex-shrink-0 ml-2">
+                            <span className="text-[hsl(var(--success))] text-[10px] font-medium flex-shrink-0 ml-2">
                               {s.delivered_at ? new Date(s.delivered_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}
                             </span>
                           </div>
@@ -589,13 +542,13 @@ const Dashboard = () => {
             {hubDashboards.length > 0 && (
               <details className="group">
                 <summary className="cursor-pointer list-none">
-                  <div className="flex items-center justify-between bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors">
+                  <div className="flex items-center justify-between bg-card border border-border rounded-card px-3 py-2.5 hover:bg-muted transition-colors">
                     <div className="flex items-center gap-2">
-                      <LayoutGrid className="w-4 h-4 text-slate-500" />
-                      <span className="text-sm font-bold text-gray-900 dark:text-white">Dashboards</span>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400">· {hubDashboards.length} specialized views</span>
+                      <LayoutGrid className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-sm font-semibold text-foreground">Dashboards</span>
+                      <span className="text-[10px] text-muted-foreground">· {hubDashboards.length} specialized views</span>
                     </div>
-                    <span className="text-slate-400 group-open:rotate-180 transition-transform text-sm">▾</span>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground group-open:rotate-180 transition-transform" />
                   </div>
                 </summary>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 mt-2">
@@ -603,15 +556,14 @@ const Dashboard = () => {
                     <button
                       key={hub.path}
                       onClick={() => navigate(hub.path)}
-                      className="group/h relative overflow-hidden bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-3 sm:p-3.5 hover:shadow-md m-lift text-left flex flex-col gap-2 touch-manipulation min-h-[80px]"
+                      className="bg-card border border-border rounded-card p-3 sm:p-3.5 hover:border-foreground/15 hover:shadow-card-hover m-lift text-left flex flex-col gap-2 touch-manipulation min-h-[80px]"
                     >
-                      <div className={`absolute -top-5 -right-5 w-14 h-14 rounded-full bg-gradient-to-br ${hub.color} opacity-[0.08] dark:opacity-[0.15]`} />
-                      <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg ${hub.bgTone} ${hub.tone} grid place-items-center group-hover/h:scale-110 transition-transform relative z-10`}>
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F1ECE3] text-[#9C7530] dark:bg-[#2A231D] dark:text-[#C89B4B] grid place-items-center">
                         <hub.icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                       </div>
-                      <div className="relative z-10">
-                        <p className="text-[12px] sm:text-[13px] font-bold text-gray-900 dark:text-white leading-tight">{hub.label}</p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug line-clamp-2 hidden sm:block">{hub.description}</p>
+                      <div>
+                        <p className="text-[12px] sm:text-[13px] font-semibold text-foreground leading-tight">{hub.label}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug line-clamp-2 hidden sm:block">{hub.description}</p>
                       </div>
                     </button>
                   ))}
@@ -626,15 +578,15 @@ const Dashboard = () => {
                 title="All Modules"
                 subtitle={`${allModules.length} modules`}
               />
-              <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
+              <div className="bg-card border border-border rounded-card-lg overflow-hidden">
                 {Object.entries(moduleCategories).map(([cat, mods], i, arr) => (
                   <div
                     key={cat}
-                    className={`px-3 sm:px-4 py-3 sm:py-3.5 ${i < arr.length - 1 ? 'border-b border-slate-100 dark:border-white/[0.06]' : ''}`}
+                    className={`px-3 sm:px-4 py-3 sm:py-3.5 ${i < arr.length - 1 ? 'border-b border-border' : ''}`}
                   >
-                    <div className="text-[9px] font-bold tracking-[0.2em] uppercase text-gray-400 dark:text-gray-500 mb-2 flex items-center justify-between">
+                    <div className="text-[9px] font-medium tracking-[0.1em] uppercase text-muted-foreground mb-2 flex items-center justify-between">
                       <span>{cat}</span>
-                      <span>{mods.length}</span>
+                      <span className="tabular-nums">{mods.length}</span>
                     </div>
                     {/* 2-col on mobile, 3-col on sm, 4-col on lg */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1">
@@ -642,13 +594,13 @@ const Dashboard = () => {
                         <button
                           key={m.path}
                           onClick={() => navigate(m.path)}
-                          className="group flex items-center gap-2 px-2 py-1.5 rounded-lg border border-transparent hover:bg-slate-50 dark:hover:bg-white/5 hover:border-slate-200 dark:hover:border-white/10 text-[11.5px] sm:text-[12px] font-medium text-gray-900 dark:text-white text-left transition-colors touch-manipulation active:scale-[0.97]"
+                          className="group flex items-center gap-2 px-2 py-1.5 rounded-lg border border-transparent hover:bg-muted hover:border-border text-[11.5px] sm:text-[12px] font-medium text-foreground text-left transition-colors touch-manipulation active:scale-[0.97]"
                         >
-                          <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-slate-100 dark:bg-white/5 grid place-items-center flex-shrink-0">
-                            <m.icon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${m.color}`} />
+                          <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-muted grid place-items-center flex-shrink-0">
+                            <m.icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                           </span>
                           <span className="flex-1 truncate">{m.label}</span>
-                          <ChevronRight className="w-3 h-3 text-gray-300 dark:text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                          <ChevronRight className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -657,23 +609,23 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* ADMIN — danger-tinted section */}
+            {/* ADMIN — restricted section */}
             {adminModules.length > 0 && (
               <div className="space-y-3">
-                <SectionHeader icon={Bell} title="Admin" subtitle="Restricted to admin role" danger />
-                <div className="bg-gradient-to-br from-red-50 to-pink-50 dark:from-red-500/10 dark:to-pink-500/10 border border-red-200 dark:border-red-500/30 rounded-2xl p-2.5 sm:p-3">
+                <SectionHeader icon={ShieldCheck} title="Admin" subtitle="Restricted to admin role" danger />
+                <div className="bg-card border border-[hsl(var(--destructive)/0.2)] rounded-card-lg p-2.5 sm:p-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {adminModules.map((m) => (
                       <button
                         key={m.path}
                         onClick={() => navigate(m.path)}
-                        className="group flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-white/70 dark:bg-white/5 border border-white/80 dark:border-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors text-left touch-manipulation active:scale-[0.97]"
+                        className="group flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-muted border border-transparent hover:border-border transition-colors text-left touch-manipulation active:scale-[0.97]"
                       >
-                        <span className="w-7 h-7 rounded-md bg-red-100/60 dark:bg-red-500/10 grid place-items-center flex-shrink-0">
-                          <m.icon className={`w-3.5 h-3.5 ${m.color}`} />
+                        <span className="w-7 h-7 rounded-md bg-card grid place-items-center flex-shrink-0">
+                          <m.icon className={`w-3.5 h-3.5 ${m.danger ? 'text-destructive' : 'text-[#5C4A3F] dark:text-[#CBBBA9]'}`} />
                         </span>
-                        <span className="flex-1 text-[12px] sm:text-[12.5px] font-medium text-gray-900 dark:text-white truncate">{m.label}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                        <span className="flex-1 text-[12px] sm:text-[12.5px] font-medium text-foreground truncate">{m.label}</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
                       </button>
                     ))}
                   </div>
@@ -685,12 +637,12 @@ const Dashboard = () => {
           {/* ── RIGHT COLUMN — Activity Feed ─────────────────────────────── */}
           {/* On mobile: shown at bottom. On lg: sticky sidebar. */}
           <div>
-            <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 sm:p-4 lg:sticky lg:top-[72px]">
+            <div className="bg-card border border-border rounded-card-lg p-3.5 sm:p-4 lg:sticky lg:top-[72px]">
               <div className="flex items-center gap-2 mb-3">
-                <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-bold text-[13px] text-gray-900 dark:text-white">Recent Activity</h3>
-                <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live
+                <Activity className="w-4 h-4 text-[#9C7530] dark:text-[#C89B4B]" />
+                <h3 className="font-semibold text-[13px] text-foreground">Recent Activity</h3>
+                <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#B58A3A]" /> Live
                 </span>
               </div>
               <ActivityFeed limit={10} />
@@ -708,7 +660,7 @@ const Dashboard = () => {
             value={hiddenCode}
             onChange={(e) => setHiddenCode(e.target.value)}
             autoComplete="off"
-            className="w-32 bg-transparent border-b border-gray-200 text-xs text-gray-400 py-1 px-2 focus:outline-none tracking-widest"
+            className="w-32 bg-transparent border-b border-border text-xs text-muted-foreground py-1 px-2 focus:outline-none tracking-widest"
             placeholder="..."
           />
         </form>

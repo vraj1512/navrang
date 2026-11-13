@@ -35,8 +35,8 @@ function PurityButtons({ value, onChange, disabled = false }) {
           onClick={() => onChange(value === v ? '' : v)}
           className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
             value === v
-              ? 'bg-amber-500 border-amber-500 text-white'
-              : 'bg-white border-gray-200 text-gray-700 hover:border-amber-300'
+              ? 'bg-[#B58A3A] border-[#D9C9A8] dark:border-[#4A3D2A] text-white'
+              : 'bg-white border-stone-200 text-stone-700 dark:text-stone-300 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A]'
           }`}
         >
           {label}
@@ -57,8 +57,8 @@ function CentreButtons({ value, onChange, disabled = false }) {
           onClick={() => onChange(value === c ? '' : c)}
           className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
             value === c
-              ? 'bg-emerald-600 border-emerald-600 text-white'
-              : 'bg-white border-gray-200 text-gray-700 hover:border-emerald-300'
+              ? 'bg-[hsl(var(--success))] border-[hsl(var(--success)/0.3)] text-white'
+              : 'bg-white border-stone-200 text-stone-700 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)]'
           }`}
         >
           {CENTRE_LABELS[c]}
@@ -300,35 +300,35 @@ export default function HUIDManager() {
   // All fields except HUID are locked until HUID is confirmed as new
   const fieldsLocked = huidStatus !== 'new';
 
-  const inp = 'border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 w-full bg-white';
-  const inpLocked = `${inp} opacity-40 bg-gray-50 cursor-not-allowed`;
-  const lbl = 'text-xs font-medium text-gray-500 mb-1 block';
-  const err = 'text-xs text-red-500 mt-1';
+  const inp = 'border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] w-full bg-white';
+  const inpLocked = `${inp} opacity-40 bg-stone-50 cursor-not-allowed`;
+  const lbl = 'text-xs font-medium text-stone-500 dark:text-stone-400 mb-1 block';
+  const err = 'text-xs text-destructive mt-1';
 
   /* ── Render ─────────────────────────────────────────────────────────────── */
   return (
     <AppLayout>
-      <div className="bg-gray-50 min-h-screen">
+      <div className="bg-stone-50 min-h-screen">
 
         {/* ── Desktop header ── */}
-        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
           <div>
-            <h1 className="font-bold text-gray-900 text-xl">HUID Manager</h1>
-            <p className="text-sm text-gray-500">{entries.length} entries</p>
+            <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">HUID Manager</h1>
+            <p className="text-sm text-stone-500 dark:text-stone-400">{entries.length} entries</p>
           </div>
         </div>
 
         {/* ── Mobile header ── */}
-        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
-          <span className="font-bold text-gray-900 text-base">HUID Manager</span>
-          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">{entries.length} entries</span>
+        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+          <span className="font-bold text-stone-900 dark:text-stone-100 text-base">HUID Manager</span>
+          <span className="text-xs text-stone-500 dark:text-stone-400 bg-stone-100 px-2 py-1 rounded-full">{entries.length} entries</span>
         </div>
 
         <div className="px-4 py-4 pb-24 md:pb-8 max-w-2xl mx-auto space-y-4">
 
           {/* ── Add Form ── */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-            <div className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+          <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-5">
+            <div className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-4 flex items-center gap-2">
               🏷 Add New Entry
             </div>
             <form onSubmit={handleAdd} className="space-y-4">
@@ -366,25 +366,25 @@ export default function HUIDManager() {
                       placeholder="AB1234"
                       className={`${inp} pr-9 font-mono font-bold`}
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-500 dark:text-stone-400">
                       {form.huid.length}/6
                     </span>
                   </div>
                   {/* Duplicate check status */}
                   {huidStatus === 'checking' && (
-                    <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
-                      <span className="inline-block w-3 h-3 rounded-full border-2 border-gray-300 border-t-emerald-500 animate-spin" />
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 flex items-center gap-1">
+                      <span className="inline-block w-3 h-3 rounded-full border-2 border-stone-300 border-t-emerald-500 animate-spin" />
                       Checking...
                     </p>
                   )}
                   {huidStatus === 'new' && (
-                    <p className="text-xs text-emerald-600 font-semibold mt-1">✓ New — ready to add</p>
+                    <p className="text-xs text-[hsl(var(--success))] font-semibold mt-1">✓ New — ready to add</p>
                   )}
                   {huidStatus === 'duplicate' && (
-                    <p className="text-xs text-red-500 font-semibold mt-1">✗ Already exists in system</p>
+                    <p className="text-xs text-destructive font-semibold mt-1">✗ Already exists in system</p>
                   )}
                   {!huidStatus && form.huid.length > 0 && form.huid.length < 6 && (
-                    <p className="text-xs text-gray-400 mt-1">Enter all 6 characters to continue</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Enter all 6 characters to continue</p>
                   )}
                   {formErrors.huid && <p className={err}>{formErrors.huid}</p>}
                 </div>
@@ -457,13 +457,13 @@ export default function HUIDManager() {
                 />
                 {formErrors.category && <p className={err}>{formErrors.category}</p>}
                 {showCatDrop && catSuggestions.length > 0 && (
-                  <ul className="absolute z-20 w-full bg-white border border-gray-200 rounded-xl mt-1 max-h-40 overflow-y-auto shadow-lg list-none p-1 m-0">
+                  <ul className="absolute z-20 w-full bg-white border border-stone-200 rounded-xl mt-1 max-h-40 overflow-y-auto shadow-lg list-none p-1 m-0">
                     {catSuggestions.map((cat, i) => (
                       <li
                         key={cat}
                         onMouseDown={() => selectCat(cat)}
                         className={`px-3 py-2 cursor-pointer text-sm rounded-lg ${
-                          i === catHighlight ? 'bg-emerald-600 text-white' : 'hover:bg-gray-50 text-gray-800'
+                          i === catHighlight ? 'bg-[hsl(var(--success))] text-white' : 'hover:bg-stone-50 text-stone-800 dark:text-stone-100'
                         }`}
                       >
                         {cat}
@@ -488,7 +488,7 @@ export default function HUIDManager() {
               <button
                 type="submit"
                 disabled={saving || fieldsLocked}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                className="w-full bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] active:bg-green-800 text-white font-semibold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 <Plus size={16} />
                 {saving ? 'Adding...' : 'Add HUID Entry'}
@@ -497,10 +497,10 @@ export default function HUIDManager() {
           </div>
 
           {/* ── Filter bar ── */}
-          <div className="bg-white border border-gray-100 rounded-2xl shadow-sm px-4 py-3 space-y-3">
+          <div className="bg-white border border-stone-100 rounded-2xl shadow-sm px-4 py-3 space-y-3">
             {/* Search */}
             <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
               <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -509,7 +509,7 @@ export default function HUIDManager() {
                 inputMode="search"
                 enterKeyHint="search"
                 placeholder="Search HUID number..."
-                className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
+                className="pl-9 pr-4 py-2 border border-stone-200 rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)]"
               />
             </div>
 
@@ -522,8 +522,8 @@ export default function HUIDManager() {
                   onClick={() => setFilterPurity(v)}
                   className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                     filterPurity === v
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                      ? 'bg-stone-800 text-white'
+                      : 'bg-white border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50'
                   }`}
                 >
                   {label}
@@ -540,8 +540,8 @@ export default function HUIDManager() {
                   onClick={() => setFilterCentre(v)}
                   className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                     filterCentre === v
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                      ? 'bg-stone-800 text-white'
+                      : 'bg-white border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50'
                   }`}
                 >
                   {label}
@@ -553,7 +553,7 @@ export default function HUIDManager() {
             <select
               value={filterCategory}
               onChange={e => setFilterCategory(e.target.value)}
-              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 bg-white w-full"
+              className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-white w-full"
             >
               <option value="All">All Categories</option>
               {categories.map(c => <option key={c} value={c}>{c}</option>)}
@@ -561,7 +561,7 @@ export default function HUIDManager() {
 
             {/* Weight filter */}
             <div>
-              <p className="text-xs font-medium text-gray-500 mb-2">Filter by Weight (g)</p>
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">Filter by Weight (g)</p>
               <div className="flex items-center gap-2">
                 {/* Operator buttons */}
                 {[['<', 'Less than'], ['=', 'Equal to'], ['>', 'More than']].map(([op, title]) => (
@@ -572,8 +572,8 @@ export default function HUIDManager() {
                     onClick={() => setFilterWeightOp(filterWeightOp === op ? '' : op)}
                     className={`w-10 h-10 rounded-xl text-base font-bold border transition-colors flex-shrink-0 ${
                       filterWeightOp === op
-                        ? 'bg-emerald-600 border-emerald-600 text-white'
-                        : 'bg-white border-gray-200 text-gray-500 hover:border-emerald-300'
+                        ? 'bg-[hsl(var(--success))] border-[hsl(var(--success)/0.3)] text-white'
+                        : 'bg-white border-stone-200 text-stone-500 dark:text-stone-400 hover:border-[hsl(var(--success)/0.3)]'
                     }`}
                   >
                     {op}
@@ -587,21 +587,21 @@ export default function HUIDManager() {
                   value={filterWeight}
                   onChange={e => setFilterWeight(e.target.value)}
                   placeholder="e.g. 5.000"
-                  className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 bg-white"
+                  className="flex-1 border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
                 />
                 {/* Clear weight filter */}
                 {(filterWeight || filterWeightOp) && (
                   <button
                     type="button"
                     onClick={() => { setFilterWeight(''); setFilterWeightOp(''); }}
-                    className="text-xs text-gray-400 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0"
+                    className="text-xs text-stone-500 dark:text-stone-400 hover:text-destructive px-2 py-1 rounded-lg hover:bg-[hsl(var(--destructive)/0.08)] transition-colors flex-shrink-0"
                   >
                     Clear
                   </button>
                 )}
               </div>
               {filterWeightOp && filterWeight && !isNaN(parseFloat(filterWeight)) && (
-                <p className="text-xs text-emerald-600 mt-1.5 font-medium">
+                <p className="text-xs text-[hsl(var(--success))] mt-1.5 font-medium">
                   Showing entries {filterWeightOp === '<' ? 'lighter than' : filterWeightOp === '>' ? 'heavier than' : 'exactly'} {parseFloat(filterWeight).toFixed(3)}g
                   {' '}— {filtered.length} result{filtered.length !== 1 ? 's' : ''}
                 </p>
@@ -610,7 +610,7 @@ export default function HUIDManager() {
 
             {/* Sort order */}
             <div>
-              <p className="text-xs font-medium text-gray-500 mb-2">Sort by Weight</p>
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">Sort by Weight</p>
               <div className="flex gap-2 flex-wrap">
                 {[
                   ['weight_asc',  '1g → 100g', '↑'],
@@ -623,8 +623,8 @@ export default function HUIDManager() {
                     onClick={() => setSortOrder(val)}
                     className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                       sortOrder === val
-                        ? 'bg-slate-800 text-white'
-                        : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                        ? 'bg-stone-800 text-white'
+                        : 'bg-white border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50'
                     }`}
                   >
                     <span>{icon}</span> {label}
@@ -636,7 +636,7 @@ export default function HUIDManager() {
 
           {/* ── Loading ── */}
           {loading && (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+            <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
               <span className="text-sm">Loading HUID entries...</span>
             </div>
           )}
@@ -645,7 +645,7 @@ export default function HUIDManager() {
           {!loading && (
             <>
               {visible.length === 0 ? (
-                <div className="text-center py-20 text-gray-400 text-sm">
+                <div className="text-center py-20 text-stone-500 dark:text-stone-400 text-sm">
                   {entries.length === 0
                     ? 'No HUID entries yet. Add your first entry above.'
                     : 'No entries match your filters.'}
@@ -653,12 +653,12 @@ export default function HUIDManager() {
               ) : (
                 <div className="space-y-2">
                   {visible.map(entry => (
-                    <div key={entry.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                    <div key={entry.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
 
                       {editingId === entry.id && isAdmin ? (
                         /* ── Edit card ── */
-                        <div className="p-4 bg-gray-50 space-y-3">
-                          <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                        <div className="p-4 bg-stone-50 space-y-3">
+                          <div className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                             Editing {entry.huid}
                           </div>
                           <div className="grid grid-cols-2 gap-3">
@@ -714,13 +714,13 @@ export default function HUIDManager() {
                           <div className="flex gap-2">
                             <button
                               onClick={() => saveEdit(entry.id)}
-                              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm transition-colors"
+                              className="flex-1 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white font-semibold py-2 rounded-xl text-sm transition-colors"
                             >
                               Save
                             </button>
                             <button
                               onClick={cancelEdit}
-                              className="flex-1 border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium py-2 rounded-xl text-sm transition-colors"
+                              className="flex-1 border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50 font-medium py-2 rounded-xl text-sm transition-colors"
                             >
                               Cancel
                             </button>
@@ -729,19 +729,19 @@ export default function HUIDManager() {
 
                       ) : deleteConfirm === entry.id ? (
                         /* ── Delete confirm ── */
-                        <div className="p-4 bg-red-50 flex items-center gap-3 flex-wrap">
-                          <span className="text-sm text-red-700 flex-1">
+                        <div className="p-4 bg-[hsl(var(--destructive)/0.08)] flex items-center gap-3 flex-wrap">
+                          <span className="text-sm text-destructive flex-1">
                             Delete HUID <strong>{entry.huid}</strong>?
                           </span>
                           <button
                             onClick={() => confirmDelete(entry.id)}
-                            className="bg-red-500 hover:bg-red-600 text-white font-semibold px-4 py-2 rounded-xl text-sm transition-colors"
+                            className="bg-destructive hover:bg-destructive text-white font-semibold px-4 py-2 rounded-xl text-sm transition-colors"
                           >
                             Delete
                           </button>
                           <button
                             onClick={() => setDeleteConfirm(null)}
-                            className="border border-gray-200 text-gray-600 hover:bg-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                            className="border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
                           >
                             Cancel
                           </button>
@@ -752,15 +752,15 @@ export default function HUIDManager() {
                         <div className="p-4">
                           {/* Top: HUID + badges */}
                           <div className="flex items-start justify-between gap-2 mb-2">
-                            <span className="font-mono font-bold text-emerald-600 text-lg tracking-wide">
+                            <span className="font-mono font-bold text-[hsl(var(--success))] text-lg tracking-wide">
                               {entry.huid}
                             </span>
                             <div className="flex gap-1.5 flex-wrap justify-end">
-                              <span className="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full text-xs font-semibold">
+                              <span className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-2 py-0.5 rounded-full text-xs font-semibold">
                                 {PURITY_LABELS[entry.purity] || entry.purity}
                               </span>
                               {entry.centre && (
-                                <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full text-xs font-semibold">
+                                <span className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] px-2 py-0.5 rounded-full text-xs font-semibold">
                                   {CENTRE_LABELS[entry.centre] || entry.centre}
                                 </span>
                               )}
@@ -769,32 +769,32 @@ export default function HUIDManager() {
 
                           {/* Middle: weight · category · date */}
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-gray-900 text-sm">{entry.weight_grams}g</span>
-                            <span className="text-gray-300">·</span>
-                            <span className="text-gray-500 text-sm">{entry.category}</span>
-                            <span className="text-gray-300">·</span>
-                            <span className="text-gray-400 text-xs">{fmtDate(entry.issue_date)}</span>
+                            <span className="font-semibold text-stone-900 dark:text-stone-100 text-sm">{entry.weight_grams}g</span>
+                            <span className="text-stone-300">·</span>
+                            <span className="text-stone-500 dark:text-stone-400 text-sm">{entry.category}</span>
+                            <span className="text-stone-300">·</span>
+                            <span className="text-stone-500 dark:text-stone-400 text-xs">{fmtDate(entry.issue_date)}</span>
                           </div>
 
                           {/* Notes */}
                           {entry.notes && (currentFirmId === 'IE1' || !entry.notes.startsWith('Auto-added from')) && (
-                            <p className="text-xs text-gray-400 italic mt-1.5">
+                            <p className="text-xs text-stone-500 dark:text-stone-400 italic mt-1.5">
                               {entry.notes.length > 80 ? entry.notes.slice(0, 80) + '…' : entry.notes}
                             </p>
                           )}
 
                           {/* Admin actions */}
                           {isAdmin && (
-                            <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
+                            <div className="flex gap-2 mt-3 pt-3 border-t border-stone-100">
                               <button
                                 onClick={() => startEdit(entry)}
-                                className="text-gray-400 hover:text-emerald-600 bg-gray-50 hover:bg-emerald-50 px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                                className="text-stone-500 dark:text-stone-400 hover:text-[hsl(var(--success))] bg-stone-50 hover:bg-[hsl(var(--success)/0.08)] px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
                               >
                                 <Pencil size={12} /> Edit
                               </button>
                               <button
                                 onClick={() => setDeleteConfirm(entry.id)}
-                                className="text-gray-400 hover:text-red-500 bg-gray-50 hover:bg-red-50 px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
+                                className="text-stone-500 dark:text-stone-400 hover:text-destructive bg-stone-50 hover:bg-[hsl(var(--destructive)/0.08)] px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors"
                               >
                                 <Trash2 size={12} /> Delete
                               </button>
@@ -813,15 +813,15 @@ export default function HUIDManager() {
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-600 dark:text-stone-300 disabled:opacity-30 hover:bg-stone-50 transition-colors"
                   >
                     <ChevronLeft size={15} /> Prev
                   </button>
-                  <span className="text-sm text-gray-500">Page {page} of {totalPages}</span>
+                  <span className="text-sm text-stone-500 dark:text-stone-400">Page {page} of {totalPages}</span>
                   <button
                     onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-600 dark:text-stone-300 disabled:opacity-30 hover:bg-stone-50 transition-colors"
                   >
                     Next <ChevronRight size={15} />
                   </button>

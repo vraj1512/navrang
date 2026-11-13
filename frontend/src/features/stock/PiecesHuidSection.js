@@ -79,7 +79,7 @@ export default function PiecesHuidSection({
   ));
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border-2 border-[#B58A3A]/45 bg-gradient-to-br from-[#F7EEDB] via-[#FFFDF8] to-[#FFFDF8] p-4 shadow-[0_1px_2px_rgba(31,22,18,.04)] sm:p-5">
+    <section className="relative overflow-hidden rounded-2xl border-2 border-[#B58A3A]/45 bg-[#F7EEDB] p-4 shadow-[0_1px_2px_rgba(31,22,18,.04)] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
           <ShieldCheck size={17} className="text-[#B58A3A]" />
@@ -92,7 +92,7 @@ export default function PiecesHuidSection({
           </div>
         </div>
         <span className="hidden shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-center font-mono text-[11px] text-[#9A8674] ring-1 ring-[#E7D9BE] sm:block">
-          <span className="font-semibold text-emerald-600">{taggedCount}</span>/{count} tagged
+          <span className="font-semibold text-[hsl(var(--success))]">{taggedCount}</span>/{count} tagged
         </span>
       </div>
 
@@ -173,14 +173,14 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
   }, [slot.category, itemCategory, huidCategories]);
 
   return (
-    <div className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-red-50/40' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
+    <div className={`rounded-xl border p-3 transition ${postJuly ? 'border-[#9B2C3D]/40 bg-[hsl(var(--destructive)/0.1)]' : filled ? 'border-[#B58A3A]/60 bg-[#F7EEDB]/60' : 'border-[#E7D9BE] bg-white'}`}>
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#5C0E1B]">
           <ShieldCheck size={13} className={postJuly ? 'text-[#9B2C3D]' : 'text-[#B58A3A]'} /> Piece {index + 1} of {count}
         </span>
         <div className="flex items-center gap-1.5">
           {importedFromManager && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F1ECE3] dark:bg-[#2A231D] px-2 py-0.5 text-[10px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">
               <Database size={10} /> HUID Manager
             </span>
           )}
@@ -190,7 +190,7 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
             </span>
           )}
           {filled
-            ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Check size={10} /> Tagged</span>
+            ? <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--success)/0.08)] px-2 py-0.5 text-[10px] font-semibold text-[hsl(var(--success))]"><Check size={10} /> Tagged</span>
             : <span className="rounded-full bg-[#9A8674]/15 px-2 py-0.5 text-[10px] font-medium text-[#9A8674]">Awaiting HUID</span>}
         </div>
       </div>
@@ -201,7 +201,7 @@ function HuidSlot({ slot, index, count, grossPerPiece, huidCategories, categorie
             <Database size={14} /> {importedFromManager ? 'Change HUID Manager import' : 'Find in HUID Manager'}
           </button>
           {importedFromManager && (
-            <button type="button" onClick={onClearManager} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#9B2C3D] hover:bg-red-50">
+            <button type="button" onClick={onClearManager} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#9B2C3D] hover:bg-[hsl(var(--destructive)/0.08)]">
               <X size={14} /> Clear import
             </button>
           )}

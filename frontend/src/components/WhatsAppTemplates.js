@@ -327,7 +327,7 @@ export default function WhatsAppTemplates() {
         <button
           type="button"
           onClick={() => { setOpen((v) => !v); setErrors([]); }}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition-all"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors"
           style={{
             backgroundColor: open ? T.sunk : T.wine,
             color: open ? T.soft : '#FFF7E8',

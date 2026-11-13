@@ -20,16 +20,16 @@ const CustomerDetails = ({
   if (!customer) return null;
 
   return (
-    <Card className="overflow-hidden border-2 border-blue-100 dark:border-blue-900/30 shadow-xl">
+    <Card className="overflow-hidden border-2 border-border shadow-xl">
       {/* Header with Gradient */}
-      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 p-6">
+      <div className="bg-primary p-6">
         <div className="flex flex-col lg:flex-row justify-between items-start gap-6">
           {/* Customer Info */}
           <div className="flex-1">
             <div className="flex items-start gap-4">
               {/* Avatar */}
               <div className="flex-shrink-0">
-                <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center border-2 border-white/30 shadow-lg">
+                <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center border-2 border-white/30 shadow-lg">
                   <User className="h-8 w-8 text-white" />
                 </div>
               </div>
@@ -76,9 +76,9 @@ const CustomerDetails = ({
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-1.5 border border-white/20 shadow-lg">
               <button
                 onClick={() => onTabChange('installments')}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-lg transition-all duration-300 w-full lg:w-auto ${
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-lg transition-colors duration-300 w-full lg:w-auto ${
                   activeTab === 'installments'
-                    ? 'bg-white text-blue-700 shadow-lg'
+                    ? 'bg-white text-[#5C4A3F] dark:text-[#CBBBA9] shadow-lg'
                     : 'text-white hover:bg-white/10'
                 }`}
               >
@@ -86,7 +86,7 @@ const CustomerDetails = ({
                 Installments
                 <span className={`ml-auto px-2 py-0.5 rounded-full text-xs font-bold ${
                   activeTab === 'installments'
-                    ? 'bg-blue-100 text-blue-700'
+                    ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
                     : 'bg-white/20 text-white'
                 }`}>
                   {installmentCount}
@@ -95,9 +95,9 @@ const CustomerDetails = ({
 
               <button
                 onClick={() => onTabChange('debits')}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-lg transition-all duration-300 mt-1.5 w-full lg:w-auto ${
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-lg transition-colors duration-300 mt-1.5 w-full lg:w-auto ${
                   activeTab === 'debits'
-                    ? 'bg-white text-purple-700 shadow-lg'
+                    ? 'bg-white text-[#5C4A3F] dark:text-[#CBBBA9] shadow-lg'
                     : 'text-white hover:bg-white/10'
                 }`}
               >
@@ -105,7 +105,7 @@ const CustomerDetails = ({
                 Pending Bills
                 <span className={`ml-auto px-2 py-0.5 rounded-full text-xs font-bold ${
                   activeTab === 'debits'
-                    ? 'bg-purple-100 text-purple-700'
+                    ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
                     : 'bg-white/20 text-white'
                 }`}>
                   {debitCount}
@@ -124,7 +124,7 @@ const CustomerDetails = ({
                   onAddInstallment();
                 }}
                 type="button"
-                className="bg-white hover:bg-blue-50 text-blue-700 font-semibold shadow-lg hover:shadow-xl transition-all duration-300 group"
+                className="bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 group"
               >
                 <Plus className="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform" />
                 New Installment
@@ -138,7 +138,7 @@ const CustomerDetails = ({
                   onAddDebit();
                 }}
                 type="button"
-                className="bg-white/90 hover:bg-white text-purple-700 font-semibold shadow-lg hover:shadow-xl transition-all duration-300 group"
+                className="bg-white/90 hover:bg-white text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 group"
               >
                 <Plus className="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform" />
                 Add Pending Bill
@@ -149,7 +149,7 @@ const CustomerDetails = ({
       </div>
 
       {/* Active Tab Indicator */}
-      <div className="h-1.5 bg-gradient-to-r from-transparent via-current to-transparent"
+      <div className="h-1.5 bg-background"
         style={{
           color: activeTab === 'installments' ? '#3b82f6' : '#a855f7'
         }}

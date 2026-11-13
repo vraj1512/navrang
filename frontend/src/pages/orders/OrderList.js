@@ -93,14 +93,14 @@ const fmtDate = dateStr => {
 
 function statusBadgeClass(status) {
   const map = {
-    booked:      'bg-blue-100 text-blue-700 border-blue-200',
-    in_progress: 'bg-amber-100 text-amber-700 border-amber-200',
-    ready:       'bg-emerald-100 text-emerald-700 border-emerald-200',
-    delivered:   'bg-gray-100 text-gray-600 border-gray-200',
-    on_hold:     'bg-orange-100 text-orange-700 border-orange-200',
-    cancelled:   'bg-red-100 text-red-600 border-red-200',
+    booked:      'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
+    in_progress: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+    ready:       'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
+    delivered:   'bg-stone-100 text-stone-600 dark:text-stone-300 border-stone-200',
+    on_hold:     'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+    cancelled:   'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
   };
-  return map[status] || 'bg-gray-100 text-gray-600 border-gray-200';
+  return map[status] || 'bg-stone-100 text-stone-600 dark:text-stone-300 border-stone-200';
 }
 
 function statusLabel(status) {
@@ -122,14 +122,14 @@ function statusLabel(status) {
  *  - green if future
  */
 function dueDateClass(dateStr) {
-  if (!dateStr) return 'text-gray-400';
+  if (!dateStr) return 'text-stone-500 dark:text-stone-400';
   const due  = new Date(dateStr);
   const now  = new Date();
   const todayStr = now.toISOString().split('T')[0];
   const dueStr   = due.toISOString().split('T')[0];
-  if (dueStr < todayStr) return 'text-red-600 font-semibold';
-  if (dueStr === todayStr) return 'text-amber-600 font-semibold';
-  return 'text-emerald-600';
+  if (dueStr < todayStr) return 'text-destructive font-semibold';
+  if (dueStr === todayStr) return 'text-[#9C7530] dark:text-[#C89B4B] font-semibold';
+  return 'text-[hsl(var(--success))]';
 }
 
 // ─── OrderCard ────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ function OrderCard({ order, onRefresh }) {
 
   return (
     <div
-      className="bg-white border border-gray-200 rounded-xl shadow-sm hover:border-emerald-300 hover:shadow-md transition-all cursor-pointer overflow-hidden"
+      className="bg-white border border-stone-200 rounded-xl shadow-sm hover:border-[hsl(var(--success)/0.3)] hover:shadow-md transition-colors cursor-pointer overflow-hidden"
       onClick={() => setExpanded(v => !v)}
     >
       {/* ── Collapsed row ─────────────────────────────── */}
@@ -185,14 +185,14 @@ function OrderCard({ order, onRefresh }) {
         <div className="flex items-start justify-between gap-2">
           {/* Left: avatar + name + order# */}
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="flex-shrink-0 w-9 h-9 bg-emerald-100 rounded-full flex items-center justify-center">
-              <span className="text-emerald-700 font-bold text-sm">
+            <div className="flex-shrink-0 w-9 h-9 bg-[hsl(var(--success)/0.08)] rounded-full flex items-center justify-center">
+              <span className="text-[hsl(var(--success))] font-bold text-sm">
                 {order.customer_name?.charAt(0)?.toUpperCase() || '?'}
               </span>
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-semibold text-gray-900 text-sm truncate">
+                <span className="font-semibold text-stone-900 dark:text-stone-100 text-sm truncate">
                   {order.customer_name || 'Unknown'}
                 </span>
                 <span
@@ -201,10 +201,10 @@ function OrderCard({ order, onRefresh }) {
                   {statusLabel(order.status)}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                 {order.order_number}
                 {currentFirmId === 'IE1' && (
-                  <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${order.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+                  <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${order.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
                     {order.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                   </span>
                 )}
@@ -215,26 +215,26 @@ function OrderCard({ order, onRefresh }) {
           {/* Right: total + chevron */}
           <div className="flex items-center gap-2 flex-shrink-0">
             <div className="text-right">
-              <p className="text-sm font-bold text-gray-900">{fmtCurrency(totalAmount)}</p>
-              <p className="text-[11px] text-gray-400">
+              <p className="text-sm font-bold text-stone-900 dark:text-stone-100">{fmtCurrency(totalAmount)}</p>
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">
                 {order.total_items_count ?? (order.items?.length ?? 0)} item{(order.total_items_count ?? (order.items?.length ?? 0)) !== 1 ? 's' : ''}
               </p>
             </div>
             {expanded
-              ? <ChevronUp size={16} className="text-gray-400" />
-              : <ChevronDown size={16} className="text-gray-400" />
+              ? <ChevronUp size={16} className="text-stone-500 dark:text-stone-400" />
+              : <ChevronDown size={16} className="text-stone-500 dark:text-stone-400" />
             }
           </div>
         </div>
 
         {/* Due date row */}
         <div className="flex items-center gap-3 mt-2 text-xs">
-          <div className="flex items-center gap-1 text-gray-400">
+          <div className="flex items-center gap-1 text-stone-500 dark:text-stone-400">
             <Calendar size={12} />
             <span>Due: <span className={dueDateClass(order.expected_delivery_date)}>{fmtDate(order.expected_delivery_date)}</span></span>
           </div>
           {order.payment_percentage != null && (
-            <div className="ml-auto bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-[11px] font-semibold">
+            <div className="ml-auto bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] px-2 py-0.5 rounded-full text-[11px] font-semibold">
               {Math.round(order.payment_percentage)}% paid
             </div>
           )}
@@ -244,29 +244,29 @@ function OrderCard({ order, onRefresh }) {
       {/* ── Expanded section ──────────────────────────── */}
       {expanded && (
         <div
-          className="border-t border-gray-100 bg-gray-50"
+          className="border-t border-stone-100 bg-stone-50"
           onClick={e => e.stopPropagation()}
         >
           {/* Items list */}
           {order.items && order.items.length > 0 && (
             <div className="px-3 md:px-4 pt-3 pb-2">
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Items</p>
+              <p className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wide mb-1.5">Items</p>
               <div className="space-y-1.5">
                 {order.items.map((item, idx) => (
                   <div
                     key={item.id || idx}
-                    className="flex items-center justify-between text-xs bg-white rounded-lg px-3 py-2 border border-gray-100"
+                    className="flex items-center justify-between text-xs bg-white rounded-lg px-3 py-2 border border-stone-100"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Package size={12} className="text-emerald-500 flex-shrink-0" />
-                      <span className="text-gray-800 truncate">
+                      <Package size={12} className="text-[hsl(var(--success))] flex-shrink-0" />
+                      <span className="text-stone-800 dark:text-stone-100 truncate">
                         {item.item_type || item.type || 'Item'}
                         {item.purity ? ` · ${item.purity}` : ''}
                         {item.net_weight_grams ? ` · ${item.net_weight_grams}g` : ''}
                       </span>
                     </div>
                     {item.karigar_name && (
-                      <span className="text-gray-400 flex-shrink-0 ml-2">
+                      <span className="text-stone-500 dark:text-stone-400 flex-shrink-0 ml-2">
                         {item.karigar_name}
                       </span>
                     )}
@@ -278,32 +278,32 @@ function OrderCard({ order, onRefresh }) {
 
           {/* Payment summary */}
           <div className="px-3 md:px-4 py-2 grid grid-cols-3 gap-2 text-center">
-            <div className="bg-white rounded-lg px-2 py-1.5 border border-gray-100">
-              <p className="text-[10px] text-gray-400 mb-0.5">Total</p>
-              <p className="text-xs font-bold text-gray-900">{fmtCurrency(totalAmount)}</p>
+            <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
+              <p className="text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">Total</p>
+              <p className="text-xs font-bold text-stone-900 dark:text-stone-100">{fmtCurrency(totalAmount)}</p>
             </div>
-            <div className="bg-white rounded-lg px-2 py-1.5 border border-gray-100">
-              <p className="text-[10px] text-green-500 mb-0.5">Paid</p>
-              <p className="text-xs font-bold text-green-700">{fmtCurrency(paidAmount)}</p>
+            <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
+              <p className="text-[10px] text-[hsl(var(--success))] mb-0.5">Paid</p>
+              <p className="text-xs font-bold text-[hsl(var(--success))]">{fmtCurrency(paidAmount)}</p>
             </div>
-            <div className="bg-white rounded-lg px-2 py-1.5 border border-gray-100">
-              <p className="text-[10px] text-orange-500 mb-0.5">Balance</p>
-              <p className="text-xs font-bold text-orange-700">{fmtCurrency(balance)}</p>
+            <div className="bg-white rounded-lg px-2 py-1.5 border border-stone-100">
+              <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] mb-0.5">Balance</p>
+              <p className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmtCurrency(balance)}</p>
             </div>
           </div>
 
           {/* Due date with urgency */}
           <div className="px-3 md:px-4 py-2 flex items-center gap-1.5 text-xs">
-            <Clock size={12} className="text-gray-400" />
-            <span className="text-gray-500">Delivery date:</span>
+            <Clock size={12} className="text-stone-500 dark:text-stone-400" />
+            <span className="text-stone-500 dark:text-stone-400">Delivery date:</span>
             <span className={dueDateClass(order.expected_delivery_date)}>
               {fmtDate(order.expected_delivery_date)}
             </span>
             {order.expected_delivery_date && (() => {
               const today = new Date().toISOString().split('T')[0];
               const due   = new Date(order.expected_delivery_date).toISOString().split('T')[0];
-              if (due < today) return <span className="flex items-center gap-0.5 text-red-600 ml-1"><AlertCircle size={11} /> Overdue</span>;
-              if (due === today) return <span className="text-amber-600 ml-1">Due today</span>;
+              if (due < today) return <span className="flex items-center gap-0.5 text-destructive ml-1"><AlertCircle size={11} /> Overdue</span>;
+              if (due === today) return <span className="text-[#9C7530] dark:text-[#C89B4B] ml-1">Due today</span>;
               return null;
             })()}
           </div>
@@ -312,7 +312,7 @@ function OrderCard({ order, onRefresh }) {
           <div className="px-3 md:px-4 pb-3 flex items-center gap-2 flex-wrap">
             <button
               onClick={() => navigate(`/orders/${order.id}`)}
-              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-colors"
+              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] active:bg-green-800 text-white text-xs font-semibold rounded-lg transition-colors"
             >
               <FileText size={13} />
               View Details
@@ -322,7 +322,7 @@ function OrderCard({ order, onRefresh }) {
               <button
                 onClick={handleMarkReady}
                 disabled={markingReady}
-                className="touch-manipulation flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
+                className="touch-manipulation flex items-center gap-1.5 px-3 py-2 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] active:bg-[#F1ECE3] dark:active:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
               >
                 <CheckCircle2 size={13} />
                 {markingReady ? 'Updating…' : 'Mark Ready'}
@@ -331,7 +331,7 @@ function OrderCard({ order, onRefresh }) {
 
             <button
               onClick={handlePrintReceipt}
-              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-gray-200 bg-white hover:bg-gray-50 active:bg-gray-100 text-gray-700 text-xs font-semibold rounded-lg transition-colors"
+              className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-stone-200 bg-white hover:bg-stone-50 active:bg-stone-100 text-stone-700 dark:text-stone-300 text-xs font-semibold rounded-lg transition-colors"
             >
               <FileText size={13} />
               Print Receipt
@@ -340,7 +340,7 @@ function OrderCard({ order, onRefresh }) {
             {order.status === 'ready' && (
               <button
                 onClick={handleWhatsApp}
-                className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-green-200 bg-green-50 hover:bg-green-100 active:bg-green-200 text-green-700 text-xs font-semibold rounded-lg transition-colors"
+                className="touch-manipulation flex items-center gap-1.5 px-3 py-2 border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] hover:bg-[hsl(var(--success)/0.08)] active:bg-green-200 text-[hsl(var(--success))] text-xs font-semibold rounded-lg transition-colors"
               >
                 <MessageCircle size={13} />
                 WhatsApp
@@ -468,25 +468,25 @@ export default function OrderList() {
       <OrderPipeline />
 
       {/* ── Desktop header ─────────────────────────────────────────────────── */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
         <div>
-          <h1 className="font-bold text-gray-900 text-xl">Orders</h1>
-          <p className="text-sm text-gray-500">{total} total records</p>
+          <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Orders</h1>
+          <p className="text-sm text-stone-500 dark:text-stone-400">{total} total records</p>
         </div>
         <div className="flex items-center gap-3">
           {/* Desktop search */}
           <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search by customer name…"
-              className="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm w-64 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
+              className="pl-9 pr-4 py-2 border border-stone-200 rounded-xl text-sm w-64 focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)]"
             />
             {search && (
               <button
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300"
               >
                 <X size={14} />
               </button>
@@ -494,7 +494,7 @@ export default function OrderList() {
           </div>
           <button
             onClick={() => navigate('/orders/new')}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
+            className="flex items-center gap-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
           >
             <Plus size={16} /> New Order
           </button>
@@ -503,26 +503,26 @@ export default function OrderList() {
 
       {/* ── Mobile header ──────────────────────────────────────────────────── */}
       <div className="md:hidden">
-        <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
-          <span className="font-bold text-gray-900 text-base">Orders</span>
+        <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+          <span className="font-bold text-stone-900 dark:text-stone-100 text-base">Orders</span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowSearch(v => !v)}
-              className="touch-manipulation w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center active:bg-gray-100"
+              className="touch-manipulation w-9 h-9 border border-stone-200 rounded-xl flex items-center justify-center active:bg-stone-100"
               aria-label="Toggle search"
             >
-              <Search size={15} className="text-gray-600" />
+              <Search size={15} className="text-stone-600 dark:text-stone-300" />
             </button>
             <button
               onClick={handleRefresh}
-              className="touch-manipulation w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center active:bg-gray-100"
+              className="touch-manipulation w-9 h-9 border border-stone-200 rounded-xl flex items-center justify-center active:bg-stone-100"
               aria-label="Refresh orders"
             >
-              <RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw size={15} className={`text-stone-600 dark:text-stone-300 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={() => navigate('/orders/new')}
-              className="touch-manipulation bg-emerald-600 text-white text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1 active:bg-emerald-700"
+              className="touch-manipulation bg-[hsl(var(--success))] text-white text-sm font-semibold px-3 py-2 rounded-xl flex items-center gap-1 active:bg-[hsl(var(--success))]"
             >
               <Plus size={14} /> New
             </button>
@@ -531,20 +531,20 @@ export default function OrderList() {
 
         {/* Mobile search bar */}
         {showSearch && (
-          <div className="px-4 py-2 bg-white border-b border-gray-100">
+          <div className="px-4 py-2 bg-white border-b border-stone-100">
             <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
               <input
                 autoFocus
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search by customer name…"
-                className="w-full pl-9 pr-9 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                className="w-full pl-9 pr-9 py-2 border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
               {search && (
                 <button
                   onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400"
                 >
                   <X size={14} />
                 </button>
@@ -555,7 +555,7 @@ export default function OrderList() {
       </div>
 
       {/* ── Filters ────────────────────────────────────────────────────────── */}
-      <div className="px-4 md:px-6 py-3 bg-white border-b border-gray-100">
+      <div className="px-4 md:px-6 py-3 bg-white border-b border-stone-100">
         {/* Status pills */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar mb-2.5">
           {STATUS_FILTERS.map(f => {
@@ -566,8 +566,8 @@ export default function OrderList() {
                 onClick={() => handleStatusFilter(f.value)}
                 className={`flex-shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   statusFilter === f.value
-                    ? 'bg-slate-800 text-white'
-                    : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                    ? 'bg-stone-800 text-white'
+                    : 'bg-white border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50'
                 }`}
               >
                 {f.label}
@@ -576,7 +576,7 @@ export default function OrderList() {
                 )}
                 {f.value !== '' && cnt > 0 && (
                   <span className={`text-[11px] px-1.5 py-0 rounded-full font-bold ${
-                    statusFilter === f.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                    statusFilter === f.value ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-600 dark:text-stone-300'
                   }`}>{cnt}</span>
                 )}
               </button>
@@ -586,15 +586,15 @@ export default function OrderList() {
 
         {/* Date filter pills */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar items-center">
-          <Calendar size={14} className="text-gray-400 flex-shrink-0" />
+          <Calendar size={14} className="text-stone-500 dark:text-stone-400 flex-shrink-0" />
           {DATE_FILTERS.map(f => (
             <button
               key={f.value}
               onClick={() => handleDateFilter(f.value)}
               className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 dateFilter === f.value
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'
+                  ? 'bg-[hsl(var(--success))] text-white'
+                  : 'bg-white border border-stone-200 text-stone-500 dark:text-stone-400 hover:bg-stone-50'
               }`}
             >
               {f.label}
@@ -609,14 +609,14 @@ export default function OrderList() {
               type="date"
               value={customFrom}
               onChange={e => setCustomFrom(e.target.value)}
-              className="w-full sm:w-auto border border-gray-200 rounded-lg px-2 py-2 text-sm touch-manipulation focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full sm:w-auto border border-stone-200 rounded-lg px-2 py-2 text-sm touch-manipulation focus:outline-none focus:ring-2 focus:ring-ring"
             />
-            <span className="text-xs text-gray-400 hidden sm:block">to</span>
+            <span className="text-xs text-stone-500 dark:text-stone-400 hidden sm:block">to</span>
             <input
               type="date"
               value={customTo}
               onChange={e => setCustomTo(e.target.value)}
-              className="w-full sm:w-auto border border-gray-200 rounded-lg px-2 py-2 text-sm touch-manipulation focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              className="w-full sm:w-auto border border-stone-200 rounded-lg px-2 py-2 text-sm touch-manipulation focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
         )}
@@ -626,7 +626,7 @@ export default function OrderList() {
       <div className="px-4 md:px-6 py-3 pb-24 md:pb-8">
         {/* Loading skeleton */}
         {loading && orders.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+          <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
             <RefreshCw size={24} className="animate-spin mb-3" />
             <span className="text-sm">Loading orders…</span>
           </div>
@@ -634,19 +634,19 @@ export default function OrderList() {
 
         {/* Empty state */}
         {!loading && orders.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <Package size={28} className="text-emerald-400" />
+          <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
+            <div className="w-16 h-16 rounded-full bg-stone-100 flex items-center justify-center mb-4">
+              <Package size={28} className="text-[hsl(var(--success))]" />
             </div>
-            <p className="text-sm font-semibold text-gray-700">
+            <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">
               {STATUS_EMPTY_MSG[statusFilter] || 'No orders found'}
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
               {search ? 'Try a different customer name' : 'Book a new order to get started'}
             </p>
             <button
               onClick={() => navigate('/orders/new')}
-              className="mt-4 flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
+              className="mt-4 flex items-center gap-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
             >
               <Plus size={15} />
               Create Order
@@ -673,17 +673,17 @@ export default function OrderList() {
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition-colors"
+              className="px-3 py-1.5 text-sm font-medium rounded-lg border border-stone-200 disabled:opacity-40 hover:bg-stone-50 transition-colors"
             >
               Previous
             </button>
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-stone-500 dark:text-stone-400">
               Page {page} of {totalPages}
             </span>
             <button
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={!hasMore}
-              className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-50 transition-colors"
+              className="px-3 py-1.5 text-sm font-medium rounded-lg border border-stone-200 disabled:opacity-40 hover:bg-stone-50 transition-colors"
             >
               Next
             </button>

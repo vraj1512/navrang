@@ -30,15 +30,15 @@ const EMPTY_STOCK_OPTIONS = {
 };
 
 const STATUS_COLORS = {
-  in_stock: 'bg-green-100 text-green-700',
-  pending_hallmark: 'bg-amber-100 text-amber-700',
-  sent_for_hallmarking: 'bg-amber-100 text-amber-700',
-  reserved: 'bg-blue-100 text-blue-700',
-  on_approval: 'bg-indigo-100 text-indigo-700',
-  sold: 'bg-gray-200 text-gray-600',
-  returned: 'bg-orange-100 text-orange-700',
-  damaged: 'bg-red-100 text-red-700',
-  melted: 'bg-gray-300 text-gray-700',
+  in_stock: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
+  pending_hallmark: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  sent_for_hallmarking: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  reserved: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
+  on_approval: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
+  sold: 'bg-stone-200 text-stone-600 dark:text-stone-300',
+  returned: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  damaged: 'bg-[hsl(var(--destructive)/0.08)] text-destructive',
+  melted: 'bg-stone-300 text-stone-700 dark:text-stone-300',
 };
 
 function fmtWeight(g) {
@@ -79,14 +79,14 @@ function needsNoTagSaleOverride(item) {
 }
 
 const TAG_WORKFLOW = {
-  product_added: { label: 'Product added. Tag not printed.', className: 'text-amber-800', Icon: Tag },
-  print_queued: { label: 'Tag queued for printing', className: 'text-blue-700', Icon: Printer },
-  printing: { label: 'Printer is writing the tag', className: 'text-blue-700', Icon: Printer },
-  tag_printed: { label: 'Tag printed. Attach and scan it.', className: 'text-amber-800', Icon: ScanLine },
-  allow_no_tag_sale: { label: 'Selling in POS without tag (admin allowed)', className: 'text-emerald-700', Icon: Tags },
-  print_failed: { label: 'Tag print failed', className: 'text-red-700', Icon: AlertTriangle },
-  print_unknown: { label: 'Printer result uncertain', className: 'text-red-700', Icon: AlertTriangle },
-  attached_tallied: { label: 'Tag attached and tallied', className: 'text-green-700', Icon: CheckCircle2 },
+  product_added: { label: 'Product added. Tag not printed.', className: 'text-[#9C7530] dark:text-[#C89B4B]', Icon: Tag },
+  print_queued: { label: 'Tag queued for printing', className: 'text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
+  printing: { label: 'Printer is writing the tag', className: 'text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
+  tag_printed: { label: 'Tag printed. Attach and scan it.', className: 'text-[#9C7530] dark:text-[#C89B4B]', Icon: ScanLine },
+  allow_no_tag_sale: { label: 'Selling in POS without tag (admin allowed)', className: 'text-[hsl(var(--success))]', Icon: Tags },
+  print_failed: { label: 'Tag print failed', className: 'text-destructive', Icon: AlertTriangle },
+  print_unknown: { label: 'Printer result uncertain', className: 'text-destructive', Icon: AlertTriangle },
+  attached_tallied: { label: 'Tag attached and tallied', className: 'text-[hsl(var(--success))]', Icon: CheckCircle2 },
 };
 
 function StockImagePreview({ item, onOpen }) {
@@ -121,7 +121,7 @@ function StockImagePreview({ item, onOpen }) {
             loading="lazy"
             decoding="async"
             onError={() => setAttempt((current) => current + 1)}
-            className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+            className="h-full w-full object-cover transition duration-200"
             style={{ transform: `rotate(${imageEntries[attempt]?.rotation || 0}deg)` }}
           />
           {imageEntries.length > 1 && (
@@ -520,7 +520,7 @@ export default function StockList() {
   if (accessDenied) {
     return (
       <AppLayout>
-        <div className="p-6 text-center text-gray-600">
+        <div className="p-6 text-center text-stone-600 dark:text-stone-300">
           You do not have access to Stock. Ask an admin for the <b>inventory_read</b> permission.
         </div>
       </AppLayout>
@@ -533,7 +533,7 @@ export default function StockList() {
         {/* Header */}
         <div className="flex items-center justify-between py-3">
           <div className="flex items-center gap-2">
-            <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-gray-100">
+            <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-stone-100">
               <ChevronLeft size={20} />
             </button>
             <h1 className="text-lg font-semibold flex items-center gap-2">
@@ -541,14 +541,14 @@ export default function StockList() {
             </h1>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={load} className="p-2 rounded-lg hover:bg-gray-100" title="Refresh">
+            <button onClick={load} className="p-2 rounded-lg hover:bg-stone-100" title="Refresh">
               <RefreshCw size={16} />
             </button>
             {canEditStock && (
               <button
                 type="button"
                 onClick={() => navigate('/stock/hallmark-dispatches')}
-                className="grid h-9 w-9 place-items-center rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                className="grid h-9 w-9 place-items-center rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
                 title="Hallmark dispatch"
                 aria-label="Open hallmark dispatch"
               >
@@ -557,7 +557,7 @@ export default function StockList() {
             )}
             <button
               onClick={() => navigate('/stock/new')}
-              className="flex items-center gap-1 bg-amber-600 text-white text-sm px-3 py-2 rounded-lg hover:bg-amber-700"
+              className="flex items-center gap-1 bg-[#B58A3A] text-white text-sm px-3 py-2 rounded-lg hover:bg-amber-700"
             >
               <Plus size={16} /> Add item
             </button>
@@ -568,19 +568,19 @@ export default function StockList() {
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
             <div className="bg-white border rounded-lg p-3">
-              <div className="text-xs text-gray-500">Ready for sale</div>
-              <div className="text-xl font-semibold text-green-700">{stats.ready_items_in_stock ?? stats.total_items_in_stock ?? '-'}</div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">Ready for sale</div>
+              <div className="text-xl font-semibold text-[hsl(var(--success))]">{stats.ready_items_in_stock ?? stats.total_items_in_stock ?? '-'}</div>
             </div>
             <div className="bg-white border rounded-lg p-3">
-              <div className="text-xs text-gray-500">Tag work pending</div>
-              <div className="text-xl font-semibold text-amber-700">{stats.tag_pending_items ?? '-'}</div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">Tag work pending</div>
+              <div className="text-xl font-semibold text-[#9C7530] dark:text-[#C89B4B]">{stats.tag_pending_items ?? '-'}</div>
             </div>
             <div className="bg-white border rounded-lg p-3">
-              <div className="text-xs text-gray-500">All in-stock records</div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">All in-stock records</div>
               <div className="text-xl font-semibold">{stats.total_items_in_stock ?? '-'}</div>
             </div>
             <div className="bg-white border rounded-lg p-3">
-              <div className="text-xs text-gray-500">Showing</div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">Showing</div>
               <div className="text-xl font-semibold">{total} matches</div>
             </div>
           </div>
@@ -597,7 +597,7 @@ export default function StockList() {
                 const id = batch.batch_id || batch.id;
                 const count = batch.item_count ?? batch.total_items ?? batch.count ?? batch.items?.length ?? 0;
                 return (
-                  <button key={id} type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(id)}`)} className="min-w-[14rem] rounded-xl border border-[#E7D9BE] bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B58A3A]">
+                  <button key={id} type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(id)}`)} className="min-w-[14rem] rounded-xl border border-[#E7D9BE] bg-white p-3 text-left transition hover:border-[#B58A3A]">
                     <div className="flex items-center justify-between gap-2"><span className="truncate font-mono text-xs font-semibold text-[#5C0E1B]">{id}</span><ChevronRight size={14} className="text-[#9A8674]" /></div>
                     <div className="mt-1 truncate text-xs text-[#5C4A3F]">{batch.supplier_name || batch.supplier_names?.join(', ') || 'Supplier'} · {count} items</div>
                     <div className="mt-2 text-[10px] text-[#9A8674]">{Math.max(0, count - (batch.print_pending_count ?? count))} sent to print · {batch.tag_ready_count ?? batch.attached_count ?? batch.verified_count ?? 0} scanned</div>
@@ -609,10 +609,10 @@ export default function StockList() {
         )}
 
         {/* Filters */}
-        <div className="mb-3 rounded-xl border border-gray-200 bg-gray-50 p-2">
+        <div className="mb-3 rounded-xl border border-stone-200 bg-stone-50 p-2">
           <div className="flex flex-wrap gap-2">
           <div className="flex items-center gap-1 bg-white border rounded-lg px-2 flex-1 min-w-[180px]">
-            <Search size={16} className="text-gray-400" />
+            <Search size={16} className="text-stone-500 dark:text-stone-400" />
             <input
               value={search}
               onChange={(e) => { setPage(1); setSearch(e.target.value); }}
@@ -638,7 +638,7 @@ export default function StockList() {
           </select>
           {canPrintStock && tagProfiles.length > 0 && (
             <label className="inline-flex items-center gap-1 bg-white border rounded-lg px-2 py-2 text-sm" title="Which tag roll is loaded in the printer">
-              <Printer size={15} className="text-gray-400" />
+              <Printer size={15} className="text-stone-500 dark:text-stone-400" />
               <select value={printProfile} onChange={(e) => setPrintProfile(e.target.value)} className="outline-none bg-transparent text-sm">
                 {tagProfiles.map((p) => (
                   <option key={p.profile} value={p.profile}>
@@ -648,14 +648,14 @@ export default function StockList() {
               </select>
             </label>
           )}
-          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'}`}>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'border-stone-200 bg-white text-stone-600 dark:text-stone-300'}`}>
             <Filter size={15} /> More filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
           </button>
-          {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-red-600 hover:bg-red-50" title="Clear all filters"><X size={15} /> Clear</button>}
+          {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-destructive hover:bg-[hsl(var(--destructive)/0.08)]" title="Clear all filters"><X size={15} /> Clear</button>}
           </div>
-          {showMoreFilters && <div className="mt-2 grid gap-2 border-t border-gray-200 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+          {showMoreFilters && <div className="mt-2 grid gap-2 border-t border-stone-200 pt-2 sm:grid-cols-2 lg:grid-cols-4">
           <select value={subcategoryFilter} onChange={(e) => { setPage(1); setSubcategoryFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All subcategories</option>{stockOptions.subcategories.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <label className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500">Size<input type="text" value={sizeFilter} onChange={(e) => { setPage(1); setSizeFilter(e.target.value); }} placeholder="e.g. 14" className="mt-0.5 w-full text-sm text-gray-700 outline-none" /></label>
+          <label className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Size<input type="text" value={sizeFilter} onChange={(e) => { setPage(1); setSizeFilter(e.target.value); }} placeholder="e.g. 14" className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
           <select value={purityFilter} onChange={(e) => { setPage(1); setPurityFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All purities</option>{stockOptions.purities.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select value={metalFilter} onChange={(e) => { setPage(1); setMetalFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All metals</option>{stockOptions.metals.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select
@@ -673,18 +673,18 @@ export default function StockList() {
           <select value={locationFilter} onChange={(e) => { setPage(1); setLocationFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All locations</option>{(stockOptions.locations.length ? stockOptions.locations : LOCATION_OPTIONS).map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select value={batchFilter} onChange={(e) => { setPage(1); setBatchFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All batches</option>{stockOptions.batches.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select value={storageFilter} onChange={(e) => { setPage(1); setStorageFilter(e.target.value); }} className="bg-white border rounded-lg px-2 py-2 text-sm"><option value="">All trays / boxes</option>{stockOptions.storage_locations.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500"><Calendar size={14} /><span>From</span><input type="date" value={dateFrom} onChange={(e) => { setPage(1); setDateFrom(e.target.value); }} className="min-w-0 flex-1 text-sm text-gray-700 outline-none" /></label>
-          <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500"><Calendar size={14} /><span>To</span><input type="date" value={dateTo} onChange={(e) => { setPage(1); setDateTo(e.target.value); }} className="min-w-0 flex-1 text-sm text-gray-700 outline-none" /></label>
-          <label className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500">Min net g<input type="number" min="0" step="0.001" value={minNetWeight} onChange={(e) => { setPage(1); setMinNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-gray-700 outline-none" /></label>
-          <label className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-500">Max net g<input type="number" min="0" step="0.001" value={maxNetWeight} onChange={(e) => { setPage(1); setMaxNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-gray-700 outline-none" /></label>
+          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400"><Calendar size={14} /><span>From</span><input type="date" value={dateFrom} onChange={(e) => { setPage(1); setDateFrom(e.target.value); }} className="min-w-0 flex-1 text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <label className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400"><Calendar size={14} /><span>To</span><input type="date" value={dateTo} onChange={(e) => { setPage(1); setDateTo(e.target.value); }} className="min-w-0 flex-1 text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <label className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Min net g<input type="number" min="0" step="0.001" value={minNetWeight} onChange={(e) => { setPage(1); setMinNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
+          <label className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-500 dark:text-stone-400">Max net g<input type="number" min="0" step="0.001" value={maxNetWeight} onChange={(e) => { setPage(1); setMaxNetWeight(e.target.value); }} className="mt-0.5 w-full text-sm text-stone-700 dark:text-stone-300 outline-none" /></label>
           </div>}
         </div>
 
         {/* List */}
         {loading ? (
-          <div className="text-center text-gray-400 py-10">Loading…</div>
+          <div className="text-center text-stone-500 dark:text-stone-400 py-10">Loading…</div>
         ) : items.length === 0 ? (
-          <div className="text-center text-gray-400 py-10">No items found.</div>
+          <div className="text-center text-stone-500 dark:text-stone-400 py-10">No items found.</div>
         ) : (
           <div className="space-y-2">
             {items.map((it) => {
@@ -698,14 +698,14 @@ export default function StockList() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-sm font-semibold">#{it.tag_number}</span>
                       <span className="font-medium truncate">{it.item_name}</span>
-                      <span className={`text-[11px] px-1.5 py-0.5 rounded ${STATUS_COLORS[it.status] || 'bg-gray-100 text-gray-600'}`}>
+                      <span className={`text-[11px] px-1.5 py-0.5 rounded ${STATUS_COLORS[it.status] || 'bg-stone-100 text-stone-600 dark:text-stone-300'}`}>
                         {STATUS_LABELS[it.status] || it.status}
                       </span>
                     </div>
-                    <div className="text-xs text-gray-500 mt-0.5">
+                    <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                       {it.category} · {it.purity} · net {fmtWeight(it.net_weight_grams)}
                       {Number(it.og_net_weight_grams) > 0 && (
-                        <span className="ml-1.5 inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800" title="OG weight: actual metal weight without bed/stones (internal only)">
+                        <span className="ml-1.5 inline-flex items-center rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 font-semibold text-[#9C7530] dark:text-[#C89B4B]" title="OG weight: actual metal weight without bed/stones (internal only)">
                           OG {fmtWeight(it.og_net_weight_grams)}
                         </span>
                       )}
@@ -720,16 +720,16 @@ export default function StockList() {
                     )}
                     {it.set_group_id && (it.set_member_tags || []).length > 0 && (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-1 text-[11px] font-semibold text-violet-800">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#F1ECE3] dark:bg-[#2A231D] px-2 py-1 text-[11px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">
                           <Combine size={12} /> Set · {(it.set_member_tags || []).map((t) => `#${t}`).join(' + ')}
                         </span>
-                        {it.set_note && <span className="text-[11px] text-violet-700">{it.set_note}</span>}
+                        {it.set_note && <span className="text-[11px] text-[#5C4A3F] dark:text-[#CBBBA9]">{it.set_note}</span>}
                         {canEditStock && !it.invoice_id && it.status !== 'sold' && (
                           <button
                             type="button"
                             onClick={() => unlinkSet(it)}
                             disabled={setBusy.has(it.tag_number)}
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-violet-700 hover:bg-violet-50 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-[#5C4A3F] dark:text-[#CBBBA9] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] disabled:opacity-40"
                             title="Remove from set"
                           >
                             <Unlink size={12} /> Unlink
@@ -740,9 +740,9 @@ export default function StockList() {
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#7A685C]">
                       {it.batch_id && <button type="button" onClick={() => navigate(`/stock/batches/${encodeURIComponent(it.batch_id)}`)} className="inline-flex items-center gap-1 rounded-md bg-[#F7EEDB] px-2 py-1 font-mono text-[#7A5A24] hover:bg-[#EEDDB9]"><Boxes size={12} /> {it.batch_id}</button>}
                       {it.storage_location_name ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800"><MapPin size={12} /> {it.storage_location_name}</span>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--success)/0.08)] px-2 py-1 font-semibold text-[hsl(var(--success))]"><MapPin size={12} /> {it.storage_location_name}</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-1 font-semibold text-gray-600"><MapPin size={12} /> Location not assigned</span>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-1 font-semibold text-stone-600 dark:text-stone-300"><MapPin size={12} /> Location not assigned</span>
                       )}
                     </div>
                     <div className={`text-xs mt-1.5 flex items-center gap-1.5 ${tagWorkflow.className}`}>
@@ -756,7 +756,7 @@ export default function StockList() {
                         <button
                           onClick={() => printLabel(it.tag_number)}
                           disabled={printingTags.has(it.tag_number) || !canPrintRfid(it)}
-                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 disabled:opacity-40"
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-stone-100 disabled:opacity-40"
                           title={it.rfid_epc ? 'Use Edit to reprint this RFID tag' : 'Print RFID tag'}
                           aria-label={it.rfid_epc ? `RFID tag ${it.tag_number} is already encoded` : `Print RFID tag ${it.tag_number}`}
                         >
@@ -764,7 +764,7 @@ export default function StockList() {
                         </button>
                       )}
                       {canEditStock && tagState === 'tag_printed' && (
-                        <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-amber-50 text-amber-700" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
+                        <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
                           <ScanLine size={16} />
                         </button>
                       )}
@@ -772,7 +772,7 @@ export default function StockList() {
                         <button
                           onClick={() => allowNoTagSale(it.tag_number)}
                           disabled={noTagBusy.has(it.tag_number)}
-                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-emerald-50 text-emerald-700 disabled:opacity-40"
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] disabled:opacity-40"
                           title="Sell in POS without tag (admin)"
                           aria-label={`Allow selling tag ${it.tag_number} in POS without its RFID tag`}
                         >
@@ -782,7 +782,7 @@ export default function StockList() {
                       {canEditStock && !it.invoice_id && it.status !== 'sold' && (
                         <button
                           onClick={() => openSetModal(it)}
-                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-violet-50 text-violet-700"
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]"
                           title={it.set_group_id ? 'Edit set combination' : 'Combine into set'}
                           aria-label={`${it.set_group_id ? 'Edit set combination for' : 'Combine'} tag ${it.tag_number}`}
                         >
@@ -790,17 +790,17 @@ export default function StockList() {
                         </button>
                       )}
                       {canEditStock && (
-                        <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
+                        <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-stone-100" title="Edit" aria-label={`Edit tag ${it.tag_number}`}>
                           <Pencil size={15} />
                         </button>
                       )}
                       {isAdmin && it.status === 'in_stock' && !it.invoice_id && (
-                        <button onClick={() => openLinkModal(it)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-indigo-50 text-indigo-700" title="Link invoice (mark sold)" aria-label={`Link invoice to tag ${it.tag_number}`}>
+                        <button onClick={() => openLinkModal(it)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]" title="Link invoice (mark sold)" aria-label={`Link invoice to tag ${it.tag_number}`}>
                           <Link2 size={15} />
                         </button>
                       )}
                       {canDeleteStock && (
-                        <button onClick={() => removeItem(it.tag_number)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-gray-100 text-red-600" title="Delete" aria-label={`Delete tag ${it.tag_number}`}>
+                        <button onClick={() => removeItem(it.tag_number)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-stone-100 text-destructive" title="Delete" aria-label={`Delete tag ${it.tag_number}`}>
                           <Trash2 size={15} />
                         </button>
                       )}
@@ -809,11 +809,11 @@ export default function StockList() {
                 </div>
                 {/* quick status change */}
                 {canChangeStatus && (canMeltStock || it.status !== 'melted') && <div className="mt-2 flex items-center gap-2">
-                  <span className="text-[11px] text-gray-400">Set status:</span>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400">Set status:</span>
                   <select
                     value={it.status}
                     onChange={(e) => changeStatus(it.tag_number, e.target.value)}
-                    className="text-xs border rounded px-1 py-0.5 bg-gray-50"
+                    className="text-xs border rounded px-1 py-0.5 bg-stone-50"
                   >
                     {STATUS_OPTIONS.filter((s) => canMeltStock || s !== 'melted').map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                   </select>
@@ -832,7 +832,7 @@ export default function StockList() {
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="px-3 py-1.5 text-sm border rounded-lg disabled:opacity-40"
             >Prev</button>
-            <span className="text-sm text-gray-500">Page {page} / {totalPages}</span>
+            <span className="text-sm text-stone-500 dark:text-stone-400">Page {page} / {totalPages}</span>
             <button
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
@@ -845,29 +845,29 @@ export default function StockList() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !linkSaving && setLinkModal(null)}>
           <div className="w-full max-w-md rounded-t-2xl bg-white p-4 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} className="text-indigo-600" /> Link invoice · tag #{linkModal.item.tag_number}</h2>
-              <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="rounded p-1 hover:bg-gray-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
+              <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Link invoice · tag #{linkModal.item.tag_number}</h2>
+              <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
             </div>
-            <div className="mb-3 rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
+            <div className="mb-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-2.5 text-xs text-[#9C7530] dark:text-[#C89B4B]">
               <div className="font-semibold">{linkModal.item.item_name} · {linkModal.item.purity}{linkModal.item.huid ? ` · HUID ${linkModal.item.huid}` : ''}</div>
               <div className="mt-1">Stock weight: GW {fmtWeight(linkModal.item.gross_weight_grams)} · NW {fmtWeight(linkModal.item.net_weight_grams)}</div>
               <div className="mt-1">After linking, the item becomes <b>Sold</b> and keeps both weights — stock weight and the billed weight from the invoice line item.</div>
             </div>
             <form onSubmit={submitLinkInvoice} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Firm</label>
-                <select value={linkFirmId} onChange={(e) => setLinkFirmId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm">
+                <label className="mb-1 block text-xs font-medium text-stone-600 dark:text-stone-300">Firm</label>
+                <select value={linkFirmId} onChange={(e) => setLinkFirmId(e.target.value)} className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm">
                   <option value="NJ">NJ — Navrang Jewellers</option>
                   <option value="IE1">IE1</option>
                 </select>
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-medium text-gray-600">Invoice number *</label>
+                  <label className="text-xs font-medium text-stone-600 dark:text-stone-300">Invoice number *</label>
                   <button
                     type="button"
                     onClick={openFindDialog}
-                    className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-[#F1ECE3] dark:bg-[#2A231D] px-2 py-0.5 text-[11px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]"
                   >
                     <Search size={12} /> Find bills
                   </button>
@@ -876,34 +876,34 @@ export default function StockList() {
                   value={linkInvoiceNumber}
                   onChange={(e) => setLinkInvoiceNumber(e.target.value)}
                   placeholder="e.g. IE1/0251 — or tap Find bills"
-                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm font-mono"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Line item (optional)</label>
+                <label className="mb-1 block text-xs font-medium text-stone-600 dark:text-stone-300">Line item (optional)</label>
                 <input
                   type="number"
                   min="0"
                   value={linkItemIndex}
                   onChange={(e) => setLinkItemIndex(e.target.value)}
                   placeholder="Auto-match — enter 0, 1, 2… to force a line"
-                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"
+                  className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Reason</label>
+                <label className="mb-1 block text-xs font-medium text-stone-600 dark:text-stone-300">Reason</label>
                 <input
                   value={linkReason}
                   onChange={(e) => setLinkReason(e.target.value)}
                   placeholder="e.g. Gold hook removed, weight changed"
                   maxLength={500}
-                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"
+                  className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm"
                 />
               </div>
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="flex-1 rounded-lg border border-gray-300 py-2 text-sm hover:bg-gray-50 disabled:opacity-40">Cancel</button>
-                <button type="submit" disabled={linkSaving || !linkInvoiceNumber.trim()} className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-40">
+                <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="flex-1 rounded-lg border border-stone-300 py-2 text-sm hover:bg-stone-50 disabled:opacity-40">Cancel</button>
+                <button type="submit" disabled={linkSaving || !linkInvoiceNumber.trim()} className="flex-1 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] py-2 text-sm font-semibold text-[#1F1612] dark:text-[#F1EAE0] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] disabled:opacity-40">
                   {linkSaving ? 'Linking…' : 'Link & mark sold'}
                 </button>
               </div>
@@ -915,10 +915,10 @@ export default function StockList() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !setSaving && setSetModal(null)}>
           <div className="w-full max-w-md rounded-t-2xl bg-white p-4 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-base font-semibold"><Combine size={18} className="text-violet-600" /> Combine into set · tag #{setModal.item.tag_number}</h2>
-              <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="rounded p-1 hover:bg-gray-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
+              <h2 className="flex items-center gap-2 text-base font-semibold"><Combine size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Combine into set · tag #{setModal.item.tag_number}</h2>
+              <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
             </div>
-            <div className="mb-3 rounded-lg bg-violet-50 border border-violet-200 p-2.5 text-xs text-violet-900">
+            <div className="mb-3 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] border border-border p-2.5 text-xs text-[#5C4A3F] dark:text-[#CBBBA9]">
               <div className="font-semibold">{setModal.item.item_name} · {setModal.item.purity}</div>
               <div className="mt-1">Link these tags as one sellable set (e.g. half set + tops). Each piece still sells separately at its own price. Selling one member removes it from the set.</div>
               {setModal.item.set_group_id && (
@@ -927,28 +927,28 @@ export default function StockList() {
             </div>
             <form onSubmit={submitSetLink} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Other tag numbers * <span className="text-gray-400">(comma or space separated, excluding #{setModal.item.tag_number})</span></label>
+                <label className="mb-1 block text-xs font-medium text-stone-600 dark:text-stone-300">Other tag numbers * <span className="text-stone-500 dark:text-stone-400">(comma or space separated, excluding #{setModal.item.tag_number})</span></label>
                 <input
                   value={setTagInput}
                   onChange={(e) => setSetTagInput(e.target.value)}
                   placeholder={`e.g. ${setModal.item.tag_number + 1}, ${setModal.item.tag_number + 2}`}
-                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm font-mono"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Set label (optional)</label>
+                <label className="mb-1 block text-xs font-medium text-stone-600 dark:text-stone-300">Set label (optional)</label>
                 <input
                   value={setNote}
                   onChange={(e) => setSetNote(e.target.value)}
                   placeholder="e.g. Half set + tops"
                   maxLength={100}
-                  className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"
+                  className="w-full rounded-lg border border-stone-300 px-2 py-2 text-sm"
                 />
               </div>
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="flex-1 rounded-lg border border-gray-300 py-2 text-sm hover:bg-gray-50 disabled:opacity-40">Cancel</button>
-                <button type="submit" disabled={setSaving || !setTagInput.trim()} className="flex-1 rounded-lg bg-violet-600 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-40">
+                <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="flex-1 rounded-lg border border-stone-300 py-2 text-sm hover:bg-stone-50 disabled:opacity-40">Cancel</button>
+                <button type="submit" disabled={setSaving || !setTagInput.trim()} className="flex-1 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] py-2 text-sm font-semibold text-[#1F1612] dark:text-[#F1EAE0] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] disabled:opacity-40">
                   {setSaving ? 'Combining…' : 'Combine tags'}
                 </button>
               </div>
@@ -959,13 +959,13 @@ export default function StockList() {
       {findOpen && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => setFindOpen(false)}>
           <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-gray-100 p-4">
+            <div className="flex items-center justify-between border-b border-stone-100 p-4">
               <h3 className="text-base font-semibold">Find finalized bill</h3>
-              <button type="button" onClick={() => setFindOpen(false)} className="rounded p-1 hover:bg-gray-100" aria-label="Close"><X size={18} /></button>
+              <button type="button" onClick={() => setFindOpen(false)} className="rounded p-1 hover:bg-stone-100" aria-label="Close"><X size={18} /></button>
             </div>
-            <div className="border-b border-gray-100 p-3">
-              <div className="flex items-center gap-1 rounded-lg border border-gray-300 px-2">
-                <Search size={16} className="text-gray-400" />
+            <div className="border-b border-stone-100 p-3">
+              <div className="flex items-center gap-1 rounded-lg border border-stone-300 px-2">
+                <Search size={16} className="text-stone-500 dark:text-stone-400" />
                 <input
                   value={findQuery}
                   onChange={(e) => setFindQuery(e.target.value)}
@@ -974,26 +974,26 @@ export default function StockList() {
                   autoFocus
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-gray-400">Finalized bills for {linkFirmId === 'IE1' ? 'IE1' : 'NJ'} · newest first</p>
+              <p className="mt-1.5 text-[11px] text-stone-500 dark:text-stone-400">Finalized bills for {linkFirmId === 'IE1' ? 'IE1' : 'NJ'} · newest first</p>
             </div>
             <div className="flex-1 overflow-y-auto p-2">
               {findLoading ? (
-                <div className="py-8 text-center text-sm text-gray-400">Searching…</div>
+                <div className="py-8 text-center text-sm text-stone-500 dark:text-stone-400">Searching…</div>
               ) : findError ? (
-                <div className="py-8 text-center text-sm text-red-600">{findError}</div>
+                <div className="py-8 text-center text-sm text-destructive">{findError}</div>
               ) : findResults.length === 0 ? (
-                <div className="py-8 text-center text-sm text-gray-400">No finalized bills found.</div>
+                <div className="py-8 text-center text-sm text-stone-500 dark:text-stone-400">No finalized bills found.</div>
               ) : (
                 <div className="space-y-2">
                   {findResults.map((inv) => (
-                    <div key={inv.invoice_number} className="rounded-lg border border-gray-200 p-2.5">
+                    <div key={inv.invoice_number} className="rounded-lg border border-stone-200 p-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-sm font-semibold">{inv.invoice_number}</span>
-                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">{inv.firm_id}</span>
+                            <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600 dark:text-stone-300">{inv.firm_id}</span>
                           </div>
-                          <div className="mt-0.5 text-xs text-gray-500">
+                          <div className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
                             {inv.customer_name || 'Walk-in'} · {fmtDate(inv.created_at)} · ₹{Number(inv.grand_total || 0).toLocaleString('en-IN')} · {inv.item_count} item{inv.item_count === 1 ? '' : 's'}
                           </div>
                         </div>
@@ -1001,24 +1001,24 @@ export default function StockList() {
                           <button
                             type="button"
                             onClick={() => togglePreview(inv.invoice_number)}
-                            className="rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50"
+                            className="rounded-md border border-stone-300 px-2 py-1 text-xs hover:bg-stone-50"
                           >
                             {previewNumber === inv.invoice_number ? 'Hide' : 'Preview'}
                           </button>
                           <button
                             type="button"
                             onClick={() => applyInvoice(inv)}
-                            className="rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                            className="rounded-md bg-[#F1ECE3] dark:bg-[#2A231D] px-2 py-1 text-xs font-semibold text-[#1F1612] dark:text-[#F1EAE0] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]"
                           >
                             Use
                           </button>
                         </div>
                       </div>
                       {previewNumber === inv.invoice_number && (
-                        <div className="mt-2 overflow-x-auto rounded-md bg-gray-50 p-2">
+                        <div className="mt-2 overflow-x-auto rounded-md bg-stone-50 p-2">
                           <table className="w-full text-left text-[11px]">
                             <thead>
-                              <tr className="text-gray-500">
+                              <tr className="text-stone-500 dark:text-stone-400">
                                 <th className="py-1 pr-2 font-medium">Item</th>
                                 <th className="py-1 pr-2 font-medium">Purity</th>
                                 <th className="py-1 pr-2 font-medium">GW</th>
@@ -1028,15 +1028,15 @@ export default function StockList() {
                             </thead>
                             <tbody>
                               {(inv.items || []).map((line, i) => (
-                                <tr key={i} className="border-t border-gray-200">
+                                <tr key={i} className="border-t border-stone-200">
                                   <td className="py-1 pr-2">{line.description || '-'}{line.qty > 1 ? ` ×${line.qty}` : ''}</td>
                                   <td className="py-1 pr-2">{line.purity || '-'}</td>
                                   <td className="py-1 pr-2">{fmtWeight(line.gross_weight)}</td>
                                   <td className="py-1 pr-2">{fmtWeight(line.net_weight)}</td>
                                   <td className="py-1">
                                     {line.is_unstock
-                                      ? <span className="rounded bg-amber-100 px-1 py-0.5 font-semibold text-amber-800">Manual</span>
-                                      : <span className="text-gray-400">Stock</span>}
+                                      ? <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1 py-0.5 font-semibold text-[#9C7530] dark:text-[#C89B4B]">Manual</span>
+                                      : <span className="text-stone-500 dark:text-stone-400">Stock</span>}
                                   </td>
                                 </tr>
                               ))}

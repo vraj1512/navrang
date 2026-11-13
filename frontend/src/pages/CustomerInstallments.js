@@ -746,10 +746,10 @@ const CustomerInstallments = () => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'paid': return 'bg-green-100 text-green-800';
-      case 'partial': return 'bg-yellow-100 text-yellow-800';
-      case 'overdue': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'paid': return 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]';
+      case 'partial': return 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]';
+      case 'overdue': return 'bg-[hsl(var(--destructive)/0.08)] text-destructive';
+      default: return 'bg-stone-100 text-stone-800 dark:text-stone-100';
     }
   };
 
@@ -906,7 +906,7 @@ const CustomerInstallments = () => {
                     strokeLinecap="round"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
-                    className="transition-all duration-700"
+                    className="transition-colors duration-700"
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -1002,7 +1002,7 @@ const CustomerInstallments = () => {
           </div>
 
           {/* FAB - Record Payment */}
-          <div className="fixed bottom-0 left-0 right-0 p-4 pb-6 bg-gradient-to-t from-[#F8F6F2] via-[#F8F6F2] to-transparent pt-8 z-50">
+          <div className="fixed bottom-0 left-0 right-0 p-4 pb-6 bg-[#F8F6F2] pt-8 z-50">
             <div className="max-w-lg mx-auto">
               <button
                 type="button"
@@ -1011,7 +1011,7 @@ const CustomerInstallments = () => {
                   e.stopPropagation();
                   openPaymentModal(selectedPlan);
                 }}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
               >
                 ₹ Record Payment
               </button>
@@ -1071,22 +1071,22 @@ const CustomerInstallments = () => {
             {/* Summary Cards */}
             {activeTab === 'installments' ? (
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A] p-4">
+                <div className="rounded-2xl bg-[#FEF3C7] p-4">
                   <p className="text-[11px] font-medium text-[#92400E]/70 uppercase tracking-wide">Total Due</p>
                   <p className="text-xl font-bold text-[#92400E] mt-1">{formatCurrency(totalDue, false)}</p>
                 </div>
-                <div className="rounded-2xl bg-gradient-to-br from-[#D1FAE5] to-[#A7F3D0] p-4">
+                <div className="rounded-2xl bg-[#D1FAE5] p-4">
                   <p className="text-[11px] font-medium text-[#065F46]/70 uppercase tracking-wide">Paid</p>
                   <p className="text-xl font-bold text-[#065F46] mt-1">{formatCurrency(totalPaid, false)}</p>
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-gradient-to-br from-[#FEE2E2] to-[#FECACA] p-4">
+                <div className="rounded-2xl bg-[#FEE2E2] p-4">
                   <p className="text-[11px] font-medium text-[#991B1B]/70 uppercase tracking-wide">Udhar Due</p>
                   <p className="text-xl font-bold text-[#991B1B] mt-1">{formatCurrency(udharDue, false)}</p>
                 </div>
-                <div className="rounded-2xl bg-gradient-to-br from-[#D1FAE5] to-[#A7F3D0] p-4">
+                <div className="rounded-2xl bg-[#D1FAE5] p-4">
                   <p className="text-[11px] font-medium text-[#065F46]/70 uppercase tracking-wide">Cleared</p>
                   <p className="text-xl font-bold text-[#065F46] mt-1">{formatCurrency(udharCleared, false)}</p>
                 </div>
@@ -1184,8 +1184,8 @@ const CustomerInstallments = () => {
                             </div>
                             <div className="w-full h-2 rounded-full bg-[#E5E1DB]">
                               <div
-                                className={`h-2 rounded-full transition-all duration-500 ${
-                                  isCompleted ? 'bg-[#059669]' : 'bg-gradient-to-r from-[#D4A843] to-[#B8860B]'
+                                className={`h-2 rounded-full transition-colors duration-500 ${
+                                  isCompleted ? 'bg-[#059669]' : 'bg-[#D4A843]'
                                 }`}
                                 style={{ width: `${planProgress}%` }}
                               />
@@ -1200,7 +1200,7 @@ const CustomerInstallments = () => {
                                   e.stopPropagation();
                                   openPaymentModal(plan);
                                 }}
-                                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white text-[13px] font-semibold active:scale-[0.98] transition-transform"
+                                className="flex-1 py-2.5 rounded-xl bg-[#D4A843] text-white text-[13px] font-semibold active:scale-[0.98] transition-transform"
                               >
                                 Record Payment
                               </button>
@@ -1324,7 +1324,7 @@ const CustomerInstallments = () => {
                                 className={`flex-1 py-2.5 rounded-xl text-white text-[13px] font-semibold active:scale-[0.98] transition-transform ${
                                   isOverdue
                                     ? 'bg-[#DC2626]'
-                                    : 'bg-gradient-to-r from-[#D4A843] to-[#B8860B]'
+                                    : 'bg-[#D4A843]'
                                 }`}
                               >
                                 Record Payment
@@ -1382,7 +1382,7 @@ const CustomerInstallments = () => {
               </div>
               <button
                 onClick={() => { setAddCustomerTab('pick'); setDirectorySearch(''); setDirectoryResults([]); setShowAddCustomerModal(true); }}
-                className="w-10 h-10 rounded-full bg-gradient-to-br from-[#D4A843] to-[#B8860B] flex items-center justify-center shadow-md shadow-[#D4A843]/20"
+                className="w-10 h-10 rounded-full bg-[#D4A843] flex items-center justify-center shadow-md shadow-[#D4A843]/20"
               >
                 <Plus className="w-5 h-5 text-white" />
               </button>
@@ -1399,7 +1399,7 @@ const CustomerInstallments = () => {
                   placeholder="Search customers..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="w-full pl-11 pr-10 py-3 rounded-xl bg-white border border-[#E5E1DB] text-[14px] text-[#1A1A1A] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] transition-all"
+                  className="w-full pl-11 pr-10 py-3 rounded-xl bg-white border border-[#E5E1DB] text-[14px] text-[#1A1A1A] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] transition-colors"
                 />
                 {searchInput && (
                   <button
@@ -1424,9 +1424,9 @@ const CustomerInstallments = () => {
                 <button
                   key={filter.key}
                   onClick={() => setFilterStatus(filter.key)}
-                  className={`px-4 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-all ${
+                  className={`px-4 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors ${
                     filterStatus === filter.key
-                      ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white shadow-sm'
+                      ? 'bg-[#D4A843] text-white shadow-sm'
                       : 'bg-white border border-[#E5E1DB] text-[#6B7280] hover:border-[#D4A843]/40'
                   }`}
                 >
@@ -1458,7 +1458,7 @@ const CustomerInstallments = () => {
                     <button
                       key={customer.id}
                       onClick={() => handleCustomerSelect(customer)}
-                      className="w-full rounded-[14px] border border-[#E5E1DB] bg-white p-4 flex items-center gap-3.5 text-left hover:border-[#D4A843]/40 active:scale-[0.99] transition-all"
+                      className="w-full rounded-[14px] border border-[#E5E1DB] bg-white p-4 flex items-center gap-3.5 text-left hover:border-[#D4A843]/40 active:scale-[0.99] transition-colors"
                     >
                       {/* Avatar */}
                       <div
@@ -1533,13 +1533,13 @@ const CustomerInstallments = () => {
               <div className="flex gap-1 mt-3 bg-[#F8F6F2] rounded-xl p-1">
                 <button
                   onClick={() => setAddCustomerTab('pick')}
-                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-all ${addCustomerTab === 'pick' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
+                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors ${addCustomerTab === 'pick' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
                 >
                   Pick from Directory
                 </button>
                 <button
                   onClick={() => setAddCustomerTab('create')}
-                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-all ${addCustomerTab === 'create' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
+                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors ${addCustomerTab === 'create' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
                 >
                   Create New
                 </button>
@@ -1630,7 +1630,7 @@ const CustomerInstallments = () => {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                  className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
                 >
                   Add Customer
                 </button>
@@ -1682,7 +1682,7 @@ const CustomerInstallments = () => {
               </div>
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
               >
                 Update Customer
               </button>
@@ -1767,9 +1767,9 @@ const CustomerInstallments = () => {
                       key={freq}
                       type="button"
                       onClick={() => setPlanForm({ ...planForm, frequency: freq })}
-                      className={`px-4 py-2 rounded-full text-[13px] font-medium transition-all ${
+                      className={`px-4 py-2 rounded-full text-[13px] font-medium transition-colors ${
                         planForm.frequency === freq
-                          ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white'
+                          ? 'bg-[#D4A843] text-white'
                           : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
                       }`}
                     >
@@ -1807,7 +1807,7 @@ const CustomerInstallments = () => {
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
               >
                 Create Plan
               </button>
@@ -1880,9 +1880,9 @@ const CustomerInstallments = () => {
                       key={key}
                       type="button"
                       onClick={() => setPaymentForm({ ...paymentForm, payment_method: key })}
-                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-all ${
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-colors ${
                         paymentForm.payment_method === key
-                          ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white'
+                          ? 'bg-[#D4A843] text-white'
                           : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
                       }`}
                     >
@@ -1906,7 +1906,7 @@ const CustomerInstallments = () => {
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
               >
                 Confirm Payment
               </button>
@@ -2038,9 +2038,9 @@ const CustomerInstallments = () => {
                       key={key}
                       type="button"
                       onClick={() => setDebitPaymentForm({ ...debitPaymentForm, payment_method: key })}
-                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-all ${
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-colors ${
                         debitPaymentForm.payment_method === key
-                          ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white'
+                          ? 'bg-[#D4A843] text-white'
                           : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
                       }`}
                     >
@@ -2064,7 +2064,7 @@ const CustomerInstallments = () => {
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
               >
                 Confirm Payment
               </button>
@@ -2151,10 +2151,10 @@ const CustomerInstallments = () => {
               <button
                 onClick={handleSavePlanEdit}
                 disabled={editPlanSaving}
-                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all active:scale-[0.98] ${
+                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-colors active:scale-[0.98] ${
                   editPlanSaving
                     ? 'bg-[#E5E1DB] text-[#9CA3AF] cursor-not-allowed'
-                    : 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white shadow-lg shadow-[#D4A843]/25'
+                    : 'bg-[#D4A843] text-white shadow-lg shadow-[#D4A843]/25'
                 }`}
               >
                 {editPlanSaving ? 'Saving...' : 'Save Changes'}
@@ -2191,9 +2191,9 @@ const CustomerInstallments = () => {
               <button
                 onClick={handleSaveReminder}
                 disabled={!followUpDate}
-                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all active:scale-[0.98] ${
+                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-colors active:scale-[0.98] ${
                   followUpDate
-                    ? 'bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white shadow-lg shadow-[#D4A843]/25'
+                    ? 'bg-[#D4A843] text-white shadow-lg shadow-[#D4A843]/25'
                     : 'bg-[#E5E1DB] text-[#9CA3AF] cursor-not-allowed'
                 }`}
               >
@@ -2232,7 +2232,7 @@ const CustomerInstallments = () => {
               <div className="flex gap-3">
                 <button
                   onClick={downloadVoucher}
-                  className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#D4A843] to-[#B8860B] text-white font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+                  className="flex-1 py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
                 >
                   <Download className="w-4 h-4" />
                   Download

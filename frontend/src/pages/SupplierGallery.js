@@ -34,8 +34,8 @@ const SupplierGallery = () => {
   }, {});
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
-      <div className="bg-gradient-to-r from-slate-700 via-slate-800 to-slate-900 text-white shadow-2xl">
+    <div className="min-h-screen bg-muted">
+      <div className="bg-primary text-white shadow-2xl">
         <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
           <button
             onClick={() => navigate("/")}
@@ -49,7 +49,7 @@ const SupplierGallery = () => {
             </div>
             <div>
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Supplier Gallery</h1>
-              <p className="text-slate-300 mt-1 text-sm sm:text-base">
+              <p className="text-stone-300 mt-1 text-sm sm:text-base">
                 Permanent home of jewellery images saved by supplier purges
               </p>
             </div>
@@ -60,13 +60,13 @@ const SupplierGallery = () => {
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {loading ? (
           <div className="text-center py-16">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-slate-600 mx-auto" />
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-stone-600 mx-auto" />
           </div>
         ) : files.length === 0 ? (
           <Card className="p-12 text-center">
-            <ImageIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-lg font-semibold text-gray-700">Gallery is empty</p>
-            <p className="text-gray-500 mt-1">
+            <ImageIcon className="w-16 h-16 text-stone-300 mx-auto mb-4" />
+            <p className="text-lg font-semibold text-stone-700 dark:text-stone-300">Gallery is empty</p>
+            <p className="text-stone-500 dark:text-stone-400 mt-1">
               Images appear here automatically when you hard-purge a supplier.
             </p>
           </Card>
@@ -76,11 +76,11 @@ const SupplierGallery = () => {
               <Card key={supplierId} className="bg-white shadow-xl">
                 <div className="p-4 sm:p-6">
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                      <FolderOpen className="w-5 h-5 text-slate-600" />
+                    <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                      <FolderOpen className="w-5 h-5 text-stone-600 dark:text-stone-300" />
                       {supplierId}
                     </h2>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-stone-500 dark:text-stone-400">
                       {supplierFiles.length} image(s)
                     </span>
                   </div>
@@ -93,7 +93,7 @@ const SupplierGallery = () => {
                         rel="noopener noreferrer"
                         className="group block"
                       >
-                        <div className="aspect-square rounded-lg overflow-hidden border-2 border-gray-200 group-hover:border-slate-500 transition-colors bg-gray-50">
+                        <div className="aspect-square rounded-lg overflow-hidden border-2 border-stone-200 group-hover:border-stone-500 transition-colors bg-stone-50">
                           <img
                             src={`/api/images/${f.key}`}
                             alt={f.filename}
@@ -101,7 +101,7 @@ const SupplierGallery = () => {
                             className="w-full h-full object-cover"
                           />
                         </div>
-                        <p className="text-xs text-gray-500 mt-1 truncate" title={f.filename}>
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 truncate" title={f.filename}>
                           {f.filename}
                         </p>
                       </a>

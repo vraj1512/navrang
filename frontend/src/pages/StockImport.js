@@ -38,7 +38,7 @@ function PieceCard({ piece, status, onAdd, onLink, onPrint, onSkip, busy }) {
             <span className="text-[#E7D9BE]">·</span>
             <span className="font-mono">old code {piece.munim_barcode || piece.munim_ref}</span>
             {piece.munim_supplier ? <><span className="text-[#E7D9BE]">·</span><span>supplier {piece.munim_supplier}</span></> : null}
-            {piece.new_tag_number ? <><span className="text-[#E7D9BE]">·</span><span className="font-mono text-emerald-700">tag {piece.new_tag_number}</span></> : null}
+            {piece.new_tag_number ? <><span className="text-[#E7D9BE]">·</span><span className="font-mono text-[hsl(var(--success))]">tag {piece.new_tag_number}</span></> : null}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -46,7 +46,7 @@ function PieceCard({ piece, status, onAdd, onLink, onPrint, onSkip, busy }) {
             <ShieldCheck size={11} strokeWidth={2.2} />{piece.piece_count || 1} pc
           </span>
           {!pending && (
-            <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[.68rem] font-semibold ${imported ? 'bg-emerald-50 text-emerald-700' : 'bg-[#F1ECE3] text-[#7A685C]'}`}>
+            <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[.68rem] font-semibold ${imported ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#F1ECE3] text-[#7A685C]'}`}>
               {imported && <Check size={11} strokeWidth={2.5} />}{imported ? 'Imported' : 'Skipped'}
             </span>
           )}
@@ -75,7 +75,7 @@ function PieceCard({ piece, status, onAdd, onLink, onPrint, onSkip, busy }) {
       {huids.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {huids.map((h) => (
-            <span key={h} className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[.7rem] text-emerald-700">HUID {h}</span>
+            <span key={h} className="rounded-md bg-[hsl(var(--success)/0.08)] px-1.5 py-0.5 font-mono text-[.7rem] text-[hsl(var(--success))]">HUID {h}</span>
           ))}
         </div>
       )}
@@ -293,7 +293,7 @@ export default function StockImport() {
               </div>
             </div>
             <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-[#F0E6D0]">
-              <div className="h-full rounded-full bg-[#5C0E1B] transition-all" style={{ width: `${progress}%` }} />
+              <div className="h-full rounded-full bg-[#5C0E1B] transition-colors" style={{ width: `${progress}%` }} />
             </div>
           </section>
 

@@ -775,23 +775,23 @@ const LedgerView = () => {
   }, [filteredEntries]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <div className="min-h-screen bg-muted">
 
       {/* 🎨 REDESIGNED: Modern Header with Gradient - Mobile Optimized */}
-      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-40 shadow-sm">
+      <div className="bg-card border-b border-stone-200 dark:border-stone-700 sticky top-0 z-40 shadow-sm">
         <div className="max-w-[1800px] mx-auto px-3 sm:px-6 py-2 sm:py-4">
           {/* Mobile: Compact header */}
           <div className="flex items-center justify-between">
             <button
               onClick={() => navigate("/")}
-              className="flex items-center text-slate-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+              className="flex items-center text-stone-600 dark:text-stone-300 hover:text-[hsl(var(--success))] transition-colors"
               data-testid="back-to-dashboard-btn"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
 
             <div className="flex-1 text-center">
-              <h1 className="text-base sm:text-2xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent">
+              <h1 className="text-base sm:text-2xl font-bold text-foreground">
                 Supplier Ledger
               </h1>
             </div>
@@ -801,7 +801,7 @@ const LedgerView = () => {
               <div className="flex items-center gap-1 sm:gap-2">
                 <button
                   onClick={handleExportCSV}
-                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white transition-all shadow-lg"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-[hsl(var(--success))] text-white transition-colors shadow-lg"
                   title="Export CSV"
                 >
                   <FileText className="w-4 h-4" />
@@ -809,7 +809,7 @@ const LedgerView = () => {
                 </button>
                 <button
                   onClick={handleExportExcel}
-                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white transition-all shadow-lg"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-primary text-white transition-colors shadow-lg"
                   title="Export Excel"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
@@ -817,7 +817,7 @@ const LedgerView = () => {
                 </button>
                 <button
                   onClick={downloadStatementPDF}
-                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 hover:from-rose-700 hover:to-red-800 text-white transition-all shadow-lg"
+                  className="p-2 sm:px-4 sm:py-2 rounded-xl bg-destructive text-white transition-colors shadow-lg"
                   title="Gold Statement PDF — for diary tally"
                 >
                   <FileText className="w-4 h-4" />
@@ -831,26 +831,26 @@ const LedgerView = () => {
 
       <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-6 md:py-8">
         {/* 🎨 REDESIGNED: Supplier Selection Card with Modern Gradient Design */}
-        <Card className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-2xl shadow-xl border-2 border-slate-200 dark:border-gray-700 p-6 md:p-8 mb-6 animate-fadeIn">
+        <Card className="bg-card rounded-2xl shadow-xl border-2 border-stone-200 dark:border-stone-700 p-6 md:p-8 mb-6 animate-fadeIn">
           <div className="flex items-center mb-6">
-            <div className="bg-gradient-to-br from-emerald-500 to-cyan-500 p-3 rounded-xl mr-3 shadow-lg">
+            <div className="bg-[hsl(var(--success))] p-3 rounded-xl mr-3 shadow-lg">
               <Scale className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h2 className="text-xl md:text-2xl font-bold text-slate-800 dark:text-white">Select Supplier</h2>
-              <p className="text-sm text-slate-600 dark:text-gray-400">Choose supplier to view detailed ledger</p>
+              <h2 className="text-xl md:text-2xl font-bold text-stone-800 dark:text-white">Select Supplier</h2>
+              <p className="text-sm text-stone-600 dark:text-stone-400">Choose supplier to view detailed ledger</p>
             </div>
           </div>
 
           <div>
-            <Label className="text-sm font-semibold text-slate-700 dark:text-gray-300 mb-3 block flex items-center gap-2">
-              <span className="text-emerald-600 dark:text-emerald-400">●</span>
+            <Label className="text-sm font-semibold text-stone-700 dark:text-stone-300 mb-3 block flex items-center gap-2">
+              <span className="text-[hsl(var(--success))]">●</span>
               Supplier Name
             </Label>
             <select
               value={selectedSupplierId}
               onChange={(e) => handleSupplierChange(e.target.value)}
-              className="w-full px-5 py-4 rounded-xl border-2 border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-slate-800 dark:text-white focus:border-emerald-500 dark:focus:border-emerald-400 focus:outline-none focus:ring-4 focus:ring-emerald-100 dark:focus:ring-emerald-900/30 transition-all text-base font-medium shadow-sm hover:border-emerald-400 dark:hover:border-emerald-500"
+              className="w-full px-5 py-4 rounded-xl border-2 border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-800 dark:text-white focus:border-[hsl(var(--success)/0.3)] dark:focus:border-[hsl(var(--success)/0.3)] focus:outline-none focus:ring-4 focus:ring-ring dark:focus:ring-ring transition-colors text-base font-medium shadow-sm hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)]"
               data-testid="supplier-select"
             >
               <option value="">-- Select Supplier --</option>
@@ -881,18 +881,18 @@ const LedgerView = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8 animate-fadeIn" style={{ animationDelay: '0.1s' }}>
               <Button
                 onClick={() => navigate(`/settlement?supplier=${selectedSupplierId}`)}
-                className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-all transform hover:scale-105"
+                className="bg-[hsl(var(--success))] text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-colors transform"
               >
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
+                <div className="bg-white/15 p-2 rounded-lg">
                   <HandCoins className="w-5 h-5" />
                 </div>
                 <span>Record Settlement</span>
               </Button>
               <Button
                 onClick={() => navigate(`/jewellery-entry?supplier=${selectedSupplierId}`)}
-                className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-all transform hover:scale-105"
+                className="bg-primary text-white px-6 py-4 rounded-xl shadow-lg hover:shadow-2xl flex items-center justify-center gap-3 font-semibold transition-colors transform"
               >
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-lg">
+                <div className="bg-white/15 p-2 rounded-lg">
                   <Plus className="w-5 h-5" />
                 </div>
                 <span>Add Jewellery Entry</span>
@@ -914,10 +914,10 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-stone-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Jewellery Entries
                   </h3>
-                  <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
+                  <span className="text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-4 py-2 rounded-full font-semibold">
                     {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length} {filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length === 1 ? 'entry' : 'entries'}
                   </span>
                 </div>
@@ -946,10 +946,10 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-stone-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Settlements
                   </h3>
-                  <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
+                  <span className="text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-4 py-2 rounded-full font-semibold">
                     {filteredEntries.filter(e => e.settlement_date).length} {filteredEntries.filter(e => e.settlement_date).length === 1 ? 'settlement' : 'settlements'}
                   </span>
                 </div>
@@ -981,18 +981,18 @@ const LedgerView = () => {
             })() && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-gray-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="text-3xl font-bold text-stone-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
                     Supplier Returns
                   </h3>
                   <div className="flex items-center gap-3">
                     <Button
                       onClick={() => setShowCalculation(true)}
-                      className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 shadow-lg"
+                      className="bg-primary text-white shadow-lg"
                     >
                       <Calculator className="w-4 h-4 mr-2" />
                       Verify Calculation
                     </Button>
-                    <span className="text-sm text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-full font-semibold">
+                    <span className="text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-4 py-2 rounded-full font-semibold">
                       {filteredEntries.filter(e => e.isSupplierReturn).length} {filteredEntries.filter(e => e.isSupplierReturn).length === 1 ? 'return' : 'returns'}
                     </span>
                   </div>
@@ -1017,7 +1017,7 @@ const LedgerView = () => {
 
             {/* Empty State */}
             {(!filteredEntries || filteredEntries.length === 0) && (
-              <Card className="bg-white dark:bg-gray-800 p-12 rounded-3xl text-center shadow-xl">
+              <Card className="bg-white dark:bg-stone-800 p-12 rounded-3xl text-center shadow-xl">
                 <div className="text-6xl mb-4">🔍</div>
                 <p className="text-2xl text-stone-600 dark:text-stone-300 font-semibold">
                   {searchTerm || selectedFilter !== 'all'
@@ -1074,7 +1074,7 @@ const LedgerView = () => {
             <div className="space-y-6 mt-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-base font-semibold dark:text-gray-200">Entry Date</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Entry Date</Label>
                   <Input
                     type="date"
                     value={editingEntry.entry_date || ''}
@@ -1084,11 +1084,11 @@ const LedgerView = () => {
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold dark:text-gray-200">Status</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Status</Label>
                   <select
                     value={editingEntry.status || 'pending'}
                     onChange={(e) => setEditingEntry({ ...editingEntry, status: e.target.value })}
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white"
+                    className="mt-2 w-full px-3 py-2 border border-stone-300 dark:border-stone-600 rounded-lg focus:ring-2 focus:ring-ring bg-white dark:bg-stone-700 dark:text-white"
                   >
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
@@ -1099,18 +1099,18 @@ const LedgerView = () => {
               </div>
 
               <div>
-                <Label className="text-base font-semibold mb-3 block dark:text-gray-200">Items</Label>
+                <Label className="text-base font-semibold mb-3 block dark:text-stone-200">Items</Label>
                 {editingEntry.items && editingEntry.items.map((item, idx) => (
-                  <div key={idx} className="mb-6 p-6 bg-amber-50 dark:bg-amber-900/20 rounded-xl border-2 border-amber-300 dark:border-amber-800">
-                    <h4 className="font-bold text-lg mb-4 text-amber-900 dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
+                  <div key={idx} className="mb-6 p-6 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-800">
+                    <h4 className="font-bold text-lg mb-4 text-[#9C7530] dark:text-amber-100">Item {idx + 1} - {item.supplier_name}</h4>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Purity</Label>
+                        <Label className="text-sm dark:text-stone-300">Purity</Label>
                         <select
                           value={item.purity || 92}
                           onChange={(e) => updateItemField(idx, 'purity', parseFloat(e.target.value))}
-                          className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white dark:bg-gray-700 dark:text-white"
+                          className="mt-1 w-full px-3 py-2 border border-stone-300 dark:border-stone-600 rounded-lg focus:ring-2 focus:ring-ring bg-white dark:bg-stone-700 dark:text-white"
                         >
                           <option value="999">999 - Pure Gold (24K)</option>
                           <option value="92">92% - ~22K Gold</option>
@@ -1120,81 +1120,81 @@ const LedgerView = () => {
                       </div>
 
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Gross Weight (g)</Label>
+                        <Label className="text-sm dark:text-stone-300">Gross Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.gross_weight || ''}
                           onChange={(e) => updateItemField(idx, 'gross_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                          className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Net Weight (g)</Label>
+                        <Label className="text-sm dark:text-stone-300">Net Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.net_weight || ''}
                           onChange={(e) => updateItemField(idx, 'net_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                          className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Wastage %</Label>
+                        <Label className="text-sm dark:text-stone-300">Wastage %</Label>
                         <Input
                           type="number"
                           step="0.01"
                           value={item.wastage_percent || ''}
                           onChange={(e) => updateItemField(idx, 'wastage_percent', parseFloat(e.target.value) || 0)}
-                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                          className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Ghat Weight (g)</Label>
+                        <Label className="text-sm dark:text-stone-300">Ghat Weight (g)</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.ghat_weight || 0}
                           onChange={(e) => updateItemField(idx, 'ghat_weight', parseFloat(e.target.value) || 0)}
-                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                          className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                         />
                       </div>
 
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Fine Payable (999 eqv) - Auto-calculated</Label>
+                        <Label className="text-sm dark:text-stone-300">Fine Payable (999 eqv) - Auto-calculated</Label>
                         <Input
                           type="number"
                           step="0.001"
                           value={item.fine_payable || ''}
                           onChange={(e) => updateItemField(idx, 'fine_payable', parseFloat(e.target.value) || 0)}
-                          className="mt-1 bg-blue-50 dark:bg-blue-900/30 dark:text-white dark:border-blue-800"
+                          className="mt-1 bg-[#F1ECE3] dark:bg-muted dark:text-[#1F1612] dark:border-border"
                           readOnly
                           title="This is auto-calculated from purity, net weight, wastage%, and ghat weight"
                         />
-                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">✨ Auto-calculated from weights & purity</p>
+                        <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">Auto-calculated from weights & purity</p>
                       </div>
 
                       <div>
-                        <Label className="text-sm dark:text-gray-300">Extra Charges (₹)</Label>
+                        <Label className="text-sm dark:text-stone-300">Extra Charges (₹)</Label>
                         <Input
                           type="number"
                           step="0.01"
                           value={item.extra_charges || 0}
                           onChange={(e) => updateItemField(idx, 'extra_charges', parseFloat(e.target.value) || 0)}
-                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                          className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                         />
                       </div>
 
                       <div className="col-span-2">
-                        <Label className="text-sm dark:text-gray-300">Item Description</Label>
+                        <Label className="text-sm dark:text-stone-300">Item Description</Label>
                         <Input
                           type="text"
                           value={item.item_description || ''}
                           onChange={(e) => updateItemField(idx, 'item_description', e.target.value)}
-                          className="mt-1 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                          className="mt-1 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                           placeholder="Optional description..."
                         />
                       </div>
@@ -1204,11 +1204,11 @@ const LedgerView = () => {
               </div>
 
               <div>
-                <Label className="text-base font-semibold dark:text-gray-200">Notes</Label>
+                <Label className="text-base font-semibold dark:text-stone-200">Notes</Label>
                 <textarea
                   value={editingEntry.notes || ''}
                   onChange={(e) => setEditingEntry({ ...editingEntry, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                  className="mt-2 w-full px-3 py-2 border border-stone-300 dark:border-stone-600 rounded-lg focus:ring-2 focus:ring-ring bg-white dark:bg-stone-700 dark:text-white placeholder-stone-400 dark:placeholder-stone-500"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1217,13 +1217,13 @@ const LedgerView = () => {
               <div className="flex gap-3 pt-4">
                 <Button
                   onClick={handleSaveEntry}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                  className="flex-1 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0]"
                 >
                   Save Changes
                 </Button>
                 <Button
                   onClick={() => setEditingEntry(null)}
-                  className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                  className="flex-1 bg-stone-300 hover:bg-stone-400 text-stone-800 dark:bg-stone-700 dark:text-stone-200 dark:hover:bg-stone-600"
                 >
                   Cancel
                 </Button>
@@ -1238,38 +1238,38 @@ const LedgerView = () => {
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold flex items-center gap-2 dark:text-white">
-              <HandCoins className="w-6 h-6 text-emerald-600" />
+              <HandCoins className="w-6 h-6 text-[hsl(var(--success))]" />
               Edit Settlement
             </DialogTitle>
           </DialogHeader>
           {editingSettlement && (
             <div className="space-y-4 mt-4">
               {/* Display current settlement info */}
-              <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800">
-                <p className="text-sm text-amber-800 dark:text-amber-200 font-semibold mb-1">
+              <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 p-4 rounded-xl border border-[#D9C9A8] dark:border-amber-800">
+                <p className="text-sm text-[#9C7530] dark:text-[#C89B4B] font-semibold mb-1">
                   💡 Editing settlement will update the ledger balance immediately.
                 </p>
-                <p className="text-xs text-amber-700 dark:text-amber-300">
+                <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
                   Original: {editingSettlement.type || editingSettlement.settlement_type} - {editingSettlement.amount_display || `${editingSettlement.amount}g`}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <Label className="text-base font-semibold dark:text-gray-200">Settlement Type</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Settlement Type</Label>
                   <select
                     value={editingSettlement.settlement_type || editingSettlement.type || ''}
                     onChange={(e) => {
                       const newType = e.target.value;
                       setEditingSettlement({ ...editingSettlement, settlement_type: newType, type: newType });
                     }}
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-gray-700 dark:text-white"
+                    className="mt-2 w-full px-3 py-2 border border-stone-300 dark:border-stone-600 rounded-lg focus:ring-2 focus:ring-ring bg-white dark:bg-stone-700 dark:text-white"
                   >
                     <option value="fine_metal">Fine Metal (999 equivalent)</option>
                     <option value="rate_cut">Rate Cut (Convert to Cash)</option>
                     <option value="money">Money (Cash Payment)</option>
                   </select>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                     {editingSettlement.settlement_type === 'fine_metal' && 'Subtracts fine gold from balance'}
                     {editingSettlement.settlement_type === 'rate_cut' && 'Converts fine gold to cash at given rate'}
                     {editingSettlement.settlement_type === 'money' && 'Direct cash payment'}
@@ -1277,19 +1277,19 @@ const LedgerView = () => {
                 </div>
 
                 <div>
-                  <Label className="text-base font-semibold dark:text-gray-200">Date</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Date</Label>
                   <Input
                     type="date"
                     value={editingSettlement.settlement_date ? editingSettlement.settlement_date.split('T')[0] : editingSettlement.date ? editingSettlement.date.split('T')[0] : ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, settlement_date: e.target.value, date: e.target.value })}
-                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                   />
                 </div>
               </div>
 
               {/* Amount field - always in grams for fine_metal and rate_cut */}
               <div>
-                <Label className="text-base font-semibold dark:text-gray-200">
+                <Label className="text-base font-semibold dark:text-stone-200">
                   Amount {(editingSettlement.settlement_type === 'fine_metal' || editingSettlement.settlement_type === 'rate_cut') && '(in grams)'}
                   {editingSettlement.settlement_type === 'money' && '(in grams - will be converted at rate)'}
                 </Label>
@@ -1298,10 +1298,10 @@ const LedgerView = () => {
                   step="0.01"
                   value={editingSettlement.amount || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, amount: parseFloat(e.target.value) || 0 })}
-                  className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                  className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                   placeholder="e.g., 24.21"
                 />
-                <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-semibold mt-1">
                   ⚠️ Example: Enter 24.21 for 24.21 grams (not 24)
                 </p>
               </div>
@@ -1309,18 +1309,18 @@ const LedgerView = () => {
               {/* Rate per gram - for rate_cut */}
               {editingSettlement.settlement_type === 'rate_cut' && (
                 <div>
-                  <Label className="text-base font-semibold dark:text-gray-200">Rate per Gram (₹)</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Rate per Gram (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={editingSettlement.rate_per_gram || ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, rate_per_gram: parseFloat(e.target.value) || null })}
-                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                     placeholder="e.g., 11150"
                   />
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                     {editingSettlement.amount && editingSettlement.rate_per_gram && (
-                      <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                      <span className="text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold">
                         Conversion: {editingSettlement.amount}g × ₹{editingSettlement.rate_per_gram} = ₹{(editingSettlement.amount * editingSettlement.rate_per_gram).toFixed(2)}
                       </span>
                     )}
@@ -1331,40 +1331,40 @@ const LedgerView = () => {
               {/* Cash paid - for money and rate_cut */}
               {editingSettlement.settlement_type === 'money' && (
                 <div>
-                  <Label className="text-base font-semibold dark:text-gray-200">Cash Amount (₹)</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Cash Amount (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={editingSettlement.cash_paid || editingSettlement.amount || ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
-                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                     placeholder="e.g., 50000"
                   />
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Direct cash payment amount</p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Direct cash payment amount</p>
                 </div>
               )}
 
               {editingSettlement.settlement_type === 'rate_cut' && editingSettlement.cash_paid && (
                 <div>
-                  <Label className="text-base font-semibold dark:text-gray-200">Additional Cash Paid (₹)</Label>
+                  <Label className="text-base font-semibold dark:text-stone-200">Additional Cash Paid (₹)</Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={editingSettlement.cash_paid || ''}
                     onChange={(e) => setEditingSettlement({ ...editingSettlement, cash_paid: parseFloat(e.target.value) || null })}
-                    className="mt-2 dark:bg-gray-700 dark:text-white dark:border-gray-600"
+                    className="mt-2 dark:bg-stone-700 dark:text-white dark:border-stone-600"
                     placeholder="Cash paid along with conversion"
                   />
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional additional cash paid</p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Optional additional cash paid</p>
                 </div>
               )}
 
               <div>
-                <Label className="text-base font-semibold dark:text-gray-200">Notes (Optional)</Label>
+                <Label className="text-base font-semibold dark:text-stone-200">Notes (Optional)</Label>
                 <textarea
                   value={editingSettlement.notes || ''}
                   onChange={(e) => setEditingSettlement({ ...editingSettlement, notes: e.target.value })}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                  className="mt-2 w-full px-3 py-2 border border-stone-300 dark:border-stone-600 rounded-lg focus:ring-2 focus:ring-ring dark:bg-stone-700 dark:text-white placeholder-stone-400 dark:placeholder-stone-500"
                   rows={3}
                   placeholder="Additional notes..."
                 />
@@ -1373,14 +1373,14 @@ const LedgerView = () => {
               <div className="flex gap-3 pt-4">
                 <Button
                   onClick={handleSaveSettlement}
-                  className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold"
+                  className="flex-1 bg-[hsl(var(--success))] text-white font-semibold"
                 >
                   <HandCoins className="w-4 h-4 mr-2" />
                   Save Changes
                 </Button>
                 <Button
                   onClick={() => setEditingSettlement(null)}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 font-semibold"
+                  className="flex-1 bg-stone-200 hover:bg-stone-300 text-stone-800 dark:bg-stone-700 dark:text-stone-200 dark:hover:bg-stone-600 font-semibold"
                 >
                   Cancel
                 </Button>
@@ -1395,7 +1395,7 @@ const LedgerView = () => {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="text-2xl flex items-center gap-2 dark:text-white">
-              <Calculator className="w-6 h-6 text-blue-600" />
+              <Calculator className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
               Calculation Verification
             </DialogTitle>
           </DialogHeader>
@@ -1403,100 +1403,100 @@ const LedgerView = () => {
           {supplierDetails && supplierDetails.calculation_breakdown && (
             <div className="space-y-6 mt-4">
               {/* Fine Metal Calculation */}
-              <div className="bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-amber-900/30 dark:to-yellow-900/30 rounded-xl p-5 border-2 border-amber-200 dark:border-amber-800">
-                <h3 className="text-lg font-bold text-amber-800 dark:text-amber-200 mb-4 flex items-center gap-2">
+              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-5 border-2 border-[#D9C9A8] dark:border-amber-800">
+                <h3 className="text-lg font-bold text-[#9C7530] dark:text-[#C89B4B] mb-4 flex items-center gap-2">
                   <Scale className="w-5 h-5" />
                   Fine Metal Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700 dark:text-gray-300">Total from Entries:</span>
-                    <span className="font-bold text-amber-700 dark:text-amber-400 text-lg">
+                    <span className="text-stone-700 dark:text-stone-300">Total from Entries:</span>
+                    <span className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">
                       +{supplierDetails.calculation_breakdown.fine_calculation.total_from_entries.toFixed(3)}g
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700 dark:text-gray-300">Total Settled:</span>
-                    <span className="font-bold text-green-700 dark:text-green-400 text-lg">
+                    <span className="text-stone-700 dark:text-stone-300">Total Settled:</span>
+                    <span className="font-bold text-[hsl(var(--success))] text-lg">
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_settled.toFixed(3)}g
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700 dark:text-gray-300">Total Returned:</span>
-                    <span className="font-bold text-red-700 dark:text-red-400 text-lg">
+                    <span className="text-stone-700 dark:text-stone-300">Total Returned:</span>
+                    <span className="font-bold text-destructive text-lg">
                       -{supplierDetails.calculation_breakdown.fine_calculation.total_returned.toFixed(3)}g
                     </span>
                   </div>
-                  <hr className="border-amber-300 dark:border-amber-700 my-3" />
+                  <hr className="border-[#D9C9A8] dark:border-amber-700 my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-amber-900 dark:text-amber-100">BALANCE:</span>
-                    <span className="text-amber-900 dark:text-amber-100 text-2xl">
+                    <span className="text-[#9C7530] dark:text-amber-100">BALANCE:</span>
+                    <span className="text-[#9C7530] dark:text-amber-100 text-2xl">
                       {supplierDetails.calculation_breakdown.fine_calculation.balance.toFixed(3)}g
                     </span>
                   </div>
                 </div>
-                <div className="mt-4 p-3 bg-white dark:bg-gray-800 rounded-lg text-xs font-mono text-gray-600 dark:text-gray-400">
+                <div className="mt-4 p-3 bg-white dark:bg-stone-800 rounded-lg text-xs font-mono text-stone-600 dark:text-stone-400">
                   {supplierDetails.calculation_breakdown.fine_calculation.formula}
                 </div>
               </div>
 
               {/* Cash Calculation */}
-              <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/30 dark:to-emerald-900/30 rounded-xl p-5 border-2 border-green-200 dark:border-green-800">
-                <h3 className="text-lg font-bold text-green-800 dark:text-green-200 mb-4 flex items-center gap-2">
+              <div className="bg-[hsl(var(--success)/0.08)] rounded-xl p-5 border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]">
+                <h3 className="text-lg font-bold text-[hsl(var(--success))] mb-4 flex items-center gap-2">
                   <HandCoins className="w-5 h-5" />
                   Cash Balance
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700 dark:text-gray-300">Total from Entries:</span>
-                    <span className="font-bold text-green-700 dark:text-green-400 text-lg">
+                    <span className="text-stone-700 dark:text-stone-300">Total from Entries:</span>
+                    <span className="font-bold text-[hsl(var(--success))] text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_from_entries.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700 dark:text-gray-300">Rate Cut Conversions:</span>
-                    <span className="font-bold text-amber-700 dark:text-amber-400 text-lg">
+                    <span className="text-stone-700 dark:text-stone-300">Rate Cut Conversions:</span>
+                    <span className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">
                       +₹{supplierDetails.calculation_breakdown.cash_calculation.total_rate_cut_added.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-700 dark:text-gray-300">Total Cash Paid:</span>
-                    <span className="font-bold text-red-700 dark:text-red-400 text-lg">
+                    <span className="text-stone-700 dark:text-stone-300">Total Cash Paid:</span>
+                    <span className="font-bold text-destructive text-lg">
                       -₹{supplierDetails.calculation_breakdown.cash_calculation.total_cash_paid.toLocaleString()}
                     </span>
                   </div>
-                  <hr className="border-green-300 dark:border-green-700 my-3" />
+                  <hr className="border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] my-3" />
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span className="text-green-900 dark:text-green-100">BALANCE:</span>
-                    <span className="text-green-900 dark:text-green-100 text-2xl">
+                    <span className="text-[hsl(var(--success))]">BALANCE:</span>
+                    <span className="text-[hsl(var(--success))] text-2xl">
                       ₹{supplierDetails.calculation_breakdown.cash_calculation.balance.toLocaleString()}
                     </span>
                   </div>
                 </div>
-                <div className="mt-4 p-3 bg-white dark:bg-gray-800 rounded-lg text-xs font-mono text-gray-600 dark:text-gray-400">
+                <div className="mt-4 p-3 bg-white dark:bg-stone-800 rounded-lg text-xs font-mono text-stone-600 dark:text-stone-400">
                   {supplierDetails.calculation_breakdown.cash_calculation.formula}
                 </div>
               </div>
 
               {/* Transaction Summary */}
-              <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-5">
-                <h4 className="font-bold text-gray-800 dark:text-gray-200 mb-3">Transaction Summary</h4>
+              <div className="bg-stone-50 dark:bg-stone-700 rounded-xl p-5">
+                <h4 className="font-bold text-stone-800 dark:text-stone-200 mb-3">Transaction Summary</h4>
                 <div className="grid grid-cols-3 gap-4 text-center">
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Entries</p>
-                    <p className="text-3xl font-bold text-purple-600 dark:text-purple-400">
+                    <p className="text-stone-600 dark:text-stone-400 text-sm mb-1">Entries</p>
+                    <p className="text-3xl font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">
                       {supplierDetails.calculation_breakdown.counts.entries}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Settlements</p>
-                    <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+                    <p className="text-stone-600 dark:text-stone-400 text-sm mb-1">Settlements</p>
+                    <p className="text-3xl font-bold text-[hsl(var(--success))]">
                       {supplierDetails.calculation_breakdown.counts.settlements}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Returns</p>
-                    <p className="text-3xl font-bold text-red-600 dark:text-red-400">
+                    <p className="text-stone-600 dark:text-stone-400 text-sm mb-1">Returns</p>
+                    <p className="text-3xl font-bold text-destructive">
                       {supplierDetails.calculation_breakdown.counts.returns}
                     </p>
                   </div>
@@ -1515,7 +1515,7 @@ const LedgerView = () => {
               {attachTarget?.kind === 'settlement' ? 'Attach Voucher Images' : 'Attach Voucher / Jewellery Images'}
             </DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-stone-600 dark:text-stone-400">
             Uploading for <b>{attachTarget?.label}</b>. Photos are compressed automatically before upload.
           </p>
           {attachTarget?.kind === 'entry' && (
@@ -1523,26 +1523,26 @@ const LedgerView = () => {
               <button
                 type="button"
                 onClick={() => setAttachField('voucher_images')}
-                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${
+                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${
                   attachField === 'voucher_images'
-                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                    : 'border-gray-200 text-gray-600 hover:border-indigo-300'
+                    ? 'border-border bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
+                    : 'border-stone-200 text-stone-600 dark:text-stone-300 hover:border-border'
                 }`}
               >
                 Voucher images
-                <span className="block text-xs font-normal text-gray-500 mt-0.5">Entry-level receipt pages</span>
+                <span className="block text-xs font-normal text-stone-500 dark:text-stone-400 mt-0.5">Entry-level receipt pages</span>
               </button>
               <button
                 type="button"
                 onClick={() => setAttachField('jewellery_images')}
-                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${
+                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${
                   attachField === 'jewellery_images'
-                    ? 'border-purple-600 bg-purple-50 text-purple-700'
-                    : 'border-gray-200 text-gray-600 hover:border-purple-300'
+                    ? 'border-border bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
+                    : 'border-stone-200 text-stone-600 dark:text-stone-300 hover:border-border'
                 }`}
               >
                 Jewellery photos
-                <span className="block text-xs font-normal text-gray-500 mt-0.5">Attach to every item</span>
+                <span className="block text-xs font-normal text-stone-500 dark:text-stone-400 mt-0.5">Attach to every item</span>
               </button>
             </div>
           )}
@@ -1550,11 +1550,11 @@ const LedgerView = () => {
             type="button"
             onClick={() => attachInputRef.current?.click()}
             disabled={attaching}
-            className="w-full flex flex-col items-center justify-center py-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl hover:border-indigo-500 transition-all"
+            className="w-full flex flex-col items-center justify-center py-8 border-2 border-dashed border-stone-300 dark:border-stone-600 rounded-xl hover:border-border transition-colors"
           >
-            <Upload className="w-10 h-10 text-gray-400 mb-2" />
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Click to select images</span>
-            <span className="text-xs text-gray-500 mt-1">JPG, PNG, WebP — select multiple</span>
+            <Upload className="w-10 h-10 text-stone-500 dark:text-stone-400 mb-2" />
+            <span className="text-sm font-medium text-stone-700 dark:text-stone-300">Click to select images</span>
+            <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">JPG, PNG, WebP — select multiple</span>
           </button>
           <input
             ref={attachInputRef}
@@ -1571,11 +1571,11 @@ const LedgerView = () => {
             <div className="grid grid-cols-4 gap-2">
               {attachFiles.map((f, idx) => (
                 <div key={`${f.name}-${idx}`} className="relative">
-                  <img src={URL.createObjectURL(f)} alt={f.name} className="w-full h-16 object-cover rounded-lg border border-gray-200" />
+                  <img src={URL.createObjectURL(f)} alt={f.name} className="w-full h-16 object-cover rounded-lg border border-stone-200" />
                   <button
                     type="button"
                     onClick={() => setAttachFiles(prev => prev.filter((_, i) => i !== idx))}
-                    className="absolute -top-1.5 -right-1.5 bg-red-600 text-white p-0.5 rounded-full"
+                    className="absolute -top-1.5 -right-1.5 bg-destructive text-white p-0.5 rounded-full"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1590,7 +1590,7 @@ const LedgerView = () => {
             <Button
               onClick={handleAttachUpload}
               disabled={!attachFiles.length || attaching}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0]"
             >
               {attaching ? 'Uploading...' : `Attach ${attachFiles.length || ''} image${attachFiles.length === 1 ? '' : 's'}`}
             </Button>

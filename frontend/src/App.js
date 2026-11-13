@@ -1097,9 +1097,9 @@ function App() {
                         width: '100%',
                       },
                       classNames: {
-                        toast: 'bg-white dark:bg-gray-800 border-l-4 border-emerald-500 dark:border-emerald-600 shadow-lg',
-                        title: 'text-gray-900 dark:text-gray-100 font-semibold text-sm',
-                        description: 'text-gray-700 dark:text-gray-300 text-xs',
+                        toast: 'bg-white dark:bg-stone-800 border-l-4 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-lg',
+                        title: 'text-stone-900 dark:text-stone-100 font-semibold text-sm',
+                        description: 'text-stone-700 dark:text-stone-300 text-xs',
                         success: 'border-l-emerald-500 dark:border-l-emerald-600',
                         error: 'border-l-red-500 dark:border-l-red-600',
                         warning: 'border-l-amber-500 dark:border-l-amber-600',

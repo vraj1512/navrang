@@ -58,7 +58,7 @@ export default function Customer360() {
 
   if (loading) return (
     <AppLayout>
-      <div className="flex items-center justify-center py-32 text-gray-400">
+      <div className="flex items-center justify-center py-32 text-stone-500 dark:text-stone-400">
         <RefreshCw size={24} className="animate-spin" />
       </div>
       <BottomNavigation />
@@ -67,9 +67,9 @@ export default function Customer360() {
 
   if (!data) return (
     <AppLayout>
-      <div className="flex flex-col items-center justify-center py-32 text-gray-400">
+      <div className="flex flex-col items-center justify-center py-32 text-stone-500 dark:text-stone-400">
         <span className="text-sm">Customer not found</span>
-        <button onClick={() => navigate(-1)} className="mt-4 text-emerald-600 text-sm font-semibold">Go back</button>
+        <button onClick={() => navigate(-1)} className="mt-4 text-[hsl(var(--success))] text-sm font-semibold">Go back</button>
       </div>
       <BottomNavigation />
     </AppLayout>
@@ -164,24 +164,24 @@ export default function Customer360() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
-        <button onClick={() => navigate(-1)} className="text-gray-700"><ChevronLeft size={22} /></button>
-        <span className="font-bold text-gray-900 text-sm truncate max-w-[200px]">{c.name}</span>
-        <button onClick={() => navigate('/pos')} className="bg-emerald-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1">
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+        <button onClick={() => navigate(-1)} className="text-stone-700 dark:text-stone-300"><ChevronLeft size={22} /></button>
+        <span className="font-bold text-stone-900 dark:text-stone-100 text-sm truncate max-w-[200px]">{c.name}</span>
+        <button onClick={() => navigate('/pos')} className="bg-[hsl(var(--success))] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1">
           <Plus size={12} /> Bill
         </button>
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center gap-4 px-6 py-4 border-b border-gray-100 bg-white">
-        <button onClick={() => navigate('/customers')} className="text-gray-500 hover:text-gray-800 text-sm flex items-center gap-1">
+      <div className="hidden md:flex items-center gap-4 px-6 py-4 border-b border-stone-100 bg-white">
+        <button onClick={() => navigate('/customers')} className="text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-100 text-sm flex items-center gap-1">
           <ChevronLeft size={16} /> Customers
         </button>
-        <span className="text-gray-300">/</span>
-        <span className="font-bold text-gray-900">{c.name}</span>
+        <span className="text-stone-300">/</span>
+        <span className="font-bold text-stone-900 dark:text-stone-100">{c.name}</span>
         <div className="ml-auto flex gap-2">
           {c.contact && (
-            <a href={`https://wa.me/91${c.contact}`} target="_blank" rel="noreferrer" className="border border-gray-200 text-sm text-gray-700 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+            <a href={`https://wa.me/91${c.contact}`} target="_blank" rel="noreferrer" className="border border-stone-200 text-sm text-stone-700 dark:text-stone-300 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <Phone size={14} /> WhatsApp
             </a>
           )}
@@ -189,12 +189,12 @@ export default function Customer360() {
             <a
               href={`https://wa.me/91${c.contact}?text=${encodeURIComponent(`Navrang Jewellers: Dear ${c.name}, your pending balance is ${fmt(s.total_invoice_outstanding || s.net_balance)}. Kindly clear at your earliest convenience. Thank you!`)}`}
               target="_blank" rel="noreferrer"
-              className="border border-amber-300 text-amber-700 text-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-amber-50"
+              className="border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] text-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
             >
               <Send size={14} /> Reminder
             </a>
           )}
-          <button onClick={() => navigate('/pos')} className="bg-emerald-600 text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5">
+          <button onClick={() => navigate('/pos')} className="bg-[hsl(var(--success))] text-white text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5">
             <Plus size={14} /> New Bill
           </button>
         </div>
@@ -202,17 +202,17 @@ export default function Customer360() {
 
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
         {/* Profile card */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 mb-4">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-stone-100 mb-4">
           <div className="flex items-start gap-4">
-            <div className="w-14 h-14 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
+            <div className="w-14 h-14 rounded-full bg-[hsl(var(--success))] flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
               {initials(c.name)}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="font-bold text-gray-900 text-base">{c.name}</div>
-              {c.father_name && <div className="text-xs text-gray-500">S/o {c.father_name}</div>}
-              {c.contact && <div className="text-sm text-gray-500 flex items-center gap-1 mt-0.5"><Phone size={12} /> {c.contact}</div>}
+              <div className="font-bold text-stone-900 dark:text-stone-100 text-base">{c.name}</div>
+              {c.father_name && <div className="text-xs text-stone-500 dark:text-stone-400">S/o {c.father_name}</div>}
+              {c.contact && <div className="text-sm text-stone-500 dark:text-stone-400 flex items-center gap-1 mt-0.5"><Phone size={12} /> {c.contact}</div>}
               {(c.city || c.address) && (
-                <div className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
+                <div className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1 mt-0.5">
                   <MapPin size={11} />
                   {[c.address, c.village, c.city, c.state].filter(Boolean).join(', ')}
                   {c.pincode && ` - ${c.pincode}`}
@@ -224,32 +224,32 @@ export default function Customer360() {
 
         {/* KPIs */}
         <div className="grid grid-cols-3 gap-2 mb-4">
-          <div className="bg-emerald-50 rounded-2xl px-3 py-3">
-            <div className="text-[10px] font-bold tracking-wide text-emerald-600">PURCHASES</div>
-            <div className="font-bold text-base mt-0.5 text-emerald-600 tabular-nums">{fmt(s.total_purchases)}</div>
-            <div className="text-[10px] text-emerald-500">{s.total_invoices || 0} invoices</div>
+          <div className="bg-[hsl(var(--success)/0.08)] rounded-2xl px-3 py-3">
+            <div className="text-[10px] font-bold tracking-wide text-[hsl(var(--success))]">PURCHASES</div>
+            <div className="font-bold text-base mt-0.5 text-[hsl(var(--success))] tabular-nums">{fmt(s.total_purchases)}</div>
+            <div className="text-[10px] text-[hsl(var(--success))]">{s.total_invoices || 0} invoices</div>
           </div>
-          <div className="bg-blue-50 rounded-2xl px-3 py-3">
-            <div className="text-[10px] font-bold tracking-wide text-blue-600">ADVANCE</div>
-            <div className="font-bold text-base mt-0.5 text-blue-600 tabular-nums">{fmt(s.total_advance_active)}</div>
+          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-2xl px-3 py-3">
+            <div className="text-[10px] font-bold tracking-wide text-[#5C4A3F] dark:text-[#CBBBA9]">ADVANCE</div>
+            <div className="font-bold text-base mt-0.5 text-[#5C4A3F] dark:text-[#CBBBA9] tabular-nums">{fmt(s.total_advance_active)}</div>
           </div>
-          <div className={`rounded-2xl px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-red-50 border border-red-200' : 'bg-amber-50'}`}>
-            <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>BALANCE DUE</div>
-            <div className={`font-bold text-base mt-0.5 tabular-nums ${s.total_invoice_outstanding > 0 ? 'text-red-600' : 'text-amber-600'}`}>
+          <div className={`rounded-2xl px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]'}`}>
+            <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>BALANCE DUE</div>
+            <div className={`font-bold text-base mt-0.5 tabular-nums ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
               {fmt(s.total_invoice_outstanding || s.net_balance)}
             </div>
-            {s.total_invoice_outstanding > 0 && <div className="text-[9px] text-red-400 mt-0.5">from invoices</div>}
+            {s.total_invoice_outstanding > 0 && <div className="text-[9px] text-destructive mt-0.5">from invoices</div>}
           </div>
         </div>
 
         {/* Tabs — scrollable on very small screens */}
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-4 overflow-x-auto scrollbar-hide">
+        <div className="flex gap-1 bg-stone-100 rounded-xl p-1 mb-4 overflow-x-auto scrollbar-hide">
           {TABS.map((tab, i) => (
             <button
               key={tab}
               onClick={() => setActiveTab(i)}
               className={`flex-1 min-w-[80px] py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-                activeTab === i ? 'bg-white text-gray-900 shadow-sm font-semibold' : 'text-gray-500'
+                activeTab === i ? 'bg-white text-stone-900 dark:text-stone-100 shadow-sm font-semibold' : 'text-stone-500 dark:text-stone-400'
               }`}
             >
               {tab}
@@ -265,35 +265,35 @@ export default function Customer360() {
           <div className="flex flex-col gap-2.5">
             {/* Outstanding invoices banner */}
             {invoices.filter(inv => inv.status === 'Finalized' && (inv.balance_due || 0) > 0.5).length > 0 && (
-              <div className="bg-red-50 border border-red-200 rounded-2xl p-3">
-                <div className="text-xs font-bold text-red-700 mb-2 flex items-center gap-1.5">
+              <div className="bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)] rounded-2xl p-3">
+                <div className="text-xs font-bold text-destructive mb-2 flex items-center gap-1.5">
                   ⚠️ Outstanding Balances
                 </div>
                 {invoices.filter(inv => inv.status === 'Finalized' && (inv.balance_due || 0) > 0.5).map(inv => (
-                  <div key={inv.id} className="flex items-center justify-between py-1.5 border-b border-red-100 last:border-0">
+                  <div key={inv.id} className="flex items-center justify-between py-1.5 border-b border-[hsl(var(--destructive)/0.3)] last:border-0">
                     <div>
-                      <span className="text-xs font-semibold text-gray-800">{inv.invoice_number}</span>
-                      <span className="text-[10px] text-gray-400 ml-2">
+                      <span className="text-xs font-semibold text-stone-800 dark:text-stone-100">{inv.invoice_number}</span>
+                      <span className="text-[10px] text-stone-500 dark:text-stone-400 ml-2">
                         {new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                       </span>
                       {inv.payment_due_date && (
-                        <span className={`text-[10px] ml-2 font-medium ${new Date(inv.payment_due_date) < new Date() ? 'text-red-600' : 'text-amber-600'}`}>
+                        <span className={`text-[10px] ml-2 font-medium ${new Date(inv.payment_due_date) < new Date() ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
                           Due: {new Date(inv.payment_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                           {new Date(inv.payment_due_date) < new Date() ? ' ⚠️ Overdue' : ''}
                         </span>
                       )}
                     </div>
-                    <span className="text-sm font-bold text-red-600">{fmt(inv.balance_due)}</span>
+                    <span className="text-sm font-bold text-destructive">{fmt(inv.balance_due)}</span>
                   </div>
                 ))}
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-red-200">
-                  <span className="text-xs font-bold text-red-700">Total Due</span>
-                  <span className="text-sm font-bold text-red-700">{fmt(invoices.filter(inv => inv.status === 'Finalized').reduce((s, i) => s + Math.max(0, i.balance_due || 0), 0))}</span>
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-[hsl(var(--destructive)/0.3)]">
+                  <span className="text-xs font-bold text-destructive">Total Due</span>
+                  <span className="text-sm font-bold text-destructive">{fmt(invoices.filter(inv => inv.status === 'Finalized').reduce((s, i) => s + Math.max(0, i.balance_due || 0), 0))}</span>
                 </div>
               </div>
             )}
             {invoices.length === 0 && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center text-gray-400 text-sm">
+              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No invoices yet
               </div>
             )}
@@ -307,25 +307,25 @@ export default function Customer360() {
         {activeTab === 1 && (
           <div className="flex flex-col gap-2.5">
             {advances.length === 0 && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center text-gray-400 text-sm">
+              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No advances on record
               </div>
             )}
             {advances.map(adv => (
-              <div key={adv.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+              <div key={adv.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      adv.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-600'
+                      adv.status === 'Active' ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
                     }`}>{adv.status}</span>
-                    <span className="text-xs text-gray-400 ml-2">
+                    <span className="text-xs text-stone-500 dark:text-stone-400 ml-2">
                       {adv.payment_method} · {new Date(adv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-emerald-600">{fmt(adv.amount)}</div>
+                    <div className="font-bold text-[hsl(var(--success))]">{fmt(adv.amount)}</div>
                     {adv.remaining_amount < adv.amount && (
-                      <div className="text-[10px] text-amber-600">Left: {fmt(adv.remaining_amount)}</div>
+                      <div className="text-[10px] text-[#9C7530] dark:text-[#C89B4B]">Left: {fmt(adv.remaining_amount)}</div>
                     )}
                   </div>
                 </div>
@@ -338,19 +338,19 @@ export default function Customer360() {
         {activeTab === 2 && (
           <div className="flex flex-col gap-2.5">
             {sales.length === 0 && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center text-gray-400 text-sm">
+              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No ledger entries
               </div>
             )}
             {sales.map(entry => (
-              <div key={entry.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-center justify-between">
+              <div key={entry.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-medium text-gray-900">{entry.description || entry.transaction_type}</div>
-                  <div className="text-xs text-gray-400">
+                  <div className="text-sm font-medium text-stone-900 dark:text-stone-100">{entry.description || entry.transaction_type}</div>
+                  <div className="text-xs text-stone-500 dark:text-stone-400">
                     {new Date(entry.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </div>
                 </div>
-                <div className={`font-bold ${entry.transaction_type === 'credit' ? 'text-red-600' : 'text-emerald-600'}`}>
+                <div className={`font-bold ${entry.transaction_type === 'credit' ? 'text-destructive' : 'text-[hsl(var(--success))]'}`}>
                   {entry.transaction_type === 'credit' ? '-' : '+'}{fmt(entry.amount)}
                 </div>
               </div>
@@ -361,20 +361,20 @@ export default function Customer360() {
         {activeTab === 3 && (
           <div className="space-y-4">
             {crmData.segments.length > 0 && (
-              <div className="bg-white border border-gray-100 rounded-xl p-4">
-                <div className="text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Live segments</div>
+              <div className="bg-white border border-stone-100 rounded-xl p-4">
+                <div className="text-xs font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wide mb-2">Live segments</div>
                 <div className="flex flex-wrap gap-1.5">
                   {crmData.segments.map(segment => (
-                    <span key={segment.key} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{segment.label}</span>
+                    <span key={segment.key} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border border-[hsl(var(--success)/0.3)]">{segment.label}</span>
                   ))}
                 </div>
               </div>
             )}
 
-            <form onSubmit={saveInteraction} className="bg-white border border-gray-100 rounded-xl p-4 space-y-3">
-              <div className="flex items-center gap-2"><MessageSquareText size={16} className="text-emerald-700" /><h2 className="text-sm font-bold text-gray-900">Log interaction</h2></div>
+            <form onSubmit={saveInteraction} className="bg-white border border-stone-100 rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-2"><MessageSquareText size={16} className="text-[hsl(var(--success))]" /><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Log interaction</h2></div>
               <div className="grid grid-cols-2 gap-2">
-                <select value={interactionForm.interaction_type} onChange={e => setInteractionForm(form => ({ ...form, interaction_type: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                <select value={interactionForm.interaction_type} onChange={e => setInteractionForm(form => ({ ...form, interaction_type: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white">
                   <option value="showroom_visit">Showroom visit</option>
                   <option value="phone_call">Phone call</option>
                   <option value="whatsapp">WhatsApp</option>
@@ -383,68 +383,68 @@ export default function Customer360() {
                   <option value="service">Service</option>
                   <option value="note">Note</option>
                 </select>
-                <select value={interactionForm.outcome} onChange={e => setInteractionForm(form => ({ ...form, outcome: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                <select value={interactionForm.outcome} onChange={e => setInteractionForm(form => ({ ...form, outcome: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white">
                   <option value="open">Open</option>
                   <option value="follow_up">Follow-up needed</option>
                   <option value="completed">Completed</option>
                   <option value="not_interested">Not interested</option>
                 </select>
               </div>
-              <textarea value={interactionForm.summary} onChange={e => setInteractionForm(form => ({ ...form, summary: e.target.value }))} maxLength={1000} rows={3} placeholder="What did the customer ask for or decide?" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-y" />
+              <textarea value={interactionForm.summary} onChange={e => setInteractionForm(form => ({ ...form, summary: e.target.value }))} maxLength={1000} rows={3} placeholder="What did the customer ask for or decide?" className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm resize-y" />
               {interactionForm.outcome === 'follow_up' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input type="date" value={interactionForm.follow_up_at} onChange={e => setInteractionForm(form => ({ ...form, follow_up_at: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-                  <input value={interactionForm.follow_up_note} onChange={e => setInteractionForm(form => ({ ...form, follow_up_note: e.target.value }))} maxLength={300} placeholder="Follow-up note" className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                  <input type="date" value={interactionForm.follow_up_at} onChange={e => setInteractionForm(form => ({ ...form, follow_up_at: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm" />
+                  <input value={interactionForm.follow_up_note} onChange={e => setInteractionForm(form => ({ ...form, follow_up_note: e.target.value }))} maxLength={300} placeholder="Follow-up note" className="border border-stone-200 rounded-lg px-3 py-2 text-sm" />
                 </div>
               )}
-              <button disabled={crmSaving} className="bg-emerald-700 text-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save interaction</button>
+              <button disabled={crmSaving} className="bg-[hsl(var(--success))] text-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save interaction</button>
             </form>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2"><Clock3 size={16} className="text-blue-700" /><h2 className="text-sm font-bold text-gray-900">Timeline</h2></div>
-              <p className="text-xs text-gray-500">Recorded purchases, messages, reminders and notes. Drafts and WhatsApp link clicks are not sent messages.</p>
+              <div className="flex items-center gap-2"><Clock3 size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Timeline</h2></div>
+              <p className="text-xs text-stone-500 dark:text-stone-400">Recorded purchases, messages, reminders and notes. Drafts and WhatsApp link clicks are not sent messages.</p>
               <div className="flex flex-wrap gap-2" aria-label="Timeline filters">
-                {['all', 'purchase', 'message', 'reminder', 'note', 'interaction'].map(type => <button key={type} onClick={() => setTimelineFilter(type)} aria-pressed={timelineFilter === type} className={`text-xs px-3 py-1 rounded-full border ${timelineFilter === type ? 'bg-emerald-700 text-white' : 'bg-white text-gray-600'}`}>{type === 'all' ? 'All activity' : `${type[0].toUpperCase()}${type.slice(1)}s`}</button>)}
+                {['all', 'purchase', 'message', 'reminder', 'note', 'interaction'].map(type => <button key={type} onClick={() => setTimelineFilter(type)} aria-pressed={timelineFilter === type} className={`text-xs px-3 py-1 rounded-full border ${timelineFilter === type ? 'bg-[hsl(var(--success))] text-white' : 'bg-white text-stone-600 dark:text-stone-300'}`}>{type === 'all' ? 'All activity' : `${type[0].toUpperCase()}${type.slice(1)}s`}</button>)}
               </div>
-              {timelineError ? <div role="alert" className="text-sm text-red-700">Timeline could not be loaded. <button onClick={refreshCrm} className="underline">Retry</button></div> : <>
-              {timeline.message_scope === 'explicit_customer_links' && <p className="text-xs text-amber-700">Phone-only messages are excluded when a contact is missing or shared. Only explicitly linked messages are shown.</p>}
-              {timeline.truncated && <p className="text-xs text-amber-700">Showing the latest recorded activity. Older records may not appear here.</p>}
-              {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).length === 0 && <div className="border border-dashed border-gray-200 rounded-xl p-6 text-center text-sm text-gray-400">No recorded {timelineFilter === 'all' ? 'activity' : `${timelineFilter}s`} for this customer</div>}
+              {timelineError ? <div role="alert" className="text-sm text-destructive">Timeline could not be loaded. <button onClick={refreshCrm} className="underline">Retry</button></div> : <>
+              {timeline.message_scope === 'explicit_customer_links' && <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">Phone-only messages are excluded when a contact is missing or shared. Only explicitly linked messages are shown.</p>}
+              {timeline.truncated && <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">Showing the latest recorded activity. Older records may not appear here.</p>}
+              {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).length === 0 && <div className="border border-dashed border-stone-200 rounded-xl p-6 text-center text-sm text-stone-500 dark:text-stone-400">No recorded {timelineFilter === 'all' ? 'activity' : `${timelineFilter}s`} for this customer</div>}
               {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).map(event => (
-                <div key={event.id} className="bg-white border border-gray-100 rounded-xl p-3">
+                <div key={event.id} className="bg-white border border-stone-100 rounded-xl p-3">
                   <div className="flex justify-between gap-2">
-                    <span className="text-xs font-bold text-gray-800">{(event.interaction_type || event.type).replaceAll('_', ' ')}{event.direction ? ` · ${event.direction === 'in' ? 'Incoming' : event.direction === 'out' ? 'Outgoing' : 'Internal'}` : ''}</span>
-                    {event.status && <span className="text-xs text-gray-500">{event.status.replaceAll('_', ' ')}</span>}
+                    <span className="text-xs font-bold text-stone-800 dark:text-stone-100">{(event.interaction_type || event.type).replaceAll('_', ' ')}{event.direction ? ` · ${event.direction === 'in' ? 'Incoming' : event.direction === 'out' ? 'Outgoing' : 'Internal'}` : ''}</span>
+                    {event.status && <span className="text-xs text-stone-500 dark:text-stone-400">{event.status.replaceAll('_', ' ')}</span>}
                   </div>
-                  <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap break-words">{event.summary || 'No text recorded'}</p>
-                  {event.amount != null && <div className="text-sm font-semibold text-gray-800 mt-1">{fmt(event.amount)}</div>}
-                  <div className="text-[11px] text-gray-400 mt-1">{event.staff ? `${event.staff} · ` : ''}{event.at && !Number.isNaN(new Date(event.at).getTime()) ? new Date(event.at).toLocaleString('en-IN') : 'Date not recorded'} · {event.source.replaceAll('_', ' ')}</div>
-                  {event.due_at && <div className="text-xs text-blue-700 mt-1">Due: {event.due_at.slice(0, 10)}</div>}
-                  {event.follow_up_at && <div className="flex items-center justify-between gap-2 mt-1"><span className="text-xs text-blue-700">Follow up: {event.follow_up_at.slice(0, 10)}{event.follow_up_note ? ` · ${event.follow_up_note}` : ''}</span>{event.source === 'customer_interactions' && event.status !== 'completed' && <button disabled={crmSaving} onClick={() => completeInteraction(event.source_id)} className="p-2 text-emerald-700 rounded-lg" aria-label="Complete follow-up"><CheckCircle2 size={17} /></button>}</div>}
-                  {event.completion_note && <p className="text-xs text-gray-600 mt-1">{event.completion_note}</p>}
+                  <p className="text-sm text-stone-700 dark:text-stone-300 mt-1 whitespace-pre-wrap break-words">{event.summary || 'No text recorded'}</p>
+                  {event.amount != null && <div className="text-sm font-semibold text-stone-800 dark:text-stone-100 mt-1">{fmt(event.amount)}</div>}
+                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">{event.staff ? `${event.staff} · ` : ''}{event.at && !Number.isNaN(new Date(event.at).getTime()) ? new Date(event.at).toLocaleString('en-IN') : 'Date not recorded'} · {event.source.replaceAll('_', ' ')}</div>
+                  {event.due_at && <div className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">Due: {event.due_at.slice(0, 10)}</div>}
+                  {event.follow_up_at && <div className="flex items-center justify-between gap-2 mt-1"><span className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9]">Follow up: {event.follow_up_at.slice(0, 10)}{event.follow_up_note ? ` · ${event.follow_up_note}` : ''}</span>{event.source === 'customer_interactions' && event.status !== 'completed' && <button disabled={crmSaving} onClick={() => completeInteraction(event.source_id)} className="p-2 text-[hsl(var(--success))] rounded-lg" aria-label="Complete follow-up"><CheckCircle2 size={17} /></button>}</div>}
+                  {event.completion_note && <p className="text-xs text-stone-600 dark:text-stone-300 mt-1">{event.completion_note}</p>}
                 </div>
               ))}
               </>}
             </div>
 
-            <form onSubmit={saveProposal} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-              <div className="flex items-center gap-2"><Sparkles size={16} className="text-violet-700" /><h2 className="text-sm font-bold text-gray-900">Draft review</h2></div>
-              <select value={proposalForm.kind} onChange={e => setProposalForm(form => ({ ...form, kind: e.target.value }))} className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+            <form onSubmit={saveProposal} className="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-2"><Sparkles size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Draft review</h2></div>
+              <select value={proposalForm.kind} onChange={e => setProposalForm(form => ({ ...form, kind: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white">
                 <option value="whatsapp_draft">WhatsApp draft</option>
                 <option value="follow_up">Follow-up draft</option>
                 <option value="customer_summary">Customer summary</option>
               </select>
-              <textarea value={proposalForm.proposed_text} onChange={e => setProposalForm(form => ({ ...form, proposed_text: e.target.value }))} maxLength={2000} rows={3} placeholder="Write or paste a proposed draft for review" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-y bg-white" />
-              <button disabled={crmSaving} className="border border-violet-300 text-violet-800 bg-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save for review</button>
-              <p className="text-[11px] leading-4 text-slate-500">Approved drafts remain drafts. Staff must copy, verify, and send any customer message through the authorized workflow.</p>
+              <textarea value={proposalForm.proposed_text} onChange={e => setProposalForm(form => ({ ...form, proposed_text: e.target.value }))} maxLength={2000} rows={3} placeholder="Write or paste a proposed draft for review" className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm resize-y bg-white" />
+              <button disabled={crmSaving} className="border border-border text-[#5C4A3F] dark:text-[#CBBBA9] bg-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save for review</button>
+              <p className="text-[11px] leading-4 text-stone-500 dark:text-stone-400">Approved drafts remain drafts. Staff must copy, verify, and send any customer message through the authorized workflow.</p>
             </form>
 
             {crmData.proposals.length > 0 && <div className="space-y-2">
               {crmData.proposals.map(proposal => (
-                <div key={proposal.id} className="bg-white border border-gray-100 rounded-xl p-3">
-                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-gray-700">{proposal.kind.replaceAll('_', ' ')}</span><span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">{proposal.status.replaceAll('_', ' ')}</span></div>
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap mt-2">{proposal.proposed_text}</p>
-                  {proposal.status === 'pending_review' && <div className="flex gap-2 mt-3"><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'approved')} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'dismissed')} className="text-xs font-semibold text-red-700">Dismiss</button></div>}
+                <div key={proposal.id} className="bg-white border border-stone-100 rounded-xl p-3">
+                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-stone-700 dark:text-stone-300">{proposal.kind.replaceAll('_', ' ')}</span><span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 dark:text-stone-300">{proposal.status.replaceAll('_', ' ')}</span></div>
+                  <p className="text-sm text-stone-700 dark:text-stone-300 whitespace-pre-wrap mt-2">{proposal.proposed_text}</p>
+                  {proposal.status === 'pending_review' && <div className="flex gap-2 mt-3"><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'approved')} className="text-xs font-semibold text-[hsl(var(--success))]">Approve</button><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'dismissed')} className="text-xs font-semibold text-destructive">Dismiss</button></div>}
                 </div>
               ))}
             </div>}
