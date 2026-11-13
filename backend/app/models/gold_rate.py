@@ -161,12 +161,16 @@ class TodayRateResponse(BaseModel):
     last_updated: str
     source: str
     source_updated_at: Optional[str] = None
+    # Set when the response was computed from a rate profile rather than
+    # the stored 24K/22K columns.
+    profile: Optional[str] = None
+    profile_plan: Optional[str] = None
 
     # Helper method to get rate by purity
     def get_rate(self, purity: str) -> float:
         """Get rate for a specific purity"""
         purity = purity.upper().replace(' ', '')
-        if purity in ['24K', '24', '999']:
+        if purity in ['24K', '24']:
             return self.rate_24k
         elif purity in ['22K', '22', '916']:
             return self.rate_22k

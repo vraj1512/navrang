@@ -631,7 +631,6 @@ export default function POSNew() {
 
   // Fetch today's gold rate on mount
   const [goldRates, setGoldRates] = useState(null);
-  const [rateSource, setRateSource] = useState('cash');
   const activeGoldRates = useMemo(() => {
     if (!quotationMode || !goldRates) return goldRates;
     return {
@@ -646,8 +645,7 @@ export default function POSNew() {
     };
   }, [goldRates, quotationMode]);
   useEffect(() => {
-    get('/gold-rates/today').then(r => setGoldRates(r.data || r)).catch(() => {});
-    get('/settings/pos-gold-rate-source').then(r => setRateSource((r.data || r).source === 'gst' ? 'gst' : 'cash')).catch(() => {});
+    get('/gold-rates/today?profile=billing').then(r => setGoldRates(r.data || r)).catch(() => {});
   }, []);
 
   // Today stat chip
@@ -803,7 +801,7 @@ export default function POSNew() {
   // Auto-fill metal rate when purity changes (verbatim)
   useEffect(() => {
     if (!activeGoldRates || !editing.purity) return;
-    const purityMap = { '24K': activeGoldRates.rate_24k, '22K': (rateSource === 'gst' ? (activeGoldRates.rate_22k_gst || activeGoldRates.rate_22k) : activeGoldRates.rate_22k), '21K': activeGoldRates.rate_21k || compute21KRate(activeGoldRates.rate_24k), '20K': activeGoldRates.rate_20k, '18K': activeGoldRates.rate_18k, '14K': activeGoldRates.rate_14k };
+    const purityMap = { '24K': activeGoldRates.rate_24k, '22K': activeGoldRates.rate_22k, '21K': activeGoldRates.rate_21k || compute21KRate(activeGoldRates.rate_24k), '20K': activeGoldRates.rate_20k, '18K': activeGoldRates.rate_18k, '14K': activeGoldRates.rate_14k };
     const rate = purityMap[editing.purity];
     if (rate) setEditing(p => (p.rate_splits || []).length ? p : ({ ...p, metal_rate: String(rate) }));
   }, [editing.purity, activeGoldRates]); // eslint-disable-line
