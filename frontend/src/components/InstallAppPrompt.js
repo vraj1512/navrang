@@ -114,20 +114,20 @@ export default function InstallAppPrompt() {
       className="fixed inset-x-0 bottom-0 z-[100] px-3"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="m-sheet mx-auto max-w-lg rounded-2xl border border-amber-200 bg-white p-3.5 shadow-xl">
+      <div className="m-sheet mx-auto max-w-lg rounded-2xl border border-border bg-card p-4 shadow-card-lg">
         <div className="flex items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-black">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-muted">
             <img src="/nj-icon-192.png" alt="" className="h-9 w-9 rounded-lg" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold text-gray-900">Install NJ app</div>
+            <div className="text-sm font-semibold text-foreground">Install NJ app</div>
             {showIosSteps ? (
-              <div className="mt-0.5 text-xs leading-5 text-gray-600">
+              <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
                 Tap <Share size={12} className="mx-0.5 inline -mt-0.5" /><b>Share</b> in Safari, then
                 <b> Add to Home Screen</b>. It then opens full screen like a normal app.
               </div>
             ) : (
-              <div className="mt-0.5 text-xs leading-5 text-gray-600">
+              <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
                 Add it to your home screen for full-screen use and faster opens.
               </div>
             )}
@@ -135,7 +135,7 @@ export default function InstallAppPrompt() {
               <button
                 type="button"
                 onClick={install}
-                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-[#7A1F2E]"
               >
                 <Download size={14} /> Install
               </button>

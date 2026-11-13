@@ -19,7 +19,7 @@ export default function AppLayout({ children, hideBottomNavigation = false }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-[#F7F4EF]">
+    <div className="flex min-h-screen bg-background">
       {/* Backdrop — mobile only, closes drawer on tap */}
       {sidebarOpen && (
         <div
