@@ -120,11 +120,41 @@ regression test. Files changed:
 | F7 | `_clamp` rejects non-finite values (`math.isfinite`) → profile defaults (92/75 etc.). | `rate_profiles.py` |
 | F8 | `money_round` docstring corrected (HALF-UP ≠ banker's); BUSINESS_RULES §1.5 rewritten with the owner rule, §1.7 now documents NET payments. | `money_utils.py`, `BUSINESS_RULES.md` |
 
-Still open (owner decisions, NOT code): D1 dust scrub (dry-run first via
-`backend/scripts/scrub_invoice_money_dust.py`), D4 INV/0057 ₹200 overpayment
-review, D5 IE1/0048 ₹38,980 line/subtotal gap review, D7 stock 4dp weights
-normalization, D8 long-term Decimal128/paise-integer storage migration.
-Never bulk-recompute finalized totals (D6 legacy convention).
+Still open (owner decisions, NOT code): D5 IE1/0048 ₹38,980 line/subtotal gap
+(explained below, owner verifying), D7 stock 4dp weights normalization, D8
+long-term Decimal128/paise-integer storage migration. Never bulk-recompute
+finalized totals (D6 legacy convention).
+
+## 6b. Data fixes APPLIED on production (2026-11-14, owner-approved)
+
+Executed via `backend/scripts/owner_data_fixes_2026_11_14.py` inside
+`nj-backend` (dry-run reviewed first, then `--apply` + `SCRUB_CONFIRM=YES`).
+Pre-change backup of all 31 documents:
+`/app/backups/owner_data_fixes_20261113T222102Z.json` (navrang-backups volume).
+
+- **D1 dust — DONE.** 30 documents cleaned (29 invoices + 1 settlement).
+  Only sub-paise float dust removed; every change preserves the 2dp paise
+  value (verified `delta2dp = 0.00` and book identity before/after on each).
+  The stock scrub's whole-rupee `grand_total` rule was deliberately NOT used:
+  it would have repriced 3 finalized bills (INV/0005 +₹0.08, INV/0061 −₹0.38,
+  INV/0044 +₹0.28). Those 3 grand_totals were verified UNCHANGED after the run.
+  Post-run scan: 0 dust documents remaining.
+- **D4 INV/0057 ₹200 overpay — DONE (owner: "we paid them back").**
+  Cash payment row 2 reduced 9860 → 9660; net paid now 30822 == grand_total,
+  balance_due stays 0. No `refunded_amount` marker was added: the app's
+  forged-Cashfree guard (`billing.py:_assert_no_forged_cashfree_payments`)
+  treats any refund marker as gateway-only and would have blocked future
+  edits of this Cash invoice.
+- **D5 IE1/0048 ₹38,980 gap — EXPLAINED, owner verifying (no change made).**
+  The gap is exactly the four Fixed making charges: Chain ₹11,920 + Bengals
+  ₹20,860 + Ring ₹3,100 + Ring ₹3,100 = ₹38,980. Each line's
+  `total_value_before_tax` includes making, but `total_price` (and the
+  invoice subtotal/grand_total ₹3,40,638) excludes it; `making_charge_amount`
+  is 0 while `making_charge_rate` carries the value (legacy IE1 pattern).
+  So the bill as finalized did NOT charge making. Owner to confirm whether
+  making was waived for Sabinaben Mahida (10-Jun-2026) or under-billed.
+  Also note: this invoice shows payments=[] and balance_due=₹3,40,638
+  (fully unpaid in the system) — owner to confirm offline payment.
 
 ## 7. Artifacts
 
