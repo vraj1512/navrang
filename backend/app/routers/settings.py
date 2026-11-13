@@ -2,6 +2,7 @@
 App Settings Router
 Manage app-wide settings like invoice theme preference.
 """
+from decimal import Decimal
 from typing import Any, Dict, Optional
 import logging
 import os
@@ -86,6 +87,132 @@ async def read_rate_profile(profile_id: str):
         return await get_rate_profile(profile_id)
     except KeyError:
         raise HTTPException(status_code=404, detail="Unknown rate profile")
+
+
+@router.get("/rate-profiles/{profile_id}/rates")
+async def read_rate_profile_rates(profile_id: str):
+    """Public read-only rate board for a profile, calculated by the ERP.
+
+    Consumers (WACRM's WhatsApp assistant, the website) must quote these
+    figures rather than re-deriving purities themselves. The ERP owns both
+    the percentages and the arithmetic, so a WhatsApp quote, a POS bill and
+    the rate card cannot drift apart.
+
+    Two traps this endpoint exists to close:
+      * The stored ``rate_22k_gst`` column is a flat 92% (the *billing*
+        percentage). Publishing it as "the 22K rate" quotes the billing
+        price to a customer instead of the profile's price.
+      * Each profile has its own percentages. ``website`` pct_20k is 84.6
+        while ``wacrm`` is 84.7, so borrowing another profile's numbers
+        silently misquotes by ~₹140 per 10g.
+
+    Rates come from ``_profile_rate_values`` — the same helper POS billing
+    uses — so the Decimal HALF-UP money rule (audit F2) applies here too.
+    """
+    # Imported lazily: gold_rates imports the rate-profile service, and a
+    # module-level import here would make the two routers circular.
+    from app.models.gold_rate import GoldRate
+    from app.routers.gold_rates import _profile_rate_values
+    from app.utils.datetime_utils import get_ist_now
+    from app.utils.money_utils import money_round, to_decimal
+
+    if profile_id not in PROFILE_IDS:
+        raise HTTPException(status_code=404, detail="Unknown rate profile")
+    try:
+        profile = await get_rate_profile(profile_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown rate profile")
+
+    record = await database.db.gold_rates.find_one(
+        {"deleted_at": None},
+        sort=[("rate_date", -1), ("updated_at", -1)],
+    )
+    if not record:
+        raise HTTPException(status_code=404, detail="No gold rate saved yet")
+
+    derived = _profile_rate_values(GoldRate(**record), profile)
+
+    def per_10g(field: str):
+        value = derived.get(field)
+        if value is None:
+            return None
+        # Per-gram is already HALF-UP to paise; scale exactly, never re-round
+        # a float product.
+        return float(money_round(to_decimal(value) * Decimal("10")))
+
+    gold_per_gram = {
+        "24k": derived.get("rate_24k"),
+        "22k": derived.get("rate_22k"),
+        "20k": derived.get("rate_20k"),
+        "18k": derived.get("rate_18k"),
+        "14k": derived.get("rate_14k"),
+    }
+    gold_per_10g = {
+        "24k": per_10g("rate_24k"),
+        "22k": per_10g("rate_22k"),
+        "20k": per_10g("rate_20k"),
+        "18k": per_10g("rate_18k"),
+        "14k": per_10g("rate_14k"),
+    }
+
+    # Silver is per kg: the Radhika market figure plus this profile's rupee
+    # markup, applied exactly once. Silver is optional context — a missing or
+    # unreadable snapshot must never take the gold board down with it.
+    silver_per_kg = {"chorsa": None, "999": None}
+    silver_as_of = None
+    try:
+        snapshot = await database.db.radhika_snapshots.find_one(
+            {}, sort=[("date", -1)]
+        )
+    except Exception as exc:  # noqa: BLE001 - gold must stay quotable
+        logging.warning("rate board: silver snapshot unavailable: %s", exc)
+        snapshot = None
+    if snapshot:
+        silver_as_of = snapshot.get("date")
+        items = snapshot.get("items") or {}
+        for key, item_key, markup_field in (
+            ("chorsa", "1k-98.2", "silver_chorsa_markup"),
+            ("999", "1k999", "silver_999_markup"),
+        ):
+            raw = (items.get(item_key) or {}).get("ltp")
+            if raw in (None, ""):
+                continue
+            try:
+                base = to_decimal(raw)
+            except (ArithmeticError, TypeError, ValueError):
+                continue
+            if not base.is_finite() or base <= 0:
+                continue
+            total = base + to_decimal(profile.get(markup_field) or 0)
+            silver_per_kg[key] = float(money_round(total))
+
+    rate_date = record.get("rate_date")
+    return {
+        "profile": profile_id,
+        "plan": profile.get("plan") or "cash",
+        "rate_date": rate_date,
+        "as_of": record.get("source_updated_at")
+        or record.get("updated_at")
+        or record.get("created_at"),
+        # A rate saved on an earlier day is not today's price. Consumers must
+        # not present it as current.
+        "stale": rate_date != get_ist_now().date().isoformat(),
+        "source": record.get("source") or "manual",
+        "market": record.get("market_name") or "Ahmedabad",
+        "cash_10g": record.get("cash_10g"),
+        "gst_10g": record.get("gst_10g"),
+        "gold_per_gram": gold_per_gram,
+        "gold_per_10g": gold_per_10g,
+        "silver_per_kg": silver_per_kg,
+        "silver_as_of": silver_as_of,
+        "percentages": {
+            "pct_22k": profile.get("pct_22k"),
+            "pct_20k": profile.get("pct_20k"),
+            "pct_18k": profile.get("pct_18k"),
+        },
+    }
+
+
 @router.get("/settings/login-geofence")
 async def get_login_geofence(current_user: dict = Depends(require_admin)):
     """Read the login-location policy. Admin only — it exposes the shop centre."""
