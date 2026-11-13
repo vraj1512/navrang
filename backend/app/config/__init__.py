@@ -209,6 +209,32 @@ class Config:
         'https://g.page/r/CchiW9Lj6uiqEAE/review',
     )
 
+    # ============ WACRM REVIEW SENDER ============
+    # The review button can move from AiSensy to WACRM without deleting the
+    # old path. Keep REVIEW_SENDER=aisensy until the WACRM template test passes.
+    REVIEW_SENDER: str = os.getenv('REVIEW_SENDER', 'aisensy').strip().lower()
+    WACRM_API_URL: str = os.getenv('WACRM_API_URL', 'https://crm.strixlab.ai').rstrip('/')
+    WACRM_API_KEY: str = os.getenv('WACRM_API_KEY', '')
+    WACRM_REVIEW_TEMPLATE_GUJARATI: str = os.getenv(
+        'WACRM_REVIEW_TEMPLATE_GUJARATI', 'googlereview_gujarati'
+    )
+    WACRM_REVIEW_LANGUAGE_GUJARATI: str = os.getenv(
+        'WACRM_REVIEW_LANGUAGE_GUJARATI', 'gu'
+    )
+    WACRM_REVIEW_TEMPLATE_ENGLISH: str = os.getenv(
+        'WACRM_REVIEW_TEMPLATE_ENGLISH', 'marketing_gujarati_21_10_2026_1671'
+    )
+    WACRM_REVIEW_LANGUAGE_ENGLISH: str = os.getenv(
+        'WACRM_REVIEW_LANGUAGE_ENGLISH', 'gu'
+    )
+
+    # Payment received template. Utility, no document header.
+    PAYMENT_NOTIFY_SENDER: str = os.getenv('PAYMENT_NOTIFY_SENDER', 'legacy').strip().lower()
+    WACRM_PAYMENT_TEMPLATE: str = os.getenv(
+        'WACRM_PAYMENT_TEMPLATE', 'money_credited_balance'
+    )
+    WACRM_PAYMENT_LANGUAGE: str = os.getenv('WACRM_PAYMENT_LANGUAGE', 'gu')
+
     # ============ META WHATSAPP CLOUD API (direct, optional) ============
     # AiSensy stays the sender for campaigns. This lane exists for what AiSensy
     # cannot do: webhooks (delivery truth), service messages inside the 24h

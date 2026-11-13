@@ -2501,8 +2501,6 @@ async def request_invoice_review(
 
     Ask after the bill, so only a finalized invoice qualifies.
     """
-    from app.services.aisensy_service import AiSensyError, send_review_request
-
     invoice = await database.db.invoices.find_one({"id": invoice_id, "deleted_at": None})
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
@@ -2544,14 +2542,31 @@ async def request_invoice_review(
         )
 
     name = str(invoice.get("customer_name") or "").strip()
-    try:
-        result = await send_review_request(
-            destination=phone,
-            user_name=name,
-            language=body.language,
-        )
-    except AiSensyError as exc:
-        raise HTTPException(status_code=exc.status_code or 502, detail=str(exc))
+    from app.config import Config
+
+    if Config.REVIEW_SENDER == "wacrm":
+        from app.services.aisensy_service import review_greeting
+        from app.services.wacrm_service import WacrmError, send_review_template
+
+        try:
+            result = await send_review_template(
+                destination=phone,
+                user_name=review_greeting(name),
+                language=body.language,
+            )
+        except WacrmError as exc:
+            raise HTTPException(status_code=exc.status_code or 502, detail=str(exc))
+    else:
+        from app.services.aisensy_service import AiSensyError, send_review_request
+
+        try:
+            result = await send_review_request(
+                destination=phone,
+                user_name=name,
+                language=body.language,
+            )
+        except AiSensyError as exc:
+            raise HTTPException(status_code=exc.status_code or 502, detail=str(exc))
 
     await create_audit_log(
         action="review_request_sent",
