@@ -2808,5 +2808,23 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(families): search households and set their religion and caste",commit:"e7359a63"},
     {type:"fix",title:"fix(customers): save quality-view segments and restore invoice phones on undo",commit:"fb71e01a"}
   ]}
+  {date:"2026-11-02",updates:[
+    {type:"fix",title:"fix(customers): stop null unique keys from blocking every create",commit:"fb9db042"},
+    {type:"fix",title:"fix(customers): treat a village name in the address field as no street",commit:"b5bb6f39"},
+    {type:"fix",title:"fix(customers): keep the Python and Mongo street checks in step",commit:"6cca5cab"},
+    {type:"fix",title:"fix(pos): find customers by every word, not the exact phrase",commit:"45dfa524"}
+  ]},
+  {date:"2026-11-03",updates:[
+    {type:"feat",title:"feat(challans): add unrefined gold with HSN 7108",commit:"edd5c2a5"},
+    {type:"test",title:"test(challans): pin unrefined gold to HSN 7108",commit:"3226680b"},
+    {type:"fix",title:"fix(ops): avoid snapshot temp-file race under overlapping runs",commit:"85b9d73f"},
+    {type:"fix",title:"fix(approvals): let the IE1 owner view actually approve NJ entries",commit:"9a04a2fc"}
+  ]},
+  {date:"2026-11-14",updates:[
+    {type:"feat",title:"feat(pos): price billing from ERP rate profiles",commit:"4b302bb9"},
+    {type:"feat",title:"feat(whatsapp): add WACRM review and payment sender lane",commit:"eb850428"},
+    {type:"fix",title:"fix(billing): count cancelled serials in counter repair and reset",commit:"66c77679"},
+    {type:"feat",title:"feat(payments): allow Cashfree 'verified' release policy in production",commit:"912c3482"}
+  ]},
 ];
 export default GIT_UPDATES;
