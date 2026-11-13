@@ -40,8 +40,8 @@
   "display_override": [
     "standalone"
   ],
-  "theme_color": "#D4AF37",
-  "background_color": "#000000",
+  "theme_color": "#5C0E1B",
+  "background_color": "#F7F4EF",
   "orientation": "any",
   "scope": "/",
   "categories": [

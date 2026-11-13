@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Fingerprint, Loader2, Shield, MapPin, RefreshCw } from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, Loader2, MapPin, RefreshCw } from 'lucide-react';
 import {
   registerBiometric,
   getBiometricName,
@@ -231,12 +231,12 @@ const Login = () => {
   // -- CHECKING phase: auto-auth in progress (brief spinner) --
   if (phase === 'checking') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="text-center">
-          <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-green-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
-            <Fingerprint className="w-10 h-10 text-white" />
+          <div className="w-20 h-20 bg-[#5C0E1B] rounded-3xl flex items-center justify-center mx-auto mb-6 border border-[#B58A3A] shadow-card">
+            <Fingerprint className="w-10 h-10 text-[#EBDCB6]" />
           </div>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">Checking device lock...</p>
+          <p className="text-muted-foreground text-sm">Checking device lock...</p>
         </div>
       </div>
     );
@@ -245,23 +245,23 @@ const Login = () => {
   // -- ENROLLMENT PROMPT: shown after first password login --
   if (showEnrollPrompt) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8 text-center m-enter">
-          <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-green-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
-            <Fingerprint className="w-10 h-10 text-white animate-pulse" />
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-sm bg-card border border-border rounded-card-lg shadow-card-lg p-8 text-center m-enter">
+          <div className="w-20 h-20 bg-[#5C0E1B] rounded-3xl flex items-center justify-center mx-auto mb-6 border border-[#B58A3A] shadow-card">
+            <Fingerprint className="w-10 h-10 text-[#EBDCB6]" />
           </div>
 
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+          <h2 className="text-2xl font-semibold text-foreground mb-2">
             Enable {biometricName}?
           </h2>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mb-8 leading-relaxed">
+          <p className="text-muted-foreground text-sm mb-8 leading-relaxed">
             Sign in instantly next time using {biometricName}. Your biometric data stays on your device and is never sent to our servers.
           </p>
 
           <button
             onClick={handleEnrollYes}
             disabled={enrollLoading}
-            className="w-full py-4 px-6 bg-gradient-to-r from-emerald-500 to-green-500 text-white font-semibold rounded-2xl shadow-lg transition-[box-shadow,transform] duration-150 [transition-timing-function:var(--motion-ease-out)] mb-3 flex items-center justify-center gap-2 disabled:opacity-70"
+            className="w-full py-4 px-6 bg-primary text-primary-foreground font-medium rounded-xl transition-colors hover:bg-[#7A1F2E] dark:hover:bg-[#D9C8AC] mb-3 flex items-center justify-center gap-2 disabled:opacity-70"
           >
             {enrollLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -274,7 +274,7 @@ const Login = () => {
           <button
             onClick={handleEnrollSkip}
             disabled={enrollLoading}
-            className="w-full py-3 px-6 text-gray-500 dark:text-gray-400 text-sm hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+            className="w-full py-3 px-6 text-muted-foreground text-sm hover:text-foreground transition-colors"
           >
             Not now
           </button>
@@ -285,24 +285,24 @@ const Login = () => {
 
   // -- MAIN LOGIN FORM --
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-sm mx-auto m-enter">
         {/* Logo / Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-500 to-green-600 rounded-2xl shadow-lg mb-4">
-            <Shield className="w-8 h-8 text-white" />
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-[#5C0E1B] rounded-2xl border border-[#B58A3A] shadow-card mb-4">
+            <span className="text-[#EBDCB6] font-bold text-xl">NJ</span>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Navrang</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">Jewellers Management System</p>
+          <h1 className="text-3xl font-semibold text-foreground">Navrang</h1>
+          <p className="text-muted-foreground mt-1 text-sm">Jewellers Management System</p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6 sm:p-8">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Sign in</h2>
+        <div className="bg-card border border-border rounded-card-lg shadow-card p-6 sm:p-8">
+          <h2 className="text-xl font-semibold text-foreground mb-6">Sign in</h2>
 
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             {/* Username */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Username
               </label>
               <input
@@ -312,14 +312,14 @@ const Login = () => {
                 onChange={handleChange}
                 required
                 autoComplete="username"
-                className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
+                className="w-full px-4 py-3 border border-input rounded-xl focus:ring-2 focus:ring-ring focus:border-ring transition-colors bg-card text-foreground placeholder:text-muted-foreground"
                 placeholder="Enter your username"
               />
             </div>
 
             {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Password
               </label>
               <div className="relative">
@@ -330,13 +330,13 @@ const Login = () => {
                   onChange={handleChange}
                   required
                   autoComplete="current-password"
-                  className="w-full px-4 py-3 pr-12 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400"
+                  className="w-full px-4 py-3 pr-12 border border-input rounded-xl focus:ring-2 focus:ring-ring focus:border-ring transition-colors bg-card text-foreground placeholder:text-muted-foreground"
                   placeholder="Enter your password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(prev => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -351,21 +351,21 @@ const Login = () => {
                 name="rememberMe"
                 checked={formData.rememberMe}
                 onChange={handleChange}
-                className="w-4 h-4 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
+                className="w-4 h-4 accent-[#5C0E1B] border-input rounded focus:ring-ring"
               />
-              <label htmlFor="rememberMe" className="text-sm text-gray-600 dark:text-gray-400">
+              <label htmlFor="rememberMe" className="text-sm text-muted-foreground">
                 Remember me for 8 hours
               </label>
             </div>
 
             {/* Login location gate */}
             {locationRequired && (
-              <div className={`rounded-xl border-2 p-3 text-xs flex items-start gap-2 ${
+              <div className={`rounded-xl border p-3 text-xs flex items-start gap-2 ${
                 locationState === 'ready'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:border-emerald-700 dark:text-emerald-400'
+                  ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
                   : locationState === 'blocked'
-                    ? 'border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300'
-                    : 'border-gray-200 bg-gray-50 text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300'
+                    ? 'border-[hsl(var(--warning)/0.4)] bg-[hsl(var(--warning)/0.08)] text-[hsl(var(--warning))]'
+                    : 'border-border bg-muted text-muted-foreground'
               }`}>
                 <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
                 <div className="flex-1">
@@ -390,7 +390,7 @@ const Login = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-500 to-green-500 text-white font-semibold rounded-xl shadow-md hover:from-emerald-600 hover:to-green-600 transition-colors flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
+              className="w-full py-3.5 px-6 bg-primary text-primary-foreground font-medium rounded-xl hover:bg-[#7A1F2E] dark:hover:bg-[#D9C8AC] transition-colors flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
             >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
               {isLoading ? 'Signing in...' : 'Sign in'}
@@ -401,16 +401,16 @@ const Login = () => {
           {biometricSupported && (
             <>
               <div className="flex items-center gap-3 my-5">
-                <div className="flex-1 h-px bg-gray-200 dark:bg-gray-600" />
-                <span className="text-xs text-gray-400 dark:text-gray-500">or</span>
-                <div className="flex-1 h-px bg-gray-200 dark:bg-gray-600" />
+                <div className="flex-1 h-px bg-border" />
+                <span className="text-xs text-muted-foreground">or</span>
+                <div className="flex-1 h-px bg-border" />
               </div>
 
               <button
                 type="button"
                 onClick={handleDeviceLockLogin}
                 disabled={biometricLoading}
-                className="w-full py-3.5 px-6 border-2 border-emerald-200 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 font-semibold rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+                className="w-full py-3.5 px-6 border border-input text-primary font-medium rounded-xl hover:bg-muted transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
               >
                 {biometricLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -423,7 +423,7 @@ const Login = () => {
           )}
         </div>
 
-        <p className="text-center text-xs text-gray-400 dark:text-gray-600 mt-6">
+        <p className="text-center text-xs text-muted-foreground mt-6">
           Secured with end-to-end encryption
         </p>
       </div>

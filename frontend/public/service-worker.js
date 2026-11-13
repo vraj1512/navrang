@@ -19,7 +19,7 @@
  * register() call in src/utils/notifications.js, then redeploy frontend.
  */
 
-const CACHE_NAME = 'navrang-static-v6';  // v6: offline card fits the phone width
+const CACHE_NAME = 'navrang-static-v7';  // v7: offline card in the paper palette
 
 // Precache ONLY the offline shell. Real HTML is never cached (see fetch below).
 const OFFLINE_URL = '/offline.html';

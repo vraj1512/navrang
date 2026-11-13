@@ -261,7 +261,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       {/* Sidebar — fixed drawer on mobile, permanent on desktop */}
       <aside
         className={[
-          'flex flex-col bg-white text-[#1F1612] flex-shrink-0',
+          'flex flex-col bg-card text-foreground flex-shrink-0',
           // Mobile: fixed drawer, pad bottom so content clears the bottom nav bar
           // pt: fixed elements escape the safe-area padding on .App, so an
           // installed iOS PWA put the logo and close button under the clock.
@@ -269,15 +269,15 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           'transition-transform [transition-duration:var(--motion-dur-drawer)] [transition-timing-function:var(--motion-ease-drawer)] motion-reduce:transition-none',
           isOpen ? 'translate-x-0' : '-translate-x-full',
           // Desktop: permanent sidebar, no bottom nav so remove the padding
-          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto md:pb-0 md:border-r md:border-[#F0E8D6]',
+          'md:relative md:translate-x-0 md:w-52 md:min-h-screen md:z-auto md:pb-0 md:border-r md:border-border',
         ].join(' ')}
       >
         {/* Logo row — close button on mobile */}
-        <div className="flex items-center gap-3 px-4 py-5 border-b border-[#F0E8D6] flex-shrink-0">
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-border flex-shrink-0">
           <span className="w-9 h-9 rounded-xl bg-[#5C0E1B] flex items-center justify-center text-[#EBDCB6] font-bold text-sm flex-shrink-0 border border-[#B58A3A]">
             NJ
           </span>
-          <span className="font-semibold text-sm leading-tight flex-1 text-[#1F1612]">
+          <span className="font-semibold text-sm leading-tight flex-1 text-foreground">
             {isSecondFirmMode ? (
               <span>
                 IE1 Firm
@@ -292,7 +292,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           {/* Close button — mobile only */}
           <button
             onClick={onClose}
-            className="md:hidden p-1.5 rounded-lg text-[#9A8674] hover:text-[#1F1612] hover:bg-[#FBF8F1] transition-colors -mr-1"
+            className="md:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors -mr-1"
             aria-label="Close menu"
           >
             <X size={18} />
@@ -311,8 +311,8 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                     onClick={() => toggleSection(index)}
                     className={`w-full flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       hasActiveChild
-                        ? 'bg-[#5C0E1B]/10 text-[#5C0E1B]'
-                        : 'text-[#5C4A3F] hover:bg-[#FBF8F1] hover:text-[#1F1612]'
+                        ? 'bg-[#F1ECE3] text-[#5C0E1B] dark:bg-[#2A231D] dark:text-[#F1EAE0]'
+                        : 'text-[#5C4A3F] hover:bg-[#F1ECE3] hover:text-[#1F1612] dark:text-[#CBBBA9] dark:hover:bg-[#2A231D] dark:hover:text-[#F1EAE0]'
                     }`}
                   >
                     <item.icon size={16} />
@@ -324,7 +324,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                   </button>
 
                   {isOpenSection && (
-                    <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-[#F0E8D6] pl-2">
+                    <div className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-border pl-2">
                       {item.children.map(child => {
                         const isActive = childIsActive(child, location);
                         return (
@@ -333,8 +333,8 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                             to={child.path}
                             className={`flex items-center gap-2.5 px-2.5 py-2.5 md:py-2 rounded-lg text-xs font-medium transition-colors ${
                               isActive
-                                ? 'bg-[#5C0E1B] text-[#EBDCB6]'
-                                : 'text-[#9A8674] hover:bg-[#FBF8F1] hover:text-[#5C4A3F]'
+                                ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD]'
+                                : 'text-muted-foreground hover:bg-[#F1ECE3] hover:text-foreground dark:hover:bg-[#2A231D]'
                             }`}
                           >
                             <child.icon size={13} />
@@ -358,8 +358,8 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                 to={item.path}
                 className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-[#5C0E1B] text-[#EBDCB6]'
-                    : 'text-[#5C4A3F] hover:bg-[#FBF8F1] hover:text-[#1F1612]'
+                    ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD]'
+                    : 'text-[#5C4A3F] hover:bg-[#F1ECE3] hover:text-[#1F1612] dark:text-[#CBBBA9] dark:hover:bg-[#2A231D] dark:hover:text-[#F1EAE0]'
                 } ${item.mobileOnly ? 'md:hidden' : ''}`}
               >
                 <item.icon size={16} />
@@ -377,7 +377,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           <span
             className={[
               'text-[10px] font-mono transition-colors',
-              isSecondFirmMode ? 'text-[#9C7530] font-bold' : 'text-[#9A8674]',
+              isSecondFirmMode ? 'text-[#9C7530] dark:text-[#C89B4B] font-bold' : 'text-muted-foreground',
             ].join(' ')}
           >
             {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}

@@ -57,8 +57,8 @@ const BottomNavigation = () => {
 
   return (
     <nav
-      className="fixed left-3 right-3 z-50 bg-white rounded-3xl border border-[#F0E8D6] shadow-[0_12px_34px_rgba(60,40,20,0.14)] md:hidden"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
+      className="fixed left-3 right-3 z-50 bg-card rounded-3xl border border-border shadow-card-lg md:hidden"
+      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 8px)' }}
     >
       <div className="flex items-stretch px-2 py-2">
         {/* Regular nav tabs */}
@@ -73,23 +73,23 @@ const BottomNavigation = () => {
                 'flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap',
                 'transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]',
                 'active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
-                active ? 'text-[#9C7530]' : 'text-[#9A8674] active:text-[#5C4A3F]',
+                active ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-muted-foreground active:text-foreground',
               ].join(' ')}
             >
               {id === 'pos' ? (
                 <div className={[
-                  'w-14 h-14 rounded-2xl flex items-center justify-center -mt-8 mb-0.5 border-4 border-white',
+                  'w-14 h-14 rounded-2xl flex items-center justify-center -mt-8 mb-0.5 border-4 border-card',
                   'transition-colors [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] motion-reduce:transition-none',
                   active
-                    ? 'bg-[#B58A3A] text-[#241608] shadow-[0_10px_22px_rgba(150,110,40,0.4)]'
-                    : 'bg-[#5C0E1B] text-[#EBDCB6] shadow-[0_10px_22px_rgba(92,14,27,0.4)]',
+                    ? 'bg-[#B58A3A] text-[#241608] shadow-card'
+                    : 'bg-[#5C0E1B] text-[#EBDCB6] shadow-card',
                 ].join(' ')}>
-                  <Icon className="w-6 h-6" />
+                  <Icon className="w-6 h-6" strokeWidth={1.8} />
                 </div>
               ) : (
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
+                <Icon className="w-5 h-5" strokeWidth={1.8} />
               )}
-              <span className={`text-[10px] font-semibold leading-none ${active ? '' : 'font-medium'} ${id === 'pos' ? 'text-[#9C7530]' : ''}`}>
+              <span className={`text-[10px] font-medium leading-none ${id === 'pos' ? 'text-[#9C7530] dark:text-[#C89B4B]' : ''}`}>
                 {label}
               </span>
             </button>
@@ -100,16 +100,16 @@ const BottomNavigation = () => {
         <button
           onClick={openSidebar}
           aria-label="Open menu"
-          className="flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap relative text-[#9A8674] active:text-[#5C4A3F] transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap relative text-muted-foreground active:text-foreground transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <div className="relative">
             <Menu className="w-5 h-5" strokeWidth={1.8} />
             {/* IE1 mode indicator dot */}
             {isSecondFirmMode && (
-              <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#B58A3A] border border-white" />
+              <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#B58A3A] border border-card" />
             )}
           </div>
-          <span className={`text-[10px] font-medium leading-none ${isSecondFirmMode ? 'text-[#9C7530] font-semibold' : ''}`}>
+          <span className={`text-[10px] font-medium leading-none ${isSecondFirmMode ? 'text-[#9C7530] dark:text-[#C89B4B]' : ''}`}>
             {isSecondFirmMode ? 'IE1' : 'Menu'}
           </span>
         </button>
