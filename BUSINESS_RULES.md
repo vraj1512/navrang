@@ -53,20 +53,29 @@ On finalize, correct and split, the server rebuilds every line from raw inputs
 *Where:* `billing.py:377-561`, `billing.py:4140-4167`.
 *Breaks:* client-side price manipulation; inconsistent bills.
 
-**1.5 Making-charge billable weight uses a custom rounding rule.**
-Whole numbers stay exact; `.01`–`.49` round up to `.5`; exactly `.50` stays `.5`;
-`.51`–`.99` round up to the next whole gram. It applies **only** to per-gram making
-charges, never to the gold value.
-*Where:* `money_utils.py:60-113`, `billing.py:334-336`, `billing.py:457-458`.
-*Breaks:* making charges wrong by up to a gram per piece.
+**1.5 Making-charge billable weight uses the owner's half-gram rule (2026-11-14).**
+Weights are quantized to 3 dp first. Exact whole grams stay exact; any fraction
+from `.001` up to and including `.500` rounds UP to the half gram (`5.001`–`5.500`
+→ making on `5.5` g); any fraction above `.500` rounds UP to the next whole gram
+(`5.501`–`5.999` → making on `6` g). It applies **only** to per-gram making
+charges, never to the gold value. Backend and frontend must agree exactly.
+*Where:* `money_utils.py:calculate_making_weight`, `billing.py:_making_billable_weight`,
+`frontend/src/utils/makingWeight.js`, tests `test_audit_gold_money_2026_11_14.py` (F1),
+`makingWeight.audit.test.js`.
+*Breaks:* making charges wrong by up to a gram per piece; POS preview ≠ stored bill.
 
 **1.6 Discount cannot exceed the invoice value; old gold cannot exceed value after discount.**
 `discount > gross` → 422. `exchange_value > gross - discount` → 422. Discount percent capped at 100.
 *Where:* `billing.py:528-541`. *Breaks:* negative taxable base, wrong GST.
 
-**1.7 Payments may not exceed payable, with a ₹1 tolerance.**
-`payments_total > grand_total - advance_amount + 1` → 400.
-*Where:* `billing.py:4292-4306`. *Breaks:* over-collection, negative `balance_due`.
+**1.7 Payments may not exceed payable, with a ₹1 tolerance — counted NET.**
+`net_payments_total > grand_total - advance_amount + 1` → 400, where net =
+`amount − refunded_amount` per payment (`_net_invoice_payment_total`). The
+finalize guard, finalize balance, edit path and correction path all use the
+same net total (audit F4).
+*Where:* `billing.py:_validate_invoice_for_finalization`, `billing.py:_finalize_invoice_in_transaction`.
+*Breaks:* over-collection, negative `balance_due`, or blocking fully-paid bills
+that carry a partial refund.
 
 ---
 

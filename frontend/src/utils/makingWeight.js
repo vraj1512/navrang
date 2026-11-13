@@ -1,14 +1,15 @@
 /**
  * Billable weight for MAKING CHARGES only (not gold/metal value).
  *
- * Shop rule (applies app-wide — POS, invoices, orders):
- *   - exact whole number        → unchanged          (5.00 → 5.0)
- *   - fraction .01 to .50       → round up to .5      (5.01..5.50 → 5.5)
- *   - fraction .51 to .99       → round up to whole   (5.51..5.99 → 6.0)
+ * Owner rule (2026-11-14, applies app-wide — POS, invoices, orders):
+ *   - exact whole grams          → unchanged            (5.000 → 5.0)
+ *   - fraction .001 up to .500   → round up to .5       (5.001..5.500 → 5.5)
+ *   - fraction above .500        → round up to whole    (5.501..5.999 → 6.0)
  *
  * Mirrors the backend Python helper app/utils/money_utils.py:calculate_making_weight
- * so the on-screen preview matches what the server stores. Gold value must keep
- * using the EXACT weight — only making charges use this billable weight.
+ * (weights quantized to 3dp first, then < .5 / >= .5 bands) so the on-screen
+ * preview matches what the server stores. Gold value must keep using the
+ * EXACT weight — only making charges use this billable weight.
  *
  * @param {number|string} weight grams
  * @returns {number} billable weight for making charges
@@ -16,12 +17,13 @@
 export function makingBillableWeight(weight) {
   const w = Number(weight) || 0;
   if (w <= 0) return 0;
-  const whole = Math.floor(w);
-  const frac = Number((w - whole).toFixed(3));
-  if (frac === 0) return whole;              // exact whole
-  if (frac >= 0.01 && frac <= 0.50) return whole + 0.5;
-  if (frac >= 0.51 && frac <= 0.99) return whole + 1;
-  return w;                                  // sub-0.01 remainder: leave as-is
+  // Quantize to 3dp (shop weights are 3dp) — integer math avoids float dust.
+  const w3 = Math.round(w * 1000) / 1000;
+  const whole = Math.floor(w3);
+  const frac3 = Math.round((w3 - whole) * 1000);
+  if (frac3 === 0) return whole;          // exact whole
+  if (frac3 <= 500) return whole + 0.5;   // .001–.500 → half gram
+  return whole + 1;                       // .501–.999 → next whole gram
 }
 
 export default makingBillableWeight;

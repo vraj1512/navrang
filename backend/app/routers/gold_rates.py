@@ -8,6 +8,7 @@ Future: Radhika API integration.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Optional, List
 import logging
 import math
@@ -41,6 +42,10 @@ from app.services.radhika_rate_service import (
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+
+from app.utils.money_utils import money_round, to_decimal
+
+
 def _safe_remote_address(request=None):
     """Return client IP when a Request is available, otherwise a safe fallback."""
     try:
@@ -53,7 +58,19 @@ router = APIRouter(tags=["Gold Rates"])
 
 
 def _round_rate(value):
-    return round(float(value), 2) if value is not None else None
+    """Rates are money: Decimal HALF-UP to paise, never banker's round().
+
+    Audit F2: round(108722.265, 2) == 108722.26 underquoted the billing rate
+    for the whole day. Shop rule §1.1 requires 108722.27.
+    """
+    return float(money_round(value)) if value is not None else None
+
+
+def _rate_pct(base, percent):
+    """Derive a purity rate with exact Decimal math, then HALF-UP to paise."""
+    if base is None:
+        return None
+    return float(money_round(to_decimal(base) * to_decimal(percent) / Decimal("100")))
 
 
 def _profile_rate_values(rate_obj: GoldRate, profile: dict) -> dict:
@@ -63,8 +80,10 @@ def _profile_rate_values(rate_obj: GoldRate, profile: dict) -> dict:
     which stored 10g figure (cash or GST) acts as that base. ``both`` uses
     cash here because POS bills on the cash plan by default.
     """
-    cash_base = rate_obj.cash_10g / 10 if rate_obj.cash_10g else None
-    gst_base = rate_obj.gst_10g / 10 if rate_obj.gst_10g else None
+    # Audit F2: keep the 10g → per-gram division and every percentage product
+    # in Decimal so exact half-paise ties (108722.265) round HALF-UP, not down.
+    cash_base = to_decimal(rate_obj.cash_10g) / 10 if rate_obj.cash_10g else None
+    gst_base = to_decimal(rate_obj.gst_10g) / 10 if rate_obj.gst_10g else None
     plan = profile.get("plan") or "cash"
 
     if plan == "gst":
@@ -73,17 +92,17 @@ def _profile_rate_values(rate_obj: GoldRate, profile: dict) -> dict:
         base = cash_base or rate_obj.rate_24k or gst_base or rate_obj.rate_24k_gst
     gst_24k = gst_base or rate_obj.rate_24k_gst or base
 
-    def pct(field: str) -> float:
-        return float(profile.get(field) or 0)
+    def pct(field: str) -> Decimal:
+        return to_decimal(profile.get(field) or 0)
 
     return {
         "rate_24k": _round_rate(base),
         "rate_24k_gst": _round_rate(gst_24k),
-        "rate_22k": _round_rate(base * pct("pct_22k") / 100),
-        "rate_22k_gst": _round_rate(gst_24k * pct("pct_22k") / 100),
-        "rate_20k": _round_rate(base * pct("pct_20k") / 100),
-        "rate_18k": _round_rate(base * pct("pct_18k") / 100),
-        "rate_14k": _round_rate(base * 0.585),
+        "rate_22k": _rate_pct(base, pct("pct_22k")),
+        "rate_22k_gst": _rate_pct(gst_24k, pct("pct_22k")),
+        "rate_20k": _rate_pct(base, pct("pct_20k")),
+        "rate_18k": _rate_pct(base, pct("pct_18k")),
+        "rate_14k": _rate_pct(base, Decimal("58.5")),
     }
 
 
@@ -154,7 +173,7 @@ async def get_today_rate(
             trend = "down"
         else:
             trend = "stable"
-        change = round(diff, 2)
+        change = float(money_round(diff))
 
     if profile_data:
         derived = _profile_rate_values(rate_obj, profile_data)
@@ -169,9 +188,7 @@ async def get_today_rate(
         rate_24k = rate_obj.rate_24k
         rate_24k_gst = rate_obj.rate_24k_gst
         rate_22k = rate_obj.rate_22k
-        rate_22k_gst = rate_obj.rate_22k_gst or (
-            round(rate_obj.rate_24k_gst * 0.92, 2) if rate_obj.rate_24k_gst else None
-        )
+        rate_22k_gst = rate_obj.rate_22k_gst or _rate_pct(rate_obj.rate_24k_gst, Decimal("92"))
         rate_20k = rate_obj.rate_20k
         rate_18k = rate_obj.rate_18k
         rate_14k = rate_obj.rate_14k
@@ -230,7 +247,7 @@ async def get_rate_for_date(
         date=rate_obj.rate_date,
         rate_24k=rate_obj.rate_24k,
         rate_24k_gst=rate_obj.rate_24k_gst,
-        rate_22k_gst=rate_obj.rate_22k_gst or (round(rate_obj.rate_24k_gst * 0.92, 2) if rate_obj.rate_24k_gst else None),
+        rate_22k_gst=rate_obj.rate_22k_gst or _rate_pct(rate_obj.rate_24k_gst, Decimal("92")),
         cash_10g=rate_obj.cash_10g,
         gst_10g=rate_obj.gst_10g,
         rate_22k=rate_obj.rate_22k,
@@ -286,8 +303,8 @@ def _validate_radhika_candidate(rates, rate_date: str, current_user: dict, now: 
             "rate_24k_gst": float(rates.rate_24k_gst),
             "rate_22k": float(rates.rate_22k),
             "rate_20k": float(rates.rate_20k),
-            "rate_18k": round(rate_24k_cash * 0.75, 2),
-            "rate_14k": round(rate_24k_cash * 0.585, 2),
+            "rate_18k": _rate_pct(rate_24k_cash, Decimal("75")),
+            "rate_14k": _rate_pct(rate_24k_cash, Decimal("58.5")),
         }
         unsafe_rate = any(
             not math.isfinite(value) or not 0 < value <= MAX_GOLD_RATE_PER_GRAM
@@ -409,7 +426,7 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
     change = None
     trend = None
     if yesterday_rate and yesterday_rate.get("rate_22k") is not None:
-        change = round(rates.rate_22k - float(yesterday_rate["rate_22k"]), 2)
+        change = float(money_round(to_decimal(rates.rate_22k) - to_decimal(yesterday_rate["rate_22k"])))
         trend = "up" if change > 0 else "down" if change < 0 else "stable"
 
     values = {
@@ -417,11 +434,11 @@ async def sync_radhika_rates(current_user: dict) -> GoldRate:
         "gst_10g": rates.gst_10g,
         "rate_24k": rates.rate_24k_cash,
         "rate_24k_gst": rates.rate_24k_gst,
-        "rate_22k_gst": round(rates.rate_24k_gst * 0.92, 2),
+        "rate_22k_gst": _rate_pct(rates.rate_24k_gst, Decimal("92")),
         "rate_22k": rates.rate_22k,
         "rate_20k": rates.rate_20k,
-        "rate_18k": round(rates.rate_24k_cash * 0.75, 2),
-        "rate_14k": round(rates.rate_24k_cash * 0.585, 2),
+        "rate_18k": _rate_pct(rates.rate_24k_cash, Decimal("75")),
+        "rate_14k": _rate_pct(rates.rate_24k_cash, Decimal("58.5")),
         "source": "radhika_api",
         "source_reference": Config.RADHIKA_RATE_URL,
         "source_checked_at": now,
@@ -572,13 +589,13 @@ async def create_gold_rate(
             trend = "down"
         else:
             trend = "stable"
-        change = round(diff, 2)
+        change = float(money_round(diff))
 
     gold_rate = GoldRate(
         rate_date=rate_date,
         rate_24k=rate_data.rate_24k,
         rate_24k_gst=rate_data.rate_24k_gst,
-        rate_22k_gst=round(rate_data.rate_24k_gst * 0.92, 2) if rate_data.rate_24k_gst else None,
+        rate_22k_gst=_rate_pct(rate_data.rate_24k_gst, Decimal("92")) if rate_data.rate_24k_gst else None,
         rate_22k=rate_data.rate_22k,
         rate_20k=rate_data.rate_20k,
         rate_18k=rate_data.rate_18k,
@@ -720,8 +737,8 @@ async def get_rate_history(
         rates=rate_objects,
         start_date=start_date.isoformat(),
         end_date=end_date.isoformat(),
-        average_24k=round(sum(rates_24k) / len(rates_24k), 2),
-        average_22k=round(sum(rates_22k) / len(rates_22k), 2),
+        average_24k=float(money_round(sum(to_decimal(r) for r in rates_24k) / len(rates_24k))),
+        average_22k=float(money_round(sum(to_decimal(r) for r in rates_22k) / len(rates_22k))),
         min_24k=min(rates_24k),
         max_24k=max(rates_24k),
         min_22k=min(rates_22k),
@@ -808,13 +825,13 @@ async def get_rate_for_purity(
     elif normalized == "22K":
         final_rate = rate_22k
     elif normalized == "18K":
-        final_rate = rate_18k if rate_18k else round(rate_24k * 0.75, 2)
+        final_rate = rate_18k if rate_18k else _rate_pct(rate_24k, Decimal("75"))
     elif normalized == "14K":
-        final_rate = rate_14k if rate_14k else round(rate_24k * 0.585, 2)
+        final_rate = rate_14k if rate_14k else _rate_pct(rate_24k, Decimal("58.5"))
     elif normalized == "21K":
         final_rate = float(gold_21k_rate_rounded(rate_24k))
     elif normalized == "20K":
-        final_rate = rate_20k if rate_20k else round(rate_24k * 0.89, 2)
+        final_rate = rate_20k if rate_20k else _rate_pct(rate_24k, Decimal("89"))
     else:
         # Default to 22K
         final_rate = rate_22k

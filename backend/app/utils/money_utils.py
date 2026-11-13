@@ -44,15 +44,18 @@ def to_decimal(value: Union[int, float, str, Decimal]) -> Decimal:
 def money_round(value: Union[Decimal, float, int, str]) -> Decimal:
     """
     🔒 P1 FIX: Standard rounding for all financial calculations
-    
-    Always rounds to 2 decimal places using ROUND_HALF_UP (banker's rounding)
-    
+
+    Always rounds to 2 decimal places using ROUND_HALF_UP (commercial
+    half-up: an exact half paisa goes UP, 100.125 → 100.13). This is NOT
+    Python's built-in round(), which is banker's rounding (half-to-even)
+    and silently loses paise — see audit findings F2/F3/F5/F6.
+
     Args:
         value: Amount to round
-        
+
     Returns:
         Decimal rounded to 2 decimal places
-        
+
     Examples:
         money_round(61992.00000001) → Decimal('61992.00')
         money_round('7318.499') → Decimal('7318.50')
@@ -65,54 +68,52 @@ def money_round(value: Union[Decimal, float, int, str]) -> Decimal:
 def calculate_making_weight(actual_weight: Union[Decimal, float, str]) -> Decimal:
     """
     ✨ CUSTOM FEATURE: Calculate billable weight for making charges
-    
-    RULES:
-    1. Exact whole numbers (5.00, 4.00) → Use exact weight
-    2. Decimal 0.01-0.49 → Round UP to 0.5
-       Example: 5.25g → charge for 5.5g
-    3. Decimal 0.51-0.99 → Round UP to next whole number
-       Example: 1.80g → charge for 2.0g
-    4. Exactly 0.50 → Keep as 0.5
-    
+
+    Owner rule (2026-11-14, audit F1):
+    1. Exact whole grams (5.000)            → unchanged (5.0)
+    2. Fraction above .000 up to .500       → round UP to the half gram
+       Example: 5.001g … 5.499g → charge for 5.5g
+    3. Exactly .500                          → keep the half gram (5.5)
+    4. Fraction above .500 (.501 … .999)    → round UP to the next whole gram
+       Example: 5.51g … 5.999g → charge for 6.0g
+
+    The weight is first quantized to 3dp (shop weights are 3dp) so no
+    fraction can fall through the bands. Mirrored by
+    frontend/src/utils/makingWeight.js — POS preview and stored invoice
+    must agree. Gold value always uses the ACTUAL weight.
+
     Args:
         actual_weight: Actual weight of jewelry in grams
-        
+
     Returns:
         Billable weight for making charges
-        
+
     Examples:
-        calculate_making_weight('5.00') → Decimal('5.0')   (exact)
-        calculate_making_weight('5.25') → Decimal('5.5')   (0.25 rounds to 0.5)
-        calculate_making_weight('5.49') → Decimal('5.5')   (0.49 rounds to 0.5)
-        calculate_making_weight('5.50') → Decimal('5.5')   (keep 0.5)
-        calculate_making_weight('5.51') → Decimal('6.0')   (0.51 rounds to 1.0)
-        calculate_making_weight('1.80') → Decimal('2.0')   (0.80 rounds to 1.0)
-        calculate_making_weight('4.00') → Decimal('4.0')   (exact)
+        calculate_making_weight('5.00')  → Decimal('5.000')  (exact)
+        calculate_making_weight('5.001') → Decimal('5.5')    (→ half gram)
+        calculate_making_weight('5.25')  → Decimal('5.5')    (→ half gram)
+        calculate_making_weight('5.499') → Decimal('5.5')    (→ half gram)
+        calculate_making_weight('5.50')  → Decimal('5.5')    (keep half)
+        calculate_making_weight('5.501') → Decimal('6.0')    (→ next gram)
+        calculate_making_weight('5.999') → Decimal('6.0')    (→ next gram)
+        calculate_making_weight('4.00')  → Decimal('4.000')  (exact)
     """
-    weight = to_decimal(actual_weight)
-    
-    # Split into whole and decimal parts
+    weight = to_decimal(actual_weight).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP)
+
+    # Split into whole and decimal parts (weight is now exactly 3dp)
     whole_part = weight.to_integral_value(rounding=ROUND_DOWN)
     decimal_part = weight - whole_part
-    
-    # Rule 1: Exact whole numbers
+
+    # Rule 1: exact whole grams stay exact
     if decimal_part == Decimal('0'):
         return weight
-    
-    # Rule 2: 0.01 - 0.49 → Round to 0.5
-    if Decimal('0.01') <= decimal_part <= Decimal('0.49'):
+
+    # Rules 2+3: anything from .001 up to and including .500 → half gram
+    if decimal_part <= Decimal('0.5'):
         return whole_part + Decimal('0.5')
-    
-    # Rule 3: 0.50 → Keep as 0.5
-    if decimal_part == Decimal('0.50'):
-        return whole_part + Decimal('0.5')
-    
-    # Rule 4: 0.51 - 0.99 → Round up to next whole number
-    if Decimal('0.51') <= decimal_part <= Decimal('0.99'):
-        return whole_part + Decimal('1')
-    
-    # Fallback (shouldn't reach here)
-    return weight
+
+    # Rule 4: anything above .500 → next whole gram
+    return whole_part + Decimal('1')
 
 
 def calculate_order_totals(
