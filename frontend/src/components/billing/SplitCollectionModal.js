@@ -273,7 +273,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
   const statusChip = (status) => ({
     done: <span className="rounded bg-[hsl(var(--success)/0.08)] px-1.5 py-0.5 text-[10px] font-bold text-[hsl(var(--success))]">recorded</span>,
     failed: <span className="rounded bg-[hsl(var(--destructive)/0.08)] px-1.5 py-0.5 text-[10px] font-bold text-destructive">failed</span>,
-    pending: <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 text-[10px] font-bold text-[#9C7530] dark:text-[#C89B4B]">saving…</span>,
+    pending: <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 text-[10px] font-bold text-[#7A591D] dark:text-[#C89B4B]">saving…</span>,
   }[status] || null);
 
   return (
@@ -286,7 +286,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
       {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="animate-spin text-[#5C0E1B]" /></div> : (
         <div className="space-y-5">
           {blockingRequest && !result && (
-            <section className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+            <section className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
               <AlertTriangle size={15} className="shrink-0" />
               <span>An online payment request is already {blockingRequest.status === 'ACTIVE' ? 'awaiting customer payment' : 'awaiting owner confirmation'} for this invoice. Resolve it in the Cashfree panel first.</span>
               <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="ml-auto shrink-0 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] px-3 py-1.5 text-amber-950">Open Cashfree panel</button>
@@ -323,7 +323,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                   <p className="text-[11px] leading-4 text-[#7A685C]">The invoice balance reduces only when the customer actually pays and an admin posts the verified payment. Nothing is marked paid in advance.</p>
                 </div>
               ) : result.linkFailed ? (
-                <div className="border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                <div className="border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                   Part payments are recorded and the invoice balance is correct. Open the Cashfree panel to create the link for the remainder.
                 </div>
               ) : (
@@ -396,7 +396,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
               </section>
 
               {resumeAvailable && (
-                <div className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+                <div className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                   <AlertTriangle size={15} className="shrink-0" />
                   <span>Recorded rows are locked and will not be duplicated. Fix the failed row and resume.</span>
                 </div>

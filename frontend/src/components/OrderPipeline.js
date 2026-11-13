@@ -106,7 +106,7 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
             {/* In-progress pill */}
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
               <div className="w-1.5 h-1.5 rounded-full bg-[#B58A3A] animate-pulse" />
-              <span className="text-[10px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">
+              <span className="text-[10px] font-semibold text-[#7A591D] dark:text-[#C89B4B]">
                 {stats.in_progress ?? 0} in progress
               </span>
             </div>
@@ -154,7 +154,7 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
                         isActive
                           ? 'bg-white/25 text-white'
                           : p.id === 'progress'
-                            ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                            ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
                             : 'bg-stone-200 text-stone-600 dark:text-stone-300',
                       ].join(' ')}
                     >

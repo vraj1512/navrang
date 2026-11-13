@@ -22,7 +22,7 @@ const REASON_LABEL = {
 
 const CONFIDENCE_STYLE = {
   high: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
-  medium: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+  medium: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
   low: 'bg-stone-50 text-stone-600 dark:text-stone-300 border-stone-200',
 };
 
@@ -33,7 +33,7 @@ function money(n) {
 function GroupBadge({ family }) {
   const label = familyGroupLabel(family);
   const tone = family.group_mixed
-    ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+    ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
     : label
       ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
       : 'border-stone-200 bg-stone-50 text-stone-500 dark:text-stone-400';
@@ -177,7 +177,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
               >
                 {label}
                 <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                  active ? 'bg-white/20 text-white' : count ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'bg-stone-50 text-stone-500 dark:text-stone-400'
+                  active ? 'bg-white/20 text-white' : count ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' : 'bg-stone-50 text-stone-500 dark:text-stone-400'
                 }`}>
                   {count}
                 </span>

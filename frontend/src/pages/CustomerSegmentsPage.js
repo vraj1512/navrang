@@ -9,7 +9,7 @@ import BottomNavigation from '../components/BottomNavigation';
 import SavedSegments from '../features/customers2/components/SavedSegments';
 
 const SEGMENT_COLORS = {
-  vip: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+  vip: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
   pending_payment: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
   dormant: 'bg-stone-100 text-stone-700 dark:text-stone-300 border-stone-200',
   follow_up_due: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
@@ -76,7 +76,7 @@ export default function CustomerSegmentsPage() {
         {selected && definitions.find(def => def.key === selected) && (
           <p className="text-sm text-stone-500 dark:text-stone-400 mb-3">{definitions.find(def => def.key === selected).description}</p>
         )}
-        {data?.truncated && <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-3 rounded-lg mb-3">Showing the first 500 active customers. Use the directory to locate others.</p>}
+        {data?.truncated && <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-3 rounded-lg mb-3">Showing the first 500 active customers. Use the directory to locate others.</p>}
 
         {loading ? (
           <div className="py-16 text-center text-stone-500 dark:text-stone-400 text-sm">Calculating customer segments...</div>

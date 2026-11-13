@@ -710,7 +710,7 @@ const UserManagement = () => {
                   <div className="text-xs text-stone-600 dark:text-stone-400">
                     Assigned: {userData.allowed_modules?.length || 0} | Effective: {userData.effective_permissions?.length || userData.allowed_modules?.length || 0} |
                     Approval: {userData.requires_approval !== false ? 
-                      <span className="text-[#9C7530] dark:text-[#C89B4B]">Required</span> : 
+                      <span className="text-[#7A591D] dark:text-[#C89B4B]">Required</span> : 
                       <span className="text-[hsl(var(--success))]">Trusted</span>
                     }
                   </div>
@@ -749,7 +749,7 @@ const UserManagement = () => {
                           className={`flex-1 py-1 px-3 rounded text-sm font-medium transition-colors ${
                             userData.is_active === false
                               ? 'bg-[hsl(var(--success)/0.08)] hover:bg-green-200 dark:bg-[hsl(var(--success)/0.1)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
-                              : 'bg-[#E9D9B4]/40 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:bg-amber-900/30 dark:hover:bg-amber-900/50 text-[#9C7530] dark:text-[#C89B4B]'
+                              : 'bg-[#E9D9B4]/40 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:bg-amber-900/30 dark:hover:bg-amber-900/50 text-[#7A591D] dark:text-[#C89B4B]'
                           }`}
                         >
                           {userData.is_active === false ? 'Enable Login' : 'Disable Login'}
@@ -763,7 +763,7 @@ const UserManagement = () => {
                       </>
                     )}
                     {userData.id === user?.id && (
-                      <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-amber-900/20 text-[#9C7530] dark:text-[#C89B4B] py-1 px-3 rounded text-xs font-medium text-center border border-[#D9C9A8] dark:border-amber-800">
+                      <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-amber-900/20 text-[#7A591D] dark:text-[#C89B4B] py-1 px-3 rounded text-xs font-medium text-center border border-[#D9C9A8] dark:border-amber-800">
                         (You)
                       </div>
                     )}
@@ -836,7 +836,7 @@ const UserManagement = () => {
                   Controls what this user can access. You cannot change your own role.
                 </p>
                 {editingPermissions?.id === user?.id ? (
-                  <p className="text-sm text-[#9C7530] dark:text-[#C89B4B] font-medium">You cannot change your own role.</p>
+                  <p className="text-sm text-[#7A591D] dark:text-[#C89B4B] font-medium">You cannot change your own role.</p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {[
@@ -899,7 +899,7 @@ const UserManagement = () => {
                       onChange={() => setUserPermissions(prev => ({ ...prev, requires_approval: true }))}
                       className="mr-2"
                     />
-                    <span className="text-[#9C7530] dark:text-[#C89B4B] font-medium">Requires Approval</span>
+                    <span className="text-[#7A591D] dark:text-[#C89B4B] font-medium">Requires Approval</span>
                     <span className="text-sm text-stone-600 dark:text-stone-400 ml-2">(Admin must approve entries)</span>
                   </label>
                 </div>
@@ -912,7 +912,7 @@ const UserManagement = () => {
                   Choose workspaces and individual server-enforced actions. Critical actions are intentionally separate.
                 </p>
                 {(userPermissions.role || editingPermissions?.role) === 'admin' ? (
-                  <p className="text-sm text-[#9C7530] dark:text-[#C89B4B] font-medium">
+                  <p className="text-sm text-[#7A591D] dark:text-[#C89B4B] font-medium">
                     Admin users have access to all modules automatically — no toggles needed.
                   </p>
                 ) : (
@@ -945,7 +945,7 @@ const UserManagement = () => {
                                 allOn
                                   ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive hover:bg-red-200'
                                   : someOn
-                                    ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
+                                    ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
                                     : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] hover:bg-green-200'
                               }`}
                             >
@@ -982,7 +982,7 @@ const UserManagement = () => {
                                         <span className={`px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                                           module.risk === 'critical'
                                             ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive dark:bg-[hsl(var(--destructive)/0.1)] dark:text-destructive'
-                                            : 'bg-[#E9D9B4]/40 text-[#9C7530] dark:bg-amber-950/50 dark:text-[#C89B4B]'
+                                            : 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-950/50 dark:text-[#C89B4B]'
                                         }`}>{module.risk}</span>
                                       )}
                                     </div>

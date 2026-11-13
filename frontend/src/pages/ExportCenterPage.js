@@ -151,8 +151,8 @@ const ExportCenterPage = () => {
         </div>
 
         <Card className="p-6 mt-6 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-amber-900/20">
-          <h3 className="font-bold text-[#9C7530] dark:text-[#C89B4B] mb-2">Settlement PDF Vouchers</h3>
-          <p className="text-[#9C7530] dark:text-[#C89B4B] text-sm">
+          <h3 className="font-bold text-[#7A591D] dark:text-[#C89B4B] mb-2">Settlement PDF Vouchers</h3>
+          <p className="text-[#7A591D] dark:text-[#C89B4B] text-sm">
             PDF vouchers for individual settlements can be downloaded from the settlement detail page.
             Go to Ledger → Click on a supplier → View settlement history → Download PDF.
           </p>

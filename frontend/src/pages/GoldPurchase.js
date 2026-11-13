@@ -186,7 +186,7 @@ function AddPurchaseModal({ period, onClose, onDone }) {
                 <div className="flex justify-between text-xs"><span className="text-stone-600 dark:text-stone-300">Taxable amount</span><span className="font-semibold">{fmt(split.taxable)}</span></div>
                 <div className="flex justify-between text-xs"><span className="text-stone-600 dark:text-stone-300">CGST (1.5%)</span><span className="font-semibold">{fmt(split.cgst)}</span></div>
                 <div className="flex justify-between text-xs"><span className="text-stone-600 dark:text-stone-300">SGST (1.5%)</span><span className="font-semibold">{fmt(split.sgst)}</span></div>
-                <div className="flex justify-between text-xs pt-1 border-t border-[#D9C9A8] dark:border-[#4A3D2A]"><span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">Total Input GST</span><span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(split.gst)}</span></div>
+                <div className="flex justify-between text-xs pt-1 border-t border-[#D9C9A8] dark:border-[#4A3D2A]"><span className="font-bold text-[#7A591D] dark:text-[#C89B4B]">Total Input GST</span><span className="font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmt(split.gst)}</span></div>
               </div>
             )}
           </div>
@@ -333,12 +333,12 @@ function CreatePeriodModal({ onClose, onDone }) {
           <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-3">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-semibold text-stone-800 dark:text-stone-100">Cash Buffer (kept at shop)</span>
-              <span className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">{form.buffer_percent}%</span>
+              <span className="text-sm font-bold text-[#7A591D] dark:text-[#C89B4B]">{form.buffer_percent}%</span>
             </div>
             <input type="range" min="0" max="50" step="1" value={form.buffer_percent}
               onChange={e => setForm({ ...form, buffer_percent: e.target.value })}
               className="w-full accent-amber-600" />
-            <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] mt-1">Default 10% — kept at shop for daily expenses, the rest is suggested for bank deposit.</p>
+            <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] mt-1">Default 10% — kept at shop for daily expenses, the rest is suggested for bank deposit.</p>
           </div>
 
           {/* Live preview */}
@@ -352,11 +352,11 @@ function CreatePeriodModal({ onClose, onDone }) {
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between"><span className="text-stone-500 dark:text-stone-400">Invoices matched</span><span className="font-bold">{snap.invoice_count}</span></div>
                 <div className="flex justify-between"><span className="text-stone-500 dark:text-stone-400">Total Sales</span><span className="font-bold text-[hsl(var(--success))]">{fmtL(snap.total_sales)}</span></div>
-                <div className="flex justify-between"><span className="text-stone-500 dark:text-stone-400">Cash Collected</span><span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmtL(snap.total_cash)}</span></div>
+                <div className="flex justify-between"><span className="text-stone-500 dark:text-stone-400">Cash Collected</span><span className="font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtL(snap.total_cash)}</span></div>
                 <div className="flex justify-between"><span className="text-stone-500 dark:text-stone-400">Online (UPI/Card/Bank/Cheque/Adv)</span><span className="font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{fmtL(snap.total_online)}</span></div>
                 <div className="flex justify-between"><span className="text-stone-500 dark:text-stone-400">Output GST (3%)</span><span className="font-bold">{fmtL(snap.output_gst)}</span></div>
                 <div className="border-t border-stone-700 my-2" />
-                <div className="flex justify-between"><span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold">Suggested Bank Deposit</span><span className="font-bold text-[hsl(var(--success))]">{fmtL(preview.suggested_deposit)}</span></div>
+                <div className="flex justify-between"><span className="text-[#7A591D] dark:text-[#C89B4B] font-semibold">Suggested Bank Deposit</span><span className="font-bold text-[hsl(var(--success))]">{fmtL(preview.suggested_deposit)}</span></div>
                 <div className="flex justify-between text-[10px] text-stone-500 dark:text-stone-400"><span>Buffer kept at shop</span><span>{fmtL(preview.buffer_amount)}</span></div>
               </div>
             )}
@@ -629,8 +629,8 @@ function PeriodDetail({ period, onBack, onRefresh }) {
             <div className="text-lg font-bold text-[hsl(var(--success))] mt-1">{fmtL(ds.total_sales)}</div>
           </div>
           <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-3 border border-amber-100">
-            <div className="text-[10px] font-bold text-[#9C7530] dark:text-[#C89B4B] uppercase">Cash</div>
-            <div className="text-lg font-bold text-[#9C7530] dark:text-[#C89B4B] mt-1">{fmtL(ds.total_cash)}</div>
+            <div className="text-[10px] font-bold text-[#7A591D] dark:text-[#C89B4B] uppercase">Cash</div>
+            <div className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B] mt-1">{fmtL(ds.total_cash)}</div>
           </div>
           <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-xl p-3 border border-border">
             <div className="text-[10px] font-bold text-[#5C4A3F] dark:text-[#CBBBA9] uppercase">Online</div>
@@ -647,7 +647,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         {/* Cash deposit panel */}
         <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">
-            <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><Wallet size={16} className="text-[#9C7530] dark:text-[#C89B4B]" /> Cash Deposit Plan</div>
+            <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><Wallet size={16} className="text-[#7A591D] dark:text-[#C89B4B]" /> Cash Deposit Plan</div>
             {!isClosed && (
               <button onClick={() => setShowAddDeposit(true)}
                 className="flex items-center gap-1 bg-[hsl(var(--success))] text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
@@ -659,7 +659,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
           <div className="bg-stone-50 rounded-xl p-3 mb-3">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-medium text-stone-600 dark:text-stone-300">Buffer kept at shop</span>
-              <span className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">{bufferDraft}% = {fmt(snap.total_cash * bufferDraft / 100)}</span>
+              <span className="text-sm font-bold text-[#7A591D] dark:text-[#C89B4B]">{bufferDraft}% = {fmt(snap.total_cash * bufferDraft / 100)}</span>
             </div>
             <input type="range" min="0" max="50" step="1" value={bufferDraft}
               onChange={e => setBufferDraft(Number(e.target.value))}
@@ -673,7 +673,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               <div><div className="text-stone-500 dark:text-stone-400">Already deposited</div><div className="font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{fmt(s.deposited_total)}</div></div>
             </div>
             {s.remaining_to_deposit > 0.5 ? (
-              <div className="mt-2 pt-2 border-t border-stone-200 text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">
+              <div className="mt-2 pt-2 border-t border-stone-200 text-sm font-bold text-[#7A591D] dark:text-[#C89B4B]">
                 ⚠️ Still to deposit: {fmt(s.remaining_to_deposit)}
               </div>
             ) : (
@@ -822,7 +822,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
                   <div className="grid grid-cols-3 gap-2 p-3 bg-stone-50 rounded-xl border border-stone-100 text-xs">
                     <div>
                       <div className="text-[9px] text-stone-500 dark:text-stone-400 uppercase font-bold">Cash</div>
-                      <div className="font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(liveSnap.total_cash)}</div>
+                      <div className="font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmt(liveSnap.total_cash)}</div>
                       <div className="text-[9px] text-stone-500 dark:text-stone-400">incl. advance</div>
                     </div>
                     <div>
@@ -860,7 +860,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               <div className="grid grid-cols-[auto_1fr_auto_auto_auto] gap-x-2 px-2 pb-1 border-b border-stone-100 text-[9px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 <span />
                 <span>Invoice</span>
-                <span className="text-right text-[#9C7530] dark:text-[#C89B4B]">Cash</span>
+                <span className="text-right text-[#7A591D] dark:text-[#C89B4B]">Cash</span>
                 <span className="text-right text-[#5C4A3F] dark:text-[#CBBBA9]">Online</span>
                 <span className="text-right">Total</span>
               </div>
@@ -927,7 +927,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
                           <div className="px-2.5 pb-2">
                             <div className="flex items-center gap-3 text-[10px]">
                               {cashAmt > 0 && (
-                                <span className="flex items-center gap-1 text-[#9C7530] dark:text-[#C89B4B] font-semibold">
+                                <span className="flex items-center gap-1 text-[#7A591D] dark:text-[#C89B4B] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-[#B58A3A] shrink-0" />
                                   Cash {fmt(cashAmt)}
                                 </span>
@@ -1089,7 +1089,7 @@ function PeriodList({ periods, loading, onSelect, onCreate }) {
               <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-stone-50">
                 <div>
                   <div className="text-[9px] text-stone-500 dark:text-stone-400 uppercase">Cash</div>
-                  <div className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmtL(snap.total_cash)}</div>
+                  <div className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtL(snap.total_cash)}</div>
                 </div>
                 <div>
                   <div className="text-[9px] text-stone-500 dark:text-stone-400 uppercase">Online</div>

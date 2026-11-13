@@ -156,7 +156,7 @@ export default function StockSystemSettings() {
               {printMode?.print_mode_enabled ? (
                 <CheckCircle2 size={18} className="text-[hsl(var(--success))]" />
               ) : (
-                <AlertTriangle size={18} className="text-[#9C7530] dark:text-[#C89B4B]" />
+                <AlertTriangle size={18} className="text-[#7A591D] dark:text-[#C89B4B]" />
               )}
               <span className="text-sm font-semibold text-stone-700 dark:text-stone-300">
                 {printMode?.print_mode_enabled ? 'Printing Enabled' : 'Printing Disabled'}
@@ -218,7 +218,7 @@ export default function StockSystemSettings() {
           {bulkResult && (
             <div className="mt-3 p-3 bg-stone-50 rounded-lg border border-stone-200 text-xs space-y-2">
               {bulkResult.print_mode_disabled && (
-                <div className="flex items-center gap-2 text-[#9C7530] dark:text-[#C89B4B]">
+                <div className="flex items-center gap-2 text-[#7A591D] dark:text-[#C89B4B]">
                   <AlertTriangle size={14} />
                   <span className="font-semibold">Print mode is disabled</span>
                 </div>
@@ -229,7 +229,7 @@ export default function StockSystemSettings() {
                   <div className="text-stone-500 dark:text-stone-400">Queued</div>
                 </div>
                 <div>
-                  <div className="font-bold text-[#9C7530] dark:text-[#C89B4B] text-lg">{bulkResult.skipped}</div>
+                  <div className="font-bold text-[#7A591D] dark:text-[#C89B4B] text-lg">{bulkResult.skipped}</div>
                   <div className="text-stone-500 dark:text-stone-400">Skipped</div>
                 </div>
                 <div>
@@ -269,8 +269,8 @@ export default function StockSystemSettings() {
 
           <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg mb-3">
             <div className="flex items-start gap-2">
-              <AlertTriangle size={16} className="text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+              <AlertTriangle size={16} className="text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
                 <strong>Warning:</strong> This is irreversible. The counter will start issuing new tag numbers from the value you set.
               </p>
             </div>

@@ -302,7 +302,7 @@ export default function SupplierCardCapture() {
                   <div className="flex items-center gap-2 text-xs">
                     {card.status === 'reading' && <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Reading card…</>}
                     {card.status === 'ready' && <><CheckCircle2 className="w-3.5 h-3.5 text-[hsl(var(--success))]" /> Read — review below</>}
-                    {card.status === 'error' && <><AlertTriangle className="w-3.5 h-3.5 text-[#9C7530] dark:text-[#C89B4B]" /> {card.errorText}</>}
+                    {card.status === 'error' && <><AlertTriangle className="w-3.5 h-3.5 text-[#7A591D] dark:text-[#C89B4B]" /> {card.errorText}</>}
                     {card.status === 'idle' && <span className="text-stone-500 dark:text-stone-400">Photograph the card to fill the form</span>}
                   </div>
                   <div className="flex gap-2 mt-2 flex-wrap">
@@ -328,7 +328,7 @@ export default function SupplierCardCapture() {
 
               {/* Warnings */}
               {card.warnings.length > 0 && (
-                <div className="rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-2.5 text-xs text-[#9C7530] dark:text-[#C89B4B] space-y-1">
+                <div className="rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-2.5 text-xs text-[#7A591D] dark:text-[#C89B4B] space-y-1">
                   {card.warnings.map((w, i) => (
                     <div key={i} className="flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />{w}</div>
                   ))}

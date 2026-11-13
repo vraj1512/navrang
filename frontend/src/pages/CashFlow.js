@@ -264,7 +264,7 @@ const CashFlow = () => {
 
   const getStatusBadge = (status) => {
     const styles = {
-      pending: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+      pending: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
       approved: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
       rejected: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]'
     };
@@ -287,7 +287,7 @@ const CashFlow = () => {
       cash: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
       bank: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
       upi: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
-      card: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+      card: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
     };
     return (
       <span className={`px-2 py-0.5 rounded text-xs font-medium ${styles[method] || 'bg-stone-100 text-stone-700 dark:text-stone-300'}`}>
@@ -503,7 +503,7 @@ const CashFlow = () => {
                             </button>
                             <button
                               onClick={() => handleToggleUserActive(u.id, u.is_active)}
-                              className={`p-1.5 rounded ${u.is_active ? 'hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:hover:bg-amber-900/20 text-[#9C7530] dark:text-[#C89B4B]' : 'hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]'}`}
+                              className={`p-1.5 rounded ${u.is_active ? 'hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:hover:bg-amber-900/20 text-[#7A591D] dark:text-[#C89B4B]' : 'hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]'}`}
                               title={u.is_active ? 'Deactivate' : 'Activate'}
                             >
                               {u.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
@@ -740,7 +740,7 @@ const CashFlow = () => {
                           className="p-2 rounded hover:bg-stone-100 dark:hover:bg-stone-700"
                         >
                           {u.is_active ? (
-                            <XCircle className="w-4 h-4 text-[#9C7530] dark:text-[#C89B4B]" />
+                            <XCircle className="w-4 h-4 text-[#7A591D] dark:text-[#C89B4B]" />
                           ) : (
                             <CheckCircle className="w-4 h-4 text-[hsl(var(--success))]" />
                           )}

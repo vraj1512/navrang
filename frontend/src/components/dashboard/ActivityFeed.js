@@ -68,7 +68,7 @@ const ActivityFeed = () => {
             break;
           case 'approval':
             icon = 'CheckSquare';
-            color = 'text-[#9C7530] dark:text-[#C89B4B]';
+            color = 'text-[#7A591D] dark:text-[#C89B4B]';
             bgColor = 'bg-[#E9D9B4]/40 dark:bg-amber-900/20';
             title = `✅ ${item.description}`;
             path = '/notifications';

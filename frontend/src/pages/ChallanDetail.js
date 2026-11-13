@@ -11,7 +11,7 @@ import {
 
 const STATUS_COLORS = {
   open: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
-  dispatched: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+  dispatched: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
   received: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
   closed: 'bg-stone-100 text-stone-600 dark:text-stone-300 border-stone-200',
 };
@@ -134,7 +134,7 @@ export default function ChallanDetail() {
     return (
       <AppLayout>
         <div className="flex justify-center py-20">
-          <RefreshCw className="h-6 w-6 animate-spin text-[#9C7530] dark:text-[#C89B4B]" />
+          <RefreshCw className="h-6 w-6 animate-spin text-[#7A591D] dark:text-[#C89B4B]" />
         </div>
         <BottomNavigation />
       </AppLayout>
@@ -201,7 +201,7 @@ export default function ChallanDetail() {
               <div><span className="text-xs text-stone-500 dark:text-stone-400">Consignee GSTIN</span><p className="font-medium dark:text-white">{challan.consignee_gstin || '—'}</p></div>
               <div><span className="text-xs text-stone-500 dark:text-stone-400">Place of Supply</span><p className="font-medium dark:text-white">{challan.place_of_supply}</p></div>
               {challan.consignee_address && <div className="col-span-2"><span className="text-xs text-stone-500 dark:text-stone-400">Address</span><p className="font-medium dark:text-white text-sm">{challan.consignee_address}</p></div>}
-              {challan.expected_return_date && <div><span className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1"><Calendar className="h-3 w-3" />Expected Return</span><p className="font-medium text-[#9C7530] dark:text-[#C89B4B]">{challan.expected_return_date}</p></div>}
+              {challan.expected_return_date && <div><span className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1"><Calendar className="h-3 w-3" />Expected Return</span><p className="font-medium text-[#7A591D] dark:text-[#C89B4B]">{challan.expected_return_date}</p></div>}
             </div>
           </div>
 
@@ -209,7 +209,7 @@ export default function ChallanDetail() {
           <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 overflow-hidden">
             <div className="px-4 py-3 border-b dark:border-stone-700">
               <span className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                <Package className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Package className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
                 Items — {(challan.items || []).length} · {totalNW.toFixed(3)} g NW
               </span>
             </div>
@@ -236,7 +236,7 @@ export default function ChallanDetail() {
                   <span className="text-stone-700 dark:text-stone-300">Total</span>
                   <div className="text-right">
                     <span className="text-stone-900 dark:text-white">{totalNW.toFixed(3)} g NW</span>
-                    {totalVal > 0 && <span className="ml-3 text-[#9C7530] dark:text-[#C89B4B]">₹{totalVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>}
+                    {totalVal > 0 && <span className="ml-3 text-[#7A591D] dark:text-[#C89B4B]">₹{totalVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>}
                   </div>
                 </div>
               </div>
@@ -247,14 +247,14 @@ export default function ChallanDetail() {
           {(challan.vehicle_number || challan.driver_name || challan.security_seal) && (
             <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-4">
               <h3 className="font-bold text-sm text-stone-900 dark:text-white mb-3 flex items-center gap-2">
-                <Truck className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" /> Logistics
+                <Truck className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Logistics
               </h3>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 {challan.vehicle_number && <div><span className="text-xs text-stone-500 dark:text-stone-400">Vehicle</span><p className="font-medium dark:text-white">{challan.vehicle_number}</p></div>}
                 {challan.driver_name && <div><span className="text-xs text-stone-500 dark:text-stone-400">Driver</span><p className="font-medium dark:text-white">{challan.driver_name}</p></div>}
                 {challan.driver_id && <div><span className="text-xs text-stone-500 dark:text-stone-400">DL/Aadhaar</span><p className="font-medium dark:text-white">{challan.driver_id}</p></div>}
                 {challan.transporter_gstin && <div><span className="text-xs text-stone-500 dark:text-stone-400">Transporter GSTIN</span><p className="font-medium dark:text-white">{challan.transporter_gstin}</p></div>}
-                {challan.security_seal && <div><span className="text-xs text-stone-500 dark:text-stone-400">Security Seal</span><p className="font-medium text-[#9C7530] dark:text-[#C89B4B]">{challan.security_seal}</p></div>}
+                {challan.security_seal && <div><span className="text-xs text-stone-500 dark:text-stone-400">Security Seal</span><p className="font-medium text-[#7A591D] dark:text-[#C89B4B]">{challan.security_seal}</p></div>}
               </div>
             </div>
           )}
@@ -262,7 +262,7 @@ export default function ChallanDetail() {
           {/* Geo-tag */}
           {challan.issue_latitude && (
             <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-4 flex items-center gap-3">
-              <MapPin className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B] shrink-0" />
+              <MapPin className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B] shrink-0" />
               <div>
                 <p className="text-xs text-stone-500 dark:text-stone-400">Issued from (GPS)</p>
                 <p className="text-sm font-medium dark:text-white">{challan.issue_latitude.toFixed(6)}, {challan.issue_longitude?.toFixed(6)}</p>
@@ -359,7 +359,7 @@ export default function ChallanDetail() {
                     </div>
                   </div>
                   {closeForm.items_returned[idx]?.returned_weight && (
-                    <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+                    <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
                       Wastage: {(parseFloat(item.net_weight) - parseFloat(closeForm.items_returned[idx].returned_weight || 0)).toFixed(3)}g
                       ({((parseFloat(item.net_weight) - parseFloat(closeForm.items_returned[idx].returned_weight || 0)) / parseFloat(item.net_weight) * 100).toFixed(2)}%)
                     </p>

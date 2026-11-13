@@ -756,7 +756,7 @@ export default function HUIDManager() {
                               {entry.huid}
                             </span>
                             <div className="flex gap-1.5 flex-wrap justify-end">
-                              <span className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-2 py-0.5 rounded-full text-xs font-semibold">
+                              <span className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] px-2 py-0.5 rounded-full text-xs font-semibold">
                                 {PURITY_LABELS[entry.purity] || entry.purity}
                               </span>
                               {entry.centre && (

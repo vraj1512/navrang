@@ -11,7 +11,7 @@ export default function FirmBadge({ firmId, className = '' }) {
   const ie1 = firmId === 'IE1';
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ie1 ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'} ${className}`}
+      className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ie1 ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'} ${className}`}
     >
       {ie1 ? 'IE1' : 'NJ'}
     </span>

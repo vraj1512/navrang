@@ -342,7 +342,7 @@ export default function OrderScanner({ onScan, onJewelryDetect }) {
                 </div>
                 {jewelryData.has_stones && (
                   <div className="p-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded border border-[#D9C9A8] dark:border-[#4A3D2A]">
-                    <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
+                    <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
                       💎 Stones detected: {jewelryData.stone_type_guess || 'Unknown type'}
                     </p>
                   </div>

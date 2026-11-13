@@ -19,7 +19,7 @@ const CATEGORY_COLORS = {
   chain:      'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
   ring:       'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
   necklace:   'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
-  earrings:   'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+  earrings:   'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
   bangles:    'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
   bridal_set: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
   custom:     'bg-stone-100 text-stone-700 dark:text-stone-300 border-stone-200',
@@ -270,7 +270,7 @@ const OrderTemplates = () => {
                   {/* Stats row */}
                   <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400 mb-3 mt-auto">
                     <span className="flex items-center gap-1">
-                      <Star size={12} className="text-[#9C7530] dark:text-[#C89B4B] fill-amber-400" />
+                      <Star size={12} className="text-[#7A591D] dark:text-[#C89B4B] fill-amber-400" />
                       {template.usage_count ?? 0} uses
                     </span>
                     {template.created_by_name && (

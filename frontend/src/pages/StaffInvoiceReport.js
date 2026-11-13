@@ -143,7 +143,7 @@ export default function StaffInvoiceReport() {
                     <>
                       <span className="text-stone-300">|</span>
                       <span>
-                        <span className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 rounded-full mr-1.5">IE1</span>
+                        <span className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 rounded-full mr-1.5">IE1</span>
                         <span className="font-semibold text-stone-800 dark:text-stone-100">{summary.ie1Count} invoices</span>
                         <span className="text-[hsl(var(--success))] ml-1">{fmt(summary.ie1Total)}</span>
                       </span>
@@ -195,7 +195,7 @@ export default function StaffInvoiceReport() {
                     </div>}
 
                     {activeFirm === 'IE1' && <div className="px-4 py-3 flex flex-col gap-1">
-                      <span className="text-xs font-bold text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 rounded-full self-start">
+                      <span className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 rounded-full self-start">
                         IE1 Firm
                       </span>
                       <p className="font-bold text-lg text-stone-900 dark:text-stone-100 leading-tight">

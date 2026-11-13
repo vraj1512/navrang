@@ -30,7 +30,7 @@ const STATES = [
     label: 'Not yet hallmarked',
     detail: 'No hallmark stamp. This item needs to be sent to a hallmarking centre.',
     border: 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-amber-50/60',
-    tone: 'text-[#9C7530] dark:text-[#C89B4B]',
+    tone: 'text-[#7A591D] dark:text-[#C89B4B]',
   },
 ];
 
@@ -87,7 +87,7 @@ export default function HallmarkStatusSection({ hallmarkState, hasBisHallmark, h
         })}
       </div>
       {effectiveHallmarkState === 'not_hallmarked' && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2.5 text-[11px] text-[#9C7530] dark:text-[#C89B4B]">
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2.5 text-[11px] text-[#7A591D] dark:text-[#C89B4B]">
           <CircleSlash2 size={13} className="mt-0.5 shrink-0" />
           <span>It will appear in <strong>Needs Hallmarking</strong> so it can be sent to the centre later.</span>
         </div>

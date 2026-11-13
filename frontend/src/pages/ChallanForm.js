@@ -36,7 +36,7 @@ function StepIndicator({ step }) {
             <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${step === n ? 'bg-[#B58A3A] text-white' : step > n ? 'bg-[hsl(var(--success))] text-white' : 'bg-stone-200 dark:bg-stone-700 text-stone-500 dark:text-stone-400'}`}>
               {step > n ? <CheckCircle className="h-5 w-5" /> : <Icon className="h-4 w-4" />}
             </div>
-            <span className={`text-xs mt-1 ${step === n ? 'text-[#9C7530] dark:text-[#C89B4B] font-semibold' : 'text-stone-500 dark:text-stone-400'}`}>{label}</span>
+            <span className={`text-xs mt-1 ${step === n ? 'text-[#7A591D] dark:text-[#C89B4B] font-semibold' : 'text-stone-500 dark:text-stone-400'}`}>{label}</span>
           </div>
           {idx < steps.length - 1 && (
             <div className={`h-0.5 w-12 mx-1 mb-4 ${step > n ? 'bg-[hsl(var(--success))]' : 'bg-stone-200 dark:bg-stone-700'}`} />
@@ -199,7 +199,7 @@ export default function ChallanForm() {
             <div className="space-y-4">
               <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-4">
                 <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                  <User className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" /> Consignee (Recipient)
+                  <User className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Consignee (Recipient)
                 </h2>
 
                 {/* Supplier search */}
@@ -246,7 +246,7 @@ export default function ChallanForm() {
 
               <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-4">
                 <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                  <Package className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" /> Purpose of Supply
+                  <Package className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Purpose of Supply
                 </h2>
 
                 <div>
@@ -384,7 +384,7 @@ export default function ChallanForm() {
               ))}
 
               <button onClick={addItem}
-                className="w-full py-3 border-2 border-dashed border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] rounded-xl text-sm font-semibold hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] transition-colors flex items-center justify-center gap-2">
+                className="w-full py-3 border-2 border-dashed border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B] rounded-xl text-sm font-semibold hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] transition-colors flex items-center justify-center gap-2">
                 <Plus className="h-4 w-4" /> Add Another Item
               </button>
 
@@ -407,7 +407,7 @@ export default function ChallanForm() {
             <div className="space-y-4">
               <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-4">
                 <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" /> Logistics & Security
+                  <Truck className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Logistics & Security
                   <span className="text-xs font-normal text-stone-500 dark:text-stone-400 ml-1">(what stops police from seizing goods)</span>
                 </h2>
 

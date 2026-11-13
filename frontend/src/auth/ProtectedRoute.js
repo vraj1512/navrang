@@ -13,7 +13,7 @@ const ProtectedRoute = ({ children, requiredRoles = null, requiredModules = null
       <div className="min-h-screen bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#D9C9A8] dark:border-[#4A3D2A] mx-auto"></div>
-          <p className="mt-4 text-[#9C7530] dark:text-[#C89B4B] font-medium">Loading...</p>
+          <p className="mt-4 text-[#7A591D] dark:text-[#C89B4B] font-medium">Loading...</p>
         </div>
       </div>
     );

@@ -342,7 +342,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
           </>
         )}
         {!isSilverRow(row) && isCopperCoreRow(row) && (
-          <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
+          <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#7A591D] dark:text-[#C89B4B]">
             Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
           </div>
         )}

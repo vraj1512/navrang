@@ -157,7 +157,7 @@ export default function ApiCredits() {
           <div className="rounded border border-stone-200 bg-white p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-stone-700 dark:text-stone-300"><Database size={16} /> Old Tracker</div>
-              <span className={`rounded-full px-2 py-1 text-xs font-semibold ${legacyTotal ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'}`}>
+              <span className={`rounded-full px-2 py-1 text-xs font-semibold ${legacyTotal ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'}`}>
                 {legacyTotal} rows
               </span>
             </div>
@@ -201,7 +201,7 @@ export default function ApiCredits() {
           <Metric label="Your cash balance" value={money(cashEquivalent.remaining, 4)} />
         </div>
 
-        <div className="rounded border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
+        <div className="rounded border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-sm text-[#7A591D] dark:text-[#C89B4B]">
           Provider units use a fixed conversion: <strong>{money(moneySummary.unit_usd, 2)} per unit</strong>. Provider-billed API credit is exact from the usage endpoint. “Your cash” uses the current bundle ratio of {money(moneySummary.package?.cash_usd)} paid for {money(moneySummary.package?.api_credit_usd)} API credit.
         </div>
 

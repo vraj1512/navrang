@@ -92,8 +92,8 @@ const BAR_COLORS = {
 
 const BAR_LABEL_COLORS = {
   booked: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
-  in_progress: 'text-[#9C7530] dark:text-[#C89B4B]',
-  ready: 'text-[#9C7530] dark:text-[#C89B4B]',
+  in_progress: 'text-[#7A591D] dark:text-[#C89B4B]',
+  ready: 'text-[#7A591D] dark:text-[#C89B4B]',
   delivered: 'text-[hsl(var(--success))] dark:text-[hsl(var(--success))]',
   on_hold: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
   cancelled: 'text-destructive dark:text-destructive',
@@ -532,7 +532,7 @@ const OrderReports = () => {
                 </div>
                 <div>
                   <p className="text-xs text-stone-500 dark:text-stone-400">Due This Week</p>
-                  <p className="text-lg font-bold text-[#9C7530] dark:text-[#C89B4B]">{summary.due_this_week}</p>
+                  <p className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">{summary.due_this_week}</p>
                 </div>
                 <div>
                   <p className="text-xs text-stone-500 dark:text-stone-400">Active</p>

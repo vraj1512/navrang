@@ -39,7 +39,7 @@ function StatusPill({ status }) {
       ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'
       : status === 'draft'
         ? 'bg-stone-100 text-stone-700 dark:text-stone-300'
-        : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]';
+        : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]';
   return <span className={`inline-flex rounded-md px-2 py-1 text-[11px] font-semibold ${style}`}>{STATUS_LABELS[status] || status}</span>;
 }
 
@@ -102,7 +102,7 @@ function CandidateRow({ item, checked, onChange, explicit = false, centres = [],
         <div className="truncate text-sm font-semibold text-[#2D211B]">{item.item_name}</div>
         <div className="mt-0.5 text-xs text-[#78675B]">{item.category} · {item.purity}/{item.touch} · {item.piece_count} pc</div>
         <div className="mt-1 flex flex-wrap gap-1.5">
-          {explicit && <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 text-[10px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">Explicit opt-in</span>}
+          {explicit && <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 text-[10px] font-semibold text-[#7A591D] dark:text-[#C89B4B]">Explicit opt-in</span>}
           {huidAssigned && <span className="rounded bg-[hsl(var(--success)/0.08)] px-1.5 py-0.5 text-[10px] font-semibold text-[hsl(var(--success))]">HUID ready for print</span>}
           {!item.tag_verified && <span className="rounded bg-[hsl(var(--destructive)/0.08)] px-1.5 py-0.5 text-[10px] font-semibold text-destructive">RFID not tallied</span>}
         </div>
@@ -382,7 +382,7 @@ function CreateDispatch() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 md:px-6">
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => navigate('/stock')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-[#F5EEDC]" aria-label="Back to stock"><ArrowLeft size={19} /></button>
-              <div><div className="text-[10px] font-semibold uppercase text-[#9C7530]">Stock operations</div><div className="flex items-center gap-2"><h1 className="text-xl font-semibold">Hallmark Dispatch</h1>{editingDraft && <StatusPill status="draft" />}</div>{editingDraft && <div className="font-mono text-[10px] text-[#7A685C]">{editingDraft.dispatch_number}</div>}</div>
+              <div><div className="text-[10px] font-semibold uppercase text-[#7A591D]">Stock operations</div><div className="flex items-center gap-2"><h1 className="text-xl font-semibold">Hallmark Dispatch</h1>{editingDraft && <StatusPill status="draft" />}</div>{editingDraft && <div className="font-mono text-[10px] text-[#7A685C]">{editingDraft.dispatch_number}</div>}</div>
             </div>
             <button type="button" onClick={loadBase} className="grid h-9 w-9 place-items-center rounded-md border border-[#E7D9BE] hover:bg-[#F5EEDC]" aria-label="Refresh"><RefreshCw size={16} /></button>
           </div>
@@ -402,7 +402,7 @@ function CreateDispatch() {
                       const next = new Set(current);
                       if (selected) next.delete(id); else next.add(id);
                       return next;
-                    })} className={`min-w-[13rem] rounded-lg border p-3 text-left ${selected ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#D9C9AD] bg-white hover:border-[#9C7530]'}`}>
+                    })} className={`min-w-[13rem] rounded-lg border p-3 text-left ${selected ? 'border-[#5C0E1B] bg-[#5C0E1B] text-white' : 'border-[#D9C9AD] bg-white hover:border-[#7A591D]'}`}>
                       <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold">{id}</span>{selected && <Check size={15} />}</div>
                       <div className={`mt-1 truncate text-xs ${selected ? 'text-[#EADFCB]' : 'text-[#6F5D50]'}`}>{batch.supplier_name || batch.supplier_names?.join(', ') || 'Supplier'} · {count} products</div>
                     </button>
@@ -418,7 +418,7 @@ function CreateDispatch() {
               {(candidateData?.ready_items || []).length > 0 && <div className="divide-y divide-[#EFE5D2]">{candidateData.ready_items.map((item) => <CandidateRow key={item.tag_number} item={item} centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedReady.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedReady, item.tag_number, checked)} />)}</div>}
               {(candidateData?.stamped_no_huid_items || []).length > 0 && (
                 <div className="border-t-4 border-[#D9C9A8] dark:border-[#4A3D2A]">
-                  <div className="flex items-center gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]"><AlertTriangle size={14} /> Stamped without recorded HUID</div>
+                  <div className="flex items-center gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]"><AlertTriangle size={14} /> Stamped without recorded HUID</div>
                   <div className="divide-y divide-[#EFE5D2]">{candidateData.stamped_no_huid_items.map((item) => <CandidateRow key={item.tag_number} item={item} explicit centres={centres} centreCode={centreByTag[Number(item.tag_number)]} onCentreChange={(code) => assignCentre(item.tag_number, code)} checked={selectedStamped.has(Number(item.tag_number))} onChange={(checked) => toggleSet(setSelectedStamped, item.tag_number, checked)} />)}</div>
                 </div>
               )}

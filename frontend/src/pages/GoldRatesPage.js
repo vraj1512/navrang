@@ -111,7 +111,7 @@ function MarketItem({ label, value, unit, subtitle, highlight = false, netChange
           </div>
         )}
       </div>
-      <div className={`text-2xl font-bold tabular-nums ${highlight ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
+      <div className={`text-2xl font-bold tabular-nums ${highlight ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
         {value || '—'}
       </div>
       {subtitle && <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">{subtitle}</div>}
@@ -126,7 +126,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
       <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
-            <Globe size={20} className="text-[#9C7530] dark:text-[#C89B4B]" />
+            <Globe size={20} className="text-[#7A591D] dark:text-[#C89B4B]" />
           </div>
           <div>
             <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Radhika Live Market</h2>
@@ -185,7 +185,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
-              <Globe size={20} className="text-[#9C7530] dark:text-[#C89B4B]" />
+              <Globe size={20} className="text-[#7A591D] dark:text-[#C89B4B]" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Radhika Live Market</h2>
@@ -194,7 +194,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           </div>
           <div className="flex items-center gap-2">
             {isStale && (
-              <span className="text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-1 rounded">Stale</span>
+              <span className="text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-1 rounded">Stale</span>
             )}
             {lastUpdated && (
               <div className="text-xs text-stone-500 dark:text-stone-400">Updated {lastUpdated}</div>
@@ -209,7 +209,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* GOLD$ (USD/oz) - Hero #1 */}
           <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">Gold Spot</div>
-            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
+            <div className="text-3xl font-bold text-[#7A591D] dark:text-[#C89B4B] tabular-nums">
               ${goldUSD.ltp ? formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">USD per troy ounce</div>
@@ -226,7 +226,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* $ (USD/INR) - Hero #2 */}
           <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">USD / INR</div>
-            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
+            <div className="text-3xl font-bold text-[#7A591D] dark:text-[#C89B4B] tabular-nums">
               ₹{usdInr.ltp ? formatNumber(usdInr.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Exchange rate</div>
@@ -243,7 +243,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* 1k-98.2 (Silver Chorsa) - Hero #3 */}
           <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">Silver Chorsa</div>
-            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
+            <div className="text-3xl font-bold text-[#7A591D] dark:text-[#C89B4B] tabular-nums">
               ₹{silverChorsa.ltp ? formatNumber(silverChorsa.ltp, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '—'}
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">INR per kg · 98.2% purity</div>
@@ -260,7 +260,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* 1k999 (999 Silver) - Hero #4 */}
           <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] pl-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1">Silver 999</div>
-            <div className="text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] tabular-nums">
+            <div className="text-3xl font-bold text-[#7A591D] dark:text-[#C89B4B] tabular-nums">
               ₹{silver999.ltp ? formatNumber(silver999.ltp, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '—'}
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">INR per kg · 99.9% purity</div>
@@ -283,8 +283,8 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
               <OHLCCard label="Open" value={goldUSD.open ? `$${formatNumber(goldUSD.open, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-stone-700 dark:text-stone-300" />
               <OHLCCard label="High" value={goldUSD.high ? `$${formatNumber(goldUSD.high, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[hsl(var(--success))]" />
               <OHLCCard label="Low" value={goldUSD.low ? `$${formatNumber(goldUSD.low, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-destructive" />
-              <OHLCCard label="Close" value={goldUSD.close ? `$${formatNumber(goldUSD.close, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[#9C7530] dark:text-[#C89B4B]" />
-              <OHLCCard label="LTP" value={goldUSD.ltp ? `$${formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[#9C7530] dark:text-[#C89B4B]" />
+              <OHLCCard label="Close" value={goldUSD.close ? `$${formatNumber(goldUSD.close, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[#7A591D] dark:text-[#C89B4B]" />
+              <OHLCCard label="LTP" value={goldUSD.ltp ? `$${formatNumber(goldUSD.ltp, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null} color="text-[#7A591D] dark:text-[#C89B4B]" />
             </div>
           </div>
         )}
@@ -728,7 +728,7 @@ export default function GoldRatesPage() {
                       <td className="px-4 py-3 font-medium text-stone-800 dark:text-stone-100">{entry.rate_date}</td>
                       <td className="px-4 py-3">₹{money(entry.rate_24k)}</td>
                       <td className="px-4 py-3">{entry.rate_24k_gst ? `₹${money(entry.rate_24k_gst)}` : '—'}</td>
-                      <td className="px-4 py-3 font-semibold text-[#9C7530] dark:text-[#C89B4B]">₹{money(entry.rate_22k)}</td>
+                      <td className="px-4 py-3 font-semibold text-[#7A591D] dark:text-[#C89B4B]">₹{money(entry.rate_22k)}</td>
                       <td className="px-4 py-3 font-semibold text-[hsl(var(--success))]">{entry.rate_22k_gst ? `₹${money(entry.rate_22k_gst)}` : '—'}</td>
                       <td className="px-4 py-3">{entry.rate_20k ? `₹${money(entry.rate_20k)}` : '—'}</td>
                       <td className="px-4 py-3 text-stone-500 dark:text-stone-400">{entry.source === 'radhika_api' ? 'Radhika' : 'Manual'}</td>

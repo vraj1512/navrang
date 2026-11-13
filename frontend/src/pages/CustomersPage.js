@@ -114,14 +114,14 @@ function EditForm({ customer, onSave, onCancel, saving }) {
               ✓ WhatsApp{waCheck.wa_name ? ` · ${waCheck.wa_name}` : ''}
             </span>
           ) : waCheck.undeliverable ? (
-            <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 font-semibold text-[#9C7530] dark:text-[#C89B4B]" title={waCheck.undeliverable_reason || ''}>
+            <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 font-semibold text-[#7A591D] dark:text-[#C89B4B]" title={waCheck.undeliverable_reason || ''}>
               Undeliverable (blocked or off WhatsApp)
             </span>
           ) : (
             <span className="rounded bg-stone-100 px-2 py-0.5 font-semibold text-stone-500 dark:text-stone-400">Not checked yet</span>
           )}
           {waCheck.opted_out && (
-            <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 font-semibold text-[#9C7530] dark:text-[#C89B4B]">Asked to stop</span>
+            <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 font-semibold text-[#7A591D] dark:text-[#C89B4B]">Asked to stop</span>
           )}
         </div>
       )}

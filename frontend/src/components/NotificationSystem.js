@@ -337,7 +337,7 @@ const NotificationSystem = () => {
                 <Link
                   to="/notifications"
                   onClick={() => setShowDropdown(false)}
-                  className="block text-center text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:text-[#9C7530] dark:hover:text-[#C89B4B] transition-colors"
+                  className="block text-center text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:text-[#7A591D] dark:hover:text-[#C89B4B] transition-colors"
                 >
                   View All Approvals →
                 </Link>

@@ -13,9 +13,9 @@ export const ADDON_TYPES = [
   { type: 'Oxodized + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
   { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive' },
   { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
-  { type: 'Copper Core Pipe', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
-  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
-  { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  { type: 'Copper Core Pipe', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' },
+  { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' },
   { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-stone-50 text-stone-600 dark:text-stone-300' },
 ];
 

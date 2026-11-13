@@ -107,7 +107,7 @@ const OperationsHubDashboard = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <Card className="bg-card p-4 sm:p-6 hover:shadow-card-hover transition-colors">
             <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 uppercase font-medium">Pending Entries</p>
-            <p className="text-2xl sm:text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] mt-2">{loading ? '...' : metrics.pendingEntries}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#7A591D] dark:text-[#C89B4B] mt-2">{loading ? '...' : metrics.pendingEntries}</p>
           </Card>
 
           <Card className="bg-card p-4 sm:p-6 hover:shadow-card-hover transition-colors">
@@ -117,7 +117,7 @@ const OperationsHubDashboard = () => {
 
           <Card className="bg-card p-4 sm:p-6 hover:shadow-card-hover transition-colors">
             <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 uppercase font-medium">Gold Inventory</p>
-            <p className="text-2xl sm:text-3xl font-bold text-[#9C7530] dark:text-[#C89B4B] mt-2">{loading ? '...' : `${metrics.inventoryLevel}g`}</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#7A591D] dark:text-[#C89B4B] mt-2">{loading ? '...' : `${metrics.inventoryLevel}g`}</p>
           </Card>
 
           <Card className="bg-card p-4 sm:p-6 hover:shadow-card-hover transition-colors">
@@ -133,7 +133,7 @@ const OperationsHubDashboard = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                <Bell className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Bell className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B]" />
                 Approval Queue
               </h2>
               <button
@@ -172,7 +172,7 @@ const OperationsHubDashboard = () => {
                           <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 truncate">{item.submitted_by_name}</p>
                         </div>
                       </div>
-                      <span className="text-xs px-2 py-1 rounded-full bg-[#E9D9B4]/40 dark:bg-amber-900/30 text-[#9C7530] dark:text-[#C89B4B] font-bold flex-shrink-0">
+                      <span className="text-xs px-2 py-1 rounded-full bg-[#E9D9B4]/40 dark:bg-amber-900/30 text-[#7A591D] dark:text-[#C89B4B] font-bold flex-shrink-0">
                         Pending
                       </span>
                     </div>

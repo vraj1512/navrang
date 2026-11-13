@@ -155,7 +155,7 @@ const ParcelDelivery = () => {
     const hoursLeft = Math.max(0, Math.round((deleteAt - now) / (1000 * 60 * 60)));
     if (hoursLeft <= 0) return { label: 'Deleting soon', color: 'text-destructive' };
     if (hoursLeft <= 12) return { label: `~${hoursLeft}h left`, color: 'text-destructive' };
-    if (hoursLeft <= 24) return { label: `~${hoursLeft}h left`, color: 'text-[#9C7530] dark:text-[#C89B4B]' };
+    if (hoursLeft <= 24) return { label: `~${hoursLeft}h left`, color: 'text-[#7A591D] dark:text-[#C89B4B]' };
     return { label: `~${hoursLeft}h left`, color: 'text-stone-500 dark:text-stone-400' };
   };
 
@@ -388,7 +388,7 @@ const ParcelDelivery = () => {
                             <span className="inline-flex items-center gap-1 text-[hsl(var(--success))] text-sm">
                               <CheckCircle className="w-4 h-4" /> Delivered
                               {delivery.admin_marked && (
-                                <span className="ml-1 text-[10px] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-1 rounded font-medium">Admin</span>
+                                <span className="ml-1 text-[10px] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] px-1 rounded font-medium">Admin</span>
                               )}
                             </span>
                             {/* 72hr auto-delete countdown clock */}
@@ -402,7 +402,7 @@ const ParcelDelivery = () => {
                             })()}
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[#9C7530] dark:text-[#C89B4B] text-sm">
+                          <span className="inline-flex items-center gap-1 text-[#7A591D] dark:text-[#C89B4B] text-sm">
                             <Clock className="w-4 h-4" /> Pending
                           </span>
                         )}
@@ -552,7 +552,7 @@ const ParcelDelivery = () => {
             <p className="text-xs text-stone-500 dark:text-stone-400 mb-4">{selectedDelivery.supplier_name} · {selectedDelivery.type === 'settlement' ? 'Settlement' : 'Return'}</p>
 
             {/* Info box about auto-delete */}
-            <div className="flex items-start gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2 mb-4 text-xs text-[#9C7530] dark:text-[#C89B4B]">
+            <div className="flex items-start gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2 mb-4 text-xs text-[#7A591D] dark:text-[#C89B4B]">
               <Timer className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
               <span>Once marked as delivered, this entry auto-deletes from the system after <strong>72 hours</strong>. No manual cleanup needed.</span>
             </div>
@@ -595,7 +595,7 @@ const ParcelDelivery = () => {
               {/* Divider + Mark Delivered section */}
               <div className="border-t border-stone-100 pt-3">
                 <p className="text-xs text-stone-500 dark:text-stone-400 mb-2 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 text-[#9C7530] dark:text-[#C89B4B]" />
+                  <AlertTriangle className="w-3 h-3 text-[#7A591D] dark:text-[#C89B4B]" />
                   Supplier delivered but forgot to scan QR?
                 </p>
                 <Button

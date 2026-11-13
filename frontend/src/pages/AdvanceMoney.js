@@ -274,8 +274,8 @@ export default function AdvanceMoney() {
             <div className="font-bold text-base mt-0.5 text-[#5C4A3F] dark:text-[#CBBBA9]">{fmt(usedTotal)}</div>
           </div>
           <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-2xl px-3 py-3">
-            <div className="text-[10px] font-bold tracking-wide text-[#9C7530] dark:text-[#C89B4B]">TOTAL</div>
-            <div className="font-bold text-base mt-0.5 text-[#9C7530] dark:text-[#C89B4B]">{fmt(allTotal)}</div>
+            <div className="text-[10px] font-bold tracking-wide text-[#7A591D] dark:text-[#C89B4B]">TOTAL</div>
+            <div className="font-bold text-base mt-0.5 text-[#7A591D] dark:text-[#C89B4B]">{fmt(allTotal)}</div>
           </div>
         </div>
 
@@ -329,7 +329,7 @@ export default function AdvanceMoney() {
                 <div className="text-right ml-3">
                   <div className="font-bold text-[hsl(var(--success))] text-lg">{fmt(adv.amount)}</div>
                   {adv.status === 'Active' && adv.used_amount > 0 && (
-                    <div className="text-[10px] text-[#9C7530] dark:text-[#C89B4B]">Remaining: {fmt(remainingForAdvance(adv))}</div>
+                    <div className="text-[10px] text-[#7A591D] dark:text-[#C89B4B]">Remaining: {fmt(remainingForAdvance(adv))}</div>
                   )}
                 </div>
               </div>
@@ -340,7 +340,7 @@ export default function AdvanceMoney() {
                   adv.status === 'Used' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' :
                   'bg-stone-100 text-stone-600 dark:text-stone-300'
                 }`}>{adv.status}</span>
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${adv.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>{adv.firm_id === 'IE1' ? 'IE1' : 'NJ'}</span>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${adv.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'}`}>{adv.firm_id === 'IE1' ? 'IE1' : 'NJ'}</span>
                 {adv.used_in_invoices?.length > 0 && (
                   <span className="text-[10px] text-stone-500 dark:text-stone-400">Used in {adv.used_in_invoices.length} invoice{adv.used_in_invoices.length !== 1 ? 's' : ''}</span>
                 )}
@@ -350,7 +350,7 @@ export default function AdvanceMoney() {
 
               <div className="flex items-center gap-2 pt-2 border-t border-stone-100">
                 {adv.status === 'Active' && (
-                  <button onClick={() => handleUse(adv)} className="flex items-center gap-1.5 border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]">
+                  <button onClick={() => handleUse(adv)} className="flex items-center gap-1.5 border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B] font-semibold text-xs px-3 py-1.5 rounded-lg hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]">
                     <ArrowDownCircle size={12} /> Use
                   </button>
                 )}

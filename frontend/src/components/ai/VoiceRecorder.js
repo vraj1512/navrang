@@ -190,7 +190,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
         {/* Recording Timer */}
         {isRecording && (
           <div className="text-center">
-            <div className={`text-3xl font-mono font-bold ${isPaused ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-destructive'}`}>
+            <div className={`text-3xl font-mono font-bold ${isPaused ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-destructive'}`}>
               {formatTime(recordingTime)}
             </div>
             <div className="flex items-center justify-center gap-2 mt-1">
@@ -223,7 +223,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
               <Button
                 onClick={togglePause}
                 variant="outline"
-                className="flex items-center gap-2 px-4 py-6 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
+                className="flex items-center gap-2 px-4 py-6 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
               >
                 {isPaused ? (
                   <>

@@ -12,7 +12,7 @@ const UPDATES = GIT_UPDATES;
 
 const typeConfig = {
   feat: { icon: Sparkles, label: 'New Feature', color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', dot: 'bg-[hsl(var(--success))]', emoji: '✨' },
-  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]', dot: 'bg-[#B58A3A]', emoji: '🐛' },
+  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', dot: 'bg-[#B58A3A]', emoji: '🐛' },
   infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', dot: 'bg-[#F1ECE3] dark:bg-[#2A231D]', emoji: '🔧' },
   security: { icon: Shield, label: 'Security', color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', dot: 'bg-destructive', emoji: '🛡️' },
   chore: { icon: Wrench, label: 'Chore', color: 'bg-stone-100 text-stone-700 dark:text-stone-300', dot: 'bg-stone-400', emoji: '🧹' },
@@ -200,7 +200,7 @@ export default function Updates() {
               <div key={entry.version} className={`rounded-2xl bg-white p-4 shadow-sm ${isLatest ? 'border-2 border-[hsl(var(--success)/0.3)]' : 'border border-stone-100'}`}>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isLatest ? 'bg-[hsl(var(--success))] text-white' : 'bg-stone-100 text-stone-600 dark:text-stone-300'}`}>{entry.version}</span>
-                  {isLatest && <span className="rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[10px] font-bold text-[#9C7530] dark:text-[#C89B4B]">LATEST</span>}
+                  {isLatest && <span className="rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[10px] font-bold text-[#7A591D] dark:text-[#C89B4B]">LATEST</span>}
                   <span className="ml-auto text-xs text-stone-500 dark:text-stone-400">{entry.date}</span>
                 </div>
                 <div className="mb-3 text-sm font-bold text-stone-900 dark:text-stone-100">{entry.title}</div>

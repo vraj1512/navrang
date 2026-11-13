@@ -12,7 +12,7 @@ import {
 
 const STATUS_LABELS = {
   open: { label: 'Open', color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
-  dispatched: { label: 'Dispatched', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  dispatched: { label: 'Dispatched', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' },
   received: { label: 'Received', color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' },
   closed: { label: 'Closed', color: 'bg-stone-100 text-stone-600 dark:text-stone-300' },
 };
@@ -80,7 +80,7 @@ export default function ChallanList() {
           <div className="max-w-5xl mx-auto flex items-center justify-between">
             <div>
               <h1 className="text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
-                <Truck className="h-5 w-5 text-[#9C7530] dark:text-[#C89B4B]" />
+                <Truck className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B]" />
                 Delivery Challans
               </h1>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">CGST Rule 55 — Digital Challan Portal</p>
@@ -101,7 +101,7 @@ export default function ChallanList() {
             {[
               { label: 'Total', value: stats.total || 0, icon: FileText, color: 'text-stone-600 dark:text-stone-300' },
               { label: 'Open', value: stats.open || 0, icon: Clock, color: 'text-[#5C4A3F] dark:text-[#CBBBA9]' },
-              { label: 'Dispatched', value: stats.dispatched || 0, icon: Truck, color: 'text-[#9C7530] dark:text-[#C89B4B]' },
+              { label: 'Dispatched', value: stats.dispatched || 0, icon: Truck, color: 'text-[#7A591D] dark:text-[#C89B4B]' },
               { label: 'Closed', value: stats.closed || 0, icon: CheckCircle2, color: 'text-[hsl(var(--success))]' },
             ].map(({ label, value, icon: Icon, color }) => (
               <div key={label} className="bg-white dark:bg-stone-800 rounded-xl border border-stone-100 dark:border-stone-700 p-3 text-center">
@@ -145,7 +145,7 @@ export default function ChallanList() {
           {/* List */}
           {loading ? (
             <div className="flex justify-center py-16">
-              <RefreshCw className="h-6 w-6 animate-spin text-[#9C7530] dark:text-[#C89B4B]" />
+              <RefreshCw className="h-6 w-6 animate-spin text-[#7A591D] dark:text-[#C89B4B]" />
             </div>
           ) : challans.length === 0 ? (
             <div className="text-center py-16 bg-white dark:bg-stone-800 rounded-xl border border-stone-100 dark:border-stone-700">
@@ -168,7 +168,7 @@ export default function ChallanList() {
                         <div className="flex items-center gap-2 flex-wrap mb-1">
                           <span className="font-mono font-bold text-sm text-stone-900 dark:text-white">{c.challan_number}</span>
                           {currentFirmId === 'IE1' && (
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${c.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${c.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'}`}>
                               {c.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                             </span>
                           )}

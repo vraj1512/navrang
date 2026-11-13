@@ -43,7 +43,7 @@ const dueDateInfo = (dateStr) => {
   const now = new Date(today());
   const diffDays = Math.round((due - now) / 86400000);
   if (diffDays < 0)  return { label: `${Math.abs(diffDays)}d overdue`, color: 'text-destructive font-semibold',   border: 'border-[hsl(var(--destructive)/0.3)]',   bg: 'bg-[hsl(var(--destructive)/0.08)]' };
-  if (diffDays === 0) return { label: 'Due today',                    color: 'text-[#9C7530] dark:text-[#C89B4B] font-semibold', border: 'border-[#D9C9A8] dark:border-[#4A3D2A]', bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]' };
+  if (diffDays === 0) return { label: 'Due today',                    color: 'text-[#7A591D] dark:text-[#C89B4B] font-semibold', border: 'border-[#D9C9A8] dark:border-[#4A3D2A]', bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]' };
   return              { label: `${diffDays}d left`,                   color: 'text-[hsl(var(--success))]',              border: 'border-[hsl(var(--success)/0.3)]', bg: 'bg-white' };
 };
 
@@ -118,7 +118,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-2 rounded-xl flex-shrink-0">
-            <Hammer className="h-5 w-5 text-[#9C7530] dark:text-[#C89B4B]" />
+            <Hammer className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B]" />
           </div>
           <div className="min-w-0">
             <p className="text-lg font-bold text-stone-900 dark:text-stone-100 leading-tight">{formatItemType(item)}</p>
@@ -385,7 +385,7 @@ const KarigarDashboard = () => {
           </div>
           <div>
             <h1 className="text-2xl font-black text-white tracking-tight">My Work</h1>
-            <p className="text-[#9C7530] dark:text-[#C89B4B] text-sm font-medium">
+            <p className="text-[#7A591D] dark:text-[#C89B4B] text-sm font-medium">
               Welcome, {user?.username || user?.full_name || 'Karigar'}
             </p>
           </div>
@@ -398,7 +398,7 @@ const KarigarDashboard = () => {
           <KpiPill
             label="Active"
             value={loading ? '—' : activeItems.length}
-            colorClass="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]"
+            colorClass="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]"
           />
           <KpiPill
             label="Done Today"
@@ -441,7 +441,7 @@ const KarigarDashboard = () => {
         {!loading && !error && items.length === 0 && (
           <div className="bg-white border border-stone-100 rounded-2xl p-10 text-center shadow-sm">
             <div className="w-16 h-16 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-full flex items-center justify-center mx-auto mb-4">
-              <Hammer className="h-8 w-8 text-[#9C7530] dark:text-[#C89B4B]" />
+              <Hammer className="h-8 w-8 text-[#7A591D] dark:text-[#C89B4B]" />
             </div>
             <p className="text-stone-800 dark:text-stone-100 font-bold text-lg mb-2">No items assigned</p>
             <p className="text-stone-500 dark:text-stone-400 text-sm">Ask admin to assign work to you.</p>
@@ -476,7 +476,7 @@ const KarigarDashboard = () => {
             <SectionHeader
               label="Ready to Work"
               count={readyItems.length}
-              colorClass="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]"
+              colorClass="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]"
               collapsed={false}
               onToggle={() => {}}
             />

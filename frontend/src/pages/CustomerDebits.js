@@ -287,7 +287,7 @@ const CustomerDebits = () => {
             onClick={() => { setActiveTab('invoices'); setSearchTerm(''); setStatusFilter('all'); }}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
               activeTab === 'invoices'
-                ? 'bg-white dark:bg-stone-700 text-[#9C7530] dark:text-[#C89B4B] shadow-sm'
+                ? 'bg-white dark:bg-stone-700 text-[#7A591D] dark:text-[#C89B4B] shadow-sm'
                 : 'text-stone-600 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-100'
             }`}
           >
@@ -323,7 +323,7 @@ const CustomerDebits = () => {
               </Card>
               <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Pending</p>
-                <p className="text-xl font-bold text-[#9C7530] dark:text-[#C89B4B]">
+                <p className="text-xl font-bold text-[#7A591D] dark:text-[#C89B4B]">
                   {filteredDebits.filter(d => ['pending', 'partial'].includes((d.status || '').toLowerCase())).length}
                 </p>
               </Card>
@@ -341,8 +341,8 @@ const CustomerDebits = () => {
                 <p className="text-xl font-bold text-stone-800 dark:text-white">{filteredInvoices.length}</p>
               </Card>
               <Card className="p-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border-[#D9C9A8] dark:border-amber-800 text-center">
-                <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">Total Balance Due</p>
-                <p className="text-xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmtINR(invoicesTotal)}</p>
+                <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">Total Balance Due</p>
+                <p className="text-xl font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtINR(invoicesTotal)}</p>
               </Card>
               <Card className="p-3 bg-white/80 dark:bg-stone-800/80 text-center">
                 <p className="text-xs text-stone-500 dark:text-stone-400">Customers</p>
@@ -528,7 +528,7 @@ const CustomerDebits = () => {
                       {currentFirmId === 'IE1' && (
                         <Badge className={debit.firm_id === 'IE1'
                           ? 'bg-[#F1ECE3] text-[#5C4A3F] dark:bg-muted dark:text-[#A08D7B] text-xs'
-                          : 'bg-[#E9D9B4]/40 text-[#9C7530] dark:bg-amber-900/40 dark:text-[#C89B4B] text-xs'}>
+                          : 'bg-[#E9D9B4]/40 text-[#7A591D] dark:bg-amber-900/40 dark:text-[#C89B4B] text-xs'}>
                           {debit.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                         </Badge>
                       )}
@@ -763,7 +763,7 @@ const CustomerDebits = () => {
                       </div>
                       <div>
                         <span className="text-xs text-stone-500 dark:text-stone-400">Balance Due</span>
-                        <p className="font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmtINR(inv.balance_due)}</p>
+                        <p className="font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmtINR(inv.balance_due)}</p>
                       </div>
                       {inv.advance_amount > 0 && (
                         <div>
@@ -783,7 +783,7 @@ const CustomerDebits = () => {
                   <Button
                     size="sm" variant="outline"
                     onClick={() => navigate(`/invoices`)}
-                    className="shrink-0 border-[#D9C9A8] text-[#9C7530] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:border-amber-700 dark:text-[#C89B4B]"
+                    className="shrink-0 border-[#D9C9A8] text-[#7A591D] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:border-amber-700 dark:text-[#C89B4B]"
                   >
                     <ExternalLink className="h-4 w-4 mr-1" />
                     View Invoice

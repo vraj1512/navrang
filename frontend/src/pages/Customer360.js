@@ -189,7 +189,7 @@ export default function Customer360() {
             <a
               href={`https://wa.me/91${c.contact}?text=${encodeURIComponent(`Navrang Jewellers: Dear ${c.name}, your pending balance is ${fmt(s.total_invoice_outstanding || s.net_balance)}. Kindly clear at your earliest convenience. Thank you!`)}`}
               target="_blank" rel="noreferrer"
-              className="border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] text-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
+              className="border border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B] text-sm px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
             >
               <Send size={14} /> Reminder
             </a>
@@ -234,8 +234,8 @@ export default function Customer360() {
             <div className="font-bold text-base mt-0.5 text-[#5C4A3F] dark:text-[#CBBBA9] tabular-nums">{fmt(s.total_advance_active)}</div>
           </div>
           <div className={`rounded-2xl px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]'}`}>
-            <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>BALANCE DUE</div>
-            <div className={`font-bold text-base mt-0.5 tabular-nums ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
+            <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>BALANCE DUE</div>
+            <div className={`font-bold text-base mt-0.5 tabular-nums ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>
               {fmt(s.total_invoice_outstanding || s.net_balance)}
             </div>
             {s.total_invoice_outstanding > 0 && <div className="text-[9px] text-destructive mt-0.5">from invoices</div>}
@@ -277,7 +277,7 @@ export default function Customer360() {
                         {new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                       </span>
                       {inv.payment_due_date && (
-                        <span className={`text-[10px] ml-2 font-medium ${new Date(inv.payment_due_date) < new Date() ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
+                        <span className={`text-[10px] ml-2 font-medium ${new Date(inv.payment_due_date) < new Date() ? 'text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>
                           Due: {new Date(inv.payment_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                           {new Date(inv.payment_due_date) < new Date() ? ' ⚠️ Overdue' : ''}
                         </span>
@@ -325,7 +325,7 @@ export default function Customer360() {
                   <div className="text-right">
                     <div className="font-bold text-[hsl(var(--success))]">{fmt(adv.amount)}</div>
                     {adv.remaining_amount < adv.amount && (
-                      <div className="text-[10px] text-[#9C7530] dark:text-[#C89B4B]">Left: {fmt(adv.remaining_amount)}</div>
+                      <div className="text-[10px] text-[#7A591D] dark:text-[#C89B4B]">Left: {fmt(adv.remaining_amount)}</div>
                     )}
                   </div>
                 </div>
@@ -407,8 +407,8 @@ export default function Customer360() {
                 {['all', 'purchase', 'message', 'reminder', 'note', 'interaction'].map(type => <button key={type} onClick={() => setTimelineFilter(type)} aria-pressed={timelineFilter === type} className={`text-xs px-3 py-1 rounded-full border ${timelineFilter === type ? 'bg-[hsl(var(--success))] text-white' : 'bg-white text-stone-600 dark:text-stone-300'}`}>{type === 'all' ? 'All activity' : `${type[0].toUpperCase()}${type.slice(1)}s`}</button>)}
               </div>
               {timelineError ? <div role="alert" className="text-sm text-destructive">Timeline could not be loaded. <button onClick={refreshCrm} className="underline">Retry</button></div> : <>
-              {timeline.message_scope === 'explicit_customer_links' && <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">Phone-only messages are excluded when a contact is missing or shared. Only explicitly linked messages are shown.</p>}
-              {timeline.truncated && <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">Showing the latest recorded activity. Older records may not appear here.</p>}
+              {timeline.message_scope === 'explicit_customer_links' && <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">Phone-only messages are excluded when a contact is missing or shared. Only explicitly linked messages are shown.</p>}
+              {timeline.truncated && <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">Showing the latest recorded activity. Older records may not appear here.</p>}
               {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).length === 0 && <div className="border border-dashed border-stone-200 rounded-xl p-6 text-center text-sm text-stone-500 dark:text-stone-400">No recorded {timelineFilter === 'all' ? 'activity' : `${timelineFilter}s`} for this customer</div>}
               {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).map(event => (
                 <div key={event.id} className="bg-white border border-stone-100 rounded-xl p-3">

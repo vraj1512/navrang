@@ -53,8 +53,8 @@ export default function CustomerMini360({ customerId, onAdvanceFound }) {
           <div className="text-[9px] text-stone-500 dark:text-stone-400">Lifetime</div>
         </div>
         <div className="text-center">
-          <Wallet size={14} className={`mx-auto mb-1 ${data.advance_balance > 0 ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`} />
-          <div className={`text-sm font-bold ${data.advance_balance > 0 ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`}>₹{fmt(data.advance_balance)}</div>
+          <Wallet size={14} className={`mx-auto mb-1 ${data.advance_balance > 0 ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`} />
+          <div className={`text-sm font-bold ${data.advance_balance > 0 ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`}>₹{fmt(data.advance_balance)}</div>
           <div className="text-[9px] text-stone-500 dark:text-stone-400">Advance</div>
         </div>
       </div>

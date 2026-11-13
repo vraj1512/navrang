@@ -288,7 +288,7 @@ const NotificationCenter = () => {
               {/* ══ APPROVALS TAB ══ */}
               {activeTab === 'approvals' && (
                 <div className="mx-auto max-w-[1800px] px-4 pt-4 sm:px-6">
-                  <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
+                  <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#7A591D] dark:text-[#C89B4B]">
                     This screen still has bulk approve, edit-and-approve and PDF download. The
                     everyday queue now lives with the supplier ledger:{" "}
                     <a className="font-semibold underline" href="/approvals">
@@ -334,14 +334,14 @@ const NotificationCenter = () => {
                             <div className={`w-9 h-9 rounded-xl flex-shrink-0 grid place-items-center ${
                               reminder.reminder_type === 'overdue' ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]' : 'bg-[#E9D9B4]/40 dark:bg-amber-500/10'
                             }`}>
-                              <AlertTriangle size={16} className={reminder.reminder_type === 'overdue' ? 'text-destructive dark:text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'} />
+                              <AlertTriangle size={16} className={reminder.reminder_type === 'overdue' ? 'text-destructive dark:text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'} />
                             </div>
                             <div>
                               <div className="flex items-center gap-2 mb-0.5">
                                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide ${
                                   reminder.reminder_type === 'overdue'
                                     ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive'
-                                    : 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#9C7530] dark:text-[#C89B4B]'
+                                    : 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#7A591D] dark:text-[#C89B4B]'
                                 }`}>
                                   {reminder.reminder_type === 'overdue' ? '⚠ Overdue' : 'Due Today'}
                                 </span>

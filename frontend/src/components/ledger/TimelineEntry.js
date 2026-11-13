@@ -329,16 +329,16 @@ const TimelineEntry = ({
             }`}>
               <div className="flex items-center gap-2 mb-1">
                 <Scale className={`w-4 h-4 ${
-                  isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'
+                  isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#7A591D] dark:text-[#C89B4B]'
                 }`} />
                 <span className={`text-xs font-semibold uppercase ${
-                  isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'
+                  isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#7A591D] dark:text-[#C89B4B]'
                 }`}>
                   {isSupplierReturn ? 'Fine Returned' : (isSettlement ? 'Fine Settled' : 'Fine Payable')}
                 </span>
               </div>
               <p className={`text-3xl font-bold ${
-                isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'
+                isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#7A591D] dark:text-[#C89B4B]'
               }`}>
                 {isSupplierReturn || isSettlement ? '-' : '+'}{summary.totalFine.toFixed(3)}g
               </p>
@@ -712,14 +712,14 @@ const TimelineEntry = ({
 
                 {/* Wastage % */}
                 <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-3 border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
-                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-bold mb-1 uppercase tracking-wide">Wastage %</p>
-                  <p className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{parseFloat(item.wastage_percent || 0).toFixed(1)}%</p>
+                  <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-bold mb-1 uppercase tracking-wide">Wastage %</p>
+                  <p className="text-2xl font-bold text-[#7A591D] dark:text-[#C89B4B]">{parseFloat(item.wastage_percent || 0).toFixed(1)}%</p>
                 </div>
 
                 {/* Fine Payable */}
                 <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-3 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] shadow-md">
-                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-bold mb-1 uppercase tracking-wide">Fine Payable</p>
-                  <p className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{parseFloat(item.fine_payable || 0).toFixed(3)}g</p>
+                  <p className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-bold mb-1 uppercase tracking-wide">Fine Payable</p>
+                  <p className="text-2xl font-bold text-[#7A591D] dark:text-[#C89B4B]">{parseFloat(item.fine_payable || 0).toFixed(3)}g</p>
                 </div>
               </div>
 
@@ -778,8 +778,8 @@ const TimelineEntry = ({
                     </div>
                   )}
                   <div className="flex items-center gap-2 border-t-2 border-border pt-2 mt-2">
-                    <span className="text-[#9C7530] dark:text-[#C89B4B] font-bold">Total Fine Payable = </span>
-                    <span className="text-[#9C7530] dark:text-[#C89B4B] font-bold text-lg">{parseFloat(item.fine_payable || 0).toFixed(3)}g</span>
+                    <span className="text-[#7A591D] dark:text-[#C89B4B] font-bold">Total Fine Payable = </span>
+                    <span className="text-[#7A591D] dark:text-[#C89B4B] font-bold text-lg">{parseFloat(item.fine_payable || 0).toFixed(3)}g</span>
                   </div>
                 </div>
               </div>

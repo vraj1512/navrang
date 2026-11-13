@@ -974,7 +974,7 @@ const JewelleryEntry = () => {
                       </div>
 
                       {voucherImages.length === 0 && (
-                        <div className="flex items-center mt-2 text-[#9C7530] dark:text-[#C89B4B] text-sm">
+                        <div className="flex items-center mt-2 text-[#7A591D] dark:text-[#C89B4B] text-sm">
                           <AlertCircle className="w-4 h-4 mr-1" />
                           <span>Please upload at least one voucher image</span>
                         </div>
@@ -1666,7 +1666,7 @@ const JewelleryEntry = () => {
                   </div>
 
                   {voucherImages.length === 0 && (
-                    <div className="flex items-center mt-2 text-[#9C7530] dark:text-[#C89B4B] text-sm">
+                    <div className="flex items-center mt-2 text-[#7A591D] dark:text-[#C89B4B] text-sm">
                       <AlertCircle className="w-4 h-4 mr-1" />
                       <span>Please upload at least one voucher image</span>
                     </div>

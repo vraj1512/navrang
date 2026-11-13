@@ -132,14 +132,14 @@ const PurgeModule = () => {
         <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-700">
           <div className="p-4 sm:p-6">
             <div className="flex items-start gap-3 sm:gap-4">
-              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
+              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
               <div className="flex-1 min-w-0">
-                <h3 className="text-lg sm:text-xl font-bold text-[#9C7530] dark:text-amber-100 mb-2">
+                <h3 className="text-lg sm:text-xl font-bold text-[#7A591D] dark:text-amber-100 mb-2">
                   ⚠️ Critical Warning
                 </h3>
-                <div className="text-sm sm:text-base text-[#9C7530] dark:text-[#C89B4B] space-y-2">
+                <div className="text-sm sm:text-base text-[#7A591D] dark:text-[#C89B4B] space-y-2">
                   <p>
-                    This module <strong>permanently deletes ALL transaction data</strong> for suppliers with <strong className="text-[#9C7530] dark:text-amber-100">zero balance</strong> (0g fine and ₹0 cash).
+                    This module <strong>permanently deletes ALL transaction data</strong> for suppliers with <strong className="text-[#7A591D] dark:text-amber-100">zero balance</strong> (0g fine and ₹0 cash).
                   </p>
                   <ul className="list-disc list-inside space-y-1 ml-2">
                     <li>Deletes <strong>ALL</strong> jewellery entries (no pagination limits)</li>
@@ -218,7 +218,7 @@ const PurgeModule = () => {
                             <span className="font-medium text-stone-900 dark:text-white">{supp.settlement_count}</span>
                           </div>
                           {supp.is_deleted && (
-                            <div className="flex items-center gap-1 text-[#9C7530] dark:text-[#C89B4B] mt-2">
+                            <div className="flex items-center gap-1 text-[#7A591D] dark:text-[#C89B4B] mt-2">
                               <UserX className="w-4 h-4" />
                               <span>Supplier was deleted but still has data</span>
                             </div>
@@ -283,7 +283,7 @@ const PurgeModule = () => {
                         <div className="text-xs text-stone-600 dark:text-stone-400 mt-1">Settlements</div>
                       </div>
                       <div>
-                        <div className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">
+                        <div className="text-2xl font-bold text-[#7A591D] dark:text-[#C89B4B]">
                           {purgeResult.deleted_images}
                         </div>
                         <div className="text-xs text-stone-600 dark:text-stone-400 mt-1">Images</div>

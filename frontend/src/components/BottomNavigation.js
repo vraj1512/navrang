@@ -73,7 +73,7 @@ const BottomNavigation = () => {
                 'flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap',
                 'transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]',
                 'active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
-                active ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-muted-foreground active:text-foreground',
+                active ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-muted-foreground active:text-foreground',
               ].join(' ')}
             >
               {id === 'pos' ? (
@@ -89,7 +89,7 @@ const BottomNavigation = () => {
               ) : (
                 <Icon className="w-5 h-5" strokeWidth={1.8} />
               )}
-              <span className={`text-[10px] font-medium leading-none ${id === 'pos' ? 'text-[#9C7530] dark:text-[#C89B4B]' : ''}`}>
+              <span className={`text-[10px] font-medium leading-none ${id === 'pos' ? 'text-[#7A591D] dark:text-[#C89B4B]' : ''}`}>
                 {label}
               </span>
             </button>
@@ -109,7 +109,7 @@ const BottomNavigation = () => {
               <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#B58A3A] border border-card" />
             )}
           </div>
-          <span className={`text-[10px] font-medium leading-none ${isSecondFirmMode ? 'text-[#9C7530] dark:text-[#C89B4B]' : ''}`}>
+          <span className={`text-[10px] font-medium leading-none ${isSecondFirmMode ? 'text-[#7A591D] dark:text-[#C89B4B]' : ''}`}>
             {isSecondFirmMode ? 'IE1' : 'Menu'}
           </span>
         </button>

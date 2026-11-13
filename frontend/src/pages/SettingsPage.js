@@ -137,7 +137,7 @@ function NotificationSettings() {
       <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Bell size={18} className="text-[#9C7530] dark:text-[#C89B4B] shrink-0" />
+            <Bell size={18} className="text-[#7A591D] dark:text-[#C89B4B] shrink-0" />
             <div className="min-w-0">
               <div className="text-sm font-medium text-stone-800 dark:text-stone-100">Alerts on this device</div>
               <div className={`text-xs ${meta.color}`}>{meta.text}</div>
@@ -257,7 +257,7 @@ export default function SettingsPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center">
           <div className="bg-white rounded-t-3xl md:rounded-2xl p-6 w-full md:max-w-sm">
             <div className="flex items-center gap-2 mb-2">
-              <AlertTriangle className="text-[#9C7530] dark:text-[#C89B4B]" size={20} />
+              <AlertTriangle className="text-[#7A591D] dark:text-[#C89B4B]" size={20} />
               <div className="font-bold text-stone-900 dark:text-stone-100">Logout?</div>
             </div>
             <div className="text-sm text-stone-500 dark:text-stone-400 mb-5">You will need to sign in again to access the app.</div>

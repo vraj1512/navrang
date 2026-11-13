@@ -53,14 +53,14 @@ const DashboardKPIs = () => {
       value: kpis?.pending_gst ?? kpis?.pendingGST ?? '—',
       icon: Clock,
       iconBg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
-      iconClr: 'text-[#9C7530] dark:text-[#C89B4B]',
+      iconClr: 'text-[#7A591D] dark:text-[#C89B4B]',
     },
     {
       label: 'Gold Rate (22K)',
       value: kpis?.gold_rate_22k ? `₹${fmtINR(kpis.gold_rate_22k)}/g` : '—',
       icon: Coins,
       iconBg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
-      iconClr: 'text-[#9C7530] dark:text-[#C89B4B]',
+      iconClr: 'text-[#7A591D] dark:text-[#C89B4B]',
       amber: true,
     },
   ];
@@ -82,7 +82,7 @@ const DashboardKPIs = () => {
             </div>
           </div>
           {/* Value */}
-          <div className={`text-xl sm:text-2xl font-bold tracking-tight ${tile.amber ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
+          <div className={`text-xl sm:text-2xl font-bold tracking-tight ${tile.amber ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
             {loading ? (
               <div className="h-7 w-24 bg-stone-100 rounded animate-pulse" />
             ) : (

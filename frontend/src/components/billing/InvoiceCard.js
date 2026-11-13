@@ -22,7 +22,7 @@ import {
 
 const STATUS = {
   Draft: { bg: 'bg-stone-100', text: 'text-stone-600 dark:text-stone-300', icon: Clock },
-  Estimate: { bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]', text: 'text-[#9C7530] dark:text-[#C89B4B]', icon: Clock },
+  Estimate: { bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]', text: 'text-[#7A591D] dark:text-[#C89B4B]', icon: Clock },
   Finalized: { bg: 'bg-[hsl(var(--success)/0.08)]', text: 'text-[hsl(var(--success))]', icon: CircleCheck },
   Cancelled: { bg: 'bg-[hsl(var(--destructive)/0.08)]', text: 'text-destructive', icon: XCircle },
 };
@@ -325,7 +325,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             <div className="flex items-center gap-2 mb-0.5">
               <span className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">{invoice.invoice_number || 'DRAFT'}</span>
               {currentFirmId === 'IE1' && (
-                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'}`}>
                   {invoice.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                 </span>
               )}
@@ -348,11 +348,11 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           </div>
           <div className="text-right ml-3">
             <span className={`text-base font-bold ${invoice.status==='Finalized'?'text-[hsl(var(--success))]':'text-stone-800 dark:text-stone-100'}`}>₹{fmt(invoice.grand_total)}</span>
-            {invoice.advance_amount > 0 && <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] font-medium">Adv: ₹{fmt(invoice.advance_amount)}</p>}
+            {invoice.advance_amount > 0 && <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] font-medium">Adv: ₹{fmt(invoice.advance_amount)}</p>}
             {(invoice.balance_due || 0) > 0.5 && (() => {
               const overdue = invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date();
               return (
-                <p className={`text-[10px] font-bold ${overdue ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
+                <p className={`text-[10px] font-bold ${overdue ? 'text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>
                   {overdue ? '⚠️ ' : ''}Due: ₹{fmt(invoice.balance_due)}
                   {invoice.payment_due_date && <span className="ml-1 font-normal opacity-80">({new Date(invoice.payment_due_date).toLocaleDateString('en-IN',{day:'numeric',month:'short'})})</span>}
                 </p>
@@ -515,7 +515,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           </div>
           {(invoice.discount_amount>0||invoice.advance_amount>0) && <div className="flex gap-3 mt-2 text-[10px]">
             {invoice.discount_amount>0 && <span className="text-destructive">Disc: -₹{fmt(invoice.discount_amount)}</span>}
-            {invoice.advance_amount>0 && <span className="text-[#9C7530] dark:text-[#C89B4B]">Adv: -₹{fmt(invoice.advance_amount)}</span>}
+            {invoice.advance_amount>0 && <span className="text-[#7A591D] dark:text-[#C89B4B]">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
           {detail?.items?.length > 0 && (
             <div className="mt-2 pt-2 border-t border-stone-100">
@@ -529,7 +529,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                       className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold ${
                         reviewLog.length
                           ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]'
-                          : 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
+                          : 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
                       }`}
                     >
                       <Star size={11} />
@@ -578,7 +578,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     <button
                       type="button"
                       onClick={() => { setPickerItemIdx(idx); setPickerOpen(true); }}
-                      className="p-1 text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] rounded flex-shrink-0 mt-0.5"
+                      className="p-1 text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] rounded flex-shrink-0 mt-0.5"
                       title="Browse gallery"
                     >
                       <Images size={12} />
@@ -589,7 +589,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                         <span className="text-stone-500 dark:text-stone-400">{item.purity} · {item.net_weight}g</span>
                         {item.huid && <span className="text-stone-500 dark:text-stone-400 font-mono px-1.5 py-0.5 bg-stone-100 rounded">{item.huid}</span>}
                         {item.huid_exempt && <span className="text-[hsl(var(--success))] font-semibold px-1.5 py-0.5 bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)] rounded text-[9px]">BIS EXEMPT</span>}
-                        {showHuidWarn && <span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold text-[9px]">⚠ HUID missing</span>}
+                        {showHuidWarn && <span className="text-[#7A591D] dark:text-[#C89B4B] font-semibold text-[9px]">⚠ HUID missing</span>}
                       </div>
                       {canEditHuid && (
                         <div className="flex items-center gap-1.5 mt-1">
@@ -622,7 +622,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                 const imageSrc = image && (image.startsWith('http') ? image : `${process.env.REACT_APP_BACKEND_URL}${image}`);
                 return <button key={stock.tag_number} type="button" onClick={() => navigate(`/stock/${stock.tag_number}/edit`)} className="w-full flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
                   {imageSrc ? <img src={imageSrc} alt="" className="w-10 h-10 rounded-md object-cover border border-stone-200" /> : <span className="w-10 h-10 rounded-md bg-stone-100 text-stone-500 dark:text-stone-400 flex items-center justify-center"><Package size={15} /></span>}
-                  <span className="flex-1 min-w-0"><span className="block truncate text-[11px] font-semibold text-stone-700 dark:text-stone-300">{stock.item_name || stock.category || 'Stock item'}</span><span className="block text-[10px] text-stone-500 dark:text-stone-400">Tag #{stock.tag_number} · {stock.purity} · GW {stock.gross_weight_grams}g · NW {stock.net_weight_grams}g</span>{stock.weight_link_reason && <span className="block truncate text-[9px] text-[#9C7530] dark:text-[#C89B4B]">{stock.weight_link_reason}</span>}</span>
+                  <span className="flex-1 min-w-0"><span className="block truncate text-[11px] font-semibold text-stone-700 dark:text-stone-300">{stock.item_name || stock.category || 'Stock item'}</span><span className="block text-[10px] text-stone-500 dark:text-stone-400">Tag #{stock.tag_number} · {stock.purity} · GW {stock.gross_weight_grams}g · NW {stock.net_weight_grams}g</span>{stock.weight_link_reason && <span className="block truncate text-[9px] text-[#7A591D] dark:text-[#C89B4B]">{stock.weight_link_reason}</span>}</span>
                   <ExternalLink size={13} className="text-[#5C4A3F] dark:text-[#CBBBA9] flex-shrink-0" />
                 </button>;
               })}
@@ -658,7 +658,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <div className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
                 invoice.e_invoice_status === 'Generated' ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border border-[hsl(var(--success)/0.3)]' :
                 invoice.e_invoice_status === 'Cancelled' ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive border border-[hsl(var(--destructive)/0.3)]' :
-                invoice.e_invoice_status === 'Pending' ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]' :
+                invoice.e_invoice_status === 'Pending' ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]' :
                 'bg-stone-50 text-stone-600 dark:text-stone-300 border border-stone-200'
               }`}>
                 Status: {invoice.e_invoice_status || 'Not Generated'}
@@ -768,7 +768,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <InvoiceItemPhoto item={detail.items[previewItemIdx]} alt={detail.items[previewItemIdx].description || 'Invoice item'} className="max-h-[58vh] max-w-full rounded-lg object-contain shadow-sm" />
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 px-4 py-3">
-              <button type="button" onClick={() => { setPickerItemIdx(previewItemIdx); setPickerOpen(true); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"><Images size={14} /> Choose from gallery</button>
+              <button type="button" onClick={() => { setPickerItemIdx(previewItemIdx); setPickerOpen(true); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"><Images size={14} /> Choose from gallery</button>
               <button type="button" onClick={() => { fileInputRefs.current[previewItemIdx]?.click(); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-700"><Camera size={14} /> Replace image</button>
             </div>
           </div>
@@ -960,6 +960,6 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
 }
 
 function Btn({icon:I,label,onClick,color='slate',loading}){
-  const c={slate:'bg-stone-100 text-stone-600 dark:text-stone-300',green:'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',emerald:'bg-[hsl(var(--success))] text-white shadow-sm',red:'bg-[hsl(var(--destructive)/0.08)] text-destructive',blue:'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',amber:'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]'};
+  const c={slate:'bg-stone-100 text-stone-600 dark:text-stone-300',green:'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',emerald:'bg-[hsl(var(--success))] text-white shadow-sm',red:'bg-[hsl(var(--destructive)/0.08)] text-destructive',blue:'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',amber:'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]'};
   return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-colors ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
 }

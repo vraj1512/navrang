@@ -190,7 +190,7 @@ const ScanOrderEntry = () => {
                 <div>
                   <h1 className="text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     Scan Order Entry
-                    <Star className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B] animate-pulse" />
+                    <Star className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B] animate-pulse" />
                   </h1>
                   <p className="text-xs text-[hsl(var(--success))]">OCR from order book</p>
                 </div>

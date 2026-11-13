@@ -47,9 +47,9 @@ const DebitProgressCard = ({
     if (isDueToday) return {
       bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
       border: 'border-[#D9C9A8] dark:border-[#4A3D2A]',
-      accent: 'text-[#9C7530] dark:text-[#C89B4B]',
+      accent: 'text-[#7A591D] dark:text-[#C89B4B]',
       progress: 'bg-[#B58A3A]',
-      badge: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]'
+      badge: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]'
     };
 
     return {
@@ -87,7 +87,7 @@ const DebitProgressCard = ({
               </span>
             )}
             {isDueToday && !isOverdue && (
-              <span className="flex items-center gap-1 px-3 py-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-full text-xs font-bold">
+              <span className="flex items-center gap-1 px-3 py-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-full text-xs font-bold">
                 <Clock className="w-3 h-3" />
                 DUE TODAY
               </span>
@@ -173,7 +173,7 @@ const DebitProgressCard = ({
                     month: 'short'
                   })}
                   {isDueToday && (
-                    <span className="ml-2 text-xs text-[#9C7530] dark:text-[#C89B4B] font-bold">(Call today!)</span>
+                    <span className="ml-2 text-xs text-[#7A591D] dark:text-[#C89B4B] font-bold">(Call today!)</span>
                   )}
                 </span>
               </div>

@@ -163,10 +163,10 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
 }
 
 const WORKFLOW_COPY = {
-  product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' },
+  product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' },
   print_queued: { label: 'Print queued', detail: 'Waiting for the tag printer', tone: 'text-[#5C4A3F] dark:text-[#CBBBA9] bg-[#F1ECE3] dark:bg-[#2A231D] border-border' },
   printing: { label: 'Printing tag', detail: 'Printer is writing the RFID chip', tone: 'text-[#5C4A3F] dark:text-[#CBBBA9] bg-[#F1ECE3] dark:bg-[#2A231D] border-border' },
-  tag_printed: { label: 'Tag printed', detail: 'Attach it to the product, then scan it', tone: 'text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' },
+  tag_printed: { label: 'Tag printed', detail: 'Attach it to the product, then scan it', tone: 'text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' },
   allow_no_tag_sale: { label: 'Selling without tag (admin allowed)', detail: 'Admin allowed POS sales while the tag is pending. Attach the tag when you find it.', tone: 'text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]' },
   print_failed: { label: 'Print failed', detail: 'Product is saved. Print the tag again.', tone: 'text-destructive bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)]' },
   print_unknown: { label: 'Print uncertain', detail: 'Inspect the printer before reprinting', tone: 'text-destructive bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)]' },
@@ -1025,7 +1025,7 @@ function SingleStockEntry({ tagNumber }) {
             </>
           )}
           {!isSilverRow(f) && isCopperCoreRow(f) && (
-            <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
+            <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#7A591D] dark:text-[#C89B4B]">
               Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
             </div>
           )}
@@ -1162,7 +1162,7 @@ function SingleStockEntry({ tagNumber }) {
             <div className="border-t pt-4 mt-4 space-y-3">
               <div>
                 <div className="text-sm font-semibold">Attach and tally RFID tag</div>
-                <div className={`text-xs mt-0.5 ${f.rfid_epc ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
+                <div className={`text-xs mt-0.5 ${f.rfid_epc ? 'text-[hsl(var(--success))]' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>
                   {tagState === 'attached_tallied'
                     ? `Attached tag verified: ${f.rfid_epc}`
                     : tagState === 'tag_printed'

@@ -77,8 +77,8 @@ function CollectModal({ invoice, onClose, onDone }) {
           <button onClick={onClose}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
         </div>
         <div className="text-center mb-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl">
-          <div className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-medium">Outstanding</div>
-          <div className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(invoice.balance_due)}</div>
+          <div className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-medium">Outstanding</div>
+          <div className="text-2xl font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmt(invoice.balance_due)}</div>
         </div>
         <div className="space-y-3">
           <div>
@@ -259,7 +259,7 @@ export default function GSTQueue() {
       <div className="flex border-b border-stone-200 bg-white">
         <button onClick={() => setTab('estimates')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}>
-          <ConvertRevealTap>Quotations</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
+          <ConvertRevealTap>Quotations</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
         </button>
         <button onClick={() => setTab('outstanding')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${tab === 'outstanding' ? 'border-b-2 border-[hsl(var(--destructive)/0.3)] text-destructive' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}>
@@ -273,7 +273,7 @@ export default function GSTQueue() {
         <>
           <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center text-[#9C7530] dark:text-[#C89B4B] text-sm font-bold">{queue.length}</div>
+              <div className="w-8 h-8 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center text-[#7A591D] dark:text-[#C89B4B] text-sm font-bold">{queue.length}</div>
               <div>
                 <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Quotations</h1>
                 <p className="text-sm text-stone-500 dark:text-stone-400">Create, share, edit, and finalize saved customer quotes</p>
@@ -379,9 +379,9 @@ export default function GSTQueue() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]">Estimate</span>
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]">Estimate</span>
                             {item.quotation_number && (
-                              <span className="text-[10px] font-bold font-mono text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] px-1.5 py-0.5 rounded">{item.quotation_number}</span>
+                              <span className="text-[10px] font-bold font-mono text-[#7A591D] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] px-1.5 py-0.5 rounded">{item.quotation_number}</span>
                             )}
                             <span className="font-bold text-stone-900 dark:text-stone-100 text-sm truncate">{item.customer_name || 'No name'}</span>
                           </div>
@@ -413,7 +413,7 @@ export default function GSTQueue() {
                               <div className="flex-1 min-w-0">
                                 <div className="font-semibold text-stone-800 dark:text-stone-100 truncate">{it.description || `Item ${i + 1}`}</div>
                                 <div className="text-stone-500 dark:text-stone-400 mt-0.5">
-                                  {it.purity && <span className="font-medium text-[#9C7530] dark:text-[#C89B4B] mr-2">{it.purity}</span>}
+                                  {it.purity && <span className="font-medium text-[#7A591D] dark:text-[#C89B4B] mr-2">{it.purity}</span>}
                                   {it.gross_weight && <span>GW: {it.gross_weight}g</span>}
                                   {it.net_weight && <span className="ml-2">NW: {it.net_weight}g</span>}
                                   {it.huid && <span className="ml-2 text-[#5C4A3F] dark:text-[#CBBBA9]">HUID: {it.huid}</span>}
@@ -465,13 +465,13 @@ export default function GSTQueue() {
                       {/* IE1→NJ always shows; NJ→IE1 only after the hidden triple-click reveal */}
                       {user?.role === 'admin' && item.firm_id === 'IE1' && (
                         <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
-                          className="flex items-center gap-1.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                          className="flex items-center gap-1.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                           <ArrowLeftRight size={11} /> Move to NJ
                         </button>
                       )}
                       {user?.role === 'admin' && item.firm_id !== 'IE1' && ie1Aware && (
                         <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
-                          className="flex items-center gap-1.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                          className="flex items-center gap-1.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                           <ArrowLeftRight size={11} /> Move to IE1
                         </button>
                       )}
@@ -562,7 +562,7 @@ export default function GSTQueue() {
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="text-right">
-                          <div className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(inv.balance_due)} due</div>
+                          <div className="text-sm font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmt(inv.balance_due)} due</div>
                           <div className="text-[10px] text-stone-500 dark:text-stone-400">invoice balance</div>
                         </div>
                         {canEditFinalized && (
@@ -585,7 +585,7 @@ export default function GSTQueue() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(d.remaining_amount)} due</div>
+                        <div className="text-sm font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmt(d.remaining_amount)} due</div>
                         <div className="text-[10px] text-stone-500 dark:text-stone-400">udhar balance</div>
                       </div>
                     </div>

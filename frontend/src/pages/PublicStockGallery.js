@@ -202,7 +202,7 @@ export default function PublicStockGallery() {
           <h1 className="mt-1 text-xl font-semibold text-[#201712]">{gallery.title}</h1>
           {gallery.customer_label && <p className="mt-1 text-sm text-[#6F6259]">Prepared for {gallery.customer_label}</p>}
           <p className="mt-4 text-sm text-[#6F6259]">Enter the PIN sent with this private collection.</p>
-          <input value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(event) => event.key === 'Enter' && unlock()} inputMode="numeric" autoFocus placeholder="4–6 digit PIN" className="mt-4 h-12 w-full rounded-lg border border-[#D9D0C6] px-3 text-center font-mono text-lg tracking-[0.3em] outline-none focus:border-[#9C7530]" />
+          <input value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(event) => event.key === 'Enter' && unlock()} inputMode="numeric" autoFocus placeholder="4–6 digit PIN" className="mt-4 h-12 w-full rounded-lg border border-[#D9D0C6] px-3 text-center font-mono text-lg tracking-[0.3em] outline-none focus:border-[#7A591D]" />
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
           <button onClick={unlock} disabled={unlocking} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white disabled:opacity-50">{unlocking ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />} View collection</button>
         </div>
@@ -233,21 +233,21 @@ export default function PublicStockGallery() {
           </section>
         )}
 
-        <div className="sticky top-0 z-20 -mx-3 border-y border-[#E4DDD4] bg-[#F6F4F1]/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4"><div className="flex gap-2"><label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#D9D0C6] bg-white px-3 focus-within:border-[#9C7530]"><Search size={17} className="shrink-0 text-[#93857B]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this collection" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#A89C93]" />{search && <button type="button" onClick={() => setSearch('')} className="rounded p-1 text-[#93857B]" aria-label="Clear search"><X size={15} /></button>}</label><select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 max-w-[45%] rounded-lg border border-[#D9D0C6] bg-white px-3 text-sm outline-none focus:border-[#9C7530]"><option value="">All types</option>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value)}</option>)}</select></div></div>
+        <div className="sticky top-0 z-20 -mx-3 border-y border-[#E4DDD4] bg-[#F6F4F1]/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4"><div className="flex gap-2"><label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#D9D0C6] bg-white px-3 focus-within:border-[#7A591D]"><Search size={17} className="shrink-0 text-[#93857B]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this collection" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#A89C93]" />{search && <button type="button" onClick={() => setSearch('')} className="rounded p-1 text-[#93857B]" aria-label="Clear search"><X size={15} /></button>}</label><select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 max-w-[45%] rounded-lg border border-[#D9D0C6] bg-white px-3 text-sm outline-none focus:border-[#7A591D]"><option value="">All types</option>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value)}</option>)}</select></div></div>
 
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-          <select value={purity} onChange={(event) => setPurity(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#9C7530]" aria-label="Filter by karat">
+          <select value={purity} onChange={(event) => setPurity(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#7A591D]" aria-label="Filter by karat">
             <option value="">All karats</option>
             {purities.map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
-          <select value={priceBand} onChange={(event) => setPriceBand(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#9C7530]" aria-label="Filter by budget">
+          <select value={priceBand} onChange={(event) => setPriceBand(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#7A591D]" aria-label="Filter by budget">
             <option value="">Any budget</option>
             <option value="u25">Under 25,000</option>
             <option value="25-50">25,000 to 50,000</option>
             <option value="50-100">50,000 to 1,00,000</option>
             <option value="100+">Above 1,00,000</option>
           </select>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#9C7530]" aria-label="Sort pieces">
+          <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-9 shrink-0 rounded-full border border-[#D9D0C6] bg-white px-3 text-xs font-semibold text-[#5C4A3F] outline-none focus:border-[#7A591D]" aria-label="Sort pieces">
             <option value="">Recommended</option>
             <option value="price-low">Price: low to high</option>
             <option value="price-high">Price: high to low</option>

@@ -31,12 +31,12 @@ const EMPTY_STOCK_OPTIONS = {
 
 const STATUS_COLORS = {
   in_stock: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
-  pending_hallmark: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
-  sent_for_hallmarking: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  pending_hallmark: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
+  sent_for_hallmarking: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
   reserved: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
   on_approval: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
   sold: 'bg-stone-200 text-stone-600 dark:text-stone-300',
-  returned: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]',
+  returned: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]',
   damaged: 'bg-[hsl(var(--destructive)/0.08)] text-destructive',
   melted: 'bg-stone-300 text-stone-700 dark:text-stone-300',
 };
@@ -79,10 +79,10 @@ function needsNoTagSaleOverride(item) {
 }
 
 const TAG_WORKFLOW = {
-  product_added: { label: 'Product added. Tag not printed.', className: 'text-[#9C7530] dark:text-[#C89B4B]', Icon: Tag },
+  product_added: { label: 'Product added. Tag not printed.', className: 'text-[#7A591D] dark:text-[#C89B4B]', Icon: Tag },
   print_queued: { label: 'Tag queued for printing', className: 'text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
   printing: { label: 'Printer is writing the tag', className: 'text-[#5C4A3F] dark:text-[#CBBBA9]', Icon: Printer },
-  tag_printed: { label: 'Tag printed. Attach and scan it.', className: 'text-[#9C7530] dark:text-[#C89B4B]', Icon: ScanLine },
+  tag_printed: { label: 'Tag printed. Attach and scan it.', className: 'text-[#7A591D] dark:text-[#C89B4B]', Icon: ScanLine },
   allow_no_tag_sale: { label: 'Selling in POS without tag (admin allowed)', className: 'text-[hsl(var(--success))]', Icon: Tags },
   print_failed: { label: 'Tag print failed', className: 'text-destructive', Icon: AlertTriangle },
   print_unknown: { label: 'Printer result uncertain', className: 'text-destructive', Icon: AlertTriangle },
@@ -548,7 +548,7 @@ export default function StockList() {
               <button
                 type="button"
                 onClick={() => navigate('/stock/hallmark-dispatches')}
-                className="grid h-9 w-9 place-items-center rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
+                className="grid h-9 w-9 place-items-center rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
                 title="Hallmark dispatch"
                 aria-label="Open hallmark dispatch"
               >
@@ -573,7 +573,7 @@ export default function StockList() {
             </div>
             <div className="bg-white border rounded-lg p-3">
               <div className="text-xs text-stone-500 dark:text-stone-400">Tag work pending</div>
-              <div className="text-xl font-semibold text-[#9C7530] dark:text-[#C89B4B]">{stats.tag_pending_items ?? '-'}</div>
+              <div className="text-xl font-semibold text-[#7A591D] dark:text-[#C89B4B]">{stats.tag_pending_items ?? '-'}</div>
             </div>
             <div className="bg-white border rounded-lg p-3">
               <div className="text-xs text-stone-500 dark:text-stone-400">All in-stock records</div>
@@ -648,7 +648,7 @@ export default function StockList() {
               </select>
             </label>
           )}
-          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'border-stone-200 bg-white text-stone-600 dark:text-stone-300'}`}>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${showMoreFilters || activeFilterCount ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' : 'border-stone-200 bg-white text-stone-600 dark:text-stone-300'}`}>
             <Filter size={15} /> More filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
           </button>
           {activeFilterCount > 0 && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-destructive hover:bg-[hsl(var(--destructive)/0.08)]" title="Clear all filters"><X size={15} /> Clear</button>}
@@ -705,7 +705,7 @@ export default function StockList() {
                     <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                       {it.category} · {it.purity} · net {fmtWeight(it.net_weight_grams)}
                       {Number(it.og_net_weight_grams) > 0 && (
-                        <span className="ml-1.5 inline-flex items-center rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 font-semibold text-[#9C7530] dark:text-[#C89B4B]" title="OG weight: actual metal weight without bed/stones (internal only)">
+                        <span className="ml-1.5 inline-flex items-center rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 font-semibold text-[#7A591D] dark:text-[#C89B4B]" title="OG weight: actual metal weight without bed/stones (internal only)">
                           OG {fmtWeight(it.og_net_weight_grams)}
                         </span>
                       )}
@@ -764,7 +764,7 @@ export default function StockList() {
                         </button>
                       )}
                       {canEditStock && tagState === 'tag_printed' && (
-                        <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
+                        <button onClick={() => navigate(`/stock/${it.tag_number}/edit`)} className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]" title="Attach and tally tag" aria-label={`Attach and tally tag ${it.tag_number}`}>
                           <ScanLine size={16} />
                         </button>
                       )}
@@ -848,7 +848,7 @@ export default function StockList() {
               <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Link invoice · tag #{linkModal.item.tag_number}</h2>
               <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
             </div>
-            <div className="mb-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-2.5 text-xs text-[#9C7530] dark:text-[#C89B4B]">
+            <div className="mb-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-2.5 text-xs text-[#7A591D] dark:text-[#C89B4B]">
               <div className="font-semibold">{linkModal.item.item_name} · {linkModal.item.purity}{linkModal.item.huid ? ` · HUID ${linkModal.item.huid}` : ''}</div>
               <div className="mt-1">Stock weight: GW {fmtWeight(linkModal.item.gross_weight_grams)} · NW {fmtWeight(linkModal.item.net_weight_grams)}</div>
               <div className="mt-1">After linking, the item becomes <b>Sold</b> and keeps both weights — stock weight and the billed weight from the invoice line item.</div>
@@ -1035,7 +1035,7 @@ export default function StockList() {
                                   <td className="py-1 pr-2">{fmtWeight(line.net_weight)}</td>
                                   <td className="py-1">
                                     {line.is_unstock
-                                      ? <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1 py-0.5 font-semibold text-[#9C7530] dark:text-[#C89B4B]">Manual</span>
+                                      ? <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1 py-0.5 font-semibold text-[#7A591D] dark:text-[#C89B4B]">Manual</span>
                                       : <span className="text-stone-500 dark:text-stone-400">Stock</span>}
                                   </td>
                                 </tr>
