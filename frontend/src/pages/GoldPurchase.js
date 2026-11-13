@@ -51,7 +51,7 @@ function AddDepositModal({ period, suggested, onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="font-bold text-stone-900 dark:text-stone-100">Record Cash Deposit</div>
@@ -145,7 +145,7 @@ function AddPurchaseModal({ period, onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="font-bold text-stone-900 dark:text-stone-100">Log Supplier Purchase</div>
@@ -162,7 +162,7 @@ function AddPurchaseModal({ period, onClose, onDone }) {
               placeholder="Type supplier name..."
               className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
             {showSupList && filteredSups.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-stone-200 rounded-xl shadow-lg max-h-40 overflow-y-auto z-10">
+              <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-stone-200 rounded-xl shadow-lg max-h-40 overflow-y-auto z-10">
                 {filteredSups.map(s => (
                   <button key={s.id} onClick={() => { setForm({ ...form, supplier_name: s.name, supplier_id: s.id }); setShowSupList(false); }}
                     className="w-full text-left px-3 py-2 text-sm hover:bg-[hsl(var(--success)/0.08)] border-b border-stone-100 last:border-0">
@@ -281,7 +281,7 @@ function CreatePeriodModal({ onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4" onClick={onClose}>
-      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-2xl p-5 shadow-xl my-auto" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-2xl p-5 shadow-card-lg my-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div className="font-bold text-stone-900 dark:text-stone-100 text-lg">New Reconciliation Period</div>
           <button onClick={onClose}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
@@ -337,7 +337,7 @@ function CreatePeriodModal({ onClose, onDone }) {
             </div>
             <input type="range" min="0" max="50" step="1" value={form.buffer_percent}
               onChange={e => setForm({ ...form, buffer_percent: e.target.value })}
-              className="w-full accent-amber-600" />
+              className="w-full accent-[#B58A3A]" />
             <p className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] mt-1">Default 10% — kept at shop for daily expenses, the rest is suggested for bank deposit.</p>
           </div>
 
@@ -576,7 +576,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
 
   return (
     <>
-      <div className="px-4 md:px-6 py-3 bg-white border-b border-stone-100 flex items-center gap-3">
+      <div className="px-4 md:px-6 py-3 bg-card border-b border-stone-100 flex items-center gap-3">
         <button onClick={onBack} className="p-1.5 rounded-lg hover:bg-stone-100"><ArrowLeft size={16} /></button>
         <div className="flex-1">
           <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
@@ -600,7 +600,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
       </div>
 
       {/* ── Tab bar ── */}
-      <div className="flex border-b border-stone-200 bg-white px-4 md:px-6">
+      <div className="flex border-b border-stone-200 bg-card px-4 md:px-6">
         {[
           { id: 'summary',  label: 'Summary' },
           { id: 'invoices', label: `Sales Invoices${ds.invoice_count ? ` (${ds.invoice_count})` : ''}` },
@@ -628,7 +628,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
             <div className="text-[10px] font-bold text-[hsl(var(--success))] uppercase">Total Sales</div>
             <div className="text-lg font-bold text-[hsl(var(--success))] mt-1">{fmtL(ds.total_sales)}</div>
           </div>
-          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-3 border border-amber-100">
+          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl p-3 border border-[#D9C9A8]">
             <div className="text-[10px] font-bold text-[#7A591D] dark:text-[#C89B4B] uppercase">Cash</div>
             <div className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B] mt-1">{fmtL(ds.total_cash)}</div>
           </div>
@@ -645,7 +645,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         {activeTab === 'summary' && (<>
 
         {/* Cash deposit panel */}
-        <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+        <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><Wallet size={16} className="text-[#7A591D] dark:text-[#C89B4B]" /> Cash Deposit Plan</div>
             {!isClosed && (
@@ -666,7 +666,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
               onMouseUp={e => updateBuffer(e.target.value)}
               onTouchEnd={e => updateBuffer(e.target.value)}
               disabled={isClosed}
-              className="w-full accent-amber-600" />
+              className="w-full accent-[#B58A3A]" />
             <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
               <div><div className="text-stone-500 dark:text-stone-400">Cash collected</div><div className="font-bold text-stone-800 dark:text-stone-100">{fmt(snap.total_cash)}</div></div>
               <div><div className="text-stone-500 dark:text-stone-400">Suggested deposit</div><div className="font-bold text-[hsl(var(--success))]">{fmt(snap.total_cash * (1 - bufferDraft / 100))}</div></div>
@@ -707,7 +707,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         </div>
 
         {/* Supplier purchases */}
-        <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+        <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><Building2 size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Supplier Purchases (Input GST)</div>
             {!isClosed && (
@@ -772,7 +772,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
 
         {/* ── Invoices tab ── */}
         {activeTab === 'invoices' && (
-        <div className="bg-white rounded-2xl border border-stone-100 shadow-sm">
+        <div className="bg-card rounded-2xl border border-stone-100 shadow-sm">
           {/* Tab header */}
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-stone-100">
             <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
@@ -971,7 +971,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
       {/* Add Invoice Modal */}
       {showAddInvoice && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowAddInvoice(false)}>
-          <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <div className="font-bold text-stone-900 dark:text-stone-100">Add Invoice to Period</div>
               <button onClick={() => setShowAddInvoice(false)}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
@@ -1052,7 +1052,7 @@ function PeriodList({ periods, loading, onSelect, onCreate }) {
       )}
 
       {!loading && periods.length === 0 && (
-        <div className="text-center py-16 text-stone-500 dark:text-stone-400 bg-white rounded-2xl border border-stone-100">
+        <div className="text-center py-16 text-stone-500 dark:text-stone-400 bg-card rounded-2xl border border-stone-100">
           <Receipt size={36} className="mx-auto mb-3 opacity-40" />
           <div className="text-sm font-medium">No periods saved yet</div>
           <div className="text-xs mt-1">Create one for this month to plan cash deposits + track GST</div>

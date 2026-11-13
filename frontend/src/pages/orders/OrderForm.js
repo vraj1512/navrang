@@ -849,7 +849,7 @@ const OrderForm = () => {
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-0">
       {/* 🏆 LUXURY GOLD HEADER */}
-      <div className="bg-[hsl(var(--success))] shadow-2xl sticky top-0 z-10">
+      <div className="bg-[hsl(var(--success))] shadow-card-lg sticky top-0 z-10">
         <div className="p-3 md:p-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2 md:gap-3">
@@ -866,15 +866,15 @@ const OrderForm = () => {
                   <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white flex items-center gap-2">
                     {isEditMode ? 'Edit Order' : 'Create New Order'}
-                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[hsl(var(--success))] animate-pulse" />
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[#E9D9B4]" />
                   </h1>
-                  <p className="text-[10px] md:text-xs text-[hsl(var(--success))]">Manual Entry - Premium Jewellery</p>
+                  <p className="text-[10px] md:text-xs text-white/80">Manual Entry - Premium Jewellery</p>
                 </div>
               </div>
             </div>
-            <Badge className="bg-white/90 text-[hsl(var(--success))] border-0 font-bold text-xs md:text-sm px-2 md:px-3 py-1">
+            <Badge className="bg-card text-[hsl(var(--success))] border-0 font-bold text-xs md:text-sm px-2 md:px-3 py-1">
               Step {currentStep} of {totalSteps}
             </Badge>
           </div>
@@ -882,7 +882,7 @@ const OrderForm = () => {
           {/* Progress Bar */}
           <div className="w-full bg-white/30 backdrop-blur-sm rounded-full h-2 md:h-3 overflow-hidden">
             <div
-              className="bg-[hsl(var(--success))] h-2 md:h-3 rounded-full transition-colors duration-500 shadow-lg"
+              className="bg-white h-2 md:h-3 rounded-full transition-colors duration-500"
               style={{ width: `${(currentStep / totalSteps) * 100}%` }}
             ></div>
           </div>
@@ -891,7 +891,7 @@ const OrderForm = () => {
 
       {/* 🤖 AI SMART ENTRY PANEL */}
       <div className="p-3 md:p-4">
-        <Card className="overflow-hidden border-2 border-gradient-to-r dark:border-border shadow-xl bg-white dark:bg-stone-800">
+        <Card className="overflow-hidden border border-border dark:border-border shadow-card-lg bg-white dark:bg-stone-800">
           <button
             onClick={() => setShowAIPanel(!showAIPanel)}
             className="w-full p-3 md:p-4 bg-primary text-white flex items-center justify-between transition-colors"
@@ -957,7 +957,7 @@ const OrderForm = () => {
       <div className="p-3 md:p-4 space-y-3 md:space-y-4">
         {/* STEP 1: Customer Selection */}
         {currentStep === 1 && (
-          <Card className="p-4 md:p-6 bg-white/80 dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-xl">
+          <Card className="p-4 md:p-6 bg-card dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-card-lg">
             <h2 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
               <User className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
               Customer Information
@@ -980,7 +980,7 @@ const OrderForm = () => {
                         <div
                           key={customer.id}
                           onClick={() => handleSelectCustomer(customer)}
-                          className="p-3 hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] cursor-pointer border-b border-amber-100 dark:border-stone-600 last:border-b-0 transition-colors"
+                          className="p-3 hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] cursor-pointer border-b border-[#D9C9A8] dark:border-stone-600 last:border-b-0 transition-colors"
                         >
                           <p className="font-semibold text-[hsl(var(--success))]">{customer.name}</p>
                           <p className="text-sm text-[hsl(var(--success))]">{customer.contact}</p>
@@ -1056,7 +1056,7 @@ const OrderForm = () => {
 
                 {/* Active orders context panel */}
                 {customerActiveOrders !== null && customerActiveOrders.length > 0 && (
-                  <div className="mt-3 p-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-lg">
+                  <div className="mt-3 p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
                       <ClipboardList className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
                       <span className="text-sm font-semibold text-[#7A591D] dark:text-[#C89B4B]">
@@ -1087,7 +1087,7 @@ const OrderForm = () => {
           <div className="space-y-3 md:space-y-4">
             {/* Gold Rate Display */}
             {todayRate && (
-              <Card className="p-3 md:p-4 bg-[hsl(var(--success))] border-0 shadow-2xl">
+              <Card className="p-3 md:p-4 bg-[hsl(var(--success))] border-0 shadow-card-lg">
                 <p className="text-xs md:text-sm font-semibold mb-2 text-white drop-shadow">Today's Gold Rate:</p>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="bg-white/15 p-2 rounded-lg">
@@ -1107,7 +1107,7 @@ const OrderForm = () => {
             )}
 
             {/* Current Item Form */}
-            <Card className="p-4 md:p-6 bg-white/80 dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-xl">
+            <Card className="p-4 md:p-6 bg-card dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-card-lg">
               <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
                 <Package className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
                 Add Order Item
@@ -1299,7 +1299,7 @@ const OrderForm = () => {
 
             {/* Added Items List */}
             {items.length > 0 && (
-              <Card className="p-4 bg-white/80 dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-xl">
+              <Card className="p-4 bg-card dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-card-lg">
                 <h3 className="font-bold mb-3 text-[hsl(var(--success))]">Added Items ({items.length})</h3>
                 <div className="space-y-2">
                   {items.map(item => (
@@ -1353,7 +1353,7 @@ const OrderForm = () => {
         {currentStep === 3 && (
           <div className="space-y-3 md:space-y-4">
             {/* Discount Section */}
-            <Card className="p-4 md:p-6 bg-white/80 dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-xl">
+            <Card className="p-4 md:p-6 bg-card dark:bg-stone-800/90 backdrop-blur-sm border-stone-200 dark:border-stone-700 shadow-card-lg">
               <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
                 <IndianRupee className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
                 Apply Discount (Optional)
@@ -1396,7 +1396,7 @@ const OrderForm = () => {
             </Card>
 
             {/* 🏆 GST / Hallmark Section */}
-            <Card className="p-6 bg-stone-50 dark:bg-stone-900/50 border-2 border-stone-300 dark:border-stone-600 shadow-2xl">
+            <Card className="p-6 bg-stone-50 dark:bg-stone-900/50 border-2 border-stone-300 dark:border-stone-600 shadow-card-lg">
               <h3 className="font-bold mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
                 <CheckCircle2 className="h-5 w-5 text-[hsl(var(--success))]" />
                 GST & Hallmark Charges
@@ -1465,35 +1465,35 @@ const OrderForm = () => {
             </Card>
 
             {/* Financial Summary */}
-            <Card className="p-6 bg-[hsl(var(--success))] border-0 shadow-2xl">
+            <Card className="p-6 bg-[hsl(var(--success))] border-0 shadow-card-lg">
               <div className="space-y-3 text-white">
-                <div className="flex justify-between text-[hsl(var(--success))]">
+                <div className="flex justify-between text-white">
                   <span>Subtotal:</span>
                   <span className="font-semibold">{formatCurrency(totals.subtotal)}</span>
                 </div>
                 {totals.discountAmount > 0 && (
-                  <div className="flex justify-between text-amber-100">
+                  <div className="flex justify-between text-[#E9D9B4]">
                     <span>Discount:</span>
                     <span className="font-semibold">- {formatCurrency(totals.discountAmount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-[hsl(var(--success))]">
+                <div className="flex justify-between text-white">
                   <span>After Discount:</span>
                   <span className="font-semibold">{formatCurrency(totals.afterDiscount)}</span>
                 </div>
                 {orderData.gst_applicable ? (
                   <>
-                    <div className="flex justify-between text-[hsl(var(--success))]">
+                    <div className="flex justify-between text-white">
                       <span>CGST ({taxConfig.cgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.cgst)}</span>
                     </div>
-                    <div className="flex justify-between text-[hsl(var(--success))]">
+                    <div className="flex justify-between text-white">
                       <span>SGST ({taxConfig.sgst * 100}%):</span>
                       <span className="font-semibold">{formatCurrency(totals.sgst)}</span>
                     </div>
                   </>
                 ) : totals.hallmarkCharges > 0 && (
-                  <div className="flex justify-between text-[hsl(var(--success))]">
+                  <div className="flex justify-between text-white">
                     <span>Hallmark Charges:</span>
                     <span className="font-semibold">+ {formatCurrency(totals.hallmarkCharges)}</span>
                   </div>
@@ -1513,7 +1513,7 @@ const OrderForm = () => {
         {/* STEP 4: Delivery & Payment */}
         {currentStep === 4 && (
           <div className="space-y-3 md:space-y-4">
-            <Card className="p-4 md:p-6 bg-card border-stone-200 dark:border-stone-700 shadow-xl">
+            <Card className="p-4 md:p-6 bg-card border-stone-200 dark:border-stone-700 shadow-card-lg">
               <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
                 <Calendar className="h-4 w-4 md:h-5 md:w-5 text-[#7A591D] dark:text-[#C89B4B]" />
                 Delivery Details
@@ -1542,7 +1542,7 @@ const OrderForm = () => {
               </div>
             </Card>
 
-            <Card className="p-6 bg-card border-stone-200 dark:border-stone-700 shadow-xl">
+            <Card className="p-6 bg-card border-stone-200 dark:border-stone-700 shadow-card-lg">
               <h3 className="font-bold mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
                 <IndianRupee className="h-5 w-5 text-[hsl(var(--success))]" />
                 Advance Payment (Optional)
@@ -1589,7 +1589,7 @@ const OrderForm = () => {
         {/* STEP 5: Review & Confirm */}
         {currentStep === 5 && (
           <div className="space-y-3 md:space-y-4">
-            <Card className="p-4 md:p-6 bg-card border-stone-200 dark:border-stone-700 shadow-xl">
+            <Card className="p-4 md:p-6 bg-card border-stone-200 dark:border-stone-700 shadow-card-lg">
               <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 flex items-center gap-2 text-[hsl(var(--success))]">
                 <Check className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
                 Review Order
@@ -1703,7 +1703,7 @@ const OrderForm = () => {
             <Button
               onClick={handleSubmitOrder}
               disabled={loading}
-              className="flex-1 bg-[hsl(var(--success))] text-white font-bold shadow-2xl text-sm md:text-base h-11 md:h-12"
+              className="flex-1 bg-[hsl(var(--success))] text-white font-bold shadow-card-lg text-sm md:text-base h-11 md:h-12"
             >
               {loading ? 'Creating Order...' : (
                 <>
@@ -1719,7 +1719,7 @@ const OrderForm = () => {
       {/* ── R2 Image Browser Modal ─────────────────────────────────── */}
       {showR2Browser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowR2Browser(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
               <div>
                 <div className="font-bold text-stone-900 dark:text-stone-100">Browse R2 Images</div>

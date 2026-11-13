@@ -204,7 +204,7 @@ const JewelleryCard = () => {
   return (
     <div className="min-h-screen bg-muted transition-colors">
       <div className="container mx-auto px-4 py-6 max-w-4xl">
-        <Card className="overflow-hidden border-2 border-border shadow-2xl">
+        <Card className="overflow-hidden border-2 border-border shadow-card-lg">
           {/* Header */}
           <div className="bg-primary p-6">
             <h2 className="text-2xl font-bold text-white flex items-center gap-3">

@@ -99,7 +99,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
             {/* Visual progress bar for owed amounts */}
             {fineStatus === 'owed' && (
               <div className="mt-3">
-                <div className="h-2 bg-white rounded-full overflow-hidden">
+                <div className="h-2 bg-card rounded-full overflow-hidden">
                   <div
                     className="h-full bg-destructive rounded-full transition-colors duration-500"
                     style={{
@@ -138,7 +138,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
             {/* Visual progress bar for owed amounts */}
             {cashStatus === 'owed' && (
               <div className="mt-3">
-                <div className="h-2 bg-white rounded-full overflow-hidden">
+                <div className="h-2 bg-card rounded-full overflow-hidden">
                   <div
                     className="h-full bg-destructive rounded-full transition-colors duration-500"
                     style={{

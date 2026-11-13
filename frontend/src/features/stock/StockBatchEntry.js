@@ -927,7 +927,7 @@ export default function StockBatchEntry() {
           )}
 
           {/* Batch fields */}
-          <section className="mb-5 grid gap-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3 md:gap-4">
+          <section className="mb-5 grid gap-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3 md:gap-4">
             <Field label="Supplier">
               <select
                 className={selectF}
@@ -956,7 +956,7 @@ export default function StockBatchEntry() {
           </section>
 
           {/* Summary strip */}
-          <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-white md:grid-cols-5">
+          <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card md:grid-cols-5">
             <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Items</div><div className="font-mono text-xl font-semibold">{rows.length}</div></div>
             <div className="border-l border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{fmt(totalGross, 3)}g</div></div>
             <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Difference</div><div className={`font-mono text-xl font-semibold ${grossDifference !== null && Math.abs(grossDifference) >= 0.0005 ? 'text-[#9B2C3D]' : 'text-[hsl(var(--success))]'}`}>{grossDifference === null ? '—' : `${grossDifference >= 0 ? '+' : ''}${fmt(grossDifference, 3)}g`}</div></div>
@@ -992,7 +992,7 @@ export default function StockBatchEntry() {
                   <ItemCard key={r.client_id} row={r} index={i} active={activeIndex === i} onSelect={setActiveIndex} />
                 ))}
                 {!munimRef && <button type="button" onClick={addItem}
-                  className="min-w-[12rem] rounded-2xl border-2 border-dashed border-[#B58A3A]/50 bg-white px-4 py-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-[.99] lg:min-w-0 lg:py-3.5">
+                  className="min-w-[12rem] rounded-2xl border-2 border-dashed border-[#B58A3A]/50 bg-card px-4 py-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-[.99] lg:min-w-0 lg:py-3.5">
                   <Plus size={15} className="mr-1.5 inline-block" />Add another item
                 </button>}
               </div>

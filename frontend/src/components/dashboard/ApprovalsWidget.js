@@ -74,9 +74,9 @@ export default function ApprovalsWidget() {
   );
 
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-[#D9C9A8] dark:border-amber-500/30 rounded-2xl overflow-hidden">
+    <div className="bg-white dark:bg-white/[0.03] border border-[#D9C9A8] dark:border-[#B58A3A]/30 rounded-2xl overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-amber-100 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/[0.05]">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[#D9C9A8] dark:border-[#B58A3A]/30 bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/[0.05]">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-[#B58A3A] grid place-items-center flex-shrink-0">
             <Bell className="w-3.5 h-3.5 text-white" />
@@ -107,7 +107,7 @@ export default function ApprovalsWidget() {
             >
               {/* Type icon */}
               <div className={`w-8 h-8 rounded-lg flex-shrink-0 grid place-items-center ${
-                isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/10' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]'
+                isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/15' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]'
               }`}>
                 {isRestrictedHuidSale
                   ? <Sparkles size={14} className="text-[#7A591D] dark:text-[#C89B4B]" />
@@ -121,7 +121,7 @@ export default function ApprovalsWidget() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${
-                    isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#7A591D] dark:text-[#C89B4B]' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
+                    isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/15 text-[#7A591D] dark:text-[#C89B4B]' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
                   }`}>{isRestrictedHuidSale ? 'HUID sale' : isSettlement ? 'Settl.' : 'Entry'}</span>
                   <FirmBadge firmId={approval.firm_id} />
                   <span className="text-[11px] font-bold text-stone-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>

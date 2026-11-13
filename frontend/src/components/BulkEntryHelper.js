@@ -313,7 +313,7 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
       )}
 
       {/* Combined Weights */}
-      <Card className="p-6 border-2 border-[#D9C9A8] dark:border-amber-800">
+      <Card className="p-6 border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
         <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-4">Combined Weights (All Items)</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
@@ -402,7 +402,7 @@ const BulkEntryHelper = ({ onGenerate, initialData = null }) => {
         <Button
           onClick={handleGenerate}
           disabled={selectedItems.length === 0 || !bulkData.grossWeight}
-          className="bg-[hsl(var(--success))] text-white px-8 py-6 text-lg font-semibold shadow-xl"
+          className="bg-[hsl(var(--success))] text-white px-8 py-6 text-lg font-semibold shadow-card-lg"
         >
           <Check className="h-5 w-5 mr-2" />
           Generate Bulk Entry

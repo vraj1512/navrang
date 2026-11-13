@@ -17,7 +17,7 @@ const fmtL = n => {
 function KpiCard({ label, value, sub, icon: Icon, color = 'emerald', loading }) {
   const colors = {
     emerald: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
-    amber: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-amber-100',
+    amber: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8]',
     blue: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
     red: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
     purple: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
@@ -127,28 +127,28 @@ export default function ReportsPage() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-4 bg-white border-b border-stone-100">
+      <div className="md:hidden flex items-center justify-between px-4 py-4 bg-card border-b border-stone-100">
         <button onClick={() => navigate(-1)} className="text-stone-700 dark:text-stone-300"><ChevronLeft size={22} /></button>
         <span className="font-bold text-stone-900 dark:text-stone-100">Reports</span>
         <button onClick={fetchAll} className="text-stone-500 dark:text-stone-400"><RefreshCw size={18} className={loading ? 'animate-spin' : ''} /></button>
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-card">
         <div>
           <div className="font-bold text-stone-900 dark:text-stone-100 text-xl">Reports &amp; Analytics</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">Real billing data — {monthLabel}</div>
         </div>
         <div className="flex items-center gap-3">
           <select value={month} onChange={e => setMonth(Number(e.target.value))}
-            className="border border-stone-200 rounded-lg px-3 py-1.5 text-sm text-stone-700 dark:text-stone-300 bg-white">
+            className="border border-stone-200 rounded-lg px-3 py-1.5 text-sm text-stone-700 dark:text-stone-300 bg-card">
             {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
           <select value={year} onChange={e => setYear(Number(e.target.value))}
-            className="border border-stone-200 rounded-lg px-3 py-1.5 text-sm text-stone-700 dark:text-stone-300 bg-white">
+            className="border border-stone-200 rounded-lg px-3 py-1.5 text-sm text-stone-700 dark:text-stone-300 bg-card">
             {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button onClick={fetchAll} className="flex items-center gap-2 border border-stone-200 bg-white text-sm text-stone-700 dark:text-stone-300 px-3 py-1.5 rounded-xl hover:bg-stone-50">
+          <button onClick={fetchAll} className="flex items-center gap-2 border border-stone-200 bg-card text-sm text-stone-700 dark:text-stone-300 px-3 py-1.5 rounded-xl hover:bg-stone-50">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
@@ -184,7 +184,7 @@ export default function ReportsPage() {
         {/* Top Customers + Payment methods */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Top customers */}
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-4">
+          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="font-bold text-stone-900 dark:text-stone-100 text-sm flex items-center gap-2">
                 <Users size={14} className="text-[hsl(var(--success))]" /> Top Customers — {monthLabel}
@@ -214,7 +214,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Payment methods */}
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-4">
+          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4">
             <div className="font-bold text-stone-900 dark:text-stone-100 text-sm mb-3 flex items-center gap-2">
               <IndianRupee size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Payment Methods — {monthLabel}
             </div>
@@ -235,7 +235,7 @@ export default function ReportsPage() {
 
         {/* Jewellery Entries (from monthly summary) */}
         {monthlySummary && (
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-4">
+          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4">
             <div className="font-bold text-stone-900 dark:text-stone-100 text-sm mb-3">Jewellery Operations — {monthLabel}</div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="text-center p-3 bg-stone-50 rounded-xl">
@@ -260,7 +260,7 @@ export default function ReportsPage() {
 
         {/* Recent Invoices */}
         {!loading && invoices.length > 0 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
             <div className="px-4 py-3 border-b border-stone-50 flex items-center justify-between">
               <span className="font-bold text-stone-900 dark:text-stone-100 text-sm">Finalized Invoices — {monthLabel}</span>
               <button onClick={() => navigate('/invoices')} className="text-xs text-[hsl(var(--success))] font-medium">View All →</button>

@@ -159,7 +159,7 @@ export default function HuidManagerPicker({
 
   return createPortal((
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="Import from HUID Manager">
-      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-[#FBF8F1] shadow-2xl sm:rounded-2xl">
+      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-[#FBF8F1] shadow-card-lg sm:rounded-2xl">
         <header className="flex items-center justify-between gap-3 border-b border-[#E7D9BE] bg-[#5C0E1B] px-4 py-3 text-white sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <ShieldCheck size={19} className="shrink-0 text-[#D8BB7B]" />
@@ -173,14 +173,14 @@ export default function HuidManagerPicker({
           </button>
         </header>
 
-        <div className="border-b border-[#E7D9BE] bg-white p-4 sm:p-5">
+        <div className="border-b border-[#E7D9BE] bg-card p-4 sm:p-5">
           <div className="relative">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9A8674]" />
             <input
               type="search"
               value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-              className="h-11 w-full rounded-lg border border-[#E7D9BE] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
+              className="h-11 w-full rounded-lg border border-[#E7D9BE] bg-card pl-9 pr-3 text-sm outline-none focus:border-[#B58A3A] focus:ring-2 focus:ring-[#B58A3A]/15"
               placeholder="Search HUID number"
               autoFocus
             />
@@ -215,7 +215,7 @@ export default function HuidManagerPicker({
           </div>
 
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(10rem,.65fr)_auto]">
-            <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#E7D9BE] bg-white px-3 text-sm outline-none focus:border-[#B58A3A]">
+            <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#E7D9BE] bg-card px-3 text-sm outline-none focus:border-[#B58A3A]">
               <option value="All">All categories</option>
               {categoryOptions.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
@@ -226,7 +226,7 @@ export default function HuidManagerPicker({
                 </button>
               ))}
             </div>
-            <input type="number" min="0" step="0.001" value={weight} onChange={(event) => { setWeight(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#E7D9BE] bg-white px-3 font-mono text-sm outline-none focus:border-[#B58A3A]" placeholder="Weight (g)" />
+            <input type="number" min="0" step="0.001" value={weight} onChange={(event) => { setWeight(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-[#E7D9BE] bg-card px-3 font-mono text-sm outline-none focus:border-[#B58A3A]" placeholder="Weight (g)" />
             <button type="button" onClick={resetFilters} className="h-10 rounded-lg px-3 text-xs font-semibold text-[#9B2C3D] hover:bg-[hsl(var(--destructive)/0.08)]">Clear filters</button>
           </div>
 
@@ -253,7 +253,7 @@ export default function HuidManagerPicker({
           ) : (
             <div className="space-y-3">
               {result.groups.map((group) => (
-                <section key={group.key} className="overflow-hidden rounded-xl border border-[#E7D9BE] bg-white">
+                <section key={group.key} className="overflow-hidden rounded-xl border border-[#E7D9BE] bg-card">
                   <div className="border-b border-[#F0E6D2] bg-[#FFFDF8] px-3 py-3 sm:px-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-2">
@@ -284,7 +284,7 @@ export default function HuidManagerPicker({
                           type="button"
                           disabled={alreadySelected}
                           onClick={() => onSelect(entry)}
-                          className="rounded-lg border border-[#E7D9BE] bg-white p-3 text-left transition hover:border-[#B58A3A] hover:bg-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-45"
+                          className="rounded-lg border border-[#E7D9BE] bg-card p-3 text-left transition hover:border-[#B58A3A] hover:bg-[#FFFDF8] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <span className="font-mono text-base font-bold tracking-wider text-[hsl(var(--success))]">{entry.huid}</span>
@@ -305,7 +305,7 @@ export default function HuidManagerPicker({
           )}
         </div>
 
-        <footer className="flex items-center justify-between border-t border-[#E7D9BE] bg-white px-4 py-3">
+        <footer className="flex items-center justify-between border-t border-[#E7D9BE] bg-card px-4 py-3">
           <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-[#5C0E1B] hover:bg-[#F7EEDB] disabled:opacity-35">
             <ChevronLeft size={16} /> Previous
           </button>

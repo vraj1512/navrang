@@ -97,7 +97,7 @@ export default function Trash() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
         <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-stone-700 dark:text-stone-300 text-sm font-medium">
           <ChevronLeft size={18} />
         </button>
@@ -114,7 +114,7 @@ export default function Trash() {
         </div>
       </div>
 
-        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
           <div>
             <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Trash</h1>
             <p className="text-sm text-stone-500 dark:text-stone-400">{total} soft-deleted records</p>
@@ -134,7 +134,7 @@ export default function Trash() {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search trashed items..."
-            className="w-full pl-9 pr-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-9 pr-4 py-2.5 bg-card border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -172,7 +172,7 @@ export default function Trash() {
         {/* Items */}
         <div className="flex flex-col gap-2.5">
           {filtered.map(item => (
-            <div key={`${item.collection}-${item.id}`} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+            <div key={`${item.collection}-${item.id}`} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -211,7 +211,7 @@ export default function Trash() {
       {/* Empty All confirmation modal */}
       {showEmptyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !emptying && setShowEmptyModal(false)}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-2xl shadow-card-lg max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center">

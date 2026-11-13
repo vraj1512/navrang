@@ -149,7 +149,7 @@ function StepProgress({ current }) {
   const idx = ['customer', 'items', 'payment'].indexOf(current);
   const labels = ['Customer', 'Items', 'Payment'];
   return (
-    <div className="bg-white px-4 sm:px-6 py-3">
+    <div className="bg-card px-4 sm:px-6 py-3">
       <div className="flex gap-1.5 mb-2">
         {[0, 1, 2].map(i => <div key={i} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= idx ? 'bg-[hsl(var(--success))]' : 'bg-stone-200'}`} />)}
       </div>
@@ -220,11 +220,11 @@ function CustomerSearch({ onSelect }) {
           aria-controls="pos-customer-search-results"
           aria-autocomplete="list"
           autoComplete="off"
-          className="w-full h-11 pl-10 pr-10 bg-stone-50 border border-stone-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] focus:bg-white focus:ring-2 focus:ring-ring transition-colors" />
+          className="w-full h-11 pl-10 pr-10 bg-stone-50 border border-stone-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] focus:bg-card focus:ring-2 focus:ring-ring transition-colors" />
         {loading && <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-[hsl(var(--success))]" size={16} />}
       </div>
       {menuOpen && (
-        <div id="pos-customer-search-results" className="absolute z-30 w-full mt-2 overflow-hidden bg-white rounded-lg border border-stone-200 shadow-xl shadow-card">
+        <div id="pos-customer-search-results" className="absolute z-30 w-full mt-2 overflow-hidden bg-card rounded-lg border border-stone-200 shadow-card-lg shadow-card">
           <div className="flex items-center justify-between px-3 py-2 bg-stone-50 border-b border-stone-100">
             <span className="text-[10px] font-bold uppercase text-stone-500 dark:text-stone-400">{hasQuery ? 'Existing customers' : 'Recent searches'}</span>
             <span className="text-[10px] text-stone-500 dark:text-stone-400">{hasQuery ? `${results.length} found` : `${recent.length} recent`}</span>
@@ -838,7 +838,7 @@ export default function POS() {
   // ═══ DONE SCREEN ═══
   if (step === 'done') return (
     <div className="min-h-[calc(100vh-64px)] bg-[hsl(var(--success)/0.08)] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-card-lg max-w-lg w-full overflow-hidden">
         <div className="text-center p-8">
           <div className="w-16 h-16 rounded-full bg-[hsl(var(--success))] flex items-center justify-center mx-auto mb-4 shadow-lg shadow-card">
             <CheckCircle size={32} className="text-white" />
@@ -903,7 +903,7 @@ export default function POS() {
           {/* ═══ CUSTOMER ═══ */}
           {step === 'customer' && (
             <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4">
                 <div className="flex items-center gap-2 mb-3"><Search size={16} className="text-[hsl(var(--success))]" /><span className="text-sm font-semibold text-stone-800 dark:text-stone-100">Find Customer</span></div>
                 <CustomerSearch onSelect={selectCustomer} />
               </div>
@@ -917,7 +917,7 @@ export default function POS() {
                   }}
                 />
               )}
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4 space-y-4">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2"><User size={16} className="text-[hsl(var(--success))]" /><span className="text-sm font-semibold text-stone-800 dark:text-stone-100">{customerType === 'firm' ? 'Firm Details (B2B)' : 'Customer Details'}</span></div>
                   <div className="flex bg-stone-100 rounded-lg p-0.5">
@@ -981,7 +981,7 @@ export default function POS() {
                     </label>
                     <div className="flex gap-2">
                       {customerType === 'individual' && (
-                        <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-white w-20">
+                        <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-card w-20">
                           <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
                         </select>
                       )}
@@ -1001,7 +1001,7 @@ export default function POS() {
                     <select
                       value={['Hindu','Muslim','Jain','Vora','Patidar','Patel','Christian','Sikh'].includes(customer.community) ? customer.community : customer.community ? 'Other' : ''}
                       onChange={e => setCustomer(p => ({ ...p, community: e.target.value === 'Other' ? '_other_' : e.target.value }))}
-                      className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)]"
+                      className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)]"
                     >
                       <option value="">Select (Optional)</option>
                       <option value="Hindu">Hindu</option>
@@ -1061,7 +1061,7 @@ export default function POS() {
                       {errors.city && <p className="text-[11px] text-destructive mt-0.5">{errors.city}</p>}
                     </div>
                     <div><label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">State</label>
-                      <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-white">
+                      <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-card">
                         <option value="">Select</option>{STATES.map(s => <option key={s}>{s}</option>)}
                       </select></div>
                     <div>
@@ -1127,7 +1127,7 @@ export default function POS() {
                   {goldRates.trend && <span className={`ml-auto font-semibold ${goldRates.trend === 'up' ? 'text-destructive' : goldRates.trend === 'down' ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}`}>{goldRates.trend === 'up' ? '▲' : goldRates.trend === 'down' ? '▼' : '—'} {goldRates.change_from_yesterday ? `₹${Math.abs(goldRates.change_from_yesterday)}` : ''}</span>}
                 </div>
               )}
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-3">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-3">
                 <form onSubmit={scanBarcode} className="flex gap-2">
                   <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" size={16} />
                     <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} inputMode="numeric" placeholder="Scan or enter stock tag number · e.g. 14027" aria-label="Stock tag number" className="w-full pl-9 pr-3 py-2.5 bg-stone-50 border-2 border-stone-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
@@ -1150,12 +1150,12 @@ export default function POS() {
                   <Plus size={16} /> Add Item Manually
                 </button>
               ) : (
-                <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4 space-y-3">
+                <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4 space-y-3">
                   <div className="flex justify-between items-center"><span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2"><ShoppingBag size={14} className="text-[hsl(var(--success))]" />{editIdx !== null ? 'Edit' : 'New'} Item</span><button aria-label="Close item form" onClick={() => { setShowForm(false); setEditIdx(null); }}><X size={16} className="text-stone-500 dark:text-stone-400" /></button></div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input label="Item Name" required className="col-span-2" value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} />
                     <Input label="Sub-description" value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} />
-                    <div><label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Purity / Type</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) })); }} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
+                    <div><label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Purity / Type</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) })); }} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-card">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
                     <Input label="Qty" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} />
                     <Input label="HSN" value={editing.hsn} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} />
                     <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} disabled={(editing.rate_splits || []).length > 0} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />
@@ -1180,7 +1180,7 @@ export default function POS() {
                         value={editing.ghat_value}
                         onChange={e => setEditing(p => ({ ...p, ghat_value: e.target.value }))}
                         placeholder={editing.ghat_type === 'weight' ? '0.000 g' : '0 ₹'}
-                        className="w-24 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-md px-2 py-1 text-xs focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] bg-white" />
+                        className="w-24 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-md px-2 py-1 text-xs focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] bg-card" />
                     ) : (
                       <span className="text-[10px] text-[#7A591D] dark:text-[#C89B4B] italic">None — tap g or ₹ to add</span>
                     )}
@@ -1192,7 +1192,7 @@ export default function POS() {
                     })()}
                   </div>
                   {/* Making */}
-                  <div className="flex gap-2"><select value={editing.making_charge_type} onChange={e => setEditing(p => ({ ...p, making_charge_type: e.target.value }))} className="border-2 border-stone-200 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)] min-w-[110px]"><option value="Fixed">Fixed ₹</option><option value="/g">₹/g NW</option><option value="%">% of metal</option></select>
+                  <div className="flex gap-2"><select value={editing.making_charge_type} onChange={e => setEditing(p => ({ ...p, making_charge_type: e.target.value }))} className="border-2 border-stone-200 rounded-lg px-3 py-2 text-xs bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)] min-w-[110px]"><option value="Fixed">Fixed ₹</option><option value="/g">₹/g NW</option><option value="%">% of metal</option></select>
                     <input value={editing.making_charge_rate} onChange={e => setEditing(p => ({ ...p, making_charge_rate: e.target.value }))} type="number" step="0.01" placeholder="Amount" className="flex-1 border-2 border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[hsl(var(--success)/0.3)]" /></div>
                   {/* Addons */}
                   <div className="border-t border-stone-100 pt-3">
@@ -1291,7 +1291,7 @@ export default function POS() {
 
               {/* Items list */}
               {items.length > 0 && items.map((it, i) => (
-                <div key={i} className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+                <div key={i} className="bg-card rounded-xl shadow-sm border border-stone-100 p-4">
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2"><span className="font-semibold text-stone-800 dark:text-stone-100 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-stone-100 text-stone-600 dark:text-stone-300 border border-stone-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] rounded">Unstock</span>}</div>
@@ -1327,7 +1327,7 @@ export default function POS() {
           {step === 'payment' && (
             <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
               {/* Discount */}
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4">
                 <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><Percent size={14} className="text-[hsl(var(--success))]" /> Discount</span>
                 <div className="flex gap-2 items-center">
                   <div className="flex bg-stone-100 rounded-lg p-0.5"><button onClick={() => setDiscountMode('amount')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${discountMode === 'amount' ? 'bg-[hsl(var(--success))] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>₹ Amt</button><button onClick={() => setDiscountMode('percent')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${discountMode === 'percent' ? 'bg-[hsl(var(--success))] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>% Pct</button></div>
@@ -1336,12 +1336,12 @@ export default function POS() {
                 </div>
               </div>
               {/* Advance */}
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4">
                 <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-[#7A591D] dark:text-[#C89B4B]" /> Advance Paid Earlier</span>
                 <div className="flex gap-2 items-center mb-2">
                   <Input className="flex-1" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} onBlur={() => setAdvanceAmount(advance > 0 ? String(advance) : '')} placeholder="₹ Advance amount" />
                   <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}
-                    className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] min-w-[90px]">
+                    className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs bg-card focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] min-w-[90px]">
                     {['Cash','UPI','Card','Bank Transfer','Cheque'].map(m => <option key={m}>{m}</option>)}
                   </select>
                 </div>
@@ -1357,11 +1357,11 @@ export default function POS() {
                 )}
               </div>
               {/* Payments */}
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4">
                 <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><CreditCard size={14} className="text-[hsl(var(--success))]" /> Payment Methods</span>
                 {payments.map((p, i) => (
                   <div key={i} className="flex gap-2 items-center mb-2">
-                    <select value={p.mode} onChange={e => setPay(i, 'mode', e.target.value)} className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)] min-w-[90px]">{['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'].map(m => <option key={m}>{m}</option>)}</select>
+                    <select value={p.mode} onChange={e => setPay(i, 'mode', e.target.value)} className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)] min-w-[90px]">{['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'].map(m => <option key={m}>{m}</option>)}</select>
                     <input value={p.reference} onChange={e => setPay(i, 'reference', e.target.value)} placeholder="Ref" className="flex-1 border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
                     <input value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} type="number" placeholder="₹" className="w-24 border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-[hsl(var(--success)/0.3)] font-semibold" />
                     <button onClick={() => fillPay(i)} className="text-[10px] font-bold text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] px-2 py-1.5 rounded-lg">Full</button>
@@ -1380,7 +1380,7 @@ export default function POS() {
                   <div className="flex items-center gap-3">
                     <input type="date" value={paymentDueDate} onChange={e => setPaymentDueDate(e.target.value)}
                       min={new Date().toISOString().split('T')[0]}
-                      className="flex-1 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]" />
+                      className="flex-1 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2.5 text-sm bg-card focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]" />
                     {paymentDueDate && (
                       <button onClick={() => setPaymentDueDate('')} className="text-xs text-[#7A591D] dark:text-[#C89B4B] underline">Clear</button>
                     )}
@@ -1393,7 +1393,7 @@ export default function POS() {
                 </div>
               )}
 
-              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+              <div className="bg-card rounded-xl shadow-sm border border-stone-100 p-4">
                 <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Notes (optional)</label>
                 <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] resize-none" />
               </div>

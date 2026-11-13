@@ -50,7 +50,7 @@ export default function SystemVerify() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center p-6">
+    <div className="min-h-screen bg-card flex items-center justify-center p-6">
       <form onSubmit={handleSubmit} className="w-full max-w-xs space-y-4">
         <input
           ref={inputRef}

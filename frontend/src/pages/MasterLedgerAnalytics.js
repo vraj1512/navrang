@@ -255,7 +255,7 @@ const MasterLedgerAnalytics = () => {
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Total Fine IN */}
-                <Card className="p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] hover:shadow-xl transition-colors">
+                <Card className="p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] hover:shadow-card-lg transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <ArrowUpCircle className="h-8 w-8 text-[hsl(var(--success))]" />
                     <Sparkles className="h-5 w-5 text-[hsl(var(--success))]" />
@@ -272,7 +272,7 @@ const MasterLedgerAnalytics = () => {
                 </Card>
 
                 {/* Total Fine OUT */}
-                <Card className="p-6 bg-[hsl(var(--destructive)/0.08)] border-2 border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] hover:shadow-xl transition-colors">
+                <Card className="p-6 bg-[hsl(var(--destructive)/0.08)] border-2 border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] hover:shadow-card-lg transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <ArrowDownCircle className="h-8 w-8 text-destructive" />
                     <TrendingDown className="h-5 w-5 text-destructive" />
@@ -291,7 +291,7 @@ const MasterLedgerAnalytics = () => {
                 {/* Net Fine Balance */}
                 <Card className={`p-6  ${
                   analytics.netFineBalance > 0
-                    ? '    border-[#D9C9A8] dark:border-amber-800'
+                    ? '    border-[#D9C9A8] dark:border-[#4A3D2A]'
                     : '    border-stone-200 dark:border-stone-700'
                 } border-2 hover:shadow-xl transition-colors`}>
                   <div className="flex items-center justify-between mb-2">
@@ -307,7 +307,7 @@ const MasterLedgerAnalytics = () => {
                   </p>
                   <p className={`text-3xl font-bold ${
                     analytics.netFineBalance > 0
-                      ? 'text-[#7A591D] dark:text-amber-100'
+                      ? 'text-[#7A591D] dark:text-[#E9D9B4]'
                       : 'text-stone-900 dark:text-stone-100'
                   }`}>
                     {analytics.netFineBalance > 0 ? '+' : ''}{analytics.netFineBalance.toFixed(3)}g
@@ -318,7 +318,7 @@ const MasterLedgerAnalytics = () => {
                 </Card>
 
                 {/* Fine Breakdown */}
-                <Card className="p-6 bg-muted border-2 border-border hover:shadow-xl transition-colors">
+                <Card className="p-6 bg-muted border-2 border-border hover:shadow-card-lg transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <PieChart className="h-8 w-8 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                   </div>
@@ -347,7 +347,7 @@ const MasterLedgerAnalytics = () => {
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Total Cash IN */}
-                <Card className="p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] hover:shadow-xl transition-colors">
+                <Card className="p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] hover:shadow-card-lg transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <ArrowUpCircle className="h-8 w-8 text-[hsl(var(--success))]" />
                     <HandCoins className="h-5 w-5 text-[hsl(var(--success))]" />
@@ -365,7 +365,7 @@ const MasterLedgerAnalytics = () => {
 
                 {/* Rate Cut Conversions */}
                 {analytics.rateCutConversions > 0 && (
-                  <Card className="p-6 bg-muted border-2 border-border hover:shadow-xl transition-colors">
+                  <Card className="p-6 bg-muted border-2 border-border hover:shadow-card-lg transition-colors">
                     <div className="flex items-center justify-between mb-2">
                       <RefreshCcw className="h-8 w-8 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                     </div>
@@ -382,7 +382,7 @@ const MasterLedgerAnalytics = () => {
                 )}
 
                 {/* Total Cash OUT */}
-                <Card className="p-6 bg-[hsl(var(--destructive)/0.08)] border-2 border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] hover:shadow-xl transition-colors">
+                <Card className="p-6 bg-[hsl(var(--destructive)/0.08)] border-2 border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] hover:shadow-card-lg transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <ArrowDownCircle className="h-8 w-8 text-destructive" />
                     <DollarSign className="h-5 w-5 text-destructive" />
@@ -476,7 +476,7 @@ const MasterLedgerAnalytics = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Fine Metal Payments */}
                 {analytics.settlementsByType.fine_metal.count > 0 && (
-                  <Card className="p-6 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-800">
+                  <Card className="p-6 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
                     <div className="flex items-center gap-3 mb-3">
                       <Scale className="h-8 w-8 text-[#7A591D] dark:text-[#C89B4B]" />
                       <div>
@@ -484,7 +484,7 @@ const MasterLedgerAnalytics = () => {
                         <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">{analytics.settlementsByType.fine_metal.count} payments</p>
                       </div>
                     </div>
-                    <p className="text-2xl font-bold text-[#7A591D] dark:text-amber-100">
+                    <p className="text-2xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">
                       {analytics.settlementsByType.fine_metal.amount.toFixed(3)}g
                     </p>
                   </Card>

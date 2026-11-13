@@ -88,7 +88,7 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
   };
 
   return (
-    <div className="bg-white border-b border-stone-100">
+    <div className="bg-card border-b border-stone-100">
       {/* Top row: back button + live stats */}
       <div className="flex items-center justify-between px-4 py-2">
         <button

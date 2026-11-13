@@ -503,7 +503,7 @@ const CashFlow = () => {
                             </button>
                             <button
                               onClick={() => handleToggleUserActive(u.id, u.is_active)}
-                              className={`p-1.5 rounded ${u.is_active ? 'hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:hover:bg-amber-900/20 text-[#7A591D] dark:text-[#C89B4B]' : 'hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]'}`}
+                              className={`p-1.5 rounded ${u.is_active ? 'hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' : 'hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]'}`}
                               title={u.is_active ? 'Deactivate' : 'Activate'}
                             >
                               {u.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}

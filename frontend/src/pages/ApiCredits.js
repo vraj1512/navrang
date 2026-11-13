@@ -20,7 +20,7 @@ const money = (value, digits = 2) => {
 };
 
 const Metric = ({ label, value }) => (
-  <div className="rounded border border-stone-200 bg-white p-3">
+  <div className="rounded border border-stone-200 bg-card p-3">
     <div className="text-xs font-semibold uppercase text-stone-500 dark:text-stone-400">{label}</div>
     <div className="mt-1 break-words text-lg font-bold text-stone-900 dark:text-stone-100">{fmt(value)}</div>
   </div>
@@ -123,7 +123,7 @@ export default function ApiCredits() {
             type="button"
             onClick={load}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded border border-stone-300 bg-card px-4 py-2 text-sm font-semibold text-stone-800 dark:text-stone-100 hover:bg-stone-100 disabled:opacity-60"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Refresh
@@ -137,7 +137,7 @@ export default function ApiCredits() {
         )}
 
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded border border-stone-200 bg-white p-4">
+          <div className="rounded border border-stone-200 bg-card p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-stone-700 dark:text-stone-300"><Server size={16} /> Provider</div>
               <StatusPill ok={!!data?.enabled && !!data?.provider_host} />
@@ -146,7 +146,7 @@ export default function ApiCredits() {
             <div className="mt-1 text-xs text-stone-500 dark:text-stone-400">{data?.fetched_at ? new Date(data.fetched_at).toLocaleString() : 'Not fetched yet'}</div>
           </div>
 
-          <div className="rounded border border-stone-200 bg-white p-4">
+          <div className="rounded border border-stone-200 bg-card p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-stone-700 dark:text-stone-300"><Zap size={16} /> Usage Endpoint</div>
               <StatusPill ok={!!data?.usage?.ok} />
@@ -154,7 +154,7 @@ export default function ApiCredits() {
             <div className="mt-3 text-sm text-stone-600 dark:text-stone-300">{data?.usage?.ok ? 'Provider returned usage data.' : data?.usage?.error || 'Waiting'}</div>
           </div>
 
-          <div className="rounded border border-stone-200 bg-white p-4">
+          <div className="rounded border border-stone-200 bg-card p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-stone-700 dark:text-stone-300"><Database size={16} /> Old Tracker</div>
               <span className={`rounded-full px-2 py-1 text-xs font-semibold ${legacyTotal ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]' : 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'}`}>
@@ -165,7 +165,7 @@ export default function ApiCredits() {
               type="button"
               onClick={resetLegacy}
               disabled={resetting || loading || legacyTotal === 0}
-              className="mt-3 inline-flex items-center justify-center gap-2 rounded border border-[hsl(var(--destructive)/0.3)] bg-white px-3 py-2 text-sm font-semibold text-destructive hover:bg-[hsl(var(--destructive)/0.08)] disabled:opacity-50"
+              className="mt-3 inline-flex items-center justify-center gap-2 rounded border border-[hsl(var(--destructive)/0.3)] bg-card px-3 py-2 text-sm font-semibold text-destructive hover:bg-[hsl(var(--destructive)/0.08)] disabled:opacity-50"
             >
               <Trash2 size={15} />
               Reset Old Data
@@ -173,7 +173,7 @@ export default function ApiCredits() {
           </div>
         </div>
 
-        <section className="border border-stone-200 bg-white p-4 sm:p-5">
+        <section className="border border-stone-200 bg-card p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="text-xs font-semibold uppercase text-stone-500 dark:text-stone-400">Live API Credit Balance</div>
@@ -205,7 +205,7 @@ export default function ApiCredits() {
           Provider units use a fixed conversion: <strong>{money(moneySummary.unit_usd, 2)} per unit</strong>. Provider-billed API credit is exact from the usage endpoint. “Your cash” uses the current bundle ratio of {money(moneySummary.package?.cash_usd)} paid for {money(moneySummary.package?.api_credit_usd)} API credit.
         </div>
 
-        <section className="border border-stone-200 bg-white p-4">
+        <section className="border border-stone-200 bg-card p-4">
           <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <h2 className="text-sm font-bold uppercase text-stone-600 dark:text-stone-300">Project Attribution</h2>
@@ -216,7 +216,7 @@ export default function ApiCredits() {
                 list="api-credit-projects"
                 value={projectName}
                 onChange={event => setProjectName(event.target.value)}
-                className="min-w-0 flex-1 border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:text-stone-100 md:w-64"
+                className="min-w-0 flex-1 border border-stone-300 bg-card px-3 py-2 text-sm text-stone-900 dark:text-stone-100 md:w-64"
                 aria-label="Active project"
               />
               <datalist id="api-credit-projects">
@@ -237,7 +237,7 @@ export default function ApiCredits() {
           </div>
         </section>
 
-        <div className="rounded border border-stone-200 bg-white p-4">
+        <div className="rounded border border-stone-200 bg-card p-4">
           <h2 className="text-sm font-bold uppercase text-stone-600 dark:text-stone-300">Cost By Model</h2>
           <div className="mt-3 overflow-auto rounded border border-stone-200">
             <table className="min-w-[860px] divide-y divide-stone-200 text-sm">
@@ -253,7 +253,7 @@ export default function ApiCredits() {
                   <th className="px-3 py-2 text-right">Share</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 bg-white">
+              <tbody className="divide-y divide-stone-100 bg-card">
                 {usageByModel.length ? usageByModel.map(row => (
                   <tr key={row.model_name}>
                     <td className="max-w-sm break-words px-3 py-2 font-medium text-stone-800 dark:text-stone-100">{row.model_name}</td>
@@ -276,11 +276,11 @@ export default function ApiCredits() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded border border-stone-200 bg-white p-4">
+          <div className="rounded border border-stone-200 bg-card p-4">
             <h2 className="text-sm font-bold uppercase text-stone-600 dark:text-stone-300">Provider Raw Usage</h2>
             <pre className="mt-3 max-h-96 overflow-auto rounded bg-stone-950 p-3 text-xs text-stone-100">{JSON.stringify(rawUsage || data?.usage || {}, null, 2)}</pre>
           </div>
-          <div className="rounded border border-stone-200 bg-white p-4">
+          <div className="rounded border border-stone-200 bg-card p-4">
             <h2 className="text-sm font-bold uppercase text-stone-600 dark:text-stone-300">Available Models</h2>
             <div className="mt-3 max-h-96 overflow-auto rounded border border-stone-200">
               {modelNames.length ? modelNames.map(name => (
@@ -290,7 +290,7 @@ export default function ApiCredits() {
           </div>
         </div>
 
-        <section className="border border-stone-200 bg-white p-4">
+        <section className="border border-stone-200 bg-card p-4">
           <h2 className="text-sm font-bold uppercase text-stone-600 dark:text-stone-300">Spend By Project</h2>
           <div className="mt-3 overflow-auto border border-stone-200">
             <table className="min-w-[720px] divide-y divide-stone-200 text-sm">
@@ -302,7 +302,7 @@ export default function ApiCredits() {
                   <th className="px-3 py-2">Models</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 bg-white">
+              <tbody className="divide-y divide-stone-100 bg-card">
                 {projectRows.length ? projectRows.map(project => (
                   <tr key={project.name}>
                     <td className="px-3 py-2 font-medium text-stone-900 dark:text-stone-100">{project.name}</td>
@@ -322,7 +322,7 @@ export default function ApiCredits() {
           </div>
         </section>
 
-        <section className="border border-stone-200 bg-white p-4">
+        <section className="border border-stone-200 bg-card p-4">
           <h2 className="text-sm font-bold uppercase text-stone-600 dark:text-stone-300">Daily Project And Model Spend</h2>
           <div className="mt-3 overflow-auto border border-stone-200">
             <table className="min-w-[820px] divide-y divide-stone-200 text-sm">
@@ -334,7 +334,7 @@ export default function ApiCredits() {
                   <th className="px-3 py-2">Project And Model Breakdown</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 bg-white">
+              <tbody className="divide-y divide-stone-100 bg-card">
                 {dailyRows.length ? dailyRows.map(day => (
                   <tr key={day.date}>
                     <td className="px-3 py-2 font-medium tabular-nums text-stone-900 dark:text-stone-100">{day.date}</td>
@@ -357,7 +357,7 @@ export default function ApiCredits() {
           </div>
         </section>
 
-        <div className="rounded border border-stone-200 bg-white p-4 text-sm text-stone-700 dark:text-stone-300">
+        <div className="rounded border border-stone-200 bg-card p-4 text-sm text-stone-700 dark:text-stone-300">
           <div className="font-semibold text-stone-950">Safety</div>
           <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <div>Server key only: {data?.security?.server_side_key_only ? 'yes' : '—'}</div>

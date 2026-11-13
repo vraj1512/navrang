@@ -48,7 +48,7 @@ function GallerySkeleton() {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {Array.from({ length: 10 }).map((_, index) => (
-        <div key={index} className="overflow-hidden rounded-lg border border-[#E7D9BE] bg-white">
+        <div key={index} className="overflow-hidden rounded-lg border border-[#E7D9BE] bg-card">
           <div className="aspect-square animate-pulse bg-[#EEE8DE]" />
           <div className="space-y-2 p-3">
             <div className="h-3 w-3/4 animate-pulse rounded bg-[#EEE8DE]" />
@@ -110,7 +110,7 @@ function ShareDialog({ share, onClose }) {
         <p className="mb-2 text-xs font-semibold text-[#5C4A3F]">Secure gallery link</p>
         <div className="flex items-center gap-2 rounded-lg border border-[#D9CEBE] bg-[#FBF9F5] p-2">
           <input readOnly value={share.share_url} className="min-w-0 flex-1 bg-transparent px-2 text-xs text-[#5C4A3F] outline-none" />
-          <button type="button" onClick={copyLink} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#D9CEBE] bg-white text-[#5C0E1B] active:bg-[#F7F4EF]" title="Copy link">
+          <button type="button" onClick={copyLink} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#D9CEBE] bg-card text-[#5C0E1B] active:bg-[#F7F4EF]" title="Copy link">
             <Copy size={16} />
           </button>
         </div>
@@ -155,7 +155,7 @@ function ShareSetupDialog({ count, profiles, sharing, onClose, onCreate }) {
             <SheetField label="Gallery title" className="sm:col-span-2"><input value={form.title} onChange={set('title')} className={fieldClass} /></SheetField>
             <SheetField label="Recipient name"><input value={form.recipientName} onChange={set('recipientName')} placeholder="Customer name" className={fieldClass} /></SheetField>
             <SheetField label="Mobile / WhatsApp"><input value={form.recipientPhone} onChange={set('recipientPhone')} inputMode="tel" placeholder="Internal tracking only" className={fieldClass} /></SheetField>
-            <SheetField label="Reference / notes" className="sm:col-span-2"><textarea value={form.recipientNotes} onChange={set('recipientNotes')} rows="2" placeholder="Wedding rings, visited Sunday…" className="min-h-20 w-full resize-none rounded-lg border border-[#D9CEBE] bg-white px-3 py-2.5 text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm" /></SheetField>
+            <SheetField label="Reference / notes" className="sm:col-span-2"><textarea value={form.recipientNotes} onChange={set('recipientNotes')} rows="2" placeholder="Wedding rings, visited Sunday…" className="min-h-20 w-full resize-none rounded-lg border border-[#D9CEBE] bg-card px-3 py-2.5 text-base text-[#35251E] outline-none focus:border-[#B58A3A] sm:text-sm" /></SheetField>
           </div>
         </SheetSection>
 
@@ -325,25 +325,25 @@ export default function StockGallery() {
 
   const filterControls = (
     <>
-      <select value={filters.category} onChange={(event) => updateFilter('category', event.target.value)} className="h-10 rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm text-[#35251E] outline-none focus:border-[#B58A3A]">
+      <select value={filters.category} onChange={(event) => updateFilter('category', event.target.value)} className="h-10 rounded-lg border border-[#D9CEBE] bg-card px-3 text-sm text-[#35251E] outline-none focus:border-[#B58A3A]">
         <option value="">All categories</option>
         {facets.categories.map((option) => <option key={option.value} value={option.value}>{categoryLabel(option.value)} ({option.count})</option>)}
       </select>
-      <select value={filters.purity} onChange={(event) => updateFilter('purity', event.target.value)} className="h-10 rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm text-[#35251E] outline-none focus:border-[#B58A3A]">
+      <select value={filters.purity} onChange={(event) => updateFilter('purity', event.target.value)} className="h-10 rounded-lg border border-[#D9CEBE] bg-card px-3 text-sm text-[#35251E] outline-none focus:border-[#B58A3A]">
         <option value="">All purities</option>
         {facets.purities.map((option) => <option key={option.value} value={option.value}>{option.value} ({option.count})</option>)}
       </select>
-      <label className="flex h-10 items-center gap-1 rounded-lg border border-[#D9CEBE] bg-white px-3">
+      <label className="flex h-10 items-center gap-1 rounded-lg border border-[#D9CEBE] bg-card px-3">
         <span className="text-xs text-[#7A685C]">Min</span>
         <input type="number" min="0" step="0.1" value={filters.minWeight} onChange={(event) => updateFilter('minWeight', event.target.value)} placeholder={String(Math.floor(facets.weight_range?.min || 0))} className="w-16 bg-transparent text-sm outline-none" />
         <span className="text-xs text-[#7A685C]">g</span>
       </label>
-      <label className="flex h-10 items-center gap-1 rounded-lg border border-[#D9CEBE] bg-white px-3">
+      <label className="flex h-10 items-center gap-1 rounded-lg border border-[#D9CEBE] bg-card px-3">
         <span className="text-xs text-[#7A685C]">Max</span>
         <input type="number" min="0" step="0.1" value={filters.maxWeight} onChange={(event) => updateFilter('maxWeight', event.target.value)} placeholder={String(Math.ceil(facets.weight_range?.max || 0))} className="w-16 bg-transparent text-sm outline-none" />
         <span className="text-xs text-[#7A685C]">g</span>
       </label>
-      <select value={filters.sort} onChange={(event) => updateFilter('sort', event.target.value)} className="h-10 rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm text-[#35251E] outline-none focus:border-[#B58A3A]">
+      <select value={filters.sort} onChange={(event) => updateFilter('sort', event.target.value)} className="h-10 rounded-lg border border-[#D9CEBE] bg-card px-3 text-sm text-[#35251E] outline-none focus:border-[#B58A3A]">
         <option value="newest">Newest added</option>
         <option value="weight_low">Weight: low to high</option>
         <option value="weight_high">Weight: high to low</option>
@@ -358,7 +358,7 @@ export default function StockGallery() {
       <div className="mx-auto max-w-[1500px] px-3 pb-28 md:px-5 md:pb-8">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7D9BE] py-4">
           <div className="flex min-w-0 items-center gap-2">
-            <button type="button" onClick={() => navigate(-1)} className="rounded-md p-2 text-[#5C4A3F] hover:bg-white" aria-label="Go back">
+            <button type="button" onClick={() => navigate(-1)} className="rounded-md p-2 text-[#5C4A3F] hover:bg-card" aria-label="Go back">
               <ChevronLeft size={20} />
             </button>
             <div>
@@ -367,10 +367,10 @@ export default function StockGallery() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => navigate('/stock/gallery/shares')} className="hidden h-10 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm font-semibold text-[#5C4A3F] hover:bg-[#FBF9F5] sm:flex">
+            <button type="button" onClick={() => navigate('/stock/gallery/shares')} className="hidden h-10 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-card px-3 text-sm font-semibold text-[#5C4A3F] hover:bg-[#FBF9F5] sm:flex">
               <SlidersHorizontal size={17} /> Manage
             </button>
-            <button type="button" onClick={load} className="rounded-lg border border-[#D9CEBE] bg-white p-2.5 text-[#5C4A3F] hover:bg-[#FBF9F5]" title="Refresh gallery">
+            <button type="button" onClick={load} className="rounded-lg border border-[#D9CEBE] bg-card p-2.5 text-[#5C4A3F] hover:bg-[#FBF9F5]" title="Refresh gallery">
               <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
             </button>
             <button type="button" onClick={() => setShareSetup(true)} disabled={sharing || total === 0} className="flex h-10 items-center gap-2 rounded-lg bg-[#5C0E1B] px-4 text-sm font-semibold text-white hover:bg-[#481018] disabled:opacity-50">
@@ -382,12 +382,12 @@ export default function StockGallery() {
 
         <div className="sticky top-0 z-20 -mx-3 border-b border-[#E7D9BE] bg-[#F7F4EF]/95 px-3 py-3 backdrop-blur md:-mx-5 md:px-5">
           <div className="flex gap-2">
-            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-white px-3 focus-within:border-[#B58A3A]">
+            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-card px-3 focus-within:border-[#B58A3A]">
               <Search size={17} className="shrink-0 text-[#9A8674]" />
               <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search item, tag, category or size" className="min-w-0 flex-1 bg-transparent text-sm text-[#35251E] outline-none placeholder:text-[#A99889]" />
               {searchInput && <button type="button" onClick={() => setSearchInput('')} className="rounded p-1 text-[#9A8674] hover:bg-[#F7F4EF]" aria-label="Clear search"><X size={15} /></button>}
             </label>
-            <button type="button" onClick={() => setShowMobileFilters((current) => !current)} className="relative flex h-10 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-white px-3 text-sm font-medium text-[#5C4A3F] md:hidden">
+            <button type="button" onClick={() => setShowMobileFilters((current) => !current)} className="relative flex h-10 items-center gap-2 rounded-lg border border-[#D9CEBE] bg-card px-3 text-sm font-medium text-[#5C4A3F] md:hidden">
               <Filter size={17} /> Filters
               {activeFilterCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#5C0E1B] px-1 text-[10px] text-white">{activeFilterCount}</span>}
             </button>
@@ -396,7 +396,7 @@ export default function StockGallery() {
           {showMobileFilters && (
             <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-[#D9CEBE] bg-[#FBF9F5] p-3 md:hidden">
               {filterControls}
-              <button type="button" onClick={() => { resetFilters(); setShowMobileFilters(false); }} className="col-span-2 h-10 rounded-lg border border-[#D9CEBE] bg-white text-sm font-medium text-[#5C4A3F]">Clear filters</button>
+              <button type="button" onClick={() => { resetFilters(); setShowMobileFilters(false); }} className="col-span-2 h-10 rounded-lg border border-[#D9CEBE] bg-card text-sm font-medium text-[#5C4A3F]">Clear filters</button>
             </div>
           )}
         </div>
@@ -454,9 +454,9 @@ export default function StockGallery() {
 
         {totalPages > 1 && (
           <div className="mt-6 flex items-center justify-center gap-3">
-            <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1} className="rounded-lg border border-[#D9CEBE] bg-white p-2 text-[#5C4A3F] disabled:opacity-35"><ChevronLeft size={18} /></button>
+            <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1} className="rounded-lg border border-[#D9CEBE] bg-card p-2 text-[#5C4A3F] disabled:opacity-35"><ChevronLeft size={18} /></button>
             <span className="min-w-24 text-center text-sm text-[#6E5A4E]">Page {page} of {totalPages}</span>
-            <button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page === totalPages} className="rounded-lg border border-[#D9CEBE] bg-white p-2 text-[#5C4A3F] disabled:opacity-35"><ChevronRight size={18} /></button>
+            <button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page === totalPages} className="rounded-lg border border-[#D9CEBE] bg-card p-2 text-[#5C4A3F] disabled:opacity-35"><ChevronRight size={18} /></button>
           </div>
         )}
       </div>

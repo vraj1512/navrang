@@ -153,7 +153,7 @@ const BiometricSettings = ({ onClose }) => {
       </div>
 
       {!isSupported && (
-        <div className="p-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800">
+        <div className="p-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A]">
           <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">
             Biometric authentication is not supported on this device or browser.
           </p>

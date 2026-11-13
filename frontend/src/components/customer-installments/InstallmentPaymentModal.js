@@ -87,7 +87,7 @@ const InstallmentPaymentModal = ({
     >
       <Card
         ref={modalRef}
-        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md bg-white dark:bg-stone-800 shadow-card-lg max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -106,7 +106,7 @@ const InstallmentPaymentModal = ({
         {/* Body */}
         <div className="p-6" onClick={(e) => e.stopPropagation()}>
           {/* Plan Info Card */}
-          <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border-2 border-[#D9C9A8] dark:border-amber-700">
+          <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border-2 border-[#D9C9A8] dark:border-[#6B5836]">
             <div className="flex items-start justify-between mb-2">
               <div>
                 <p className="text-sm font-semibold text-stone-900 dark:text-stone-100">
@@ -123,7 +123,7 @@ const InstallmentPaymentModal = ({
                 </p>
               </div>
             </div>
-            <div className="mt-3 pt-3 border-t border-[#D9C9A8] dark:border-amber-700 grid grid-cols-2 gap-4">
+            <div className="mt-3 pt-3 border-t border-[#D9C9A8] dark:border-[#6B5836] grid grid-cols-2 gap-4">
               <div>
                 <p className="text-xs text-[hsl(var(--success))] font-medium">Paid</p>
                 <p className="text-sm font-bold text-[hsl(var(--success))]">

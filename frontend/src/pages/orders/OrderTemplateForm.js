@@ -168,7 +168,7 @@ const OrderTemplateForm = () => {
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
       {/* Header */}
-      <div className="bg-white border-b border-stone-100 px-4 md:px-6 py-4">
+      <div className="bg-card border-b border-stone-100 px-4 md:px-6 py-4">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <button
             type="button"
@@ -192,7 +192,7 @@ const OrderTemplateForm = () => {
       <form onSubmit={handleSubmit} className="max-w-3xl mx-auto px-4 md:px-6 pt-5 space-y-5">
 
         {/* ── Template Details ───────────────────────────────────────────────── */}
-        <div className="bg-white border border-stone-200 rounded-2xl p-5">
+        <div className="bg-card border border-stone-200 rounded-2xl p-5">
           <h2 className="font-semibold text-stone-800 dark:text-stone-100 mb-4">Template Details</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
@@ -296,7 +296,7 @@ const OrderTemplateForm = () => {
         </div>
 
         {/* ── Items ──────────────────────────────────────────────────────────── */}
-        <div className="bg-white border border-stone-200 rounded-2xl p-5">
+        <div className="bg-card border border-stone-200 rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-stone-800 dark:text-stone-100">
               Items{' '}
@@ -345,7 +345,7 @@ const OrderTemplateForm = () => {
                       value={item.description}
                       onChange={e => updateItem(index, 'description', e.target.value)}
                       placeholder="e.g. Ring, Chain, Bangle"
-                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-card"
                     />
                   </div>
 
@@ -359,7 +359,7 @@ const OrderTemplateForm = () => {
                       value={item.description_english}
                       onChange={e => updateItem(index, 'description_english', e.target.value)}
                       placeholder="Optional English description"
-                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-card"
                     />
                   </div>
 
@@ -371,7 +371,7 @@ const OrderTemplateForm = () => {
                     <select
                       value={item.purity}
                       onChange={e => updateItem(index, 'purity', e.target.value)}
-                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-card"
                     >
                       {PURITIES.map(p => (
                         <option key={p} value={p}>{p}</option>
@@ -391,7 +391,7 @@ const OrderTemplateForm = () => {
                       value={item.estimated_weight_grams}
                       onChange={e => updateItem(index, 'estimated_weight_grams', e.target.value)}
                       placeholder="0.000"
-                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-card"
                     />
                   </div>
 
@@ -405,7 +405,7 @@ const OrderTemplateForm = () => {
                       value={item.design_notes}
                       onChange={e => updateItem(index, 'design_notes', e.target.value)}
                       placeholder="Special design requirements, finish, size, etc."
-                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-card"
                     />
                   </div>
                 </div>
@@ -419,7 +419,7 @@ const OrderTemplateForm = () => {
           <button
             type="button"
             onClick={() => navigate('/orders/templates')}
-            className="flex-1 border border-stone-200 bg-white text-stone-700 dark:text-stone-300 font-semibold py-2.5 rounded-xl hover:bg-stone-50 transition-colors text-sm"
+            className="flex-1 border border-stone-200 bg-card text-stone-700 dark:text-stone-300 font-semibold py-2.5 rounded-xl hover:bg-stone-50 transition-colors text-sm"
           >
             Cancel
           </button>

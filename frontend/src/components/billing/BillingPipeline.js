@@ -41,7 +41,7 @@ export default function BillingPipeline() {
   };
 
   return (
-    <div className="bg-white border-b border-stone-100">
+    <div className="bg-card border-b border-stone-100">
       <div className="flex items-center justify-between px-4 py-2 gap-2">
         <button
           onClick={() => navigate('/')}

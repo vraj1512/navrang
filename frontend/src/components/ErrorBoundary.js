@@ -61,7 +61,7 @@ class ErrorBoundary extends React.Component {
             <div className="flex flex-col sm:flex-row gap-3">
               <Button
                 onClick={this.handleReload}
-                className="flex-1 bg-[#B58A3A] hover:bg-amber-700 text-white py-3"
+                className="flex-1 bg-[#B58A3A] hover:bg-[#9C7530] text-white py-3"
               >
                 🔄 Reload Page
               </Button>

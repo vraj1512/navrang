@@ -95,7 +95,7 @@ export default function AdminControlPanel() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center gap-2 px-4 py-3 bg-white border-b border-stone-100 sticky top-0 z-30">
+      <div className="md:hidden flex items-center gap-2 px-4 py-3 bg-card border-b border-stone-100 sticky top-0 z-30">
         <button onClick={() => navigate('/')} className="w-10 h-10 -ml-2 flex items-center justify-center rounded-lg active:bg-stone-100">
           <ArrowLeft size={18} className="text-stone-600 dark:text-stone-300" />
         </button>
@@ -109,7 +109,7 @@ export default function AdminControlPanel() {
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck size={20} className="text-[hsl(var(--success))]" />
@@ -125,28 +125,28 @@ export default function AdminControlPanel() {
         <section>
           <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">System Health</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-white border border-stone-200 rounded-xl p-3">
+            <div className="bg-card border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
                 <Database size={14} className="text-stone-500 dark:text-stone-400" />
                 <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">DB Size</span>
               </div>
               <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : fmtBytes(metrics?.database_size)}</div>
             </div>
-            <div className="bg-white border border-stone-200 rounded-xl p-3">
+            <div className="bg-card border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
                 <HardDrive size={14} className="text-stone-500 dark:text-stone-400" />
                 <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Storage</span>
               </div>
               <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : fmtBytes(metrics?.storage_used)}</div>
             </div>
-            <div className="bg-white border border-stone-200 rounded-xl p-3">
+            <div className="bg-card border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
                 <Server size={14} className="text-stone-500 dark:text-stone-400" />
                 <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Uptime</span>
               </div>
               <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : fmtUptime(metrics?.uptime)}</div>
             </div>
-            <div className="bg-white border border-stone-200 rounded-xl p-3">
+            <div className="bg-card border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
                 <Activity size={14} className="text-stone-500 dark:text-stone-400" />
                 <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">API</span>
@@ -157,7 +157,7 @@ export default function AdminControlPanel() {
         </section>
 
         {/* BACKUP CONTROLS */}
-        <section className="bg-white border border-stone-200 rounded-xl p-4">
+        <section className="bg-card border border-stone-200 rounded-xl p-4">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <div>
               <div className="flex items-center gap-2">

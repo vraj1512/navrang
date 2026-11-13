@@ -48,7 +48,7 @@ const ProgressCard = ({
       bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
       border: 'border-[#D9C9A8] dark:border-[#4A3D2A]',
       accent: 'text-[#7A591D] dark:text-[#C89B4B]',
-      progress: 'stroke-amber-500',
+      progress: 'stroke-[#B58A3A]',
       badge: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]'
     };
 
@@ -176,7 +176,7 @@ const ProgressCard = ({
 
         {/* Next Payment Info */}
         {plan.is_active && (
-          <div className="mb-4 p-3 bg-white rounded-lg border border-stone-200">
+          <div className="mb-4 p-3 bg-card rounded-lg border border-stone-200">
             <div className="flex items-center gap-2 mb-2">
               <Calendar className="w-4 h-4 text-[#5C4A3F] dark:text-[#CBBBA9]" />
               <p className="text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase tracking-wide">
@@ -241,7 +241,7 @@ const ProgressCard = ({
                   onSetReminder(plan);
                 }}
                 type="button"
-                className="col-span-2 bg-white hover:bg-stone-50 text-stone-700 dark:text-stone-300 border-2 border-stone-300 text-sm"
+                className="col-span-2 bg-card hover:bg-stone-50 text-stone-700 dark:text-stone-300 border-2 border-stone-300 text-sm"
               >
                 <Calendar className="w-4 h-4 mr-2" />
                 Set Reminder

@@ -63,7 +63,7 @@ const DebitManagement = ({
               onAddDebit();
             }}
             type="button"
-            className="bg-primary text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-colors duration-300"
+            className="bg-primary text-white px-8 py-4 text-lg font-semibold shadow-card-lg hover:shadow-card-lg transition-colors duration-300"
           >
             <Plus className="h-5 w-5 mr-2" />
             Add First Pending Bill

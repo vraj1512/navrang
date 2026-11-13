@@ -68,7 +68,7 @@ function CollectModal({ invoice, onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="font-bold text-stone-900 dark:text-stone-100">Collect Payment</div>
@@ -89,7 +89,7 @@ function CollectModal({ invoice, onClose, onDone }) {
           <div>
             <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Payment Mode</label>
             <select value={mode} onChange={e => setMode(e.target.value)}
-              className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)]">
+              className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)]">
               {PAY_MODES.map(m => <option key={m}>{m}</option>)}
             </select>
           </div>
@@ -256,7 +256,7 @@ export default function GSTQueue() {
       <BillingPipeline active="gst" />
 
       {/* Tabs */}
-      <div className="flex border-b border-stone-200 bg-white">
+      <div className="flex border-b border-stone-200 bg-card">
         <button onClick={() => setTab('estimates')}
           className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}>
           <ConvertRevealTap>Quotations</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
@@ -271,7 +271,7 @@ export default function GSTQueue() {
       {/* ═══ ESTIMATES TAB ═══ */}
       {tab === 'estimates' && (
         <>
-          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center text-[#7A591D] dark:text-[#C89B4B] text-sm font-bold">{queue.length}</div>
               <div>
@@ -306,7 +306,7 @@ export default function GSTQueue() {
               </button>
             </div>
           </div>
-          <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+          <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
             <span className="font-bold text-stone-900 dark:text-stone-100 text-base">Quotations</span>
             <div className="flex gap-2"><button onClick={() => navigate('/pos?mode=quotation')} className="px-3 rounded-xl bg-[hsl(var(--success))] text-white text-xs font-semibold">New</button><button onClick={fetchQueue} className="w-9 h-9 border border-stone-200 rounded-xl flex items-center justify-center"><RefreshCw size={15} className={`text-stone-600 dark:text-stone-300 ${loading ? 'animate-spin' : ''}`} /></button></div>
           </div>
@@ -365,7 +365,7 @@ export default function GSTQueue() {
                 };
 
                 return (
-                  <div key={item.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+                  <div key={item.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
                     {/* Clickable header row */}
                     <div
                       className="p-4 cursor-pointer select-none"
@@ -499,7 +499,7 @@ export default function GSTQueue() {
       {/* ═══ OUTSTANDING TAB ═══ */}
       {tab === 'outstanding' && (
         <>
-          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center text-destructive text-sm font-bold">{grouped.length}</div>
               <div>
@@ -537,7 +537,7 @@ export default function GSTQueue() {
             )}
             <div className="flex flex-col gap-3">
               {grouped.map((group, gi) => (
-                <div key={gi} className="bg-white rounded-2xl border border-[hsl(var(--destructive)/0.3)] shadow-sm overflow-hidden">
+                <div key={gi} className="bg-card rounded-2xl border border-[hsl(var(--destructive)/0.3)] shadow-sm overflow-hidden">
                   {/* Customer header */}
                   <div className="flex items-center justify-between px-4 py-3 bg-[hsl(var(--destructive)/0.08)] border-b border-[hsl(var(--destructive)/0.3)]">
                     <div>
@@ -577,7 +577,7 @@ export default function GSTQueue() {
 
                   {/* Debit rows */}
                   {group.debits.map((d, di) => (
-                    <div key={di} className="flex items-center justify-between px-4 py-2.5 border-b border-stone-50 bg-amber-50/30">
+                    <div key={di} className="flex items-center justify-between px-4 py-2.5 border-b border-stone-50 bg-[#E9D9B4]/40">
                       <div>
                         <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">Udhar · {d.description || 'Credit'}</div>
                         <div className="text-[10px] text-stone-500 dark:text-stone-400">

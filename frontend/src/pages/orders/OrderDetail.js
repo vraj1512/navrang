@@ -466,7 +466,7 @@ const OrderDetail = () => {
   if (!order) {
     return (
       <div className="min-h-screen bg-stone-50 p-4">
-        <Card className="p-8 text-center bg-white/80 backdrop-blur-sm border-stone-200">
+        <Card className="p-8 text-center bg-card border-stone-200">
           <div className="bg-[hsl(var(--success)/0.08)] w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
             <Package className="h-8 w-8 text-[hsl(var(--success))]" />
           </div>
@@ -485,7 +485,7 @@ const OrderDetail = () => {
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-24 md:pb-0">
       {/* 🏆 LUXURY GOLD HEADER */}
-      <div className="bg-[hsl(var(--success))] shadow-2xl sticky top-0 z-10">
+      <div className="bg-[hsl(var(--success))] shadow-card-lg sticky top-0 z-10">
         <div className="p-3 md:p-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2 md:gap-3">
@@ -502,11 +502,11 @@ const OrderDetail = () => {
                   <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg md:text-xl font-bold text-white flex items-center gap-2">
                     {order.order_number}
-                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[#7A591D] dark:text-[#C89B4B] animate-pulse" />
+                    <Star className="h-3 w-3 md:h-4 md:w-4 text-[#E9D9B4]" />
                   </h1>
-                  <p className="text-[10px] md:text-xs text-[hsl(var(--success))]">Premium Jewellery Order</p>
+                  <p className="text-[10px] md:text-xs text-white/80">Premium Jewellery Order</p>
                 </div>
               </div>
             </div>
@@ -553,7 +553,7 @@ const OrderDetail = () => {
               <Button
                 size="sm"
                 onClick={() => setShowDeliveryModal(true)}
-                className="bg-[hsl(var(--success))] text-white font-semibold animate-pulse text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
+                className="bg-[hsl(var(--success))] text-white font-semibold text-xs md:text-sm whitespace-nowrap px-2 md:px-3 h-8 md:h-9"
               >
                 <CheckCircle2 className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                 Deliver
@@ -596,7 +596,7 @@ const OrderDetail = () => {
 
       <div className="p-3 md:p-4 space-y-3 md:space-y-4">
         {/* Customer Info - Premium Card */}
-        <Card className="p-4 md:p-5 bg-background backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-4 md:p-5 bg-background backdrop-blur-sm border-2 border-stone-200 shadow-card-lg">
           <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-[hsl(var(--success))] flex items-center gap-2">
             <div className="bg-[hsl(var(--success)/0.08)] p-1.5 md:p-2 rounded-lg">
               <User className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
@@ -604,14 +604,14 @@ const OrderDetail = () => {
             Customer Information
           </h3>
           <div className="space-y-3">
-            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-stone-200">
+            <div className="flex items-center gap-3 p-3 bg-card rounded-lg border border-stone-200">
               <User className="h-5 w-5 text-[hsl(var(--success))]" />
               <div>
                 <p className="text-xs text-[hsl(var(--success))]">Name</p>
                 <p className="font-bold text-[hsl(var(--success))]">{order.customer_name}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-white/60 rounded-lg border border-stone-200">
+            <div className="flex items-center gap-3 p-3 bg-card rounded-lg border border-stone-200">
               <Phone className="h-5 w-5 text-[hsl(var(--success))]" />
               <div>
                 <p className="text-xs text-[hsl(var(--success))]">Phone</p>
@@ -634,7 +634,7 @@ const OrderDetail = () => {
         </Card>
 
         {/* Order Items - Showcase Design */}
-        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-4 md:p-5 bg-card border-2 border-stone-200 shadow-card-lg">
           <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-[hsl(var(--success))] flex items-center gap-2">
             <div className="bg-[hsl(var(--success)/0.08)] p-1.5 md:p-2 rounded-lg">
               <Package className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
@@ -660,11 +660,11 @@ const OrderDetail = () => {
                   </Badge>
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">
-                  <div className="text-center p-2 bg-white/60 rounded-lg border border-stone-200">
+                  <div className="text-center p-2 bg-card rounded-lg border border-stone-200">
                     <p className="text-xs text-[hsl(var(--success))]">Weight</p>
                     <p className="font-bold text-[hsl(var(--success))]">{item.estimated_weight_grams}g</p>
                   </div>
-                  <div className="text-center p-2 bg-white/60 rounded-lg border border-stone-200">
+                  <div className="text-center p-2 bg-card rounded-lg border border-stone-200">
                     <p className="text-xs text-[hsl(var(--success))]">Rate</p>
                     <p className="font-bold text-[hsl(var(--success))]">₹{item.locked_gold_rate}/g</p>
                   </div>
@@ -768,7 +768,7 @@ const OrderDetail = () => {
         </Card>
 
         {/* Financial Summary - Premium Gold Card */}
-        <Card className="p-4 md:p-5 bg-[hsl(var(--success))] border-0 shadow-2xl">
+        <Card className="p-4 md:p-5 bg-[hsl(var(--success))] border-0 shadow-card-lg">
           <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-white flex items-center gap-2 drop-shadow-lg">
             <div className="bg-white/15 p-1.5 md:p-2 rounded-lg">
               <IndianRupee className="h-4 w-4 md:h-5 md:w-5 text-white" />
@@ -776,33 +776,33 @@ const OrderDetail = () => {
             Financial Summary
           </h3>
           <div className="space-y-3 text-white">
-            <div className="flex justify-between text-[hsl(var(--success))]">
+            <div className="flex justify-between text-white">
               <span>Subtotal</span>
               <span className="font-semibold">{formatCurrency(order.subtotal || 0)}</span>
             </div>
             {order.discount_amount > 0 && (
-              <div className="flex justify-between text-amber-100">
+              <div className="flex justify-between text-[#E9D9B4]">
                 <span>Discount {order.discount_percent && `(${order.discount_percent}%)`}</span>
                 <span className="font-semibold">- {formatCurrency(order.discount_amount)}</span>
               </div>
             )}
-            <div className="flex justify-between text-[hsl(var(--success))]">
+            <div className="flex justify-between text-white">
               <span>After Discount</span>
               <span className="font-semibold">{formatCurrency((order.subtotal || 0) - (order.discount_amount || 0))}</span>
             </div>
             {order.gst_applicable ? (
               <>
-                <div className="flex justify-between text-[hsl(var(--success))]">
+                <div className="flex justify-between text-white">
                   <span>CGST (1.5%)</span>
                   <span className="font-semibold">{formatCurrency(order.cgst || 0)}</span>
                 </div>
-                <div className="flex justify-between text-[hsl(var(--success))]">
+                <div className="flex justify-between text-white">
                   <span>SGST (1.5%)</span>
                   <span className="font-semibold">{formatCurrency(order.sgst || 0)}</span>
                 </div>
               </>
             ) : order.hallmark_charges > 0 && (
-              <div className="flex justify-between text-[hsl(var(--success))]">
+              <div className="flex justify-between text-white">
                 <span>Hallmark Charges</span>
                 <span className="font-semibold">+ {formatCurrency(order.hallmark_charges)}</span>
               </div>
@@ -814,7 +814,7 @@ const OrderDetail = () => {
               </span>
               <span>{formatCurrency(order.grand_total)}</span>
             </div>
-            <div className="flex justify-between text-[hsl(var(--success))] pt-3 border-t border-white/20">
+            <div className="flex justify-between text-white pt-3 border-t border-white/20">
               <span>Total Paid</span>
               <span className="font-semibold">{formatCurrency(order.total_paid)}</span>
             </div>
@@ -833,7 +833,7 @@ const OrderDetail = () => {
               </div>
               <div className="w-full bg-white/30 rounded-full h-3 overflow-hidden">
                 <div
-                  className="bg-background h-3 rounded-full transition-colors duration-500 shadow-lg"
+                  className="bg-white h-3 rounded-full transition-colors duration-500"
                   style={{ width: `${Math.min(order.payment_percentage || 0, 100)}%` }}
                 ></div>
               </div>
@@ -842,7 +842,7 @@ const OrderDetail = () => {
         </Card>
 
         {/* Payment History — Timeline Layout */}
-        <Card className="p-4 md:p-5 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-4 md:p-5 bg-card border-2 border-stone-200 shadow-card-lg">
           <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-[hsl(var(--success))] flex items-center gap-2">
             <div className="bg-[hsl(var(--success)/0.08)] p-1.5 md:p-2 rounded-lg">
               <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5 text-[hsl(var(--success))]" />
@@ -883,7 +883,7 @@ const OrderDetail = () => {
                           </div>
                         </div>
                         {payment.is_gold_payment && (
-                          <div className="mt-3 p-3 bg-amber-100/60 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
+                          <div className="mt-3 p-3 bg-[#E9D9B4]/60 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
                             <p className="text-xs font-bold text-[#7A591D] dark:text-[#C89B4B] mb-2">Gold Payment Details</p>
                             <div className="grid grid-cols-2 gap-2 text-xs">
                               <div>
@@ -906,7 +906,7 @@ const OrderDetail = () => {
                           </div>
                         )}
                         {payment.notes && (
-                          <p className="text-xs text-[hsl(var(--success))] mt-2 p-2 bg-white/60 rounded border border-[hsl(var(--success)/0.3)]">
+                          <p className="text-xs text-[hsl(var(--success))] mt-2 p-2 bg-card rounded border border-[hsl(var(--success)/0.3)]">
                             {payment.notes}
                           </p>
                         )}
@@ -933,7 +933,7 @@ const OrderDetail = () => {
 
         {/* Add Payment Button - Prominent CTA */}
         <Button
-          className="w-full h-14 bg-[hsl(var(--success))] text-white font-bold shadow-2xl text-lg"
+          className="w-full h-14 bg-[hsl(var(--success))] text-white font-bold shadow-card-lg text-lg"
           onClick={() => setShowPaymentModal(true)}
         >
           <Plus className="h-6 w-6 mr-2" />
@@ -1410,7 +1410,7 @@ const OrderDetail = () => {
       </div>
 
       {/* Sticky Bottom Bar — Mobile Only */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-stone-200 shadow-2xl px-4 py-3 flex gap-2 safe-area-inset-bottom">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-stone-200 shadow-card-lg px-4 py-3 flex gap-2 safe-area-inset-bottom">
         {order && !['delivered', 'cancelled'].includes(order.status) && (
           <Button
             className="flex-1 h-11 bg-[hsl(var(--success))] text-white font-bold text-sm"

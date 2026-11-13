@@ -23,7 +23,7 @@ const ReminderContent = ({ item, itemType, reminderDate, onDateChange, onSubmit,
   return (
     <div>
       {/* Item Info Card */}
-      <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg border border-[#D9C9A8] dark:border-amber-700">
+      <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border border-[#D9C9A8] dark:border-[#6B5836]">
         <div className="flex items-center gap-2 mb-2">
           <Bell className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B]" />
           <p className="text-sm font-medium text-stone-900 dark:text-stone-100">

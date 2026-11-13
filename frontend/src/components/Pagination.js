@@ -80,7 +80,7 @@ const Pagination = ({
   const pageNumbers = getPageNumbers();
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-stone-200 sm:px-6">
+    <div className="flex items-center justify-between px-4 py-3 bg-card border-t border-stone-200 sm:px-6">
       {/* Mobile view */}
       <div className="flex justify-between flex-1 sm:hidden">
         <Button

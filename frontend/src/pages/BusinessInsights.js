@@ -32,7 +32,7 @@ function Card({ title, children, tone = 'white' }) {
 
 function Stat({ label, value, sub }) {
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-3">
+    <div className="rounded-xl border border-stone-200 bg-card p-3">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{label}</p>
       <p className="mt-1 text-xl font-bold text-stone-900 dark:text-stone-100">{value}</p>
       {sub && <p className="text-[11px] text-stone-500 dark:text-stone-400">{sub}</p>}
@@ -103,7 +103,7 @@ export default function BusinessInsights() {
 
   return (
     <div className="min-h-screen bg-[#FAFBFC] pb-24">
-      <div className="flex items-center justify-between border-b border-stone-100 bg-white px-4 py-4 md:px-8">
+      <div className="flex items-center justify-between border-b border-stone-100 bg-card px-4 py-4 md:px-8">
         <div className="flex items-center gap-3">
           <button onClick={() => navigate('/command-center')} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-stone-100" aria-label="Back"><ArrowLeft size={18} /></button>
           <div>
@@ -202,7 +202,7 @@ export default function BusinessInsights() {
               {dupes.suspects?.length ? (
                 <ul className="space-y-2">
                   {dupes.suspects.map((s, i) => (
-                    <li key={i} className="rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-white p-3 text-sm">
+                    <li key={i} className="rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-card p-3 text-sm">
                       <div className="font-semibold text-stone-900 dark:text-stone-100">{s.customer_name} · {money(s.grand_total)}</div>
                       <div className="text-xs text-stone-600 dark:text-stone-300">Bills {s.invoices?.join(' and ')} on {s.dates?.join(' / ')}</div>
                     </li>

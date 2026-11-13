@@ -60,7 +60,7 @@ export default function StaffInvoiceReport() {
     <AppLayout>
       <div className="bg-stone-50 min-h-screen">
         {/* Desktop header */}
-        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[hsl(var(--success)/0.08)] flex items-center justify-center">
               <Users size={18} className="text-[hsl(var(--success))]" />
@@ -89,7 +89,7 @@ export default function StaffInvoiceReport() {
         </div>
 
         {/* Mobile header */}
-        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-[hsl(var(--success)/0.08)] flex items-center justify-center">
               <Users size={16} className="text-[hsl(var(--success))]" />
@@ -99,7 +99,7 @@ export default function StaffInvoiceReport() {
         </div>
 
         {/* Mobile period pills */}
-        <div className="md:hidden flex gap-2 px-4 py-3 bg-white border-b border-stone-100 overflow-x-auto">
+        <div className="md:hidden flex gap-2 px-4 py-3 bg-card border-b border-stone-100 overflow-x-auto">
           {PERIODS.map(p => (
             <button
               key={p.key}
@@ -123,7 +123,7 @@ export default function StaffInvoiceReport() {
           ) : (
             <>
               {/* Summary card */}
-              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm px-5 py-4">
+              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm px-5 py-4">
                 <p className="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wide mb-3">
                   Total — {periodLabel}
                 </p>
@@ -154,7 +154,7 @@ export default function StaffInvoiceReport() {
 
               {/* Per-staff cards */}
               {rows.map(row => (
-                <div key={row.username} className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+                <div key={row.username} className="bg-card rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
                   {/* Card header */}
                   <div className="flex items-center gap-3 px-5 py-4 border-b border-stone-100">
                     <div className="w-9 h-9 rounded-full bg-stone-100 flex items-center justify-center flex-shrink-0">

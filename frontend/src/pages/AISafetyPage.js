@@ -44,7 +44,7 @@ export default function AISafetyPage() {
 
   return (
     <AppLayout>
-      <header className="flex items-center gap-3 px-4 md:px-8 py-4 bg-white border-b border-stone-100">
+      <header className="flex items-center gap-3 px-4 md:px-8 py-4 bg-card border-b border-stone-100">
         <button onClick={() => navigate('/admin')} className="text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100" aria-label="Back to admin"><ChevronLeft size={20} /></button>
         <div className="min-w-0">
           <h1 className="font-bold text-stone-900 dark:text-stone-100">Assisted Workflow Safety</h1>
@@ -63,9 +63,9 @@ export default function AISafetyPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-2 mb-5">
-          <div className="bg-white border border-stone-200 rounded-lg p-3"><div className="text-xs text-stone-500 dark:text-stone-400">Decisions</div><div className="text-2xl font-bold text-stone-900 dark:text-stone-100">{summary.total}</div></div>
-          <div className="bg-white border border-[hsl(var(--success)/0.3)] rounded-lg p-3"><div className="text-xs text-[hsl(var(--success))]">Allowed drafts</div><div className="text-2xl font-bold text-[hsl(var(--success))]">{summary.allowed}</div></div>
-          <div className="bg-white border border-[hsl(var(--destructive)/0.3)] rounded-lg p-3"><div className="text-xs text-destructive">Blocked attempts</div><div className="text-2xl font-bold text-destructive">{summary.blocked}</div></div>
+          <div className="bg-card border border-stone-200 rounded-lg p-3"><div className="text-xs text-stone-500 dark:text-stone-400">Decisions</div><div className="text-2xl font-bold text-stone-900 dark:text-stone-100">{summary.total}</div></div>
+          <div className="bg-card border border-[hsl(var(--success)/0.3)] rounded-lg p-3"><div className="text-xs text-[hsl(var(--success))]">Allowed drafts</div><div className="text-2xl font-bold text-[hsl(var(--success))]">{summary.allowed}</div></div>
+          <div className="bg-card border border-[hsl(var(--destructive)/0.3)] rounded-lg p-3"><div className="text-xs text-destructive">Blocked attempts</div><div className="text-2xl font-bold text-destructive">{summary.blocked}</div></div>
         </div>
 
         <div className="flex gap-2 mb-3">
@@ -75,7 +75,7 @@ export default function AISafetyPage() {
         {loading ? <div className="py-16 text-center text-sm text-stone-500 dark:text-stone-400">Loading safety ledger...</div> : events.length === 0 ? (
           <div className="border border-dashed border-stone-200 rounded-lg p-10 text-center text-sm text-stone-500 dark:text-stone-400">No assisted-workflow decisions recorded yet.</div>
         ) : (
-          <div className="bg-white border border-stone-100 rounded-lg overflow-hidden">
+          <div className="bg-card border border-stone-100 rounded-lg overflow-hidden">
             {events.map(event => (
               <div key={event.id} className="p-3 border-b border-stone-100 last:border-b-0 flex gap-3">
                 {event.decision === 'blocked' ? <AlertOctagon size={18} className="text-destructive mt-0.5 flex-shrink-0" /> : <CheckCircle2 size={18} className="text-[hsl(var(--success))] mt-0.5 flex-shrink-0" />}

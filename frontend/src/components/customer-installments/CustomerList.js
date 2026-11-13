@@ -35,7 +35,7 @@ const CustomerList = ({
   const safeCustomers = Array.isArray(customers) ? customers : [];
 
   return (
-    <Card className="overflow-hidden border-2 border-amber-100 dark:border-amber-900/30 shadow-xl">
+    <Card className="overflow-hidden border-2 border-[#D9C9A8] dark:border-[#4A3D2A] shadow-card-lg">
       {/* Header with Gradient */}
       <div className="bg-[#B58A3A] p-6">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
@@ -45,7 +45,7 @@ const CustomerList = ({
             </div>
             <div>
               <h2 className="text-2xl font-bold text-white">Customers</h2>
-              <p className="text-amber-50 text-sm">
+              <p className="text-[#FBF8F1] text-sm">
                 {totalItems} customer{totalItems !== 1 ? 's' : ''} total
               </p>
             </div>
@@ -59,7 +59,7 @@ const CustomerList = ({
               onAddCustomer();
             }}
             type="button"
-            className="bg-white hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] font-semibold shadow-lg hover:shadow-xl transition-colors duration-300 w-full lg:w-auto group"
+            className="bg-card hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] font-semibold shadow-lg hover:shadow-card-lg transition-colors duration-300 w-full lg:w-auto group"
           >
             <UserPlus className="h-5 w-5 mr-2 transition-transform" />
             Add New Customer
@@ -83,7 +83,7 @@ const CustomerList = ({
           <Button
             type="submit"
             disabled={loading}
-            className="bg-[#B58A3A] text-white px-8 h-12 rounded-xl shadow-lg hover:shadow-xl transition-colors duration-300"
+            className="bg-[#B58A3A] text-white px-8 h-12 rounded-xl shadow-lg hover:shadow-card-lg transition-colors duration-300"
           >
             Search
           </Button>
@@ -133,7 +133,7 @@ const CustomerList = ({
         <div className="p-12 text-center bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
           <div className="inline-flex items-center justify-center">
             <div className="relative">
-              <div className="animate-spin rounded-full h-16 w-16 border-4 border-[#D9C9A8] dark:border-[#4A3D2A] border-t-amber-600"></div>
+              <div className="animate-spin rounded-full h-16 w-16 border-4 border-[#D9C9A8] dark:border-[#4A3D2A] border-t-[#B58A3A]"></div>
               <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
                 <Users className="h-6 w-6 text-[#7A591D] dark:text-[#C89B4B]" />
               </div>
@@ -157,8 +157,8 @@ const CustomerList = ({
                     customer.deleted_at
                       ? 'bg-[hsl(var(--destructive)/0.08)] border-3 border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] opacity-75'
                       : isSelected
-                      ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-3 border-[#D9C9A8] dark:border-[#4A3D2A] shadow-2xl scale-105'
-                      : 'bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:hover:border-[#4A3D2A] hover:shadow-xl hover:scale-102'
+                      ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#B58A3A] dark:border-[#6B5836] shadow-card'
+                      : 'bg-card border-2 border-stone-200 dark:border-stone-700 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] hover:shadow-card'
                   }`}
                 >
                   {/* Deleted Badge */}
@@ -186,7 +186,7 @@ const CustomerList = ({
                           )}
                           <p className={`font-bold text-lg truncate ${
                             isSelected
-                              ? 'text-[#7A591D] dark:text-amber-100'
+                              ? 'text-[#7A591D] dark:text-[#E9D9B4]'
                               : 'text-stone-900 dark:text-stone-100 group-hover/button:text-[#7A591D] dark:button:text-[#C89B4B] dark:group-hover/button:text-[#7A591D] dark:button:text-[#C89B4B]'
                           }`}>
                             {customer.name}

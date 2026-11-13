@@ -328,7 +328,7 @@ const StaffDashboard = () => {
               <div className="text-[9px] font-bold tracking-wider text-[#5C4A3F] dark:text-[#CBBBA9] uppercase">Amount</div>
               <div className="text-lg font-bold text-[#5C4A3F] dark:text-[#A08D7B]">{`₹${(todaySummary.todayAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
             </div>}
-            {isOwner && <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-amber-900/30 rounded-xl px-3 py-2.5 text-center min-w-0">
+            {isOwner && <div className="flex-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl px-3 py-2.5 text-center min-w-0">
               <div className="text-[9px] font-bold tracking-wider text-[#7A591D] dark:text-[#C89B4B] uppercase">Cash Due</div>
               <div className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">{`₹${(todaySummary.cashPending || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}</div>
             </div>}
@@ -418,13 +418,13 @@ const StaffDashboard = () => {
                   </div>
                   <div className="space-y-2 max-h-40 overflow-y-auto">
                     {deliveryStatus.pending.settlements.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-stone-800/50 rounded-lg p-2">
+                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
                         <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
                         <span className="text-stone-500 dark:text-stone-400">{s.amount?.toFixed(3)}g</span>
                       </div>
                     ))}
                     {deliveryStatus.pending.supplier_returns.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-stone-800/50 rounded-lg p-2">
+                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
                         <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
                         <span className="text-stone-500 dark:text-stone-400">{s.fine_metal_returned?.toFixed(3)}g</span>
                       </div>
@@ -444,7 +444,7 @@ const StaffDashboard = () => {
                   </div>
                   <div className="space-y-2 max-h-40 overflow-y-auto">
                     {deliveryStatus.recently_delivered.settlements.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-stone-800/50 rounded-lg p-2">
+                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
                         <div>
                           <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
                           <p className="text-xs text-stone-500 dark:text-stone-400">by {s.delivery_confirmed_by}</p>
@@ -455,7 +455,7 @@ const StaffDashboard = () => {
                       </div>
                     ))}
                     {deliveryStatus.recently_delivered.supplier_returns.slice(0, 3).map((s) => (
-                      <div key={s.id} className="flex items-center justify-between text-sm bg-white/50 dark:bg-stone-800/50 rounded-lg p-2">
+                      <div key={s.id} className="flex items-center justify-between text-sm bg-card dark:bg-stone-800/50 rounded-lg p-2">
                         <div>
                           <span className="font-medium text-stone-800 dark:text-stone-200">{s.supplier_name}</span>
                           <p className="text-xs text-stone-500 dark:text-stone-400">by {s.delivery_confirmed_by}</p>
@@ -502,16 +502,16 @@ const StaffDashboard = () => {
 
             {/* Pending Approvals Alert */}
             {canManageApprovals && stats.pendingApprovals > 0 && (
-              <div className="bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl p-4">
+              <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-4">
                 <div className="flex items-center gap-3">
                   <AlertCircle className="w-6 h-6 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
                   <div className="flex-1">
-                    <p className="font-semibold text-[#7A591D] dark:text-amber-100">You have {stats.pendingApprovals} pending approval(s)</p>
+                    <p className="font-semibold text-[#7A591D] dark:text-[#E9D9B4]">You have {stats.pendingApprovals} pending approval(s)</p>
                     <p className="text-sm text-[#7A591D] dark:text-[#C89B4B]">Your submissions are waiting for admin review</p>
                   </div>
                   <button
                     onClick={() => handleNavigate('/notifications')}
-                    className="px-4 py-2 bg-[#B58A3A] hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition-colors"
+                    className="px-4 py-2 bg-[#B58A3A] hover:bg-[#9C7530] text-white rounded-lg text-sm font-medium transition-colors"
                   >
                     View
                   </button>

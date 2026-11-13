@@ -84,7 +84,7 @@ function formatNumber(value, options = {}) {
 // OHLC Card Component
 function OHLCCard({ label, value, color }) {
   return (
-    <div className="rounded-lg border border-stone-100 bg-white px-3 py-2">
+    <div className="rounded-lg border border-stone-100 bg-card px-3 py-2">
       <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">{label}</div>
       <div className={`text-lg font-bold tabular-nums ${color}`}>
         {value || '—'}
@@ -123,7 +123,7 @@ function MarketItem({ label, value, unit, subtitle, highlight = false, netChange
 function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selectedRange, loadingHistory }) {
   if (!radhikaData) {
     return (
-      <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-6">
+      <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-card p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
             <Globe size={20} className="text-[#7A591D] dark:text-[#C89B4B]" />
@@ -163,7 +163,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
     if (!active || !payload || !payload.length) return null;
     const data = payload[0].payload;
     return (
-      <div className="rounded-lg border border-[#E8E0D2] bg-white px-3 py-2 shadow-lg">
+      <div className="rounded-lg border border-[#E8E0D2] bg-card px-3 py-2 shadow-lg">
         <div className="text-xs font-semibold text-stone-900 dark:text-stone-100 mb-1">{data.date}</div>
         {payload.map((entry, idx) => (
           <div key={idx} className="text-xs text-stone-700 dark:text-stone-300">
@@ -179,12 +179,12 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
   };
 
   return (
-    <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white overflow-hidden">
+    <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-card overflow-hidden">
       {/* Header */}
       <div className="border-b border-[#E8E0D2] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-6 py-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-card shadow-sm">
               <Globe size={20} className="text-[#7A591D] dark:text-[#C89B4B]" />
             </div>
             <div>
@@ -382,7 +382,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
           {/* Range Selector */}
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-stone-900 dark:text-stone-100">Price Trends</h3>
-            <div className="inline-flex rounded-lg border border-[#E8E0D2] bg-white p-1">
+            <div className="inline-flex rounded-lg border border-[#E8E0D2] bg-card p-1">
               {[
                 { label: '30D', value: 30 },
                 { label: '90D', value: 90 },
@@ -395,7 +395,7 @@ function RadhikaLiveMarketSection({ radhikaData, history, onRangeChange, selecte
                   disabled={loadingHistory}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedRange === value
-                      ? 'bg-amber-700 text-white'
+                      ? 'bg-[#9C7530] text-white'
                       : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100'
                   } disabled:opacity-50`}
                 >
@@ -624,7 +624,7 @@ export default function GoldRatesPage() {
   return (
     <AppLayout>
       <div className="min-h-screen bg-[#FAF8F3] pb-24 md:pb-8">
-        <header className="border-b border-[#E8E0D2] bg-white">
+        <header className="border-b border-[#E8E0D2] bg-card">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 md:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" onClick={() => navigate(-1)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-lg hover:bg-stone-100" aria-label="Go back">
@@ -635,7 +635,7 @@ export default function GoldRatesPage() {
                 <p className="truncate text-xs text-stone-500 dark:text-stone-400">Radhika Live · International Markets</p>
               </div>
             </div>
-            <button type="button" onClick={syncNow} disabled={syncing} className="inline-flex h-10 items-center gap-2 rounded-lg bg-amber-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={syncNow} disabled={syncing} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#9C7530] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#8A6A2C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B58A3A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
               <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
               <span>{syncing ? 'Updating' : 'Update now'}</span>
             </button>
@@ -657,7 +657,7 @@ export default function GoldRatesPage() {
           {/* Shop Rates Section */}
           <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             {RATE_CARDS.map((card) => (
-              <div key={card.key} className="rounded-lg border border-[#E8E0D2] bg-white p-4">
+              <div key={card.key} className="rounded-lg border border-[#E8E0D2] bg-card p-4">
                 <div className="text-xs font-semibold uppercase text-stone-500 dark:text-stone-400">{card.label}</div>
                 <div className="mt-2 whitespace-nowrap text-lg font-bold tabular-nums text-stone-900 dark:text-stone-100 md:text-xl">{loading ? 'Loading…' : formatRate(savedRates?.[card.key], card.unit)}</div>
                 <div className="mt-1 text-xs text-stone-500 dark:text-stone-400">{card.detail}</div>
@@ -666,12 +666,12 @@ export default function GoldRatesPage() {
           </section>
 
           {user?.role === 'admin' && (
-            <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
+            <section className="mb-4 border-y border-[#E8E0D2] bg-card px-4 py-3 sm:rounded-lg sm:border">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><div className="font-semibold text-stone-900 dark:text-stone-100">POS 22K rate source</div><div className="mt-1 text-xs text-stone-500 dark:text-stone-400">Choose the rate used for new POS items.</div></div>
                 <div className="flex rounded-lg border border-[#E8E0D2] p-1" role="group" aria-label="POS 22K rate source">
-                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('cash')} className={rateSource === 'cash' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300'}>22K Cash</button>
-                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('gst')} className={rateSource === 'gst' ? 'rounded-md bg-amber-700 px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300'}>22K GST</button>
+                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('cash')} className={rateSource === 'cash' ? 'rounded-md bg-[#9C7530] px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300'}>22K Cash</button>
+                  <button type="button" disabled={savingSource} onClick={() => saveRateSource('gst')} className={rateSource === 'gst' ? 'rounded-md bg-[#9C7530] px-3 py-2 text-sm font-semibold text-white' : 'rounded-md px-3 py-2 text-sm font-semibold text-stone-600 dark:text-stone-300'}>22K GST</button>
                 </div>
               </div>
             </section>
@@ -679,7 +679,7 @@ export default function GoldRatesPage() {
 
           {user?.role === 'admin' && <RateProfilesCard />}
 
-          <section className="mb-4 border-y border-[#E8E0D2] bg-white px-4 py-3 sm:rounded-lg sm:border">
+          <section className="mb-4 border-y border-[#E8E0D2] bg-card px-4 py-3 sm:rounded-lg sm:border">
             <div className="font-semibold text-stone-900 dark:text-stone-100">{savedRates ? "Today's rate is ready" : "No rate saved yet"}</div>
             <div className="mt-1 text-xs text-stone-500 dark:text-stone-400">
               {lastUpdated ? `Last updated ${lastUpdated}` : "Use Update now to fetch today's Radhika rates."}
@@ -694,7 +694,7 @@ export default function GoldRatesPage() {
             </div>
           )}
 
-          <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-white p-4">
+          <section className="mb-4 rounded-lg border border-[#E8E0D2] bg-card p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-bold text-stone-900 dark:text-stone-100">Two-year 916 history</h2>
               {savedRates?.change_from_yesterday != null && (
@@ -707,7 +707,7 @@ export default function GoldRatesPage() {
             <TrendChart rates={history} />
           </section>
 
-          <section className="overflow-hidden rounded-lg border border-[#E8E0D2] bg-white">
+          <section className="overflow-hidden rounded-lg border border-[#E8E0D2] bg-card">
             <div className="border-b border-stone-100 px-4 py-3 font-bold text-stone-900 dark:text-stone-100">Saved rates</div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[650px] text-sm">

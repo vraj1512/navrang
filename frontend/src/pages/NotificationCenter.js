@@ -325,14 +325,14 @@ const NotificationCenter = () => {
                     <div key={reminder.id} className={`bg-white dark:bg-white/[0.03] rounded-2xl border overflow-hidden flex ${
                       reminder.reminder_type === 'overdue'
                         ? 'border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)]'
-                        : 'border-[#D9C9A8] dark:border-amber-500/30'
+                        : 'border-[#D9C9A8] dark:border-[#B58A3A]/30'
                     }`}>
                       <div className={`w-1 flex-shrink-0 ${reminder.reminder_type === 'overdue' ? 'bg-destructive' : 'bg-[#B58A3A]'}`} />
                       <div className="flex-1 p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3">
                             <div className={`w-9 h-9 rounded-xl flex-shrink-0 grid place-items-center ${
-                              reminder.reminder_type === 'overdue' ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]' : 'bg-[#E9D9B4]/40 dark:bg-amber-500/10'
+                              reminder.reminder_type === 'overdue' ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]' : 'bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/15'
                             }`}>
                               <AlertTriangle size={16} className={reminder.reminder_type === 'overdue' ? 'text-destructive dark:text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'} />
                             </div>
@@ -341,7 +341,7 @@ const NotificationCenter = () => {
                                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide ${
                                   reminder.reminder_type === 'overdue'
                                     ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive'
-                                    : 'bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#7A591D] dark:text-[#C89B4B]'
+                                    : 'bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/15 text-[#7A591D] dark:text-[#C89B4B]'
                                 }`}>
                                   {reminder.reminder_type === 'overdue' ? '⚠ Overdue' : 'Due Today'}
                                 </span>
@@ -395,7 +395,7 @@ const NotificationCenter = () => {
       {/* ══ REJECT MODAL ══ */}
       {showRejectModal && selectedApproval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setShowRejectModal(false)}>
-          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-card-lg w-full max-w-md" onClick={e => e.stopPropagation()}>
             <div className="p-5 border-b border-stone-100 dark:border-white/10">
               <h2 className="font-bold text-stone-900 dark:text-white text-base">Reject Entry</h2>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
@@ -424,7 +424,7 @@ const NotificationCenter = () => {
       {/* ══ EDIT & APPROVE MODAL ══ */}
       {showEditModal && selectedApproval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setShowEditModal(false)}>
-          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-card-lg w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="p-5 border-b border-stone-100 dark:border-white/10 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900">
               <div>
                 <h2 className="font-bold text-stone-900 dark:text-white text-base">Edit &amp; Approve</h2>

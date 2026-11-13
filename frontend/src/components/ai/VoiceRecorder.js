@@ -258,7 +258,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
 
         {/* Transcription Display */}
         {transcription && (
-          <div className="w-full mt-4 p-4 bg-white rounded-lg border-2 border-border">
+          <div className="w-full mt-4 p-4 bg-card rounded-lg border-2 border-border">
             <p className="text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9] mb-2">📝 Transcription:</p>
             <p className="text-sm text-stone-800 dark:text-stone-100 leading-relaxed">{transcription}</p>
           </div>

@@ -157,16 +157,16 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
           <p className="mt-4 text-stone-600 dark:text-stone-400">Loading sessions...</p>
         </div>
       ) : sessions.length === 0 ? (
-        <div className="text-center py-8 bg-white dark:bg-stone-800 rounded-lg border border-[#D9C9A8] dark:border-amber-800">
+        <div className="text-center py-8 bg-white dark:bg-stone-800 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A]">
           <p className="text-stone-600 dark:text-stone-400">No active sessions found</p>
         </div>
       ) : isAdmin ? (
         // Admin view: Grouped by user
         <div className="space-y-4">
           {Object.values(sessionsByUser).map((userGroup) => (
-            <div key={userGroup.user_id} className="border border-[#D9C9A8] dark:border-amber-800 rounded-lg overflow-hidden bg-white dark:bg-stone-800">
+            <div key={userGroup.user_id} className="border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg overflow-hidden bg-white dark:bg-stone-800">
               {/* User header */}
-              <div className="px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border-b border-[#D9C9A8] dark:border-amber-800 flex items-center justify-between">
+              <div className="px-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-b border-[#D9C9A8] dark:border-[#4A3D2A] flex items-center justify-between">
                 <div>
                   <h4 className="font-semibold text-stone-900 dark:text-stone-100">{userGroup.full_name}</h4>
                   <p className="text-sm text-stone-600 dark:text-stone-400">@{userGroup.username}</p>
@@ -240,7 +240,7 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
         </div>
       ) : (
         // User view: List of own sessions
-        <div className="border border-[#D9C9A8] dark:border-amber-800 rounded-lg overflow-hidden bg-white dark:bg-stone-800">
+        <div className="border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg overflow-hidden bg-white dark:bg-stone-800">
           <div className="divide-y divide-stone-200 dark:divide-stone-700">
             {sessions.map((session) => (
               <div key={session.id} className="px-4 py-3 flex items-center justify-between hover:bg-stone-50 dark:hover:bg-stone-700/50">

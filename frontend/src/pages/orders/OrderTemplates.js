@@ -124,7 +124,7 @@ const OrderTemplates = () => {
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
       {/* Header */}
-      <div className="bg-white border-b border-stone-100 px-4 md:px-6 py-4">
+      <div className="bg-card border-b border-stone-100 px-4 md:px-6 py-4">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -166,7 +166,7 @@ const OrderTemplates = () => {
           </div>
           <button
             onClick={fetchTemplates}
-            className="w-10 h-10 border border-stone-200 rounded-xl flex items-center justify-center bg-white hover:bg-stone-50"
+            className="w-10 h-10 border border-stone-200 rounded-xl flex items-center justify-center bg-card hover:bg-stone-50"
             title="Refresh"
           >
             <RefreshCw size={15} className={`text-stone-500 dark:text-stone-400 ${loading ? 'animate-spin' : ''}`} />
@@ -232,7 +232,7 @@ const OrderTemplates = () => {
               return (
                 <div
                   key={template.id}
-                  className="bg-white border border-stone-200 rounded-2xl p-4 hover:shadow-md transition-shadow flex flex-col"
+                  className="bg-card border border-stone-200 rounded-2xl p-4 hover:shadow-md transition-shadow flex flex-col"
                 >
                   {/* Top row: name + category badge */}
                   <div className="flex items-start justify-between gap-2 mb-2">
@@ -270,7 +270,7 @@ const OrderTemplates = () => {
                   {/* Stats row */}
                   <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400 mb-3 mt-auto">
                     <span className="flex items-center gap-1">
-                      <Star size={12} className="text-[#7A591D] dark:text-[#C89B4B] fill-amber-400" />
+                      <Star size={12} className="text-[#7A591D] dark:text-[#C89B4B] fill-[#C89B4B]" />
                       {template.usage_count ?? 0} uses
                     </span>
                     {template.created_by_name && (

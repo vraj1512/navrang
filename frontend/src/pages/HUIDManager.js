@@ -311,7 +311,7 @@ export default function HUIDManager() {
       <div className="bg-stone-50 min-h-screen">
 
         {/* ── Desktop header ── */}
-        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
+        <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
           <div>
             <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">HUID Manager</h1>
             <p className="text-sm text-stone-500 dark:text-stone-400">{entries.length} entries</p>
@@ -319,7 +319,7 @@ export default function HUIDManager() {
         </div>
 
         {/* ── Mobile header ── */}
-        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+        <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
           <span className="font-bold text-stone-900 dark:text-stone-100 text-base">HUID Manager</span>
           <span className="text-xs text-stone-500 dark:text-stone-400 bg-stone-100 px-2 py-1 rounded-full">{entries.length} entries</span>
         </div>
@@ -327,7 +327,7 @@ export default function HUIDManager() {
         <div className="px-4 py-4 pb-24 md:pb-8 max-w-2xl mx-auto space-y-4">
 
           {/* ── Add Form ── */}
-          <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-5">
+          <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-5">
             <div className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-4 flex items-center gap-2">
               🏷 Add New Entry
             </div>
@@ -457,7 +457,7 @@ export default function HUIDManager() {
                 />
                 {formErrors.category && <p className={err}>{formErrors.category}</p>}
                 {showCatDrop && catSuggestions.length > 0 && (
-                  <ul className="absolute z-20 w-full bg-white border border-stone-200 rounded-xl mt-1 max-h-40 overflow-y-auto shadow-lg list-none p-1 m-0">
+                  <ul className="absolute z-20 w-full bg-card border border-stone-200 rounded-xl mt-1 max-h-40 overflow-y-auto shadow-lg list-none p-1 m-0">
                     {catSuggestions.map((cat, i) => (
                       <li
                         key={cat}
@@ -497,7 +497,7 @@ export default function HUIDManager() {
           </div>
 
           {/* ── Filter bar ── */}
-          <div className="bg-white border border-stone-100 rounded-2xl shadow-sm px-4 py-3 space-y-3">
+          <div className="bg-card border border-stone-100 rounded-2xl shadow-sm px-4 py-3 space-y-3">
             {/* Search */}
             <div className="relative">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
@@ -553,7 +553,7 @@ export default function HUIDManager() {
             <select
               value={filterCategory}
               onChange={e => setFilterCategory(e.target.value)}
-              className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-white w-full"
+              className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-card w-full"
             >
               <option value="All">All Categories</option>
               {categories.map(c => <option key={c} value={c}>{c}</option>)}
@@ -587,7 +587,7 @@ export default function HUIDManager() {
                   value={filterWeight}
                   onChange={e => setFilterWeight(e.target.value)}
                   placeholder="e.g. 5.000"
-                  className="flex-1 border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-white"
+                  className="flex-1 border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)] bg-card"
                 />
                 {/* Clear weight filter */}
                 {(filterWeight || filterWeightOp) && (
@@ -653,7 +653,7 @@ export default function HUIDManager() {
               ) : (
                 <div className="space-y-2">
                   {visible.map(entry => (
-                    <div key={entry.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+                    <div key={entry.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
 
                       {editingId === entry.id && isAdmin ? (
                         /* ── Edit card ── */
@@ -741,7 +741,7 @@ export default function HUIDManager() {
                           </button>
                           <button
                             onClick={() => setDeleteConfirm(null)}
-                            className="border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                            className="border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-card px-4 py-2 rounded-xl text-sm font-medium transition-colors"
                           >
                             Cancel
                           </button>

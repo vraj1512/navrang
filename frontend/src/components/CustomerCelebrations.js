@@ -107,7 +107,7 @@ export default function CustomerCelebrations({ month = new Date().getMonth() + 1
                   type="button"
                   onClick={() => copyGreeting({ customer, kind })}
                   aria-label={`Copy ${label.toLowerCase()} greeting for ${customer.name}`}
-                  className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-[#D8CDBB] bg-white px-2 text-[11px] font-medium text-[#5B4A3E] transition-colors hover:border-[#B58A3A] hover:text-[#5C0E1B]"
+                  className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-[#D8CDBB] bg-card px-2 text-[11px] font-medium text-[#5B4A3E] transition-colors hover:border-[#B58A3A] hover:text-[#5C0E1B]"
                 >
                   {copied === key ? <Check className="h-3 w-3 text-[#1F6A3F]" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
                   {copied === key ? 'Copied' : 'Copy'}

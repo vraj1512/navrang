@@ -29,7 +29,7 @@ const STATES = [
     Icon: CircleSlash2,
     label: 'Not yet hallmarked',
     detail: 'No hallmark stamp. This item needs to be sent to a hallmarking centre.',
-    border: 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-amber-50/60',
+    border: 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40',
     tone: 'text-[#7A591D] dark:text-[#C89B4B]',
   },
 ];
@@ -44,7 +44,7 @@ export default function HallmarkStatusSection({ hallmarkState, hasBisHallmark, h
   const effectiveHallmarkState = hallmarkState === 'huid_done' ? 'stamped_no_huid' : hallmarkState;
 
   return (
-    <section className="rounded-2xl border border-[#E7D9BE] bg-white p-4 sm:p-5">
+    <section className="rounded-2xl border border-[#E7D9BE] bg-card p-4 sm:p-5">
       <div className="mb-3 flex items-center gap-2">
         <Stamp size={16} className="text-[#9A8674]" />
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A8674]">Hallmark status</span>

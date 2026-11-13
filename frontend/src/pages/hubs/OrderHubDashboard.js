@@ -105,7 +105,7 @@ const OrderHubDashboard = () => {
       label: 'In Progress',
       value: metrics.in_progress,
       color: 'text-[#7A591D] dark:text-[#C89B4B]',
-      bg: 'bg-[#E9D9B4]/40 dark:bg-amber-900/20',
+      bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
       icon: Clock,
       iconColor: 'text-[#7A591D] dark:text-[#C89B4B]'
     },
@@ -217,7 +217,7 @@ const OrderHubDashboard = () => {
 
         {/* ── Urgency alert bar ── */}
         {showAlert && (
-          <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl">
             <AlertCircle className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0" />
             <div className="flex flex-wrap gap-4 flex-1">
               {metrics.overdue > 0 && (
@@ -355,7 +355,7 @@ const OrderHubDashboard = () => {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-[#E9D9B4]/40 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center flex-shrink-0">
                           <span className="text-[#7A591D] dark:text-[#C89B4B] font-bold text-xs">
                             {name.charAt(0).toUpperCase()}
                           </span>

@@ -232,7 +232,7 @@ const DataManagement = () => {
                 <span className={`ml-2 text-xs px-2 py-1 rounded ${
                   entry.status === 'paid' ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]' :
                   entry.status === 'overdue' ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive' :
-                  'bg-[#E9D9B4]/40 dark:bg-amber-900/30 text-[#7A591D] dark:text-[#C89B4B]'
+                  'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]'
                 }`}>
                   {entry.status.toUpperCase()}
                 </span>
@@ -530,7 +530,7 @@ const DataManagement = () => {
                     ref={isHighlighted ? highlightedRef : null}
                     className={`p-4 rounded-lg border flex justify-between items-start gap-4 transition-colors ${
                       isHighlighted
-                        ? 'bg-[#E9D9B4]/40 dark:bg-amber-900/30 border-[#D9C9A8] dark:border-amber-700 border-2 shadow-lg'
+                        ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#6B5836] border-2 shadow-lg'
                         : 'bg-stone-50 dark:bg-stone-700 border-stone-200 dark:border-stone-600 hover:border-border dark:hover:border-border'
                     }`}
                   >

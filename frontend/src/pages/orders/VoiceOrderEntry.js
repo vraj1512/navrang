@@ -193,7 +193,7 @@ const VoiceOrderEntry = () => {
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-24 md:pb-0">
       {/* Header */}
-      <div className="bg-[hsl(var(--success))] shadow-2xl sticky top-0 z-10">
+      <div className="bg-[hsl(var(--success))] shadow-card-lg sticky top-0 z-10">
         <div className="p-3 md:p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -228,12 +228,12 @@ const VoiceOrderEntry = () => {
 
       <div className="p-3 md:p-4 space-y-4 md:space-y-6 max-w-4xl mx-auto">
         {/* Recording Interface */}
-        <Card className="p-6 md:p-8 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-6 md:p-8 bg-card border-2 border-stone-200 shadow-card-lg">
           <div className="text-center">
             <div className="mb-6">
               {isRecording ? (
                 <div className="inline-flex flex-col items-center">
-                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-destructive rounded-full animate-pulse shadow-2xl mb-3">
+                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-destructive rounded-full animate-pulse shadow-card-lg mb-3">
                     <Mic className="h-12 w-12 md:h-16 md:w-16 text-white" />
                   </div>
                   <div className="text-2xl md:text-3xl font-bold text-destructive font-mono">
@@ -241,11 +241,11 @@ const VoiceOrderEntry = () => {
                   </div>
                 </div>
               ) : audioBlob ? (
-                <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-2xl">
+                <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-card-lg">
                   <CheckCircle2 className="h-12 w-12 md:h-16 md:w-16 text-white" />
                 </div>
               ) : (
-                <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-2xl">
+                <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-card-lg">
                   <Mic className="h-12 w-12 md:h-16 md:w-16 text-white" />
                 </div>
               )}
@@ -268,7 +268,7 @@ const VoiceOrderEntry = () => {
                 <Button
                   size="lg"
                   onClick={startRecording}
-                  className="bg-[hsl(var(--success))] text-white px-8 font-bold shadow-xl"
+                  className="bg-[hsl(var(--success))] text-white px-8 font-bold shadow-card-lg"
                 >
                   <Mic className="h-5 w-5 mr-2" />
                   Start Recording
@@ -279,7 +279,7 @@ const VoiceOrderEntry = () => {
                 <Button
                   size="lg"
                   onClick={stopRecording}
-                  className="bg-destructive text-white px-8 font-bold shadow-xl"
+                  className="bg-destructive text-white px-8 font-bold shadow-card-lg"
                 >
                   <StopCircle className="h-5 w-5 mr-2" />
                   Stop Recording
@@ -292,7 +292,7 @@ const VoiceOrderEntry = () => {
                     size="lg"
                     onClick={processAudio}
                     disabled={processing}
-                    className="bg-[hsl(var(--success))] text-white px-8 font-bold shadow-xl"
+                    className="bg-[hsl(var(--success))] text-white px-8 font-bold shadow-card-lg"
                   >
                     {processing ? (
                       <>
@@ -322,7 +322,7 @@ const VoiceOrderEntry = () => {
 
         {/* Extracted Data Display */}
         {extractedData && (
-          <Card className="p-4 md:p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-xl">
+          <Card className="p-4 md:p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-card-lg">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg md:text-xl font-bold text-[hsl(var(--success))] flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5" />
@@ -335,7 +335,7 @@ const VoiceOrderEntry = () => {
 
             {/* Transcript */}
             {extractedData.transcription && (
-              <div className="mb-4 p-3 bg-white/60 rounded-lg">
+              <div className="mb-4 p-3 bg-card rounded-lg">
                 <p className="text-xs text-[hsl(var(--success))] mb-1 font-semibold">Transcript:</p>
                 <p className="text-sm text-[hsl(var(--success))] italic">"{extractedData.transcription}"</p>
               </div>
@@ -390,7 +390,7 @@ const VoiceOrderEntry = () => {
         )}
 
         {/* Instructions */}
-        <Card className="p-4 md:p-6 bg-muted border-2 border-border shadow-xl">
+        <Card className="p-4 md:p-6 bg-muted border-2 border-border shadow-card-lg">
           <h3 className="font-bold mb-3 text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
             How it works:
@@ -404,7 +404,7 @@ const VoiceOrderEntry = () => {
         </Card>
 
         {/* Example Prompts */}
-        <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+        <Card className="p-4 md:p-6 bg-card border-2 border-stone-200 shadow-card-lg">
           <h3 className="font-bold mb-3 text-[hsl(var(--success))]">Example voice inputs:</h3>
           <div className="space-y-2 text-sm">
             <div className="p-3 bg-muted rounded-lg border border-stone-200 text-[hsl(var(--success))]">

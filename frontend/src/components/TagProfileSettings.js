@@ -349,7 +349,7 @@ export default function TagProfileSettings() {
   const isLearningTag = !!form && form.profile !== 'srk_tags' && !!srkReference;
 
   return (
-    <section className="bg-white border border-stone-200 rounded-xl p-4" data-testid="tag-profile-settings">
+    <section className="bg-card border border-stone-200 rounded-xl p-4" data-testid="tag-profile-settings">
       <div className="flex items-start gap-3 mb-3">
         <div className="w-10 h-10 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0">
           <Ruler size={20} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
@@ -516,7 +516,7 @@ export default function TagProfileSettings() {
                 <button
                   type="button"
                   onClick={copySrkLayout}
-                  className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-white px-3 py-1.5 text-xs font-semibold text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]"
+                  className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-card px-3 py-1.5 text-xs font-semibold text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]"
                 >
                   Copy SRK layout
                 </button>
@@ -688,7 +688,7 @@ export default function TagProfileSettings() {
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-amber-50/50 border border-amber-100">
+              <div className="p-3 rounded-lg bg-[#E9D9B4]/40 border border-[#D9C9A8]">
                 <div className="text-[11px] font-bold text-[#7A591D] dark:text-[#C89B4B] mb-2">FONTS (the size of the printed words)</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <FontSelect label="Front lines" value={front.font ?? '3'} onChange={(v) => patch(['layout', 'front', 'font'], v)} />

@@ -164,7 +164,7 @@ export default function Customer360() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-stone-100">
         <button onClick={() => navigate(-1)} className="text-stone-700 dark:text-stone-300"><ChevronLeft size={22} /></button>
         <span className="font-bold text-stone-900 dark:text-stone-100 text-sm truncate max-w-[200px]">{c.name}</span>
         <button onClick={() => navigate('/pos')} className="bg-[hsl(var(--success))] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1">
@@ -173,7 +173,7 @@ export default function Customer360() {
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center gap-4 px-6 py-4 border-b border-stone-100 bg-white">
+      <div className="hidden md:flex items-center gap-4 px-6 py-4 border-b border-stone-100 bg-card">
         <button onClick={() => navigate('/customers')} className="text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-100 text-sm flex items-center gap-1">
           <ChevronLeft size={16} /> Customers
         </button>
@@ -202,7 +202,7 @@ export default function Customer360() {
 
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
         {/* Profile card */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-stone-100 mb-4">
+        <div className="bg-card rounded-2xl p-4 shadow-sm border border-stone-100 mb-4">
           <div className="flex items-start gap-4">
             <div className="w-14 h-14 rounded-full bg-[hsl(var(--success))] flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
               {initials(c.name)}
@@ -293,7 +293,7 @@ export default function Customer360() {
               </div>
             )}
             {invoices.length === 0 && (
-              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
+              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No invoices yet
               </div>
             )}
@@ -307,12 +307,12 @@ export default function Customer360() {
         {activeTab === 1 && (
           <div className="flex flex-col gap-2.5">
             {advances.length === 0 && (
-              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
+              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No advances on record
               </div>
             )}
             {advances.map(adv => (
-              <div key={adv.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+              <div key={adv.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
@@ -338,12 +338,12 @@ export default function Customer360() {
         {activeTab === 2 && (
           <div className="flex flex-col gap-2.5">
             {sales.length === 0 && (
-              <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
+              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No ledger entries
               </div>
             )}
             {sales.map(entry => (
-              <div key={entry.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center justify-between">
+              <div key={entry.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center justify-between">
                 <div>
                   <div className="text-sm font-medium text-stone-900 dark:text-stone-100">{entry.description || entry.transaction_type}</div>
                   <div className="text-xs text-stone-500 dark:text-stone-400">
@@ -361,7 +361,7 @@ export default function Customer360() {
         {activeTab === 3 && (
           <div className="space-y-4">
             {crmData.segments.length > 0 && (
-              <div className="bg-white border border-stone-100 rounded-xl p-4">
+              <div className="bg-card border border-stone-100 rounded-xl p-4">
                 <div className="text-xs font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wide mb-2">Live segments</div>
                 <div className="flex flex-wrap gap-1.5">
                   {crmData.segments.map(segment => (
@@ -371,10 +371,10 @@ export default function Customer360() {
               </div>
             )}
 
-            <form onSubmit={saveInteraction} className="bg-white border border-stone-100 rounded-xl p-4 space-y-3">
+            <form onSubmit={saveInteraction} className="bg-card border border-stone-100 rounded-xl p-4 space-y-3">
               <div className="flex items-center gap-2"><MessageSquareText size={16} className="text-[hsl(var(--success))]" /><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Log interaction</h2></div>
               <div className="grid grid-cols-2 gap-2">
-                <select value={interactionForm.interaction_type} onChange={e => setInteractionForm(form => ({ ...form, interaction_type: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white">
+                <select value={interactionForm.interaction_type} onChange={e => setInteractionForm(form => ({ ...form, interaction_type: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-card">
                   <option value="showroom_visit">Showroom visit</option>
                   <option value="phone_call">Phone call</option>
                   <option value="whatsapp">WhatsApp</option>
@@ -383,7 +383,7 @@ export default function Customer360() {
                   <option value="service">Service</option>
                   <option value="note">Note</option>
                 </select>
-                <select value={interactionForm.outcome} onChange={e => setInteractionForm(form => ({ ...form, outcome: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white">
+                <select value={interactionForm.outcome} onChange={e => setInteractionForm(form => ({ ...form, outcome: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-card">
                   <option value="open">Open</option>
                   <option value="follow_up">Follow-up needed</option>
                   <option value="completed">Completed</option>
@@ -411,7 +411,7 @@ export default function Customer360() {
               {timeline.truncated && <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">Showing the latest recorded activity. Older records may not appear here.</p>}
               {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).length === 0 && <div className="border border-dashed border-stone-200 rounded-xl p-6 text-center text-sm text-stone-500 dark:text-stone-400">No recorded {timelineFilter === 'all' ? 'activity' : `${timelineFilter}s`} for this customer</div>}
               {timeline.events.filter(event => timelineFilter === 'all' || event.type === timelineFilter).map(event => (
-                <div key={event.id} className="bg-white border border-stone-100 rounded-xl p-3">
+                <div key={event.id} className="bg-card border border-stone-100 rounded-xl p-3">
                   <div className="flex justify-between gap-2">
                     <span className="text-xs font-bold text-stone-800 dark:text-stone-100">{(event.interaction_type || event.type).replaceAll('_', ' ')}{event.direction ? ` · ${event.direction === 'in' ? 'Incoming' : event.direction === 'out' ? 'Outgoing' : 'Internal'}` : ''}</span>
                     {event.status && <span className="text-xs text-stone-500 dark:text-stone-400">{event.status.replaceAll('_', ' ')}</span>}
@@ -429,19 +429,19 @@ export default function Customer360() {
 
             <form onSubmit={saveProposal} className="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
               <div className="flex items-center gap-2"><Sparkles size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Draft review</h2></div>
-              <select value={proposalForm.kind} onChange={e => setProposalForm(form => ({ ...form, kind: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white">
+              <select value={proposalForm.kind} onChange={e => setProposalForm(form => ({ ...form, kind: e.target.value }))} className="border border-stone-200 rounded-lg px-3 py-2 text-sm bg-card">
                 <option value="whatsapp_draft">WhatsApp draft</option>
                 <option value="follow_up">Follow-up draft</option>
                 <option value="customer_summary">Customer summary</option>
               </select>
-              <textarea value={proposalForm.proposed_text} onChange={e => setProposalForm(form => ({ ...form, proposed_text: e.target.value }))} maxLength={2000} rows={3} placeholder="Write or paste a proposed draft for review" className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm resize-y bg-white" />
-              <button disabled={crmSaving} className="border border-border text-[#5C4A3F] dark:text-[#CBBBA9] bg-white text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save for review</button>
+              <textarea value={proposalForm.proposed_text} onChange={e => setProposalForm(form => ({ ...form, proposed_text: e.target.value }))} maxLength={2000} rows={3} placeholder="Write or paste a proposed draft for review" className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm resize-y bg-card" />
+              <button disabled={crmSaving} className="border border-border text-[#5C4A3F] dark:text-[#CBBBA9] bg-card text-sm font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Save for review</button>
               <p className="text-[11px] leading-4 text-stone-500 dark:text-stone-400">Approved drafts remain drafts. Staff must copy, verify, and send any customer message through the authorized workflow.</p>
             </form>
 
             {crmData.proposals.length > 0 && <div className="space-y-2">
               {crmData.proposals.map(proposal => (
-                <div key={proposal.id} className="bg-white border border-stone-100 rounded-xl p-3">
+                <div key={proposal.id} className="bg-card border border-stone-100 rounded-xl p-3">
                   <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-stone-700 dark:text-stone-300">{proposal.kind.replaceAll('_', ' ')}</span><span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 dark:text-stone-300">{proposal.status.replaceAll('_', ' ')}</span></div>
                   <p className="text-sm text-stone-700 dark:text-stone-300 whitespace-pre-wrap mt-2">{proposal.proposed_text}</p>
                   {proposal.status === 'pending_review' && <div className="flex gap-2 mt-3"><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'approved')} className="text-xs font-semibold text-[hsl(var(--success))]">Approve</button><button disabled={crmSaving} onClick={() => reviewProposal(proposal.id, 'dismissed')} className="text-xs font-semibold text-destructive">Dismiss</button></div>}

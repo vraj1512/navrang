@@ -63,7 +63,7 @@ const SilverCodeCalculator = () => {
   };
 
   return (
-    <div className="rounded-xl border border-[#E8DCC8] bg-white p-6 shadow-sm">
+    <div className="rounded-xl border border-[#E8DCC8] bg-card p-6 shadow-sm">
       <div className="mb-4 flex items-center gap-2">
         <Calculator className="h-5 w-5 text-[#8A929C]" />
         <h3 className="text-lg font-semibold text-[#1F1612]">Silver Tag Code Calculator</h3>
@@ -119,7 +119,7 @@ const SilverCodeCalculator = () => {
               <span className="font-mono text-lg font-bold text-[#8A929C]">{encodedCode}</span>
               <button
                 onClick={() => copyToClipboard(encodedCode)}
-                className="flex items-center gap-1 rounded-lg border border-[#D4C4B0] bg-white px-3 py-1 text-xs font-semibold text-[#5C4A3A] hover:bg-[#F5F1EA] transition"
+                className="flex items-center gap-1 rounded-lg border border-[#D4C4B0] bg-card px-3 py-1 text-xs font-semibold text-[#5C4A3A] hover:bg-[#F5F1EA] transition"
               >
                 <Copy className="h-3 w-3" />
                 Copy

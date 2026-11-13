@@ -354,7 +354,7 @@ const SettlementForm = () => {
             <p className="text-xs text-stone-600 dark:text-stone-300 mt-1">You can download the voucher now (with "PENDING APPROVAL" watermark).</p>
             <button
               onClick={() => downloadSettlementPDF(settlementId)}
-              className="mt-2 px-3 py-1 bg-[#B58A3A] hover:bg-amber-700 text-white rounded text-sm font-medium"
+              className="mt-2 px-3 py-1 bg-[#B58A3A] hover:bg-[#9C7530] text-white rounded text-sm font-medium"
             >
               📄 Download Voucher (Pending)
             </button>
@@ -428,7 +428,7 @@ const SettlementForm = () => {
             <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
           <h1 className="text-3xl font-bold tracking-tight">Record Settlement</h1>
-          <p className="text-amber-100 mt-1">Pay suppliers for received jewellery</p>
+          <p className="text-[#E9D9B4] mt-1">Pay suppliers for received jewellery</p>
         </div>
       </div>
 
@@ -447,7 +447,7 @@ const SettlementForm = () => {
                     <div className={`
                       w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold transition-colors duration-300
                       ${isCompleted ? 'bg-[#B58A3A] text-white' : ''}
-                      ${isActive ? 'bg-[#B58A3A] text-white ring-4 ring-amber-200' : ''}
+                      ${isActive ? 'bg-[#B58A3A] text-white ring-4 ring-[#D9C9A8]' : ''}
                       ${!isActive && !isCompleted ? 'bg-stone-200 text-stone-500 dark:text-stone-400' : ''}
                     `}>
                       {isCompleted ? <Check className="w-4 h-4 sm:w-6 sm:h-6" /> : <StepIcon className="w-4 h-4 sm:w-6 sm:h-6" />}
@@ -500,19 +500,19 @@ const SettlementForm = () => {
 
                 {/* Current Balance */}
                 {selectedSupplier && (
-                  <div className="mt-6 p-6 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-800">
-                    <h3 className="text-xl font-bold text-[#7A591D] dark:text-amber-100 mb-4 flex items-center">
+                  <div className="mt-6 p-6 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
+                    <h3 className="text-xl font-bold text-[#7A591D] dark:text-[#E9D9B4] mb-4 flex items-center">
                       <CheckCircle className="w-5 h-5 mr-2" />
                       Current Balance:
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
                         <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">Fine Payable:</p>
-                        <p className="text-3xl font-bold text-[#7A591D] dark:text-amber-100">{balance.fine.toFixed(3)}g</p>
+                        <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">{balance.fine.toFixed(3)}g</p>
                       </div>
                       <div className="bg-white dark:bg-stone-700 p-4 rounded-lg">
                         <p className="text-[#7A591D] dark:text-[#C89B4B] mb-2 text-sm">Cash Payable:</p>
-                        <p className="text-3xl font-bold text-[#7A591D] dark:text-amber-100">₹{balance.cash.toFixed(2)}</p>
+                        <p className="text-3xl font-bold text-[#7A591D] dark:text-[#E9D9B4]">₹{balance.cash.toFixed(2)}</p>
                       </div>
                     </div>
                   </div>
@@ -523,7 +523,7 @@ const SettlementForm = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-[#B58A3A] hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
+                  className="w-full sm:w-auto bg-[#B58A3A] hover:bg-[#9C7530] text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
                 >
                   Continue
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -552,7 +552,7 @@ const SettlementForm = () => {
                       onClick={() => setSettlementType("fine_metal")}
                       className={`p-4 rounded-lg border-2 transition-colors text-left ${
                         settlementType === "fine_metal"
-                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-amber-900/30 ring-2 ring-amber-200 dark:ring-amber-800'
+                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] ring-2 ring-[#D9C9A8] dark:ring-[#4A3D2A]'
                           : 'border-stone-300 dark:border-stone-600 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:hover:border-[#4A3D2A]'
                       }`}
                     >
@@ -564,7 +564,7 @@ const SettlementForm = () => {
                       onClick={() => setSettlementType("rate_cut")}
                       className={`p-4 rounded-lg border-2 transition-colors text-left ${
                         settlementType === "rate_cut"
-                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-amber-900/30 ring-2 ring-amber-200 dark:ring-amber-800'
+                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] ring-2 ring-[#D9C9A8] dark:ring-[#4A3D2A]'
                           : 'border-stone-300 dark:border-stone-600 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:hover:border-[#4A3D2A]'
                       }`}
                     >
@@ -576,7 +576,7 @@ const SettlementForm = () => {
                       onClick={() => setSettlementType("money")}
                       className={`p-4 rounded-lg border-2 transition-colors text-left ${
                         settlementType === "money"
-                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-amber-900/30 ring-2 ring-amber-200 dark:ring-amber-800'
+                          ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] ring-2 ring-[#D9C9A8] dark:ring-[#4A3D2A]'
                           : 'border-stone-300 dark:border-stone-600 hover:border-[#D9C9A8] dark:hover:border-[#4A3D2A] dark:hover:border-[#4A3D2A]'
                       }`}
                     >
@@ -673,7 +673,7 @@ const SettlementForm = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-[#B58A3A] hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
+                  className="w-full sm:w-auto bg-[#B58A3A] hover:bg-[#9C7530] text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
                 >
                   Continue
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -698,8 +698,8 @@ const SettlementForm = () => {
 
               <div className="space-y-6">
                 {/* Shipment Summary */}
-                <div className="p-4 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg border border-[#D9C9A8] dark:border-amber-800">
-                  <p className="text-sm font-semibold text-[#7A591D] dark:text-amber-100 mb-2">
+                <div className="p-4 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A]">
+                  <p className="text-sm font-semibold text-[#7A591D] dark:text-[#E9D9B4] mb-2">
                     Shipment Details:
                   </p>
                   <p className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">
@@ -841,7 +841,7 @@ const SettlementForm = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-[#B58A3A] hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
+                  className="w-full sm:w-auto bg-[#B58A3A] hover:bg-[#9C7530] text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
                 >
                   Review
                   <ChevronRight className="w-5 h-5 ml-2" />
