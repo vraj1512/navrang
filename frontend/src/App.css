@@ -1,13 +1,14 @@
-/* 🎨 Phase 1: Typography - Poppins + Inter + Playfair Display */
+/* Navrang app chrome — warm paper world (DESIGN.md "Modern Luxe").
+   One neutral ramp, wine for primary actions, gold as the one accent. */
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-/* 🚀 MOBILE-FIRST: iPhone & Android Optimization */
 html, body {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
@@ -26,17 +27,15 @@ html, body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  /* 🎨 Phase 1: Emerald/Gold Theme - Light beige background */
   background: hsl(var(--background));
   transition: background-color 0.3s ease;
 
-  /* 📱 CRITICAL: Safe Area for iPhone Notch & Home Bar */
+  /* Safe area for iPhone notch & home bar */
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 
-  /* Ensure content doesn't get hidden */
   position: relative;
 }
 
@@ -82,38 +81,33 @@ button, [role="button"], a {
   }
 }
 
-/* 🎨 Phase 1: Custom Scrollbar - Emerald Theme */
+/* Quiet scrollbar in the paper ramp */
 ::-webkit-scrollbar {
   width: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(var(--muted));
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--primary));
+  background: hsl(var(--foreground) / 0.16);
   border-radius: 5px;
-  transition: background-color 0.2s;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(160 84% 45%);  /* Slightly lighter emerald */
+  background: hsl(var(--foreground) / 0.28);
+  background-clip: content-box;
+  border: 2px solid transparent;
 }
 
-.dark ::-webkit-scrollbar-track {
-  background: hsl(var(--muted));
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: hsl(var(--primary));
-}
-
-/* Animations */
+/* One entrance, used app-wide */
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -125,179 +119,170 @@ button, [role="button"], a {
   animation: fadeIn var(--motion-dur-base) var(--motion-ease-out);
 }
 
-/* 🎨 Phase 1: Status Badges - Emerald Theme */
+.animate-fadeIn {
+  animation: fadeIn var(--motion-dur-base) var(--motion-ease-out) forwards;
+  opacity: 0;
+}
+
+/* Status badges — flat tints, meaning only */
 .status-pending {
-  background: linear-gradient(135deg, hsl(var(--warning)/0.2) 0%, hsl(var(--warning)/0.3) 100%);
-  color: hsl(var(--warning-foreground));
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
-  font-weight: 600;
+  background: hsl(var(--warning) / 0.1);
+  color: hsl(var(--warning));
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  font-size: 0.8125rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  border: 1px solid hsl(var(--warning)/0.3);
+  gap: 0.375rem;
 }
 
 .status-settled {
-  background: linear-gradient(135deg, hsl(var(--success)/0.2) 0%, hsl(var(--success)/0.3) 100%);
-  color: hsl(var(--success-foreground));
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
-  font-weight: 600;
+  background: hsl(var(--success) / 0.1);
+  color: hsl(var(--success));
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  font-size: 0.8125rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  border: 1px solid hsl(var(--success)/0.3);
+  gap: 0.375rem;
 }
 
 .status-dispute {
-  background: linear-gradient(135deg, hsl(var(--destructive)/0.2) 0%, hsl(var(--destructive)/0.3) 100%);
-  color: hsl(var(--destructive-foreground));
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
-  font-weight: 600;
+  background: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  font-size: 0.8125rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  border: 1px solid hsl(var(--destructive)/0.3);
+  gap: 0.375rem;
 }
 
-/* 🎨 Phase 1: Card Styles - Emerald/Gold Theme */
+/* Cards — white surface, hairline, soft warm shadow */
 .jewellery-card {
   background: hsl(var(--card));
-  border-radius: var(--radius);
-  padding: 1.5rem;
-  box-shadow: 0 1px 3px 0 hsl(var(--primary)/0.1), 0 1px 2px 0 hsl(var(--primary)/0.06);
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px 0 rgba(60, 40, 20, 0.06), 0 1px 2px 0 rgba(60, 40, 20, 0.04);
   border: 1px solid hsl(var(--border));
   transition:
     box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    border-color var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-}
-
-.dark .jewellery-card {
-  background: hsl(var(--card));
-  border-color: hsl(var(--border));
+    border-color var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .jewellery-card:hover {
-    box-shadow: 0 10px 15px -3px hsl(var(--primary)/0.1), 0 4px 6px -2px hsl(var(--primary)/0.05);
-    transform: translateY(-2px);
-    border-color: hsl(var(--primary));
+    box-shadow: 0 4px 12px 0 rgba(60, 40, 20, 0.08), 0 2px 4px -1px rgba(60, 40, 20, 0.05);
+    border-color: hsl(var(--foreground) / 0.14);
   }
 }
 
-.dark .jewellery-card:hover {
-  border-color: hsl(var(--primary));
-  box-shadow: 0 10px 15px -3px hsl(var(--primary)/0.2), 0 4px 6px -2px hsl(var(--primary)/0.1);
-}
-
-/* 🎨 Phase 1: Button Styles - Emerald Primary, Gold Secondary */
-/* Mobile Optimized (44x44px minimum for iPhone) */
+/* Buttons — wine primary, paper secondary, owed red for destructive */
 .btn-primary {
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
-  padding: 0.75rem 2rem;
+  padding: 0.625rem 1.25rem;
   min-height: 44px; /* Apple's minimum touch target */
   min-width: 44px;
   border-radius: var(--radius);
-  font-weight: 600;
-  font-size: 1.125rem;
+  font-weight: 500;
+  font-size: 0.9375rem;
   border: none;
   cursor: pointer;
   transition:
     background-color var(--motion-dur-fast) var(--motion-ease-out),
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  box-shadow: 0 2px 4px 0 hsl(var(--primary)/0.2);
+    transform var(--motion-dur-press) var(--motion-ease-out);
 
-  /* Better tap on mobile */
-  -webkit-tap-highlight-color: hsl(var(--primary)/0.3);
+  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   user-select: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover {
-    background: hsl(160 84% 35%);  /* Darker emerald */
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px -1px hsl(var(--primary)/0.3);
+    background: var(--nj-wine-soft);
   }
 }
 
 .btn-primary:active {
   transform: scale(0.98);
-  box-shadow: 0 2px 4px -1px hsl(var(--primary)/0.2);
 }
 
 .btn-secondary {
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-foreground));
-  padding: 0.75rem 2rem;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  padding: 0.625rem 1.25rem;
+  min-height: 44px;
   border-radius: var(--radius);
-  font-weight: 600;
-  font-size: 1.125rem;
-  border: 2px solid transparent;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  border: 1px solid hsl(var(--input));
   cursor: pointer;
   transition:
     background-color var(--motion-dur-fast) var(--motion-ease-out),
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  box-shadow: 0 2px 4px 0 hsl(var(--secondary)/0.2);
+    border-color var(--motion-dur-fast) var(--motion-ease-out),
+    transform var(--motion-dur-press) var(--motion-ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-secondary:hover {
-    background: hsl(45 93% 42%);  /* Darker gold */
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px -1px hsl(var(--secondary)/0.3);
+    background: hsl(var(--muted));
+    border-color: hsl(var(--foreground) / 0.2);
   }
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
 }
 
 .btn-danger {
   background: hsl(var(--destructive));
   color: hsl(var(--destructive-foreground));
-  padding: 0.75rem 2rem;
+  padding: 0.625rem 1.25rem;
+  min-height: 44px;
   border-radius: var(--radius);
-  font-weight: 600;
+  font-weight: 500;
+  font-size: 0.9375rem;
   border: none;
   cursor: pointer;
   transition:
     background-color var(--motion-dur-fast) var(--motion-ease-out),
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  box-shadow: 0 2px 4px 0 hsl(var(--destructive)/0.2);
+    transform var(--motion-dur-press) var(--motion-ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-danger:hover {
-    background: hsl(0 72% 45%);  /* Darker red */
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px -1px hsl(var(--destructive)/0.3);
+    background: hsl(0 75% 26%);
   }
 }
 
-/* 🎨 Phase 1: Input Styles - Emerald Theme */
+.btn-danger:active {
+  transform: scale(0.98);
+}
+
+/* Inputs — hairline border, gold focus ring */
 .input-field {
   width: 100%;
-  padding: 0.875rem 1rem;
-  border: 2px solid hsl(var(--input));
+  padding: 0.625rem 0.875rem;
+  border: 1px solid hsl(var(--input));
   border-radius: var(--radius);
-  font-size: 1.125rem;
-  font-family: 'Inter', sans-serif;
+  font-size: 1rem;
+  font-family: inherit;
   transition:
     border-color var(--motion-dur-fast) var(--motion-ease-out),
     box-shadow var(--motion-dur-fast) var(--motion-ease-out),
     background-color var(--motion-dur-fast) var(--motion-ease-out);
-  background: hsl(var(--background));
+  background: hsl(var(--card));
   color: hsl(var(--foreground));
 }
 
 .input-field:focus {
   outline: none;
   border-color: hsl(var(--ring));
-  box-shadow: 0 0 0 3px hsl(var(--ring)/0.1);
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.15);
 }
 
 .dark .input-field {
@@ -308,101 +293,58 @@ button, [role="button"], a {
 select.input-field {
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23059669'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%238A7565'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
-  background-size: 1.5rem;
-  padding-right: 3rem;
+  background-size: 1.25rem;
+  padding-right: 2.5rem;
 }
 
-/* Label Styles */
+/* Labels */
 .label-text {
   display: block;
-  font-weight: 600;
+  font-weight: 500;
   color: hsl(var(--foreground));
-  margin-bottom: 0.5rem;
-  font-size: 1.125rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
 }
 
-/* Image Preview */
+/* Image preview */
 .image-preview {
   width: 100%;
   max-height: 300px;
   object-fit: cover;
   border-radius: var(--radius);
-  border: 2px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border));
 }
 
-/* Back Button */
-.back-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: white;
-  font-weight: 600;
-  font-size: 1.125rem;
-  padding: 0.875rem 1.75rem;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  cursor: pointer;
-  transition:
-    background-color var(--motion-dur-fast) var(--motion-ease-out),
-    border-color var(--motion-dur-fast) var(--motion-ease-out),
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  backdrop-filter: blur(10px);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .back-button:hover {
-    background: rgba(255, 255, 255, 0.25);
-    border-color: rgba(255, 255, 255, 0.4);
-    transform: translateX(-6px);
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
-  }
-}
-
-/* Mobile-First Responsive Design */
-
-/* Base mobile styles (320px and up) */
+/* Base typography */
 html {
-  font-size: 16px; /* Normal base font */
+  font-size: 16px;
   -webkit-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
 }
 
-body {
-  font-family: 'Inter', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Normal Typography */
 h1, h2, h3, h4, h5, h6 {
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 p, span, div {
   line-height: 1.5;
 }
 
-/* Simple Mobile Responsive */
+/* Mobile keeps the same scale — 16px inputs already prevent iOS zoom */
 @media (max-width: 768px) {
   .btn-primary,
   .btn-secondary,
   .btn-danger {
-    padding: 1rem 2rem;
-    font-size: 1.25rem;
+    padding: 0.75rem 1.25rem;
+    font-size: 1rem;
   }
 
   .input-field {
-    padding: 1rem;
-    font-size: 1.25rem;
-  }
-
-  .label-text {
-    font-size: 1.25rem;
+    padding: 0.75rem 0.875rem;
+    font-size: 1rem;
   }
 }
 
@@ -410,11 +352,6 @@ p, span, div {
 .fixed,
 .sticky {
   z-index: 50;
-}
-
-/* Basic responsive */
-* {
-  box-sizing: border-box;
 }
 
 img {

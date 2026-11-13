@@ -7,12 +7,12 @@ module.exports = {
 	],
 	theme: {
 		extend: {
-			// 📝 Phase 1: Typography System
+			// Typography: Inter Tight UI, JetBrains Mono for figures and meta
 			fontFamily: {
-				sans: ['Inter Tight', 'Space Grotesk', 'Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-				heading: ['Inter Tight', 'Space Grotesk', 'Poppins', 'Inter', 'sans-serif'],
-				display: ['Cormorant Garamond', 'Space Grotesk', 'Playfair Display', 'serif'],
-				serif: ['Cormorant Garamond', 'serif'],
+				sans: ['Inter Tight', 'Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+				heading: ['Inter Tight', 'Inter', 'system-ui', 'sans-serif'],
+				display: ['Inter Tight', 'Inter', 'system-ui', 'sans-serif'],
+				serif: ['Inter Tight', 'Inter', 'system-ui', 'sans-serif'],
 				mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
 			},
 			fontSize: {
@@ -35,9 +35,9 @@ module.exports = {
 				'card-lg': '16px',
 			},
 			boxShadow: {
-				'card': '0 1px 3px 0 rgba(0,0,0,0.07), 0 1px 2px -1px rgba(0,0,0,0.04)',
-				'card-hover': '0 4px 12px 0 rgba(0,0,0,0.10), 0 2px 4px -1px rgba(0,0,0,0.06)',
-				'card-lg': '0 8px 24px 0 rgba(0,0,0,0.10), 0 3px 8px -2px rgba(0,0,0,0.06)',
+				'card': '0 1px 3px 0 rgba(60,40,20,0.06), 0 1px 2px -1px rgba(60,40,20,0.04)',
+				'card-hover': '0 4px 12px 0 rgba(60,40,20,0.08), 0 2px 4px -1px rgba(60,40,20,0.05)',
+				'card-lg': '0 8px 24px 0 rgba(60,40,20,0.08), 0 3px 8px -2px rgba(60,40,20,0.05)',
 			},
 			colors: {
 				background: 'hsl(var(--background))',
@@ -92,16 +92,16 @@ module.exports = {
 					'4': 'hsl(var(--chart-4))',
 					'5': 'hsl(var(--chart-5))'
 				},
-				// ─── Navrang Brand Tokens ───────────────────────────────────
+				// ─── Navrang Brand Tokens (warm paper world) ────────────────
 				brand: {
-					primary: '#059669', // Green - POS header, CTAs
-					primaryLight: '#d1fae5', // Emerald-100
-					primaryDark: '#047857', // Emerald-700
-					sidebar: '#1E293B', // Slate-800 - Nav sidebar
-					sidebarLight: '#334155', // Slate-700
-					amber: '#D97706', // Amber-600 - Gold screens
-					amberLight: '#FEF3C7', // Amber-100
-					appBg: '#FAFBFC', // Page background
+					primary: '#5C0E1B', // Wine — primary actions
+					primaryLight: '#F1ECE3', // Sunken paper
+					primaryDark: '#7A1F2E', // Wine hover
+					sidebar: '#FFFFFF', // Sidebar surface
+					sidebarLight: '#FBF8F1', // Sidebar hover
+					amber: '#B58A3A', // Gold — the one accent
+					amberLight: '#E9D9B4', // Gold tint fill
+					appBg: '#F7F4EF', // Page background
 				},
 			},
 			keyframes: {
@@ -149,13 +149,11 @@ module.exports = {
 		}
 	},
 	safelist: [
-		// Dashboard KPI cards use dynamic class construction like `bg-${k.tone}-50`
+		// UserManagement constructs `border-${color}-400 bg-${color}-50` dynamically.
+		'border-emerald-400', 'border-blue-400', 'border-amber-400', 'border-purple-400',
 		'bg-emerald-50', 'bg-blue-50', 'bg-amber-50', 'bg-purple-50',
-		'border-emerald-200', 'border-blue-200', 'border-amber-200', 'border-purple-200',
-		'text-emerald-600', 'text-blue-600', 'text-amber-600', 'text-purple-600',
-		'text-emerald-400', 'text-blue-400', 'text-amber-400', 'text-purple-400',
-		'bg-emerald-500/10', 'bg-blue-500/10', 'bg-amber-500/10', 'bg-purple-500/10',
-		'border-emerald-500/30', 'border-blue-500/30', 'border-amber-500/30', 'border-purple-500/30',
+		'dark:bg-emerald-900/20', 'dark:bg-blue-900/20', 'dark:bg-amber-900/20', 'dark:bg-purple-900/20',
+		'dark:border-emerald-600', 'dark:border-blue-600', 'dark:border-amber-600', 'dark:border-purple-600',
 	],
 	plugins: [require("tailwindcss-animate")],
 };
