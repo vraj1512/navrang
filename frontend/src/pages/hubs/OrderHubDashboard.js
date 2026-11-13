@@ -88,34 +88,34 @@ const OrderHubDashboard = () => {
     {
       label: 'Total Orders',
       value: metrics.total,
-      color: 'text-blue-600',
-      bg: 'bg-blue-50 dark:bg-blue-900/20',
+      color: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+      bg: 'bg-[#F1ECE3] dark:bg-muted',
       icon: ShoppingBag,
-      iconColor: 'text-blue-600'
+      iconColor: 'text-[#5C4A3F] dark:text-[#CBBBA9]'
     },
     {
       label: 'Today Booked',
       value: metrics.today,
-      color: 'text-indigo-600',
-      bg: 'bg-indigo-50 dark:bg-indigo-900/20',
+      color: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+      bg: 'bg-[#F1ECE3] dark:bg-muted',
       icon: PlusCircle,
-      iconColor: 'text-indigo-600'
+      iconColor: 'text-[#5C4A3F] dark:text-[#CBBBA9]'
     },
     {
       label: 'In Progress',
       value: metrics.in_progress,
-      color: 'text-amber-600',
-      bg: 'bg-amber-50 dark:bg-amber-900/20',
+      color: 'text-[#9C7530] dark:text-[#C89B4B]',
+      bg: 'bg-[#E9D9B4]/40 dark:bg-amber-900/20',
       icon: Clock,
-      iconColor: 'text-amber-600'
+      iconColor: 'text-[#9C7530] dark:text-[#C89B4B]'
     },
     {
       label: 'Ready for Pickup',
       value: metrics.ready,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-50 dark:bg-emerald-900/20',
+      color: 'text-[hsl(var(--success))]',
+      bg: 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]',
       icon: CheckCircle,
-      iconColor: 'text-emerald-600',
+      iconColor: 'text-[hsl(var(--success))]',
       highlight: metrics.ready > 0
     }
   ];
@@ -126,7 +126,7 @@ const OrderHubDashboard = () => {
       label: 'New Order',
       icon: PlusCircle,
       route: '/orders/new',
-      color: 'bg-emerald-600',
+      color: 'bg-[hsl(var(--success))]',
       desc: 'Create an order',
       primary: true
     },
@@ -134,42 +134,42 @@ const OrderHubDashboard = () => {
       label: 'Voice Entry',
       icon: Mic,
       route: '/orders/voice',
-      color: 'bg-purple-600',
+      color: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
       desc: 'AI-powered'
     },
     {
       label: 'Scan Order',
       icon: Camera,
       route: '/orders/scan',
-      color: 'bg-cyan-600',
+      color: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
       desc: 'OCR scan'
     },
     {
       label: 'All Orders',
       icon: Package,
       route: '/orders',
-      color: 'bg-blue-600',
+      color: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
       desc: 'View list'
     },
     {
       label: 'Order Dashboard',
       icon: LayoutDashboard,
       route: '/orders/dashboard',
-      color: 'bg-slate-600',
+      color: 'bg-stone-600',
       desc: 'Analytics'
     },
     {
       label: 'Karigar View',
       icon: Users,
       route: '/orders/karigar',
-      color: 'bg-orange-600',
+      color: 'bg-[#B58A3A]',
       desc: "Artisan's view"
     }
   ];
 
   // ── Skeleton loader ────────────────────────────────────────────────────────
   const Skeleton = ({ className = '' }) => (
-    <div className={`animate-pulse bg-gray-200 dark:bg-gray-700 rounded-lg ${className}`} />
+    <div className={`animate-pulse bg-stone-200 dark:bg-stone-700 rounded-lg ${className}`} />
   );
 
   // ── Alert bar visibility ───────────────────────────────────────────────────
@@ -177,25 +177,25 @@ const OrderHubDashboard = () => {
 
   return (
     <AppLayout>
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <div className="min-h-screen bg-muted">
 
       {/* ── Header ── */}
-      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
+      <div className="bg-card border-b border-border sticky top-0 z-50">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <button
               onClick={() => navigate('/')}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors text-sm font-medium"
+              className="flex items-center gap-2 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors text-sm font-medium"
             >
-              ← <span className="hidden sm:inline">Back to Dashboard</span>
+              <span className="hidden sm:inline">Back to Dashboard</span>
             </button>
 
             <div className="flex-1 text-center">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center justify-center gap-2">
-                <Package className="w-6 h-6 sm:w-7 sm:h-7 text-blue-600" />
+              <h1 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-white flex items-center justify-center gap-2">
+                <Package className="w-6 h-6 sm:w-7 sm:h-7 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                 Order Hub
               </h1>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-0.5">
                 {loading ? 'Loading...' : `${metrics.in_progress} in production · ${metrics.ready} ready`}
               </p>
             </div>
@@ -203,11 +203,11 @@ const OrderHubDashboard = () => {
             <button
               onClick={handleRefresh}
               disabled={refreshing}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+              className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
               title="Refresh"
               aria-label="Refresh order hub data"
             >
-              <RefreshCw className={`w-5 h-5 text-gray-500 dark:text-gray-400 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-5 h-5 text-stone-500 dark:text-stone-400 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
@@ -217,13 +217,13 @@ const OrderHubDashboard = () => {
 
         {/* ── Urgency alert bar ── */}
         {showAlert && (
-          <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl">
-            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800 rounded-xl">
+            <AlertCircle className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0" />
             <div className="flex flex-wrap gap-4 flex-1">
               {metrics.overdue > 0 && (
                 <button
                   onClick={() => navigate('/orders?status=in_progress')}
-                  className="text-sm font-semibold text-amber-800 dark:text-amber-300 hover:underline"
+                  className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:underline"
                 >
                   {metrics.overdue} order{metrics.overdue !== 1 ? 's' : ''} overdue
                 </button>
@@ -231,13 +231,13 @@ const OrderHubDashboard = () => {
               {metrics.ready > 0 && (
                 <button
                   onClick={() => navigate('/orders?status=ready')}
-                  className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                  className="text-sm font-semibold text-[hsl(var(--success))] hover:underline"
                 >
                   {metrics.ready} ready for pickup
                 </button>
               )}
             </div>
-            <ChevronRight className="w-4 h-4 text-amber-500 flex-shrink-0 hidden sm:block" />
+            <ChevronRight className="w-4 h-4 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 hidden sm:block" />
           </div>
         )}
 
@@ -246,14 +246,14 @@ const OrderHubDashboard = () => {
           {kpiCards.map((kpi) => (
             <Card
               key={kpi.label}
-              className={`p-4 sm:p-6 hover:shadow-lg transition-all cursor-default ${
+              className={`p-4 sm:p-6 hover:shadow-lg transition-colors cursor-default ${
                 kpi.highlight
-                  ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-300 dark:ring-emerald-700'
-                  : 'bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm'
+                  ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] ring-1 ring-green-300 dark:ring-green-700'
+                  : 'bg-card'
               }`}
             >
               <div className="flex items-start justify-between mb-3">
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 uppercase font-medium leading-tight">
+                <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 uppercase font-medium leading-tight">
                   {kpi.label}
                 </p>
                 <div className={`w-8 h-8 rounded-lg ${kpi.bg} flex items-center justify-center flex-shrink-0`}>
@@ -271,8 +271,8 @@ const OrderHubDashboard = () => {
 
         {/* ── Quick actions ── */}
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <Package className="w-5 h-5 text-blue-600" />
+          <h2 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white mb-4 flex items-center gap-2">
+            <Package className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
             Quick Actions
           </h2>
 
@@ -281,24 +281,24 @@ const OrderHubDashboard = () => {
               <button
                 key={action.label}
                 onClick={() => navigate(action.route)}
-                className={`group flex flex-col items-center justify-center p-4 sm:p-5 rounded-xl shadow-sm border active:scale-[0.97] transition-all ${
+                className={`group flex flex-col items-center justify-center p-4 sm:p-5 rounded-xl shadow-sm border active:scale-[0.97] transition-colors ${
                   action.primary
-                    ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-700 text-white shadow-emerald-200 dark:shadow-emerald-900 hover:shadow-md'
-                    : 'bg-white dark:bg-gray-800 border-slate-200 dark:border-gray-700 hover:shadow-lg hover:border-blue-300 dark:hover:border-blue-700'
+                    ? 'bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] border-[hsl(var(--success)/0.3)] text-white shadow-card dark:shadow-card hover:shadow-md'
+                    : 'bg-white dark:bg-stone-800 border-stone-200 dark:border-stone-700 hover:shadow-lg hover:border-border dark:hover:border-border'
                 }`}
               >
-                <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 group-hover:scale-110 transition-transform ${
+                <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center mb-2 transition-transform ${
                   action.primary ? 'bg-white/20' : action.color
                 }`}>
                   <action.icon className={`w-5 h-5 sm:w-6 sm:h-6 ${action.primary ? 'text-white' : 'text-white'}`} />
                 </div>
                 <span className={`text-sm font-semibold text-center leading-tight ${
-                  action.primary ? 'text-white' : 'text-gray-900 dark:text-white'
+                  action.primary ? 'text-white' : 'text-stone-900 dark:text-white'
                 }`}>
                   {action.label}
                 </span>
                 <span className={`text-xs text-center mt-0.5 hidden sm:block ${
-                  action.primary ? 'text-emerald-100' : 'text-gray-500 dark:text-gray-400'
+                  action.primary ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'
                 }`}>
                   {action.desc}
                 </span>
@@ -310,13 +310,13 @@ const OrderHubDashboard = () => {
         {/* ── Mini Karigar Workload ── */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-orange-600" />
+            <h2 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#9C7530] dark:text-[#C89B4B]" />
               Karigar Workload
             </h2>
             <button
               onClick={() => navigate('/orders/karigar')}
-              className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline"
+              className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-medium hover:underline"
             >
               Full View →
             </button>
@@ -325,15 +325,15 @@ const OrderHubDashboard = () => {
           {loading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <Card key={i} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4">
+                <Card key={i} className="bg-card p-4">
                   <Skeleton className="h-5 w-1/3 mb-2" />
                   <Skeleton className="h-3 w-full" />
                 </Card>
               ))}
             </div>
           ) : karigarList.length === 0 ? (
-            <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-6 sm:p-8 text-center">
-              <p className="text-gray-500 dark:text-gray-400 text-sm">No active karigar assignments</p>
+            <Card className="bg-card p-6 sm:p-8 text-center">
+              <p className="text-stone-500 dark:text-stone-400 text-sm">No active karigar assignments</p>
             </Card>
           ) : (
             <div className="space-y-3">
@@ -351,32 +351,32 @@ const OrderHubDashboard = () => {
                 return (
                   <Card
                     key={k.karigar_id || idx}
-                    className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 hover:shadow-md transition-shadow"
+                    className="bg-card p-4 hover:shadow-md transition-shadow"
                   >
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center flex-shrink-0">
-                          <span className="text-orange-700 dark:text-orange-400 font-bold text-xs">
+                        <div className="w-8 h-8 rounded-full bg-[#E9D9B4]/40 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+                          <span className="text-[#9C7530] dark:text-[#C89B4B] font-bold text-xs">
                             {name.charAt(0).toUpperCase()}
                           </span>
                         </div>
-                        <span className="font-semibold text-gray-900 dark:text-white text-sm truncate">{name}</span>
+                        <span className="font-semibold text-stone-900 dark:text-white text-sm truncate">{name}</span>
                       </div>
                       <div className="flex items-center gap-3 flex-shrink-0 ml-2">
-                        <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">
+                        <span className="text-xs text-stone-600 dark:text-stone-400 font-medium">
                           {count} item{count !== 1 ? 's' : ''}
                         </span>
                         {overdueCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 text-xs font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive text-xs font-bold">
                             {overdueCount} overdue
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                    <div className="h-2 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all ${
-                          overdueCount > 0 ? 'bg-red-500' : 'bg-orange-500'
+                        className={`h-full rounded-full transition-colors ${
+                          overdueCount > 0 ? 'bg-destructive' : 'bg-[#B58A3A]'
                         }`}
                         style={{ width: `${pct}%` }}
                       />

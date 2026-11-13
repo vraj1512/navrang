@@ -88,14 +88,14 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
   };
 
   return (
-    <div className="bg-white border-b border-slate-100">
+    <div className="bg-white border-b border-stone-100">
       {/* Top row: back button + live stats */}
       <div className="flex items-center justify-between px-4 py-2">
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-slate-500 hover:text-slate-700 transition-colors"
+          className="flex items-center gap-2 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 transition-colors"
         >
-          <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center">
+          <div className="w-7 h-7 rounded-lg bg-stone-100 flex items-center justify-center">
             <ArrowLeft size={14} />
           </div>
           <span className="text-xs font-medium hidden sm:inline">Dashboard</span>
@@ -104,17 +104,17 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
         {stats && (
           <div className="flex items-center gap-3">
             {/* In-progress pill */}
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50">
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              <span className="text-[10px] font-semibold text-amber-700">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]">
+              <div className="w-1.5 h-1.5 rounded-full bg-[#B58A3A] animate-pulse" />
+              <span className="text-[10px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">
                 {stats.in_progress ?? 0} in progress
               </span>
             </div>
             {/* Ready pill */}
             {(stats.ready ?? 0) > 0 && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span className="text-[10px] font-semibold text-emerald-700">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[hsl(var(--success)/0.08)]">
+                <div className="w-1.5 h-1.5 rounded-full bg-[hsl(var(--success))]" />
+                <span className="text-[10px] font-semibold text-[hsl(var(--success))]">
                   {stats.ready} ready
                 </span>
               </div>
@@ -133,16 +133,16 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
 
             return (
               <React.Fragment key={p.id}>
-                {i > 0 && <ChevronRight size={10} className="text-slate-300 flex-shrink-0" />}
+                {i > 0 && <ChevronRight size={10} className="text-stone-300 flex-shrink-0" />}
                 <button
                   onClick={() => navigate(p.path)}
                   className={[
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex-shrink-0',
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0',
                     isActive
-                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm shadow-emerald-600/20'
+                      ? 'bg-[hsl(var(--success))] text-white shadow-sm shadow-card'
                       : p.primary
-                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                        ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)]'
+                        : 'bg-stone-100 text-stone-600 dark:text-stone-300 hover:bg-stone-200',
                   ].join(' ')}
                 >
                   <Icon size={13} />
@@ -154,8 +154,8 @@ export default function OrderPipeline({ active: activeProp, collapsed = false })
                         isActive
                           ? 'bg-white/25 text-white'
                           : p.id === 'progress'
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-slate-200 text-slate-600',
+                            ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
+                            : 'bg-stone-200 text-stone-600 dark:text-stone-300',
                       ].join(' ')}
                     >
                       {badge}

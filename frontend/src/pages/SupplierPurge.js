@@ -110,9 +110,9 @@ const SupplierPurge = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-stone-50 to-neutral-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+    <div className="min-h-screen bg-muted">
       {/* Header */}
-      <div className="bg-gradient-to-r from-red-600 via-red-700 to-red-800 text-white shadow-2xl">
+      <div className="bg-destructive text-white shadow-2xl">
         <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
           <button
             onClick={() => navigate("/")}
@@ -128,7 +128,7 @@ const SupplierPurge = () => {
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
                 Supplier Hard Purge
               </h1>
-              <p className="text-red-100 mt-1 text-sm sm:text-base">
+              <p className="text-destructive mt-1 text-sm sm:text-base">
                 Force zero → gallery images saved → everything else deleted forever.
               </p>
             </div>
@@ -138,11 +138,11 @@ const SupplierPurge = () => {
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Warning */}
-        <Card className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border-2 border-amber-300 dark:border-amber-700">
+        <Card className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-amber-700">
           <div className="p-4 sm:p-6">
             <div className="flex items-start gap-3 sm:gap-4">
-              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-amber-600 flex-shrink-0 mt-1" />
-              <div className="text-sm sm:text-base text-amber-800 space-y-1">
+              <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-1" />
+              <div className="text-sm sm:text-base text-[#9C7530] dark:text-[#C89B4B] space-y-1">
                 <p className="font-bold text-lg">Read this first</p>
                 <p>
                   Hard purge <strong>permanently deletes</strong> the supplier's
@@ -165,24 +165,24 @@ const SupplierPurge = () => {
         </Card>
 
         {/* Supplier picker */}
-        <Card className="bg-white dark:bg-gray-800 shadow-xl">
+        <Card className="bg-white dark:bg-stone-800 shadow-xl">
           <div className="p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <Database className="w-6 h-6 text-red-600" />
-              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
+              <Database className="w-6 h-6 text-destructive" />
+              <h2 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100">
                 Step 1 — Choose supplier
               </h2>
             </div>
             {dataLoading ? (
               <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600 mx-auto" />
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[hsl(var(--destructive)/0.3)] mx-auto" />
               </div>
             ) : (
               <select
                 value={supplierId}
                 onChange={(e) => setSupplierId(e.target.value)}
                 disabled={loading}
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg bg-white focus:border-red-500 focus:ring-2 focus:ring-red-200 transition-colors"
+                className="w-full px-4 py-3 border-2 border-stone-300 rounded-lg bg-white focus:border-[hsl(var(--destructive)/0.3)] focus:ring-2 focus:ring-red-200 transition-colors"
               >
                 <option value="">
                   -- Select a supplier ({suppliers.length} total) --
@@ -203,58 +203,58 @@ const SupplierPurge = () => {
           <Card className="bg-white shadow-xl">
             <div className="p-4 sm:p-6 space-y-4">
               <div className="flex items-center gap-3">
-                <Eye className="w-6 h-6 text-blue-600" />
-                <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+                <Eye className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <h2 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100">
                   Step 2 — Review exactly what happens
                 </h2>
               </div>
               {previewLoading ? (
                 <div className="text-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-border mx-auto" />
                 </div>
               ) : preview ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                    <div className="p-3 bg-red-50 rounded-lg border border-red-200">
-                      <div className="text-2xl font-bold text-red-700">
+                    <div className="p-3 bg-[hsl(var(--destructive)/0.08)] rounded-lg border border-[hsl(var(--destructive)/0.3)]">
+                      <div className="text-2xl font-bold text-destructive">
                         {preview.hard_delete.jewellery_entries}
                       </div>
-                      <div className="text-xs text-gray-600 mt-1">
+                      <div className="text-xs text-stone-600 dark:text-stone-300 mt-1">
                         Jewellery entries
                       </div>
                     </div>
-                    <div className="p-3 bg-red-50 rounded-lg border border-red-200">
-                      <div className="text-2xl font-bold text-red-700">
+                    <div className="p-3 bg-[hsl(var(--destructive)/0.08)] rounded-lg border border-[hsl(var(--destructive)/0.3)]">
+                      <div className="text-2xl font-bold text-destructive">
                         {preview.hard_delete.settlements}
                       </div>
-                      <div className="text-xs text-gray-600 mt-1">
+                      <div className="text-xs text-stone-600 dark:text-stone-300 mt-1">
                         Settlements
                       </div>
                     </div>
-                    <div className="p-3 bg-red-50 rounded-lg border border-red-200">
-                      <div className="text-2xl font-bold text-red-700">
+                    <div className="p-3 bg-[hsl(var(--destructive)/0.08)] rounded-lg border border-[hsl(var(--destructive)/0.3)]">
+                      <div className="text-2xl font-bold text-destructive">
                         {preview.hard_delete.supplier_returns}
                       </div>
-                      <div className="text-xs text-gray-600 mt-1">
+                      <div className="text-xs text-stone-600 dark:text-stone-300 mt-1">
                         Supplier returns
                       </div>
                     </div>
-                    <div className="p-3 bg-red-50 rounded-lg border border-red-200">
-                      <div className="text-2xl font-bold text-red-700">
+                    <div className="p-3 bg-[hsl(var(--destructive)/0.08)] rounded-lg border border-[hsl(var(--destructive)/0.3)]">
+                      <div className="text-2xl font-bold text-destructive">
                         {preview.hard_delete.pending_approvals}
                       </div>
-                      <div className="text-xs text-gray-600 mt-1">
+                      <div className="text-xs text-stone-600 dark:text-stone-300 mt-1">
                         Pending approvals
                       </div>
                     </div>
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                    <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-                      <div className="flex items-center gap-2 font-semibold text-blue-900">
+                    <div className="p-3 bg-[#F1ECE3] dark:bg-[#2A231D] rounded-lg border border-border">
+                      <div className="flex items-center gap-2 font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">
                         <Archive className="w-4 h-4" /> Gallery (only survivor)
                       </div>
-                      <p className="text-blue-800 mt-1">
+                      <p className="text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">
                         {preview.r2.jewellery_images_to_copy_to_gallery}{" "}
                         jewellery photo(s) copied to{" "}
                         <span className="font-mono text-xs">
@@ -263,11 +263,11 @@ const SupplierPurge = () => {
                         — nothing else is saved
                       </p>
                     </div>
-                    <div className="p-3 bg-green-50 rounded-lg border border-green-200">
-                      <div className="flex items-center gap-2 font-semibold text-green-900">
+                    <div className="p-3 bg-[hsl(var(--success)/0.08)] rounded-lg border border-[hsl(var(--success)/0.3)]">
+                      <div className="flex items-center gap-2 font-semibold text-[hsl(var(--success))]">
                         <ImageIcon className="w-4 h-4" /> Gallery (permanent)
                       </div>
-                      <p className="text-green-800 mt-1">
+                      <p className="text-[hsl(var(--success))] mt-1">
                         {preview.r2.jewellery_images_to_copy_to_gallery}{" "}
                         jewellery photo(s) copied to{" "}
                         <span className="font-mono text-xs">
@@ -275,20 +275,20 @@ const SupplierPurge = () => {
                         </span>
                       </p>
                     </div>
-                    <div className="p-3 bg-orange-50 rounded-lg border border-orange-200">
-                      <div className="flex items-center gap-2 font-semibold text-orange-900">
+                    <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A]">
+                      <div className="flex items-center gap-2 font-semibold text-[#9C7530] dark:text-[#C89B4B]">
                         <FileX className="w-4 h-4" /> Vouchers deleted from R2
                       </div>
-                      <p className="text-orange-800 mt-1">
+                      <p className="text-[#9C7530] dark:text-[#C89B4B] mt-1">
                         {preview.r2.voucher_files_to_delete} voucher image(s)/PDF(s)
                         removed from cloud storage
                       </p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="font-semibold text-gray-900">
+                    <div className="p-3 bg-stone-50 rounded-lg border border-stone-200">
+                      <div className="font-semibold text-stone-900 dark:text-stone-100">
                         Kept untouched
                       </div>
-                      <p className="text-gray-700 mt-1">
+                      <p className="text-stone-700 dark:text-stone-300 mt-1">
                         Audit logs forever
                         {preview.kept.stock_items > 0 &&
                           `, ${preview.kept.stock_items} stock item(s) referencing this supplier (live inventory)`}
@@ -298,7 +298,7 @@ const SupplierPurge = () => {
                     </div>
                   </div>
 
-                  <div className="p-3 bg-yellow-50 border border-yellow-300 rounded-lg text-sm text-yellow-900">
+                  <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg text-sm text-[#9C7530] dark:text-[#C89B4B]">
                     <strong>Balance after purge:</strong>{" "}
                     {preview.balance_if_purged_now.total_fine_pending}g fine / ₹
                     {preview.balance_if_purged_now.total_cash_pending} cash —
@@ -308,7 +308,7 @@ const SupplierPurge = () => {
 
                   {/* Step 3: typed confirmation */}
                   <div className="border-t pt-4 space-y-3">
-                    <h3 className="font-bold text-gray-900">
+                    <h3 className="font-bold text-stone-900 dark:text-stone-100">
                       Step 3 — Enter the purge passcode to unlock the button
                     </h3>
                     <input
@@ -318,12 +318,12 @@ const SupplierPurge = () => {
                       onChange={(e) => setPasscode(e.target.value)}
                       placeholder="Purge passcode"
                       disabled={loading}
-                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200"
+                      className="w-full px-4 py-3 border-2 border-stone-300 rounded-lg focus:border-[hsl(var(--destructive)/0.3)] focus:ring-2 focus:ring-red-200"
                     />
                     {preview.balance_if_purged_now &&
                       (preview.balance_if_purged_now.total_fine_pending !== 0 ||
                         preview.balance_if_purged_now.total_cash_pending !== 0) && (
-                        <div className="p-3 bg-orange-50 border border-orange-300 rounded-lg text-sm text-orange-900">
+                        <div className="p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg text-sm text-[#9C7530] dark:text-[#C89B4B]">
                           <strong>Force mode:</strong> current balance is{" "}
                           {preview.balance_if_purged_now.total_fine_pending}g / ₹
                           {preview.balance_if_purged_now.total_cash_pending}.
@@ -335,7 +335,7 @@ const SupplierPurge = () => {
                     <Button
                       onClick={startConfirm}
                       disabled={!passcodeOk || loading}
-                      className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold py-3 shadow-lg"
+                      className="w-full bg-destructive text-white font-semibold py-3 shadow-lg"
                     >
                       <Trash2 className="w-5 h-5 mr-2" />
                       {loading
@@ -360,12 +360,12 @@ const SupplierPurge = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3">
-                <ShieldAlert className="w-8 h-8 text-red-600" />
-                <h3 className="text-xl font-bold text-gray-900">
+                <ShieldAlert className="w-8 h-8 text-destructive" />
+                <h3 className="text-xl font-bold text-stone-900 dark:text-stone-100">
                   Final confirmation
                 </h3>
               </div>
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-stone-700 dark:text-stone-300">
                 This will <strong>permanently delete</strong> {preview.hard_delete.jewellery_entries}{" "}
                 entries, {preview.hard_delete.settlements} settlements,{" "}
                 {preview.hard_delete.supplier_returns} returns for{" "}
@@ -373,7 +373,7 @@ const SupplierPurge = () => {
                 <strong>0g / ₹0</strong>. Only the jewellery photos survive in
                 the gallery folder.
               </p>
-              <p className="text-sm font-semibold text-red-700">
+              <p className="text-sm font-semibold text-destructive">
                 Are you absolutely sure? This cannot be undone.
               </p>
               <div className="flex gap-3 justify-end">
@@ -387,7 +387,7 @@ const SupplierPurge = () => {
                 <Button
                   onClick={handleFinalPurge}
                   disabled={loading}
-                  className="bg-red-600 hover:bg-red-700 text-white"
+                  className="bg-destructive hover:bg-destructive text-white"
                 >
                   {loading ? "Purging..." : "Yes, purge forever"}
                 </Button>
@@ -398,12 +398,12 @@ const SupplierPurge = () => {
 
         {/* Result */}
         {result && (
-          <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-300 shadow-xl">
+          <Card className="bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-xl">
             <div className="p-4 sm:p-6">
               <div className="flex items-start gap-3 sm:gap-4">
-                <CheckCircle className="w-8 h-8 text-green-600 flex-shrink-0 mt-1" />
+                <CheckCircle className="w-8 h-8 text-[hsl(var(--success))] flex-shrink-0 mt-1" />
                 <div className="flex-1">
-                  <h3 className="text-lg sm:text-xl font-bold text-green-900 mb-3">
+                  <h3 className="text-lg sm:text-xl font-bold text-[hsl(var(--success))] mb-3">
                     ✅ Purge complete
                   </h3>
                   <div className="bg-white rounded-lg p-4 text-sm space-y-1">
@@ -425,7 +425,7 @@ const SupplierPurge = () => {
                       <strong>Vouchers deleted from R2:</strong>{" "}
                       {result.r2_voucher_files_deleted}
                       {result.r2_voucher_files_failed > 0 && (
-                        <span className="text-orange-700">
+                        <span className="text-[#9C7530] dark:text-[#C89B4B]">
                           {" "}
                           ({result.r2_voucher_files_failed} failed — retry-safe,
                           see logs)

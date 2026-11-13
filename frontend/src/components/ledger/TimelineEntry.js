@@ -14,7 +14,10 @@ import {
   Scale,
   HandCoins,
   User,
-  ImagePlus
+  ImagePlus,
+  Package,
+  Hourglass,
+  Sparkles
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 
@@ -180,39 +183,39 @@ const TimelineEntry = ({
   const getCardStyle = () => {
     if (isSupplierReturn) {
       return {
-        gradient: 'bg-gradient-to-br from-red-50 to-orange-50',
-        border: 'border-l-4 border-red-500',
-        badgeColor: 'bg-red-600',
-        icon: '📦',
+        gradient: 'bg-[hsl(var(--destructive)/0.08)]',
+        border: 'border-l-4 border-[hsl(var(--destructive)/0.3)]',
+        badgeColor: 'bg-destructive',
+        icon: Package,
         title: 'Supplier Return'
       };
     }
 
     if (isSettlement) {
       return {
-        gradient: 'bg-gradient-to-br from-emerald-50 to-green-50',
-        border: 'border-l-4 border-emerald-500',
-        badgeColor: 'bg-emerald-600',
-        icon: '💰',
+        gradient: 'bg-[hsl(var(--success)/0.08)]',
+        border: 'border-l-4 border-[hsl(var(--success)/0.3)]',
+        badgeColor: 'bg-[hsl(var(--success))]',
+        icon: HandCoins,
         title: 'Settlement'
       };
     }
 
     if (isPending) {
       return {
-        gradient: 'bg-gradient-to-br from-amber-50 to-yellow-50',
-        border: 'border-l-4 border-amber-500',
-        badgeColor: 'bg-amber-600',
-        icon: '⏳',
+        gradient: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
+        border: 'border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A]',
+        badgeColor: 'bg-[#B58A3A]',
+        icon: Hourglass,
         title: 'Jewellery Entry'
       };
     }
 
     return {
-      gradient: 'bg-gradient-to-br from-purple-50 to-pink-50',
-      border: 'border-l-4 border-purple-500',
-      badgeColor: 'bg-purple-600',
-      icon: '💎',
+      gradient: 'bg-muted',
+      border: 'border-l-4 border-border',
+      badgeColor: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
+      icon: Sparkles,
       title: 'Jewellery Entry'
     };
   };
@@ -227,11 +230,11 @@ const TimelineEntry = ({
         rounded-2xl
         shadow-md
         hover:shadow-xl
-        transition-all
+        transition-colors
         duration-200
         border
         mb-4
-        ${highlighted ? 'ring-4 ring-amber-400 ring-offset-2 shadow-2xl animate-pulse' : ''}
+        ${highlighted ? 'ring-2 ring-ring ring-offset-2 ring-offset-background shadow-card-lg' : ''}
       `}
     >
       {/* MAIN CONTENT - Always visible */}
@@ -241,7 +244,7 @@ const TimelineEntry = ({
           <div className="flex items-center gap-3">
             {/* Entry Number Badge */}
             {entryNumber && (
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-600 to-pink-600 text-white flex items-center justify-center shadow-lg">
+              <div className="w-12 h-12 rounded-xl bg-primary text-white flex items-center justify-center shadow-lg">
                 <span className="text-lg font-bold">#{entryNumber}</span>
               </div>
             )}
@@ -249,20 +252,20 @@ const TimelineEntry = ({
             {/* Icon & Title */}
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-2xl">{cardStyle.icon}</span>
-                <h3 className="text-xl font-bold text-gray-900">{cardStyle.title}</h3>
+                <cardStyle.icon className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <h3 className="text-xl font-bold text-stone-900 dark:text-stone-100">{cardStyle.title}</h3>
                 {isPending && (
-                  <Badge className="bg-yellow-500 text-white text-xs">PENDING</Badge>
+                  <Badge className="bg-[#B58A3A] text-white text-xs">PENDING</Badge>
                 )}
                 {isSupplierReturn && summary.returnReason && (
-                  <Badge className="bg-red-500 text-white text-xs">
+                  <Badge className="bg-destructive text-white text-xs">
                     {summary.returnReason.toUpperCase().replace('_', ' ')}
                   </Badge>
                 )}
               </div>
 
               {/* Date & ID */}
-              <div className="flex items-center gap-3 text-sm text-gray-600">
+              <div className="flex items-center gap-3 text-sm text-stone-600 dark:text-stone-300">
                 <div className="flex items-center gap-1">
                   <Calendar className="w-4 h-4" />
                   <span className="font-medium">{formattedDate.date} • {formattedDate.time}</span>
@@ -276,7 +279,7 @@ const TimelineEntry = ({
 
               {/* Creator */}
               {entry.created_by_name && (
-                <div className="flex items-center gap-1 mt-1 text-xs text-blue-700 bg-blue-100 rounded-full px-2 py-0.5 w-fit">
+                <div className="flex items-center gap-1 mt-1 text-xs text-[#5C4A3F] dark:text-[#CBBBA9] bg-[#F1ECE3] dark:bg-[#2A231D] rounded-full px-2 py-0.5 w-fit">
                   <User className="w-3 h-3" />
                   <span className="font-semibold">{entry.created_by_name}</span>
                 </div>
@@ -301,12 +304,12 @@ const TimelineEntry = ({
         {!isSettlement && (summary.purities.length > 0 || summary.itemCount > 0) && (
           <div className="flex items-center gap-2 mb-4">
             {summary.purities.map((purity, idx) => (
-              <Badge key={idx} className="bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold px-3 py-1">
+              <Badge key={idx} className="bg-primary text-white font-bold px-3 py-1">
                 {purity}%
               </Badge>
             ))}
             {summary.itemCount > 1 && (
-              <Badge className="bg-indigo-100 text-indigo-800 font-semibold px-3 py-1">
+              <Badge className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold px-3 py-1">
                 {summary.itemCount} Items
               </Badge>
             )}
@@ -319,23 +322,23 @@ const TimelineEntry = ({
           {summary.totalFine > 0 && (
             <div className={`rounded-xl p-4 border-2 ${
               isSupplierReturn
-                ? 'bg-gradient-to-br from-red-100 to-orange-100 border-red-200'
+                ? 'bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)]'
                 : isSettlement
-                ? 'bg-gradient-to-br from-green-100 to-emerald-100 border-green-200'
-                : 'bg-gradient-to-br from-amber-100 to-yellow-100 border-amber-200'
+                ? 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]'
+                : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]'
             }`}>
               <div className="flex items-center gap-2 mb-1">
                 <Scale className={`w-4 h-4 ${
-                  isSupplierReturn ? 'text-red-700' : isSettlement ? 'text-green-700' : 'text-amber-700'
+                  isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'
                 }`} />
                 <span className={`text-xs font-semibold uppercase ${
-                  isSupplierReturn ? 'text-red-700' : isSettlement ? 'text-green-700' : 'text-amber-700'
+                  isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'
                 }`}>
                   {isSupplierReturn ? 'Fine Returned' : (isSettlement ? 'Fine Settled' : 'Fine Payable')}
                 </span>
               </div>
               <p className={`text-3xl font-bold ${
-                isSupplierReturn ? 'text-red-800' : isSettlement ? 'text-green-800' : 'text-amber-800'
+                isSupplierReturn ? 'text-destructive' : isSettlement ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'
               }`}>
                 {isSupplierReturn || isSettlement ? '-' : '+'}{summary.totalFine.toFixed(3)}g
               </p>
@@ -344,14 +347,14 @@ const TimelineEntry = ({
 
           {/* Cash */}
           {summary.totalCash > 0 && (
-            <div className="bg-gradient-to-br from-green-100 to-emerald-100 rounded-xl p-4 border-2 border-green-200">
+            <div className="bg-[hsl(var(--success)/0.08)] rounded-xl p-4 border-2 border-[hsl(var(--success)/0.3)]">
               <div className="flex items-center gap-2 mb-1">
-                <HandCoins className="w-4 h-4 text-green-700" />
-                <span className="text-xs font-semibold text-green-700 uppercase">
+                <HandCoins className="w-4 h-4 text-[hsl(var(--success))]" />
+                <span className="text-xs font-semibold text-[hsl(var(--success))] uppercase">
                   {isSettlement ? 'Cash Paid' : 'Extra Charges'}
                 </span>
               </div>
-              <p className="text-3xl font-bold text-green-800">
+              <p className="text-3xl font-bold text-[hsl(var(--success))]">
                 {isSettlement ? '-' : ''}₹{summary.totalCash.toLocaleString()}
               </p>
             </div>
@@ -360,24 +363,24 @@ const TimelineEntry = ({
 
         {/* Settlement Details (Rate Cut Info) */}
         {isSettlement && summary.ratePerGram && (
-          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200 mb-4">
+          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-lg p-3 border border-border mb-4">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="font-semibold text-blue-900">Rate per Gram:</span>
-                <span className="ml-2 text-gray-700 font-bold">₹{summary.ratePerGram.toLocaleString()}</span>
+                <span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Rate per Gram:</span>
+                <span className="ml-2 text-stone-700 dark:text-stone-300 font-bold">₹{summary.ratePerGram.toLocaleString()}</span>
               </div>
               {summary.totalFine > 0 && summary.totalCash > 0 && (
                 <div>
-                  <span className="font-semibold text-blue-900">Conversion:</span>
-                  <span className="ml-2 text-gray-700 font-mono text-xs">
+                  <span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Conversion:</span>
+                  <span className="ml-2 text-stone-700 dark:text-stone-300 font-mono text-xs">
                     {summary.totalFine.toFixed(3)}g × ₹{summary.ratePerGram.toLocaleString()} = ₹{(summary.totalFine * summary.ratePerGram).toLocaleString()}
                   </span>
                 </div>
               )}
               {summary.paymentMethod && (
                 <div>
-                  <span className="font-semibold text-blue-900">Method:</span>
-                  <span className="ml-2 text-gray-700">{summary.paymentMethod}</span>
+                  <span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Method:</span>
+                  <span className="ml-2 text-stone-700 dark:text-stone-300">{summary.paymentMethod}</span>
                 </div>
               )}
             </div>
@@ -386,42 +389,42 @@ const TimelineEntry = ({
 
         {/* Link to Original Entry (for returns) */}
         {isSupplierReturn && entry.entry_short_id && (
-          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200 mb-4">
+          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-lg p-3 border border-border mb-4">
             <div className="flex items-center gap-2 text-sm">
-              <FileText className="w-4 h-4 text-blue-700" />
-              <span className="font-semibold text-blue-900">From Entry:</span>
-              <Badge className="bg-purple-600 text-white font-mono">
+              <FileText className="w-4 h-4 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+              <span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">From Entry:</span>
+              <Badge className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] font-mono">
                 {entry.entry_short_id}
               </Badge>
               {entry.item_id && (
                 <>
-                  <span className="text-gray-600">→</span>
-                  <Badge className="bg-indigo-100 text-indigo-800 font-mono text-xs">
+                  <span className="text-stone-600 dark:text-stone-300">→</span>
+                  <Badge className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] font-mono text-xs">
                     {entry.item_id}
                   </Badge>
                 </>
               )}
             </div>
             {entry.item_description && (
-              <p className="text-sm text-gray-700 mt-2">{entry.item_description}</p>
+              <p className="text-sm text-stone-700 dark:text-stone-300 mt-2">{entry.item_description}</p>
             )}
           </div>
         )}
 
         {/* Shipping Details (for returns) */}
         {isSupplierReturn && (summary.courier || summary.trackingNumber) && (
-          <div className="bg-red-50 rounded-lg p-3 border border-red-200 mb-4">
+          <div className="bg-[hsl(var(--destructive)/0.08)] rounded-lg p-3 border border-[hsl(var(--destructive)/0.3)] mb-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
               {summary.courier && (
                 <div>
-                  <span className="font-semibold text-red-900">Courier:</span>
-                  <span className="ml-2 text-gray-700">{summary.courier}</span>
+                  <span className="font-semibold text-destructive">Courier:</span>
+                  <span className="ml-2 text-stone-700 dark:text-stone-300">{summary.courier}</span>
                 </div>
               )}
               {summary.trackingNumber && summary.trackingNumber !== 'N/A' && (
                 <div>
-                  <span className="font-semibold text-red-900">Tracking:</span>
-                  <span className="ml-2 text-gray-700 font-mono">{summary.trackingNumber}</span>
+                  <span className="font-semibold text-destructive">Tracking:</span>
+                  <span className="ml-2 text-stone-700 dark:text-stone-300 font-mono">{summary.trackingNumber}</span>
                 </div>
               )}
             </div>
@@ -430,8 +433,8 @@ const TimelineEntry = ({
 
         {/* Notes Preview */}
         {summary.notes && (
-          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200 mb-4">
-            <p className="text-sm text-gray-700 italic">
+          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-lg p-3 border border-border mb-4">
+            <p className="text-sm text-stone-700 dark:text-stone-300 italic">
               📝 {summary.notes}
             </p>
           </div>
@@ -455,7 +458,7 @@ const TimelineEntry = ({
                     const imgUrl = convertToApiUrl(img);
                     onViewImage && onViewImage(imgUrl, itemImages.length > 1 ? `Item ${idx + 1} · Photo ${imgIdx + 1}` : `Item ${idx + 1}`);
                   }}
-                  className="bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <ImageIcon className="w-3 h-3 mr-1" />
                   {itemImages.length > 1 ? `Item ${idx + 1}·${imgIdx + 1}` : `Item ${idx + 1}`}
@@ -474,7 +477,7 @@ const TimelineEntry = ({
                       const imgUrl = convertToApiUrl(img);
                       onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
                     }}
-                    className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                   >
                     <FileText className="w-3 h-3 mr-1" />
                     Page {idx + 1}
@@ -490,7 +493,7 @@ const TimelineEntry = ({
                       a.target = '_blank';
                       a.click();
                     }}
-                    className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5"
+                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-blue-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-2 py-1.5"
                     title="Download"
                   >
                     <Download className="w-3 h-3" />
@@ -506,7 +509,7 @@ const TimelineEntry = ({
                     const imgUrl = convertToApiUrl(entry.voucher_image);
                     onViewImage && onViewImage(imgUrl, 'Voucher');
                   }}
-                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <FileText className="w-3 h-3 mr-1" />
                   Voucher
@@ -522,7 +525,7 @@ const TimelineEntry = ({
                     a.target = '_blank';
                     a.click();
                   }}
-                  className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-2 py-1.5"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-blue-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-2 py-1.5"
                   title="Download"
                 >
                   <Download className="w-3 h-3" />
@@ -543,7 +546,7 @@ const TimelineEntry = ({
                     const imgUrl = convertToApiUrl(img);
                     onViewImage && onViewImage(imgUrl, arr.length > 1 ? `Settlement Voucher ${idx + 1}` : 'Settlement Voucher');
                   }}
-                  className="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <FileText className="w-3 h-3 mr-1" />
                   {arr.length > 1 ? `Voucher ${idx + 1}` : 'Voucher'}
@@ -557,7 +560,7 @@ const TimelineEntry = ({
                   e.stopPropagation();
                   onDownloadPDF && onDownloadPDF(entry.id);
                 }}
-                className="bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-blue-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
               >
                 <Download className="w-3 h-3 mr-1" />
                 PDF
@@ -588,7 +591,7 @@ const TimelineEntry = ({
                     console.error('Error downloading return PDF:', error);
                   }
                 }}
-                className="bg-red-100 hover:bg-red-200 text-red-800 rounded-full px-3 py-1.5 text-xs font-semibold"
+                className="bg-[hsl(var(--destructive)/0.08)] hover:bg-red-200 text-destructive rounded-full px-3 py-1.5 text-xs font-semibold"
               >
                 <Download className="w-3 h-3 mr-1" />
                 Return PDF
@@ -605,7 +608,7 @@ const TimelineEntry = ({
                   e.stopPropagation();
                   onAttachImages && onAttachImages(entry, isSettlement ? 'settlement' : 'entry');
                 }}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-4 py-2 font-semibold"
+                className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-lg px-4 py-2 font-semibold"
                 title="Upload voucher or jewellery photos onto this record"
               >
                 <ImagePlus className="w-4 h-4 mr-1" />
@@ -619,7 +622,7 @@ const TimelineEntry = ({
                   e.stopPropagation();
                   onEdit && onEdit(entry);
                 }}
-                className="bg-amber-600 hover:bg-amber-700 text-white rounded-lg px-4 py-2 font-semibold"
+                className="bg-[#B58A3A] hover:bg-amber-700 text-white rounded-lg px-4 py-2 font-semibold"
               >
                 <Edit2 className="w-4 h-4 mr-1" />
                 Edit
@@ -638,7 +641,7 @@ const TimelineEntry = ({
                     entry.entry_date || entry.settlement_date || entry.return_date || entry.date
                   );
                 }}
-                className="bg-red-600 hover:bg-red-700 text-white rounded-lg px-4 py-2 font-semibold"
+                className="bg-destructive hover:bg-destructive text-white rounded-lg px-4 py-2 font-semibold"
               >
                 <Trash2 className="w-4 h-4 mr-1" />
                 Delete
@@ -650,21 +653,21 @@ const TimelineEntry = ({
 
       {/* EXPANDED DETAILS */}
       {isExpanded && !isSettlement && entry.items && entry.items.length > 0 && (
-        <div className="border-t border-gray-200 bg-white/50 p-6 space-y-3">
-          <h4 className="font-bold text-gray-900 mb-3">Item Details</h4>
+        <div className="border-t border-stone-200 bg-white/50 p-6 space-y-3">
+          <h4 className="font-bold text-stone-900 dark:text-stone-100 mb-3">Item Details</h4>
           {entry.items.map((item, idx) => (
-            <div key={idx} className="bg-white rounded-xl p-5 border-2 border-purple-200 shadow-sm">
+            <div key={idx} className="bg-white rounded-xl p-5 border-2 border-border shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-white flex items-center justify-center text-lg font-bold shadow-md">
+                  <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center text-lg font-bold shadow-md">
                     I{idx + 1}
                   </div>
                   <div>
-                    <h5 className="font-bold text-gray-900 text-lg">
+                    <h5 className="font-bold text-stone-900 dark:text-stone-100 text-lg">
                       {item.item_description || `Item ${idx + 1}`}
                     </h5>
                     {item.item_type && (
-                      <p className="text-xs text-purple-600 font-semibold uppercase">
+                      <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold uppercase">
                         {item.item_type}
                       </p>
                     )}
@@ -679,7 +682,7 @@ const TimelineEntry = ({
                       const imgUrl = convertToApiUrl(img);
                       onViewImage && onViewImage(imgUrl, arr.length > 1 ? `${item.item_description || `Item ${idx + 1}`} · Photo ${imgIdx + 1}` : (item.item_description || `Item ${idx + 1}`));
                     }}
-                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold mr-2"
+                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] px-4 py-2 rounded-lg font-semibold mr-2"
                   >
                     <ImageIcon className="w-4 h-4 mr-2" />
                     {arr.length > 1 ? `Photo ${imgIdx + 1}` : 'View Image'}
@@ -690,33 +693,33 @@ const TimelineEntry = ({
               {/* Main Weight & Purity Grid */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-3">
                 {/* Purity */}
-                <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-lg p-3 border-2 border-purple-200">
-                  <p className="text-xs text-purple-700 font-bold mb-1 uppercase tracking-wide">Purity</p>
-                  <p className="text-2xl font-bold text-purple-900">{item.purity}%</p>
+                <div className="bg-muted rounded-lg p-3 border-2 border-border">
+                  <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-bold mb-1 uppercase tracking-wide">Purity</p>
+                  <p className="text-2xl font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{item.purity}%</p>
                 </div>
 
                 {/* Gross Weight */}
-                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-3 border-2 border-blue-200">
-                  <p className="text-xs text-blue-700 font-bold mb-1 uppercase tracking-wide">Gross Wt.</p>
-                  <p className="text-2xl font-bold text-blue-900">{parseFloat(item.gross_weight || 0).toFixed(3)}g</p>
+                <div className="bg-muted rounded-lg p-3 border-2 border-border">
+                  <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-bold mb-1 uppercase tracking-wide">Gross Wt.</p>
+                  <p className="text-2xl font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{parseFloat(item.gross_weight || 0).toFixed(3)}g</p>
                 </div>
 
                 {/* Net Weight */}
-                <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-3 border-2 border-green-200">
-                  <p className="text-xs text-green-700 font-bold mb-1 uppercase tracking-wide">Net Wt.</p>
-                  <p className="text-2xl font-bold text-green-900">{parseFloat(item.net_weight || 0).toFixed(3)}g</p>
+                <div className="bg-[hsl(var(--success)/0.08)] rounded-lg p-3 border-2 border-[hsl(var(--success)/0.3)]">
+                  <p className="text-xs text-[hsl(var(--success))] font-bold mb-1 uppercase tracking-wide">Net Wt.</p>
+                  <p className="text-2xl font-bold text-[hsl(var(--success))]">{parseFloat(item.net_weight || 0).toFixed(3)}g</p>
                 </div>
 
                 {/* Wastage % */}
-                <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-3 border-2 border-orange-200">
-                  <p className="text-xs text-orange-700 font-bold mb-1 uppercase tracking-wide">Wastage %</p>
-                  <p className="text-2xl font-bold text-orange-900">{parseFloat(item.wastage_percent || 0).toFixed(1)}%</p>
+                <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-3 border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
+                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-bold mb-1 uppercase tracking-wide">Wastage %</p>
+                  <p className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{parseFloat(item.wastage_percent || 0).toFixed(1)}%</p>
                 </div>
 
                 {/* Fine Payable */}
-                <div className="bg-gradient-to-br from-amber-50 to-yellow-50 rounded-lg p-3 border-2 border-amber-300 shadow-md">
-                  <p className="text-xs text-amber-700 font-bold mb-1 uppercase tracking-wide">Fine Payable</p>
-                  <p className="text-2xl font-bold text-amber-900">{parseFloat(item.fine_payable || 0).toFixed(3)}g</p>
+                <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-lg p-3 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] shadow-md">
+                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-bold mb-1 uppercase tracking-wide">Fine Payable</p>
+                  <p className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{parseFloat(item.fine_payable || 0).toFixed(3)}g</p>
                 </div>
               </div>
 
@@ -724,68 +727,68 @@ const TimelineEntry = ({
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {/* Ghat/Rhodium Weight */}
                 {(item.ghat_weight !== undefined && item.ghat_weight !== null && parseFloat(item.ghat_weight) !== 0) && (
-                  <div className="bg-gradient-to-br from-cyan-50 to-teal-50 rounded-lg p-3 border-2 border-cyan-200">
-                    <p className="text-xs text-cyan-700 font-bold mb-1 uppercase tracking-wide">Ghat/Rhodium</p>
-                    <p className="text-xl font-bold text-cyan-900">{parseFloat(item.ghat_weight).toFixed(3)}g</p>
+                  <div className="bg-muted rounded-lg p-3 border-2 border-border">
+                    <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-bold mb-1 uppercase tracking-wide">Ghat/Rhodium</p>
+                    <p className="text-xl font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{parseFloat(item.ghat_weight).toFixed(3)}g</p>
                   </div>
                 )}
 
                 {/* Extra Charges */}
                 {(item.extra_charges !== undefined && item.extra_charges !== null && parseFloat(item.extra_charges) !== 0) && (
-                  <div className="bg-gradient-to-br from-red-50 to-pink-50 rounded-lg p-3 border-2 border-red-200">
-                    <p className="text-xs text-red-700 font-bold mb-1 uppercase tracking-wide">Extra Charges</p>
-                    <p className="text-xl font-bold text-red-900">₹{parseFloat(item.extra_charges).toLocaleString('en-IN')}</p>
+                  <div className="bg-[hsl(var(--destructive)/0.08)] rounded-lg p-3 border-2 border-[hsl(var(--destructive)/0.3)]">
+                    <p className="text-xs text-destructive font-bold mb-1 uppercase tracking-wide">Extra Charges</p>
+                    <p className="text-xl font-bold text-destructive">₹{parseFloat(item.extra_charges).toLocaleString('en-IN')}</p>
                   </div>
                 )}
 
                 {/* Box Number */}
                 {item.box_number && (
-                  <div className="bg-gradient-to-br from-gray-50 to-slate-50 rounded-lg p-3 border-2 border-gray-200">
-                    <p className="text-xs text-gray-700 font-bold mb-1 uppercase tracking-wide">Box Number</p>
-                    <p className="text-xl font-bold text-gray-900">{item.box_number}</p>
+                  <div className="bg-muted rounded-lg p-3 border-2 border-stone-200">
+                    <p className="text-xs text-stone-700 dark:text-stone-300 font-bold mb-1 uppercase tracking-wide">Box Number</p>
+                    <p className="text-xl font-bold text-stone-900 dark:text-stone-100">{item.box_number}</p>
                   </div>
                 )}
 
                 {/* Melting % */}
                 {(item.melting_percent !== undefined && item.melting_percent !== null && parseFloat(item.melting_percent) !== 0) && (
-                  <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-lg p-3 border-2 border-indigo-200">
-                    <p className="text-xs text-indigo-700 font-bold mb-1 uppercase tracking-wide">Melting %</p>
-                    <p className="text-xl font-bold text-indigo-900">{parseFloat(item.melting_percent).toFixed(2)}%</p>
+                  <div className="bg-muted rounded-lg p-3 border-2 border-border">
+                    <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-bold mb-1 uppercase tracking-wide">Melting %</p>
+                    <p className="text-xl font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{parseFloat(item.melting_percent).toFixed(2)}%</p>
                   </div>
                 )}
               </div>
 
               {/* Formula Breakdown */}
-              <div className="mt-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border-2 border-blue-200">
-                <p className="text-xs text-blue-700 font-bold mb-2 uppercase tracking-wide flex items-center gap-2">
+              <div className="mt-4 bg-muted rounded-lg p-4 border-2 border-border">
+                <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-bold mb-2 uppercase tracking-wide flex items-center gap-2">
                   <Scale className="w-4 h-4" />
                   Calculation Breakdown
                 </p>
-                <div className="font-mono text-sm text-gray-800 space-y-1">
+                <div className="font-mono text-sm text-stone-800 dark:text-stone-100 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-blue-600 font-semibold">Fine = </span>
+                    <span className="text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold">Fine = </span>
                     <span>
                       ({parseFloat(item.net_weight || 0).toFixed(3)}g Net × ({parseFloat(item.purity || 0).toFixed(1)}% + {parseFloat(item.wastage_percent || 0).toFixed(1)}% Wastage) / 100)
                     </span>
                   </div>
                   {(item.ghat_weight && parseFloat(item.ghat_weight) !== 0) && (
-                    <div className="flex items-center gap-2 text-cyan-700">
+                    <div className="flex items-center gap-2 text-[#5C4A3F] dark:text-[#CBBBA9]">
                       <span className="font-semibold">+ Ghat:</span>
                       <span>{parseFloat(item.ghat_weight).toFixed(3)}g</span>
                     </div>
                   )}
-                  <div className="flex items-center gap-2 border-t-2 border-blue-300 pt-2 mt-2">
-                    <span className="text-amber-700 font-bold">Total Fine Payable = </span>
-                    <span className="text-amber-900 font-bold text-lg">{parseFloat(item.fine_payable || 0).toFixed(3)}g</span>
+                  <div className="flex items-center gap-2 border-t-2 border-border pt-2 mt-2">
+                    <span className="text-[#9C7530] dark:text-[#C89B4B] font-bold">Total Fine Payable = </span>
+                    <span className="text-[#9C7530] dark:text-[#C89B4B] font-bold text-lg">{parseFloat(item.fine_payable || 0).toFixed(3)}g</span>
                   </div>
                 </div>
               </div>
 
               {/* Item Notes */}
               {item.notes && (
-                <div className="mt-3 bg-gradient-to-r from-gray-50 to-slate-50 rounded-lg p-3 border-2 border-gray-200">
-                  <p className="text-xs text-gray-700 font-bold mb-1 uppercase tracking-wide">Notes</p>
-                  <p className="text-sm text-gray-800 italic">{item.notes}</p>
+                <div className="mt-3 bg-muted rounded-lg p-3 border-2 border-stone-200">
+                  <p className="text-xs text-stone-700 dark:text-stone-300 font-bold mb-1 uppercase tracking-wide">Notes</p>
+                  <p className="text-sm text-stone-800 dark:text-stone-100 italic">{item.notes}</p>
                 </div>
               )}
             </div>

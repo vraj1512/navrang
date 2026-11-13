@@ -13,8 +13,8 @@ const MAX_DOTS = 6;
 
 function Dot({ filled }) {
   return (
-    <div className={`w-3.5 h-3.5 rounded-full border-2 border-slate-400 transition-all duration-150 ${
-      filled ? 'bg-slate-700 border-slate-700 scale-110' : 'bg-transparent'
+    <div className={`w-3.5 h-3.5 rounded-full border-2 border-stone-400 transition-colors duration-150 ${
+      filled ? 'bg-stone-700 border-stone-700 scale-110' : 'bg-transparent'
     }`} />
   );
 }
@@ -145,7 +145,7 @@ export default function SecondFirmModal({ onClose, mode = 'switch' }) {
                   <button
                     key="cancel"
                     onClick={() => contextRef.current.onClose()}
-                    className="flex items-center justify-center text-slate-400 text-xs font-semibold hover:text-white transition-colors active:scale-95"
+                    className="flex items-center justify-center text-stone-500 dark:text-stone-400 text-xs font-semibold hover:text-white transition-colors active:scale-95"
                     style={{ width: 72, height: 72, borderRadius: '50%' }}
                   >
                     Cancel
@@ -168,7 +168,7 @@ export default function SecondFirmModal({ onClose, mode = 'switch' }) {
                 <button
                   key={key}
                   onClick={() => pressKey(key)}
-                  className="flex items-center justify-center font-light text-white transition-all active:scale-90 active:bg-white/25"
+                  className="flex items-center justify-center font-light text-white transition-colors active:scale-90 active:bg-white/25"
                   style={{
                     width: 72, height: 72,
                     borderRadius: '50%',

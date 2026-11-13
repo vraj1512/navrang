@@ -264,9 +264,9 @@ const CashFlow = () => {
 
   const getStatusBadge = (status) => {
     const styles = {
-      pending: 'bg-amber-100 text-amber-700 border-amber-200',
-      approved: 'bg-green-100 text-green-700 border-green-200',
-      rejected: 'bg-red-100 text-red-700 border-red-200'
+      pending: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+      approved: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
+      rejected: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]'
     };
     const icons = {
       pending: Clock,
@@ -284,13 +284,13 @@ const CashFlow = () => {
 
   const getPaymentMethodBadge = (method) => {
     const styles = {
-      cash: 'bg-emerald-100 text-emerald-700',
-      bank: 'bg-blue-100 text-blue-700',
-      upi: 'bg-purple-100 text-purple-700',
-      card: 'bg-orange-100 text-orange-700'
+      cash: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',
+      bank: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
+      upi: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',
+      card: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
     };
     return (
-      <span className={`px-2 py-0.5 rounded text-xs font-medium ${styles[method] || 'bg-gray-100 text-gray-700'}`}>
+      <span className={`px-2 py-0.5 rounded text-xs font-medium ${styles[method] || 'bg-stone-100 text-stone-700 dark:text-stone-300'}`}>
         {method.toUpperCase()}
       </span>
     );
@@ -299,25 +299,25 @@ const CashFlow = () => {
   const activeUsers = users.filter(u => u.is_active);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 pb-24">
+    <div className="min-h-screen bg-muted pb-24">
       {/* Header */}
-      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-40">
+      <div className="bg-card border-b border-stone-200 dark:border-stone-700 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => navigate(-1)}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
                 title="Go back"
               >
-                <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                <ArrowLeft className="w-5 h-5 text-stone-600 dark:text-stone-400" />
               </button>
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[hsl(var(--success))] flex items-center justify-center">
                 <Wallet className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-gray-900 dark:text-white">Cash Flow</h1>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Track money across accounts</p>
+                <h1 className="text-xl font-bold text-stone-900 dark:text-white">Cash Flow</h1>
+                <p className="text-xs text-stone-500 dark:text-stone-400">Track money across accounts</p>
               </div>
             </div>
             <button
@@ -326,9 +326,9 @@ const CashFlow = () => {
                 fetchUsers();
                 if (activeTab === 'entries') fetchEntries();
               }}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+              className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
             >
-              <RefreshCw className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+              <RefreshCw className="w-5 h-5 text-stone-600 dark:text-stone-400" />
             </button>
           </div>
 
@@ -338,15 +338,15 @@ const CashFlow = () => {
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
+                className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
                   activeTab === tab
-                    ? 'bg-emerald-600 text-white shadow-md'
-                    : 'bg-slate-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-600'
+                    ? 'bg-[hsl(var(--success))] text-white shadow-md'
+                    : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-600'
                 }`}
               >
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
                 {tab === 'entries' && summary.pending_approvals > 0 && (
-                  <span className="ml-2 px-1.5 py-0.5 bg-amber-500 text-white text-xs rounded-full">
+                  <span className="ml-2 px-1.5 py-0.5 bg-[#B58A3A] text-white text-xs rounded-full">
                     {summary.pending_approvals}
                   </span>
                 )}
@@ -362,13 +362,13 @@ const CashFlow = () => {
           <div className="space-y-6">
             {/* Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="bg-gradient-to-br from-emerald-500 to-green-600 p-4 text-white">
+              <Card className="bg-[hsl(var(--success))] p-4 text-white">
                 <p className="text-sm opacity-80">Total Balance</p>
                 <p className="text-2xl font-bold mt-1">{formatCurrency(summary.total_balance)}</p>
                 <p className="text-xs opacity-70 mt-1">Across {summary.active_users} accounts</p>
               </Card>
 
-              <Card className="bg-gradient-to-br from-blue-500 to-blue-600 p-4 text-white">
+              <Card className="bg-primary p-4 text-white">
                 <div className="flex items-center gap-2">
                   <ArrowDownCircle className="w-5 h-5 opacity-80" />
                   <p className="text-sm opacity-80">Total In</p>
@@ -376,7 +376,7 @@ const CashFlow = () => {
                 <p className="text-2xl font-bold mt-1">{formatCurrency(summary.total_in)}</p>
               </Card>
 
-              <Card className="bg-gradient-to-br from-orange-500 to-red-500 p-4 text-white">
+              <Card className="bg-[#B58A3A] p-4 text-white">
                 <div className="flex items-center gap-2">
                   <ArrowUpCircle className="w-5 h-5 opacity-80" />
                   <p className="text-sm opacity-80">Total Out</p>
@@ -384,7 +384,7 @@ const CashFlow = () => {
                 <p className="text-2xl font-bold mt-1">{formatCurrency(summary.total_out)}</p>
               </Card>
 
-              <Card className={`p-4 text-white ${summary.pending_approvals > 0 ? 'bg-gradient-to-br from-amber-500 to-yellow-500' : 'bg-gradient-to-br from-gray-500 to-gray-600'}`}>
+              <Card className={`p-4 text-white ${summary.pending_approvals > 0 ? 'bg-[#B58A3A]' : 'bg-primary'}`}>
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 opacity-80" />
                   <p className="text-sm opacity-80">Pending</p>
@@ -398,7 +398,7 @@ const CashFlow = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowEntryModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-colors"
+                className="flex items-center gap-2 px-4 py-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white rounded-lg font-medium transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 New Entry
@@ -410,7 +410,7 @@ const CashFlow = () => {
                     setUserForm({ name: '', description: '' });
                     setShowUserModal(true);
                   }}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                  className="flex items-center gap-2 px-4 py-2 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-lg font-medium transition-colors"
                 >
                   <Users className="w-4 h-4" />
                   Add Account
@@ -420,19 +420,19 @@ const CashFlow = () => {
 
             {/* Users List with Balances */}
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <h3 className="text-lg font-semibold text-stone-900 dark:text-white mb-4 flex items-center gap-2">
                 <Users className="w-5 h-5" />
                 Accounts & Balances
               </h3>
 
               {loading ? (
                 <div className="text-center py-8">
-                  <RefreshCw className="w-8 h-8 animate-spin mx-auto text-emerald-600" />
+                  <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[hsl(var(--success))]" />
                 </div>
               ) : activeUsers.length === 0 ? (
                 <Card className="p-8 text-center">
-                  <Wallet className="w-12 h-12 mx-auto text-gray-400 mb-3" />
-                  <p className="text-gray-500 dark:text-gray-400">No accounts yet. Add one to get started.</p>
+                  <Wallet className="w-12 h-12 mx-auto text-stone-500 dark:text-stone-400 mb-3" />
+                  <p className="text-stone-500 dark:text-stone-400">No accounts yet. Add one to get started.</p>
                 </Card>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -440,40 +440,40 @@ const CashFlow = () => {
                     <Card key={u.id} className="p-4 hover:shadow-lg transition-shadow">
                       <div className="flex items-start justify-between">
                         <div>
-                          <h4 className="font-semibold text-gray-900 dark:text-white">{u.name}</h4>
+                          <h4 className="font-semibold text-stone-900 dark:text-white">{u.name}</h4>
                           {u.description && (
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{u.description}</p>
+                            <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">{u.description}</p>
                           )}
                         </div>
-                        <div className={`p-2 rounded-lg ${u.current_balance >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20'}`}>
+                        <div className={`p-2 rounded-lg ${u.current_balance >= 0 ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]' : 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]'}`}>
                           {u.current_balance >= 0 ? (
-                            <TrendingUp className="w-5 h-5 text-green-600 dark:text-green-400" />
+                            <TrendingUp className="w-5 h-5 text-[hsl(var(--success))]" />
                           ) : (
-                            <TrendingDown className="w-5 h-5 text-red-600 dark:text-red-400" />
+                            <TrendingDown className="w-5 h-5 text-destructive" />
                           )}
                         </div>
                       </div>
 
                       <div className="mt-4 space-y-2">
                         <div className="flex justify-between text-sm">
-                          <span className="text-gray-500">Balance</span>
-                          <span className={`font-semibold ${u.current_balance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          <span className="text-stone-500 dark:text-stone-400">Balance</span>
+                          <span className={`font-semibold ${u.current_balance >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
                             {formatCurrency(u.current_balance)}
                           </span>
                         </div>
-                        <div className="flex justify-between text-xs text-gray-500">
+                        <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400">
                           <span>In: {formatCurrency(u.total_in)}</span>
                           <span>Out: {formatCurrency(u.total_out)}</span>
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex justify-end gap-2">
+                      <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-700 flex justify-end gap-2">
                         <button
                           onClick={() => {
                             setEntryForm({ ...entryForm, user_id: u.id, entry_type: 'in' });
                             setShowEntryModal(true);
                           }}
-                          className="p-1.5 rounded hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600"
+                          className="p-1.5 rounded hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]"
                           title="Add In"
                         >
                           <ArrowDownCircle className="w-4 h-4" />
@@ -483,7 +483,7 @@ const CashFlow = () => {
                             setEntryForm({ ...entryForm, user_id: u.id, entry_type: 'out' });
                             setShowEntryModal(true);
                           }}
-                          className="p-1.5 rounded hover:bg-red-100 dark:hover:bg-red-900/20 text-red-600"
+                          className="p-1.5 rounded hover:bg-[hsl(var(--destructive)/0.08)] dark:hover:bg-[hsl(var(--destructive)/0.1)] text-destructive"
                           title="Add Out"
                         >
                           <ArrowUpCircle className="w-4 h-4" />
@@ -496,14 +496,14 @@ const CashFlow = () => {
                                 setUserForm({ name: u.name, description: u.description || '' });
                                 setShowUserModal(true);
                               }}
-                              className="p-1.5 rounded hover:bg-blue-100 dark:hover:bg-blue-900/20 text-blue-600"
+                              className="p-1.5 rounded hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]"
                               title="Edit"
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleToggleUserActive(u.id, u.is_active)}
-                              className={`p-1.5 rounded ${u.is_active ? 'hover:bg-amber-100 dark:hover:bg-amber-900/20 text-amber-600' : 'hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600'}`}
+                              className={`p-1.5 rounded ${u.is_active ? 'hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] dark:hover:bg-amber-900/20 text-[#9C7530] dark:text-[#C89B4B]' : 'hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]'}`}
                               title={u.is_active ? 'Deactivate' : 'Activate'}
                             >
                               {u.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
@@ -526,11 +526,11 @@ const CashFlow = () => {
             <Card className="p-4">
               <div className="flex flex-wrap gap-3 items-end">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Account</label>
+                  <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Account</label>
                   <select
                     value={filters.user_id}
                     onChange={(e) => setFilters({ ...filters, user_id: e.target.value })}
-                    className="px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm"
+                    className="px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700 text-sm"
                   >
                     <option value="">All Accounts</option>
                     {activeUsers.map((u) => (
@@ -540,11 +540,11 @@ const CashFlow = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
+                  <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Status</label>
                   <select
                     value={filters.status}
                     onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                    className="px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm"
+                    className="px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700 text-sm"
                   >
                     <option value="">All Status</option>
                     <option value="pending">Pending</option>
@@ -554,11 +554,11 @@ const CashFlow = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Type</label>
+                  <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Type</label>
                   <select
                     value={filters.entry_type}
                     onChange={(e) => setFilters({ ...filters, entry_type: e.target.value })}
-                    className="px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm"
+                    className="px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700 text-sm"
                   >
                     <option value="">All Types</option>
                     <option value="in">In (Received)</option>
@@ -571,14 +571,14 @@ const CashFlow = () => {
                     setFilters({ user_id: '', status: '', entry_type: '' });
                     setEntryPage(1);
                   }}
-                  className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900"
+                  className="px-3 py-2 text-sm text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100"
                 >
                   Clear
                 </button>
 
                 <button
                   onClick={() => setShowEntryModal(true)}
-                  className="ml-auto flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm"
+                  className="ml-auto flex items-center gap-2 px-4 py-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white rounded-lg font-medium text-sm"
                 >
                   <Plus className="w-4 h-4" />
                   New Entry
@@ -589,12 +589,12 @@ const CashFlow = () => {
             {/* Entries List */}
             {loading ? (
               <div className="text-center py-8">
-                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-emerald-600" />
+                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[hsl(var(--success))]" />
               </div>
             ) : entries.length === 0 ? (
               <Card className="p-8 text-center">
-                <AlertCircle className="w-12 h-12 mx-auto text-gray-400 mb-3" />
-                <p className="text-gray-500">No entries found</p>
+                <AlertCircle className="w-12 h-12 mx-auto text-stone-500 dark:text-stone-400 mb-3" />
+                <p className="text-stone-500 dark:text-stone-400">No entries found</p>
               </Card>
             ) : (
               <div className="space-y-3">
@@ -602,25 +602,25 @@ const CashFlow = () => {
                   <Card key={entry.id} className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${entry.entry_type === 'in' ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20'}`}>
+                        <div className={`p-2 rounded-lg ${entry.entry_type === 'in' ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]' : 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]'}`}>
                           {entry.entry_type === 'in' ? (
-                            <ArrowDownCircle className="w-5 h-5 text-green-600" />
+                            <ArrowDownCircle className="w-5 h-5 text-[hsl(var(--success))]" />
                           ) : (
-                            <ArrowUpCircle className="w-5 h-5 text-red-600" />
+                            <ArrowUpCircle className="w-5 h-5 text-destructive" />
                           )}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-gray-900 dark:text-white">
+                            <span className="font-semibold text-stone-900 dark:text-white">
                               {formatCurrency(entry.amount)}
                             </span>
                             {getStatusBadge(entry.status)}
                             {getPaymentMethodBadge(entry.payment_method)}
                           </div>
-                          <p className="text-sm text-gray-500 mt-0.5">
+                          <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
                             {entry.user_name} • {entry.description || 'No description'}
                           </p>
-                          <p className="text-xs text-gray-400 mt-0.5">
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                             By {entry.created_by_name} • {new Date(entry.entry_date).toLocaleDateString('en-IN')}
                           </p>
                         </div>
@@ -632,7 +632,7 @@ const CashFlow = () => {
                             <button
                               onClick={() => handleApproveEntry(entry.id)}
                               disabled={actioningId === entry.id}
-                              className="p-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="p-2 rounded-lg hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] disabled:opacity-40 disabled:cursor-not-allowed"
                               title="Approve"
                             >
                               <CheckCircle className="w-5 h-5" />
@@ -640,7 +640,7 @@ const CashFlow = () => {
                             <button
                               onClick={() => handleRejectEntry(entry.id)}
                               disabled={actioningId === entry.id}
-                              className="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/20 text-red-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="p-2 rounded-lg hover:bg-[hsl(var(--destructive)/0.08)] dark:hover:bg-[hsl(var(--destructive)/0.1)] text-destructive disabled:opacity-40 disabled:cursor-not-allowed"
                               title="Reject"
                             >
                               <XCircle className="w-5 h-5" />
@@ -651,7 +651,7 @@ const CashFlow = () => {
                           <button
                             onClick={() => handleDeleteEntry(entry.id)}
                             disabled={actioningId === entry.id}
-                            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 text-stone-500 dark:text-stone-400 hover:text-destructive disabled:opacity-40 disabled:cursor-not-allowed"
                             title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -693,7 +693,7 @@ const CashFlow = () => {
         {activeTab === 'users' && isAdmin() && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h3 className="text-lg font-semibold text-stone-900 dark:text-white">
                 Manage Accounts ({users.length})
               </h3>
               <button
@@ -702,7 +702,7 @@ const CashFlow = () => {
                   setUserForm({ name: '', description: '' });
                   setShowUserModal(true);
                 }}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium"
+                className="flex items-center gap-2 px-4 py-2 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-lg font-medium"
               >
                 <Plus className="w-4 h-4" />
                 Add Account
@@ -714,14 +714,14 @@ const CashFlow = () => {
                 <Card key={u.id} className="p-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className={`w-3 h-3 rounded-full ${u.is_active ? 'bg-green-500' : 'bg-gray-400'}`} />
+                      <div className={`w-3 h-3 rounded-full ${u.is_active ? 'bg-[hsl(var(--success))]' : 'bg-stone-400'}`} />
                       <div>
-                        <p className="font-medium text-gray-900 dark:text-white">{u.name}</p>
-                        <p className="text-sm text-gray-500">{u.description || 'No description'}</p>
+                        <p className="font-medium text-stone-900 dark:text-white">{u.name}</p>
+                        <p className="text-sm text-stone-500 dark:text-stone-400">{u.description || 'No description'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className={`font-semibold ${u.current_balance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      <span className={`font-semibold ${u.current_balance >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
                         {formatCurrency(u.current_balance)}
                       </span>
                       <div className="flex gap-1">
@@ -731,25 +731,25 @@ const CashFlow = () => {
                             setUserForm({ name: u.name, description: u.description || '' });
                             setShowUserModal(true);
                           }}
-                          className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                          className="p-2 rounded hover:bg-stone-100 dark:hover:bg-stone-700"
                         >
-                          <Edit className="w-4 h-4 text-gray-600" />
+                          <Edit className="w-4 h-4 text-stone-600 dark:text-stone-300" />
                         </button>
                         <button
                           onClick={() => handleToggleUserActive(u.id, u.is_active)}
-                          className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                          className="p-2 rounded hover:bg-stone-100 dark:hover:bg-stone-700"
                         >
                           {u.is_active ? (
-                            <XCircle className="w-4 h-4 text-amber-600" />
+                            <XCircle className="w-4 h-4 text-[#9C7530] dark:text-[#C89B4B]" />
                           ) : (
-                            <CheckCircle className="w-4 h-4 text-green-600" />
+                            <CheckCircle className="w-4 h-4 text-[hsl(var(--success))]" />
                           )}
                         </button>
                         <button
                           onClick={() => handleDeleteUser(u.id)}
-                          className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+                          className="p-2 rounded hover:bg-stone-100 dark:hover:bg-stone-700"
                         >
-                          <Trash2 className="w-4 h-4 text-red-600" />
+                          <Trash2 className="w-4 h-4 text-destructive" />
                         </button>
                       </div>
                     </div>
@@ -767,33 +767,33 @@ const CashFlow = () => {
           <Card className="w-full max-w-md p-6">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">{editingUser ? 'Edit Account' : 'Add New Account'}</h3>
-              <button onClick={() => setShowUserModal(false)} className="p-1 hover:bg-gray-100 rounded">
+              <button onClick={() => setShowUserModal(false)} className="p-1 hover:bg-stone-100 rounded">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Name *
                 </label>
                 <input
                   type="text"
                   value={userForm.name}
                   onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                   placeholder="e.g., User A, Bank Account, Cash Box"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Description
                 </label>
                 <textarea
                   value={userForm.description}
                   onChange={(e) => setUserForm({ ...userForm, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                   rows={2}
                   placeholder="Optional notes"
                 />
@@ -803,13 +803,13 @@ const CashFlow = () => {
             <div className="flex justify-end gap-2 mt-6">
               <button
                 onClick={() => setShowUserModal(false)}
-                className="px-4 py-2 border border-gray-200 dark:border-gray-600 rounded-lg"
+                className="px-4 py-2 border border-stone-200 dark:border-stone-600 rounded-lg"
               >
                 Cancel
               </button>
               <button
                 onClick={editingUser ? handleUpdateUser : handleCreateUser}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium"
+                className="px-4 py-2 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-lg font-medium"
               >
                 {editingUser ? 'Update' : 'Create'}
               </button>
@@ -824,20 +824,20 @@ const CashFlow = () => {
           <Card className="w-full max-w-md p-6">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">New Entry</h3>
-              <button onClick={() => setShowEntryModal(false)} className="p-1 hover:bg-gray-100 rounded">
+              <button onClick={() => setShowEntryModal(false)} className="p-1 hover:bg-stone-100 rounded">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Account *
                 </label>
                 <select
                   value={entryForm.user_id}
                   onChange={(e) => setEntryForm({ ...entryForm, user_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                 >
                   <option value="">Select account</option>
                   {activeUsers.map((u) => (
@@ -847,7 +847,7 @@ const CashFlow = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Type *
                 </label>
                 <div className="flex gap-2">
@@ -856,8 +856,8 @@ const CashFlow = () => {
                     onClick={() => setEntryForm({ ...entryForm, entry_type: 'in' })}
                     className={`flex-1 py-2 rounded-lg font-medium flex items-center justify-center gap-2 ${
                       entryForm.entry_type === 'in'
-                        ? 'bg-green-600 text-white'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600'
+                        ? 'bg-[hsl(var(--success))] text-white'
+                        : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300'
                     }`}
                   >
                     <ArrowDownCircle className="w-4 h-4" />
@@ -868,8 +868,8 @@ const CashFlow = () => {
                     onClick={() => setEntryForm({ ...entryForm, entry_type: 'out' })}
                     className={`flex-1 py-2 rounded-lg font-medium flex items-center justify-center gap-2 ${
                       entryForm.entry_type === 'out'
-                        ? 'bg-red-600 text-white'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-600'
+                        ? 'bg-destructive text-white'
+                        : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300'
                     }`}
                   >
                     <ArrowUpCircle className="w-4 h-4" />
@@ -879,27 +879,27 @@ const CashFlow = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Amount (INR) *
                 </label>
                 <input
                   type="number"
                   value={entryForm.amount}
                   onChange={(e) => setEntryForm({ ...entryForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                   placeholder="Enter amount"
                   min="0"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Payment Method
                 </label>
                 <select
                   value={entryForm.payment_method}
                   onChange={(e) => setEntryForm({ ...entryForm, payment_method: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                 >
                   <option value="cash">Cash</option>
                   <option value="bank">Bank Transfer</option>
@@ -909,26 +909,26 @@ const CashFlow = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Reference / Note
                 </label>
                 <input
                   type="text"
                   value={entryForm.reference}
                   onChange={(e) => setEntryForm({ ...entryForm, reference: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                   placeholder="e.g., Transaction ID, Invoice number"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
                   Description
                 </label>
                 <textarea
                   value={entryForm.description}
                   onChange={(e) => setEntryForm({ ...entryForm, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700"
+                  className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700"
                   rows={2}
                   placeholder="What is this for?"
                 />
@@ -938,14 +938,14 @@ const CashFlow = () => {
             <div className="flex justify-end gap-2 mt-6">
               <button
                 onClick={() => setShowEntryModal(false)}
-                className="px-4 py-2 border border-gray-200 dark:border-gray-600 rounded-lg"
+                className="px-4 py-2 border border-stone-200 dark:border-stone-600 rounded-lg"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateEntry}
                 disabled={creatingEntry}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white rounded-lg font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {creatingEntry ? 'Saving…' : (isAdmin() ? 'Create Entry' : 'Submit for Approval')}
               </button>

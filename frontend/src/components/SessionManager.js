@@ -135,7 +135,7 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
     <div className="space-y-4">
       {/* Header with toggle for admin */}
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
           {isAdmin ? 'All User Sessions' : 'Your Active Sessions'}
         </h3>
         {isAdmin && (
@@ -146,43 +146,43 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
               onChange={(e) => setShowAllSessions(e.target.checked)}
               className="rounded"
             />
-            <span className="text-gray-600 dark:text-gray-400">Show all sessions</span>
+            <span className="text-stone-600 dark:text-stone-400">Show all sessions</span>
           </label>
         )}
       </div>
 
       {isLoading ? (
         <div className="text-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading sessions...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#D9C9A8] dark:border-[#4A3D2A] mx-auto"></div>
+          <p className="mt-4 text-stone-600 dark:text-stone-400">Loading sessions...</p>
         </div>
       ) : sessions.length === 0 ? (
-        <div className="text-center py-8 bg-white dark:bg-gray-800 rounded-lg border border-amber-200 dark:border-amber-800">
-          <p className="text-gray-600 dark:text-gray-400">No active sessions found</p>
+        <div className="text-center py-8 bg-white dark:bg-stone-800 rounded-lg border border-[#D9C9A8] dark:border-amber-800">
+          <p className="text-stone-600 dark:text-stone-400">No active sessions found</p>
         </div>
       ) : isAdmin ? (
         // Admin view: Grouped by user
         <div className="space-y-4">
           {Object.values(sessionsByUser).map((userGroup) => (
-            <div key={userGroup.user_id} className="border border-amber-200 dark:border-amber-800 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
+            <div key={userGroup.user_id} className="border border-[#D9C9A8] dark:border-amber-800 rounded-lg overflow-hidden bg-white dark:bg-stone-800">
               {/* User header */}
-              <div className="px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between">
+              <div className="px-4 py-3 bg-[#E9D9B4]/40 dark:bg-amber-900/20 border-b border-[#D9C9A8] dark:border-amber-800 flex items-center justify-between">
                 <div>
-                  <h4 className="font-semibold text-gray-900 dark:text-gray-100">{userGroup.full_name}</h4>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">@{userGroup.username}</p>
+                  <h4 className="font-semibold text-stone-900 dark:text-stone-100">{userGroup.full_name}</h4>
+                  <p className="text-sm text-stone-600 dark:text-stone-400">@{userGroup.username}</p>
                 </div>
                 <button
                   onClick={() => revokeAllUserSessions(userGroup.user_id, userGroup.full_name)}
-                  className="px-3 py-1 bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 rounded text-sm font-medium transition-colors"
+                  className="px-3 py-1 bg-[hsl(var(--destructive)/0.08)] hover:bg-red-200 dark:bg-[hsl(var(--destructive)/0.1)] dark:hover:bg-[hsl(var(--destructive)/0.1)] text-destructive rounded text-sm font-medium transition-colors"
                 >
                   Revoke All ({userGroup.sessions.length})
                 </button>
               </div>
 
               {/* Sessions list */}
-              <div className="divide-y divide-gray-200 dark:divide-gray-700">
+              <div className="divide-y divide-stone-200 dark:divide-stone-700">
                 {userGroup.sessions.map((session) => (
-                  <div key={session.id} className="px-4 py-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                  <div key={session.id} className="px-4 py-3 flex items-center justify-between hover:bg-stone-50 dark:hover:bg-stone-700/50">
                     <div className="flex items-center gap-4">
                       {/* Device icon */}
                       <div className="text-2xl">
@@ -192,18 +192,18 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
                       {/* Session info */}
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-900 dark:text-gray-100">
+                          <span className="font-medium text-stone-900 dark:text-stone-100">
                             {session.device_type === 'mobile' ? 'Mobile' :
                              session.device_type === 'tablet' ? 'Tablet' : 'Desktop'}
                           </span>
-                          <span className="text-gray-400">•</span>
-                          <span className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-1">
+                          <span className="text-stone-500 dark:text-stone-400">•</span>
+                          <span className="text-sm text-stone-600 dark:text-stone-400 flex items-center gap-1">
                             {getBrowserIcon(session.browser)} {session.browser}
                           </span>
-                          <span className="text-gray-400">•</span>
-                          <span className="text-sm text-gray-600 dark:text-gray-400">{session.os}</span>
+                          <span className="text-stone-500 dark:text-stone-400">•</span>
+                          <span className="text-sm text-stone-600 dark:text-stone-400">{session.os}</span>
                         </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                           <span>IP: {session.ip_address}</span>
                           <span className="mx-2">•</span>
                           <span>{session.location}</span>
@@ -216,7 +216,7 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
                     {/* Actions */}
                     <div className="flex items-center gap-3">
                       {session.is_current_session && (
-                        <span className="px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded text-xs font-medium">
+                        <span className="px-2 py-1 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] rounded text-xs font-medium">
                           Current Session
                         </span>
                       )}
@@ -225,8 +225,8 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
                         disabled={session.is_current_session}
                         className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                           session.is_current_session
-                            ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                            : 'bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300'
+                            ? 'bg-stone-100 text-stone-500 dark:text-stone-400 cursor-not-allowed'
+                            : 'bg-[hsl(var(--destructive)/0.08)] hover:bg-red-200 dark:bg-[hsl(var(--destructive)/0.1)] dark:hover:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive'
                         }`}
                       >
                         Revoke
@@ -240,10 +240,10 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
         </div>
       ) : (
         // User view: List of own sessions
-        <div className="border border-amber-200 dark:border-amber-800 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
-          <div className="divide-y divide-gray-200 dark:divide-gray-700">
+        <div className="border border-[#D9C9A8] dark:border-amber-800 rounded-lg overflow-hidden bg-white dark:bg-stone-800">
+          <div className="divide-y divide-stone-200 dark:divide-stone-700">
             {sessions.map((session) => (
-              <div key={session.id} className="px-4 py-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50">
+              <div key={session.id} className="px-4 py-3 flex items-center justify-between hover:bg-stone-50 dark:hover:bg-stone-700/50">
                 <div className="flex items-center gap-4">
                   {/* Device icon */}
                   <div className="text-2xl">
@@ -253,18 +253,18 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
                   {/* Session info */}
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">
+                      <span className="font-medium text-stone-900 dark:text-stone-100">
                         {session.device_type === 'mobile' ? 'Mobile' :
                          session.device_type === 'tablet' ? 'Tablet' : 'Desktop'}
                       </span>
-                      <span className="text-gray-400">•</span>
-                      <span className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-1">
+                      <span className="text-stone-500 dark:text-stone-400">•</span>
+                      <span className="text-sm text-stone-600 dark:text-stone-400 flex items-center gap-1">
                         {getBrowserIcon(session.browser)} {session.browser}
                       </span>
-                      <span className="text-gray-400">•</span>
-                      <span className="text-sm text-gray-600 dark:text-gray-400">{session.os}</span>
+                      <span className="text-stone-500 dark:text-stone-400">•</span>
+                      <span className="text-sm text-stone-600 dark:text-stone-400">{session.os}</span>
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                       <span>IP: {session.ip_address}</span>
                       <span className="mx-2">•</span>
                       <span>{session.location}</span>
@@ -279,7 +279,7 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
                 {/* Actions */}
                 <div className="flex items-center gap-3">
                   {session.is_current_session && (
-                    <span className="px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded text-xs font-medium">
+                    <span className="px-2 py-1 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] rounded text-xs font-medium">
                       This Device
                     </span>
                   )}
@@ -288,8 +288,8 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
                     disabled={session.is_current_session}
                     className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                       session.is_current_session
-                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                        : 'bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300'
+                        ? 'bg-stone-100 text-stone-500 dark:text-stone-400 cursor-not-allowed'
+                        : 'bg-[hsl(var(--destructive)/0.08)] hover:bg-red-200 dark:bg-[hsl(var(--destructive)/0.1)] dark:hover:bg-[hsl(var(--destructive)/0.1)] text-destructive dark:text-destructive'
                     }`}
                   >
                     {session.is_current_session ? "Current" : "Revoke"}
@@ -301,10 +301,10 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
 
           {/* Revoke all button for users */}
           {sessions.length > 1 && (
-            <div className="px-4 py-3 bg-gray-50 dark:bg-gray-700/50 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-4 py-3 bg-stone-50 dark:bg-stone-700/50 border-t border-stone-200 dark:border-stone-700">
               <button
                 onClick={() => revokeAllUserSessions(userId, userName)}
-                className="w-full px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                className="w-full px-4 py-2 bg-destructive hover:bg-destructive text-white rounded-lg font-medium transition-colors"
               >
                 Revoke All Other Sessions
               </button>
@@ -315,8 +315,8 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
 
       {/* Info for admin */}
       {isAdmin && (
-        <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-          <p className="text-sm text-blue-800 dark:text-blue-300">
+        <div className="mt-4 p-3 bg-[#F1ECE3] dark:bg-muted border border-border rounded-lg">
+          <p className="text-sm text-[#5C4A3F] dark:text-[#A08D7B]">
             <strong>💡 Tip:</strong> Use this to monitor suspicious login activity. If you see sessions from unknown IPs/devices, revoke them immediately and ask the user to change their password.
           </p>
         </div>

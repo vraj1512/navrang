@@ -202,11 +202,11 @@ const JewelleryCard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-purple-100 dark:from-gray-900 dark:via-purple-900 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen bg-muted transition-colors">
       <div className="container mx-auto px-4 py-6 max-w-4xl">
-        <Card className="overflow-hidden border-2 border-purple-200 dark:border-purple-800 shadow-2xl">
+        <Card className="overflow-hidden border-2 border-border shadow-2xl">
           {/* Header */}
-          <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-purple-700 p-6">
+          <div className="bg-primary p-6">
             <h2 className="text-2xl font-bold text-white flex items-center gap-3">
               <Camera className="h-7 w-7" />
               Create Jewellery Card
@@ -218,20 +218,20 @@ const JewelleryCard = () => {
           <div className="p-6 space-y-6">
             {/* Image Capture Section */}
             <div>
-              <Label className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 block">
+              <Label className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-3 block">
                 Jewellery Photo *
               </Label>
 
               {!capturedImage ? (
-                <div className="border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-xl p-8 text-center bg-purple-50/50 dark:bg-purple-900/10">
+                <div className="border-2 border-dashed border-border rounded-xl p-8 text-center bg-muted">
                   <label htmlFor="imageCapture" className="cursor-pointer">
-                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-purple-100 dark:bg-purple-900/30 mb-4">
-                      <Camera className="h-10 w-10 text-purple-600 dark:text-purple-400" />
+                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-[#F1ECE3] dark:bg-muted mb-4">
+                      <Camera className="h-10 w-10 text-[#5C4A3F] dark:text-[#CBBBA9]" />
                     </div>
-                    <p className="text-gray-700 dark:text-gray-300 font-medium mb-2">
+                    <p className="text-stone-700 dark:text-stone-300 font-medium mb-2">
                       Click to Capture or Upload Photo
                     </p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                    <p className="text-sm text-stone-500 dark:text-stone-400">
                       Take a photo or choose from gallery
                     </p>
                   </label>
@@ -244,15 +244,15 @@ const JewelleryCard = () => {
                   />
                 </div>
               ) : (
-                <div className="relative rounded-xl overflow-hidden border-2 border-purple-300 dark:border-purple-700">
+                <div className="relative rounded-xl overflow-hidden border-2 border-border">
                   <img
                     src={capturedImage}
                     alt="Captured jewellery"
-                    className="w-full h-auto max-h-96 object-contain bg-gray-100 dark:bg-gray-800"
+                    className="w-full h-auto max-h-96 object-contain bg-stone-100 dark:bg-stone-800"
                   />
                   <button
                     onClick={handleRemoveImage}
-                    className="absolute top-3 right-3 bg-red-500 hover:bg-red-600 text-white p-2 rounded-full shadow-lg transition-all"
+                    className="absolute top-3 right-3 bg-destructive hover:bg-destructive text-white p-2 rounded-full shadow-lg transition-colors"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -262,7 +262,7 @@ const JewelleryCard = () => {
 
             {/* Customer Name */}
             <div>
-              <Label htmlFor="customerName" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <Label htmlFor="customerName" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Customer Name *
               </Label>
               <Input
@@ -277,14 +277,14 @@ const JewelleryCard = () => {
 
             {/* Purity */}
             <div>
-              <Label htmlFor="purity" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <Label htmlFor="purity" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Purity *
               </Label>
               <select
                 id="purity"
                 value={formData.purity}
                 onChange={(e) => setFormData(prev => ({ ...prev, purity: e.target.value }))}
-                className="mt-2 w-full h-12 px-4 text-lg border-2 border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                className="mt-2 w-full h-12 px-4 text-lg border-2 border-stone-300 dark:border-stone-600 rounded-md bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100"
               >
                 {PURITY_OPTIONS.map(option => (
                   <option key={option} value={option}>{option}</option>
@@ -294,14 +294,14 @@ const JewelleryCard = () => {
 
             {/* Product Name */}
             <div>
-              <Label htmlFor="productName" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <Label htmlFor="productName" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Product Name *
               </Label>
               <select
                 id="productName"
                 value={formData.productName}
                 onChange={(e) => setFormData(prev => ({ ...prev, productName: e.target.value, customProductName: '' }))}
-                className="mt-2 w-full h-12 px-4 text-lg border-2 border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                className="mt-2 w-full h-12 px-4 text-lg border-2 border-stone-300 dark:border-stone-600 rounded-md bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100"
               >
                 {PRODUCT_OPTIONS.map(option => (
                   <option key={option} value={option}>{option}</option>
@@ -324,7 +324,7 @@ const JewelleryCard = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Gross Weight */}
               <div>
-                <Label htmlFor="grossWeight" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <Label htmlFor="grossWeight" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                   Gross Weight (GM)
                 </Label>
                 <Input
@@ -340,7 +340,7 @@ const JewelleryCard = () => {
 
               {/* Less Weight */}
               <div>
-                <Label htmlFor="lessWeight" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <Label htmlFor="lessWeight" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                   Less Weight (GM)
                 </Label>
                 <Input
@@ -357,7 +357,7 @@ const JewelleryCard = () => {
 
               {/* Net Weight (Auto-calculated) */}
               <div>
-                <Label htmlFor="netWeight" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <Label htmlFor="netWeight" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                   Net Weight (GM)
                 </Label>
                 <Input
@@ -366,14 +366,14 @@ const JewelleryCard = () => {
                   value={formData.netWeight}
                   readOnly
                   placeholder="Auto-calculated"
-                  className="mt-2 h-12 text-lg border-2 bg-gray-100 dark:bg-gray-700"
+                  className="mt-2 h-12 text-lg border-2 bg-stone-100 dark:bg-stone-700"
                 />
               </div>
             </div>
 
             {/* HUID */}
             <div>
-              <Label htmlFor="huid" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <Label htmlFor="huid" className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 HUID (Optional)
               </Label>
               <Input
@@ -388,12 +388,12 @@ const JewelleryCard = () => {
 
             {/* Preview Card Message */}
             {capturedImage && formData.customerName && (
-              <div className="bg-purple-50 dark:bg-purple-900/20 border-2 border-purple-200 dark:border-purple-700 rounded-xl p-5">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
+              <div className="bg-[#F1ECE3] dark:bg-muted border-2 border-border rounded-xl p-5">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-3 flex items-center gap-2">
                   <ImageIcon className="h-5 w-5" />
                   Message Preview
                 </h3>
-                <pre className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap font-mono">
+                <pre className="text-sm text-stone-800 dark:text-stone-200 whitespace-pre-wrap font-mono">
                   {generateCardMessage()}
                 </pre>
               </div>
@@ -403,7 +403,7 @@ const JewelleryCard = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
               <Button
                 onClick={() => shareToWhatsApp('917435019019', 'Shreeji')}
-                className="h-14 text-lg font-semibold bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white shadow-lg"
+                className="h-14 text-lg font-semibold bg-[hsl(var(--success))] text-white shadow-lg"
               >
                 <Send className="h-5 w-5 mr-2" />
                 Send to Shreeji
@@ -411,7 +411,7 @@ const JewelleryCard = () => {
 
               <Button
                 onClick={() => shareToWhatsApp('917016348099', 'VAB')}
-                className="h-14 text-lg font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg"
+                className="h-14 text-lg font-semibold bg-primary text-white shadow-lg"
               >
                 <Send className="h-5 w-5 mr-2" />
                 Send to VAB

@@ -21,9 +21,9 @@ const REASON_LABEL = {
 };
 
 const CONFIDENCE_STYLE = {
-  high: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  medium: 'bg-amber-50 text-amber-700 border-amber-200',
-  low: 'bg-gray-50 text-gray-600 border-gray-200',
+  high: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
+  medium: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border-[#D9C9A8] dark:border-[#4A3D2A]',
+  low: 'bg-stone-50 text-stone-600 dark:text-stone-300 border-stone-200',
 };
 
 function money(n) {
@@ -33,10 +33,10 @@ function money(n) {
 function GroupBadge({ family }) {
   const label = familyGroupLabel(family);
   const tone = family.group_mixed
-    ? 'border-amber-200 bg-amber-50 text-amber-700'
+    ? 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'
     : label
-      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-      : 'border-gray-200 bg-gray-50 text-gray-500';
+      ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
+      : 'border-stone-200 bg-stone-50 text-stone-500 dark:text-stone-400';
   return (
     <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${tone}`}>
       {label || 'Group not set'}
@@ -134,26 +134,26 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
   return (
     <div className="space-y-5">
       <div className="space-y-3">
-        <div className="text-sm text-gray-500">
+        <div className="text-sm text-stone-500 dark:text-stone-400">
           {families.length} linked {families.length === 1 ? 'family' : 'families'} · {unlinked} customers not linked.
           WhatsApp sends at most one message per linked family.
           Spend covers finalized NJ invoices linked by customer ID, not imported purchase summaries. Udhar is the outstanding NJ debit balance.
         </div>
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
           <input
             value={familySearch}
             onChange={(e) => setFamilySearch(e.target.value)}
             placeholder="Search households by name, member, phone, caste or religion"
             aria-label="Search households"
-            className="w-full rounded-2xl border border-gray-200 bg-white py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300"
+            className="w-full rounded-2xl border border-stone-200 bg-white py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
           {familySearch && (
             <button
               type="button"
               onClick={() => setFamilySearch('')}
               aria-label="Clear household search"
-              className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+              className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-stone-500 dark:text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:hover:text-stone-300"
             >
               <X size={14} />
             </button>
@@ -171,13 +171,13 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                 aria-pressed={active}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-emerald-600 bg-emerald-600 text-white'
-                    : 'border-gray-200 bg-white text-gray-600 hover:border-emerald-300 hover:text-emerald-700'
+                    ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success))] text-white'
+                    : 'border-stone-200 bg-white text-stone-600 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]'
                 }`}
               >
                 {label}
                 <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                  active ? 'bg-white/20 text-white' : count ? 'bg-amber-50 text-amber-700' : 'bg-gray-50 text-gray-400'
+                  active ? 'bg-white/20 text-white' : count ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'bg-stone-50 text-stone-500 dark:text-stone-400'
                 }`}>
                   {count}
                 </span>
@@ -186,7 +186,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
           })}
         </div>
         {filtered && (
-          <div className="text-xs text-gray-500" aria-live="polite">
+          <div className="text-xs text-stone-500 dark:text-stone-400" aria-live="polite">
             {visibleFamilies.length} of {families.length} households
             {searching ? ` match “${familySearch.trim()}”` : ''}
             {familyStatus !== 'all' ? ` with ${FAMILY_STATUS_FILTERS.find((f) => f.key === familyStatus)?.label.toLowerCase()}` : ''}.
@@ -196,12 +196,12 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
 
       {suggestions.length > 0 && (
         <section>
-          <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
             Suggested families ({suggestions.length})
           </div>
           <div className="space-y-2">
             {suggestions.slice(0, 40).map((s, i) => (
-              <div key={`${s.reason}-${i}`} className="bg-white border border-gray-100 rounded-2xl p-3 shadow-sm">
+              <div key={`${s.reason}-${i}`} className="bg-white border border-stone-100 rounded-2xl p-3 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${CONFIDENCE_STYLE[s.confidence]}`}>
                     {REASON_LABEL[s.reason] || s.reason}
@@ -209,7 +209,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                   <button
                     disabled={busy}
                     onClick={() => link(s.members.map(m => m.id))}
-                    className="flex items-center gap-1 bg-emerald-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg disabled:opacity-50"
+                    className="flex items-center gap-1 bg-[hsl(var(--success))] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg disabled:opacity-50"
                   >
                     <Link2 size={12} /> Link
                   </button>
@@ -217,8 +217,8 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                 <div className="mt-2 text-sm space-y-0.5">
                   {s.members.map(m => (
                     <div key={m.id} className="flex justify-between gap-2">
-                      <span className="text-gray-800">{m.name}</span>
-                      <span className="text-gray-400 text-xs">{m.contact || 'no phone'}</span>
+                      <span className="text-stone-800 dark:text-stone-100">{m.name}</span>
+                      <span className="text-stone-500 dark:text-stone-400 text-xs">{m.contact || 'no phone'}</span>
                     </div>
                   ))}
                 </div>
@@ -229,7 +229,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
       )}
 
       <section>
-        <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
+        <div className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
           Linked families{filtered ? ` (${visibleFamilies.length} of ${families.length})` : ''}
         </div>
         <div className="space-y-2">
@@ -238,7 +238,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             const rollup = rollups[f.family_id];
             const editing = groupEdit?.family_id === f.family_id;
             return (
-              <div key={f.family_id} className="bg-white border border-gray-100 rounded-2xl shadow-sm">
+              <div key={f.family_id} className="bg-white border border-stone-100 rounded-2xl shadow-sm">
                 <div className="flex items-start gap-2 p-3">
                   <button
                     type="button"
@@ -247,13 +247,13 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                     className="min-w-0 flex-1 text-left"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-gray-900">{f.name} household</span>
+                      <span className="font-semibold text-stone-900 dark:text-stone-100">{f.name} household</span>
                       <GroupBadge family={f} />
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-stone-500 dark:text-stone-400">
                       {rollup ? rollup.member_count : f.member_count} members
                     </div>
-                    {rollup && <div className="text-xs text-gray-500 mt-1">
+                    {rollup && <div className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                       {rollup.total_spend != null && <>Spend {money(rollup.total_spend)} · Udhar {money(rollup.udhar_balance)} · </>}
                       Shared phone {rollup.shared_phone || 'None'}
                     </div>}
@@ -261,7 +261,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                   <Link
                     to={`/households/${encodeURIComponent(f.family_id)}`}
                     aria-label={`Open ${f.name} household`}
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white p-1.5 text-gray-500 transition-colors hover:border-emerald-300 hover:text-emerald-700"
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white p-1.5 text-stone-500 dark:text-stone-400 transition-colors hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
                   >
                     <Home size={12} />
                   </Link>
@@ -270,7 +270,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                     onClick={() => openGroup(f)}
                     aria-expanded={editing}
                     aria-label={`Set religion and caste for ${f.name} household`}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-gray-600 transition-colors hover:border-emerald-300 hover:text-emerald-700"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300 transition-colors hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
                   >
                     <Tag size={12} /> Group
                   </button>
@@ -278,66 +278,66 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                     type="button"
                     onClick={() => setExpanded(p => ({ ...p, [f.family_id]: !open }))}
                     aria-label={open ? 'Collapse household' : 'Expand household'}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-gray-400 transition-colors hover:bg-gray-50"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 dark:text-stone-400 transition-colors hover:bg-stone-50"
                   >
                     {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </button>
                 </div>
 
                 {editing && (
-                  <div className="border-t border-gray-50 bg-gray-50/60 px-3 py-2.5">
+                  <div className="border-t border-stone-50 bg-stone-50/60 px-3 py-2.5">
                     <div className="flex flex-wrap items-end gap-2">
-                      <label className="text-[11px] text-gray-500">
+                      <label className="text-[11px] text-stone-500 dark:text-stone-400">
                         <span className="mb-1 block font-semibold uppercase tracking-wider">Religion</span>
                         <select
                           value={groupEdit.religion}
                           onChange={(e) => setGroupEdit(current => ({ ...current, religion: e.target.value }))}
-                          className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm"
+                          className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
                         >
                           {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Not set'}</option>)}
                         </select>
                       </label>
-                      <label className="text-[11px] text-gray-500">
+                      <label className="text-[11px] text-stone-500 dark:text-stone-400">
                         <span className="mb-1 block font-semibold uppercase tracking-wider">Caste</span>
                         <input
                           list="family-caste-suggestions"
                           value={groupEdit.caste}
                           onChange={(e) => setGroupEdit(current => ({ ...current, caste: e.target.value }))}
                           placeholder="Caste"
-                          className="w-36 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm"
+                          className="w-36 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
                         />
                       </label>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => saveGroup(f)}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        className="rounded-lg bg-[hsl(var(--success))] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         Save group
                       </button>
                       <button
                         type="button"
                         onClick={() => setGroupEdit(null)}
-                        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600"
+                        className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300"
                       >
                         Cancel
                       </button>
                     </div>
-                    <p className="mt-1.5 text-[11px] text-gray-400">
+                    <p className="mt-1.5 text-[11px] text-stone-500 dark:text-stone-400">
                       Applies to all {f.member_count} members of this household.
                       {f.group_mixed ? ' Members currently disagree; saving makes them one group.' : ''}
                     </p>
                   </div>
                 )}
                 {open && (
-                  <div className="px-3 pb-3 border-t border-gray-50 pt-2 space-y-1.5">
+                  <div className="px-3 pb-3 border-t border-stone-50 pt-2 space-y-1.5">
                     {f.members.map(m => (
                       <div key={m.id} className="flex items-center justify-between gap-2 text-sm">
                         <div className="min-w-0">
-                          <Link to={`/customer/${m.id}`} className="text-gray-800 hover:text-emerald-700 truncate block">
+                          <Link to={`/customer/${m.id}`} className="text-stone-800 dark:text-stone-100 hover:text-[hsl(var(--success))] truncate block">
                             {m.name}
                           </Link>
-                          <div className="text-[11px] text-gray-400">
+                          <div className="text-[11px] text-stone-500 dark:text-stone-400">
                             {[m.contact, m.father_name ? `S/o ${m.father_name}` : null, m.city].filter(Boolean).join(' · ')}
                           </div>
                         </div>
@@ -345,7 +345,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                           disabled={busy}
                           onClick={() => unlink([m.id])}
                           title="Remove from this family"
-                          className="text-gray-400 hover:text-red-600 disabled:opacity-50"
+                          className="text-stone-500 dark:text-stone-400 hover:text-destructive disabled:opacity-50"
                         >
                           <Unlink size={14} />
                         </button>
@@ -353,19 +353,19 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                     ))}
                     <button
                       onClick={() => { setAddingTo(addingTo === f.family_id ? null : f.family_id); setSearch(''); setResults([]); }}
-                      className="flex items-center gap-1 text-xs font-semibold text-emerald-700 mt-1"
+                      className="flex items-center gap-1 text-xs font-semibold text-[hsl(var(--success))] mt-1"
                     >
                       <Plus size={12} /> Add member
                     </button>
                     {addingTo === f.family_id && (
                       <div className="mt-1">
                         <div className="relative">
-                          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
                           <input
                             value={search}
                             onChange={e => searchCustomers(e.target.value)}
                             placeholder="Search customer by name or phone"
-                            className="w-full pl-8 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400"
+                            className="w-full pl-8 pr-3 py-2 border border-stone-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]"
                           />
                         </div>
                         {results.map(c => (
@@ -375,10 +375,10 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
                               await link([...f.members.map(m => m.id), c.id]);
                               setAddingTo(null);
                             }}
-                            className="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 text-sm hover:bg-gray-50 rounded"
+                            className="w-full flex items-center justify-between gap-2 text-left px-2 py-1.5 text-sm hover:bg-stone-50 rounded"
                           >
                             <span>{c.name}</span>
-                            <span className="text-xs text-gray-400">{c.contact || 'no phone'}</span>
+                            <span className="text-xs text-stone-500 dark:text-stone-400">{c.contact || 'no phone'}</span>
                           </button>
                         ))}
                       </div>
@@ -389,31 +389,31 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             );
           })}
           {searching && visibleFamilies.length === 0 && families.length > 0 && (
-            <div className="text-center py-10 text-gray-400 text-sm">
+            <div className="text-center py-10 text-stone-500 dark:text-stone-400 text-sm">
               No households match “{familySearch.trim()}”.
               <button
                 type="button"
                 onClick={() => setFamilySearch('')}
-                className="ml-1 font-semibold text-emerald-700"
+                className="ml-1 font-semibold text-[hsl(var(--success))]"
               >
                 Clear search
               </button>
             </div>
           )}
           {!searching && familyStatus !== 'all' && visibleFamilies.length === 0 && families.length > 0 && (
-            <div className="text-center py-10 text-gray-400 text-sm">
+            <div className="text-center py-10 text-stone-500 dark:text-stone-400 text-sm">
               No household is missing this.
               <button
                 type="button"
                 onClick={() => setFamilyStatus('all')}
-                className="ml-1 font-semibold text-emerald-700"
+                className="ml-1 font-semibold text-[hsl(var(--success))]"
               >
                 Show all
               </button>
             </div>
           )}
           {families.length === 0 && (
-            <div className="text-center py-10 text-gray-400 text-sm">
+            <div className="text-center py-10 text-stone-500 dark:text-stone-400 text-sm">
               No families linked yet. Confirm a suggestion above to create one.
             </div>
           )}
@@ -477,42 +477,42 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
     }
   };
 
-  if (loading) return <div className="py-10 text-center text-sm text-gray-400">Loading surnames...</div>;
+  if (loading) return <div className="py-10 text-center text-sm text-stone-500 dark:text-stone-400">Loading surnames...</div>;
 
   return (
     <div className="space-y-4">
-      <div className="text-sm text-gray-500">
+      <div className="text-sm text-stone-500 dark:text-stone-400">
         Religion and caste were not stored in the old ERP (1 record out of 1,382).
         Label a surname group once and every member gets it — nothing is guessed for you.
       </div>
       <div className="relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Filter surname..."
-          className="w-full pl-9 pr-4 py-2.5 bg-white rounded-2xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300"
+          className="w-full pl-9 pr-4 py-2.5 bg-white rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
       <div className="space-y-2">
         {filtered.map(row => {
           const edit = edits[row.surname] || {};
           return (
-            <div key={row.surname} className="bg-white border border-gray-100 rounded-2xl p-3 shadow-sm">
+            <div key={row.surname} className="bg-white border border-stone-100 rounded-2xl p-3 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-semibold text-gray-900 capitalize">{row.surname}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="font-semibold text-stone-900 dark:text-stone-100 capitalize">{row.surname}</div>
+                  <div className="text-xs text-stone-500 dark:text-stone-400">
                     {row.count} customers · {row.labelled} labelled
                   </div>
-                  <div className="text-[11px] text-gray-400 mt-0.5">{row.sample_names.join(', ')}</div>
+                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">{row.sample_names.join(', ')}</div>
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-2 items-center">
                 <select
                   value={edit.religion ?? ''}
                   onChange={e => setEdits(p => ({ ...p, [row.surname]: { ...edit, religion: e.target.value } }))}
-                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-white"
+                  className="border border-stone-200 rounded-lg px-2 py-1.5 text-sm bg-white"
                 >
                   {RELIGIONS.map(r => <option key={r} value={r}>{r || 'Religion'}</option>)}
                 </select>
@@ -521,12 +521,12 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
                   value={edit.caste ?? ''}
                   onChange={e => setEdits(p => ({ ...p, [row.surname]: { ...edit, caste: e.target.value } }))}
                   placeholder="Caste"
-                  className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm w-36"
+                  className="border border-stone-200 rounded-lg px-2 py-1.5 text-sm w-36"
                 />
                 <button
                   disabled={busy}
                   onClick={() => save(row)}
-                  className="bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"
+                  className="bg-[hsl(var(--success))] text-white text-xs font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"
                 >
                   Apply to {row.count}
                 </button>
@@ -534,7 +534,7 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
             </div>
           );
         })}
-        {filtered.length === 0 && <div className="text-center py-10 text-gray-400 text-sm">No surnames found</div>}
+        {filtered.length === 0 && <div className="text-center py-10 text-stone-500 dark:text-stone-400 text-sm">No surnames found</div>}
       </div>
       <datalist id="caste-suggestions">
         {CASTE_SUGGESTIONS.map(c => <option key={c} value={c} />)}
@@ -574,16 +574,16 @@ export default function FamiliesPage() {
 
   return (
     <AppLayout>
-      <div className="px-4 md:px-8 py-5 border-b border-gray-100 bg-white">
-        <div className="flex items-center gap-2 text-xs text-gray-500">
-          <Link to="/customers" className="hover:text-emerald-700">Customers</Link>
+      <div className="px-4 md:px-8 py-5 border-b border-stone-100 bg-white">
+        <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+          <Link to="/customers" className="hover:text-[hsl(var(--success))]">Customers</Link>
           <span>/</span>
           <span>Families &amp; Communities</span>
         </div>
-        <h1 className="font-bold text-xl text-gray-900 mt-1 flex items-center gap-2">
+        <h1 className="font-bold text-xl text-stone-900 dark:text-stone-100 mt-1 flex items-center gap-2">
           <Users size={20} /> Families &amp; Communities
         </h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-stone-500 dark:text-stone-400">
           One WhatsApp message per family. Religion and caste for targeted campaigns.
         </p>
         <div className="flex gap-2 mt-3">
@@ -596,8 +596,8 @@ export default function FamiliesPage() {
               onClick={() => setTab(key)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                 tab === key
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                  : 'bg-white border-gray-200 text-gray-600'
+                  ? 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))]'
+                  : 'bg-white border-stone-200 text-stone-600 dark:text-stone-300'
               }`}
             >
               {label}

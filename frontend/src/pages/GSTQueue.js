@@ -71,37 +71,37 @@ function CollectModal({ invoice, onClose, onDone }) {
       <div className="bg-white rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <div className="font-bold text-gray-900">Collect Payment</div>
-            <div className="text-xs text-gray-500">{invoice.invoice_number} · {invoice.customer_name}</div>
+            <div className="font-bold text-stone-900 dark:text-stone-100">Collect Payment</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400">{invoice.invoice_number} · {invoice.customer_name}</div>
           </div>
-          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+          <button onClick={onClose}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
         </div>
-        <div className="text-center mb-4 py-3 bg-amber-50 rounded-xl">
-          <div className="text-xs text-amber-600 font-medium">Outstanding</div>
-          <div className="text-2xl font-bold text-amber-700">{fmt(invoice.balance_due)}</div>
+        <div className="text-center mb-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl">
+          <div className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-medium">Outstanding</div>
+          <div className="text-2xl font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(invoice.balance_due)}</div>
         </div>
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-medium text-gray-600 mb-1 block">Amount Collecting (₹)</label>
+            <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Amount Collecting (₹)</label>
             <input type="number" value={amount} onChange={e => setAmount(e.target.value)}
-              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-400" />
+              className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
           </div>
           <div>
-            <label className="text-xs font-medium text-gray-600 mb-1 block">Payment Mode</label>
+            <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Payment Mode</label>
             <select value={mode} onChange={e => setMode(e.target.value)}
-              className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-emerald-400">
+              className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)]">
               {PAY_MODES.map(m => <option key={m}>{m}</option>)}
             </select>
           </div>
           {mode !== 'Cash' && (
             <div>
-              <label className="text-xs font-medium text-gray-600 mb-1 block">Reference / UTR</label>
+              <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Reference / UTR</label>
               <input value={ref} onChange={e => setRef(e.target.value)} placeholder="Transaction ID"
-                className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400" />
+                className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
             </div>
           )}
           <button onClick={save} disabled={saving}
-            className="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+            className="w-full bg-[hsl(var(--success))] text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
             <CheckCircle size={16} /> {saving ? 'Saving...' : `Collect ${fmt(parseFloat(amount) || 0)}`}
           </button>
         </div>
@@ -256,27 +256,27 @@ export default function GSTQueue() {
       <BillingPipeline active="gst" />
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 bg-white">
+      <div className="flex border-b border-stone-200 bg-white">
         <button onClick={() => setTab('estimates')}
-          className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-emerald-600 text-emerald-700' : 'text-gray-500 hover:text-gray-700'}`}>
-          <ConvertRevealTap>Quotations</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-amber-100 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
+          className={`flex-1 py-3 text-sm font-semibold transition-colors ${tab === 'estimates' ? 'border-b-2 border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}>
+          <ConvertRevealTap>Quotations</ConvertRevealTap> {queue.length > 0 && <span className="ml-1 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] text-xs px-1.5 py-0.5 rounded-full">{queue.length}</span>}
         </button>
         <button onClick={() => setTab('outstanding')}
-          className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${tab === 'outstanding' ? 'border-b-2 border-red-500 text-red-600' : 'text-gray-500 hover:text-gray-700'}`}>
+          className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${tab === 'outstanding' ? 'border-b-2 border-[hsl(var(--destructive)/0.3)] text-destructive' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'}`}>
           <AlertCircle size={14} /> Udhaar / Outstanding
-          {grouped.length > 0 && <span className="bg-red-100 text-red-700 text-xs px-1.5 py-0.5 rounded-full">{grouped.length}</span>}
+          {grouped.length > 0 && <span className="bg-[hsl(var(--destructive)/0.08)] text-destructive text-xs px-1.5 py-0.5 rounded-full">{grouped.length}</span>}
         </button>
       </div>
 
       {/* ═══ ESTIMATES TAB ═══ */}
       {tab === 'estimates' && (
         <>
-          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 text-sm font-bold">{queue.length}</div>
+              <div className="w-8 h-8 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center text-[#9C7530] dark:text-[#C89B4B] text-sm font-bold">{queue.length}</div>
               <div>
-                <h1 className="font-bold text-gray-900 text-xl">Quotations</h1>
-                <p className="text-sm text-gray-500">Create, share, edit, and finalize saved customer quotes</p>
+                <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Quotations</h1>
+                <p className="text-sm text-stone-500 dark:text-stone-400">Create, share, edit, and finalize saved customer quotes</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -292,26 +292,26 @@ export default function GSTQueue() {
                       toast.error(e?.response?.data?.detail || 'Failed to reset counter');
                     }
                   }}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold"
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-stone-200 text-stone-600 dark:text-stone-300 hover:bg-stone-50 font-semibold"
                   title="Reset quotation number series"
                 >
                   <RefreshCw size={13} /> Reset QUO#
                 </button>
               )}
-              <button onClick={fetchQueue} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
-                <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+              <button onClick={fetchQueue} className="p-2 rounded-lg border border-stone-200 hover:bg-stone-50">
+                <RefreshCw size={16} className={`text-stone-600 dark:text-stone-300 ${loading ? 'animate-spin' : ''}`} />
               </button>
-              <button onClick={() => navigate('/pos?mode=quotation')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+              <button onClick={() => navigate('/pos?mode=quotation')} className="flex items-center gap-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-4 py-2 rounded-xl text-sm font-semibold">
                 <Plus size={16} /> New Quotation
               </button>
             </div>
           </div>
-          <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-gray-100">
-            <span className="font-bold text-gray-900 text-base">Quotations</span>
-            <div className="flex gap-2"><button onClick={() => navigate('/pos?mode=quotation')} className="px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold">New</button><button onClick={fetchQueue} className="w-9 h-9 border border-gray-200 rounded-xl flex items-center justify-center"><RefreshCw size={15} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} /></button></div>
+          <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-stone-100">
+            <span className="font-bold text-stone-900 dark:text-stone-100 text-base">Quotations</span>
+            <div className="flex gap-2"><button onClick={() => navigate('/pos?mode=quotation')} className="px-3 rounded-xl bg-[hsl(var(--success))] text-white text-xs font-semibold">New</button><button onClick={fetchQueue} className="w-9 h-9 border border-stone-200 rounded-xl flex items-center justify-center"><RefreshCw size={15} className={`text-stone-600 dark:text-stone-300 ${loading ? 'animate-spin' : ''}`} /></button></div>
           </div>
           {queue.length > 0 && (
-            <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-4 md:px-6 py-2.5">
+            <div className="bg-[#B58A3A] px-4 md:px-6 py-2.5">
               <div className="flex items-center justify-between text-white">
                 <span className="text-sm font-semibold">{queue.length} pending</span>
                 <span className="text-sm font-medium">{fmt(totalValue)} value · {fmt(totalGST)} GST</span>
@@ -320,13 +320,13 @@ export default function GSTQueue() {
           )}
           <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
             {loading && queue.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
                 <RefreshCw size={24} className="animate-spin mb-3" />
                 <span className="text-sm">Loading queue...</span>
               </div>
             )}
             {!loading && queue.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
                 <FileText size={32} className="mb-3 opacity-50" />
                 <span className="text-sm font-medium">No quotations yet</span>
                 <span className="text-xs mt-1">Create a quotation to save a customer price before finalizing.</span>
@@ -365,7 +365,7 @@ export default function GSTQueue() {
                 };
 
                 return (
-                  <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                  <div key={item.id} className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
                     {/* Clickable header row */}
                     <div
                       className="p-4 cursor-pointer select-none"
@@ -373,111 +373,111 @@ export default function GSTQueue() {
                     >
                       <div className="flex items-start gap-3">
                         <div className="flex flex-col items-center gap-0.5 flex-shrink-0 pt-1" onClick={e => e.stopPropagation()}>
-                          <button onClick={() => moveUp(idx)} disabled={idx === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronUp size={16} /></button>
-                          <span className="text-xs font-bold text-gray-400 w-6 text-center">#{idx + 1}</span>
-                          <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 p-0.5"><ChevronDown size={16} /></button>
+                          <button onClick={() => moveUp(idx)} disabled={idx === 0} className="text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 disabled:opacity-30 p-0.5"><ChevronUp size={16} /></button>
+                          <span className="text-xs font-bold text-stone-500 dark:text-stone-400 w-6 text-center">#{idx + 1}</span>
+                          <button onClick={() => moveDown(idx)} disabled={idx === queue.length - 1} className="text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 disabled:opacity-30 p-0.5"><ChevronDown size={16} /></button>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Estimate</span>
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]">Estimate</span>
                             {item.quotation_number && (
-                              <span className="text-[10px] font-bold font-mono text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">{item.quotation_number}</span>
+                              <span className="text-[10px] font-bold font-mono text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] px-1.5 py-0.5 rounded">{item.quotation_number}</span>
                             )}
-                            <span className="font-bold text-gray-900 text-sm truncate">{item.customer_name || 'No name'}</span>
+                            <span className="font-bold text-stone-900 dark:text-stone-100 text-sm truncate">{item.customer_name || 'No name'}</span>
                           </div>
-                          <div className="text-xs text-gray-500">
+                          <div className="text-xs text-stone-500 dark:text-stone-400">
                             {(item.items || []).length} item{(item.items || []).length !== 1 ? 's' : ''}
                             {' · '}{new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                             {item.customer_whatsapp && ` · ${item.customer_whatsapp}`}
                           </div>
-                          {item.notes && <div className="text-xs text-gray-400 mt-0.5 truncate">{item.notes}</div>}
+                          {item.notes && <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 truncate">{item.notes}</div>}
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <div className="text-right">
-                            <div className="font-bold text-emerald-600 text-base">{fmt(item.grand_total)}</div>
+                            <div className="font-bold text-[hsl(var(--success))] text-base">{fmt(item.grand_total)}</div>
                             {(item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0) > 0 && (
-                              <div className="text-[10px] text-gray-400">GST: {fmt((item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0))}</div>
+                              <div className="text-[10px] text-stone-500 dark:text-stone-400">GST: {fmt((item.tax_details?.cgst_amount || 0) + (item.tax_details?.sgst_amount || 0))}</div>
                             )}
                           </div>
-                          <ChevronRight size={16} className={`text-gray-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-90' : ''}`} />
+                          <ChevronRight size={16} className={`text-stone-500 dark:text-stone-400 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-90' : ''}`} />
                         </div>
                       </div>
                     </div>
 
                     {/* Expanded item details */}
                     {isExpanded && (
-                      <div className="border-t border-gray-100 px-4 pb-3">
+                      <div className="border-t border-stone-100 px-4 pb-3">
                         <div className="py-3 space-y-2">
                           {(item.items || []).map((it, i) => (
-                            <div key={i} className="flex items-start justify-between gap-3 text-xs bg-gray-50 rounded-xl px-3 py-2">
+                            <div key={i} className="flex items-start justify-between gap-3 text-xs bg-stone-50 rounded-xl px-3 py-2">
                               <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-gray-800 truncate">{it.description || `Item ${i + 1}`}</div>
-                                <div className="text-gray-400 mt-0.5">
-                                  {it.purity && <span className="font-medium text-amber-600 mr-2">{it.purity}</span>}
+                                <div className="font-semibold text-stone-800 dark:text-stone-100 truncate">{it.description || `Item ${i + 1}`}</div>
+                                <div className="text-stone-500 dark:text-stone-400 mt-0.5">
+                                  {it.purity && <span className="font-medium text-[#9C7530] dark:text-[#C89B4B] mr-2">{it.purity}</span>}
                                   {it.gross_weight && <span>GW: {it.gross_weight}g</span>}
                                   {it.net_weight && <span className="ml-2">NW: {it.net_weight}g</span>}
-                                  {it.huid && <span className="ml-2 text-blue-600">HUID: {it.huid}</span>}
+                                  {it.huid && <span className="ml-2 text-[#5C4A3F] dark:text-[#CBBBA9]">HUID: {it.huid}</span>}
                                 </div>
                               </div>
                               <div className="text-right flex-shrink-0">
-                                <div className="font-bold text-gray-800">₹{((it.total_value || 0) - (it.cgst_amount || 0) - (it.sgst_amount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+                                <div className="font-bold text-stone-800 dark:text-stone-100">₹{((it.total_value || 0) - (it.cgst_amount || 0) - (it.sgst_amount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
                                 {(it.cgst_amount || 0) + (it.sgst_amount || 0) > 0 && (
-                                  <div className="text-[10px] text-gray-400">+GST ₹{((it.cgst_amount || 0) + (it.sgst_amount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
+                                  <div className="text-[10px] text-stone-500 dark:text-stone-400">+GST ₹{((it.cgst_amount || 0) + (it.sgst_amount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
                                 )}
                               </div>
                             </div>
                           ))}
                           {/* Totals summary */}
-                          <div className="flex justify-between text-xs font-semibold text-gray-700 pt-1 px-1">
+                          <div className="flex justify-between text-xs font-semibold text-stone-700 dark:text-stone-300 pt-1 px-1">
                             <span>Total</span>
-                            <span className="text-emerald-600">{fmt(item.grand_total)}</span>
+                            <span className="text-[hsl(var(--success))]">{fmt(item.grand_total)}</span>
                           </div>
                         </div>
                       </div>
                     )}
 
                     {/* Action buttons */}
-                    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 border-t border-gray-100 pt-3">
+                    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 border-t border-stone-100 pt-3">
                       <button onClick={(e) => { e.stopPropagation(); finalize(item); }} disabled={busy === item.id}
-                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50">
+                        className="flex items-center gap-1.5 bg-[hsl(var(--success))] text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50">
                         <Lock size={11} /> {busy === item.id ? 'Finalizing...' : 'Finalize'}
                       </button>
                       <button onClick={(e) => { e.stopPropagation(); navigate(`/pos?mode=quotation&resume=${item.id}`); }}
-                        className="flex items-center gap-1.5 bg-blue-50 text-blue-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        className="flex items-center gap-1.5 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Plus size={11} /> Continue
                       </button>
                       <button onClick={(e) => { e.stopPropagation(); window.open(quotationUrl, '_blank'); }}
-                        className="flex items-center gap-1.5 bg-slate-800 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        className="flex items-center gap-1.5 bg-stone-800 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Quotation
                       </button>
                       <button onClick={(e) => { e.stopPropagation(); shareQuotation(); }}
-                        className="flex items-center gap-1.5 bg-green-50 text-green-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        className="flex items-center gap-1.5 bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Share2 size={11} /> Share
                       </button>
                       <button onClick={(e) => { e.stopPropagation(); openPrintDocument(invoiceUrl); }}
-                        className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        className="flex items-center gap-1.5 bg-stone-100 text-stone-600 dark:text-stone-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <Printer size={11} /> Print Invoice
                       </button>
                       <button onClick={(e) => { e.stopPropagation(); remove(item); }} disabled={removingId === item.id}
-                        className="flex items-center gap-1.5 bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                        className="flex items-center gap-1.5 bg-[hsl(var(--destructive)/0.08)] text-destructive px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                         <Trash2 size={11} /> {removingId === item.id ? 'Deleting...' : 'Delete'}
                       </button>
                       {/* IE1→NJ always shows; NJ→IE1 only after the hidden triple-click reveal */}
                       {user?.role === 'admin' && item.firm_id === 'IE1' && (
                         <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
-                          className="flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                          className="flex items-center gap-1.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                           <ArrowLeftRight size={11} /> Move to NJ
                         </button>
                       )}
                       {user?.role === 'admin' && item.firm_id !== 'IE1' && ie1Aware && (
                         <button onClick={(e) => { e.stopPropagation(); convertFirm(item); }} disabled={busy === item.id}
-                          className="flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
+                          className="flex items-center gap-1.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50">
                           <ArrowLeftRight size={11} /> Move to IE1
                         </button>
                       )}
                       {item.customer_id && (
                         <button onClick={(e) => { e.stopPropagation(); navigate(`/customer/${item.customer_id}`); }}
-                          className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                          className="flex items-center gap-1.5 bg-stone-100 text-stone-600 dark:text-stone-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                           <User size={11} /> Customer
                         </button>
                       )}
@@ -487,7 +487,7 @@ export default function GSTQueue() {
               })}
             </div>
             {queue.length > 0 && (
-              <div className="mt-4 text-xs text-gray-400 text-center">
+              <div className="mt-4 text-xs text-stone-500 dark:text-stone-400 text-center">
                 Reorder estimates before finalizing to control invoice number series.<br />
                 Finalize assigns a permanent NJ/1/INV/XXXX number.
               </div>
@@ -499,21 +499,21 @@ export default function GSTQueue() {
       {/* ═══ OUTSTANDING TAB ═══ */}
       {tab === 'outstanding' && (
         <>
-          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-white">
+          <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center text-red-600 text-sm font-bold">{grouped.length}</div>
+              <div className="w-8 h-8 rounded-lg bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center text-destructive text-sm font-bold">{grouped.length}</div>
               <div>
-                <h1 className="font-bold text-gray-900 text-xl">Udhaar / Outstanding</h1>
-                <p className="text-sm text-gray-500">Finalized invoices with pending balance + customer debits</p>
+                <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Udhaar / Outstanding</h1>
+                <p className="text-sm text-stone-500 dark:text-stone-400">Finalized invoices with pending balance + customer debits</p>
               </div>
             </div>
-            <button onClick={fetchOutstanding} className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50">
-              <RefreshCw size={16} className={`text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+            <button onClick={fetchOutstanding} className="p-2 rounded-lg border border-stone-200 hover:bg-stone-50">
+              <RefreshCw size={16} className={`text-stone-600 dark:text-stone-300 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
           {grouped.length > 0 && (
-            <div className="bg-gradient-to-r from-red-500 to-red-600 px-4 md:px-6 py-2.5">
+            <div className="bg-destructive px-4 md:px-6 py-2.5">
               <div className="flex items-center justify-between text-white">
                 <span className="text-sm font-semibold">{grouped.length} customers owe money</span>
                 <span className="text-sm font-bold">{fmt(totalOutstanding)} total due</span>
@@ -523,51 +523,51 @@ export default function GSTQueue() {
 
           <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
             {loading && (
-              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
                 <RefreshCw size={24} className="animate-spin mb-3" />
                 <span className="text-sm">Loading outstanding...</span>
               </div>
             )}
             {!loading && grouped.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-                <CheckCircle size={32} className="mb-3 text-emerald-400" />
-                <span className="text-sm font-medium text-emerald-600">All clear! No outstanding balances</span>
-                <span className="text-xs mt-1 text-gray-400">All customers are fully paid up</span>
+              <div className="flex flex-col items-center justify-center py-20 text-stone-500 dark:text-stone-400">
+                <CheckCircle size={32} className="mb-3 text-[hsl(var(--success))]" />
+                <span className="text-sm font-medium text-[hsl(var(--success))]">All clear! No outstanding balances</span>
+                <span className="text-xs mt-1 text-stone-500 dark:text-stone-400">All customers are fully paid up</span>
               </div>
             )}
             <div className="flex flex-col gap-3">
               {grouped.map((group, gi) => (
-                <div key={gi} className="bg-white rounded-2xl border border-red-100 shadow-sm overflow-hidden">
+                <div key={gi} className="bg-white rounded-2xl border border-[hsl(var(--destructive)/0.3)] shadow-sm overflow-hidden">
                   {/* Customer header */}
-                  <div className="flex items-center justify-between px-4 py-3 bg-red-50 border-b border-red-100">
+                  <div className="flex items-center justify-between px-4 py-3 bg-[hsl(var(--destructive)/0.08)] border-b border-[hsl(var(--destructive)/0.3)]">
                     <div>
-                      <div className="font-bold text-gray-900 text-sm">{group.name || 'Unknown Customer'}</div>
-                      {group.phone && <div className="text-xs text-gray-500 flex items-center gap-1 mt-0.5"><Phone size={10} />{group.phone}</div>}
+                      <div className="font-bold text-stone-900 dark:text-stone-100 text-sm">{group.name || 'Unknown Customer'}</div>
+                      {group.phone && <div className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1 mt-0.5"><Phone size={10} />{group.phone}</div>}
                     </div>
                     <div className="text-right">
-                      <div className="text-lg font-bold text-red-600">{fmt(group.totalInvoice + group.totalDebit)}</div>
-                      <div className="text-[10px] text-gray-400">total outstanding</div>
+                      <div className="text-lg font-bold text-destructive">{fmt(group.totalInvoice + group.totalDebit)}</div>
+                      <div className="text-[10px] text-stone-500 dark:text-stone-400">total outstanding</div>
                     </div>
                   </div>
 
                   {/* Invoice rows */}
                   {group.invoices.map((inv, ii) => (
-                    <div key={ii} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-50">
+                    <div key={ii} className="flex items-center justify-between px-4 py-2.5 border-b border-stone-50">
                       <div>
-                        <div className="text-xs font-semibold text-gray-800">{inv.invoice_number}</div>
-                        <div className="text-[10px] text-gray-400">
+                        <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">{inv.invoice_number}</div>
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400">
                           {new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
                           {' · '}Bill: {fmt(inv.grand_total)}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="text-right">
-                          <div className="text-sm font-bold text-amber-600">{fmt(inv.balance_due)} due</div>
-                          <div className="text-[10px] text-gray-400">invoice balance</div>
+                          <div className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(inv.balance_due)} due</div>
+                          <div className="text-[10px] text-stone-500 dark:text-stone-400">invoice balance</div>
                         </div>
                         {canEditFinalized && (
                           <button onClick={() => setCollectInv(inv)}
-                            className="flex items-center gap-1 bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap">
+                            className="flex items-center gap-1 bg-[hsl(var(--success))] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap">
                             <CheckCircle size={11} /> Collect
                           </button>
                         )}
@@ -577,16 +577,16 @@ export default function GSTQueue() {
 
                   {/* Debit rows */}
                   {group.debits.map((d, di) => (
-                    <div key={di} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-50 bg-orange-50/30">
+                    <div key={di} className="flex items-center justify-between px-4 py-2.5 border-b border-stone-50 bg-amber-50/30">
                       <div>
-                        <div className="text-xs font-semibold text-gray-800">Udhar · {d.description || 'Credit'}</div>
-                        <div className="text-[10px] text-gray-400">
+                        <div className="text-xs font-semibold text-stone-800 dark:text-stone-100">Udhar · {d.description || 'Credit'}</div>
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400">
                           {new Date(d.created_at || d.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-orange-600">{fmt(d.remaining_amount)} due</div>
-                        <div className="text-[10px] text-gray-400">udhar balance</div>
+                        <div className="text-sm font-bold text-[#9C7530] dark:text-[#C89B4B]">{fmt(d.remaining_amount)} due</div>
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400">udhar balance</div>
                       </div>
                     </div>
                   ))}
@@ -595,13 +595,13 @@ export default function GSTQueue() {
                   <div className="flex gap-2 px-4 py-2.5">
                     {group.phone && (
                       <button onClick={() => whatsapp(group.phone, group.name, group.totalInvoice + group.totalDebit)}
-                        className="flex items-center gap-1.5 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-semibold border border-green-200">
+                        className="flex items-center gap-1.5 bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] px-3 py-1.5 rounded-lg text-xs font-semibold border border-[hsl(var(--success)/0.3)]">
                         <Phone size={11} /> WhatsApp Reminder
                       </button>
                     )}
                     {group.customerId && (
                       <button onClick={() => navigate(`/customer/${group.customerId}`)}
-                        className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                        className="flex items-center gap-1.5 bg-stone-100 text-stone-600 dark:text-stone-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
                         <User size={11} /> View Profile
                       </button>
                     )}

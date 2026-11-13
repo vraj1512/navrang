@@ -101,10 +101,10 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
       onMouseDown={handleMouseDown}
     >
       <Card
-        className={`w-full ${maxWidth} bg-white dark:bg-gray-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}
+        className={`w-full ${maxWidth} bg-white dark:bg-stone-800 shadow-2xl animate-slideUp max-h-[90vh] overflow-y-auto`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 bg-gradient-to-r from-amber-500 to-orange-600 p-5 flex justify-between items-center z-10">
+        <div className="sticky top-0 bg-[#B58A3A] p-5 flex justify-between items-center z-10">
           <h3 className="text-xl font-bold text-white">{title}</h3>
           <button
             onClick={(e) => {
@@ -200,22 +200,22 @@ const PaymentModals = ({
       >
         <form onSubmit={onAddCustomer} className="space-y-5">
           <div>
-            <Label htmlFor="customerName" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="customerName" className="text-stone-700 dark:text-stone-300 font-semibold">
               Customer Name *
             </Label>
             <div className="relative mt-2">
-              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="customerName"
                 value={customerForm.name}
                 onChange={(e) => onCustomerFormChange('name', e.target.value)}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
           </div>
           <div>
-            <Label htmlFor="customerContact" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="customerContact" className="text-stone-700 dark:text-stone-300 font-semibold">
               Contact Number
             </Label>
             <Input
@@ -226,28 +226,28 @@ const PaymentModals = ({
               placeholder="+91 9876543210"
               inputMode="numeric"
               pattern="[0-9+\s-]*"
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div>
-            <Label htmlFor="customerAddress" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="customerAddress" className="text-stone-700 dark:text-stone-300 font-semibold">
               Address
             </Label>
             <Input
               id="customerAddress"
               value={customerForm.address}
               onChange={(e) => onCustomerFormChange('address', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white h-12 font-semibold">
+            <Button type="submit" className="flex-1 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white h-12 font-semibold">
               Add Customer
             </Button>
             <Button
               type="button"
               onClick={onCloseCustomerModals}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -263,22 +263,22 @@ const PaymentModals = ({
       >
         <form onSubmit={onUpdateCustomer} className="space-y-5">
           <div>
-            <Label htmlFor="editCustomerName" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editCustomerName" className="text-stone-700 dark:text-stone-300 font-semibold">
               Customer Name *
             </Label>
             <div className="relative mt-2">
-              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="editCustomerName"
                 value={customerForm.name}
                 onChange={(e) => onCustomerFormChange('name', e.target.value)}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
           </div>
           <div>
-            <Label htmlFor="editCustomerContact" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editCustomerContact" className="text-stone-700 dark:text-stone-300 font-semibold">
               Contact Number
             </Label>
             <Input
@@ -289,28 +289,28 @@ const PaymentModals = ({
               placeholder="+91 9876543210"
               inputMode="numeric"
               pattern="[0-9+\s-]*"
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div>
-            <Label htmlFor="editCustomerAddress" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editCustomerAddress" className="text-stone-700 dark:text-stone-300 font-semibold">
               Address
             </Label>
             <Input
               id="editCustomerAddress"
               value={customerForm.address}
               onChange={(e) => onCustomerFormChange('address', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-12 font-semibold">
+            <Button type="submit" className="flex-1 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] h-12 font-semibold">
               Update Customer
             </Button>
             <Button
               type="button"
               onClick={onCloseCustomerModals}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -326,46 +326,46 @@ const PaymentModals = ({
       >
         <form onSubmit={onAddPlan} className="space-y-5">
           <div>
-            <Label htmlFor="totalAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="totalAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
               Total Amount *
             </Label>
             <div className="relative mt-2">
-              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="totalAmount"
                 type="number"
                 value={planForm.total_amount}
                 onChange={(e) => onPlanFormChange('total_amount', e.target.value)}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
           </div>
           <div>
-            <Label htmlFor="installmentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="installmentAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
               Installment Amount *
             </Label>
             <div className="relative mt-2">
-              <CreditCard className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <CreditCard className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="installmentAmount"
                 type="number"
                 value={planForm.installment_amount}
                 onChange={(e) => onPlanFormChange('installment_amount', e.target.value)}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
           </div>
           <div>
-            <Label htmlFor="frequency" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="frequency" className="text-stone-700 dark:text-stone-300 font-semibold">
               Frequency
             </Label>
             <select
               id="frequency"
               value={planForm.frequency}
               onChange={(e) => onPlanFormChange('frequency', e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+              className="w-full px-4 py-3 border-2 border-stone-300 rounded-md mt-2 h-12 dark:bg-stone-700 dark:border-stone-600 dark:text-stone-100"
             >
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
@@ -373,7 +373,7 @@ const PaymentModals = ({
             </select>
           </div>
           <div>
-            <Label htmlFor="dueDay" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="dueDay" className="text-stone-700 dark:text-stone-300 font-semibold">
               Due Day (1-31)
             </Label>
             <Input
@@ -383,11 +383,11 @@ const PaymentModals = ({
               max="31"
               value={planForm.due_day}
               onChange={(e) => onPlanFormChange('due_day', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div>
-            <Label htmlFor="startDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="startDate" className="text-stone-700 dark:text-stone-300 font-semibold">
               Start Date
             </Label>
             <Input
@@ -395,17 +395,17 @@ const PaymentModals = ({
               type="date"
               value={planForm.start_date}
               onChange={(e) => onPlanFormChange('start_date', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" disabled={isSubmittingPlan} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white h-12 font-semibold">
+            <Button type="submit" disabled={isSubmittingPlan} className="flex-1 bg-[#B58A3A] hover:bg-amber-700 text-white h-12 font-semibold">
               {isSubmittingPlan ? 'Creating...' : 'Create Plan'}
             </Button>
             <Button
               type="button"
               onClick={onCloseAddPlan}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -421,24 +421,24 @@ const PaymentModals = ({
       >
         <form onSubmit={onRecordPayment} className="space-y-5">
           <div>
-            <Label htmlFor="paymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="paymentAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
               Payment Amount *
             </Label>
             <div className="relative mt-2">
-              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="paymentAmount"
                 type="number"
                 step="0.01"
                 value={paymentForm?.amount || ''}
                 onChange={(e) => onPaymentFormChange('amount', e.target.value)}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
           </div>
           <div>
-            <Label htmlFor="paymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="paymentDate" className="text-stone-700 dark:text-stone-300 font-semibold">
               Payment Date *
             </Label>
             <Input
@@ -446,19 +446,19 @@ const PaymentModals = ({
               type="date"
               value={paymentForm?.payment_date || ''}
               onChange={(e) => onPaymentFormChange('payment_date', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
               required
             />
           </div>
           <div>
-            <Label htmlFor="paymentMethod" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="paymentMethod" className="text-stone-700 dark:text-stone-300 font-semibold">
               Payment Method
             </Label>
             <select
               id="paymentMethod"
               value={paymentForm?.payment_method || 'cash'}
               onChange={(e) => onPaymentFormChange('payment_method', e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+              className="w-full px-4 py-3 border-2 border-stone-300 rounded-md mt-2 h-12 dark:bg-stone-700 dark:border-stone-600 dark:text-stone-100"
             >
               <option value="cash">Cash</option>
               <option value="card">Card</option>
@@ -468,24 +468,24 @@ const PaymentModals = ({
             </select>
           </div>
           <div>
-            <Label htmlFor="paymentNotes" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="paymentNotes" className="text-stone-700 dark:text-stone-300 font-semibold">
               Notes
             </Label>
             <Input
               id="paymentNotes"
               value={paymentForm?.notes || ''}
               onChange={(e) => onPaymentFormChange('notes', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white h-12 font-semibold">
+            <Button type="submit" className="flex-1 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white h-12 font-semibold">
               Record Payment
             </Button>
             <Button
               type="button"
               onClick={onClosePaymentModals}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -501,24 +501,24 @@ const PaymentModals = ({
       >
         <form onSubmit={onUpdatePayment} className="space-y-5">
           <div>
-            <Label htmlFor="editPaymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editPaymentAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
               Payment Amount *
             </Label>
             <div className="relative mt-2">
-              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="editPaymentAmount"
                 type="number"
                 step="0.01"
                 value={editPaymentForm?.amount || ''}
                 onChange={(e) => onEditPaymentFormChange('amount', e.target.value)}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
           </div>
           <div>
-            <Label htmlFor="editPaymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editPaymentDate" className="text-stone-700 dark:text-stone-300 font-semibold">
               Payment Date *
             </Label>
             <Input
@@ -526,19 +526,19 @@ const PaymentModals = ({
               type="date"
               value={editPaymentForm?.payment_date || ''}
               onChange={(e) => onEditPaymentFormChange('payment_date', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
               required
             />
           </div>
           <div>
-            <Label htmlFor="editPaymentMethod" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editPaymentMethod" className="text-stone-700 dark:text-stone-300 font-semibold">
               Payment Method
             </Label>
             <select
               id="editPaymentMethod"
               value={editPaymentForm?.payment_method || 'cash'}
               onChange={(e) => onEditPaymentFormChange('payment_method', e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+              className="w-full px-4 py-3 border-2 border-stone-300 rounded-md mt-2 h-12 dark:bg-stone-700 dark:border-stone-600 dark:text-stone-100"
             >
               <option value="cash">Cash</option>
               <option value="card">Card</option>
@@ -548,24 +548,24 @@ const PaymentModals = ({
             </select>
           </div>
           <div>
-            <Label htmlFor="editPaymentNotes" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="editPaymentNotes" className="text-stone-700 dark:text-stone-300 font-semibold">
               Notes
             </Label>
             <Input
               id="editPaymentNotes"
               value={editPaymentForm?.notes || ''}
               onChange={(e) => onEditPaymentFormChange('notes', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
             />
           </div>
           <div className="flex gap-3 pt-4">
-            <Button type="submit" className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white h-12 font-semibold">
+            <Button type="submit" className="flex-1 bg-[#B58A3A] hover:bg-amber-700 text-white h-12 font-semibold">
               Update Payment
             </Button>
             <Button
               type="button"
               onClick={onClosePaymentModals}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -579,16 +579,16 @@ const PaymentModals = ({
         onClose={onCloseDebitModals}
         title="Add Pending Bill"
       >
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">
+        <p className="text-sm text-stone-600 dark:text-stone-400 mb-5">
           Track customers who owe you money
         </p>
         <form onSubmit={onAddDebit} className="space-y-5">
           <div>
-            <Label htmlFor="totalAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="totalAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
               Total Bill Amount *
             </Label>
             <div className="relative mt-2">
-              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="totalAmount"
                 type="number"
@@ -596,19 +596,19 @@ const PaymentModals = ({
                 value={debitForm?.total_amount || ''}
                 onChange={(e) => onDebitFormChange('total_amount', e.target.value)}
                 placeholder="200000"
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Example: ₹2,00,000</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Example: ₹2,00,000</p>
           </div>
 
           <div>
-            <Label htmlFor="owedAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="owedAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
               How Much They Still Owe *
             </Label>
             <div className="relative mt-2">
-              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="owedAmount"
                 type="number"
@@ -616,24 +616,24 @@ const PaymentModals = ({
                 value={debitForm?.owed_amount || ''}
                 onChange={(e) => onDebitFormChange('owed_amount', e.target.value)}
                 placeholder="10000"
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Example: ₹10,000</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Example: ₹10,000</p>
           </div>
 
           {/* Auto-calculated display */}
           {debitForm?.total_amount && debitForm?.owed_amount && (
-            <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-4">
-              <p className="text-sm text-green-900 dark:text-green-100 font-semibold">
+            <div className="bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] rounded-lg p-4">
+              <p className="text-sm text-[hsl(var(--success))] font-semibold">
                 <strong>Already Paid:</strong> ₹{(parseFloat(debitForm.total_amount) - parseFloat(debitForm.owed_amount)).toLocaleString('en-IN')}
               </p>
             </div>
           )}
 
           <div>
-            <Label htmlFor="dueDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="dueDate" className="text-stone-700 dark:text-stone-300 font-semibold">
               When Will They Pay? *
             </Label>
             <Input
@@ -641,14 +641,14 @@ const PaymentModals = ({
               type="date"
               value={debitForm?.due_date || ''}
               onChange={(e) => onDebitFormChange('due_date', e.target.value)}
-              className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
               required
             />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Set reminder to call customer</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Set reminder to call customer</p>
           </div>
 
           <div>
-            <Label htmlFor="description" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="description" className="text-stone-700 dark:text-stone-300 font-semibold">
               Bill Details (Optional)
             </Label>
             <textarea
@@ -657,18 +657,18 @@ const PaymentModals = ({
               onChange={(e) => onDebitFormChange('description', e.target.value)}
               placeholder="Gold necklace, earrings..."
               rows="3"
-              className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+              className="w-full px-4 py-3 border-2 border-stone-300 rounded-md mt-2 dark:bg-stone-700 dark:border-stone-600 dark:text-stone-100"
             />
           </div>
 
           <div className="flex gap-3 pt-4">
-            <Button type="submit" className="flex-1 bg-purple-600 hover:bg-purple-700 text-white h-12 font-semibold">
+            <Button type="submit" className="flex-1 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] h-12 font-semibold">
               Save
             </Button>
             <Button
               type="button"
               onClick={onCloseDebitModals}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>
@@ -690,19 +690,19 @@ const PaymentModals = ({
       >
         {selectedDebit && (
           <>
-            <div className="mb-5 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedDebit.description || 'Pending Bill'}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <div className="mb-5 p-4 bg-[#F1ECE3] dark:bg-muted rounded-lg border border-border">
+              <p className="text-sm font-medium text-stone-900 dark:text-stone-100">{selectedDebit.description || 'Pending Bill'}</p>
+              <p className="text-sm text-stone-600 dark:text-stone-400 mt-1">
                 Remaining: ₹{((selectedDebit.debit_amount || 0) - (selectedDebit.paid_amount || 0)).toLocaleString('en-IN')}
               </p>
             </div>
             <form onSubmit={onDebitPayment} className="space-y-5">
               <div>
-                <Label htmlFor="debitPaymentAmount" className="text-gray-700 dark:text-gray-300 font-semibold">
+                <Label htmlFor="debitPaymentAmount" className="text-stone-700 dark:text-stone-300 font-semibold">
                   Payment Amount *
                 </Label>
                 <div className="relative mt-2">
-                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
                   <Input
                     id="debitPaymentAmount"
                     type="number"
@@ -710,13 +710,13 @@ const PaymentModals = ({
                     max={(selectedDebit?.debit_amount || 0) - (selectedDebit?.paid_amount || 0)}
                     value={debitPaymentForm?.payment_amount || ''}
                     onChange={(e) => onDebitPaymentFormChange('payment_amount', e.target.value)}
-                    className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                    className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                     required
                   />
                 </div>
               </div>
               <div>
-                <Label htmlFor="debitPaymentDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+                <Label htmlFor="debitPaymentDate" className="text-stone-700 dark:text-stone-300 font-semibold">
                   Payment Date *
                 </Label>
                 <Input
@@ -724,19 +724,19 @@ const PaymentModals = ({
                   type="date"
                   value={debitPaymentForm?.payment_date || ''}
                   onChange={(e) => onDebitPaymentFormChange('payment_date', e.target.value)}
-                  className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="debitPaymentMethod" className="text-gray-700 dark:text-gray-300 font-semibold">
+                <Label htmlFor="debitPaymentMethod" className="text-stone-700 dark:text-stone-300 font-semibold">
                   Payment Method
                 </Label>
                 <select
                   id="debitPaymentMethod"
                   value={debitPaymentForm?.payment_method || 'cash'}
                   onChange={(e) => onDebitPaymentFormChange('payment_method', e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-md mt-2 h-12 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+                  className="w-full px-4 py-3 border-2 border-stone-300 rounded-md mt-2 h-12 dark:bg-stone-700 dark:border-stone-600 dark:text-stone-100"
                 >
                   <option value="cash">Cash</option>
                   <option value="card">Card</option>
@@ -746,24 +746,24 @@ const PaymentModals = ({
                 </select>
               </div>
               <div>
-                <Label htmlFor="debitPaymentNotes" className="text-gray-700 dark:text-gray-300 font-semibold">
+                <Label htmlFor="debitPaymentNotes" className="text-stone-700 dark:text-stone-300 font-semibold">
                   Notes
                 </Label>
                 <Input
                   id="debitPaymentNotes"
                   value={debitPaymentForm?.notes || ''}
                   onChange={(e) => onDebitPaymentFormChange('notes', e.target.value)}
-                  className="mt-2 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                  className="mt-2 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 />
               </div>
               <div className="flex gap-3 pt-4">
-                <Button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white h-12 font-semibold">
+                <Button type="submit" className="flex-1 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white h-12 font-semibold">
                   Record Payment
                 </Button>
                 <Button
                   type="button"
                   onClick={onCloseDebitModals}
-                  className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+                  className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
                 >
                   Cancel
                 </Button>
@@ -781,7 +781,7 @@ const PaymentModals = ({
         maxWidth="max-w-2xl"
       >
         <div className="space-y-6">
-          <div className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 p-4 rounded-xl border-2 border-amber-200 dark:border-amber-700">
+          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-4 rounded-xl border-2 border-[#D9C9A8] dark:border-amber-700">
             <img
               src={generatedVoucher}
               alt="Payment Voucher"
@@ -793,7 +793,7 @@ const PaymentModals = ({
             {selectedCustomer?.contact && (
               <Button
                 onClick={onShareVoucherWhatsApp}
-                className="bg-green-600 hover:bg-green-700 text-white font-medium h-12"
+                className="bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white font-medium h-12"
               >
                 <Share2 className="h-5 w-5 mr-2" />
                 Share on WhatsApp
@@ -825,7 +825,7 @@ const PaymentModals = ({
                   toast.success('Copy not supported. Image downloaded instead!');
                 }
               }}
-              className="bg-purple-600 hover:bg-purple-700 text-white font-medium h-12"
+              className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] font-medium h-12"
             >
               <Copy className="h-5 w-5 mr-2" />
               Copy & Paste
@@ -839,7 +839,7 @@ const PaymentModals = ({
                 link.click();
                 toast.success('Voucher downloaded!');
               }}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-12"
+              className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] font-medium h-12"
             >
               <Download className="h-5 w-5 mr-2" />
               Download
@@ -847,7 +847,7 @@ const PaymentModals = ({
           </div>
 
           {!selectedCustomer?.contact && (
-            <p className="text-red-600 text-sm text-center bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">
+            <p className="text-destructive text-sm text-center bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] p-3 rounded-lg">
               ⚠️ Add customer contact number to enable WhatsApp sharing
             </p>
           )}
@@ -860,20 +860,20 @@ const PaymentModals = ({
         onClose={onCloseFollowUpModal}
         title="Set Follow-up Reminder"
       >
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">
+        <p className="text-sm text-stone-600 dark:text-stone-400 mb-5">
           Customer postponed payment? Set a follow-up date to call them again.
         </p>
 
         {followUpTarget?.type === 'debit' && (
-          <div className="mb-5 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-700">
-            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          <div className="mb-5 p-4 bg-[#F1ECE3] dark:bg-muted rounded-lg border border-border">
+            <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
               {followUpTarget.data.description || 'Pending Bill'}
             </p>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1">
               Remaining: ₹{((followUpTarget.data.debit_amount || 0) - (followUpTarget.data.paid_amount || 0)).toLocaleString('en-IN')}
             </p>
             {followUpTarget.data.due_date && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                 Original due: {formatDate(followUpTarget.data.due_date)}
               </p>
             )}
@@ -881,15 +881,15 @@ const PaymentModals = ({
         )}
 
         {followUpTarget?.type === 'plan' && (
-          <div className="mb-5 p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-700">
-            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          <div className="mb-5 p-4 bg-[#E9D9B4]/40 dark:bg-amber-900/20 rounded-lg border border-[#D9C9A8] dark:border-amber-700">
+            <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
               Installment Plan - ₹{followUpTarget.data.installment_amount?.toLocaleString('en-IN')} / {followUpTarget.data.frequency}
             </p>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1">
               Remaining: ₹{followUpTarget.data.remaining_amount?.toLocaleString('en-IN')}
             </p>
             {followUpTarget.data.next_due_date && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                 Original due: {formatDate(followUpTarget.data.next_due_date)}
               </p>
             )}
@@ -898,28 +898,28 @@ const PaymentModals = ({
 
         <div className="space-y-5">
           <div>
-            <Label htmlFor="followUpDate" className="text-gray-700 dark:text-gray-300 font-semibold">
+            <Label htmlFor="followUpDate" className="text-stone-700 dark:text-stone-300 font-semibold">
               Follow-up Date *
             </Label>
             <div className="relative mt-2">
-              <Bell className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Bell className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 h-5 w-5" />
               <Input
                 id="followUpDate"
                 type="date"
                 value={followUpDate}
                 onChange={(e) => onFollowUpDateChange(e.target.value)}
                 min={new Date().toISOString().split('T')[0]}
-                className="pl-10 h-12 border-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                className="pl-10 h-12 border-2 dark:bg-stone-700 dark:border-stone-600 dark:text-white dark:placeholder-stone-400"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
               Example: Customer said "I'll pay on 5th" - select that date
             </p>
           </div>
 
-          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
-            <p className="text-sm text-blue-800 dark:text-blue-200">
+          <div className="bg-[#F1ECE3] dark:bg-muted p-4 rounded-lg border border-border">
+            <p className="text-sm text-[#5C4A3F] dark:text-[#A08D7B]">
               <strong>⏰ Reminder:</strong> You'll get a notification on this date between 11am-8pm IST to call the customer.
             </p>
           </div>
@@ -927,14 +927,14 @@ const PaymentModals = ({
           <div className="flex gap-3 pt-4">
             <Button
               onClick={onSaveFollowUp}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-12 font-semibold"
+              className="flex-1 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] h-12 font-semibold"
             >
               Set Reminder
             </Button>
             <Button
               type="button"
               onClick={onCloseFollowUpModal}
-              className="flex-1 bg-gray-500 dark:bg-gray-600 hover:bg-gray-600 dark:hover:bg-gray-500 text-white h-12 font-semibold"
+              className="flex-1 bg-stone-500 dark:bg-stone-600 hover:bg-stone-600 dark:hover:bg-stone-500 text-white h-12 font-semibold"
             >
               Cancel
             </Button>

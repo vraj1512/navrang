@@ -84,38 +84,38 @@ export default function AdminControlPanel() {
   ];
 
   const colorMap = {
-    blue:    'bg-blue-50 border-blue-200 text-blue-700',
-    violet:  'bg-violet-50 border-violet-200 text-violet-700',
-    slate:   'bg-slate-50 border-slate-200 text-slate-700',
-    amber:   'bg-amber-50 border-amber-200 text-amber-700',
-    red:     'bg-red-50 border-red-200 text-red-700',
-    emerald: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+    blue:    'bg-[#F1ECE3] dark:bg-[#2A231D] border-border text-[#5C4A3F] dark:text-[#CBBBA9]',
+    violet:  'bg-[#F1ECE3] dark:bg-[#2A231D] border-border text-[#5C4A3F] dark:text-[#CBBBA9]',
+    slate:   'bg-stone-50 border-stone-200 text-stone-700 dark:text-stone-300',
+    amber:   'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B]',
+    red:     'bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)] text-destructive',
+    emerald: 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))]',
   };
 
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center gap-2 px-4 py-3 bg-white border-b border-slate-100 sticky top-0 z-30">
-        <button onClick={() => navigate('/')} className="w-10 h-10 -ml-2 flex items-center justify-center rounded-lg active:bg-slate-100">
-          <ArrowLeft size={18} className="text-slate-600" />
+      <div className="md:hidden flex items-center gap-2 px-4 py-3 bg-white border-b border-stone-100 sticky top-0 z-30">
+        <button onClick={() => navigate('/')} className="w-10 h-10 -ml-2 flex items-center justify-center rounded-lg active:bg-stone-100">
+          <ArrowLeft size={18} className="text-stone-600 dark:text-stone-300" />
         </button>
         <div className="flex-1">
           <div className="flex items-center gap-2">
-            <ShieldCheck size={16} className="text-emerald-600" />
-            <span className="font-bold text-slate-900 text-base">Admin</span>
+            <ShieldCheck size={16} className="text-[hsl(var(--success))]" />
+            <span className="font-bold text-stone-900 dark:text-stone-100 text-base">Admin</span>
           </div>
-          <p className="text-[11px] text-slate-500">System tools & controls</p>
+          <p className="text-[11px] text-stone-500 dark:text-stone-400">System tools & controls</p>
         </div>
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-white">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck size={20} className="text-emerald-600" />
-            <h1 className="font-bold text-slate-900 text-xl">Admin Control Panel</h1>
+            <ShieldCheck size={20} className="text-[hsl(var(--success))]" />
+            <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Admin Control Panel</h1>
           </div>
-          <p className="text-sm text-slate-500">System tools, user management, and backup controls</p>
+          <p className="text-sm text-stone-500 dark:text-stone-400">System tools, user management, and backup controls</p>
         </div>
       </div>
 
@@ -123,55 +123,55 @@ export default function AdminControlPanel() {
 
         {/* SYSTEM HEALTH */}
         <section>
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">System Health</h2>
+          <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">System Health</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="bg-white border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Database size={14} className="text-slate-400" />
-                <span className="text-[10px] font-semibold text-slate-500 uppercase">DB Size</span>
+                <Database size={14} className="text-stone-500 dark:text-stone-400" />
+                <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">DB Size</span>
               </div>
-              <div className="text-lg font-bold text-slate-900">{loading ? '…' : fmtBytes(metrics?.database_size)}</div>
+              <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : fmtBytes(metrics?.database_size)}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="bg-white border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
-                <HardDrive size={14} className="text-slate-400" />
-                <span className="text-[10px] font-semibold text-slate-500 uppercase">Storage</span>
+                <HardDrive size={14} className="text-stone-500 dark:text-stone-400" />
+                <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Storage</span>
               </div>
-              <div className="text-lg font-bold text-slate-900">{loading ? '…' : fmtBytes(metrics?.storage_used)}</div>
+              <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : fmtBytes(metrics?.storage_used)}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="bg-white border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Server size={14} className="text-slate-400" />
-                <span className="text-[10px] font-semibold text-slate-500 uppercase">Uptime</span>
+                <Server size={14} className="text-stone-500 dark:text-stone-400" />
+                <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Uptime</span>
               </div>
-              <div className="text-lg font-bold text-slate-900">{loading ? '…' : fmtUptime(metrics?.uptime)}</div>
+              <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : fmtUptime(metrics?.uptime)}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="bg-white border border-stone-200 rounded-xl p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Activity size={14} className="text-slate-400" />
-                <span className="text-[10px] font-semibold text-slate-500 uppercase">API</span>
+                <Activity size={14} className="text-stone-500 dark:text-stone-400" />
+                <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">API</span>
               </div>
-              <div className="text-lg font-bold text-slate-900">{loading ? '…' : (metrics?.api_response_time ? `${metrics.api_response_time}ms` : '—')}</div>
+              <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{loading ? '…' : (metrics?.api_response_time ? `${metrics.api_response_time}ms` : '—')}</div>
             </div>
           </div>
         </section>
 
         {/* BACKUP CONTROLS */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4">
+        <section className="bg-white border border-stone-200 rounded-xl p-4">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <DownloadCloud size={16} className="text-emerald-600" />
-                <h2 className="text-sm font-bold text-slate-900">Backup</h2>
+                <DownloadCloud size={16} className="text-[hsl(var(--success))]" />
+                <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Backup</h2>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                 {metrics?.last_backup ? `Last: ${new Date(metrics.last_backup).toLocaleString('en-IN')}` : 'No backup recorded'}
               </p>
             </div>
             <button
               onClick={handleBackup}
               disabled={backingUp}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold disabled:opacity-50 min-h-[44px] flex items-center gap-2"
+              className="px-4 py-2 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white rounded-xl text-sm font-semibold disabled:opacity-50 min-h-[44px] flex items-center gap-2"
             >
               <DownloadCloud size={14} />
               {backingUp ? 'Creating…' : 'Backup Now'}
@@ -181,13 +181,13 @@ export default function AdminControlPanel() {
 
         {/* ADMIN TOOLS GRID */}
         <section>
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Admin Tools</h2>
+          <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">Admin Tools</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {tools.map(t => (
               <button
                 key={t.path}
                 onClick={() => navigate(t.path)}
-                className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-all hover:shadow-sm active:scale-[0.99] text-left min-h-[64px] ${colorMap[t.color]}`}
+                className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-colors hover:shadow-sm active:scale-[0.99] text-left min-h-[64px] ${colorMap[t.color]}`}
               >
                 <t.icon size={20} className="flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">

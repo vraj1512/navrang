@@ -46,7 +46,7 @@ const ExportCenterPage = () => {
       title: 'Ledger Report (CSV)',
       description: 'Export supplier ledger balances',
       icon: BarChart3,
-      color: 'bg-blue-500',
+      color: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
       onClick: () => downloadFile('/exports/ledger/csv', 'ledger_report.csv', 'ledger-csv')
     },
     {
@@ -54,7 +54,7 @@ const ExportCenterPage = () => {
       title: 'Ledger Report (Excel)',
       description: 'Export supplier ledger with formatting',
       icon: FileSpreadsheet,
-      color: 'bg-green-500',
+      color: 'bg-[hsl(var(--success))]',
       onClick: () => downloadFile('/exports/ledger/excel', 'ledger_report.xlsx', 'ledger-excel')
     },
     {
@@ -62,7 +62,7 @@ const ExportCenterPage = () => {
       title: 'Customers (CSV)',
       description: 'Export all customers with balances',
       icon: Users,
-      color: 'bg-purple-500',
+      color: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
       onClick: () => downloadFile('/exports/customers/csv', 'customers.csv', 'customers-csv')
     },
     {
@@ -70,7 +70,7 @@ const ExportCenterPage = () => {
       title: 'Settlements (CSV)',
       description: 'Export settlement history',
       icon: HandCoins,
-      color: 'bg-emerald-500',
+      color: 'bg-[hsl(var(--success))]',
       onClick: () => downloadFile(
         `/exports/settlements/csv?start_date=${dateRange.startDate}&end_date=${dateRange.endDate}`,
         'settlements.csv',
@@ -80,18 +80,18 @@ const ExportCenterPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-indigo-50 dark:from-gray-900 dark:to-gray-900 p-4 md:p-6">
+    <div className="min-h-screen bg-muted p-4 md:p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center gap-4 mb-6">
           <Button variant="ghost" onClick={() => navigate('/')}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-800 dark:text-white flex items-center gap-3">
-              <Download className="h-8 w-8 text-indigo-600" />
+            <h1 className="text-2xl md:text-3xl font-bold text-stone-800 dark:text-white flex items-center gap-3">
+              <Download className="h-8 w-8 text-[#5C4A3F] dark:text-[#CBBBA9]" />
               Export Center
             </h1>
-            <p className="text-slate-600 dark:text-gray-400">Download reports in various formats</p>
+            <p className="text-stone-600 dark:text-stone-400">Download reports in various formats</p>
           </div>
         </div>
 
@@ -135,7 +135,7 @@ const ExportCenterPage = () => {
                   </div>
                   <div className="flex-1">
                     <h3 className="font-bold text-lg">{option.title}</h3>
-                    <p className="text-slate-600 dark:text-gray-400 text-sm">{option.description}</p>
+                    <p className="text-stone-600 dark:text-stone-400 text-sm">{option.description}</p>
                   </div>
                   <Button
                     variant="outline"
@@ -150,9 +150,9 @@ const ExportCenterPage = () => {
           })}
         </div>
 
-        <Card className="p-6 mt-6 border-amber-200 bg-amber-50 dark:bg-amber-900/20">
-          <h3 className="font-bold text-amber-800 dark:text-amber-200 mb-2">Settlement PDF Vouchers</h3>
-          <p className="text-amber-700 dark:text-amber-300 text-sm">
+        <Card className="p-6 mt-6 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-amber-900/20">
+          <h3 className="font-bold text-[#9C7530] dark:text-[#C89B4B] mb-2">Settlement PDF Vouchers</h3>
+          <p className="text-[#9C7530] dark:text-[#C89B4B] text-sm">
             PDF vouchers for individual settlements can be downloaded from the settlement detail page.
             Go to Ledger → Click on a supplier → View settlement history → Download PDF.
           </p>

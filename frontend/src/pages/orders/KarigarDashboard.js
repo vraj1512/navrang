@@ -38,13 +38,13 @@ import {
 const today = () => new Date().toISOString().split('T')[0];
 
 const dueDateInfo = (dateStr) => {
-  if (!dateStr) return { label: 'No date', color: 'text-gray-400', border: 'border-gray-200' };
+  if (!dateStr) return { label: 'No date', color: 'text-stone-500 dark:text-stone-400', border: 'border-stone-200' };
   const due = new Date(dateStr.split('T')[0]);
   const now = new Date(today());
   const diffDays = Math.round((due - now) / 86400000);
-  if (diffDays < 0)  return { label: `${Math.abs(diffDays)}d overdue`, color: 'text-red-600 font-semibold',   border: 'border-red-300',   bg: 'bg-red-50' };
-  if (diffDays === 0) return { label: 'Due today',                    color: 'text-amber-600 font-semibold', border: 'border-amber-300', bg: 'bg-amber-50' };
-  return              { label: `${diffDays}d left`,                   color: 'text-green-600',              border: 'border-green-200', bg: 'bg-white' };
+  if (diffDays < 0)  return { label: `${Math.abs(diffDays)}d overdue`, color: 'text-destructive font-semibold',   border: 'border-[hsl(var(--destructive)/0.3)]',   bg: 'bg-[hsl(var(--destructive)/0.08)]' };
+  if (diffDays === 0) return { label: 'Due today',                    color: 'text-[#9C7530] dark:text-[#C89B4B] font-semibold', border: 'border-[#D9C9A8] dark:border-[#4A3D2A]', bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]' };
+  return              { label: `${diffDays}d left`,                   color: 'text-[hsl(var(--success))]',              border: 'border-[hsl(var(--success)/0.3)]', bg: 'bg-white' };
 };
 
 const firstNameOnly = (fullName) => {
@@ -65,11 +65,11 @@ const formatItemType = (item) => {
 // ─── Skeleton Cards ──────────────────────────────────────────────────────────
 
 const SkeletonCard = () => (
-  <div className="bg-white rounded-2xl border border-gray-100 p-4 animate-pulse shadow-sm">
-    <div className="h-5 bg-gray-200 rounded w-2/5 mb-3" />
-    <div className="h-4 bg-gray-100 rounded w-3/5 mb-2" />
-    <div className="h-4 bg-gray-100 rounded w-1/2 mb-4" />
-    <div className="h-12 bg-gray-100 rounded-xl" />
+  <div className="bg-white rounded-2xl border border-stone-100 p-4 animate-pulse shadow-sm">
+    <div className="h-5 bg-stone-200 rounded w-2/5 mb-3" />
+    <div className="h-4 bg-stone-100 rounded w-3/5 mb-2" />
+    <div className="h-4 bg-stone-100 rounded w-1/2 mb-4" />
+    <div className="h-12 bg-stone-100 rounded-xl" />
   </div>
 );
 
@@ -80,20 +80,20 @@ const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, loading }) =
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
-        <p className="text-gray-600 text-sm mb-6">{message}</p>
+        <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-2">{title}</h3>
+        <p className="text-stone-600 dark:text-stone-300 text-sm mb-6">{message}</p>
         <div className="flex gap-3">
           <button
             onClick={onCancel}
             disabled={loading}
-            className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold text-base active:bg-gray-50 disabled:opacity-50"
+            className="flex-1 py-3 rounded-xl border border-stone-200 text-stone-700 dark:text-stone-300 font-semibold text-base active:bg-stone-50 disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
             disabled={loading}
-            className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-base active:bg-emerald-700 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 py-3 rounded-xl bg-[hsl(var(--success))] text-white font-semibold text-base active:bg-[hsl(var(--success))] disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             Confirm
@@ -117,17 +117,17 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
       {/* Top row: item type + due date */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="bg-amber-100 p-2 rounded-xl flex-shrink-0">
-            <Hammer className="h-5 w-5 text-amber-700" />
+          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-2 rounded-xl flex-shrink-0">
+            <Hammer className="h-5 w-5 text-[#9C7530] dark:text-[#C89B4B]" />
           </div>
           <div className="min-w-0">
-            <p className="text-lg font-bold text-gray-900 leading-tight">{formatItemType(item)}</p>
-            <p className="text-sm text-gray-500 font-medium">
+            <p className="text-lg font-bold text-stone-900 dark:text-stone-100 leading-tight">{formatItemType(item)}</p>
+            <p className="text-sm text-stone-500 dark:text-stone-400 font-medium">
               {item.purity} {item.weight ? `— ${item.weight}g` : ''}
             </p>
           </div>
         </div>
-        <div className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full flex-shrink-0 ${due.color} ${due.bg || 'bg-gray-50'}`}>
+        <div className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full flex-shrink-0 ${due.color} ${due.bg || 'bg-stone-50'}`}>
           <Calendar className="h-3 w-3" />
           <span>{due.label}</span>
         </div>
@@ -135,12 +135,12 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
 
       {/* Customer + order number */}
       <div className="flex items-center gap-4 text-sm">
-        <div className="flex items-center gap-1.5 text-gray-600">
+        <div className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300">
           <User className="h-3.5 w-3.5 flex-shrink-0" />
           <span className="font-medium">{firstNameOnly(item.customer_name)}</span>
         </div>
         {item.order_number && (
-          <div className="flex items-center gap-1.5 text-gray-400">
+          <div className="flex items-center gap-1.5 text-stone-500 dark:text-stone-400">
             <FileText className="h-3.5 w-3.5 flex-shrink-0" />
             <span>{item.order_number}</span>
           </div>
@@ -149,7 +149,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
 
       {/* Design notes */}
       {item.description && (
-        <p className="text-sm text-gray-600 leading-snug line-clamp-2 bg-gray-50 rounded-xl px-3 py-2">
+        <p className="text-sm text-stone-600 dark:text-stone-300 leading-snug line-clamp-2 bg-stone-50 rounded-xl px-3 py-2">
           {item.description}
         </p>
       )}
@@ -160,7 +160,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
           <button
             onClick={() => onStartWork(item)}
             disabled={isLoading}
-            className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-3.5 bg-[#B58A3A] hover:bg-[#B58A3A] active:bg-amber-700 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isLoading
               ? <><Loader2 className="h-4 w-4 animate-spin" /> Starting...</>
@@ -173,7 +173,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
           <button
             onClick={() => onMarkDone(item)}
             disabled={isLoading}
-            className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full py-3.5 bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] active:bg-green-800 text-white font-bold text-base rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isLoading
               ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</>
@@ -183,7 +183,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
         )}
 
         {status === 'completed' && (
-          <div className="w-full py-3 bg-green-50 border border-green-200 text-green-700 font-semibold text-base rounded-xl flex items-center justify-center gap-2">
+          <div className="w-full py-3 bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))] font-semibold text-base rounded-xl flex items-center justify-center gap-2">
             <CheckCircle2 className="h-4 w-4" />
             Completed
           </div>
@@ -193,7 +193,7 @@ const ItemCard = ({ item, onStartWork, onMarkDone, loadingItemId }) => {
         {item.order_id && (
           <button
             onClick={() => navigate(`/orders/${item.order_id}`)}
-            className="w-full py-2 text-sm text-gray-400 hover:text-emerald-600 flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full py-2 text-sm text-stone-500 dark:text-stone-400 hover:text-[hsl(var(--success))] flex items-center justify-center gap-1.5 transition-colors"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             View Full Order
@@ -361,10 +361,10 @@ const KarigarDashboard = () => {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-gray-50 pb-24">
+    <div className="min-h-screen bg-stone-50 pb-24">
 
       {/* Header */}
-      <div className="bg-gradient-to-r from-amber-600 to-amber-700 sticky top-0 z-10 shadow-lg">
+      <div className="bg-[#B58A3A] sticky top-0 z-10 shadow-lg">
         <div className="px-4 pt-4 pb-4">
           <div className="flex items-center justify-between mb-1">
             <button
@@ -385,7 +385,7 @@ const KarigarDashboard = () => {
           </div>
           <div>
             <h1 className="text-2xl font-black text-white tracking-tight">My Work</h1>
-            <p className="text-amber-200 text-sm font-medium">
+            <p className="text-[#9C7530] dark:text-[#C89B4B] text-sm font-medium">
               Welcome, {user?.username || user?.full_name || 'Karigar'}
             </p>
           </div>
@@ -398,17 +398,17 @@ const KarigarDashboard = () => {
           <KpiPill
             label="Active"
             value={loading ? '—' : activeItems.length}
-            colorClass="bg-amber-50 text-amber-800"
+            colorClass="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]"
           />
           <KpiPill
             label="Done Today"
             value={loading ? '—' : doneToday.length}
-            colorClass="bg-green-50 text-green-800"
+            colorClass="bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]"
           />
           <KpiPill
             label="Overdue"
             value={loading ? '—' : overdueItems.length}
-            colorClass={overdueItems.length > 0 ? 'bg-red-50 text-red-800' : 'bg-gray-100 text-gray-500'}
+            colorClass={overdueItems.length > 0 ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive' : 'bg-stone-100 text-stone-500 dark:text-stone-400'}
           />
         </div>
       </div>
@@ -429,22 +429,22 @@ const KarigarDashboard = () => {
         {!loading && error && (
           <button
             onClick={fetchMyItems}
-            className="w-full bg-white border-2 border-red-200 rounded-2xl p-8 text-center shadow-sm active:bg-red-50 transition-colors"
+            className="w-full bg-white border-2 border-[hsl(var(--destructive)/0.3)] rounded-2xl p-8 text-center shadow-sm active:bg-[hsl(var(--destructive)/0.08)] transition-colors"
           >
-            <AlertTriangle className="h-10 w-10 text-red-400 mx-auto mb-3" />
-            <p className="text-red-700 font-semibold text-base mb-1">{error}</p>
-            <p className="text-red-400 text-sm">Tap to retry</p>
+            <AlertTriangle className="h-10 w-10 text-destructive mx-auto mb-3" />
+            <p className="text-destructive font-semibold text-base mb-1">{error}</p>
+            <p className="text-destructive text-sm">Tap to retry</p>
           </button>
         )}
 
         {/* Empty */}
         {!loading && !error && items.length === 0 && (
-          <div className="bg-white border border-gray-100 rounded-2xl p-10 text-center shadow-sm">
-            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Hammer className="h-8 w-8 text-amber-500" />
+          <div className="bg-white border border-stone-100 rounded-2xl p-10 text-center shadow-sm">
+            <div className="w-16 h-16 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-full flex items-center justify-center mx-auto mb-4">
+              <Hammer className="h-8 w-8 text-[#9C7530] dark:text-[#C89B4B]" />
             </div>
-            <p className="text-gray-800 font-bold text-lg mb-2">No items assigned</p>
-            <p className="text-gray-500 text-sm">Ask admin to assign work to you.</p>
+            <p className="text-stone-800 dark:text-stone-100 font-bold text-lg mb-2">No items assigned</p>
+            <p className="text-stone-500 dark:text-stone-400 text-sm">Ask admin to assign work to you.</p>
           </div>
         )}
 
@@ -454,7 +454,7 @@ const KarigarDashboard = () => {
             <SectionHeader
               label="Urgent — Overdue"
               count={urgentItems.length}
-              colorClass="bg-red-100 text-red-800"
+              colorClass="bg-[hsl(var(--destructive)/0.08)] text-destructive"
               collapsed={false}
               onToggle={() => {}} // always visible, no collapse
             />
@@ -476,7 +476,7 @@ const KarigarDashboard = () => {
             <SectionHeader
               label="Ready to Work"
               count={readyItems.length}
-              colorClass="bg-amber-100 text-amber-800"
+              colorClass="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]"
               collapsed={false}
               onToggle={() => {}}
             />
@@ -498,7 +498,7 @@ const KarigarDashboard = () => {
             <SectionHeader
               label="Completed Today"
               count={completedTodayItems.length}
-              colorClass="bg-green-100 text-green-800"
+              colorClass="bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]"
               collapsed={completedCollapsed}
               onToggle={() => setCompletedCollapsed(c => !c)}
             />

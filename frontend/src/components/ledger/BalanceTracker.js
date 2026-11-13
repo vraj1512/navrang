@@ -28,9 +28,9 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
 
   const getStatusColor = (status, type = 'bg') => {
     const colors = {
-      clear: type === 'bg' ? 'bg-green-100' : type === 'text' ? 'text-green-700' : 'border-green-300',
-      owed: type === 'bg' ? 'bg-red-100' : type === 'text' ? 'text-red-700' : 'border-red-300',
-      excess: type === 'bg' ? 'bg-blue-100' : type === 'text' ? 'text-blue-700' : 'border-blue-300',
+      clear: type === 'bg' ? 'bg-[hsl(var(--success)/0.08)]' : type === 'text' ? 'text-[hsl(var(--success))]' : 'border-[hsl(var(--success)/0.3)]',
+      owed: type === 'bg' ? 'bg-[hsl(var(--destructive)/0.08)]' : type === 'text' ? 'text-destructive' : 'border-[hsl(var(--destructive)/0.3)]',
+      excess: type === 'bg' ? 'bg-[#F1ECE3] dark:bg-[#2A231D]' : type === 'text' ? 'text-[#5C4A3F] dark:text-[#CBBBA9]' : 'border-border',
     };
     return colors[status] || colors.clear;
   };
@@ -48,22 +48,22 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
   };
 
   return (
-    <Card className={`bg-gradient-to-br from-white to-slate-50 border-2 border-green-200 ${className}`}>
+    <Card className={`bg-background border-2 border-[hsl(var(--success)/0.3)] ${className}`}>
       <div className="p-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-2xl font-bold text-gray-900">
+            <h3 className="text-2xl font-bold text-stone-900 dark:text-stone-100">
               {supplierDetails.supplier?.name || 'Supplier'}
             </h3>
-            <p className="text-sm text-gray-600 mt-1">
+            <p className="text-sm text-stone-600 dark:text-stone-300 mt-1">
               {supplierDetails.supplier?.contact || 'No contact'}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-xs text-gray-500 uppercase tracking-wide">Balance Status</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 uppercase tracking-wide">Balance Status</p>
             <p className={`text-sm font-bold mt-1 ${
-              fineIsSettled && cashIsSettled ? 'text-green-600' : 'text-red-600'
+              fineIsSettled && cashIsSettled ? 'text-[hsl(var(--success))]' : 'text-destructive'
             }`}>
               {fineIsSettled && cashIsSettled ? '✓ All Clear' : '⚠ Pending'}
             </p>
@@ -73,10 +73,10 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
         {/* Balance Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Fine Metal Balance */}
-          <div className={`${getStatusColor(fineStatus, 'bg')} rounded-xl p-5 border-2 ${getStatusColor(fineStatus, 'border')} transition-all hover:shadow-lg`}>
+          <div className={`${getStatusColor(fineStatus, 'bg')} rounded-xl p-5 border-2 ${getStatusColor(fineStatus, 'border')} transition-colors hover:shadow-lg`}>
             <div className="flex items-start justify-between mb-3">
               <div>
-                <p className="text-xs text-gray-600 uppercase tracking-wide mb-1">Fine Metal (999)</p>
+                <p className="text-xs text-stone-600 dark:text-stone-300 uppercase tracking-wide mb-1">Fine Metal (999)</p>
                 <p className={`text-3xl font-bold ${getStatusColor(fineStatus, 'text')}`}>
                   {Math.abs(finePending).toFixed(3)}g
                 </p>
@@ -90,7 +90,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
                 {getStatusLabel(fineStatus)}
               </p>
               {fineStatus === 'clear' && (
-                <span className="text-xs bg-green-200 text-green-800 px-2 py-1 rounded-full font-semibold">
+                <span className="text-xs bg-green-200 text-[hsl(var(--success))] px-2 py-1 rounded-full font-semibold">
                   Settled ✓
                 </span>
               )}
@@ -101,7 +101,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
               <div className="mt-3">
                 <div className="h-2 bg-white rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-red-400 to-red-600 rounded-full transition-all duration-500"
+                    className="h-full bg-destructive rounded-full transition-colors duration-500"
                     style={{
                       width: `${Math.min((finePending / 100) * 100, 100)}%`
                     }}
@@ -112,10 +112,10 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
           </div>
 
           {/* Cash Balance */}
-          <div className={`${getStatusColor(cashStatus, 'bg')} rounded-xl p-5 border-2 ${getStatusColor(cashStatus, 'border')} transition-all hover:shadow-lg`}>
+          <div className={`${getStatusColor(cashStatus, 'bg')} rounded-xl p-5 border-2 ${getStatusColor(cashStatus, 'border')} transition-colors hover:shadow-lg`}>
             <div className="flex items-start justify-between mb-3">
               <div>
-                <p className="text-xs text-gray-600 uppercase tracking-wide mb-1">Cash Amount</p>
+                <p className="text-xs text-stone-600 dark:text-stone-300 uppercase tracking-wide mb-1">Cash Amount</p>
                 <p className={`text-3xl font-bold ${getStatusColor(cashStatus, 'text')}`}>
                   ₹{Math.abs(cashPending).toLocaleString('en-IN')}
                 </p>
@@ -129,7 +129,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
                 {getStatusLabel(cashStatus)}
               </p>
               {cashStatus === 'clear' && (
-                <span className="text-xs bg-green-200 text-green-800 px-2 py-1 rounded-full font-semibold">
+                <span className="text-xs bg-green-200 text-[hsl(var(--success))] px-2 py-1 rounded-full font-semibold">
                   Settled ✓
                 </span>
               )}
@@ -140,7 +140,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
               <div className="mt-3">
                 <div className="h-2 bg-white rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-red-400 to-red-600 rounded-full transition-all duration-500"
+                    className="h-full bg-destructive rounded-full transition-colors duration-500"
                     style={{
                       width: `${Math.min((cashPending / 10000) * 100, 100)}%`
                     }}
@@ -153,8 +153,8 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
 
         {/* Quick action hint */}
         {(finePending > 0 || cashPending > 0) && (
-          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <p className="text-xs text-amber-800">
+          <div className="mt-4 p-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg">
+            <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
               💡 <span className="font-semibold">Quick Tip:</span> Click "Record Settlement" below to clear pending amounts
             </p>
           </div>

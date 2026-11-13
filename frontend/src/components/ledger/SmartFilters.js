@@ -40,18 +40,18 @@ const SmartFilters = ({
     <div className={`space-y-4 ${className}`}>
       {/* Search bar */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 w-5 h-5" />
         <Input
           type="text"
           placeholder="Search entries, notes, amounts..."
           value={searchTerm}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-10 pr-4 h-12 text-base border-2 border-gray-200 focus:border-green-500 rounded-xl"
+          className="pl-10 pr-4 h-12 text-base border-2 border-stone-200 focus:border-[hsl(var(--success)/0.3)] rounded-xl"
         />
         {searchTerm && (
           <button
             onClick={() => onSearchChange('')}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300"
           >
             ✕
           </button>
@@ -60,7 +60,7 @@ const SmartFilters = ({
 
       {/* Quick filter buttons */}
       <div className="flex flex-wrap gap-2">
-        <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mr-2">
+        <div className="flex items-center gap-2 text-sm font-medium text-stone-700 dark:text-stone-300 mr-2">
           <Filter className="w-4 h-4" />
           <span>Quick Filters:</span>
         </div>
@@ -71,10 +71,10 @@ const SmartFilters = ({
             variant={selectedFilter === filter.id ? 'default' : 'outline'}
             onClick={() => onFilterChange(filter.id)}
             className={`
-              transition-all duration-200
+              transition-colors duration-200
               ${selectedFilter === filter.id
-                ? 'bg-gradient-to-r from-green-600 to-green-700 text-white shadow-lg scale-105'
-                : 'bg-white hover:bg-green-50 text-gray-700 border-2 border-gray-200 hover:border-green-300'
+                ? 'bg-[hsl(var(--success))] text-white shadow-lg scale-105'
+                : 'bg-white hover:bg-[hsl(var(--success)/0.08)] text-stone-700 dark:text-stone-300 border-2 border-stone-200 hover:border-[hsl(var(--success)/0.3)]'
               }
             `}
           >
@@ -87,7 +87,7 @@ const SmartFilters = ({
       {/* Entry Type filter buttons */}
       {onEntryTypeChange && (
         <div className="flex flex-wrap gap-2">
-          <div className="flex items-center gap-2 text-sm font-medium text-gray-700 mr-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-stone-700 dark:text-stone-300 mr-2">
             <span>Entry Type:</span>
           </div>
           {entryTypes.map(type => (
@@ -97,10 +97,10 @@ const SmartFilters = ({
               variant={entryTypeFilter === type.id ? 'default' : 'outline'}
               onClick={() => onEntryTypeChange(type.id)}
               className={`
-                transition-all duration-200
+                transition-colors duration-200
                 ${entryTypeFilter === type.id
-                  ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg scale-105'
-                  : 'bg-white hover:bg-purple-50 text-gray-700 border-2 border-gray-200 hover:border-purple-300'
+                  ? 'bg-primary text-white shadow-lg scale-105'
+                  : 'bg-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-stone-700 dark:text-stone-300 border-2 border-stone-200 hover:border-border'
                 }
               `}
             >
@@ -113,13 +113,13 @@ const SmartFilters = ({
 
       {/* Active filters indicator */}
       {(searchTerm || selectedFilter !== 'all' || entryTypeFilter !== 'all') && (
-        <div className="flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <span className="text-sm font-medium text-blue-800">
+        <div className="flex items-center gap-2 p-3 bg-[#F1ECE3] dark:bg-[#2A231D] border border-border rounded-lg">
+          <span className="text-sm font-medium text-[#5C4A3F] dark:text-[#CBBBA9]">
             Active Filters:
           </span>
           <div className="flex flex-wrap gap-2">
             {searchTerm && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full text-xs font-semibold">
                 Search: "{searchTerm}"
                 <button
                   onClick={() => onSearchChange('')}
@@ -130,7 +130,7 @@ const SmartFilters = ({
               </span>
             )}
             {selectedFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full text-xs font-semibold">
                 {quickFilters.find(f => f.id === selectedFilter)?.label}
                 <button
                   onClick={() => onFilterChange('all')}
@@ -141,7 +141,7 @@ const SmartFilters = ({
               </span>
             )}
             {entryTypeFilter !== 'all' && onEntryTypeChange && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-800 rounded-full text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full text-xs font-semibold">
                 {entryTypes.find(t => t.id === entryTypeFilter)?.label}
                 <button
                   onClick={() => onEntryTypeChange('all')}
@@ -160,7 +160,7 @@ const SmartFilters = ({
               onFilterChange('all');
               if (onEntryTypeChange) onEntryTypeChange('all');
             }}
-            className="ml-auto text-blue-700 hover:text-blue-900 hover:bg-blue-100 text-xs"
+            className="ml-auto text-[#5C4A3F] dark:text-[#CBBBA9] hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-xs"
           >
             Clear All
           </Button>

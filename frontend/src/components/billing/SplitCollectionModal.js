@@ -271,9 +271,9 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
   const resumeAvailable = rows.some((row) => row.status === 'done') && !result;
 
   const statusChip = (status) => ({
-    done: <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">recorded</span>,
-    failed: <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">failed</span>,
-    pending: <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">saving…</span>,
+    done: <span className="rounded bg-[hsl(var(--success)/0.08)] px-1.5 py-0.5 text-[10px] font-bold text-[hsl(var(--success))]">recorded</span>,
+    failed: <span className="rounded bg-[hsl(var(--destructive)/0.08)] px-1.5 py-0.5 text-[10px] font-bold text-destructive">failed</span>,
+    pending: <span className="rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-1.5 py-0.5 text-[10px] font-bold text-[#9C7530] dark:text-[#C89B4B]">saving…</span>,
   }[status] || null);
 
   return (
@@ -286,20 +286,20 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
       {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="animate-spin text-[#5C0E1B]" /></div> : (
         <div className="space-y-5">
           {blockingRequest && !result && (
-            <section className="flex items-center gap-2 border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+            <section className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
               <AlertTriangle size={15} className="shrink-0" />
               <span>An online payment request is already {blockingRequest.status === 'ACTIVE' ? 'awaiting customer payment' : 'awaiting owner confirmation'} for this invoice. Resolve it in the Cashfree panel first.</span>
-              <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="ml-auto shrink-0 rounded-lg border border-amber-400 px-3 py-1.5 text-amber-950">Open Cashfree panel</button>
+              <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="ml-auto shrink-0 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] px-3 py-1.5 text-amber-950">Open Cashfree panel</button>
             </section>
           )}
 
           {result ? (
             <section className="space-y-4">
-              <div className="flex gap-2 border border-emerald-200 bg-emerald-50 p-3">
-                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-700" />
+              <div className="flex gap-2 border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] p-3">
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[hsl(var(--success))]" />
                 <div>
-                  <p className="text-sm font-bold text-emerald-900">Recorded safely</p>
-                  <ul className="mt-1 space-y-0.5 text-xs text-emerald-800">
+                  <p className="text-sm font-bold text-[hsl(var(--success))]">Recorded safely</p>
+                  <ul className="mt-1 space-y-0.5 text-xs text-[hsl(var(--success))]">
                     {result.payments.map((row, i) => (
                       <li key={i}>{row.method} · {money(paise(row.amount) / 100)}{row.reference ? ` · ${row.reference}` : ''} ✓</li>
                     ))}
@@ -323,11 +323,11 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                   <p className="text-[11px] leading-4 text-[#7A685C]">The invoice balance reduces only when the customer actually pays and an admin posts the verified payment. Nothing is marked paid in advance.</p>
                 </div>
               ) : result.linkFailed ? (
-                <div className="border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+                <div className="border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
                   Part payments are recorded and the invoice balance is correct. Open the Cashfree panel to create the link for the remainder.
                 </div>
               ) : (
-                <div className="border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">Invoice fully paid. No online link needed.</div>
+                <div className="border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] p-3 text-sm font-semibold text-[hsl(var(--success))]">Invoice fully paid. No online link needed.</div>
               )}
               <button onClick={onClose} className="h-11 w-full rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white">Done</button>
             </section>
@@ -339,7 +339,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                   const Icon = spec.icon;
                   const locked = row.status === 'done';
                   return (
-                    <div key={index} className={`rounded-xl border p-3 ${locked ? 'border-emerald-200 bg-emerald-50/50' : 'border-[#E7D9BE] bg-white'}`}>
+                    <div key={index} className={`rounded-xl border p-3 ${locked ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)]' : 'border-[#E7D9BE] bg-white'}`}>
                       <div className="flex items-center gap-2">
                         <select
                           value={row.method}
@@ -385,18 +385,18 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
               <section className="rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] p-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold text-[#5C4A3F]">Recorded now</span>
-                  <span className="font-mono font-bold text-emerald-700">{money(fromPaise(recordedPaise))}</span>
+                  <span className="font-mono font-bold text-[hsl(var(--success))]">{money(fromPaise(recordedPaise))}</span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-sm">
                   <span className="font-semibold text-[#5C4A3F]">Payment link for the rest</span>
-                  <span className={`font-mono font-bold ${remainingPaise > 0 ? 'text-[#5C0E1B]' : 'text-emerald-700'}`}>
+                  <span className={`font-mono font-bold ${remainingPaise > 0 ? 'text-[#5C0E1B]' : 'text-[hsl(var(--success))]'}`}>
                     {remainingPaise > 0 ? money(fromPaise(remainingPaise)) : 'Fully paid'}
                   </span>
                 </div>
               </section>
 
               {resumeAvailable && (
-                <div className="flex items-center gap-2 border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+                <div className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B]">
                   <AlertTriangle size={15} className="shrink-0" />
                   <span>Recorded rows are locked and will not be duplicated. Fix the failed row and resume.</span>
                 </div>

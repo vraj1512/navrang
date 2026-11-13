@@ -705,10 +705,10 @@ const JewelleryEntry = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-950">
+    <div className="min-h-screen bg-muted">
 
       {/* Modern Header */}
-      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-green-700 text-white shadow-lg">
+      <div className="bg-[hsl(var(--success))] text-white shadow-lg">
         <div className="container mx-auto px-4 sm:px-6 py-6">
           <button
             onClick={() => navigate("/")}
@@ -718,25 +718,25 @@ const JewelleryEntry = () => {
             <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
           <h1 className="text-3xl font-bold tracking-tight">New Jewellery Entry</h1>
-          <p className="text-emerald-100 mt-1">Add received jewellery from suppliers</p>
+          <p className="text-[hsl(var(--success))] mt-1">Add received jewellery from suppliers</p>
         </div>
       </div>
 
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-4xl">
         {/* Mode Toggle Switch */}
-        <Card className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-2 border-blue-200 dark:border-blue-700/50">
+        <Card className="mb-6 p-4 bg-muted border-2 border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               {isBulkMode ? (
-                <Calculator className="h-6 w-6 text-blue-600" />
+                <Calculator className="h-6 w-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
               ) : (
-                <ListOrdered className="h-6 w-6 text-emerald-600" />
+                <ListOrdered className="h-6 w-6 text-[hsl(var(--success))]" />
               )}
               <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100">
                   {isBulkMode ? 'Bulk Entry Mode' : 'Normal Entry Mode'}
                 </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-stone-600 dark:text-stone-400">
                   {isBulkMode
                     ? 'Quick entry for multiple items with combined weights'
                     : 'Standard entry for individual items'}
@@ -753,12 +753,12 @@ const JewelleryEntry = () => {
               }}
               className={`
                 relative inline-flex h-8 w-16 items-center rounded-full transition-colors
-                ${isBulkMode ? 'bg-blue-600' : 'bg-emerald-600'}
+                ${isBulkMode ? 'bg-[#F1ECE3] dark:bg-[#2A231D]' : 'bg-[hsl(var(--success))]'}
               `}
             >
               <span
                 className={`
-                  inline-block h-6 w-6 transform rounded-full bg-white dark:bg-gray-200 transition-transform
+                  inline-block h-6 w-6 transform rounded-full bg-white dark:bg-stone-200 transition-transform
                   ${isBulkMode ? 'translate-x-9' : 'translate-x-1'}
                 `}
               />
@@ -779,20 +779,20 @@ const JewelleryEntry = () => {
                 <React.Fragment key={step.number}>
                   <div className="flex flex-col items-center">
                     <div className={`
-                      w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold transition-all duration-300
-                      ${isCompleted ? 'bg-emerald-600 text-white' : ''}
-                      ${isActive ? 'bg-emerald-600 text-white ring-4 ring-emerald-200 dark:ring-emerald-900' : ''}
-                      ${!isActive && !isCompleted ? 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500' : ''}
+                      w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-bold transition-colors duration-300
+                      ${isCompleted ? 'bg-[hsl(var(--success))] text-white' : ''}
+                      ${isActive ? 'bg-[hsl(var(--success))] text-white ring-4 ring-green-200 dark:ring-green-900' : ''}
+                      ${!isActive && !isCompleted ? 'bg-stone-200 dark:bg-stone-700 text-stone-500 dark:text-stone-400' : ''}
                     `}>
                       {isCompleted ? <Check className="w-4 h-4 sm:w-6 sm:h-6" /> : <StepIcon className="w-4 h-4 sm:w-6 sm:h-6" />}
                     </div>
-                    <span className={`text-[10px] sm:text-xs mt-1 sm:mt-2 font-medium ${isActive ? 'text-emerald-600' : 'text-gray-500'}`}>
+                    <span className={`text-[10px] sm:text-xs mt-1 sm:mt-2 font-medium ${isActive ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}`}>
                       {step.title}
                     </span>
                   </div>
                   {index < steps.length - 1 && (
-                    <div className={`flex-1 h-0.5 sm:h-1 mx-1 sm:mx-2 rounded transition-all duration-300 ${
-                      currentStep > step.number ? 'bg-emerald-600' : 'bg-gray-200 dark:bg-gray-700'
+                    <div className={`flex-1 h-0.5 sm:h-1 mx-1 sm:mx-2 rounded transition-colors duration-300 ${
+                      currentStep > step.number ? 'bg-[hsl(var(--success))]' : 'bg-stone-200 dark:bg-stone-700'
                     }`} />
                   )}
                 </React.Fragment>
@@ -808,16 +808,16 @@ const JewelleryEntry = () => {
             <>
               {/* Step 1: Supplier Selection (Same for both modes) */}
               {currentStep === 1 && (
-                <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
                   <div className="flex items-center mb-6">
-                    <Package className="w-8 h-8 text-blue-600 dark:text-blue-400 mr-3" />
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Select Supplier</h2>
+                    <Package className="w-8 h-8 text-[#5C4A3F] dark:text-[#CBBBA9] mr-3" />
+                    <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Select Supplier</h2>
                   </div>
 
                   <div className="space-y-4">
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                        Supplier Name <span className="text-red-500">*</span>
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                        Supplier Name <span className="text-destructive">*</span>
                       </Label>
                       <select
                         value={selectedSupplier?.id || ""}
@@ -832,11 +832,11 @@ const JewelleryEntry = () => {
                           validateField("supplier", selectedSupplier);
                         }}
                         className={`
-                          w-full px-4 py-3 rounded-lg border-2 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white
-                          ${hasFieldError("supplier") ? 'border-red-500 focus:border-red-500' : ''}
-                          ${isFieldValid("supplier") ? 'border-blue-500 focus:border-blue-500' : ''}
-                          ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-gray-300 dark:border-gray-600 focus:border-blue-500' : ''}
-                          focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-900
+                          w-full px-4 py-3 rounded-lg border-2 transition-colors duration-200 bg-white dark:bg-stone-700 dark:text-white
+                          ${hasFieldError("supplier") ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)]' : ''}
+                          ${isFieldValid("supplier") ? 'border-border focus:border-border' : ''}
+                          ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-stone-300 dark:border-stone-600 focus:border-border' : ''}
+                          focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring
                         `}
                       >
                         <option value="">Choose a supplier...</option>
@@ -848,14 +848,14 @@ const JewelleryEntry = () => {
                       </select>
 
                       {hasFieldError("supplier") && (
-                        <div className="flex items-center mt-2 text-red-600 text-sm">
+                        <div className="flex items-center mt-2 text-destructive text-sm">
                           <AlertCircle className="w-4 h-4 mr-1" />
                           <span>{getFieldError("supplier")}</span>
                         </div>
                       )}
 
                       {isFieldValid("supplier") && (
-                        <div className="flex items-center mt-2 text-blue-600 dark:text-blue-400 text-sm">
+                        <div className="flex items-center mt-2 text-[#5C4A3F] dark:text-[#CBBBA9] text-sm">
                           <CheckCircle className="w-4 h-4 mr-1" />
                           <span>Supplier selected</span>
                         </div>
@@ -863,16 +863,16 @@ const JewelleryEntry = () => {
                     </div>
 
                     {selectedSupplier && (
-                      <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border-2 border-blue-200 dark:border-blue-800">
+                      <div className="mt-6 p-4 bg-[#F1ECE3] dark:bg-muted rounded-xl border-2 border-border">
                         <div className="flex items-start">
-                          <CheckCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2 mt-0.5" />
+                          <CheckCircle className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9] mr-2 mt-0.5" />
                           <div>
-                            <p className="font-semibold text-blue-900 dark:text-blue-100">{selectedSupplier.name}</p>
+                            <p className="font-semibold text-[#5C4A3F] dark:text-blue-100">{selectedSupplier.name}</p>
                             {selectedSupplier.contact && (
-                              <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">Contact: {selectedSupplier.contact}</p>
+                              <p className="text-sm text-[#5C4A3F] dark:text-[#A08D7B] mt-1">Contact: {selectedSupplier.contact}</p>
                             )}
                             {selectedSupplier.address && (
-                              <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">{selectedSupplier.address}</p>
+                              <p className="text-sm text-[#5C4A3F] dark:text-[#A08D7B] mt-1">{selectedSupplier.address}</p>
                             )}
                           </div>
                         </div>
@@ -888,7 +888,7 @@ const JewelleryEntry = () => {
                           setCurrentStep(2);
                         }
                       }}
-                      className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
+                      className="w-full sm:w-auto bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
                     >
                       Continue to Bulk Entry
                       <ChevronRight className="w-5 h-5 ml-2" />
@@ -902,8 +902,8 @@ const JewelleryEntry = () => {
                 <div className="space-y-6 animate-fade-in">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center">
-                      <Calculator className="w-8 h-8 text-blue-600 dark:text-blue-400 mr-3" />
-                      <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Bulk Item Entry</h2>
+                      <Calculator className="w-8 h-8 text-[#5C4A3F] dark:text-[#CBBBA9] mr-3" />
+                      <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Bulk Item Entry</h2>
                     </div>
                   </div>
 
@@ -914,7 +914,7 @@ const JewelleryEntry = () => {
                     <Button
                       type="button"
                       onClick={() => setCurrentStep(1)}
-                      className="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                      className="bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
                     >
                       <ChevronLeft className="w-5 h-5 mr-2" />
                       Back to Supplier
@@ -925,30 +925,30 @@ const JewelleryEntry = () => {
 
               {/* Step 3: Voucher Upload (after bulk generation) */}
               {currentStep === 3 && (
-                <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
                   <div className="flex items-center mb-6">
-                    <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400 mr-3" />
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Upload Voucher</h2>
+                    <FileText className="w-8 h-8 text-[#5C4A3F] dark:text-[#CBBBA9] mr-3" />
+                    <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Upload Voucher</h2>
                   </div>
 
                   <div className="space-y-6">
                     {/* Voucher Images (Multi-upload) */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                        Voucher Images <span className="text-red-500">*</span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">({voucherImages.length}/10 uploaded)</span>
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                        Voucher Images <span className="text-destructive">*</span>
+                        <span className="text-xs text-stone-500 dark:text-stone-400 ml-2">({voucherImages.length}/10 uploaded)</span>
                       </Label>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <label className="cursor-pointer block">
                           <div className={`
-                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                            ${voucherImages.length === 0 ? 'border-red-300 dark:border-red-800 bg-red-50/30 dark:bg-red-900/20' : 'border-blue-300 dark:border-blue-700 bg-blue-50/30 dark:bg-blue-900/20'}
-                            hover:border-blue-500 dark:hover:border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30
+                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors
+                            ${voucherImages.length === 0 ? 'border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.1)] dark:bg-[hsl(var(--destructive)/0.1)]' : 'border-border dark:border-border bg-muted dark:bg-muted'}
+                            hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted
                           `}>
-                            <Upload className="w-10 h-10 text-gray-400 dark:text-gray-500 mb-2" />
-                            <span className="text-sm text-gray-600 dark:text-gray-400 font-medium">Upload New</span>
-                            <span className="text-xs text-gray-500 dark:text-gray-500 mt-1">PNG, JPG (10MB)</span>
+                            <Upload className="w-10 h-10 text-stone-500 dark:text-stone-400 mb-2" />
+                            <span className="text-sm text-stone-600 dark:text-stone-400 font-medium">Upload New</span>
+                            <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">PNG, JPG (10MB)</span>
                           </div>
                           <input
                             type="file"
@@ -963,18 +963,18 @@ const JewelleryEntry = () => {
                           type="button"
                           onClick={() => openImageBrowser('voucher')}
                           className={`
-                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                            border-purple-300 dark:border-purple-700 bg-purple-50/30 dark:bg-purple-900/20 hover:border-purple-500 dark:hover:border-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30
+                            flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors
+                            border-border dark:border-border bg-muted dark:bg-muted hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted
                           `}
                         >
-                          <FolderOpen className="w-10 h-10 text-purple-500 dark:text-purple-400 mb-2" />
-                          <span className="text-sm text-purple-600 dark:text-purple-400 font-medium">Browse Gallery</span>
-                          <span className="text-xs text-purple-500 dark:text-purple-400 mt-1">Reuse uploaded images</span>
+                          <FolderOpen className="w-10 h-10 text-[#5C4A3F] dark:text-[#CBBBA9] mb-2" />
+                          <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-medium">Browse Gallery</span>
+                          <span className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">Reuse uploaded images</span>
                         </button>
                       </div>
 
                       {voucherImages.length === 0 && (
-                        <div className="flex items-center mt-2 text-amber-600 text-sm">
+                        <div className="flex items-center mt-2 text-[#9C7530] dark:text-[#C89B4B] text-sm">
                           <AlertCircle className="w-4 h-4 mr-1" />
                           <span>Please upload at least one voucher image</span>
                         </div>
@@ -988,15 +988,15 @@ const JewelleryEntry = () => {
                               <img
                                 src={preview}
                                 alt={`Voucher Page ${index + 1}`}
-                                className="w-full h-40 object-cover rounded-lg border-2 border-blue-500 shadow-md"
+                                className="w-full h-40 object-cover rounded-lg border-2 border-border shadow-md"
                               />
-                              <div className="absolute -top-2 -left-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                              <div className="absolute -top-2 -left-2 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
                                 {index + 1}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => removeVoucherImage(index)}
-                                className="absolute -top-2 -right-2 bg-red-600 hover:bg-red-700 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                className="absolute -top-2 -right-2 bg-destructive hover:bg-destructive text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
                               >
                                 <X className="w-4 h-4" />
                               </button>
@@ -1011,11 +1011,11 @@ const JewelleryEntry = () => {
 
                     {/* Notes Preview */}
                     {notes && (
-                      <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border-2 border-blue-200 dark:border-blue-800">
-                        <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <div className="p-4 bg-[#F1ECE3] dark:bg-muted rounded-xl border-2 border-border">
+                        <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                           Entry Notes
                         </Label>
-                        <pre className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap font-mono">{notes}</pre>
+                        <pre className="text-sm text-stone-700 dark:text-stone-300 whitespace-pre-wrap font-mono">{notes}</pre>
                       </div>
                     )}
                   </div>
@@ -1025,7 +1025,7 @@ const JewelleryEntry = () => {
                     <Button
                       type="button"
                       onClick={() => setCurrentStep(2)}
-                      className="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                      className="bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
                     >
                       <ChevronLeft className="w-5 h-5 mr-2" />
                       Back
@@ -1037,7 +1037,7 @@ const JewelleryEntry = () => {
                           setCurrentStep(4);
                         }
                       }}
-                      className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                      className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
                     >
                       Review Entry
                       <ChevronRight className="w-5 h-5 ml-2" />
@@ -1050,58 +1050,58 @@ const JewelleryEntry = () => {
               {currentStep === 4 && (
                 <div className="space-y-6 animate-fade-in">
                   <div className="flex items-center mb-4">
-                    <Eye className="w-8 h-8 text-blue-600 dark:text-blue-400 mr-3" />
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Review Bulk Entry</h2>
+                    <Eye className="w-8 h-8 text-[#5C4A3F] dark:text-[#CBBBA9] mr-3" />
+                    <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Review Bulk Entry</h2>
                   </div>
 
                   {/* Supplier Summary */}
-                  <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
-                    <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">Supplier</h3>
+                  <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                    <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">Supplier</h3>
                     <div className="flex items-center">
-                      <CheckCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
+                      <CheckCircle className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9] mr-2" />
                       <div>
-                        <p className="font-medium text-gray-900 dark:text-white">{selectedSupplier?.name}</p>
+                        <p className="font-medium text-stone-900 dark:text-white">{selectedSupplier?.name}</p>
                         {selectedSupplier?.contact && (
-                          <p className="text-sm text-gray-600 dark:text-gray-400">{selectedSupplier.contact}</p>
+                          <p className="text-sm text-stone-600 dark:text-stone-400">{selectedSupplier.contact}</p>
                         )}
                       </div>
                     </div>
                   </Card>
 
                   {/* Bulk Item Summary */}
-                  <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
-                    <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">Bulk Entry Details</h3>
+                  <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                    <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">Bulk Entry Details</h3>
                     <div className="space-y-4">
                       {items.map((item, index) => (
-                        <div key={index} className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border-2 border-blue-200 dark:border-blue-800">
+                        <div key={index} className="p-4 bg-[#F1ECE3] dark:bg-muted rounded-lg border-2 border-border">
                           <div className="grid grid-cols-2 gap-3 text-sm mb-3">
                             <div>
-                              <span className="text-gray-600 dark:text-gray-400">Purity:</span>
-                              <span className="font-medium ml-2 text-gray-900 dark:text-white">{item.purity}</span>
+                              <span className="text-stone-600 dark:text-stone-400">Purity:</span>
+                              <span className="font-medium ml-2 text-stone-900 dark:text-white">{item.purity}</span>
                             </div>
                             <div>
-                              <span className="text-gray-600 dark:text-gray-400">Gross:</span>
-                              <span className="font-medium ml-2 text-gray-900 dark:text-white">{item.gross_weight}g</span>
+                              <span className="text-stone-600 dark:text-stone-400">Gross:</span>
+                              <span className="font-medium ml-2 text-stone-900 dark:text-white">{item.gross_weight}g</span>
                             </div>
                             <div>
-                              <span className="text-gray-600 dark:text-gray-400">Net:</span>
-                              <span className="font-medium ml-2 text-gray-900 dark:text-white">{item.net_weight}g</span>
+                              <span className="text-stone-600 dark:text-stone-400">Net:</span>
+                              <span className="font-medium ml-2 text-stone-900 dark:text-white">{item.net_weight}g</span>
                             </div>
                             <div>
-                              <span className="text-gray-600 dark:text-gray-400">Fine:</span>
-                              <span className="font-bold text-blue-600 dark:text-blue-400 ml-2">{item.fine_payable}g</span>
+                              <span className="text-stone-600 dark:text-stone-400">Fine:</span>
+                              <span className="font-bold text-[#5C4A3F] dark:text-[#CBBBA9] ml-2">{item.fine_payable}g</span>
                             </div>
                             {item.extra_charges && parseFloat(item.extra_charges) > 0 && (
                               <div className="col-span-2">
-                                <span className="text-gray-600 dark:text-gray-400">Extra Charges:</span>
-                                <span className="font-medium ml-2 text-gray-900 dark:text-white">₹{item.extra_charges}</span>
+                                <span className="text-stone-600 dark:text-stone-400">Extra Charges:</span>
+                                <span className="font-medium ml-2 text-stone-900 dark:text-white">₹{item.extra_charges}</span>
                               </div>
                             )}
                           </div>
                           {item.item_description && (
-                            <div className="mt-3 pt-3 border-t border-blue-300 dark:border-blue-700">
-                              <p className="text-xs text-gray-600 dark:text-gray-400 font-medium mb-1">Items:</p>
-                              <p className="text-sm text-gray-800 dark:text-gray-200">{item.item_description}</p>
+                            <div className="mt-3 pt-3 border-t border-border">
+                              <p className="text-xs text-stone-600 dark:text-stone-400 font-medium mb-1">Items:</p>
+                              <p className="text-sm text-stone-800 dark:text-stone-200">{item.item_description}</p>
                             </div>
                           )}
                         </div>
@@ -1110,8 +1110,8 @@ const JewelleryEntry = () => {
                   </Card>
 
                   {/* Voucher Summary */}
-                  <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
-                    <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">
+                  <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                    <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">
                       {canSkipVoucher && voucherPreviews.length === 0 
                         ? "No Voucher Uploaded" 
                         : `Voucher Images (${voucherPreviews.length} page${voucherPreviews.length !== 1 ? 's' : ''})`}
@@ -1123,9 +1123,9 @@ const JewelleryEntry = () => {
                             <img
                               src={preview}
                               alt={`Voucher Page ${index + 1}`}
-                              className="w-full h-40 object-cover rounded-lg border-2 border-blue-200 shadow-sm"
+                              className="w-full h-40 object-cover rounded-lg border-2 border-border shadow-sm"
                             />
-                            <div className="absolute top-2 left-2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                            <div className="absolute top-2 left-2 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
                               {index + 1}
                             </div>
                           </div>
@@ -1133,11 +1133,11 @@ const JewelleryEntry = () => {
                       </div>
                     ) : (
                       canSkipVoucher ? (
-                        <div className="text-gray-500 dark:text-gray-400 italic py-4">
+                        <div className="text-stone-500 dark:text-stone-400 italic py-4">
                           Entry created without voucher (owner privilege)
                         </div>
                       ) : (
-                        <div className="text-red-500 dark:text-red-400 py-4">
+                        <div className="text-destructive py-4">
                           No voucher images uploaded
                         </div>
                       )
@@ -1149,7 +1149,7 @@ const JewelleryEntry = () => {
                     <Button
                       type="button"
                       onClick={() => setCurrentStep(3)}
-                      className="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
+                      className="bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 px-6 py-3 rounded-lg font-medium flex items-center transition-colors"
                     >
                       <ChevronLeft className="w-5 h-5 mr-2" />
                       Back
@@ -1157,7 +1157,7 @@ const JewelleryEntry = () => {
                     <Button
                       type="submit"
                       disabled={isSubmitting}
-                      className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium flex items-center transition-colors disabled:bg-gray-400"
+                      className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] px-8 py-3 rounded-lg font-medium flex items-center transition-colors disabled:bg-stone-400"
                     >
                       {isSubmitting ? (
                         <>
@@ -1180,16 +1180,16 @@ const JewelleryEntry = () => {
             <>
               {/* Step 1: Supplier Selection */}
               {currentStep === 1 && (
-            <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
-                <Package className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mr-3" />
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Select Supplier</h2>
+                <Package className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
+                <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Select Supplier</h2>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                    Supplier Name <span className="text-red-500">*</span>
+                  <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                    Supplier Name <span className="text-destructive">*</span>
                   </Label>
                   <select
                     value={selectedSupplier?.id || ""}
@@ -1204,11 +1204,11 @@ const JewelleryEntry = () => {
                       validateField("supplier", selectedSupplier);
                     }}
                     className={`
-                      w-full px-4 py-3 rounded-lg border-2 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white
-                      ${hasFieldError("supplier") ? 'border-red-500 focus:border-red-500' : ''}
-                      ${isFieldValid("supplier") ? 'border-emerald-500 focus:border-emerald-500' : ''}
-                      ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-gray-300 dark:border-gray-600 focus:border-emerald-500' : ''}
-                      focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:focus:ring-emerald-900
+                      w-full px-4 py-3 rounded-lg border-2 transition-colors duration-200 bg-white dark:bg-stone-700 dark:text-white
+                      ${hasFieldError("supplier") ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)]' : ''}
+                      ${isFieldValid("supplier") ? 'border-[hsl(var(--success)/0.3)] focus:border-[hsl(var(--success)/0.3)]' : ''}
+                      ${!hasFieldError("supplier") && !isFieldValid("supplier") ? 'border-stone-300 dark:border-stone-600 focus:border-[hsl(var(--success)/0.3)]' : ''}
+                      focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring
                     `}
                   >
                     <option value="">Choose a supplier...</option>
@@ -1220,14 +1220,14 @@ const JewelleryEntry = () => {
                   </select>
 
                   {hasFieldError("supplier") && (
-                    <div className="flex items-center mt-2 text-red-600 text-sm">
+                    <div className="flex items-center mt-2 text-destructive text-sm">
                       <AlertCircle className="w-4 h-4 mr-1" />
                       <span>{getFieldError("supplier")}</span>
                     </div>
                   )}
 
                   {isFieldValid("supplier") && (
-                    <div className="flex items-center mt-2 text-emerald-600 text-sm">
+                    <div className="flex items-center mt-2 text-[hsl(var(--success))] text-sm">
                       <CheckCircle className="w-4 h-4 mr-1" />
                       <span>Supplier selected</span>
                     </div>
@@ -1235,16 +1235,16 @@ const JewelleryEntry = () => {
                 </div>
 
                 {selectedSupplier && (
-                  <div className="mt-6 p-4 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border-2 border-emerald-200 dark:border-emerald-800">
+                  <div className="mt-6 p-4 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-xl border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]">
                     <div className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mr-2 mt-0.5" />
+                      <CheckCircle className="w-5 h-5 text-[hsl(var(--success))] mr-2 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-emerald-900 dark:text-emerald-100">{selectedSupplier.name}</p>
+                        <p className="font-semibold text-[hsl(var(--success))]">{selectedSupplier.name}</p>
                         {selectedSupplier.contact && (
-                          <p className="text-sm text-emerald-700 dark:text-emerald-300 mt-1">Contact: {selectedSupplier.contact}</p>
+                          <p className="text-sm text-[hsl(var(--success))] mt-1">Contact: {selectedSupplier.contact}</p>
                         )}
                         {selectedSupplier.address && (
-                          <p className="text-sm text-emerald-700 dark:text-emerald-300 mt-1">{selectedSupplier.address}</p>
+                          <p className="text-sm text-[hsl(var(--success))] mt-1">{selectedSupplier.address}</p>
                         )}
                       </div>
                     </div>
@@ -1256,7 +1256,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
+                  className="w-full sm:w-auto bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors"
                 >
                   Continue
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -1270,23 +1270,23 @@ const JewelleryEntry = () => {
             <div className="space-y-6 animate-fade-in">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
-                  <ImageIcon className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mr-3" />
-                  <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Item Details</h2>
+                  <ImageIcon className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
+                  <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Item Details</h2>
                 </div>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
+                <span className="text-sm text-stone-600 dark:text-stone-400">
                   {items.length} {items.length === 1 ? 'item' : 'items'}
                 </span>
               </div>
 
               {items.map((item, index) => (
-                <Card key={index} className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 animate-slide-in">
+                <Card key={index} className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 animate-slide-in">
                   <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Item #{index + 1}</h3>
+                    <h3 className="text-lg font-semibold text-stone-800 dark:text-stone-100">Item #{index + 1}</h3>
                     {items.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeItem(index)}
-                        className="text-red-600 hover:text-red-700 dark:hover:text-red-500 p-2 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                        className="text-destructive hover:text-destructive p-2 hover:bg-[hsl(var(--destructive)/0.08)] dark:hover:bg-[hsl(var(--destructive)/0.1)] rounded-lg transition-colors"
                       >
                         <X className="w-5 h-5" />
                       </button>
@@ -1296,9 +1296,9 @@ const JewelleryEntry = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Purity */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                        Purity <span className="text-red-500">*</span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400 ml-1">(% or parts/1000)</span>
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                        Purity <span className="text-destructive">*</span>
+                        <span className="text-xs text-stone-500 dark:text-stone-400 ml-1">(% or parts/1000)</span>
                       </Label>
                       <select
                         value={item.purity}
@@ -1308,11 +1308,11 @@ const JewelleryEntry = () => {
                           validateField("purity", item.purity, index);
                         }}
                         className={`
-                          w-full px-4 py-2 rounded-lg border-2 transition-all bg-white dark:bg-gray-700 dark:text-white
-                          ${hasFieldError("purity", index) ? 'border-red-500 focus:border-red-500' : ''}
-                          ${isFieldValid("purity", index) ? 'border-emerald-500' : ''}
-                          ${!hasFieldError("purity", index) && !isFieldValid("purity", index) ? 'border-gray-300 dark:border-gray-600 focus:border-emerald-500' : ''}
-                          focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:focus:ring-emerald-900
+                          w-full px-4 py-2 rounded-lg border-2 transition-colors bg-white dark:bg-stone-700 dark:text-white
+                          ${hasFieldError("purity", index) ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)]' : ''}
+                          ${isFieldValid("purity", index) ? 'border-[hsl(var(--success)/0.3)]' : ''}
+                          ${!hasFieldError("purity", index) && !isFieldValid("purity", index) ? 'border-stone-300 dark:border-stone-600 focus:border-[hsl(var(--success)/0.3)]' : ''}
+                          focus:outline-none focus:ring-2 focus:ring-ring dark:focus:ring-ring
                         `}
                       >
                         <option value="">Select Purity</option>
@@ -1323,13 +1323,13 @@ const JewelleryEntry = () => {
                       </select>
 
                       {hasFieldError("purity", index) && (
-                        <div className="flex items-center mt-1 text-red-600 text-xs">
+                        <div className="flex items-center mt-1 text-destructive text-xs">
                           <AlertCircle className="w-3 h-3 mr-1" />
                           <span>{getFieldError("purity", index)}</span>
                         </div>
                       )}
                       {isFieldValid("purity", index) && (
-                        <div className="flex items-center mt-1 text-emerald-600 text-xs">
+                        <div className="flex items-center mt-1 text-[hsl(var(--success))] text-xs">
                           <CheckCircle className="w-3 h-3 mr-1" />
                           <span>Valid</span>
                         </div>
@@ -1338,8 +1338,8 @@ const JewelleryEntry = () => {
 
                     {/* Gross Weight */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                        Gross Weight (g) <span className="text-red-500">*</span>
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                        Gross Weight (g) <span className="text-destructive">*</span>
                       </Label>
                       <Input
                         type="number"
@@ -1352,20 +1352,20 @@ const JewelleryEntry = () => {
                           validateField("gross_weight", item.gross_weight, index);
                         }}
                         className={`
-                          ${hasFieldError("gross_weight", index) ? 'border-red-500 focus:border-red-500' : ''}
-                          ${isFieldValid("gross_weight", index) ? 'border-emerald-500' : ''}
+                          ${hasFieldError("gross_weight", index) ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)]' : ''}
+                          ${isFieldValid("gross_weight", index) ? 'border-[hsl(var(--success)/0.3)]' : ''}
                         `}
                         placeholder="0.00"
                       />
 
                       {hasFieldError("gross_weight", index) && (
-                        <div className="flex items-center mt-1 text-red-600 text-xs">
+                        <div className="flex items-center mt-1 text-destructive text-xs">
                           <AlertCircle className="w-3 h-3 mr-1" />
                           <span>{getFieldError("gross_weight", index)}</span>
                         </div>
                       )}
                       {isFieldValid("gross_weight", index) && (
-                        <div className="flex items-center mt-1 text-emerald-600 text-xs">
+                        <div className="flex items-center mt-1 text-[hsl(var(--success))] text-xs">
                           <CheckCircle className="w-3 h-3 mr-1" />
                           <span>Valid</span>
                         </div>
@@ -1374,8 +1374,8 @@ const JewelleryEntry = () => {
 
                     {/* Net Weight */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                        Net Weight (g) <span className="text-red-500">*</span>
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                        Net Weight (g) <span className="text-destructive">*</span>
                       </Label>
                       <Input
                         type="number"
@@ -1388,20 +1388,20 @@ const JewelleryEntry = () => {
                           validateField("net_weight", item.net_weight, index);
                         }}
                         className={`
-                          ${hasFieldError("net_weight", index) ? 'border-red-500 focus:border-red-500' : ''}
-                          ${isFieldValid("net_weight", index) ? 'border-emerald-500' : ''}
+                          ${hasFieldError("net_weight", index) ? 'border-[hsl(var(--destructive)/0.3)] focus:border-[hsl(var(--destructive)/0.3)]' : ''}
+                          ${isFieldValid("net_weight", index) ? 'border-[hsl(var(--success)/0.3)]' : ''}
                         `}
                         placeholder="0.00"
                       />
 
                       {hasFieldError("net_weight", index) && (
-                        <div className="flex items-center mt-1 text-red-600 text-xs">
+                        <div className="flex items-center mt-1 text-destructive text-xs">
                           <AlertCircle className="w-3 h-3 mr-1" />
                           <span>{getFieldError("net_weight", index)}</span>
                         </div>
                       )}
                       {isFieldValid("net_weight", index) && (
-                        <div className="flex items-center mt-1 text-emerald-600 text-xs">
+                        <div className="flex items-center mt-1 text-[hsl(var(--success))] text-xs">
                           <CheckCircle className="w-3 h-3 mr-1" />
                           <span>Valid</span>
                         </div>
@@ -1410,7 +1410,7 @@ const JewelleryEntry = () => {
 
                     {/* Wastage % */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                         Wastage %
                       </Label>
                       <Input
@@ -1423,7 +1423,7 @@ const JewelleryEntry = () => {
                         disabled={item.purity === "999"}
                       />
                       {item.purity === "999" && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                           Disabled for 999 purity
                         </p>
                       )}
@@ -1431,7 +1431,7 @@ const JewelleryEntry = () => {
 
                     {/* Ghat Weight */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                         Ghat/Rhodium (g)
                       </Label>
                       <Input
@@ -1441,29 +1441,29 @@ const JewelleryEntry = () => {
                         onChange={(e) => handleItemChange(index, "ghat_weight", e.target.value)}
                         placeholder="0.000"
                       />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                         999 fine gold charge
                       </p>
                     </div>
 
                     {/* Fine Payable */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                         Fine Payable (999 eqv)
                       </Label>
-                      <div className="flex items-center px-4 py-3 rounded-lg border-2 border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20">
-                        <span className="text-emerald-900 dark:text-emerald-100 font-bold text-lg">
+                      <div className="flex items-center px-4 py-3 rounded-lg border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]">
+                        <span className="text-[hsl(var(--success))] font-bold text-lg">
                           {item.fine_payable} g
                         </span>
                       </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                         Auto-calculated
                       </p>
                     </div>
 
                     {/* Extra Charges (Cash) */}
                     <div>
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                         Extra Charges (₹)
                       </Label>
                       <Input
@@ -1473,14 +1473,14 @@ const JewelleryEntry = () => {
                         onChange={(e) => handleItemChange(index, "extra_charges", e.target.value)}
                         placeholder="0.00"
                       />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                         Additional cash amount
                       </p>
                     </div>
 
                     {/* Item Description */}
                     <div className="md:col-span-2">
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                         Item Description (Optional)
                       </Label>
                       <Input
@@ -1493,18 +1493,18 @@ const JewelleryEntry = () => {
 
                     {/* Jewellery Image */}
                     <div className="md:col-span-2">
-                      <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                      <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                         Item Images (Optional)
-                        <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
+                        <span className="text-xs text-stone-500 dark:text-stone-400 ml-2">
                           ({item.jewellery_images?.length || 0}/10)
                         </span>
                       </Label>
                       <div className="flex flex-col gap-3">
                         <div className="grid grid-cols-2 gap-3">
                           <label className="cursor-pointer">
-                            <div className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg hover:border-emerald-500 dark:hover:border-emerald-500 transition-colors">
-                              <Upload className="w-5 h-5 text-gray-400 dark:text-gray-500 mr-2" />
-                              <span className="text-sm text-gray-600 dark:text-gray-400">Upload New</span>
+                            <div className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-stone-300 dark:border-stone-600 rounded-lg hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] transition-colors">
+                              <Upload className="w-5 h-5 text-stone-500 dark:text-stone-400 mr-2" />
+                              <span className="text-sm text-stone-600 dark:text-stone-400">Upload New</span>
                             </div>
                             <input
                               type="file"
@@ -1525,10 +1525,10 @@ const JewelleryEntry = () => {
                           <button
                             type="button"
                             onClick={() => openImageBrowser('jewellery', index)}
-                            className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-lg hover:border-purple-500 dark:hover:border-purple-600 bg-purple-50/30 dark:bg-purple-900/20 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-colors"
+                            className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-border rounded-lg hover:border-border bg-muted hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors"
                           >
-                            <FolderOpen className="w-5 h-5 text-purple-500 dark:text-purple-400 mr-2" />
-                            <span className="text-sm text-purple-600 dark:text-purple-400">Browse Gallery</span>
+                            <FolderOpen className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9] mr-2" />
+                            <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9]">Browse Gallery</span>
                           </button>
                         </div>
 
@@ -1540,7 +1540,7 @@ const JewelleryEntry = () => {
                                 <img
                                   src={preview}
                                   alt={`Item ${index + 1} Image ${imgIndex + 1}`}
-                                  className="w-full h-24 object-cover rounded-lg border-2 border-emerald-500 shadow-sm"
+                                  className="w-full h-24 object-cover rounded-lg border-2 border-[hsl(var(--success)/0.3)] shadow-sm"
                                 />
                                 <button
                                   type="button"
@@ -1567,7 +1567,7 @@ const JewelleryEntry = () => {
 
                                     setItems(updatedItems);
                                   }}
-                                  className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -1588,7 +1588,7 @@ const JewelleryEntry = () => {
               <button
                 type="button"
                 onClick={addItem}
-                className="w-full py-3 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors font-medium"
+                className="w-full py-3 border-2 border-dashed border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] rounded-xl text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] transition-colors font-medium"
               >
                 + Add Another Item
               </button>
@@ -1598,7 +1598,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="w-full sm:w-auto bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
+                  className="w-full sm:w-auto bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back
@@ -1606,7 +1606,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
+                  className="w-full sm:w-auto bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
                 >
                   Continue
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -1617,30 +1617,30 @@ const JewelleryEntry = () => {
 
           {/* Step 3: Voucher & Notes */}
           {currentStep === 3 && (
-            <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
-                <FileText className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mr-3" />
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Voucher & Notes</h2>
+                <FileText className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
+                <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Voucher & Notes</h2>
               </div>
 
               <div className="space-y-6">
                 {/* Voucher Images (Multi-upload) */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                    Voucher Images <span className="text-red-500">*</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">({voucherImages.length}/10 uploaded)</span>
+                  <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
+                    Voucher Images <span className="text-destructive">*</span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400 ml-2">({voucherImages.length}/10 uploaded)</span>
                   </Label>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <label className="cursor-pointer block">
                       <div className={`
-                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                        ${voucherImages.length === 0 ? 'border-red-300 dark:border-red-800 bg-red-50/30 dark:bg-red-900/20' : 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/30 dark:bg-emerald-900/20'}
-                        hover:border-emerald-500 dark:hover:border-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30
+                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors
+                        ${voucherImages.length === 0 ? 'border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.1)] dark:bg-[hsl(var(--destructive)/0.1)]' : 'border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)] dark:bg-[hsl(var(--success)/0.1)]'}
+                        hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)]
                       `}>
-                        <Upload className="w-10 h-10 text-gray-400 dark:text-gray-500 mb-2" />
-                        <span className="text-sm text-gray-600 dark:text-gray-400 font-medium">Upload New</span>
-                        <span className="text-xs text-gray-500 dark:text-gray-500 mt-1">PNG, JPG (10MB)</span>
+                        <Upload className="w-10 h-10 text-stone-500 dark:text-stone-400 mb-2" />
+                        <span className="text-sm text-stone-600 dark:text-stone-400 font-medium">Upload New</span>
+                        <span className="text-xs text-stone-500 dark:text-stone-400 mt-1">PNG, JPG (10MB)</span>
                       </div>
                       <input
                         type="file"
@@ -1655,18 +1655,18 @@ const JewelleryEntry = () => {
                       type="button"
                       onClick={() => openImageBrowser('voucher')}
                       className={`
-                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-all
-                        border-blue-300 dark:border-blue-700 bg-blue-50/30 dark:bg-blue-900/20 hover:border-blue-500 dark:hover:border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30
+                        flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-xl transition-colors
+                        border-border dark:border-border bg-muted dark:bg-muted hover:border-border dark:hover:border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted
                       `}
                     >
-                      <FolderOpen className="w-10 h-10 text-blue-500 dark:text-blue-400 mb-2" />
-                      <span className="text-sm text-blue-600 dark:text-blue-400 font-medium">Browse Gallery</span>
-                      <span className="text-xs text-blue-500 dark:text-blue-400 mt-1">Reuse uploaded images</span>
+                      <FolderOpen className="w-10 h-10 text-[#5C4A3F] dark:text-[#CBBBA9] mb-2" />
+                      <span className="text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-medium">Browse Gallery</span>
+                      <span className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">Reuse uploaded images</span>
                     </button>
                   </div>
 
                   {voucherImages.length === 0 && (
-                    <div className="flex items-center mt-2 text-amber-600 text-sm">
+                    <div className="flex items-center mt-2 text-[#9C7530] dark:text-[#C89B4B] text-sm">
                       <AlertCircle className="w-4 h-4 mr-1" />
                       <span>Please upload at least one voucher image</span>
                     </div>
@@ -1680,15 +1680,15 @@ const JewelleryEntry = () => {
                           <img
                             src={preview}
                             alt={`Voucher Page ${index + 1}`}
-                            className="w-full h-40 object-cover rounded-lg border-2 border-emerald-500 shadow-md"
+                            className="w-full h-40 object-cover rounded-lg border-2 border-[hsl(var(--success)/0.3)] shadow-md"
                           />
-                          <div className="absolute -top-2 -left-2 bg-emerald-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                          <div className="absolute -top-2 -left-2 bg-[hsl(var(--success))] text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
                             {index + 1}
                           </div>
                           <button
                             type="button"
                             onClick={() => removeVoucherImage(index)}
-                            className="absolute -top-2 -right-2 bg-red-600 hover:bg-red-700 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute -top-2 -right-2 bg-destructive hover:bg-destructive text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -1703,7 +1703,7 @@ const JewelleryEntry = () => {
 
                 {/* Notes */}
                 <div>
-                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                  <Label className="text-sm font-medium text-stone-700 dark:text-stone-300 mb-2 block">
                     Additional Notes (Optional)
                   </Label>
                   <Textarea
@@ -1720,7 +1720,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="w-full sm:w-auto bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
+                  className="w-full sm:w-auto bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back
@@ -1728,7 +1728,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
+                  className="w-full sm:w-auto bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-1 sm:order-2"
                 >
                   Review
                   <ChevronRight className="w-5 h-5 ml-2" />
@@ -1741,58 +1741,58 @@ const JewelleryEntry = () => {
           {currentStep === 4 && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex items-center mb-4">
-                <Eye className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mr-3" />
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Review Entry</h2>
+                <Eye className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
+                <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Review Entry</h2>
               </div>
 
               {/* Supplier Summary */}
-              <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
-                <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">Supplier</h3>
+              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">Supplier</h3>
                 <div className="flex items-center">
-                  <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mr-2" />
+                  <CheckCircle className="w-5 h-5 text-[hsl(var(--success))] mr-2" />
                   <div>
-                    <p className="font-medium text-gray-900 dark:text-white">{selectedSupplier?.name}</p>
+                    <p className="font-medium text-stone-900 dark:text-white">{selectedSupplier?.name}</p>
                     {selectedSupplier?.contact && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400">{selectedSupplier.contact}</p>
+                      <p className="text-sm text-stone-600 dark:text-stone-400">{selectedSupplier.contact}</p>
                     )}
                   </div>
                 </div>
               </Card>
 
               {/* Items Summary */}
-              <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
-                <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">
+              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">
                   Items ({items.length})
                 </h3>
                 <div className="space-y-4">
                   {items.map((item, index) => (
-                    <div key={index} className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+                    <div key={index} className="p-4 bg-stone-50 dark:bg-stone-700/50 rounded-lg">
                       <div className="flex justify-between items-start mb-2">
-                        <span className="font-medium text-gray-700 dark:text-gray-300">Item #{index + 1}</span>
+                        <span className="font-medium text-stone-700 dark:text-stone-300">Item #{index + 1}</span>
                         {item.jewellery_preview && (
                           <img src={item.jewellery_preview} alt="Item" className="w-12 h-12 rounded object-cover" />
                         )}
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-sm">
                         <div>
-                          <span className="text-gray-600 dark:text-gray-400">Purity:</span>
-                          <span className="font-medium ml-2 text-gray-900 dark:text-white">{item.purity}</span>
+                          <span className="text-stone-600 dark:text-stone-400">Purity:</span>
+                          <span className="font-medium ml-2 text-stone-900 dark:text-white">{item.purity}</span>
                         </div>
                         <div>
-                          <span className="text-gray-600 dark:text-gray-400">Gross:</span>
-                          <span className="font-medium ml-2 text-gray-900 dark:text-white">{item.gross_weight}g</span>
+                          <span className="text-stone-600 dark:text-stone-400">Gross:</span>
+                          <span className="font-medium ml-2 text-stone-900 dark:text-white">{item.gross_weight}g</span>
                         </div>
                         <div>
-                          <span className="text-gray-600 dark:text-gray-400">Net:</span>
-                          <span className="font-medium ml-2 text-gray-900 dark:text-white">{item.net_weight}g</span>
+                          <span className="text-stone-600 dark:text-stone-400">Net:</span>
+                          <span className="font-medium ml-2 text-stone-900 dark:text-white">{item.net_weight}g</span>
                         </div>
                         <div>
-                          <span className="text-gray-600 dark:text-gray-400">Fine:</span>
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400 ml-2">{item.fine_payable}g</span>
+                          <span className="text-stone-600 dark:text-stone-400">Fine:</span>
+                          <span className="font-bold text-[hsl(var(--success))] ml-2">{item.fine_payable}g</span>
                         </div>
                       </div>
                       {item.item_description && (
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">{item.item_description}</p>
+                        <p className="text-sm text-stone-600 dark:text-stone-400 mt-2">{item.item_description}</p>
                       )}
                     </div>
                   ))}
@@ -1800,8 +1800,8 @@ const JewelleryEntry = () => {
               </Card>
 
               {/* Voucher Summary */}
-              <Card className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-0 p-6">
-                <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">
+              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">
                   Voucher Images ({voucherPreviews.length} page{voucherPreviews.length !== 1 ? 's' : ''})
                 </h3>
                 {voucherPreviews.length > 0 && (
@@ -1811,9 +1811,9 @@ const JewelleryEntry = () => {
                         <img
                           src={preview}
                           alt={`Voucher Page ${index + 1}`}
-                          className="w-full h-40 object-cover rounded-lg border-2 border-emerald-200 shadow-sm"
+                          className="w-full h-40 object-cover rounded-lg border-2 border-[hsl(var(--success)/0.3)] shadow-sm"
                         />
-                        <div className="absolute top-2 left-2 bg-emerald-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                        <div className="absolute top-2 left-2 bg-[hsl(var(--success))] text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
                           {index + 1}
                         </div>
                       </div>
@@ -1822,8 +1822,8 @@ const JewelleryEntry = () => {
                 )}
                 {notes && (
                   <div className="mt-4">
-                    <p className="text-sm text-gray-600 dark:text-gray-400 font-medium mb-1">Notes:</p>
-                    <p className="text-sm text-gray-700 dark:text-gray-300">{notes}</p>
+                    <p className="text-sm text-stone-600 dark:text-stone-400 font-medium mb-1">Notes:</p>
+                    <p className="text-sm text-stone-700 dark:text-stone-300">{notes}</p>
                   </div>
                 )}
               </Card>
@@ -1833,7 +1833,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="button"
                   onClick={prevStep}
-                  className="w-full sm:w-auto bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
+                  className="w-full sm:w-auto bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 px-6 py-3 rounded-lg font-medium flex items-center justify-center transition-colors order-2 sm:order-1"
                 >
                   <ChevronLeft className="w-5 h-5 mr-2" />
                   Back
@@ -1841,7 +1841,7 @@ const JewelleryEntry = () => {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-lg font-medium flex items-center justify-center transition-colors disabled:bg-gray-400 order-1 sm:order-2"
+                  className="w-full sm:w-auto bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white px-8 py-3 rounded-lg font-medium flex items-center justify-center transition-colors disabled:bg-stone-400 order-1 sm:order-2"
                 >
                   {isSubmitting ? (
                     <>

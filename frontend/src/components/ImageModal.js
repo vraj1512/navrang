@@ -206,21 +206,21 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotatio
       onClick={onClose}
     >
       <div
-        className="relative max-w-6xl max-h-[90vh] w-full h-full flex flex-col bg-white dark:bg-slate-900 rounded-lg shadow-2xl overflow-hidden"
+        className="relative max-w-6xl max-h-[90vh] w-full h-full flex flex-col bg-white dark:bg-stone-900 rounded-lg shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-4 border-b dark:border-slate-700 bg-gradient-to-r from-purple-600 to-pink-600">
+        <div className="flex items-center justify-between p-4 border-b dark:border-stone-700 bg-primary">
           <h3 className="text-xl font-semibold text-white">{title}</h3>
           <div className="flex gap-2">
             <Button onClick={resetView} className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm">Reset</Button>
             <Button onClick={rotateImage} title="Rotate image" aria-label="Rotate image" className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm"><RotateCw size={16} /></Button>
             <Button onClick={downloadImage} title="Download image" aria-label="Download image" className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-lg font-medium text-sm"><Download size={16} /></Button>
-            <Button onClick={onClose} className="bg-white hover:bg-gray-100 text-gray-800 px-4 py-2 rounded-lg font-medium">Close</Button>
+            <Button onClick={onClose} className="bg-white hover:bg-stone-100 text-stone-800 dark:text-stone-100 px-4 py-2 rounded-lg font-medium">Close</Button>
           </div>
         </div>
 
         <div
-          className="flex-1 overflow-hidden p-4 bg-gray-100 dark:bg-slate-800 flex items-center justify-center relative"
+          className="flex-1 overflow-hidden p-4 bg-stone-100 dark:bg-stone-800 flex items-center justify-center relative"
           onWheel={handleWheel}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -230,8 +230,8 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotatio
           {imageError ? (
             <div className="text-center p-8">
               <div className="text-6xl mb-4">❌</div>
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">Image Not Found</h3>
-              <p className="text-gray-600 dark:text-gray-400">This image may have been deleted or URL is incorrect.</p>
+              <h3 className="text-xl font-semibold text-stone-900 dark:text-white mb-2">Image Not Found</h3>
+              <p className="text-stone-600 dark:text-stone-400">This image may have been deleted or URL is incorrect.</p>
             </div>
           ) : (
             <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
@@ -252,15 +252,15 @@ const ImageModal = ({ imageUrl, onClose, title = "Image Preview", initialRotatio
           )}
         </div>
 
-        <div className="flex items-center justify-between p-4 border-t dark:border-slate-700 bg-gray-50 dark:bg-slate-900">
+        <div className="flex items-center justify-between p-4 border-t dark:border-stone-700 bg-stone-50 dark:bg-stone-900">
           <div className="flex items-center gap-2">
-            <Button onClick={zoomOut} disabled={zoom <= 0.5} className="bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-white px-3 py-2 rounded font-medium">−</Button>
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300 min-w-[60px] text-center">{Math.round(zoom * 100)}%</span>
-            <Button onClick={zoomIn} disabled={zoom >= 5} className="bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-800 dark:text-white px-3 py-2 rounded font-medium">+</Button>
+            <Button onClick={zoomOut} disabled={zoom <= 0.5} className="bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-800 dark:text-white px-3 py-2 rounded font-medium">−</Button>
+            <span className="text-sm font-medium text-stone-700 dark:text-stone-300 min-w-[60px] text-center">{Math.round(zoom * 100)}%</span>
+            <Button onClick={zoomIn} disabled={zoom >= 5} className="bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-800 dark:text-white px-3 py-2 rounded font-medium">+</Button>
           </div>
           <div className="flex items-center gap-4">
-            <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium">Open in New Tab</a>
-            <Button onClick={onClose} className="bg-gray-600 dark:bg-slate-700 hover:bg-gray-700 dark:hover:bg-slate-600 text-white px-6 py-2">Close</Button>
+            <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="text-[#5C4A3F] dark:text-[#CBBBA9] hover:text-[#5C4A3F] dark:hover:text-[#CBBBA9] font-medium">Open in New Tab</a>
+            <Button onClick={onClose} className="bg-stone-600 dark:bg-stone-700 hover:bg-stone-700 dark:hover:bg-stone-600 text-white px-6 py-2">Close</Button>
           </div>
         </div>
 

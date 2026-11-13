@@ -34,20 +34,20 @@ function SettingsRow({ label, value, amber, onClick, hasInfo }) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center justify-between px-4 py-3.5 bg-white hover:bg-gray-50 border-b border-gray-50 last:border-0 text-left"
+      className="w-full flex items-center justify-between px-4 py-3.5 bg-white hover:bg-stone-50 border-b border-stone-50 last:border-0 text-left"
     >
-      <span className="text-sm font-medium text-gray-800">{label}</span>
+      <span className="text-sm font-medium text-stone-800 dark:text-stone-100">{label}</span>
       <div className="flex items-center gap-1.5">
         {value && (
-          <span className={`text-sm font-semibold ${amber ? 'text-emerald-600' : 'text-gray-500'}`}>
+          <span className={`text-sm font-semibold ${amber ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}`}>
             {value}
-            {amber && <Edit3 size={12} className="inline ml-1 text-emerald-500" />}
+            {amber && <Edit3 size={12} className="inline ml-1 text-[hsl(var(--success))]" />}
           </span>
         )}
         {hasInfo ? (
-          <Info size={14} className="text-blue-400" />
+          <Info size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
         ) : (
-          <ChevronRight size={14} className="text-gray-400" />
+          <ChevronRight size={14} className="text-stone-500 dark:text-stone-400" />
         )}
       </div>
     </button>
@@ -57,8 +57,8 @@ function SettingsRow({ label, value, amber, onClick, hasInfo }) {
 function SettingsSection({ title, rows, navigate }) {
   return (
     <div className="mb-4">
-      <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">{title}</div>
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">{title}</div>
+      <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
         {rows.map(row => (
           <SettingsRow
             key={row.label}
@@ -99,11 +99,11 @@ function NotificationSettings() {
   const [busy, setBusy] = useState(false);
 
   const meta = {
-    on:           { text: 'On for this device',                 color: 'text-emerald-600', btn: 'Re-check',  btnCls: 'bg-gray-100 text-gray-700' },
-    off:          { text: 'Off — tap to turn on',               color: 'text-gray-500',    btn: 'Turn on',   btnCls: 'bg-amber-600 text-white' },
-    blocked:      { text: 'Blocked in browser settings',        color: 'text-red-500',     btn: 'How to fix', btnCls: 'bg-gray-100 text-gray-700' },
-    'ios-install':{ text: 'iPhone/iPad: install the app first', color: 'text-blue-500',    btn: 'How',       btnCls: 'bg-gray-100 text-gray-700' },
-    unsupported:  { text: 'Not supported on this browser',      color: 'text-gray-400',    btn: '',          btnCls: '' },
+    on:           { text: 'On for this device',                 color: 'text-[hsl(var(--success))]', btn: 'Re-check',  btnCls: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+    off:          { text: 'Off — tap to turn on',               color: 'text-stone-500 dark:text-stone-400',    btn: 'Turn on',   btnCls: 'bg-[#B58A3A] text-white' },
+    blocked:      { text: 'Blocked in browser settings',        color: 'text-destructive',     btn: 'How to fix', btnCls: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+    'ios-install':{ text: 'iPhone/iPad: install the app first', color: 'text-[#5C4A3F] dark:text-[#CBBBA9]',    btn: 'How',       btnCls: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+    unsupported:  { text: 'Not supported on this browser',      color: 'text-stone-500 dark:text-stone-400',    btn: '',          btnCls: '' },
   }[status];
 
   const onClick = async () => {
@@ -133,13 +133,13 @@ function NotificationSettings() {
 
   return (
     <div className="mb-4">
-      <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">Notifications</div>
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">Notifications</div>
+      <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Bell size={18} className="text-amber-500 shrink-0" />
+            <Bell size={18} className="text-[#9C7530] dark:text-[#C89B4B] shrink-0" />
             <div className="min-w-0">
-              <div className="text-sm font-medium text-gray-800">Alerts on this device</div>
+              <div className="text-sm font-medium text-stone-800 dark:text-stone-100">Alerts on this device</div>
               <div className={`text-xs ${meta.color}`}>{meta.text}</div>
             </div>
           </div>
@@ -175,26 +175,26 @@ export default function SettingsPage() {
   return (
     <AppLayout>
       {/* Mobile header */}
-      <div className="md:hidden flex items-center justify-center px-4 py-4 bg-white border-b border-gray-100">
-        <span className="font-bold text-gray-900">Settings</span>
+      <div className="md:hidden flex items-center justify-center px-4 py-4 bg-white border-b border-stone-100">
+        <span className="font-bold text-stone-900 dark:text-stone-100">Settings</span>
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-gray-100 bg-white">
+      <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-white">
         <div>
-          <div className="font-bold text-gray-900 text-xl">Settings</div>
-          <div className="text-sm text-gray-500">Manage your store configuration</div>
+          <div className="font-bold text-stone-900 dark:text-stone-100 text-xl">Settings</div>
+          <div className="text-sm text-stone-500 dark:text-stone-400">Manage your store configuration</div>
         </div>
       </div>
 
       <div className="px-4 md:px-8 py-4 pb-bottom-nav md:pb-8 bg-[#FAFBFC]">
         {/* Profile card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4 text-center">
-          <div className="w-16 h-16 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">
+        <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-5 mb-4 text-center">
+          <div className="w-16 h-16 rounded-full bg-[hsl(var(--success))] flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">
             NJ
           </div>
-          <div className="font-bold text-gray-900 text-lg">Navrang Jewellers</div>
-          <div className="text-sm text-gray-500">Junagadh, Gujarat</div>
+          <div className="font-bold text-stone-900 dark:text-stone-100 text-lg">Navrang Jewellers</div>
+          <div className="text-sm text-stone-500 dark:text-stone-400">Junagadh, Gujarat</div>
         </div>
 
         {/* Sections */}
@@ -208,8 +208,8 @@ export default function SettingsPage() {
 
         {/* Install help — staff keep losing the app after reinstalls */}
         <div className="mb-4">
-          <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase">Install the app</div>
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden px-4 py-3.5 text-sm text-gray-600">
+          <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">Install the app</div>
+          <div className="bg-white rounded-2xl shadow-sm border border-stone-100 overflow-hidden px-4 py-3.5 text-sm text-stone-600 dark:text-stone-300">
             {isIosDevice ? (
               <p>
                 Open this site in <b>Safari</b> → tap <b>Share</b> → <b>Add to Home Screen</b>.
@@ -221,7 +221,7 @@ export default function SettingsPage() {
                 It then opens full screen with the NJ icon.
               </p>
             )}
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
               Already installed? Delete the old icon on your home screen and install again
               after an update — that clears an old cached copy.
             </p>
@@ -230,23 +230,23 @@ export default function SettingsPage() {
 
         {/* Danger zone */}
         <div className="mb-6">
-          <div className="px-4 py-2 text-xs font-bold text-red-500 tracking-wider uppercase">Danger Zone</div>
-          <div className="bg-white rounded-2xl shadow-sm border border-red-100 overflow-hidden">
+          <div className="px-4 py-2 text-xs font-bold text-destructive tracking-wider uppercase">Danger Zone</div>
+          <div className="bg-white rounded-2xl shadow-sm border border-[hsl(var(--destructive)/0.3)] overflow-hidden">
             {isAdmin && (
               <button
-                className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 border-b border-red-50 text-left"
+                className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-[hsl(var(--destructive)/0.08)] border-b border-[hsl(var(--destructive)/0.3)] text-left"
                 onClick={() => navigate('/data-management')}
               >
-                <span className="text-sm font-semibold text-red-500">Clear All Data</span>
-                <ChevronRight size={14} className="text-red-400" />
+                <span className="text-sm font-semibold text-destructive">Clear All Data</span>
+                <ChevronRight size={14} className="text-destructive" />
               </button>
             )}
             <button
-              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-red-50 text-left"
+              className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-[hsl(var(--destructive)/0.08)] text-left"
               onClick={() => setShowLogoutConfirm(true)}
             >
-              <span className="text-sm font-semibold text-red-500">Logout</span>
-              <ChevronRight size={14} className="text-red-400" />
+              <span className="text-sm font-semibold text-destructive">Logout</span>
+              <ChevronRight size={14} className="text-destructive" />
             </button>
           </div>
         </div>
@@ -257,13 +257,13 @@ export default function SettingsPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center">
           <div className="bg-white rounded-t-3xl md:rounded-2xl p-6 w-full md:max-w-sm">
             <div className="flex items-center gap-2 mb-2">
-              <AlertTriangle className="text-amber-500" size={20} />
-              <div className="font-bold text-gray-900">Logout?</div>
+              <AlertTriangle className="text-[#9C7530] dark:text-[#C89B4B]" size={20} />
+              <div className="font-bold text-stone-900 dark:text-stone-100">Logout?</div>
             </div>
-            <div className="text-sm text-gray-500 mb-5">You will need to sign in again to access the app.</div>
+            <div className="text-sm text-stone-500 dark:text-stone-400 mb-5">You will need to sign in again to access the app.</div>
             <div className="flex gap-3">
-              <button onClick={() => setShowLogoutConfirm(false)} className="flex-1 border border-gray-200 text-gray-700 font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
-              <button disabled={loggingOut} onClick={handleLogout} className="flex-1 bg-red-600 text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-60">{loggingOut ? 'Signing out…' : 'Logout'}</button>
+              <button onClick={() => setShowLogoutConfirm(false)} className="flex-1 border border-stone-200 text-stone-700 dark:text-stone-300 font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+              <button disabled={loggingOut} onClick={handleLogout} className="flex-1 bg-destructive text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-60">{loggingOut ? 'Signing out…' : 'Logout'}</button>
             </div>
           </div>
         </div>

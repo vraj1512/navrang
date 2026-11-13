@@ -238,64 +238,64 @@ const OrderHub = () => {
   ];
 
   const colorClasses = {
-    emerald: 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100',
-    purple: 'bg-purple-50 border-purple-200 hover:bg-purple-100',
-    blue: 'bg-blue-50 border-blue-200 hover:bg-blue-100',
-    slate: 'bg-slate-50 border-slate-200 hover:bg-slate-100',
-    amber: 'bg-amber-50 border-amber-200 hover:bg-amber-100',
-    green: 'bg-green-50 border-green-200 hover:bg-green-100',
-    yellow: 'bg-yellow-50 border-yellow-200 hover:bg-yellow-100',
-    red: 'bg-red-50 border-red-200 hover:bg-red-100',
-    orange: 'bg-orange-50 border-orange-200 hover:bg-orange-100',
-    teal: 'bg-teal-50 border-teal-200 hover:bg-teal-100',
-    indigo: 'bg-indigo-50 border-indigo-200 hover:bg-indigo-100',
-    gray: 'bg-gray-50 border-gray-200 hover:bg-gray-100',
-    pink: 'bg-pink-50 border-pink-200 hover:bg-pink-100',
-    violet: 'bg-violet-50 border-violet-200 hover:bg-violet-100',
-    cyan: 'bg-cyan-50 border-cyan-200 hover:bg-cyan-100',
-    lime: 'bg-lime-50 border-lime-200 hover:bg-lime-100',
-    rose: 'bg-rose-50 border-rose-200 hover:bg-rose-100'
+    emerald: 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] hover:bg-[hsl(var(--success)/0.08)]',
+    purple: 'bg-[#F1ECE3] dark:bg-[#2A231D] border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]',
+    blue: 'bg-[#F1ECE3] dark:bg-[#2A231D] border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]',
+    slate: 'bg-stone-50 border-stone-200 hover:bg-stone-100',
+    amber: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]',
+    green: 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] hover:bg-[hsl(var(--success)/0.08)]',
+    yellow: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]',
+    red: 'bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)] hover:bg-[hsl(var(--destructive)/0.08)]',
+    orange: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]',
+    teal: 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] hover:bg-[hsl(var(--success)/0.08)]',
+    indigo: 'bg-[#F1ECE3] dark:bg-[#2A231D] border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]',
+    gray: 'bg-stone-50 border-stone-200 hover:bg-stone-100',
+    pink: 'bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)] hover:bg-[hsl(var(--destructive)/0.08)]',
+    violet: 'bg-[#F1ECE3] dark:bg-[#2A231D] border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]',
+    cyan: 'bg-[#F1ECE3] dark:bg-[#2A231D] border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]',
+    lime: 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] hover:bg-[hsl(var(--success)/0.08)]',
+    rose: 'bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)] hover:bg-[hsl(var(--destructive)/0.08)]'
   };
 
   const iconColorClasses = {
-    emerald: 'text-emerald-600',
-    purple: 'text-purple-600',
-    blue: 'text-blue-600',
-    slate: 'text-slate-600',
-    amber: 'text-amber-600',
-    green: 'text-green-600',
-    yellow: 'text-yellow-600',
-    red: 'text-red-600',
-    orange: 'text-orange-600',
-    teal: 'text-teal-600',
-    indigo: 'text-indigo-600',
-    gray: 'text-gray-600',
-    pink: 'text-pink-600',
-    violet: 'text-violet-600',
-    cyan: 'text-cyan-600',
-    lime: 'text-lime-600',
-    rose: 'text-rose-600'
+    emerald: 'text-[hsl(var(--success))]',
+    purple: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+    blue: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+    slate: 'text-stone-600 dark:text-stone-300',
+    amber: 'text-[#9C7530] dark:text-[#C89B4B]',
+    green: 'text-[hsl(var(--success))]',
+    yellow: 'text-[#9C7530] dark:text-[#C89B4B]',
+    red: 'text-destructive',
+    orange: 'text-[#9C7530] dark:text-[#C89B4B]',
+    teal: 'text-[hsl(var(--success))]',
+    indigo: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+    gray: 'text-stone-600 dark:text-stone-300',
+    pink: 'text-destructive',
+    violet: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+    cyan: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+    lime: 'text-[hsl(var(--success))]',
+    rose: 'text-destructive'
   };
 
   const activeFeatures = features.filter(f => f.status === 'active');
   const comingSoonFeatures = features.filter(f => f.status === 'coming_soon');
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4 md:p-6">
+    <div className="min-h-screen bg-muted p-4 md:p-6">
       {/* Header */}
       <div className="max-w-7xl mx-auto mb-6 md:mb-8">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-800 flex items-center gap-2 md:gap-3">
-              <Package className="h-8 w-8 md:h-10 md:w-10 text-emerald-600" />
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-800 dark:text-stone-100 flex items-center gap-2 md:gap-3">
+              <Package className="h-8 w-8 md:h-10 md:w-10 text-[hsl(var(--success))]" />
               Order Management Hub
             </h1>
-            <p className="text-sm md:text-base text-slate-600 mt-2">
+            <p className="text-sm md:text-base text-stone-600 dark:text-stone-300 mt-2">
               Complete order lifecycle management - {activeFeatures.length} features active
             </p>
           </div>
 
-          <Badge variant="outline" className="text-sm md:text-lg px-3 md:px-4 py-1.5 md:py-2 bg-emerald-50 border-emerald-200 text-emerald-700 self-start md:self-auto">
+          <Badge variant="outline" className="text-sm md:text-lg px-3 md:px-4 py-1.5 md:py-2 bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))] self-start md:self-auto">
             <Sparkles className="h-3 w-3 md:h-4 md:w-4 mr-2" />
             15 Phases Complete
           </Badge>
@@ -307,7 +307,7 @@ const OrderHub = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
           <Button
             size="lg"
-            className="h-14 md:h-16 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg text-sm md:text-base"
+            className="h-14 md:h-16 bg-[hsl(var(--success))] text-white shadow-lg text-sm md:text-base"
             onClick={() => navigate('/orders/new')}
           >
             <Plus className="h-4 w-4 md:h-5 md:w-5 mr-2" />
@@ -316,19 +316,19 @@ const OrderHub = () => {
           <Button
             size="lg"
             variant="outline"
-            className="h-14 md:h-16 border-2 border-purple-300 hover:bg-purple-50 text-sm md:text-base"
+            className="h-14 md:h-16 border-2 border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-sm md:text-base"
             onClick={() => navigate('/orders/voice')}
           >
-            <Mic className="h-4 w-4 md:h-5 md:w-5 mr-2 text-purple-600" />
+            <Mic className="h-4 w-4 md:h-5 md:w-5 mr-2 text-[#5C4A3F] dark:text-[#CBBBA9]" />
             Voice Order (AI)
           </Button>
           <Button
             size="lg"
             variant="outline"
-            className="h-14 md:h-16 border-2 border-blue-300 hover:bg-blue-50 text-sm md:text-base sm:col-span-2 md:col-span-1"
+            className="h-14 md:h-16 border-2 border-border hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-sm md:text-base sm:col-span-2 md:col-span-1"
             onClick={() => navigate('/orders/scan')}
           >
-            <Camera className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
+            <Camera className="h-4 w-4 md:h-5 md:w-5 mr-2 text-[#5C4A3F] dark:text-[#CBBBA9]" />
             Scan Order (AI)
           </Button>
         </div>
@@ -336,8 +336,8 @@ const OrderHub = () => {
 
       {/* Active Features Grid */}
       <div className="max-w-7xl mx-auto mb-8 md:mb-12">
-        <h2 className="text-xl md:text-2xl font-bold text-slate-800 mb-4 md:mb-6 flex items-center gap-2 px-2 md:px-0">
-          <Zap className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
+        <h2 className="text-xl md:text-2xl font-bold text-stone-800 dark:text-stone-100 mb-4 md:mb-6 flex items-center gap-2 px-2 md:px-0">
+          <Zap className="h-5 w-5 md:h-6 md:w-6 text-[hsl(var(--success))]" />
           Active Features
         </h2>
 
@@ -347,7 +347,7 @@ const OrderHub = () => {
             return (
               <Card
                 key={feature.phase}
-                className={`relative overflow-hidden border-2 transition-all cursor-pointer ${colorClasses[feature.color]}`}
+                className={`relative overflow-hidden border-2 transition-colors cursor-pointer ${colorClasses[feature.color]}`}
                 onClick={() => {
                   if (feature.path !== '#') {
                     navigate(feature.path);
@@ -368,17 +368,17 @@ const OrderHub = () => {
                   </div>
 
                   {/* Title */}
-                  <h3 className="text-base md:text-lg font-bold text-slate-800 mb-2 flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base md:text-lg font-bold text-stone-800 dark:text-stone-100 mb-2 flex items-center gap-2 flex-wrap">
                     <span className="break-words">{feature.title}</span>
                     {feature.badge && (
-                      <Badge className="text-[10px] md:text-xs bg-gradient-to-r from-purple-500 to-pink-500 text-white px-1.5 py-0.5">
+                      <Badge className="text-[10px] md:text-xs bg-primary text-white px-1.5 py-0.5">
                         {feature.badge}
                       </Badge>
                     )}
                   </h3>
 
                   {/* Description */}
-                  <p className="text-xs md:text-sm text-slate-600">
+                  <p className="text-xs md:text-sm text-stone-600 dark:text-stone-300">
                     {feature.description}
                   </p>
                 </div>
@@ -390,8 +390,8 @@ const OrderHub = () => {
 
       {/* Coming Soon */}
       <div className="max-w-7xl mx-auto">
-        <h2 className="text-xl md:text-2xl font-bold text-slate-800 mb-4 md:mb-6 flex items-center gap-2 px-2 md:px-0">
-          <Calendar className="h-5 w-5 md:h-6 md:w-6 text-slate-400" />
+        <h2 className="text-xl md:text-2xl font-bold text-stone-800 dark:text-stone-100 mb-4 md:mb-6 flex items-center gap-2 px-2 md:px-0">
+          <Calendar className="h-5 w-5 md:h-6 md:w-6 text-stone-500 dark:text-stone-400" />
           Coming Soon
         </h2>
 
@@ -401,7 +401,7 @@ const OrderHub = () => {
             return (
               <Card
                 key={feature.phase}
-                className="relative overflow-hidden border-2 border-dashed border-slate-300 bg-slate-50 opacity-60"
+                className="relative overflow-hidden border-2 border-dashed border-stone-300 bg-stone-50 opacity-60"
               >
                 <div className="p-4 md:p-6">
                   <div className="absolute top-3 right-3 md:top-4 md:right-4">
@@ -411,14 +411,14 @@ const OrderHub = () => {
                   </div>
 
                   <div className="mb-3 md:mb-4">
-                    <Icon className="h-8 w-8 md:h-10 md:w-10 text-slate-400" />
+                    <Icon className="h-8 w-8 md:h-10 md:w-10 text-stone-500 dark:text-stone-400" />
                   </div>
 
-                  <h3 className="text-base md:text-lg font-bold text-slate-600 mb-2 break-words">
+                  <h3 className="text-base md:text-lg font-bold text-stone-600 dark:text-stone-300 mb-2 break-words">
                     {feature.title}
                   </h3>
 
-                  <p className="text-xs md:text-sm text-slate-500">
+                  <p className="text-xs md:text-sm text-stone-500 dark:text-stone-400">
                     {feature.description}
                   </p>
                 </div>
@@ -430,12 +430,12 @@ const OrderHub = () => {
 
       {/* Footer Stats */}
       <div className="max-w-7xl mx-auto mt-8 md:mt-12 text-center px-4">
-        <p className="text-xs md:text-sm text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-          <span><span className="font-bold text-emerald-600">{activeFeatures.length} phases</span> active</span>
+        <p className="text-xs md:text-sm text-stone-500 dark:text-stone-400 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
+          <span><span className="font-bold text-[hsl(var(--success))]">{activeFeatures.length} phases</span> active</span>
           <span className="hidden sm:inline">•</span>
-          <span><span className="font-bold text-slate-400">{comingSoonFeatures.length} phases</span> coming soon</span>
+          <span><span className="font-bold text-stone-500 dark:text-stone-400">{comingSoonFeatures.length} phases</span> coming soon</span>
           <span className="hidden sm:inline">•</span>
-          <span><span className="font-bold text-slate-600">5 phases</span> planned</span>
+          <span><span className="font-bold text-stone-600 dark:text-stone-300">5 phases</span> planned</span>
         </p>
       </div>
     </div>

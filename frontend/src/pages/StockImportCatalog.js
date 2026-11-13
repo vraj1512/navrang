@@ -31,7 +31,7 @@ function CatalogTable({ title, icon: Icon, rows, values, onChange, label }) {
                 </div>
               </div>
               <input className={inputCls} value={next} aria-label={`${label} replacement for ${row.value}`} onChange={(event) => onChange(row.value, event.target.value)} />
-              <div className={`inline-flex items-center gap-1 text-xs font-semibold ${changed ? 'text-emerald-700' : 'text-[#9A8674]'}`}>
+              <div className={`inline-flex items-center gap-1 text-xs font-semibold ${changed ? 'text-[hsl(var(--success))]' : 'text-[#9A8674]'}`}>
                 {changed ? <><Check size={14} /> Will change</> : 'Keep'}
               </div>
             </div>

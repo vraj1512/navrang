@@ -241,14 +241,14 @@ export default function SupplierCardCapture() {
         <button
           type="button"
           onClick={() => refs.current[card.key]?.click()}
-          className="w-24 h-32 rounded-xl border-2 border-dashed border-gray-300 overflow-hidden bg-gray-50 flex items-center justify-center"
+          className="w-24 h-32 rounded-xl border-2 border-dashed border-stone-300 overflow-hidden bg-stone-50 flex items-center justify-center"
           title={`Photograph the ${title.toLowerCase()} of the card`}
         >
           {current.preview
             ? <img src={current.preview} alt={title} className="w-full h-full object-cover" />
-            : <Camera className="w-6 h-6 text-gray-400" />}
+            : <Camera className="w-6 h-6 text-stone-500 dark:text-stone-400" />}
         </button>
-        <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">{title}</span>
+        <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wide">{title}</span>
         <input
           ref={el => (refs.current[card.key] = el)}
           type="file"
@@ -266,8 +266,8 @@ export default function SupplierCardCapture() {
       <div className="px-4 md:px-8 py-4 pb-28 bg-[#FAFBFC] min-h-screen">
         <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-bold text-gray-900">Card Capture</h1>
-            <p className="text-sm text-gray-500">
+            <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Card Capture</h1>
+            <p className="text-sm text-stone-500 dark:text-stone-400">
               Photograph the <strong>front and back</strong> of each card. OCR runs on our own
               server — free, nothing saved until you review.
             </p>
@@ -283,8 +283,8 @@ export default function SupplierCardCapture() {
 
         {!cards.length && (
           <Card className="p-10 text-center">
-            <Camera className="w-10 h-10 mx-auto text-gray-300 mb-3" />
-            <p className="text-sm text-gray-500 mb-4">No cards yet.</p>
+            <Camera className="w-10 h-10 mx-auto text-stone-300 mb-3" />
+            <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">No cards yet.</p>
             <Button onClick={addCard}>Photograph first card</Button>
           </Card>
         )}
@@ -301,9 +301,9 @@ export default function SupplierCardCapture() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 text-xs">
                     {card.status === 'reading' && <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Reading card…</>}
-                    {card.status === 'ready' && <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Read — review below</>}
-                    {card.status === 'error' && <><AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> {card.errorText}</>}
-                    {card.status === 'idle' && <span className="text-gray-400">Photograph the card to fill the form</span>}
+                    {card.status === 'ready' && <><CheckCircle2 className="w-3.5 h-3.5 text-[hsl(var(--success))]" /> Read — review below</>}
+                    {card.status === 'error' && <><AlertTriangle className="w-3.5 h-3.5 text-[#9C7530] dark:text-[#C89B4B]" /> {card.errorText}</>}
+                    {card.status === 'idle' && <span className="text-stone-500 dark:text-stone-400">Photograph the card to fill the form</span>}
                   </div>
                   <div className="flex gap-2 mt-2 flex-wrap">
                     <Button variant="outline" size="sm" onClick={() => refreshImage(card.key, 'front')}>
@@ -328,7 +328,7 @@ export default function SupplierCardCapture() {
 
               {/* Warnings */}
               {card.warnings.length > 0 && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-800 space-y-1">
+                <div className="rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] p-2.5 text-xs text-[#9C7530] dark:text-[#C89B4B] space-y-1">
                   {card.warnings.map((w, i) => (
                     <div key={i} className="flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />{w}</div>
                   ))}
@@ -377,19 +377,19 @@ export default function SupplierCardCapture() {
 
               {/* Text the OCR read that fitted no field — keep it or label it */}
               {card.extra.length > 0 && (
-                <div className="rounded-lg bg-sky-50 border border-sky-200 p-2.5 space-y-1.5">
-                  <div className="text-xs font-semibold text-sky-900">
+                <div className="rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] border border-border p-2.5 space-y-1.5">
+                  <div className="text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">
                     Other text found on the card — what should we do with it?
                   </div>
                   {card.extra.map((item, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <span className="flex-1 min-w-0 text-xs text-sky-900 truncate font-mono" title={item.text}>
+                      <span className="flex-1 min-w-0 text-xs text-[#5C4A3F] dark:text-[#CBBBA9] truncate font-mono" title={item.text}>
                         {item.text}
                       </span>
                       <select
                         value={item.label}
                         onChange={e => setExtraLabel(card.key, i, e.target.value)}
-                        className="h-8 text-xs rounded-md border border-sky-300 bg-white px-1.5 shrink-0 max-w-[46%]"
+                        className="h-8 text-xs rounded-md border border-border bg-white px-1.5 shrink-0 max-w-[46%]"
                       >
                         {EXTRA_LABELS.map(opt => (
                           <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -397,7 +397,7 @@ export default function SupplierCardCapture() {
                       </select>
                     </div>
                   ))}
-                  <div className="text-[11px] text-sky-700">
+                  <div className="text-[11px] text-[#5C4A3F] dark:text-[#CBBBA9]">
                     Kept lines are saved into Notes. The full card text is always stored.
                   </div>
                 </div>
@@ -414,7 +414,7 @@ export default function SupplierCardCapture() {
                         key={cat} type="button"
                         onClick={() => toggleSpeciality(card.key, cat)}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
-                          on ? 'bg-wine text-white border-wine' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+                          on ? 'bg-wine text-white border-wine' : 'bg-white text-stone-600 dark:text-stone-300 border-stone-200 hover:border-stone-400'
                         }`}
                       >
                         {cat}
@@ -449,7 +449,7 @@ export default function SupplierCardCapture() {
           <button
             type="button"
             onClick={addCard}
-            className="mt-4 w-full py-3 rounded-xl border-2 border-dashed border-gray-300 text-sm font-semibold text-gray-500 hover:border-gray-400 hover:text-gray-700"
+            className="mt-4 w-full py-3 rounded-xl border-2 border-dashed border-stone-300 text-sm font-semibold text-stone-500 dark:text-stone-400 hover:border-stone-400 hover:text-stone-700 dark:hover:text-stone-300"
           >
             + Photograph next card
           </button>

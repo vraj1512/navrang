@@ -70,13 +70,13 @@ const SilverCodeCalculator = () => {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
+        <div className="mb-4 rounded-lg bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)] p-3 text-sm text-destructive">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="mb-4 rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-800">
+        <div className="mb-4 rounded-lg bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)] p-3 text-sm text-[hsl(var(--success))]">
           {success}
         </div>
       )}
@@ -153,11 +153,11 @@ const SilverCodeCalculator = () => {
             <div className="mt-3 flex items-center gap-6 rounded-lg bg-[#F5F1EA] p-3">
               <div>
                 <span className="text-sm font-semibold text-[#5C4A3A]">Melting: </span>
-                <span className="text-lg font-bold text-green-700">{decodedMelting}%</span>
+                <span className="text-lg font-bold text-[hsl(var(--success))]">{decodedMelting}%</span>
               </div>
               <div>
                 <span className="text-sm font-semibold text-[#5C4A3A]">Touch: </span>
-                <span className="text-lg font-bold text-green-700">{decodedTouch}%</span>
+                <span className="text-lg font-bold text-[hsl(var(--success))]">{decodedTouch}%</span>
               </div>
             </div>
           )}

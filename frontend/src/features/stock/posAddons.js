@@ -2,21 +2,21 @@
 export const HALLMARK_RATE_PER_PIECE = 75;
 
 export const ADDON_TYPES = [
-  { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
-  { type: 'Swarovski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
-  { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
-  { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
-  { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-sky-50 text-sky-700' },
-  { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
-  { type: 'Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Oxodized', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Oxodized + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-zinc-100 text-zinc-700' },
-  { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
-  { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
-  { type: 'Copper Core Pipe', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-orange-50 text-orange-700' },
-  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-orange-50 text-orange-600' },
-  { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-amber-50 text-amber-700' },
-  { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
+  { type: 'Diamond', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Swarovski', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Poto', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Moti', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive' },
+  { type: 'Stone', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Rhodium', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' },
+  { type: 'Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+  { type: 'Oxodized', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+  { type: 'Oxodized + Dull Polish', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+  { type: 'Color Painting', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive' },
+  { type: 'Kundan', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Copper Core Pipe', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  { type: 'Hallmark', hasWeight: false, hasQty: true, defaultRate: 75, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  { type: 'Special Labour', hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  { type: 'Other', hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-stone-50 text-stone-600 dark:text-stone-300' },
 ];
 
 export const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };

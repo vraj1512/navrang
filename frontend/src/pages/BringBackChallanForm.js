@@ -141,17 +141,17 @@ export default function BringBackChallanForm() {
     <AppLayout>
       <div className="pb-24 md:pb-6 max-w-2xl mx-auto">
         <div className="flex items-center gap-3 px-4 py-4">
-          <button onClick={() => navigate('/bring-back-challan')} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
-            <ArrowLeft className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+          <button onClick={() => navigate('/bring-back-challan')} className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700">
+            <ArrowLeft className="h-5 w-5 text-stone-600 dark:text-stone-300" />
           </button>
-          <h1 className="text-lg font-bold text-gray-900 dark:text-white">New Bring Back Challan</h1>
+          <h1 className="text-lg font-bold text-stone-900 dark:text-white">New Bring Back Challan</h1>
         </div>
 
         <div className="px-4 space-y-5">
           {/* Supplier */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700">
-            <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-              <User className="h-4 w-4 text-indigo-600" /> Supplier (Bringing From)
+          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+            <h2 className="text-sm font-bold text-stone-900 dark:text-white mb-3 flex items-center gap-2">
+              <User className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9]" /> Supplier (Bringing From)
             </h2>
             <div className="relative">
               <input
@@ -159,44 +159,44 @@ export default function BringBackChallanForm() {
                 placeholder="Search supplier name…"
                 value={supplierSearch}
                 onChange={(e) => { setSupplierSearch(e.target.value); setSelectedSupplier(null); setForm(f => ({ ...f, supplier_id: '' })); }}
-                className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
               />
               {supplierResults.length > 0 && (
-                <div className="absolute z-20 w-full bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-xl shadow-lg mt-1 max-h-44 overflow-y-auto">
+                <div className="absolute z-20 w-full bg-white dark:bg-stone-800 border dark:border-stone-700 rounded-xl shadow-lg mt-1 max-h-44 overflow-y-auto">
                   {supplierResults.map(s => (
                     <button key={s.id} type="button" onClick={() => selectSupplier(s)}
-                      className="w-full text-left px-3 py-2.5 hover:bg-indigo-50 dark:hover:bg-gray-700 border-b dark:border-gray-700 last:border-0 text-sm">
+                      className="w-full text-left px-3 py-2.5 hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] border-b dark:border-stone-700 last:border-0 text-sm">
                       <div className="font-medium dark:text-white">{s.name}</div>
-                      <div className="text-xs text-gray-400">{s.gst_number || ''}{s.city ? ` · ${s.city}` : ''}</div>
+                      <div className="text-xs text-stone-500 dark:text-stone-400">{s.gst_number || ''}{s.city ? ` · ${s.city}` : ''}</div>
                     </button>
                   ))}
                 </div>
               )}
             </div>
             {selectedSupplier && (
-              <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              <div className="mt-2 text-xs text-stone-500 dark:text-stone-400">
                 {selectedSupplier.address}{selectedSupplier.contact ? ` · ${selectedSupplier.contact}` : ''}
               </div>
             )}
           </div>
 
           {/* Items */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700">
+          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <Package className="h-4 w-4 text-indigo-600" /> Items Being Brought Back
+              <h2 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2">
+                <Package className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9]" /> Items Being Brought Back
               </h2>
-              <button onClick={addItem} type="button" className="text-xs font-medium text-indigo-600 flex items-center gap-1">
+              <button onClick={addItem} type="button" className="text-xs font-medium text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-1">
                 <Plus className="h-3.5 w-3.5" /> Add Item
               </button>
             </div>
             <div className="space-y-3">
               {items.map((item, idx) => (
-                <div key={idx} className="border border-gray-100 dark:border-gray-700 rounded-xl p-3 space-y-2">
+                <div key={idx} className="border border-stone-100 dark:border-stone-700 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-gray-400">Item {idx + 1}</span>
+                    <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Item {idx + 1}</span>
                     {items.length > 1 && (
-                      <button onClick={() => removeItem(idx)} type="button" className="text-red-500">
+                      <button onClick={() => removeItem(idx)} type="button" className="text-destructive">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
@@ -206,13 +206,13 @@ export default function BringBackChallanForm() {
                     placeholder="Description (e.g., Gold Bangles)"
                     value={item.description}
                     onChange={(e) => updateItem(idx, 'description', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-700 dark:text-white"
+                    className="w-full px-3 py-2 border border-stone-200 dark:border-stone-600 rounded-lg text-sm dark:bg-stone-700 dark:text-white"
                   />
                   <div className="grid grid-cols-3 gap-2">
                     <select
                       value={item.purity}
                       onChange={(e) => updateItem(idx, 'purity', e.target.value)}
-                      className="px-2 py-2 border border-gray-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-700 dark:text-white"
+                      className="px-2 py-2 border border-stone-200 dark:border-stone-600 rounded-lg text-sm dark:bg-stone-700 dark:text-white"
                     >
                       {PURITY_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}
                     </select>
@@ -222,69 +222,69 @@ export default function BringBackChallanForm() {
                       placeholder="Weight (g)"
                       value={item.weight_grams}
                       onChange={(e) => updateItem(idx, 'weight_grams', e.target.value)}
-                      className="px-2 py-2 border border-gray-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-700 dark:text-white"
+                      className="px-2 py-2 border border-stone-200 dark:border-stone-600 rounded-lg text-sm dark:bg-stone-700 dark:text-white"
                     />
                     <input
                       type="number"
                       placeholder="Qty"
                       value={item.quantity}
                       onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
-                      className="px-2 py-2 border border-gray-200 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-700 dark:text-white"
+                      className="px-2 py-2 border border-stone-200 dark:border-stone-600 rounded-lg text-sm dark:bg-stone-700 dark:text-white"
                     />
                   </div>
                 </div>
               ))}
             </div>
-            <div className="mt-3 text-right text-sm font-medium text-gray-700 dark:text-gray-300">
-              Total Weight: <span className="font-bold text-indigo-600">{totalWeight.toFixed(3)} g</span>
+            <div className="mt-3 text-right text-sm font-medium text-stone-700 dark:text-stone-300">
+              Total Weight: <span className="font-bold text-[#5C4A3F] dark:text-[#CBBBA9]">{totalWeight.toFixed(3)} g</span>
             </div>
           </div>
 
           {/* Insurance & Delivery */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700">
-            <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-              <Truck className="h-4 w-4 text-indigo-600" /> Insurance &amp; Delivery Person
+          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+            <h2 className="text-sm font-bold text-stone-900 dark:text-white mb-3 flex items-center gap-2">
+              <Truck className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9]" /> Insurance &amp; Delivery Person
             </h2>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Insurance Value (₹) *</label>
+                <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Insurance Value (₹) *</label>
                 <input
                   type="number"
                   placeholder="e.g., 450000"
                   value={form.insurance_value}
                   onChange={(e) => setForm(f => ({ ...f, insurance_value: e.target.value }))}
-                  className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                  className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Delivery Person Name *</label>
+                <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Delivery Person Name *</label>
                 <input
                   type="text"
                   placeholder="e.g., Jayeshbhai"
                   value={form.delivery_person_name}
                   onChange={(e) => setForm(f => ({ ...f, delivery_person_name: e.target.value }))}
-                  className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                  className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Phone</label>
+                  <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Phone</label>
                   <input
                     type="text"
                     placeholder="Phone number"
                     value={form.delivery_person_phone}
                     onChange={(e) => setForm(f => ({ ...f, delivery_person_phone: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                    className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Vehicle Number</label>
+                  <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Vehicle Number</label>
                   <input
                     type="text"
                     placeholder="GJ-18-AB-1234"
                     value={form.vehicle_number}
                     onChange={(e) => setForm(f => ({ ...f, vehicle_number: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                    className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
                   />
                 </div>
               </div>
@@ -292,15 +292,15 @@ export default function BringBackChallanForm() {
           </div>
 
           {/* Order & Payment */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700">
+          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
             <label className="flex items-center gap-2 mb-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.is_order}
                 onChange={(e) => setForm(f => ({ ...f, is_order: e.target.checked }))}
-                className="h-4 w-4 text-indigo-600 rounded"
+                className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9] rounded"
               />
-              <span className="text-sm text-gray-700 dark:text-gray-300">This is an order being fulfilled</span>
+              <span className="text-sm text-stone-700 dark:text-stone-300">This is an order being fulfilled</span>
             </label>
 
             <label className="flex items-center gap-2 mb-3 cursor-pointer">
@@ -308,29 +308,29 @@ export default function BringBackChallanForm() {
                 type="checkbox"
                 checked={form.is_paid}
                 onChange={(e) => setForm(f => ({ ...f, is_paid: e.target.checked }))}
-                className="h-4 w-4 text-indigo-600 rounded"
+                className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9] rounded"
               />
-              <span className="text-sm text-gray-700 dark:text-gray-300">Payment made to supplier</span>
+              <span className="text-sm text-stone-700 dark:text-stone-300">Payment made to supplier</span>
             </label>
 
             {form.is_paid && (
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <div>
-                  <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Amount Paid (₹)</label>
+                  <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Amount Paid (₹)</label>
                   <input
                     type="number"
                     placeholder="Amount"
                     value={form.payment_amount}
                     onChange={(e) => setForm(f => ({ ...f, payment_amount: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                    className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Payment Mode</label>
+                  <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Payment Mode</label>
                   <select
                     value={form.payment_mode}
                     onChange={(e) => setForm(f => ({ ...f, payment_mode: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+                    className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
                   >
                     {PAYMENT_MODES.map(m => <option key={m} value={m}>{m}</option>)}
                   </select>
@@ -340,13 +340,13 @@ export default function BringBackChallanForm() {
           </div>
 
           {/* Remarks */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700">
-            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Remarks (Optional)</label>
+          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+            <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Remarks (Optional)</label>
             <textarea
               placeholder="Any additional notes…"
               value={form.remarks}
               onChange={(e) => setForm(f => ({ ...f, remarks: e.target.value }))}
-              className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white"
+              className="w-full px-3 py-2.5 border border-stone-200 dark:border-stone-600 rounded-xl text-sm dark:bg-stone-700 dark:text-white"
               rows={2}
             />
           </div>
@@ -354,7 +354,7 @@ export default function BringBackChallanForm() {
           <button
             onClick={handleSubmit}
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] font-semibold py-3 rounded-xl disabled:opacity-50"
           >
             {submitting ? 'Creating…' : <><CheckCircle className="h-4 w-4" /> Create Challan &amp; Download PDF</>}
           </button>

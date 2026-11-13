@@ -171,21 +171,21 @@ const InstallmentCalendar = ({
   };
 
   return (
-    <Card className={`p-6 bg-white border-2 border-green-200 ${className}`}>
+    <Card className={`p-6 bg-white border-2 border-[hsl(var(--success)/0.3)] ${className}`}>
       <div className="mb-4">
-        <h3 className="text-2xl font-bold text-gray-900 mb-2">Payment Schedule</h3>
+        <h3 className="text-2xl font-bold text-stone-900 dark:text-stone-100 mb-2">Payment Schedule</h3>
         <div className="flex flex-wrap gap-4 text-sm">
           <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-yellow-200 border-2 border-yellow-600"></div>
-            <span className="text-gray-700">Due Payments</span>
+            <div className="w-4 h-4 rounded bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-2 border-[#D9C9A8] dark:border-[#4A3D2A]"></div>
+            <span className="text-stone-700 dark:text-stone-300">Due Payments</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-red-200 border-2 border-red-600"></div>
-            <span className="text-gray-700">Overdue</span>
+            <div className="w-4 h-4 rounded bg-red-200 border-2 border-[hsl(var(--destructive)/0.3)]"></div>
+            <span className="text-stone-700 dark:text-stone-300">Overdue</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-blue-200 border-2 border-blue-600"></div>
-            <span className="text-gray-700">Follow-up Reminders</span>
+            <div className="w-4 h-4 rounded bg-blue-200 border-2 border-border"></div>
+            <span className="text-stone-700 dark:text-stone-300">Follow-up Reminders</span>
           </div>
         </div>
       </div>
@@ -209,8 +209,8 @@ const InstallmentCalendar = ({
       {/* Empty state */}
       {events.length === 0 && (
         <div className="text-center py-12">
-          <p className="text-gray-500 text-lg">No upcoming payments or reminders scheduled</p>
-          <p className="text-gray-400 text-sm mt-2">Create installment plans or pending bills to see them here</p>
+          <p className="text-stone-500 dark:text-stone-400 text-lg">No upcoming payments or reminders scheduled</p>
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-2">Create installment plans or pending bills to see them here</p>
         </div>
       )}
     </Card>

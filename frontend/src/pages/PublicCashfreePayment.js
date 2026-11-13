@@ -335,7 +335,7 @@ export default function PublicCashfreePayment() {
           </button>
           <p className="mt-2 text-center text-[11px] leading-4 text-[#8A7565]">Cashfree will show only the payment methods approved for this invoice.</p>
 
-          {error && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="mt-4 rounded-lg border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] p-3 text-sm text-destructive">{error}</p>}
           <button onClick={verify} disabled={verifying} className="mt-4 flex w-full items-center justify-center gap-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-50">
             {verifying ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check payment status
           </button>
@@ -358,6 +358,6 @@ function SecureField({ id, label }) {
 }
 
 function StatePage({ success = false, pending = false, title, message }) {
-  const tone = success ? 'bg-green-100 text-green-700' : pending ? 'bg-amber-100 text-amber-800' : 'bg-[#F1E6CE] text-[#7A5B22]';
+  const tone = success ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : pending ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' : 'bg-[#F1E6CE] text-[#7A5B22]';
   return <main className="grid min-h-[100dvh] place-items-center bg-[#F7F4EF] px-5 text-center"><div className="max-w-md"><div className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${tone}`}>{success ? <CheckCircle2 size={34} /> : pending ? <ShieldAlert size={32} /> : <Building2 size={30} />}</div><h1 className="mt-4 text-xl font-semibold text-[#241813]">{title}</h1><p className="mt-2 text-sm leading-6 text-[#6E5A4E]">{message}</p><p className="mt-5 text-xs text-[#9A8674]">Navrang Jewellers · Junagadh</p></div></main>;
 }

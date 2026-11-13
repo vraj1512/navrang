@@ -168,9 +168,9 @@ const ScanOrderEntry = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br bg-gray-50 dark:from-gray-900 dark:bg-gray-900 dark:to-gray-900 pb-24 md:pb-0">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-24 md:pb-0">
       {/* Header */}
-      <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-2xl sticky top-0 z-10">
+      <div className="bg-[hsl(var(--success))] shadow-2xl sticky top-0 z-10">
         <div className="p-3 md:p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -178,44 +178,44 @@ const ScanOrderEntry = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate('/')}
-                className="text-white hover:bg-white/20 backdrop-blur-sm"
+                className="text-white hover:bg-white/15"
                 title="Back to Dashboard"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="flex items-center gap-3">
-                <div className="bg-white/20 backdrop-blur-sm p-2 rounded-xl">
-                  <Camera className="h-5 w-5 md:h-6 md:w-6 text-white animate-pulse" />
+                <div className="bg-white/15 p-2 rounded-xl">
+                  <Camera className="h-5 w-5 md:h-6 md:w-6 text-white" />
                 </div>
                 <div>
                   <h1 className="text-lg md:text-xl font-bold text-white drop-shadow-lg flex items-center gap-2">
                     Scan Order Entry
-                    <Star className="h-4 w-4 text-yellow-200 animate-pulse" />
+                    <Star className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B] animate-pulse" />
                   </h1>
-                  <p className="text-xs text-emerald-100">OCR from order book</p>
+                  <p className="text-xs text-[hsl(var(--success))]">OCR from order book</p>
                 </div>
               </div>
             </div>
           </div>
-          <Badge className="bg-emerald-500 text-white border-0 font-bold text-xs">
-            ✨ AI-Powered OCR
+          <Badge className="bg-[hsl(var(--success))] text-white border-0 font-bold text-xs">
+            AI-Powered OCR
           </Badge>
         </div>
       </div>
 
       <div className="p-3 md:p-4 space-y-4 md:space-y-6 max-w-4xl mx-auto">
         {/* Upload/Capture Interface */}
-        <Card className="p-6 md:p-8 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
+        <Card className="p-6 md:p-8 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
           <div className="text-center">
             {!selectedImage ? (
               <>
                 <div className="mb-6">
-                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full shadow-2xl">
+                  <div className="inline-flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-[hsl(var(--success))] rounded-full shadow-2xl">
                     <Camera className="h-12 w-12 md:h-16 md:w-16 text-white" />
                   </div>
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold mb-2 text-emerald-900">Upload Order Book Page</h2>
-                <p className="text-sm md:text-base text-emerald-700 mb-6">
+                <h2 className="text-xl md:text-2xl font-bold mb-2 text-[hsl(var(--success))]">Upload Order Book Page</h2>
+                <p className="text-sm md:text-base text-[hsl(var(--success))] mb-6">
                   Take a photo or upload an image
                 </p>
 
@@ -240,7 +240,7 @@ const ScanOrderEntry = () => {
                   <Button
                     size="lg"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-xl"
+                    className="bg-[hsl(var(--success))] text-white font-bold shadow-xl"
                   >
                     <Camera className="h-5 w-5 mr-2" />
                     Take Photo
@@ -249,7 +249,7 @@ const ScanOrderEntry = () => {
                     size="lg"
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
+                    className="border-stone-300 text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] font-semibold"
                   >
                     <Upload className="h-5 w-5 mr-2" />
                     Upload Image
@@ -262,7 +262,7 @@ const ScanOrderEntry = () => {
                   <img
                     src={selectedImage.dataUrl}
                     alt="Selected order book page"
-                    className="max-w-full max-h-[400px] mx-auto rounded-lg border-4 border-emerald-200 shadow-lg object-contain"
+                    className="max-w-full max-h-[400px] mx-auto rounded-lg border-4 border-[hsl(var(--success)/0.3)] shadow-lg object-contain"
                   />
                 </div>
                 <div className="flex flex-col md:flex-row gap-3 justify-center">
@@ -270,7 +270,7 @@ const ScanOrderEntry = () => {
                     onClick={handleScan}
                     disabled={processing}
                     size="lg"
-                    className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold shadow-xl"
+                    className="bg-[hsl(var(--success))] text-white font-bold shadow-xl"
                   >
                     {processing ? (
                       <>
@@ -288,7 +288,7 @@ const ScanOrderEntry = () => {
                     variant="outline"
                     onClick={retake}
                     disabled={processing}
-                    className="border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
+                    className="border-stone-300 text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] font-semibold"
                   >
                     <RotateCw className="h-5 w-5 mr-2" />
                     Retake
@@ -301,13 +301,13 @@ const ScanOrderEntry = () => {
 
         {/* Extracted Data Preview */}
         {extractedData && (
-          <Card className="p-4 md:p-6 bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-200 shadow-xl">
+          <Card className="p-4 md:p-6 bg-[hsl(var(--success)/0.08)] border-2 border-[hsl(var(--success)/0.3)] shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg md:text-xl font-bold text-green-900 flex items-center gap-2">
+              <h3 className="text-lg md:text-xl font-bold text-[hsl(var(--success))] flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5" />
                 Extracted Data
               </h3>
-              <Badge className="bg-green-600 text-white border-0 shadow-md">
+              <Badge className="bg-[hsl(var(--success))] text-white border-0 shadow-md">
                 {extractedData.confidence || '92'}% Confidence
               </Badge>
             </div>
@@ -315,8 +315,8 @@ const ScanOrderEntry = () => {
             {/* Raw OCR Text */}
             {extractedData.raw_text && (
               <div className="mb-4 p-3 bg-white/60 rounded-lg max-h-32 overflow-y-auto">
-                <p className="text-xs text-green-700 mb-1 font-semibold">OCR Text:</p>
-                <p className="text-sm text-green-900 whitespace-pre-wrap">{extractedData.raw_text}</p>
+                <p className="text-xs text-[hsl(var(--success))] mb-1 font-semibold">OCR Text:</p>
+                <p className="text-sm text-[hsl(var(--success))] whitespace-pre-wrap">{extractedData.raw_text}</p>
               </div>
             )}
 
@@ -326,50 +326,50 @@ const ScanOrderEntry = () => {
                 <div className="grid grid-cols-2 gap-2">
                   {extractedData.order_data.customer_name && (
                     <>
-                      <div className="text-green-700">Customer:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.customer_name}</div>
+                      <div className="text-[hsl(var(--success))]">Customer:</div>
+                      <div className="font-semibold text-[hsl(var(--success))]">{extractedData.order_data.customer_name}</div>
                     </>
                   )}
                   {extractedData.order_data.phone && (
                     <>
-                      <div className="text-green-700">Phone:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.phone}</div>
+                      <div className="text-[hsl(var(--success))]">Phone:</div>
+                      <div className="font-semibold text-[hsl(var(--success))]">{extractedData.order_data.phone}</div>
                     </>
                   )}
                   {extractedData.order_data.items && extractedData.order_data.items[0] && (
                     <>
-                      <div className="text-green-700">Item:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].description}</div>
-                      <div className="text-green-700">Weight:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].weight_grams}g</div>
-                      <div className="text-green-700">Purity:</div>
-                      <div className="font-semibold text-green-900">{extractedData.order_data.items[0].purity}</div>
+                      <div className="text-[hsl(var(--success))]">Item:</div>
+                      <div className="font-semibold text-[hsl(var(--success))]">{extractedData.order_data.items[0].description}</div>
+                      <div className="text-[hsl(var(--success))]">Weight:</div>
+                      <div className="font-semibold text-[hsl(var(--success))]">{extractedData.order_data.items[0].weight_grams}g</div>
+                      <div className="text-[hsl(var(--success))]">Purity:</div>
+                      <div className="font-semibold text-[hsl(var(--success))]">{extractedData.order_data.items[0].purity}</div>
                     </>
                   )}
                   {extractedData.order_data.total_amount && (
                     <>
-                      <div className="text-green-700">Amount:</div>
-                      <div className="font-semibold text-green-900">₹{extractedData.order_data.total_amount}</div>
+                      <div className="text-[hsl(var(--success))]">Amount:</div>
+                      <div className="font-semibold text-[hsl(var(--success))]">₹{extractedData.order_data.total_amount}</div>
                     </>
                   )}
                 </div>
               </div>
             )}
 
-            <div className="pt-4 border-t-2 border-green-300">
-              <p className="text-xs text-green-800 mb-3">
+            <div className="pt-4 border-t-2 border-[hsl(var(--success)/0.3)]">
+              <p className="text-xs text-[hsl(var(--success))] mb-3">
                 Please review and correct if needed
               </p>
               <div className="flex flex-col md:flex-row gap-2">
                 <Button
-                  className="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold"
+                  className="flex-1 bg-[hsl(var(--success))] text-white font-bold"
                   onClick={createOrderFromData}
                 >
                   Create Order
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 border-green-300 text-green-700 hover:bg-green-50 font-semibold"
+                  className="flex-1 border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] font-semibold"
                   onClick={retake}
                 >
                   Scan Again
@@ -380,12 +380,12 @@ const ScanOrderEntry = () => {
         )}
 
         {/* Instructions */}
-        <Card className="p-4 md:p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 shadow-xl">
-          <h3 className="font-bold mb-3 text-blue-900 flex items-center gap-2">
+        <Card className="p-4 md:p-6 bg-muted border-2 border-border shadow-xl">
+          <h3 className="font-bold mb-3 text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
             Tips for best results:
           </h3>
-          <ul className="list-disc list-inside space-y-2 text-sm text-blue-800">
+          <ul className="list-disc list-inside space-y-2 text-sm text-[#5C4A3F] dark:text-[#CBBBA9]">
             <li>Ensure good lighting on the page</li>
             <li>Hold camera steady and parallel to page</li>
             <li>Make sure text is clearly visible (not blurry)</li>
@@ -396,9 +396,9 @@ const ScanOrderEntry = () => {
         </Card>
 
         {/* Example */}
-        <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-2 border-gray-200 shadow-xl">
-          <h3 className="font-bold mb-3 text-emerald-900">What to capture:</h3>
-          <div className="space-y-2 text-sm text-emerald-800">
+        <Card className="p-4 md:p-6 bg-white/80 backdrop-blur-sm border-2 border-stone-200 shadow-xl">
+          <h3 className="font-bold mb-3 text-[hsl(var(--success))]">What to capture:</h3>
+          <div className="space-y-2 text-sm text-[hsl(var(--success))]">
             <p>✓ Customer name and phone number</p>
             <p>✓ Item description (નામ, type)</p>
             <p>✓ Weight (વજન, grams)</p>
@@ -411,7 +411,7 @@ const ScanOrderEntry = () => {
         {/* Fallback */}
         <Button
           variant="outline"
-          className="w-full border-gray-300 text-emerald-700 hover:bg-emerald-50 font-semibold"
+          className="w-full border-stone-300 text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] font-semibold"
           onClick={() => navigate('/orders/new')}
         >
           Use Manual Entry Instead

@@ -111,8 +111,8 @@ const BiometricSettings = ({ onClose }) => {
   if (isLoading) {
     return (
       <div className="p-4 flex items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-        <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">Loading...</span>
+        <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--success))]" />
+        <span className="ml-2 text-sm text-stone-600 dark:text-stone-400">Loading...</span>
       </div>
     );
   }
@@ -121,31 +121,31 @@ const BiometricSettings = ({ onClose }) => {
 
   return (
     <div className="p-4 space-y-4">
-      <div className="flex items-center gap-3 pb-3 border-b border-gray-200 dark:border-gray-700">
-        <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg">
-          <Fingerprint className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+      <div className="flex items-center gap-3 pb-3 border-b border-stone-200 dark:border-stone-700">
+        <div className="p-2 bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] rounded-lg">
+          <Fingerprint className="h-5 w-5 text-[hsl(var(--success))]" />
         </div>
         <div>
-          <h3 className="font-semibold text-gray-900 dark:text-white">Biometric Login</h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{biometricName}</p>
+          <h3 className="font-semibold text-stone-900 dark:text-white">Biometric Login</h3>
+          <p className="text-xs text-stone-500 dark:text-stone-400">{biometricName}</p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50">
+      <div className="flex items-center gap-2 p-3 rounded-lg bg-stone-50 dark:bg-stone-800/50">
         {isEnabled ? (
           <>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="h-4 w-4 text-[hsl(var(--success))]" />
+            <span className="text-sm font-medium text-[hsl(var(--success))]">
               Enabled
             </span>
-            <span className="text-xs text-gray-500 dark:text-gray-400 ml-auto">
+            <span className="text-xs text-stone-500 dark:text-stone-400 ml-auto">
               {credentials.length} device{credentials.length !== 1 ? 's' : ''}
             </span>
           </>
         ) : (
           <>
-            <AlertCircle className="h-4 w-4 text-amber-500" />
-            <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
+            <AlertCircle className="h-4 w-4 text-[#9C7530] dark:text-[#C89B4B]" />
+            <span className="text-sm font-medium text-[#9C7530] dark:text-[#C89B4B]">
               Not Enabled
             </span>
           </>
@@ -153,8 +153,8 @@ const BiometricSettings = ({ onClose }) => {
       </div>
 
       {!isSupported && (
-        <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+        <div className="p-3 rounded-lg bg-[#E9D9B4]/40 dark:bg-amber-900/20 border border-[#D9C9A8] dark:border-amber-800">
+          <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
             Biometric authentication is not supported on this device or browser.
           </p>
         </div>
@@ -162,20 +162,20 @@ const BiometricSettings = ({ onClose }) => {
 
       {isSupported && credentials.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">
+          <p className="text-xs font-medium text-stone-600 dark:text-stone-400 uppercase tracking-wide">
             Registered Devices
           </p>
           {credentials.map((cred) => (
             <div
               key={cred.id || cred.credential_id}
-              className="flex items-center gap-3 p-3 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+              className="flex items-center gap-3 p-3 rounded-lg bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
             >
-              <Smartphone className="h-4 w-4 text-gray-400" />
+              <Smartphone className="h-4 w-4 text-stone-500 dark:text-stone-400" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                <p className="text-sm font-medium text-stone-900 dark:text-white truncate">
                   {cred.device_name || 'Unknown Device'}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
                   Added: {formatDate(cred.created_at)}
                 </p>
               </div>
@@ -184,7 +184,7 @@ const BiometricSettings = ({ onClose }) => {
                 size="sm"
                 onClick={() => handleDeleteCredential(cred.id || cred.credential_id)}
                 disabled={deletingId === (cred.id || cred.credential_id)}
-                className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-[hsl(var(--destructive)/0.08)] dark:hover:bg-[hsl(var(--destructive)/0.1)]"
               >
                 {deletingId === (cred.id || cred.credential_id) ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -201,7 +201,7 @@ const BiometricSettings = ({ onClose }) => {
         <Button
           onClick={handleEnableBiometric}
           disabled={isRegistering}
-          className="w-full bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white"
+          className="w-full bg-[hsl(var(--success))] text-white"
         >
           {isRegistering ? (
             <>
@@ -217,7 +217,7 @@ const BiometricSettings = ({ onClose }) => {
         </Button>
       )}
 
-      <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+      <p className="text-xs text-center text-stone-500 dark:text-stone-400">
         Your biometric data never leaves your device
       </p>
     </div>

@@ -49,7 +49,7 @@ const BLANK = {
 
 const Field = ({ label, children, className = '' }) => (
   <label className={`block ${className}`}>
-    <span className="text-xs text-gray-500">{label}</span>
+    <span className="text-xs text-stone-500 dark:text-stone-400">{label}</span>
     {children}
   </label>
 );
@@ -93,7 +93,7 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
     <section className="mt-5 border-t border-[#EFE5D2] pt-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="text-xs font-semibold text-gray-400">EXTRA CHARGES</div>
+          <div className="text-xs font-semibold text-stone-500 dark:text-stone-400">EXTRA CHARGES</div>
           <p className="mt-1 text-xs text-[#7A685C]">Add every stone, hallmark, plating or special labour charge that belongs to this piece.</p>
         </div>
         {total > 0 && <span className="font-mono text-sm font-semibold text-[#5C0E1B]">Total: ₹{total.toLocaleString('en-IN')}</span>}
@@ -147,10 +147,10 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
                 <Field label="Charge" className="min-w-[10rem] flex-1">
                   <input className={inputCls} value={addon.label ?? addon.addon_type} onChange={(event) => onUpdateAddon(index, 'label', event.target.value)} />
                 </Field>
-                {meta.hasQty && <Field label="Qty" className="w-16"><input type="number" min="1" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.quantity} onChange={(event) => onUpdateAddon(index, 'quantity', event.target.value)} /></Field>}
-                {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" disabled={allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
-                {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-gray-100 disabled:text-gray-500'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
-                <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark'} className={inputCls + ' px-2 font-mono font-semibold disabled:bg-gray-100 disabled:text-gray-500'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
+                {meta.hasQty && <Field label="Qty" className="w-16"><input type="number" min="1" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.quantity} onChange={(event) => onUpdateAddon(index, 'quantity', event.target.value)} /></Field>}
+                {meta.hasWeight && <Field label="Wt (g)" className="w-20"><input type="number" step="0.001" disabled={allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.weight} onChange={(event) => onUpdateAddon(index, 'weight', event.target.value)} /></Field>}
+                {(meta.hasQty || meta.hasWeight) && <Field label="Rate" className="w-24"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark' || allocationLocked} className={inputCls + ' px-2 font-mono disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.rate} onChange={(event) => onUpdateAddon(index, 'rate', event.target.value)} /></Field>}
+                <Field label="Amount (₹)" className="w-28"><input type="number" step="0.01" disabled={addon.addon_type === 'Hallmark'} className={inputCls + ' px-2 font-mono font-semibold disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:text-stone-400'} value={addon.amount} onChange={(event) => onUpdateAddon(index, 'amount', event.target.value)} /></Field>
                 {addon.addon_type === 'Diamond' && <button type="button" onClick={onCalculateDiamond} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#B58A3A] px-3 text-xs font-semibold text-[#5C0E1B] transition hover:bg-[#B58A3A]/10" title={`Split value 70% Diamond and 30% Rhodium; add Hallmark at ₹${HALLMARK_RATE_PER_PIECE} per piece`}><Calculator size={15} /> Calculate</button>}
                 <button type="button" onClick={() => onRemoveAddon(index)} aria-label={`Remove ${addon.label || addon.addon_type} charge`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#9A8674] transition hover:bg-[#9B2C3D]/10 hover:text-[#9B2C3D]"><X size={17} strokeWidth={2.2} /></button>
               </div>
@@ -163,14 +163,14 @@ function ExtraCharges({ addons, lockAllocation, onAddAddon, onUpdateAddon, onRem
 }
 
 const WORKFLOW_COPY = {
-  product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
-  print_queued: { label: 'Print queued', detail: 'Waiting for the tag printer', tone: 'text-blue-800 bg-blue-50 border-blue-200' },
-  printing: { label: 'Printing tag', detail: 'Printer is writing the RFID chip', tone: 'text-blue-800 bg-blue-50 border-blue-200' },
-  tag_printed: { label: 'Tag printed', detail: 'Attach it to the product, then scan it', tone: 'text-amber-800 bg-amber-50 border-amber-200' },
-  allow_no_tag_sale: { label: 'Selling without tag (admin allowed)', detail: 'Admin allowed POS sales while the tag is pending. Attach the tag when you find it.', tone: 'text-emerald-800 bg-emerald-50 border-emerald-200' },
-  print_failed: { label: 'Print failed', detail: 'Product is saved. Print the tag again.', tone: 'text-red-800 bg-red-50 border-red-200' },
-  print_unknown: { label: 'Print uncertain', detail: 'Inspect the printer before reprinting', tone: 'text-red-800 bg-red-50 border-red-200' },
-  attached_tallied: { label: 'Tag attached and tallied', detail: 'Product and RFID chip are linked', tone: 'text-green-800 bg-green-50 border-green-200' },
+  product_added: { label: 'Product added', detail: 'Tag not printed yet', tone: 'text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' },
+  print_queued: { label: 'Print queued', detail: 'Waiting for the tag printer', tone: 'text-[#5C4A3F] dark:text-[#CBBBA9] bg-[#F1ECE3] dark:bg-[#2A231D] border-border' },
+  printing: { label: 'Printing tag', detail: 'Printer is writing the RFID chip', tone: 'text-[#5C4A3F] dark:text-[#CBBBA9] bg-[#F1ECE3] dark:bg-[#2A231D] border-border' },
+  tag_printed: { label: 'Tag printed', detail: 'Attach it to the product, then scan it', tone: 'text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' },
+  allow_no_tag_sale: { label: 'Selling without tag (admin allowed)', detail: 'Admin allowed POS sales while the tag is pending. Attach the tag when you find it.', tone: 'text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]' },
+  print_failed: { label: 'Print failed', detail: 'Product is saved. Print the tag again.', tone: 'text-destructive bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)]' },
+  print_unknown: { label: 'Print uncertain', detail: 'Inspect the printer before reprinting', tone: 'text-destructive bg-[hsl(var(--destructive)/0.08)] border-[hsl(var(--destructive)/0.3)]' },
+  attached_tallied: { label: 'Tag attached and tallied', detail: 'Product and RFID chip are linked', tone: 'text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]' },
 };
 
 function workflowState(item) {
@@ -847,7 +847,7 @@ function SingleStockEntry({ tagNumber }) {
   }
 
   if (loading) {
-    return <AppLayout hideBottomNavigation><div className="p-6 text-center text-gray-400">Loading...</div></AppLayout>;
+    return <AppLayout hideBottomNavigation><div className="p-6 text-center text-stone-500 dark:text-stone-400">Loading...</div></AppLayout>;
   }
 
   const tagState = workflowState(f);
@@ -867,7 +867,7 @@ function SingleStockEntry({ tagNumber }) {
           </button>
           <h1 className="text-lg font-semibold">
             {isEdit ? `Edit Tag #${tagNumber}` : (isMunimImport ? 'Review old-stock product' : 'Add Stock Item')}
-            {!isEdit && nextTag ? <span className="text-sm text-gray-400 font-normal"> → next tag #{nextTag}</span> : null}
+            {!isEdit && nextTag ? <span className="text-sm text-stone-500 dark:text-stone-400 font-normal"> → next tag #{nextTag}</span> : null}
           </h1>
         </div>
 
@@ -890,7 +890,7 @@ function SingleStockEntry({ tagNumber }) {
 
         <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-white p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
           <section>
-          <div className="mb-3 text-xs font-semibold text-gray-400">WHAT IS THIS ITEM?</div>
+          <div className="mb-3 text-xs font-semibold text-stone-500 dark:text-stone-400">WHAT IS THIS ITEM?</div>
           <Field label="Metal *">
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E7D9BE] bg-[#FBF8F1] p-1">
               <button type="button" onClick={() => changeMetal('Gold')}
@@ -953,7 +953,7 @@ function SingleStockEntry({ tagNumber }) {
           </section>
 
           <section>
-          <div className="text-xs font-semibold text-gray-400 pt-1">WEIGHT, MAKING &amp; EXTRA CHARGES</div>
+          <div className="text-xs font-semibold text-stone-500 dark:text-stone-400 pt-1">WEIGHT, MAKING &amp; EXTRA CHARGES</div>
           <div className="mt-3 text-[11px] font-semibold text-[#9A8674]">WEIGHTS (grams)</div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Field label="Gross *"><input type="number" step="0.001" className={inputCls} value={f.gross_weight_grams} onChange={set('gross_weight_grams')} /></Field>
@@ -961,7 +961,7 @@ function SingleStockEntry({ tagNumber }) {
             <Field label="Packaging"><input type="number" step="0.001" className={inputCls} value={f.packaging_weight_grams} onChange={set('packaging_weight_grams')} /></Field>
             <Field label="Melting ghat"><input type="number" step="0.001" className={inputCls} value={f.melting_ghat_grams} onChange={set('melting_ghat_grams')} /></Field>
           </div>
-          <div className="text-sm text-gray-600">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
+          <div className="text-sm text-stone-600 dark:text-stone-300">Net weight (auto): <b>{computeNet(f).toFixed(3)}g</b></div>
 
           <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-[#5C4A3F]">
             <input
@@ -971,7 +971,7 @@ function SingleStockEntry({ tagNumber }) {
               className="h-4 w-4 accent-[#5C0E1B]"
             />
             <span className="font-medium">Save OG weight</span>
-            <span className="text-xs text-gray-500">(actual metal weight without bed — for your hisab, not used on tags or bills)</span>
+            <span className="text-xs text-stone-500 dark:text-stone-400">(actual metal weight without bed — for your hisab, not used on tags or bills)</span>
           </label>
           {f.use_og_weight && (
             <div className="mt-2 max-w-xs">
@@ -1025,13 +1025,13 @@ function SingleStockEntry({ tagNumber }) {
             </>
           )}
           {!isSilverRow(f) && isCopperCoreRow(f) && (
-            <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+            <div className="rounded-xl border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-4 py-3 text-sm text-[#9C7530] dark:text-[#C89B4B]">
               Copper Core Pipe bangles do not use HUID in this stock workflow. Copper weight is excluded from gold net weight.
             </div>
           )}
 
           <section>
-          <div className="text-xs font-semibold text-gray-400 pt-1">SUPPLIER</div>
+          <div className="text-xs font-semibold text-stone-500 dark:text-stone-400 pt-1">SUPPLIER</div>
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Supplier">
               <select className={inputCls} value={f.supplier_id || ''} onChange={chooseSupplier}>
@@ -1053,7 +1053,7 @@ function SingleStockEntry({ tagNumber }) {
           </section>
 
           <section>
-          <div className="text-xs font-semibold text-gray-400 pt-1">JEWELLERY &amp; TAG IMAGES</div>
+          <div className="text-xs font-semibold text-stone-500 dark:text-stone-400 pt-1">JEWELLERY &amp; TAG IMAGES</div>
           {isMunimImport && <p className="mt-2 text-xs text-[#7A685C]">You can save and print this imported product first, then add both photos later from the phone using its new tag number.</p>}
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
             <StockImageField
@@ -1079,23 +1079,23 @@ function SingleStockEntry({ tagNumber }) {
           </section>
 
           {!isEdit && isMunimImport && (
-            <section className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+            <section className="rounded-xl border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)] p-3">
               <label className="flex cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
                   checked={existingRfidTag}
                   onChange={(event) => setExistingRfidTag(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-emerald-700"
+                  className="mt-0.5 h-4 w-4 accent-green-700"
                 />
                 <span>
-                  <span className="block text-sm font-semibold text-emerald-900">Existing RFID tag already attached and printed</span>
-                  <span className="mt-0.5 block text-xs text-emerald-800">Use this for recovered stock. The system will not print again; scan the physical tag after saving.</span>
+                  <span className="block text-sm font-semibold text-[hsl(var(--success))]">Existing RFID tag already attached and printed</span>
+                  <span className="mt-0.5 block text-xs text-[hsl(var(--success))]">Use this for recovered stock. The system will not print again; scan the physical tag after saving.</span>
                 </span>
               </label>
             </section>
           )}
 
-          <div className="text-xs font-semibold text-gray-400 pt-1">STATUS &amp; LOCATION</div>
+          <div className="text-xs font-semibold text-stone-500 dark:text-stone-400 pt-1">STATUS &amp; LOCATION</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Status">
               <select className={inputCls} value={f.status} onChange={set('status')}>
@@ -1114,17 +1114,17 @@ function SingleStockEntry({ tagNumber }) {
           <Field label="Notes"><textarea className={inputCls} rows={2} value={f.notes || ''} onChange={set('notes')} /></Field>
 
           {isEdit && (
-            <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><MapPin size={16} /> Tray or box</div>
-              <div className="mt-1 text-sm text-emerald-800">{f.storage_location_name || 'Location not assigned'}</div>
+            <section className="rounded-lg border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] p-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[hsl(var(--success))]"><MapPin size={16} /> Tray or box</div>
+              <div className="mt-1 text-sm text-[hsl(var(--success))]">{f.storage_location_name || 'Location not assigned'}</div>
               {isAdmin && (f.storage_location_history || []).length > 0 && (
-                <div className="mt-3 border-t border-emerald-200 pt-3">
-                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-emerald-900"><History size={14} /> Location history</div>
+                <div className="mt-3 border-t border-[hsl(var(--success)/0.3)] pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-[hsl(var(--success))]"><History size={14} /> Location history</div>
                   <div className="space-y-2">
                     {[...(f.storage_location_history || [])].reverse().map((entry, index) => (
-                      <div key={`${entry.changed_at || 'change'}-${index}`} className="text-xs text-emerald-900">
+                      <div key={`${entry.changed_at || 'change'}-${index}`} className="text-xs text-[hsl(var(--success))]">
                         <b>{entry.from || 'Unassigned'}</b> → <b>{entry.to || 'Unassigned'}</b>
-                        <span className="ml-2 text-emerald-700">{entry.changed_by || 'Unknown'}{entry.changed_at ? ` · ${new Date(entry.changed_at).toLocaleString('en-IN')}` : ''}</span>
+                        <span className="ml-2 text-[hsl(var(--success))]">{entry.changed_by || 'Unknown'}{entry.changed_at ? ` · ${new Date(entry.changed_at).toLocaleString('en-IN')}` : ''}</span>
                       </div>
                     ))}
                   </div>
@@ -1143,7 +1143,7 @@ function SingleStockEntry({ tagNumber }) {
             <button
               onClick={save}
               disabled={saving}
-              className="flex items-center gap-1 bg-amber-600 text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50"
+              className="flex items-center gap-1 bg-[#B58A3A] text-white px-4 py-2.5 rounded-lg hover:bg-amber-700 disabled:opacity-50"
             >
               <PackageCheck size={16} /> {saving ? 'Saving…' : (isEdit ? 'Save changes' : (existingRfidTag ? 'Save & attach existing tag' : 'Save & print tag'))}
             </button>
@@ -1151,7 +1151,7 @@ function SingleStockEntry({ tagNumber }) {
               <button
                 onClick={queuePrint}
                 disabled={printing || ['sold', 'melted'].includes(f.status) || !!f.invoice_id || !!f.deleted_at}
-                className="flex items-center gap-1 border px-4 py-2.5 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                className="flex items-center gap-1 border px-4 py-2.5 rounded-lg hover:bg-stone-50 disabled:opacity-50"
               >
                 <Printer size={16} /> {printing ? 'Queueing…' : (['tag_printed', 'attached_tallied'].includes(tagState) || f.rfid_epc ? 'Reprint RFID tag' : 'Print RFID tag')}
               </button>
@@ -1162,7 +1162,7 @@ function SingleStockEntry({ tagNumber }) {
             <div className="border-t pt-4 mt-4 space-y-3">
               <div>
                 <div className="text-sm font-semibold">Attach and tally RFID tag</div>
-                <div className={`text-xs mt-0.5 ${f.rfid_epc ? 'text-green-700' : 'text-amber-700'}`}>
+                <div className={`text-xs mt-0.5 ${f.rfid_epc ? 'text-[hsl(var(--success))]' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
                   {tagState === 'attached_tallied'
                     ? `Attached tag verified: ${f.rfid_epc}`
                     : tagState === 'tag_printed'
@@ -1173,7 +1173,7 @@ function SingleStockEntry({ tagNumber }) {
                   <button
                     type="button"
                     onClick={() => setF((current) => ({ ...current, tag_print_intent: 'existing_tag', tag_workflow_required: true, tag_workflow_state: 'tag_printed' }))}
-                    className="mt-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    className="mt-2 rounded-lg border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] px-3 py-2 text-xs font-semibold text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]"
                   >
                     Mark existing physical RFID as printed
                   </button>
@@ -1199,11 +1199,11 @@ function SingleStockEntry({ tagNumber }) {
                   />
                 </Field>
               </div>
-              {verifyError && <div className="text-sm text-red-700">{verifyError}</div>}
+              {verifyError && <div className="text-sm text-destructive">{verifyError}</div>}
               <button
                 onClick={verifyRfid}
                 disabled={verifying || !canVerifyAttachedTag || !scannedEpc.trim() || (f.tag_workflow_required && !scannedTid.trim())}
-                className="bg-green-700 text-white px-4 py-2.5 rounded-lg hover:bg-green-800 disabled:opacity-50"
+                className="bg-[hsl(var(--success))] text-white px-4 py-2.5 rounded-lg hover:bg-green-800 disabled:opacity-50"
               >
                 {verifying ? 'Verifying…' : 'Confirm attached tag'}
               </button>

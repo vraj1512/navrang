@@ -80,16 +80,16 @@ export default function UserActivityPanel({ user, onClose }) {
   const activeSessions = sessions.filter((session) => session.is_active);
 
   return (
-    <Card className="mt-8 border border-slate-300 bg-white p-0 shadow-lg dark:border-slate-700 dark:bg-gray-900">
-      <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="mt-8 border border-stone-300 bg-white p-0 shadow-lg dark:border-stone-700 dark:bg-stone-900">
+      <div className="flex flex-col gap-3 border-b border-stone-200 px-5 py-4 dark:border-stone-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-slate-700 dark:text-slate-200" />
-            <h3 className="text-lg font-semibold text-gray-950 dark:text-gray-100">
+            <Activity className="h-5 w-5 text-stone-700 dark:text-stone-200" />
+            <h3 className="text-lg font-semibold text-stone-950 dark:text-stone-100">
               Activity: {user.full_name}
             </h3>
           </div>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             @{user.username} | {actionLabel(user.role)}
           </p>
         </div>
@@ -106,53 +106,53 @@ export default function UserActivityPanel({ user, onClose }) {
       </div>
 
       {loading && !activity ? (
-        <div className="flex min-h-48 items-center justify-center text-sm text-gray-500">
+        <div className="flex min-h-48 items-center justify-center text-sm text-stone-500 dark:text-stone-400">
           <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Loading activity
         </div>
       ) : (
         <div className="space-y-6 p-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="border-l-4 border-slate-500 bg-slate-50 px-3 py-3 dark:bg-slate-800/70">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase text-gray-500"><Activity className="h-4 w-4" /> Events</div>
-              <div className="mt-2 text-2xl font-semibold text-gray-950 dark:text-white">{summary.total_events || 0}</div>
+            <div className="border-l-4 border-stone-500 bg-stone-50 px-3 py-3 dark:bg-stone-800/70">
+              <div className="flex items-center gap-2 text-xs font-medium uppercase text-stone-500 dark:text-stone-400"><Activity className="h-4 w-4" /> Events</div>
+              <div className="mt-2 text-2xl font-semibold text-stone-950 dark:text-white">{summary.total_events || 0}</div>
             </div>
-            <div className="border-l-4 border-emerald-500 bg-emerald-50 px-3 py-3 dark:bg-emerald-950/30">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase text-gray-500"><ShieldCheck className="h-4 w-4" /> Active devices</div>
-              <div className="mt-2 text-2xl font-semibold text-gray-950 dark:text-white">{summary.active_sessions || 0}</div>
+            <div className="border-l-4 border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] px-3 py-3 dark:bg-[hsl(var(--success)/0.1)]">
+              <div className="flex items-center gap-2 text-xs font-medium uppercase text-stone-500 dark:text-stone-400"><ShieldCheck className="h-4 w-4" /> Active devices</div>
+              <div className="mt-2 text-2xl font-semibold text-stone-950 dark:text-white">{summary.active_sessions || 0}</div>
             </div>
-            <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-3 dark:bg-amber-950/30">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase text-gray-500"><AlertTriangle className="h-4 w-4" /> Denied requests</div>
-              <div className="mt-2 text-2xl font-semibold text-gray-950 dark:text-white">{summary.access_denied_count || 0}</div>
+            <div className="border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 px-3 py-3 dark:bg-amber-950/30">
+              <div className="flex items-center gap-2 text-xs font-medium uppercase text-stone-500 dark:text-stone-400"><AlertTriangle className="h-4 w-4" /> Denied requests</div>
+              <div className="mt-2 text-2xl font-semibold text-stone-950 dark:text-white">{summary.access_denied_count || 0}</div>
             </div>
-            <div className="border-l-4 border-blue-500 bg-blue-50 px-3 py-3 dark:bg-blue-950/30">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase text-gray-500"><LogIn className="h-4 w-4" /> Last login</div>
-              <div className="mt-2 text-sm font-semibold text-gray-950 dark:text-white">{formatDateTime(summary.last_login?.timestamp)}</div>
+            <div className="border-l-4 border-border bg-[#F1ECE3] px-3 py-3 dark:bg-muted">
+              <div className="flex items-center gap-2 text-xs font-medium uppercase text-stone-500 dark:text-stone-400"><LogIn className="h-4 w-4" /> Last login</div>
+              <div className="mt-2 text-sm font-semibold text-stone-950 dark:text-white">{formatDateTime(summary.last_login?.timestamp)}</div>
             </div>
           </div>
 
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h4 className="font-semibold text-gray-950 dark:text-gray-100">Device sessions</h4>
-              <span className="text-xs text-gray-500">{activeSessions.length} active / {sessions.length} recorded</span>
+              <h4 className="font-semibold text-stone-950 dark:text-stone-100">Device sessions</h4>
+              <span className="text-xs text-stone-500 dark:text-stone-400">{activeSessions.length} active / {sessions.length} recorded</span>
             </div>
             {sessions.length === 0 ? (
-              <p className="border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-gray-500 dark:border-slate-700">No sessions recorded.</p>
+              <p className="border border-dashed border-stone-300 px-4 py-6 text-center text-sm text-stone-500 dark:text-stone-400 dark:border-stone-700">No sessions recorded.</p>
             ) : (
-              <div className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+              <div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-700 dark:border-stone-700">
                 {sessions.slice(0, 8).map((session) => (
                   <div key={session.id} className="flex items-start justify-between gap-4 py-3">
                     <div className="flex min-w-0 gap-3">
-                      <div className="mt-0.5 text-slate-500"><DeviceIcon type={session.device_type} /></div>
+                      <div className="mt-0.5 text-stone-500 dark:text-stone-400"><DeviceIcon type={session.device_type} /></div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                        <p className="truncate text-sm font-medium text-stone-900 dark:text-stone-100">
                           {session.browser} on {session.os}
                         </p>
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                           {session.ip_address || 'IP unavailable'} | Last active {formatDateTime(session.last_activity)}
                         </p>
                       </div>
                     </div>
-                    <span className={`shrink-0 text-xs font-medium ${session.is_active ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-400'}`}>
+                    <span className={`shrink-0 text-xs font-medium ${session.is_active ? 'text-[hsl(var(--success))] dark:text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}`}>
                       {session.is_active ? 'Active' : 'Closed'}
                     </span>
                   </div>
@@ -163,27 +163,27 @@ export default function UserActivityPanel({ user, onClose }) {
 
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h4 className="font-semibold text-gray-950 dark:text-gray-100">ERP activity timeline</h4>
-              <span className="text-xs text-gray-500">Page {activity?.page || 1} of {activity?.total_pages || 1}</span>
+              <h4 className="font-semibold text-stone-950 dark:text-stone-100">ERP activity timeline</h4>
+              <span className="text-xs text-stone-500 dark:text-stone-400">Page {activity?.page || 1} of {activity?.total_pages || 1}</span>
             </div>
             {(activity?.items || []).length === 0 ? (
-              <p className="border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-gray-500 dark:border-slate-700">No activity recorded.</p>
+              <p className="border border-dashed border-stone-300 px-4 py-6 text-center text-sm text-stone-500 dark:text-stone-400 dark:border-stone-700">No activity recorded.</p>
             ) : (
-              <div className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+              <div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-700 dark:border-stone-700">
                 {activity.items.map((item) => (
                   <div key={item.id || `${item.timestamp}-${item.action}`} className="grid gap-2 py-3 sm:grid-cols-[180px_1fr]">
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                       <Clock3 className="h-3.5 w-3.5" /> {formatDateTime(item.timestamp)}
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`text-sm font-semibold ${item.action === 'access_denied' || item.action === 'login_failed' ? 'text-red-700 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}>
+                        <span className={`text-sm font-semibold ${item.action === 'access_denied' || item.action === 'login_failed' ? 'text-destructive dark:text-destructive' : 'text-stone-900 dark:text-stone-100'}`}>
                           {actionLabel(item.action)}
                         </span>
-                        <span className="text-xs text-gray-500">{actionLabel(item.resource_type)}</span>
+                        <span className="text-xs text-stone-500 dark:text-stone-400">{actionLabel(item.resource_type)}</span>
                       </div>
                       {detailText(item.details) && (
-                        <p className="mt-1 break-words text-xs leading-5 text-gray-500 dark:text-gray-400">{detailText(item.details)}</p>
+                        <p className="mt-1 break-words text-xs leading-5 text-stone-500 dark:text-stone-400">{detailText(item.details)}</p>
                       )}
                     </div>
                   </div>

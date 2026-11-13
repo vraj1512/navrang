@@ -153,35 +153,35 @@ const ParcelDelivery = () => {
     const deleteAt = new Date(delivered.getTime() + 72 * 60 * 60 * 1000);
     const now = new Date();
     const hoursLeft = Math.max(0, Math.round((deleteAt - now) / (1000 * 60 * 60)));
-    if (hoursLeft <= 0) return { label: 'Deleting soon', color: 'text-red-600' };
-    if (hoursLeft <= 12) return { label: `~${hoursLeft}h left`, color: 'text-red-500' };
-    if (hoursLeft <= 24) return { label: `~${hoursLeft}h left`, color: 'text-orange-500' };
-    return { label: `~${hoursLeft}h left`, color: 'text-slate-400' };
+    if (hoursLeft <= 0) return { label: 'Deleting soon', color: 'text-destructive' };
+    if (hoursLeft <= 12) return { label: `~${hoursLeft}h left`, color: 'text-destructive' };
+    if (hoursLeft <= 24) return { label: `~${hoursLeft}h left`, color: 'text-[#9C7530] dark:text-[#C89B4B]' };
+    return { label: `~${hoursLeft}h left`, color: 'text-stone-500 dark:text-stone-400' };
   };
 
   // Render GPS tracking info
   const renderTrackingInfo = (delivery) => {
     if (!delivery.delivery_tracking) {
-      return <span className="text-gray-400 text-xs">No tracking</span>;
+      return <span className="text-stone-500 dark:text-stone-400 text-xs">No tracking</span>;
     }
     const t = delivery.delivery_tracking;
     return (
       <div className="space-y-1 text-xs">
         {t.gps_lat && t.gps_lng && (
           <div className="flex items-center gap-1">
-            <MapPin className="w-3 h-3 text-green-600 flex-shrink-0" />
+            <MapPin className="w-3 h-3 text-[hsl(var(--success))] flex-shrink-0" />
             <span className="font-mono">{parseFloat(t.gps_lat).toFixed(4)}, {parseFloat(t.gps_lng).toFixed(4)}</span>
           </div>
         )}
         {t.server_ip && (
           <div className="flex items-center gap-1">
-            <Smartphone className="w-3 h-3 text-blue-600 flex-shrink-0" />
+            <Smartphone className="w-3 h-3 text-[#5C4A3F] dark:text-[#CBBBA9] flex-shrink-0" />
             <span className="font-mono">{t.server_ip}</span>
           </div>
         )}
         {t.captured_at && (
           <div className="flex items-center gap-1">
-            <Clock className="w-3 h-3 text-gray-500 flex-shrink-0" />
+            <Clock className="w-3 h-3 text-stone-500 dark:text-stone-400 flex-shrink-0" />
             <span>{new Date(t.captured_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
           </div>
         )}
@@ -190,28 +190,28 @@ const ParcelDelivery = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <div className="min-h-screen bg-muted">
       {/* Header */}
-      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border-b border-slate-200 dark:border-gray-700 sticky top-0 z-50">
+      <div className="bg-card border-b border-stone-200 dark:border-stone-700 sticky top-0 z-50">
         <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 onClick={() => navigate(-1)}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+                className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
               <div className="flex items-center gap-2">
-                <Truck className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">Parcel Delivery</h1>
+                <Truck className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <h1 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-white">Parcel Delivery</h1>
               </div>
             </div>
             <div className="flex items-center gap-2">
               {isAdmin && (
                 <Button
                   onClick={() => setShowAddModal(true)}
-                  className="bg-red-800 hover:bg-red-700 text-sm"
+                  className="bg-red-800 hover:bg-destructive text-sm"
                   size="sm"
                 >
                   <Plus className="w-4 h-4 mr-1" />
@@ -221,7 +221,7 @@ const ParcelDelivery = () => {
               <button
                 onClick={fetchDeliveries}
                 disabled={loading}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+                className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors disabled:opacity-50"
                 title="Refresh"
               >
                 <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
@@ -237,11 +237,11 @@ const ParcelDelivery = () => {
         {/* Tabs row with inline stat counts + search/filter */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           {/* Tabs with inline counts */}
-          <div className="flex gap-1 bg-white dark:bg-gray-800 p-1 rounded-lg border border-gray-200 dark:border-gray-700">
+          <div className="flex gap-1 bg-white dark:bg-stone-800 p-1 rounded-lg border border-stone-200 dark:border-stone-700">
             {[
-              { key: 'all', label: 'All', count: stats.total, active: 'bg-slate-700' },
-              { key: 'pending', label: 'Pending', count: stats.pending, active: 'bg-cyan-600' },
-              { key: 'delivered', label: 'Delivered', count: stats.delivered, active: 'bg-green-600' }
+              { key: 'all', label: 'All', count: stats.total, active: 'bg-stone-700' },
+              { key: 'pending', label: 'Pending', count: stats.pending, active: 'bg-[#F1ECE3] dark:bg-[#2A231D]' },
+              { key: 'delivered', label: 'Delivered', count: stats.delivered, active: 'bg-[hsl(var(--success))]' }
             ].map(tab => (
               <button
                 key={tab.key}
@@ -249,12 +249,12 @@ const ParcelDelivery = () => {
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
                   activeTab === tab.key
                     ? `${tab.active} text-white`
-                    : 'text-gray-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-700'
+                    : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700'
                 }`}
               >
                 {tab.label}
                 <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
-                  activeTab === tab.key ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                  activeTab === tab.key ? 'bg-white/20' : 'bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300'
                 }`}>
                   {loading ? '-' : tab.count}
                 </span>
@@ -265,7 +265,7 @@ const ParcelDelivery = () => {
           {/* Search + Type Filter */}
           <div className="flex items-center gap-2">
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3 top-2.5 w-4 h-4 text-stone-500 dark:text-stone-400" />
               <Input
                 placeholder="Search supplier, courier, ID..."
                 value={searchTerm}
@@ -273,11 +273,11 @@ const ParcelDelivery = () => {
                 className="pl-9 w-52 text-sm"
               />
             </div>
-            <Filter className="w-4 h-4 text-gray-500 flex-shrink-0" />
+            <Filter className="w-4 h-4 text-stone-500 dark:text-stone-400 flex-shrink-0" />
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="px-3 py-2 bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-600 rounded-lg text-sm focus:ring-2 focus:ring-ring focus:border-transparent"
             >
               <option value="all">All Types</option>
               <option value="settlement">Settlements</option>
@@ -289,16 +289,16 @@ const ParcelDelivery = () => {
         {/* Small stat pills below tabs */}
         {!loading && (
           <div className="flex flex-wrap gap-2 mb-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-gray-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
               <Truck className="w-3 h-3" /> {stats.total} total
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#A08D7B]">
               <Clock className="w-3 h-3" /> {stats.pending} pending
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))]">
               <CheckCircle className="w-3 h-3" /> {stats.delivered} delivered
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#A08D7B]">
               <MapPin className="w-3 h-3" /> {stats.withTracking} with GPS
             </span>
           </div>
@@ -306,12 +306,12 @@ const ParcelDelivery = () => {
 
         {/* Error state */}
         {error && (
-          <Card className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-6 mb-6">
+          <Card className="bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] border border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)] p-6 mb-6">
             <div className="text-center">
-              <p className="text-red-800 dark:text-red-200 mb-4">{error}</p>
+              <p className="text-destructive mb-4">{error}</p>
               <button
                 onClick={fetchDeliveries}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                className="px-4 py-2 bg-destructive text-white rounded-lg hover:bg-destructive transition-colors"
               >
                 Retry
               </button>
@@ -323,16 +323,16 @@ const ParcelDelivery = () => {
         {loading ? (
           <Card className="p-12">
             <div className="flex flex-col items-center justify-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-              <p className="text-gray-600 dark:text-gray-400">Loading delivery data...</p>
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-border mb-4"></div>
+              <p className="text-stone-600 dark:text-stone-400">Loading delivery data...</p>
             </div>
           </Card>
         ) : filteredDeliveries.length === 0 ? (
           <Card className="p-12">
             <div className="text-center">
-              <Truck className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">No deliveries found</h3>
-              <p className="text-gray-500 dark:text-gray-400">
+              <Truck className="w-16 h-16 text-stone-300 dark:text-stone-300 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-stone-900 dark:text-white mb-2">No deliveries found</h3>
+              <p className="text-stone-500 dark:text-stone-400">
                 {searchTerm ? `No results for "${searchTerm}"` : 'No delivery data available for the selected filters'}
               </p>
             </div>
@@ -342,31 +342,31 @@ const ParcelDelivery = () => {
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                <thead className="bg-stone-50 dark:bg-stone-800 border-b border-stone-200 dark:border-stone-700">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Voucher ID</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Courier</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Confirmed By</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">GPS Tracking</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Voucher ID</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Supplier</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Type</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Amount</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Courier</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Confirmed By</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">GPS Tracking</th>
                     {isAdmin && (
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 dark:text-stone-400 uppercase tracking-wider">Actions</th>
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
+                <tbody className="divide-y divide-stone-200 dark:divide-stone-700 bg-white dark:bg-stone-900">
                   {filteredDeliveries.map((delivery) => (
-                    <tr key={delivery.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap font-mono text-sm text-gray-900 dark:text-gray-100">
+                    <tr key={delivery.id} className="hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors">
+                      <td className="px-4 py-3 whitespace-nowrap font-mono text-sm text-stone-900 dark:text-stone-100">
                         {delivery.id?.slice(-6).toUpperCase()}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <User className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                          <span className="text-sm font-medium text-gray-900 dark:text-white">{delivery.supplier_name}</span>
+                          <User className="w-4 h-4 text-stone-500 dark:text-stone-400 flex-shrink-0" />
+                          <span className="text-sm font-medium text-stone-900 dark:text-white">{delivery.supplier_name}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -374,21 +374,21 @@ const ParcelDelivery = () => {
                           {delivery.type === 'settlement' ? 'Settlement' : 'Return'}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-stone-600 dark:text-stone-400">
                         {delivery.type === 'settlement'
                           ? `${delivery.amount || 0} gm`
                           : `${delivery.fine_metal_returned || 0} gm`}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-stone-600 dark:text-stone-400">
                         {delivery.courier || '-'}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {delivery.delivery_status === 'delivered' ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 text-green-600 text-sm">
+                            <span className="inline-flex items-center gap-1 text-[hsl(var(--success))] text-sm">
                               <CheckCircle className="w-4 h-4" /> Delivered
                               {delivery.admin_marked && (
-                                <span className="ml-1 text-[10px] bg-amber-100 text-amber-700 px-1 rounded font-medium">Admin</span>
+                                <span className="ml-1 text-[10px] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] px-1 rounded font-medium">Admin</span>
                               )}
                             </span>
                             {/* 72hr auto-delete countdown clock */}
@@ -402,12 +402,12 @@ const ParcelDelivery = () => {
                             })()}
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-orange-600 text-sm">
+                          <span className="inline-flex items-center gap-1 text-[#9C7530] dark:text-[#C89B4B] text-sm">
                             <Clock className="w-4 h-4" /> Pending
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
+                      <td className="px-4 py-3 text-sm text-stone-600 dark:text-stone-400">
                         {delivery.delivery_confirmed_by || '-'}
                       </td>
                       <td className="px-4 py-3">
@@ -434,7 +434,7 @@ const ParcelDelivery = () => {
                                 variant="ghost"
                                 size="sm"
                                 title="Mark as Delivered (supplier forgot to scan QR)"
-                                className="text-green-600 hover:text-green-800 hover:bg-green-50"
+                                className="text-[hsl(var(--success))] hover:text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]"
                                 onClick={() => handleMarkDelivered(delivery)}
                               >
                                 <CheckCircle className="w-4 h-4" />
@@ -473,7 +473,7 @@ const ParcelDelivery = () => {
                 <select
                   value={addForm.type}
                   onChange={(e) => setAddForm({ ...addForm, type: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 bg-white dark:bg-gray-800"
+                  className="w-full border rounded-lg px-3 py-2 bg-white dark:bg-stone-800"
                 >
                   <option value="settlement">Settlement</option>
                   <option value="supplier_return">Supplier Return</option>
@@ -520,7 +520,7 @@ const ParcelDelivery = () => {
                 <textarea
                   value={addForm.notes}
                   onChange={(e) => setAddForm({ ...addForm, notes: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 bg-white dark:bg-gray-800"
+                  className="w-full border rounded-lg px-3 py-2 bg-white dark:bg-stone-800"
                   rows="3"
                   placeholder="Any additional notes"
                 />
@@ -535,7 +535,7 @@ const ParcelDelivery = () => {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" className="flex-1 bg-red-800 hover:bg-red-700">
+                <Button type="submit" className="flex-1 bg-red-800 hover:bg-destructive">
                   Add Delivery
                 </Button>
               </div>
@@ -549,10 +549,10 @@ const ParcelDelivery = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-md p-6">
             <h2 className="text-xl font-bold mb-1">Edit Delivery</h2>
-            <p className="text-xs text-slate-500 mb-4">{selectedDelivery.supplier_name} · {selectedDelivery.type === 'settlement' ? 'Settlement' : 'Return'}</p>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mb-4">{selectedDelivery.supplier_name} · {selectedDelivery.type === 'settlement' ? 'Settlement' : 'Return'}</p>
 
             {/* Info box about auto-delete */}
-            <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4 text-xs text-amber-800">
+            <div className="flex items-start gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2 mb-4 text-xs text-[#9C7530] dark:text-[#C89B4B]">
               <Timer className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
               <span>Once marked as delivered, this entry auto-deletes from the system after <strong>72 hours</strong>. No manual cleanup needed.</span>
             </div>
@@ -572,7 +572,7 @@ const ParcelDelivery = () => {
                 <textarea
                   value={selectedDelivery.notes || ''}
                   onChange={(e) => setSelectedDelivery({ ...selectedDelivery, notes: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 bg-white dark:bg-gray-800"
+                  className="w-full border rounded-lg px-3 py-2 bg-white dark:bg-stone-800"
                   rows="3"
                   placeholder="Any additional notes"
                 />
@@ -587,20 +587,20 @@ const ParcelDelivery = () => {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" className="flex-1 bg-red-800 hover:bg-red-700">
+                <Button type="submit" className="flex-1 bg-red-800 hover:bg-destructive">
                   Save Changes
                 </Button>
               </div>
 
               {/* Divider + Mark Delivered section */}
-              <div className="border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-500 mb-2 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 text-amber-500" />
+              <div className="border-t border-stone-100 pt-3">
+                <p className="text-xs text-stone-500 dark:text-stone-400 mb-2 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3 text-[#9C7530] dark:text-[#C89B4B]" />
                   Supplier delivered but forgot to scan QR?
                 </p>
                 <Button
                   type="button"
-                  className="w-full bg-green-600 hover:bg-green-700 text-white text-sm"
+                  className="w-full bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white text-sm"
                   onClick={() => {
                     setShowEditModal(false);
                     handleMarkDelivered(selectedDelivery);

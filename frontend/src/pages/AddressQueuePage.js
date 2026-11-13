@@ -296,7 +296,7 @@ export default function AddressQueuePage() {
   } else if (items.length === 0) {
     body = (
       <div className={`${SURFACE} px-5 py-12 text-center`}>
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]">
           <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
         </div>
         <p className="mt-4 text-lg font-semibold text-[#1F1612]">Every customer has an address</p>
@@ -307,7 +307,7 @@ export default function AddressQueuePage() {
           <button type="button" onClick={load} className={`${ACTION} border border-[#D8CDBB] bg-white text-[#1F1612] hover:border-[#B58A3A]`}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Check again
           </button>
-          <Link to="/customers" className={`${ACTION} bg-emerald-600 text-white hover:bg-emerald-700`}>
+          <Link to="/customers" className={`${ACTION} bg-[hsl(var(--success))] text-white hover:bg-[hsl(var(--success))]`}>
             <UserRound className="h-4 w-4" aria-hidden="true" /> Customer directory
           </Link>
         </div>
@@ -316,7 +316,7 @@ export default function AddressQueuePage() {
   } else if (!current) {
     body = (
       <div className={`${SURFACE} px-5 py-12 text-center`}>
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]">
           <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
         </div>
         <p className="mt-4 text-lg font-semibold text-[#1F1612]">You reached the end of the queue</p>
@@ -328,7 +328,7 @@ export default function AddressQueuePage() {
             : 'Every customer now has a full address.'}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <button type="button" onClick={load} className={`${ACTION} bg-emerald-600 text-white hover:bg-emerald-700`}>
+          <button type="button" onClick={load} className={`${ACTION} bg-[hsl(var(--success))] text-white hover:bg-[hsl(var(--success))]`}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Reload queue
           </button>
           <button type="button" onClick={previous} className={`${ACTION} border border-[#D8CDBB] bg-white text-[#1F1612] hover:border-[#B58A3A]`}>
@@ -362,7 +362,7 @@ export default function AddressQueuePage() {
             </div>
             <Link
               to={`/customer/${encodeURIComponent(current.id)}`}
-              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 ${FOCUS}`}
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] ${FOCUS}`}
             >
               Profile
             </Link>
@@ -375,25 +375,25 @@ export default function AddressQueuePage() {
             {currentAddress ? (
               <p className="mt-1 text-sm leading-5 text-[#1F1612]">{currentAddress}</p>
             ) : (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-amber-700">
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-[#9C7530] dark:text-[#C89B4B]">
                 <MapPin className="h-4 w-4" aria-hidden="true" /> Nothing on file
               </p>
             )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {needsAddress(current) ? (
-                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                <span className="inline-flex items-center rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[11px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">
                   No street address
                 </span>
               ) : null}
               {needsPincode(current) ? (
-                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                <span className="inline-flex items-center rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[11px] font-semibold text-[#9C7530] dark:text-[#C89B4B]">
                   No pincode
                 </span>
               ) : null}
               {current.family_id ? (
                 <Link
                   to="/customer-families"
-                  className={`inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ${FOCUS}`}
+                  className={`inline-flex items-center gap-1 rounded-full border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] px-2 py-0.5 text-[11px] font-semibold text-[hsl(var(--success))] ${FOCUS}`}
                 >
                   <Home className="h-3 w-3" aria-hidden="true" /> View household
                 </Link>
@@ -412,7 +412,7 @@ export default function AddressQueuePage() {
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${ACTION} flex-1 border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}
+                className={`${ACTION} flex-1 border border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]`}
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp
               </a>
@@ -482,7 +482,7 @@ export default function AddressQueuePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className={`${ACTION} flex-1 bg-emerald-600 text-white hover:bg-emerald-700`}
+                className={`${ACTION} flex-1 bg-[hsl(var(--success))] text-white hover:bg-[hsl(var(--success))]`}
               >
                 {saving ? 'Saving...' : 'Save and next'}
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -526,7 +526,7 @@ export default function AddressQueuePage() {
         <header className="border-b border-[#E7DCC6] bg-[#F7F4EF]/95 px-4 py-4 backdrop-blur md:px-8">
           <div className="mx-auto max-w-2xl">
             <div className="flex items-center gap-2 text-xs text-[#7E6C5C]">
-              <Link to="/customers" className="hover:text-emerald-700">Customers</Link>
+              <Link to="/customers" className="hover:text-[hsl(var(--success))]">Customers</Link>
               <span>/</span>
               <span>Address queue</span>
             </div>
@@ -549,7 +549,7 @@ export default function AddressQueuePage() {
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EFE6D6]">
                 <div
-                  className="h-full rounded-full bg-emerald-600 transition-all"
+                  className="h-full rounded-full bg-[hsl(var(--success))] transition-colors"
                   style={{ width: `${progress}%` }}
                   role="progressbar"
                   aria-valuenow={progress}

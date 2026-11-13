@@ -38,7 +38,7 @@ const TABS = [
 
 function Spinner({ label = 'Loading…' }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
+    <div className="flex flex-col items-center justify-center py-20 gap-3 text-stone-500 dark:text-stone-400">
       <RefreshCw size={28} className="animate-spin" />
       <span className="text-sm">{label}</span>
     </div>
@@ -47,7 +47,7 @@ function Spinner({ label = 'Loading…' }) {
 
 function Empty({ label, hint, firmId }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400 dark:text-slate-500">
+    <div className="flex flex-col items-center justify-center py-20 gap-3 text-stone-500 dark:text-stone-400">
       <Image size={36} className="opacity-40" />
       <p className="text-sm font-medium">No {label} found{firmId ? ` for ${firmId}` : ''}</p>
       {hint && <p className="text-xs text-center">{hint}</p>}
@@ -68,14 +68,14 @@ function Thumbnail({
 }) {
   const [errored, setErrored] = useState(false);
   return (
-    <div className={`relative group w-full aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-white/5 border transition-all ${selected ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-slate-200 dark:border-white/10 hover:border-emerald-400 dark:hover:border-emerald-500'}`}>
+    <div className={`relative group w-full aspect-square rounded-xl overflow-hidden bg-stone-100 dark:bg-white/5 border transition-colors ${selected ? 'border-[hsl(var(--success)/0.3)] ring-2 ring-green-500/30' : 'border-stone-200 dark:border-white/10 hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)]'}`}>
       <button
         onClick={onClick}
         title={description || 'View image'}
-        className="w-full h-full focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        className="w-full h-full focus:outline-none focus:ring-2 focus:ring-ring"
       >
         {errored ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-stone-500 dark:text-stone-400">
             <Image size={20} />
             <span className="text-[9px]">unavailable</span>
           </div>
@@ -85,7 +85,7 @@ function Thumbnail({
             alt={description || 'jewellery'}
             loading="lazy"
             onError={() => setErrored(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+            className="w-full h-full object-cover transition-transform duration-200"
             style={{ transform: `rotate(${rotation}deg)` }}
           />
         )}
@@ -99,7 +99,7 @@ function Thumbnail({
         <button
           type="button"
           onClick={(event) => { event.stopPropagation(); onToggleSelect(); }}
-          className={`absolute left-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md shadow-sm ${selected ? 'bg-emerald-600 text-white' : 'bg-white/90 text-slate-600 hover:bg-white'} `}
+          className={`absolute left-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md shadow-sm ${selected ? 'bg-[hsl(var(--success))] text-white' : 'bg-white/90 text-stone-600 dark:text-stone-300 hover:bg-white'} `}
           title={selected ? 'Remove from ZIP' : 'Select for ZIP'}
           aria-label={selected ? 'Remove image from ZIP' : 'Select image for ZIP'}
         >
@@ -110,7 +110,7 @@ function Thumbnail({
         <button
           type="button"
           onClick={(event) => { event.stopPropagation(); onRotate(); }}
-          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md bg-white/90 text-slate-700 shadow-sm hover:bg-white"
+          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md bg-white/90 text-stone-700 dark:text-stone-300 shadow-sm hover:bg-white"
           title={`Rotate image${rotation ? ` · saved ${rotation}°` : ''}`}
           aria-label="Rotate image"
         >
@@ -166,15 +166,15 @@ function ImageGrid({
 
 function InvoiceGroup({ group, onImageClick }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
         <div className="min-w-0">
-          <span className="text-[11px] font-bold font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 rounded mr-2">
+          <span className="text-[11px] font-bold font-mono text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] px-1.5 py-0.5 rounded mr-2">
             {group.invoice_number}
           </span>
-          <span className="text-[13px] font-semibold text-slate-800 dark:text-white truncate">{group.customer_name}</span>
+          <span className="text-[13px] font-semibold text-stone-800 dark:text-white truncate">{group.customer_name}</span>
         </div>
-        <span className="text-[11px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">{fmtDate(group.invoice_date)}</span>
+        <span className="text-[11px] text-stone-500 dark:text-stone-400 flex-shrink-0 ml-2">{fmtDate(group.invoice_date)}</span>
       </div>
       <ImageGrid
         images={group.images}
@@ -187,10 +187,10 @@ function InvoiceGroup({ group, onImageClick }) {
 
 function EntryGroup({ group, onImageClick, ...thumbnailProps }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
-        <span className="text-[13px] font-semibold text-slate-800 dark:text-white truncate">{group.supplier_name || 'Unknown Supplier'}</span>
-        <span className="text-[11px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">{fmtDate(group.entry_date)}</span>
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
+        <span className="text-[13px] font-semibold text-stone-800 dark:text-white truncate">{group.supplier_name || 'Unknown Supplier'}</span>
+        <span className="text-[11px] text-stone-500 dark:text-stone-400 flex-shrink-0 ml-2">{fmtDate(group.entry_date)}</span>
       </div>
       <ImageGrid
         images={group.images}
@@ -204,10 +204,10 @@ function EntryGroup({ group, onImageClick, ...thumbnailProps }) {
 
 function VoucherGroup({ group, dateKey, nameKey, onImageClick }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
-        <span className="text-[13px] font-semibold text-slate-800 dark:text-white truncate">{group[nameKey] || '—'}</span>
-        <span className="text-[11px] text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2">{fmtDate(group[dateKey])}</span>
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
+        <span className="text-[13px] font-semibold text-stone-800 dark:text-white truncate">{group[nameKey] || '—'}</span>
+        <span className="text-[11px] text-stone-500 dark:text-stone-400 flex-shrink-0 ml-2">{fmtDate(group[dateKey])}</span>
       </div>
       <ImageGrid
         images={group.images}
@@ -221,14 +221,14 @@ function VoucherGroup({ group, dateKey, nameKey, onImageClick }) {
 function VoucherSection({ title, Icon, items, nameKey, dateKey, onImageClick }) {
   if (!items || items.length === 0) {
     return (
-      <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
+      <div className="text-center py-8 text-stone-500 dark:text-stone-400 text-sm">
         No {title.toLowerCase()} with images found.
       </div>
     );
   }
   return (
     <div className="space-y-3">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 px-1">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-1.5 px-1">
         <Icon size={12} />
         {title}
       </h3>
@@ -252,17 +252,17 @@ function Pagination({ page, totalPages, onPrev, onNext }) {
       <button
         onClick={onPrev}
         disabled={page <= 1}
-        className="p-2 rounded-lg border border-slate-200 dark:border-white/10 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+        className="p-2 rounded-lg border border-stone-200 dark:border-white/10 disabled:opacity-30 hover:bg-stone-50 dark:hover:bg-white/5 transition-colors"
       >
-        <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
+        <ChevronLeft size={16} className="text-stone-600 dark:text-stone-400" />
       </button>
-      <span className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">{page} / {totalPages}</span>
+      <span className="text-sm text-stone-500 dark:text-stone-400 tabular-nums">{page} / {totalPages}</span>
       <button
         onClick={onNext}
         disabled={page >= totalPages}
-        className="p-2 rounded-lg border border-slate-200 dark:border-white/10 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+        className="p-2 rounded-lg border border-stone-200 dark:border-white/10 disabled:opacity-30 hover:bg-stone-50 dark:hover:bg-white/5 transition-colors"
       >
-        <ChevronRight size={16} className="text-slate-600 dark:text-slate-400" />
+        <ChevronRight size={16} className="text-stone-600 dark:text-stone-400" />
       </button>
     </div>
   );
@@ -272,14 +272,14 @@ function StatCard({ icon: Icon, label, count, colorClass, onClick }) {
   return (
     <button
       onClick={onClick}
-      className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3 text-left hover:border-emerald-400 dark:hover:border-emerald-500 hover:shadow-sm transition-all w-full"
+      className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3 text-left hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] hover:shadow-sm transition-colors w-full"
     >
       <div className={`w-10 h-10 rounded-xl grid place-items-center flex-shrink-0 ${colorClass}`}>
         <Icon size={18} className="text-white" />
       </div>
       <div>
-        <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">{count ?? '—'}</p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">{label}</p>
+        <p className="text-xl font-bold text-stone-900 dark:text-white tabular-nums">{count ?? '—'}</p>
+        <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-tight">{label}</p>
       </div>
     </button>
   );
@@ -287,10 +287,10 @@ function StatCard({ icon: Icon, label, count, colorClass, onClick }) {
 
 function OrphanedRow({ item, deleting, onDelete, onView }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
       <button
         onClick={onView}
-        className="w-12 h-12 flex-shrink-0 rounded-lg overflow-hidden bg-slate-100 dark:bg-white/5 hover:opacity-80 transition-opacity"
+        className="w-12 h-12 flex-shrink-0 rounded-lg overflow-hidden bg-stone-100 dark:bg-white/5 hover:opacity-80 transition-opacity"
         title="Preview"
       >
         <img
@@ -302,14 +302,14 @@ function OrphanedRow({ item, deleting, onDelete, onView }) {
         />
       </button>
       <div className="flex-1 min-w-0">
-        <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate" title={item.key}>{item.key}</p>
-        <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{fmtBytes(item.size)} · {fmtDate(item.last_modified)}</p>
+        <p className="text-[11px] font-mono text-stone-600 dark:text-stone-300 truncate" title={item.key}>{item.key}</p>
+        <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">{fmtBytes(item.size)} · {fmtDate(item.last_modified)}</p>
       </div>
       <button
         onClick={onDelete}
         disabled={deleting}
         title="Delete from R2"
-        className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-40 flex-shrink-0"
+        className="p-2 rounded-lg text-destructive hover:bg-[hsl(var(--destructive)/0.08)] dark:hover:bg-[hsl(var(--destructive)/0.1)] transition-colors disabled:opacity-40 flex-shrink-0"
       >
         {deleting
           ? <RefreshCw size={14} className="animate-spin" />
@@ -640,37 +640,37 @@ export default function R2ImageManager() {
       <div className="min-h-screen bg-[#FAFBFC] dark:bg-[#0F172A]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
 
         {/* Header */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
+        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-600 grid place-items-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[#F1ECE3] dark:bg-[#2A231D] grid place-items-center flex-shrink-0">
                 <HardDrive className="w-5 h-5 text-white" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-base font-bold text-slate-900 dark:text-white leading-tight">R2 Image Manager</h1>
+                  <h1 className="text-base font-bold text-stone-900 dark:text-white leading-tight">R2 Image Manager</h1>
                   {isSecondFirmMode ? (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30">IE1</span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E9D9B4]/40 dark:bg-amber-500/15 text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-amber-500/30">IE1</span>
                   ) : (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400">NJ</span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-400">NJ</span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{headerSub()}</p>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">{headerSub()}</p>
               </div>
             </div>
             <button
               onClick={refreshCurrent}
               disabled={isAnyLoading}
               title="Refresh"
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors disabled:opacity-40"
+              className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-white/5 transition-colors disabled:opacity-40"
             >
-              <RefreshCw size={16} className={`text-slate-500 ${isAnyLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw size={16} className={`text-stone-500 dark:text-stone-400 ${isAnyLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Tab bar — horizontally scrollable on mobile */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 overflow-x-auto">
+        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6 overflow-x-auto">
           <div className="max-w-5xl mx-auto flex gap-0 min-w-max">
             {TABS.map(({ id, label, Icon }) => (
               <button
@@ -678,15 +678,15 @@ export default function R2ImageManager() {
                 onClick={() => setTab(id)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
                   tab === id
-                    ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
-                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
+                    ? 'border-[hsl(var(--success)/0.3)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
+                    : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 dark:hover:text-stone-300'
                 }`}
               >
                 <Icon size={14} />
                 {label}
                 {/* Red badge on Orphaned tab when scan shows orphans */}
                 {id === 'orphaned' && orphaned?.total_orphaned > 0 && (
-                  <span className="ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400">
+                  <span className="ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] text-destructive">
                     {orphaned.total_orphaned}
                   </span>
                 )}
@@ -697,15 +697,15 @@ export default function R2ImageManager() {
 
         {/* Supplier filter — only on entries + vouchers tabs */}
         {(tab === 'entries' || tab === 'vouchers') && suppliers.length > 0 && (
-          <div className="bg-white dark:bg-[#0F172A] border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-3">
+          <div className="bg-white dark:bg-[#0F172A] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6 py-3">
             <div className="max-w-5xl mx-auto flex items-center gap-3">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex-shrink-0">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex-shrink-0">
                 Supplier
               </label>
               <select
                 value={supplierFilter}
                 onChange={(e) => setSupplierFilter(e.target.value)}
-                className="flex-1 max-w-xs px-3 py-1.5 border border-slate-200 dark:border-white/10 rounded-lg text-sm bg-white dark:bg-white/[0.03] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400"
+                className="flex-1 max-w-xs px-3 py-1.5 border border-stone-200 dark:border-white/10 rounded-lg text-sm bg-white dark:bg-white/[0.03] text-stone-700 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-ring focus:border-[hsl(var(--success)/0.3)]"
               >
                 <option value="">All suppliers</option>
                 {suppliers.map((s) => (
@@ -715,7 +715,7 @@ export default function R2ImageManager() {
               {supplierFilter && (
                 <button
                   onClick={() => setSupplierFilter('')}
-                  className="text-[11px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline underline-offset-2"
+                  className="text-[11px] text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 underline underline-offset-2"
                 >
                   Clear
                 </button>
@@ -725,19 +725,19 @@ export default function R2ImageManager() {
         )}
 
         {tab === 'entries' && (
-          <div className="bg-slate-900 text-white px-4 sm:px-6 py-3">
+          <div className="bg-stone-900 text-white px-4 sm:px-6 py-3">
             <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm">
-                <Sparkles size={15} className="text-emerald-300" />
+                <Sparkles size={15} className="text-[hsl(var(--success))]" />
                 <span className="font-semibold">Jewellery image archive</span>
-                <span className="text-slate-400">{Object.keys(selectedEntryImages).length} selected</span>
+                <span className="text-stone-500 dark:text-stone-400">{Object.keys(selectedEntryImages).length} selected</span>
               </div>
               <div className="flex items-center gap-2">
                 {Object.keys(selectedEntryImages).length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedEntryImages({})}
-                    className="px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+                    className="px-3 py-1.5 text-xs font-semibold text-stone-300 hover:text-white"
                   >
                     Clear
                   </button>
@@ -746,7 +746,7 @@ export default function R2ImageManager() {
                   type="button"
                   onClick={downloadSelectedEntryImages}
                   disabled={downloadState === 'zip' || Object.keys(selectedEntryImages).length === 0}
-                  className="flex items-center gap-2 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex items-center gap-2 rounded-lg bg-[hsl(var(--success))] px-3 py-1.5 text-xs font-bold text-white hover:bg-green-400 disabled:cursor-not-allowed disabled:opacity-40"
                   title="Download selected jewellery images as ZIP"
                 >
                   <Download size={14} />
@@ -783,7 +783,7 @@ export default function R2ImageManager() {
           {/* ── Entry Images ── */}
           {tab === 'entries' && (
             <>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 px-1">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 px-1">
                 Jewellery entries are shared across firms — showing all suppliers.
               </p>
               {loading && <Spinner />}
@@ -818,7 +818,7 @@ export default function R2ImageManager() {
           {/* ── Voucher Images ── */}
           {tab === 'vouchers' && (
             <>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 px-1">
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 px-1">
                 Settlement vouchers and supplier return photos — shared across firms. Showing recent 50 of each.
               </p>
               {voucherLoading && <Spinner />}
@@ -851,34 +851,34 @@ export default function R2ImageManager() {
           {/* ── Duplicates ── */}
           {tab === 'duplicates' && (
             <div className="space-y-4">
-              <p className="text-[12px] text-slate-500 dark:text-slate-400 px-1">
+              <p className="text-[12px] text-stone-500 dark:text-stone-400 px-1">
                 Files with identical content (same bytes, possibly different filenames). Only counts uploads made
                 after the hash was enabled — older uploads have no hash and will not appear here.
               </p>
               {duplicatesLoading && <Spinner label="Scanning for duplicates…" />}
               {!duplicatesLoading && duplicates && duplicates.groups?.length === 0 && (
-                <div className="flex flex-col items-center py-12 gap-3 text-emerald-600 dark:text-emerald-400">
+                <div className="flex flex-col items-center py-12 gap-3 text-[hsl(var(--success))]">
                   <CheckCircle size={36} />
                   <p className="text-sm font-semibold">No duplicates found.</p>
                 </div>
               )}
               {!duplicatesLoading && duplicates && duplicates.groups?.length > 0 && (
                 <>
-                  <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl p-3 text-xs text-amber-800 dark:text-amber-300">
+                  <div className="bg-[#E9D9B4]/40 dark:bg-amber-500/10 border border-[#D9C9A8] dark:border-amber-500/20 rounded-xl p-3 text-xs text-[#9C7530] dark:text-[#C89B4B]">
                     <span className="font-semibold">{duplicates.total_groups}</span> duplicate group{duplicates.total_groups !== 1 ? 's' : ''} found.
                   </div>
                   <div className="space-y-3">
                     {duplicates.groups.map((g) => (
                       <div
                         key={g.md5}
-                        className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden"
+                        className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden"
                       >
-                        <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
+                        <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
                           <div className="min-w-0">
-                            <span className="text-[10px] font-mono text-slate-400">MD5</span>
-                            <span className="ml-2 font-mono text-[11px] text-slate-700 dark:text-slate-300 break-all">{g.md5}</span>
+                            <span className="text-[10px] font-mono text-stone-500 dark:text-stone-400">MD5</span>
+                            <span className="ml-2 font-mono text-[11px] text-stone-700 dark:text-stone-300 break-all">{g.md5}</span>
                           </div>
-                          <span className="text-[11px] font-bold text-red-600 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-bold text-destructive bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] px-2 py-0.5 rounded">
                             {g.count} copies
                           </span>
                         </div>
@@ -909,39 +909,39 @@ export default function R2ImageManager() {
               {statsLoading && <Spinner label="Loading stats…" />}
               {!statsLoading && stats && (
                 <div className="space-y-4">
-                  <p className="text-[12px] text-slate-500 dark:text-slate-400 px-1">
+                  <p className="text-[12px] text-stone-500 dark:text-stone-400 px-1">
                     Images linked to database records for <span className="font-semibold">{currentFirmId}</span>.
                     Invoice count is firm-scoped; voucher and entry counts are shared.
                   </p>
 
                   {/* Stat cards — click to jump to the relevant tab */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <StatCard icon={Image}     label="Invoice Images"       count={stats.invoice_images}    colorClass="bg-emerald-600" onClick={() => setTab('invoices')} />
-                    <StatCard icon={Sparkles}  label="Entry Images"         count={stats.entry_images}      colorClass="bg-blue-600"    onClick={() => setTab('entries')} />
-                    <StatCard icon={Package}   label="Settlement Vouchers"  count={stats.settlement_images} colorClass="bg-violet-600"  onClick={() => setTab('vouchers')} />
-                    <StatCard icon={RotateCcw} label="Return Photos"        count={stats.return_images}     colorClass="bg-orange-600"  onClick={() => setTab('vouchers')} />
+                    <StatCard icon={Image}     label="Invoice Images"       count={stats.invoice_images}    colorClass="bg-[hsl(var(--success))]" onClick={() => setTab('invoices')} />
+                    <StatCard icon={Sparkles}  label="Entry Images"         count={stats.entry_images}      colorClass="bg-[#F1ECE3] dark:bg-[#2A231D]"    onClick={() => setTab('entries')} />
+                    <StatCard icon={Package}   label="Settlement Vouchers"  count={stats.settlement_images} colorClass="bg-[#F1ECE3] dark:bg-[#2A231D]"  onClick={() => setTab('vouchers')} />
+                    <StatCard icon={RotateCcw} label="Return Photos"        count={stats.return_images}     colorClass="bg-[#B58A3A]"  onClick={() => setTab('vouchers')} />
                   </div>
 
                   {/* Total */}
-                  <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-5 flex items-center gap-4">
-                    <Database size={20} className="text-slate-400 flex-shrink-0" />
+                  <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl p-5 flex items-center gap-4">
+                    <Database size={20} className="text-stone-500 dark:text-stone-400 flex-shrink-0" />
                     <div>
-                      <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">{stats.total}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Total images linked in the database</p>
+                      <p className="text-2xl font-bold text-stone-900 dark:text-white tabular-nums">{stats.total}</p>
+                      <p className="text-xs text-stone-500 dark:text-stone-400">Total images linked in the database</p>
                     </div>
                   </div>
 
                   {/* Orphaned callout */}
-                  <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl p-4 flex items-start gap-3">
-                    <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div className="bg-[#E9D9B4]/40 dark:bg-amber-500/10 border border-[#D9C9A8] dark:border-amber-500/20 rounded-xl p-4 flex items-start gap-3">
+                    <AlertTriangle size={16} className="text-[#9C7530] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Check for orphaned files</p>
-                      <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
+                      <p className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B]">Check for orphaned files</p>
+                      <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] mt-0.5">
                         Files in R2 not linked to any record waste storage space. Run an orphaned scan to find and remove them.
                       </p>
                       <button
                         onClick={() => setTab('orphaned')}
-                        className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-400 underline underline-offset-2"
+                        className="mt-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] underline underline-offset-2"
                       >
                         Go to Orphaned tab →
                       </button>
@@ -958,7 +958,7 @@ export default function R2ImageManager() {
 
               {/* Not scanned yet */}
               {orphaned === null && !orphanedLoading && (
-                <div className="flex flex-col items-center justify-center py-20 gap-4 text-slate-400 dark:text-slate-500">
+                <div className="flex flex-col items-center justify-center py-20 gap-4 text-stone-500 dark:text-stone-400">
                   <HardDrive size={40} className="opacity-40" />
                   <p className="text-sm font-medium">No scan run yet</p>
                   <p className="text-xs text-center max-w-xs">
@@ -967,7 +967,7 @@ export default function R2ImageManager() {
                   </p>
                   <button
                     onClick={runOrphanedScan}
-                    className="mt-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl transition-colors"
+                    className="mt-2 px-5 py-2.5 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] text-sm font-semibold rounded-xl transition-colors"
                   >
                     Run Orphaned Scan
                   </button>
@@ -976,10 +976,10 @@ export default function R2ImageManager() {
 
               {/* Scanning */}
               {orphanedLoading && (
-                <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
+                <div className="flex flex-col items-center justify-center py-20 gap-3 text-stone-500 dark:text-stone-400">
                   <RefreshCw size={28} className="animate-spin" />
                   <span className="text-sm">Scanning R2 bucket…</span>
-                  <span className="text-xs text-center max-w-xs text-slate-400">
+                  <span className="text-xs text-center max-w-xs text-stone-500 dark:text-stone-400">
                     Listing all bucket files and comparing against every database reference.
                   </span>
                 </div>
@@ -990,34 +990,34 @@ export default function R2ImageManager() {
                 <>
                   {/* Summary row */}
                   <div className="grid grid-cols-3 gap-3">
-                    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-4 text-center">
-                      <p className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">{orphaned.total_r2_files}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">Total in R2</p>
+                    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-xl p-4 text-center">
+                      <p className="text-xl font-bold text-stone-900 dark:text-white tabular-nums">{orphaned.total_r2_files}</p>
+                      <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Total in R2</p>
                     </div>
-                    <div className="bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl p-4 text-center">
-                      <p className="text-xl font-bold text-emerald-600 tabular-nums">{orphaned.total_referenced}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">Linked in DB</p>
+                    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-xl p-4 text-center">
+                      <p className="text-xl font-bold text-[hsl(var(--success))] tabular-nums">{orphaned.total_referenced}</p>
+                      <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Linked in DB</p>
                     </div>
-                    <div className={`border rounded-xl p-4 text-center ${orphaned.total_orphaned > 0 ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/20' : 'bg-white dark:bg-white/[0.03] border-slate-200 dark:border-white/10'}`}>
-                      <p className={`text-xl font-bold tabular-nums ${orphaned.total_orphaned > 0 ? 'text-red-600' : 'text-slate-900 dark:text-white'}`}>
+                    <div className={`border rounded-xl p-4 text-center ${orphaned.total_orphaned > 0 ? 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)]' : 'bg-white dark:bg-white/[0.03] border-stone-200 dark:border-white/10'}`}>
+                      <p className={`text-xl font-bold tabular-nums ${orphaned.total_orphaned > 0 ? 'text-destructive' : 'text-stone-900 dark:text-white'}`}>
                         {orphaned.total_orphaned}
                       </p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">Orphaned · {orphaned.total_size_mb} MB</p>
+                      <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">Orphaned · {orphaned.total_size_mb} MB</p>
                     </div>
                   </div>
 
                   {(orphaned.protected_recent > 0 || orphaned.protected_system > 0) && (
-                    <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="px-1 text-xs text-stone-500 dark:text-stone-400">
                       Protected: {orphaned.protected_recent || 0} fresh upload{orphaned.protected_recent === 1 ? '' : 's'} and {orphaned.protected_system || 0} system file{orphaned.protected_system === 1 ? '' : 's'}.
                     </p>
                   )}
 
                   {/* All clean */}
                   {orphaned.total_orphaned === 0 && (
-                    <div className="flex flex-col items-center py-12 gap-3 text-emerald-600 dark:text-emerald-400">
+                    <div className="flex flex-col items-center py-12 gap-3 text-[hsl(var(--success))]">
                       <CheckCircle size={36} />
                       <p className="text-sm font-semibold">All R2 files are linked — no orphans found!</p>
-                      <button onClick={runOrphanedScan} className="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-1 mt-1">
+                      <button onClick={runOrphanedScan} className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 flex items-center gap-1 mt-1">
                         <RefreshCw size={10} /> Re-scan
                       </button>
                     </div>
@@ -1027,10 +1027,10 @@ export default function R2ImageManager() {
                   {orphaned.total_orphaned > 0 && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between px-1">
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        <p className="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">
                           {orphaned.orphaned.length} orphaned file{orphaned.orphaned.length !== 1 ? 's' : ''}
                         </p>
-                        <button onClick={runOrphanedScan} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex items-center gap-1">
+                        <button onClick={runOrphanedScan} className="text-xs text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 flex items-center gap-1">
                           <RefreshCw size={10} /> Re-scan
                         </button>
                       </div>

@@ -41,22 +41,22 @@ export default function BillingPipeline() {
   };
 
   return (
-    <div className="bg-white border-b border-slate-100">
+    <div className="bg-white border-b border-stone-100">
       <div className="flex items-center justify-between px-4 py-2 gap-2">
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-slate-500 hover:text-slate-700 transition-colors touch-manipulation active:scale-[0.97] min-h-[44px]"
+          className="flex items-center gap-2 text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-300 transition-colors touch-manipulation active:scale-[0.97] min-h-[44px]"
           aria-label="Back to dashboard"
         >
-          <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-stone-100 flex items-center justify-center">
             <ArrowLeft size={14} />
           </div>
           <span className="text-xs font-medium hidden sm:inline">Dashboard</span>
         </button>
         {stats && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 whitespace-nowrap">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[hsl(var(--success)/0.08)]">
+            <div className="w-1.5 h-1.5 rounded-full bg-[hsl(var(--success))] animate-pulse" />
+            <span className="text-[10px] sm:text-xs font-semibold text-[hsl(var(--success))] whitespace-nowrap">
               Today: {stats.today_count} bill{stats.today_count !== 1 ? 's' : ''} · {fmt(stats.today_amount)}
             </span>
           </div>

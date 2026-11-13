@@ -44,32 +44,32 @@ function computeHSN(purity, addons = []) {
   return hasDecorative ? '71131940' : '71131910';
 }
 const ADDON_TYPES = [
-  { type: 'Diamond', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-blue-50 text-blue-600' },
-  { type: 'Swaroski', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-violet-50 text-violet-600' },
-  { type: 'Poto', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-cyan-50 text-cyan-600' },
-  { type: 'Moti', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-pink-50 text-pink-600' },
-  { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-emerald-50 text-emerald-600' },
-  { type: 'Oxodized', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700' },
-  { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-rose-50 text-rose-600' },
-  { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-purple-50 text-purple-600' },
-  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE, color: 'bg-orange-50 text-orange-600' },
-  { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-gray-50 text-gray-600' },
+  { type: 'Diamond', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Swaroski', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Poto', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Moti', icon: Diamond, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive' },
+  { type: 'Rhodium', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' },
+  { type: 'Oxodized', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-stone-100 text-stone-700 dark:text-stone-300' },
+  { type: 'Color Painting', icon: Sparkles, hasWeight: false, hasQty: false, defaultRate: 0, color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive' },
+  { type: 'Kundan', icon: Sparkles, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' },
+  { type: 'Hallmark', icon: Tag, hasWeight: false, hasQty: true, defaultRate: HALLMARK_RATE_PER_PIECE, color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]' },
+  { type: 'Other', icon: Plus, hasWeight: true, hasQty: true, defaultRate: 0, color: 'bg-stone-50 text-stone-600 dark:text-stone-300' },
 ];
 const EMPTY_ADDON = { addon_type: '', label: '', quantity: 1, weight: 0, rate: 0, amount: 0 };
 const PURITY_COLORS = {
-  '24K': 'bg-yellow-100 text-yellow-800 border border-yellow-300',
-  '24K Bar': 'bg-yellow-200 text-yellow-900 border border-yellow-500',
-  '24K Coin': 'bg-yellow-200 text-yellow-900 border border-yellow-500',
-  '22K': 'bg-amber-100 text-amber-800 border border-amber-400',
-  '21K': 'bg-yellow-100 text-yellow-800 border border-yellow-300',
-  '20K': 'bg-orange-100 text-orange-700 border border-orange-300',
-  '18K': 'bg-purple-100 text-purple-700 border border-purple-300',
-  '14K': 'bg-blue-100 text-blue-700 border border-blue-300',
-  '9K': 'bg-pink-100 text-pink-700 border border-pink-300',
-  'Silver': 'bg-slate-200 text-slate-700 border border-slate-400',
-  '999 Silver Bar': 'bg-slate-300 text-slate-800 border border-slate-500',
-  '98 Silver Chorsa': 'bg-slate-200 text-slate-800 border border-slate-400',
-  'Platinum': 'bg-gray-200 text-gray-700 border border-gray-400',
+  '24K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '24K Bar': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '24K Coin': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '22K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '21K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '20K': 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]',
+  '18K': 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border border-border',
+  '14K': 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border border-border',
+  '9K': 'bg-[hsl(var(--destructive)/0.08)] text-destructive border border-[hsl(var(--destructive)/0.3)]',
+  'Silver': 'bg-stone-200 text-stone-700 dark:text-stone-300 border border-stone-400',
+  '999 Silver Bar': 'bg-stone-300 text-stone-800 dark:text-stone-100 border border-stone-500',
+  '98 Silver Chorsa': 'bg-stone-200 text-stone-800 dark:text-stone-100 border border-stone-400',
+  'Platinum': 'bg-stone-200 text-stone-700 dark:text-stone-300 border border-stone-400',
 };
 // PURITY_HSN_MAP removed — now computed dynamically via computeHSN(purity, addons)
 const EMPTY_ITEM = {
@@ -137,9 +137,9 @@ function fmtINR(n) { return (n || 0).toLocaleString('en-IN', { maximumFractionDi
 function Input({ label, required, error, className = '', ...props }) {
   return (
     <div className={className}>
-      {label && <label className="block text-xs font-medium text-slate-500 mb-1">{label} {required && <span className="text-emerald-600">*</span>}</label>}
-      <input {...props} className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${error ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
-      {error && <p className="text-[11px] text-red-500 mt-0.5">{error}</p>}
+      {label && <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">{label} {required && <span className="text-[hsl(var(--success))]">*</span>}</label>}
+      <input {...props} className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-colors focus:outline-none focus:ring-0 ${error ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] focus:border-[hsl(var(--destructive)/0.3)]' : 'border-stone-200 bg-white focus:border-[hsl(var(--success)/0.3)]'}`} />
+      {error && <p className="text-[11px] text-destructive mt-0.5">{error}</p>}
     </div>
   );
 }
@@ -151,10 +151,10 @@ function StepProgress({ current }) {
   return (
     <div className="bg-white px-4 sm:px-6 py-3">
       <div className="flex gap-1.5 mb-2">
-        {[0, 1, 2].map(i => <div key={i} className={`h-1 flex-1 rounded-full transition-all duration-500 ${i <= idx ? 'bg-emerald-500' : 'bg-slate-200'}`} />)}
+        {[0, 1, 2].map(i => <div key={i} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= idx ? 'bg-[hsl(var(--success))]' : 'bg-stone-200'}`} />)}
       </div>
       <div className="flex justify-between text-[10px] font-medium">
-        {labels.map((l, i) => <span key={l} className={i <= idx ? 'text-emerald-600' : 'text-slate-400'}>{l}</span>)}
+        {labels.map((l, i) => <span key={l} className={i <= idx ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}>{l}</span>)}
       </div>
     </div>
   );
@@ -209,7 +209,7 @@ function CustomerSearch({ onSelect }) {
   return (
     <div ref={ref} className="relative">
       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" size={17} />
         <input value={q} onChange={e => { const value = e.target.value; requestRef.current += 1; setQ(value); setShow(value.trim() === ''); setSearched(false); setLoading(false); setActive(-1); clearTimeout(timer.current); timer.current = setTimeout(() => search(value), 300); }}
           onFocus={() => { if (hasQuery ? searched : recent.length > 0) setShow(true); }}
           onKeyDown={onKeyDown}
@@ -220,44 +220,44 @@ function CustomerSearch({ onSelect }) {
           aria-controls="pos-customer-search-results"
           aria-autocomplete="list"
           autoComplete="off"
-          className="w-full h-11 pl-10 pr-10 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition-all" />
-        {loading && <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-emerald-600" size={16} />}
+          className="w-full h-11 pl-10 pr-10 bg-stone-50 border border-stone-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] focus:bg-white focus:ring-2 focus:ring-ring transition-colors" />
+        {loading && <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-[hsl(var(--success))]" size={16} />}
       </div>
       {menuOpen && (
-        <div id="pos-customer-search-results" className="absolute z-30 w-full mt-2 overflow-hidden bg-white rounded-lg border border-slate-200 shadow-xl shadow-slate-900/10">
-          <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-100">
-            <span className="text-[10px] font-bold uppercase text-slate-500">{hasQuery ? 'Existing customers' : 'Recent searches'}</span>
-            <span className="text-[10px] text-slate-400">{hasQuery ? `${results.length} found` : `${recent.length} recent`}</span>
+        <div id="pos-customer-search-results" className="absolute z-30 w-full mt-2 overflow-hidden bg-white rounded-lg border border-stone-200 shadow-xl shadow-card">
+          <div className="flex items-center justify-between px-3 py-2 bg-stone-50 border-b border-stone-100">
+            <span className="text-[10px] font-bold uppercase text-stone-500 dark:text-stone-400">{hasQuery ? 'Existing customers' : 'Recent searches'}</span>
+            <span className="text-[10px] text-stone-500 dark:text-stone-400">{hasQuery ? `${results.length} found` : `${recent.length} recent`}</span>
           </div>
           {hasQuery ? (results.length > 0 ? (
-            <div role="listbox" className="max-h-72 overflow-auto divide-y divide-slate-100">
+            <div role="listbox" className="max-h-72 overflow-auto divide-y divide-stone-100">
               {results.map((c, index) => (
                 <button type="button" role="option" aria-selected={index === active} key={c.id} onMouseEnter={() => setActive(index)} onClick={() => choose(c)}
-                  className={`group w-full min-h-[58px] text-left px-3 py-2.5 focus:outline-none transition-colors ${index === active ? 'bg-emerald-50' : 'hover:bg-emerald-50 focus:bg-emerald-50'}`}>
+                  className={`group w-full min-h-[58px] text-left px-3 py-2.5 focus:outline-none transition-colors ${index === active ? 'bg-[hsl(var(--success)/0.08)]' : 'hover:bg-[hsl(var(--success)/0.08)] focus:bg-[hsl(var(--success)/0.08)]'}`}>
                   <div className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-700"><User size={16} /></span>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-stone-100 text-stone-500 dark:text-stone-400 group-hover:bg-[hsl(var(--success)/0.08)] group-hover:text-[hsl(var(--success))]"><User size={16} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-slate-800">{[c.prefix, c.name].filter(Boolean).join(' ')}</span>
-                      <span className="mt-0.5 block truncate text-[11px] text-slate-500">{[c.contact, c.city, c.community].filter(Boolean).join(' · ') || 'No contact details'}</span>
+                      <span className="block truncate text-sm font-semibold text-stone-800 dark:text-stone-100">{[c.prefix, c.name].filter(Boolean).join(' ')}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-stone-500 dark:text-stone-400">{[c.contact, c.city, c.community].filter(Boolean).join(' · ') || 'No contact details'}</span>
                     </span>
-                    <ChevronRight size={16} className="shrink-0 text-slate-300 group-hover:text-emerald-600" />
+                    <ChevronRight size={16} className="shrink-0 text-stone-300 group-hover:text-[hsl(var(--success))]" />
                   </div>
                 </button>
               ))}
             </div>
           ) : (
             <div className="px-4 py-4 text-center">
-              <p className="text-sm font-semibold text-slate-700">No existing customer found</p>
-              <p className="mt-0.5 text-xs text-slate-500">Enter the new customer details below.</p>
+              <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">No existing customer found</p>
+              <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">Enter the new customer details below.</p>
             </div>
           )) : (
-            <div role="listbox" className="max-h-72 overflow-auto divide-y divide-slate-100">
+            <div role="listbox" className="max-h-72 overflow-auto divide-y divide-stone-100">
               {recent.map((term, index) => (
                 <button type="button" role="option" aria-selected={index === active} key={term} onMouseEnter={() => setActive(index)} onClick={() => applyRecent(term)}
-                  className={`group flex w-full min-h-[44px] items-center gap-3 px-3 py-2.5 text-left focus:outline-none transition-colors ${index === active ? 'bg-emerald-50' : 'hover:bg-emerald-50 focus:bg-emerald-50'}`}>
-                  <Search size={15} className="shrink-0 text-slate-400 group-hover:text-emerald-600" />
-                  <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{term}</span>
-                  <ChevronRight size={15} className="shrink-0 text-slate-300 group-hover:text-emerald-600" />
+                  className={`group flex w-full min-h-[44px] items-center gap-3 px-3 py-2.5 text-left focus:outline-none transition-colors ${index === active ? 'bg-[hsl(var(--success)/0.08)]' : 'hover:bg-[hsl(var(--success)/0.08)] focus:bg-[hsl(var(--success)/0.08)]'}`}>
+                  <Search size={15} className="shrink-0 text-stone-500 dark:text-stone-400 group-hover:text-[hsl(var(--success))]" />
+                  <span className="min-w-0 flex-1 truncate text-sm text-stone-700 dark:text-stone-300">{term}</span>
+                  <ChevronRight size={15} className="shrink-0 text-stone-300 group-hover:text-[hsl(var(--success))]" />
                 </button>
               ))}
             </div>
@@ -803,32 +803,32 @@ export default function POS() {
 
   // ─── Bill Summary Component ────────────────────────────────────────────────
   const Summary = ({ className = '' }) => (
-    <div className={`bg-slate-800 rounded-2xl p-4 sm:p-5 ${className}`}>
-      <h3 className="text-xs font-semibold text-slate-400 mb-3 uppercase tracking-wider">Bill Summary</h3>
-      {items.length === 0 ? <p className="text-xs text-slate-500 text-center py-6">No items yet</p> : (
+    <div className={`bg-stone-800 rounded-2xl p-4 sm:p-5 ${className}`}>
+      <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-3 uppercase tracking-wider">Bill Summary</h3>
+      {items.length === 0 ? <p className="text-xs text-stone-500 dark:text-stone-400 text-center py-6">No items yet</p> : (
         <div className="space-y-1.5 mb-3">{items.map((it, i) => (
-          <div key={i} className="flex justify-between text-xs"><span className="text-slate-400 truncate mr-2">{it.description} ×{it.qty}</span><span className="text-slate-300">₹{fmtINR(it.total_value)}</span></div>
+          <div key={i} className="flex justify-between text-xs"><span className="text-stone-500 dark:text-stone-400 truncate mr-2">{it.description} ×{it.qty}</span><span className="text-stone-300">₹{fmtINR(it.total_value)}</span></div>
         ))}</div>
       )}
-      <div className="border-t border-slate-700 pt-3 space-y-1">
-        <div className="flex justify-between text-xs text-slate-400"><span>Subtotal</span><span>₹{fmtINR(subtotal)}</span></div>
+      <div className="border-t border-stone-700 pt-3 space-y-1">
+        <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400"><span>Subtotal</span><span>₹{fmtINR(subtotal)}</span></div>
         {!isSecondFirmMode && (taxMode === 'igst' ? (
-          <div className="flex justify-between text-xs text-blue-400"><span>IGST 3% <span className="opacity-60">(inter-state)</span></span><span>₹{fmtINR(igstT)}</span></div>
+          <div className="flex justify-between text-xs text-[#5C4A3F] dark:text-[#CBBBA9]"><span>IGST 3% <span className="opacity-60">(inter-state)</span></span><span>₹{fmtINR(igstT)}</span></div>
         ) : (
-          <div className="flex justify-between text-xs text-slate-500"><span>GST 3% <span className="opacity-60">(CGST 1.5% + SGST 1.5%)</span></span><span>₹{fmtINR(cgstT + sgstT)}</span></div>
+          <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400"><span>GST 3% <span className="opacity-60">(CGST 1.5% + SGST 1.5%)</span></span><span>₹{fmtINR(cgstT + sgstT)}</span></div>
         ))}
-        {isB2B && <div className="flex items-center gap-1 text-[10px] text-blue-400 mt-1"><span className="bg-blue-500/20 px-1.5 py-0.5 rounded">B2B</span><span>{customer.gstin}</span></div>}
-        {discount > 0 && <div className="flex justify-between text-xs text-red-400"><span>Discount</span><span>-₹{fmtINR(discount)}</span></div>}
-        {advance > 0 && <div className="flex justify-between text-xs text-amber-400"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
-        {roundOff !== 0 && <div className="flex justify-between text-xs text-slate-500"><span>Round off</span><span>{roundOff > 0 ? '+' : ''}₹{roundOff.toFixed(2)}</span></div>}
+        {isB2B && <div className="flex items-center gap-1 text-[10px] text-[#5C4A3F] dark:text-[#CBBBA9] mt-1"><span className="bg-muted px-1.5 py-0.5 rounded">B2B</span><span>{customer.gstin}</span></div>}
+        {discount > 0 && <div className="flex justify-between text-xs text-destructive"><span>Discount</span><span>-₹{fmtINR(discount)}</span></div>}
+        {advance > 0 && <div className="flex justify-between text-xs text-[#9C7530] dark:text-[#C89B4B]"><span>Advance</span><span>-₹{fmtINR(advance)}</span></div>}
+        {roundOff !== 0 && <div className="flex justify-between text-xs text-stone-500 dark:text-stone-400"><span>Round off</span><span>{roundOff > 0 ? '+' : ''}₹{roundOff.toFixed(2)}</span></div>}
       </div>
-      <div className="flex justify-between items-end mt-3 pt-3 border-t border-slate-700">
-        <span className="text-xs font-semibold text-slate-400">Grand Total</span>
-        <span className="text-2xl font-bold text-emerald-400">₹{fmtINR(grandTotal)}</span>
+      <div className="flex justify-between items-end mt-3 pt-3 border-t border-stone-700">
+        <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">Grand Total</span>
+        <span className="text-2xl font-bold text-[hsl(var(--success))]">₹{fmtINR(grandTotal)}</span>
       </div>
-      {advance > 0 && <div className="flex justify-between text-xs mt-1 text-amber-400 font-semibold"><span>Net Payable</span><span>₹{fmtINR(netPayable)}</span></div>}
+      {advance > 0 && <div className="flex justify-between text-xs mt-1 text-[#9C7530] dark:text-[#C89B4B] font-semibold"><span>Net Payable</span><span>₹{fmtINR(netPayable)}</span></div>}
       {step === 'payment' && totalPaid > 0 && balanceDue !== 0 && (
-        <div className={`flex justify-between text-xs mt-1 font-bold ${balanceDue > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+        <div className={`flex justify-between text-xs mt-1 font-bold ${balanceDue > 0 ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-[hsl(var(--success))]'}`}>
           <span>{balanceDue > 0 ? 'Balance Due' : 'Advance (CR)'}</span><span>₹{fmtINR(Math.abs(balanceDue))}</span>
         </div>
       )}
@@ -837,54 +837,54 @@ export default function POS() {
 
   // ═══ DONE SCREEN ═══
   if (step === 'done') return (
-    <div className="min-h-[calc(100vh-64px)] bg-gradient-to-b from-emerald-50 via-white to-white flex items-center justify-center p-4">
+    <div className="min-h-[calc(100vh-64px)] bg-[hsl(var(--success)/0.08)] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
         <div className="text-center p-8">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-400 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-emerald-500/30">
+          <div className="w-16 h-16 rounded-full bg-[hsl(var(--success))] flex items-center justify-center mx-auto mb-4 shadow-lg shadow-card">
             <CheckCircle size={32} className="text-white" />
           </div>
-          <h2 className="text-xl font-bold text-slate-900">Invoice Created!</h2>
-          <span className="inline-block mt-2 px-4 py-1 bg-emerald-50 rounded-full text-emerald-700 text-sm font-bold">{finalInvoice?.invoice_number}</span>
-          <p className="text-slate-500 text-sm mt-1">{customer.name}{customer.father_name ? ` · S/o ${customer.father_name}` : ''}</p>
-          <p className="text-3xl font-extrabold text-slate-900 mt-2">₹{fmtINR(grandTotal)}</p>
+          <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">Invoice Created!</h2>
+          <span className="inline-block mt-2 px-4 py-1 bg-[hsl(var(--success)/0.08)] rounded-full text-[hsl(var(--success))] text-sm font-bold">{finalInvoice?.invoice_number}</span>
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-1">{customer.name}{customer.father_name ? ` · S/o ${customer.father_name}` : ''}</p>
+          <p className="text-3xl font-extrabold text-stone-900 dark:text-stone-100 mt-2">₹{fmtINR(grandTotal)}</p>
         </div>
         <div className="grid grid-cols-3 gap-2 px-6 pb-2">
-          <button onClick={openPDF} className="flex items-center justify-center gap-2 py-3 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><Printer size={16} /> Print</button>
+          <button onClick={openPDF} className="flex items-center justify-center gap-2 py-3 bg-stone-800 text-white rounded-xl text-sm font-semibold hover:bg-stone-700 transition-colors"><Printer size={16} /> Print</button>
           <button onClick={() => {
             const text = `Invoice: ${finalInvoice?.invoice_number}\nCustomer: ${customer.name}\nAmount: ₹${fmtINR(grandTotal)}\n\nNavrang Jewellers\nOpp. COCO Bank, Choksi Bazar, Junagadh\n9429420243`;
             if (navigator.share) navigator.share({ title: `Invoice ${finalInvoice?.invoice_number}`, text });
             else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-          }} className="flex items-center justify-center gap-2 py-3 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 transition-colors">
+          }} className="flex items-center justify-center gap-2 py-3 bg-[hsl(var(--success))] text-white rounded-xl text-sm font-semibold hover:bg-[hsl(var(--success))] transition-colors">
             <Share2 size={16} /> WhatsApp
           </button>
-          <button onClick={reset} className="flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 transition-colors shadow-md shadow-emerald-600/20"><Plus size={16} /> New Bill</button>
+          <button onClick={reset} className="flex items-center justify-center gap-2 py-3 bg-[hsl(var(--success))] text-white rounded-xl text-sm font-semibold transition-colors shadow-md shadow-card"><Plus size={16} /> New Bill</button>
         </div>
         <div className="grid grid-cols-2 gap-2 px-6 pb-4">
-          <button onClick={() => navigate('/invoices')} className="flex items-center justify-center gap-2 py-2.5 border-2 border-slate-200 text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50"><FileText size={14} /> All Invoices</button>
-          <button onClick={() => navigate('/')} className="flex items-center justify-center gap-2 py-2.5 border-2 border-slate-200 text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50"><Home size={14} /> Dashboard</button>
+          <button onClick={() => navigate('/invoices')} className="flex items-center justify-center gap-2 py-2.5 border-2 border-stone-200 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-medium hover:bg-stone-50"><FileText size={14} /> All Invoices</button>
+          <button onClick={() => navigate('/')} className="flex items-center justify-center gap-2 py-2.5 border-2 border-stone-200 text-stone-600 dark:text-stone-300 rounded-xl text-xs font-medium hover:bg-stone-50"><Home size={14} /> Dashboard</button>
         </div>
         {items.length > 0 && (
-          <div className="px-6 pb-4 border-t border-slate-100 pt-4">
-            <h4 className="text-xs font-semibold text-slate-500 mb-2">Certificates</h4>
+          <div className="px-6 pb-4 border-t border-stone-100 pt-4">
+            <h4 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-2">Certificates</h4>
             {items.map((it, i) => (
-              <div key={i} className="flex items-center justify-between py-1.5 border-b border-slate-50 last:border-0">
-                <span className="text-xs text-slate-700">{it.description} · {it.purity}{it.huid ? ` · ${it.huid}` : ''}</span>
-                <button onClick={() => openCert(i)} className="text-[10px] font-semibold text-emerald-600 border border-emerald-300 rounded-md px-2 py-0.5 hover:bg-emerald-50">Certificate</button>
+              <div key={i} className="flex items-center justify-between py-1.5 border-b border-stone-50 last:border-0">
+                <span className="text-xs text-stone-700 dark:text-stone-300">{it.description} · {it.purity}{it.huid ? ` · ${it.huid}` : ''}</span>
+                <button onClick={() => openCert(i)} className="text-[10px] font-semibold text-[hsl(var(--success))] border border-[hsl(var(--success)/0.3)] rounded-md px-2 py-0.5 hover:bg-[hsl(var(--success)/0.08)]">Certificate</button>
               </div>
             ))}
           </div>
         )}
-        <div className="px-6 pb-6 border-t border-slate-100 pt-4">
+        <div className="px-6 pb-6 border-t border-stone-100 pt-4">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-semibold text-slate-500">Connected Bills</h4>
-            <button onClick={() => setShowConnect(!showConnect)} className="text-xs font-semibold text-emerald-600">{showConnect ? 'Close' : '+ Connect'}</button>
+            <h4 className="text-xs font-semibold text-stone-500 dark:text-stone-400">Connected Bills</h4>
+            <button onClick={() => setShowConnect(!showConnect)} className="text-xs font-semibold text-[hsl(var(--success))]">{showConnect ? 'Close' : '+ Connect'}</button>
           </div>
-          {showConnect && <div className="mb-2"><input value={connectQ} onChange={e => { setConnectQ(e.target.value); searchConnect(e.target.value); }} placeholder="Search invoice..." className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
-            {connectResults.length > 0 && <div className="border border-slate-200 rounded-lg mt-1 overflow-hidden">{connectResults.map(b => (
-              <button key={b.id} onClick={() => connectBill(b.id)} className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-xs border-b last:border-0 flex justify-between"><span className="font-semibold">{b.invoice_number} <span className="text-slate-400">{b.customer_name}</span></span><span className="text-slate-500">₹{fmtINR(b.grand_total)}</span></button>
+          {showConnect && <div className="mb-2"><input value={connectQ} onChange={e => { setConnectQ(e.target.value); searchConnect(e.target.value); }} placeholder="Search invoice..." className="w-full border-2 border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
+            {connectResults.length > 0 && <div className="border border-stone-200 rounded-lg mt-1 overflow-hidden">{connectResults.map(b => (
+              <button key={b.id} onClick={() => connectBill(b.id)} className="w-full text-left px-3 py-2 hover:bg-[hsl(var(--success)/0.08)] text-xs border-b last:border-0 flex justify-between"><span className="font-semibold">{b.invoice_number} <span className="text-stone-500 dark:text-stone-400">{b.customer_name}</span></span><span className="text-stone-500 dark:text-stone-400">₹{fmtINR(b.grand_total)}</span></button>
             ))}</div>}
           </div>}
-          {connectedBills.map(b => <div key={b.id} className="flex justify-between px-3 py-2 bg-emerald-50 rounded-lg mb-1 text-xs"><span className="font-semibold text-emerald-800">{b.invoice_number} · {b.customer_name}</span><span className="text-emerald-600">₹{fmtINR(b.grand_total)}</span></div>)}
+          {connectedBills.map(b => <div key={b.id} className="flex justify-between px-3 py-2 bg-[hsl(var(--success)/0.08)] rounded-lg mb-1 text-xs"><span className="font-semibold text-[hsl(var(--success))]">{b.invoice_number} · {b.customer_name}</span><span className="text-[hsl(var(--success))]">₹{fmtINR(b.grand_total)}</span></div>)}
         </div>
       </div>
     </div>
@@ -892,7 +892,7 @@ export default function POS() {
 
   // ═══ MAIN LAYOUT ═══
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] bg-gradient-to-b from-slate-50 to-blue-50/30">
+    <div className="flex flex-col h-[calc(100vh-64px)] bg-muted">
       <BillingPipeline active="pos" collapsed={true} />
       <StepProgress current={step} />
 
@@ -903,8 +903,8 @@ export default function POS() {
           {/* ═══ CUSTOMER ═══ */}
           {step === 'customer' && (
             <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-                <div className="flex items-center gap-2 mb-3"><Search size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">Find Customer</span></div>
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+                <div className="flex items-center gap-2 mb-3"><Search size={16} className="text-[hsl(var(--success))]" /><span className="text-sm font-semibold text-stone-800 dark:text-stone-100">Find Customer</span></div>
                 <CustomerSearch onSelect={selectCustomer} />
               </div>
               {selectedCustomerId && (
@@ -917,16 +917,16 @@ export default function POS() {
                   }}
                 />
               )}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-4">
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4 space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2"><User size={16} className="text-emerald-600" /><span className="text-sm font-semibold text-slate-800">{customerType === 'firm' ? 'Firm Details (B2B)' : 'Customer Details'}</span></div>
-                  <div className="flex bg-slate-100 rounded-lg p-0.5">
+                  <div className="flex items-center gap-2"><User size={16} className="text-[hsl(var(--success))]" /><span className="text-sm font-semibold text-stone-800 dark:text-stone-100">{customerType === 'firm' ? 'Firm Details (B2B)' : 'Customer Details'}</span></div>
+                  <div className="flex bg-stone-100 rounded-lg p-0.5">
                     <button onClick={() => { setCustomerType('individual'); setCustomer(p => ({ ...p, gstin: '', business_name: '' })); }}
-                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all ${customerType === 'individual' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}>
+                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-colors ${customerType === 'individual' ? 'bg-[hsl(var(--success))] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>
                       👤 Individual
                     </button>
                     <button onClick={() => setCustomerType('firm')}
-                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all ${customerType === 'firm' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500'}`}>
+                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-colors ${customerType === 'firm' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>
                       🏢 Firm (GST)
                     </button>
                   </div>
@@ -934,9 +934,9 @@ export default function POS() {
 
                 {/* Firm mode: GSTIN at the top, prominent */}
                 {customerType === 'firm' && (
-                  <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 space-y-2">
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-blue-700 uppercase tracking-wider">
-                      🏢 GST Registration {isB2B && <span className="ml-auto bg-blue-600 text-white px-2 py-0.5 rounded text-[9px]">{taxMode === 'igst' ? 'IGST 3%' : 'CGST+SGST 3%'}</span>}
+                  <div className="bg-[#F1ECE3] dark:bg-[#2A231D] border-2 border-border rounded-lg p-3 space-y-2">
+                    <div className="flex items-center gap-2 text-[10px] font-bold text-[#5C4A3F] dark:text-[#CBBBA9] uppercase tracking-wider">
+                      🏢 GST Registration {isB2B && <span className="ml-auto bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] px-2 py-0.5 rounded text-[9px]">{taxMode === 'igst' ? 'IGST 3%' : 'CGST+SGST 3%'}</span>}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
@@ -952,22 +952,22 @@ export default function POS() {
                           }}
                           placeholder="GSTIN — 22AAAAA0000A1Z5"
                           maxLength={15}
-                          className={`w-full border-2 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none ${errors.gstin ? 'border-red-300 bg-red-50' : 'border-blue-300 bg-white focus:border-blue-500'}`} />
-                        {errors.gstin && <p className="text-[10px] text-red-500 mt-0.5">{errors.gstin}</p>}
+                          className={`w-full border-2 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none ${errors.gstin ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)]' : 'border-border bg-white focus:border-border'}`} />
+                        {errors.gstin && <p className="text-[10px] text-destructive mt-0.5">{errors.gstin}</p>}
                         {customer.gstin && customer.gstin.length >= 2 && GSTIN_STATE_MAP[customer.gstin.substring(0, 2)] && (
-                          <p className="text-[10px] text-blue-600 mt-0.5">📍 {GSTIN_STATE_MAP[customer.gstin.substring(0, 2)]}</p>
+                          <p className="text-[10px] text-[#5C4A3F] dark:text-[#CBBBA9] mt-0.5">📍 {GSTIN_STATE_MAP[customer.gstin.substring(0, 2)]}</p>
                         )}
                       </div>
                       <div>
                         <input value={customer.business_name}
                           onChange={e => setCustomer(p => ({ ...p, business_name: e.target.value }))}
                           placeholder="Business / Legal Name (as per GST) *"
-                          className={`w-full border-2 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none ${errors.business_name ? 'border-red-300 bg-red-50' : 'border-blue-300 focus:border-blue-500'}`} />
-                        {errors.business_name && <p className="text-[10px] text-red-500 mt-0.5">{errors.business_name}</p>}
+                          className={`w-full border-2 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none ${errors.business_name ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)]' : 'border-border focus:border-border'}`} />
+                        {errors.business_name && <p className="text-[10px] text-destructive mt-0.5">{errors.business_name}</p>}
                       </div>
                     </div>
                     {isB2B && taxMode === 'igst' && (
-                      <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                      <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded px-2 py-1">
                         ⚠️ Inter-state — IGST 3% will apply
                       </p>
                     )}
@@ -975,33 +975,33 @@ export default function POS() {
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-500 mb-1">
+                    <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">
                       {customerType === 'firm' ? 'Contact Person at Firm (optional)' : 'Customer Name'}
-                      {customerType === 'individual' && <span className="text-emerald-600"> *</span>}
+                      {customerType === 'individual' && <span className="text-[hsl(var(--success))]"> *</span>}
                     </label>
                     <div className="flex gap-2">
                       {customerType === 'individual' && (
-                        <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white w-20">
+                        <select value={customer.prefix || ''} onChange={e => setCustomer(p => ({ ...p, prefix: e.target.value }))} className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-white w-20">
                           <option value="">--</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Shri</option><option>Smt.</option>
                         </select>
                       )}
                       <input value={customer.name} onChange={e => setManualCustomerName(e.target.value)}
                         placeholder={customerType === 'firm' ? 'e.g. Mr. Sharma (the buyer)' : ''}
-                        className={`flex-1 border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.name ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`} />
+                        className={`flex-1 border-2 rounded-lg px-3 py-2.5 text-sm transition-colors focus:outline-none focus:ring-0 ${errors.name ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] focus:border-[hsl(var(--destructive)/0.3)]' : 'border-stone-200 bg-white focus:border-[hsl(var(--success)/0.3)]'}`} />
                     </div>
-                    {errors.name && <p className="text-[11px] text-red-500 mt-0.5">{errors.name}</p>}
+                    {errors.name && <p className="text-[11px] text-destructive mt-0.5">{errors.name}</p>}
                     {customerType === 'firm' && (
-                      <p className="text-[10px] text-slate-400 mt-0.5">The bill is issued to the firm. Contact person is just optional metadata.</p>
+                      <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">The bill is issued to the firm. Contact person is just optional metadata.</p>
                     )}
                   </div>
                   {customerType === 'individual' && <Input label="Father's Name" value={customer.father_name} onChange={e => setCustomer(p => ({ ...p, father_name: e.target.value }))} placeholder="Optional" />}
                   {/* Community / Religion — dropdown with free-text fallback for "Other" */}
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Community / Religion</label>
+                    <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Community / Religion</label>
                     <select
                       value={['Hindu','Muslim','Jain','Vora','Patidar','Patel','Christian','Sikh'].includes(customer.community) ? customer.community : customer.community ? 'Other' : ''}
                       onChange={e => setCustomer(p => ({ ...p, community: e.target.value === 'Other' ? '_other_' : e.target.value }))}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-400"
+                      className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)]"
                     >
                       <option value="">Select (Optional)</option>
                       <option value="Hindu">Hindu</option>
@@ -1021,29 +1021,29 @@ export default function POS() {
                         value={customer.community === '_other_' ? '' : (customer.community || '')}
                         onChange={e => setCustomer(p => ({ ...p, community: e.target.value }))}
                         placeholder="Type community / religion..."
-                        className="mt-1.5 w-full border border-emerald-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 bg-emerald-50"
+                        className="mt-1.5 w-full border border-[hsl(var(--success)/0.3)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)]"
                       />
                     )}
                   </div>
                   <div>
                     <Input label="WhatsApp Number" value={customer.whatsapp} onChange={e => { setCustomer(p => ({ ...p, whatsapp: e.target.value.replace(/\D/g, '').slice(0, 10) })); }} error={errors.whatsapp} maxLength={10} inputMode="numeric" placeholder="Optional" />
                     {dupCustomer && (
-                      <div className="mt-1.5 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                        <span className="text-xs text-amber-700 flex-1">⚠️ <strong>{dupCustomer.name}</strong> already has this number</span>
+                      <div className="mt-1.5 flex items-center gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2">
+                        <span className="text-xs text-[#9C7530] dark:text-[#C89B4B] flex-1">⚠️ <strong>{dupCustomer.name}</strong> already has this number</span>
                         <button onClick={() => { selectCustomer(dupCustomer); setDupCustomer(null); toast.success(`Loaded ${dupCustomer.name}`); }}
-                          className="text-[11px] font-semibold bg-amber-600 text-white px-2 py-1 rounded-md whitespace-nowrap">Use Existing</button>
+                          className="text-[11px] font-semibold bg-[#B58A3A] text-white px-2 py-1 rounded-md whitespace-nowrap">Use Existing</button>
                       </div>
                     )}
                   </div>
                   <Input label="Other Phone" value={customer.phone} onChange={e => setCustomer(p => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} error={errors.phone} maxLength={10} inputMode="numeric" placeholder="Optional" />
                 </div>
-                <div className="border-t border-slate-100 pt-3">
-                  <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📍 Address</div>
+                <div className="border-t border-stone-100 pt-3">
+                  <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">📍 Address</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Input label="Address" className="sm:col-span-2" value={customer.address} onChange={e => setCustomer(p => ({ ...p, address: e.target.value }))} />
                     <Input label="Village / Town" value={customer.village} onChange={e => setCustomer(p => ({ ...p, village: e.target.value }))} />
                     <div>
-                      <label className="block text-xs font-medium text-slate-500 mb-1">City</label>
+                      <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">City</label>
                       <input
                         list="city-list"
                         value={customer.city}
@@ -1053,19 +1053,19 @@ export default function POS() {
                           const district = getDistrictForCity(city);
                           if (district) setCustomer(p => ({ ...p, city, village: district }));
                         }}
-                        className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.city ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white focus:border-emerald-400'}`}
+                        className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-colors focus:outline-none focus:ring-0 ${errors.city ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)]' : 'border-stone-200 bg-white focus:border-[hsl(var(--success)/0.3)]'}`}
                       />
                       <datalist id="city-list">
                         {ALL_CITIES.map(c => <option key={c} value={c} />)}
                       </datalist>
-                      {errors.city && <p className="text-[11px] text-red-500 mt-0.5">{errors.city}</p>}
+                      {errors.city && <p className="text-[11px] text-destructive mt-0.5">{errors.city}</p>}
                     </div>
-                    <div><label className="block text-xs font-medium text-slate-500 mb-1">State</label>
-                      <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">
+                    <div><label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">State</label>
+                      <select value={customer.state} onChange={e => setCustomer(p => ({ ...p, state: e.target.value }))} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-white">
                         <option value="">Select</option>{STATES.map(s => <option key={s}>{s}</option>)}
                       </select></div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-500 mb-1">PIN Code</label>
+                      <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">PIN Code</label>
                       <input
                         value={customer.pincode}
                         onChange={async e => {
@@ -1093,15 +1093,15 @@ export default function POS() {
                         maxLength={6}
                         inputMode="numeric"
                         placeholder="Enter 6-digit PIN to auto-fill"
-                        className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-all focus:outline-none focus:ring-0 ${errors.pincode ? 'border-red-300 bg-red-50 focus:border-red-400' : 'border-slate-200 bg-white focus:border-emerald-400'}`}
+                        className={`w-full border-2 rounded-lg px-3 py-2.5 text-sm transition-colors focus:outline-none focus:ring-0 ${errors.pincode ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] focus:border-[hsl(var(--destructive)/0.3)]' : 'border-stone-200 bg-white focus:border-[hsl(var(--success)/0.3)]'}`}
                       />
-                      {errors.pincode && <p className="text-[11px] text-red-500 mt-0.5">{errors.pincode}</p>}
+                      {errors.pincode && <p className="text-[11px] text-destructive mt-0.5">{errors.pincode}</p>}
                     </div>
                   </div>
                 </div>
                 {customerType === 'individual' && (
-                  <div className="border-t border-slate-100 pt-3">
-                    <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">📄 ID Documents (optional)</div>
+                  <div className="border-t border-stone-100 pt-3">
+                    <div className="flex items-center gap-1.5 mb-3 text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">📄 ID Documents (optional)</div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input label="Aadhar Number" value={customer.aadhar} onChange={e => setCustomer(p => ({ ...p, aadhar: e.target.value.replace(/\D/g, '').slice(0, 12) }))} error={errors.aadhar} maxLength={12} inputMode="numeric" placeholder="12 digits" />
                       <Input label="PAN Card" value={customer.pan} onChange={e => setCustomer(p => ({ ...p, pan: e.target.value.toUpperCase().slice(0, 10) }))} error={errors.pan} maxLength={10} placeholder="ABCDE1234F" />
@@ -1109,7 +1109,7 @@ export default function POS() {
                   </div>
                 )}
               </div>
-              <button onClick={() => goStep('items')} className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 hover:from-emerald-700 transition-all">
+              <button onClick={() => goStep('items')} className="w-full py-3.5 bg-[hsl(var(--success))] text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-card transition-colors">
                 Continue to Items <ArrowRight size={18} />
               </button>
             </div>
@@ -1119,20 +1119,20 @@ export default function POS() {
           {step === 'items' && (
             <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-4">
               {goldRates && (
-                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs">
-                  <span className="font-bold text-amber-700">Today's Rate:</span>
-                  <span className="text-amber-600">24K: ₹{goldRates.rate_24k?.toLocaleString('en-IN')}</span>
-                  <span className="text-amber-600 font-semibold">22K: ₹{goldRates.rate_22k?.toLocaleString('en-IN')}</span>
-                  <span className="text-amber-600">18K: ₹{goldRates.rate_18k?.toLocaleString('en-IN')}</span>
-                  {goldRates.trend && <span className={`ml-auto font-semibold ${goldRates.trend === 'up' ? 'text-red-600' : goldRates.trend === 'down' ? 'text-emerald-600' : 'text-slate-500'}`}>{goldRates.trend === 'up' ? '▲' : goldRates.trend === 'down' ? '▼' : '—'} {goldRates.change_from_yesterday ? `₹${Math.abs(goldRates.change_from_yesterday)}` : ''}</span>}
+                <div className="flex items-center gap-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl px-3 py-2 text-xs">
+                  <span className="font-bold text-[#9C7530] dark:text-[#C89B4B]">Today's Rate:</span>
+                  <span className="text-[#9C7530] dark:text-[#C89B4B]">24K: ₹{goldRates.rate_24k?.toLocaleString('en-IN')}</span>
+                  <span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold">22K: ₹{goldRates.rate_22k?.toLocaleString('en-IN')}</span>
+                  <span className="text-[#9C7530] dark:text-[#C89B4B]">18K: ₹{goldRates.rate_18k?.toLocaleString('en-IN')}</span>
+                  {goldRates.trend && <span className={`ml-auto font-semibold ${goldRates.trend === 'up' ? 'text-destructive' : goldRates.trend === 'down' ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'}`}>{goldRates.trend === 'up' ? '▲' : goldRates.trend === 'down' ? '▼' : '—'} {goldRates.change_from_yesterday ? `₹${Math.abs(goldRates.change_from_yesterday)}` : ''}</span>}
                 </div>
               )}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-3">
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-3">
                 <form onSubmit={scanBarcode} className="flex gap-2">
-                  <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} inputMode="numeric" placeholder="Scan or enter stock tag number · e.g. 14027" aria-label="Stock tag number" className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-400" />
+                  <div className="relative flex-1"><ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" size={16} />
+                    <input ref={barcodeRef} value={barcode} onChange={e => setBarcode(e.target.value)} inputMode="numeric" placeholder="Scan or enter stock tag number · e.g. 14027" aria-label="Stock tag number" className="w-full pl-9 pr-3 py-2.5 bg-stone-50 border-2 border-stone-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
                   </div>
-                  <button type="submit" disabled={scanning} aria-label="Search barcode" className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center disabled:opacity-50">{scanning ? <Loader2 size={16} className="text-white animate-spin" /> : <Search size={16} className="text-white" />}</button>
+                  <button type="submit" disabled={scanning} aria-label="Search barcode" className="w-10 h-10 bg-stone-800 rounded-lg flex items-center justify-center disabled:opacity-50">{scanning ? <Loader2 size={16} className="text-white animate-spin" /> : <Search size={16} className="text-white" />}</button>
                 </form>
               </div>
 
@@ -1146,59 +1146,59 @@ export default function POS() {
                   setEditing({ ...EMPTY_ITEM, purity: lastPurity, metal_rate: defaultRate, ghat_type: defGhat.type || null, ghat_value: defGhat.value ? String(defGhat.value) : '' });
                   setEditIdx(null); setShowForm(true);
                 }}
-                  className="w-full border-2 border-emerald-300 border-dashed rounded-xl py-3 text-emerald-600 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition-colors">
+                  className="w-full border-2 border-[hsl(var(--success)/0.3)] border-dashed rounded-xl py-3 text-[hsl(var(--success))] text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[hsl(var(--success)/0.08)] transition-colors">
                   <Plus size={16} /> Add Item Manually
                 </button>
               ) : (
-                <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 space-y-3">
-                  <div className="flex justify-between items-center"><span className="text-sm font-semibold text-slate-800 flex items-center gap-2"><ShoppingBag size={14} className="text-emerald-600" />{editIdx !== null ? 'Edit' : 'New'} Item</span><button aria-label="Close item form" onClick={() => { setShowForm(false); setEditIdx(null); }}><X size={16} className="text-slate-400" /></button></div>
+                <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4 space-y-3">
+                  <div className="flex justify-between items-center"><span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2"><ShoppingBag size={14} className="text-[hsl(var(--success))]" />{editIdx !== null ? 'Edit' : 'New'} Item</span><button aria-label="Close item form" onClick={() => { setShowForm(false); setEditIdx(null); }}><X size={16} className="text-stone-500 dark:text-stone-400" /></button></div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Input label="Item Name" required className="col-span-2" value={editing.description} onChange={e => setEditing(p => ({ ...p, description: e.target.value }))} />
                     <Input label="Sub-description" value={editing.sub_description} onChange={e => setEditing(p => ({ ...p, sub_description: e.target.value }))} />
-                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Purity / Type</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) })); }} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-400 bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
+                    <div><label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Purity / Type</label><select value={editing.purity} onChange={e => { const v = e.target.value; setEditing(p => ({ ...p, purity: v, hsn: computeHSN(v, p.addons) })); }} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] bg-white">{PURITY_OPTIONS.map(o => <option key={o}>{o}</option>)}</select></div>
                     <Input label="Qty" type="number" min="1" value={editing.qty} onChange={e => setEditing(p => ({ ...p, qty: e.target.value }))} />
                     <Input label="HSN" value={editing.hsn} onChange={e => setEditing(p => ({ ...p, hsn: e.target.value }))} />
                     <Input label="Rate/g (₹)" required type="number" value={editing.metal_rate} disabled={(editing.rate_splits || []).length > 0} onChange={e => setEditing(p => ({ ...p, metal_rate: e.target.value }))} />
                     <Input label="Gross Wt (g)" required type="number" step="0.001" value={editing.gross_weight} onChange={e => setEditing(p => ({ ...p, gross_weight: e.target.value }))} />
                     <Input label="Less Wt (g)" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} />
-                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Net Wt <span className="text-emerald-500 text-[10px]">auto</span></label><div className="border-2 border-emerald-200 bg-emerald-50 rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-800">{editing.net_weight || '0.000'}</div></div>
+                    <div><label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Net Wt <span className="text-[hsl(var(--success))] text-[10px]">auto</span></label><div className="border-2 border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] rounded-lg px-3 py-2.5 text-sm font-semibold text-[hsl(var(--success))]">{editing.net_weight || '0.000'}</div></div>
                   </div>
                   <SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} />
                   {/* Ghat */}
-                  <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                    <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider whitespace-nowrap">Ghat</span>
-                    <div className="flex border border-amber-300 rounded-md overflow-hidden">
+                  <div className="flex items-center gap-2 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2">
+                    <span className="text-[10px] font-bold text-[#9C7530] dark:text-[#C89B4B] uppercase tracking-wider whitespace-nowrap">Ghat</span>
+                    <div className="flex border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-md overflow-hidden">
                       <button type="button"
                         onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type === 'weight' ? null : 'weight', ghat_value: '' }))}
-                        className={`px-2.5 py-1 text-[11px] font-bold transition-all ${editing.ghat_type === 'weight' ? 'bg-amber-500 text-white' : 'bg-white text-amber-700 hover:bg-amber-100'}`}>g</button>
+                        className={`px-2.5 py-1 text-[11px] font-bold transition-colors ${editing.ghat_type === 'weight' ? 'bg-[#B58A3A] text-white' : 'bg-white text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'}`}>g</button>
                       <button type="button"
                         onClick={() => setEditing(p => ({ ...p, ghat_type: p.ghat_type === 'amount' ? null : 'amount', ghat_value: '' }))}
-                        className={`px-2.5 py-1 text-[11px] font-bold border-l border-amber-300 transition-all ${editing.ghat_type === 'amount' ? 'bg-amber-500 text-white' : 'bg-white text-amber-700 hover:bg-amber-100'}`}>₹</button>
+                        className={`px-2.5 py-1 text-[11px] font-bold border-l border-[#D9C9A8] dark:border-[#4A3D2A] transition-colors ${editing.ghat_type === 'amount' ? 'bg-[#B58A3A] text-white' : 'bg-white text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'}`}>₹</button>
                     </div>
                     {editing.ghat_type ? (
                       <input type="number" step={editing.ghat_type === 'weight' ? '0.001' : '1'}
                         value={editing.ghat_value}
                         onChange={e => setEditing(p => ({ ...p, ghat_value: e.target.value }))}
                         placeholder={editing.ghat_type === 'weight' ? '0.000 g' : '0 ₹'}
-                        className="w-24 border border-amber-300 rounded-md px-2 py-1 text-xs focus:outline-none focus:border-amber-500 bg-white" />
+                        className="w-24 border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-md px-2 py-1 text-xs focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] bg-white" />
                     ) : (
-                      <span className="text-[10px] text-amber-600 italic">None — tap g or ₹ to add</span>
+                      <span className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] italic">None — tap g or ₹ to add</span>
                     )}
                     {editing.ghat_type && parseFloat(editing.ghat_value) > 0 && parseFloat(editing.metal_rate) > 0 && (() => {
                       const rate = parseFloat(editing.metal_rate) || 0;
                       const val = parseFloat(editing.ghat_value) || 0;
                       const amt = editing.ghat_type === 'weight' ? val * rate : val;
-                      return <span className="text-[10px] font-semibold text-amber-700 ml-auto whitespace-nowrap">= ₹{fmtINR(amt)} <span className="font-normal opacity-70">(taxable)</span></span>;
+                      return <span className="text-[10px] font-semibold text-[#9C7530] dark:text-[#C89B4B] ml-auto whitespace-nowrap">= ₹{fmtINR(amt)} <span className="font-normal opacity-70">(taxable)</span></span>;
                     })()}
                   </div>
                   {/* Making */}
-                  <div className="flex gap-2"><select value={editing.making_charge_type} onChange={e => setEditing(p => ({ ...p, making_charge_type: e.target.value }))} className="border-2 border-slate-200 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-emerald-400 min-w-[110px]"><option value="Fixed">Fixed ₹</option><option value="/g">₹/g NW</option><option value="%">% of metal</option></select>
-                    <input value={editing.making_charge_rate} onChange={e => setEditing(p => ({ ...p, making_charge_rate: e.target.value }))} type="number" step="0.01" placeholder="Amount" className="flex-1 border-2 border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-400" /></div>
+                  <div className="flex gap-2"><select value={editing.making_charge_type} onChange={e => setEditing(p => ({ ...p, making_charge_type: e.target.value }))} className="border-2 border-stone-200 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)] min-w-[110px]"><option value="Fixed">Fixed ₹</option><option value="/g">₹/g NW</option><option value="%">% of metal</option></select>
+                    <input value={editing.making_charge_rate} onChange={e => setEditing(p => ({ ...p, making_charge_rate: e.target.value }))} type="number" step="0.01" placeholder="Amount" className="flex-1 border-2 border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[hsl(var(--success)/0.3)]" /></div>
                   {/* Addons */}
-                  <div className="border-t border-slate-100 pt-3">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Additional Charges</span>
+                  <div className="border-t border-stone-100 pt-3">
+                    <span className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Additional Charges</span>
                     {editing.addons.map((a, i) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type) || ADDON_TYPES[4]; return (
-                      <div key={i} className="flex items-center gap-2 mt-2 p-2 bg-slate-50 rounded-lg flex-wrap">
+                      <div key={i} className="flex items-center gap-2 mt-2 p-2 bg-stone-50 rounded-lg flex-wrap">
                         <input
                           value={a.label ?? a.addon_type}
                           onChange={e => updateAddon(i, 'label', e.target.value)}
@@ -1206,12 +1206,12 @@ export default function POS() {
                           style={{ width: `${Math.max(6, (a.label ?? a.addon_type).length + 1)}ch` }}
                           title="Click to rename (prints on invoice)"
                         />
-                        {c.hasQty && <input value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-slate-200 rounded px-1 py-1 text-[10px] text-center" placeholder="qty" />}
-                        {c.hasWeight && <input value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="wt(g)" />}
-                        {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-slate-200 rounded px-1 py-1 text-[10px]" placeholder="rate" />}
-                        <span className="text-[10px] text-slate-400 ml-auto">₹</span>
-                        <input value={a.amount} onChange={e => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-slate-200 rounded px-1 py-1 text-[10px] font-semibold" />
-                        <button aria-label="Remove addon" onClick={() => rmAddon(i)}><X size={12} className="text-slate-400" /></button>
+                        {c.hasQty && <input value={a.quantity} onChange={e => updateAddon(i, 'quantity', e.target.value)} type="number" min="1" className="w-12 border border-stone-200 rounded px-1 py-1 text-[10px] text-center" placeholder="qty" />}
+                        {c.hasWeight && <input value={a.weight} onChange={e => updateAddon(i, 'weight', e.target.value)} type="number" step="0.001" className="w-16 border border-stone-200 rounded px-1 py-1 text-[10px]" placeholder="wt(g)" />}
+                        {(c.hasWeight || c.hasQty) && <input value={a.rate} onChange={e => updateAddon(i, 'rate', e.target.value)} type="number" className="w-16 border border-stone-200 rounded px-1 py-1 text-[10px]" placeholder="rate" />}
+                        <span className="text-[10px] text-stone-500 dark:text-stone-400 ml-auto">₹</span>
+                        <input value={a.amount} onChange={e => updateAddon(i, 'amount', parseFloat(e.target.value) || 0)} type="number" className="w-20 border border-stone-200 rounded px-1 py-1 text-[10px] font-semibold" />
+                        <button aria-label="Remove addon" onClick={() => rmAddon(i)}><X size={12} className="text-stone-500 dark:text-stone-400" /></button>
                       </div>); })}
                     {/* Common addons visible; rare ones behind "More charges ▾" expander */}
                     <div className="mt-2">
@@ -1221,18 +1221,18 @@ export default function POS() {
                           if (!a) return null;
                           return (
                             <button key={a.type} onClick={() => addAddon(a.type)}
-                              className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-slate-200 text-slate-700 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all min-h-[32px]"
+                              className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-stone-200 text-stone-700 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] transition-colors min-h-[32px]"
                             >+ {a.type}</button>
                           );
                         })}
                         <details className="inline-block">
-                          <summary className="cursor-pointer list-none text-[11px] font-semibold px-3 py-1.5 rounded-md border border-dashed border-slate-300 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all min-h-[32px] inline-flex items-center">
+                          <summary className="cursor-pointer list-none text-[11px] font-semibold px-3 py-1.5 rounded-md border border-dashed border-stone-300 text-stone-500 dark:text-stone-400 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] transition-colors min-h-[32px] inline-flex items-center">
                             More charges ▾
                           </summary>
                           <div className="flex flex-wrap gap-1.5 mt-2">
                             {ADDON_TYPES.filter(a => !['Diamond', 'Kundan', 'Hallmark'].includes(a.type)).map(a => (
                               <button key={a.type} onClick={() => addAddon(a.type)}
-                                className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-slate-200 text-slate-600 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all min-h-[32px]"
+                                className="text-[11px] font-semibold px-3 py-1.5 rounded-md border border-stone-200 text-stone-600 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] transition-colors min-h-[32px]"
                               >+ {a.type}</button>
                             ))}
                           </div>
@@ -1246,12 +1246,12 @@ export default function POS() {
                       <Input label={`HUID${(parseInt(editing.qty) || 1) > 1 ? ` (${editing.qty} codes, comma-separated)` : ''}`} value={editing.huid}
                         onChange={e => setEditing(p => ({ ...p, huid: e.target.value.toUpperCase().replace(/[^A-Z0-9,\s]/g, '') }))}
                         placeholder="e.g. Z11RHS" maxLength={(parseInt(editing.qty) || 1) > 1 ? undefined : 6} />
-                      {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-amber-600">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
+                      {editing.huid && (() => { const h = editing.huid.split(/[,\s]+/).filter(Boolean); const bad = h.filter(x => !/^[A-Z0-9]{6}$/.test(x)); return bad.length ? <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B]">Each HUID must be 6 alphanumeric chars ({bad.join(', ')} invalid)</p> : null; })()}
                     </>
                   )}
                   {/* Item Image */}
                   <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed border-slate-200 rounded-lg cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-all text-xs text-slate-500">
+                    <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed border-stone-200 rounded-lg cursor-pointer hover:border-[hsl(var(--success)/0.3)] hover:bg-[hsl(var(--success)/0.08)] transition-colors text-xs text-stone-500 dark:text-stone-400">
                       <Camera size={14} />
                       <span>{editing.item_image ? 'Change Photo' : 'Add Photo'}</span>
                       <input type="file" accept="image/*" onChange={uploadItemImage} className="hidden" />
@@ -1259,55 +1259,55 @@ export default function POS() {
                     <button
                       type="button"
                       onClick={() => setPickerOpen(true)}
-                      className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg"
+                      className="p-1.5 text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] rounded-lg"
                       title="Browse gallery"
                     >
                       <Images size={16} />
                     </button>
                     {editing.item_image && (
                       <div className="relative">
-                        <img src={`${process.env.REACT_APP_BACKEND_URL}${editing.item_image}`} alt="Item image" className="w-12 h-12 rounded-lg object-cover border border-slate-200" />
-                        <button aria-label="Remove item image" onClick={() => setEditing(p => ({ ...p, item_image: null }))} className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full flex items-center justify-center text-[8px]">x</button>
+                        <img src={`${process.env.REACT_APP_BACKEND_URL}${editing.item_image}`} alt="Item image" className="w-12 h-12 rounded-lg object-cover border border-stone-200" />
+                        <button aria-label="Remove item image" onClick={() => setEditing(p => ({ ...p, item_image: null }))} className="absolute -top-1 -right-1 w-4 h-4 bg-destructive text-white rounded-full flex items-center justify-center text-[8px]">x</button>
                       </div>
                     )}
                   </div>
                   {/* Unstock */}
-                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /><div><span className="text-xs text-slate-600 font-medium">Off-book / Unstock</span><p className="text-[10px] text-slate-400">This item is NOT from your stock. When sold, it won't be marked as "Sold" in inventory. Use for items you don't track (e.g. bought from another shop for this customer).</p></div></label>
+                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={editing.is_unstock} onChange={e => setEditing(p => ({ ...p, is_unstock: e.target.checked }))} className="w-4 h-4 rounded border-stone-300 text-[hsl(var(--success))] focus:ring-ring" /><div><span className="text-xs text-stone-600 dark:text-stone-300 font-medium">Off-book / Unstock</span><p className="text-[10px] text-stone-500 dark:text-stone-400">This item is NOT from your stock. When sold, it won't be marked as "Sold" in inventory. Use for items you don't track (e.g. bought from another shop for this customer).</p></div></label>
                   {/* Preview */}
                   {(() => { const p = calcItem(editing, taxMode); return p.total_value > 0 ? (
-                    <div className="bg-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
-                      <div className="flex flex-wrap gap-x-3 text-[10px] text-slate-400">
+                    <div className="bg-stone-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
+                      <div className="flex flex-wrap gap-x-3 text-[10px] text-stone-500 dark:text-stone-400">
                         <span>Metal: ₹{fmtINR(p.metal_value)}</span>
-                        {p.ghat_amount > 0 && <span className="text-amber-400">Ghat: ₹{fmtINR(p.ghat_amount)}</span>}
+                        {p.ghat_amount > 0 && <span className="text-[#9C7530] dark:text-[#C89B4B]">Ghat: ₹{fmtINR(p.ghat_amount)}</span>}
                         {p.making_charge_amount > 0 && <span>Making: ₹{fmtINR(p.making_charge_amount)}</span>}
                         {p.addons_total > 0 && <span>Addons: ₹{fmtINR(p.addons_total)}</span>}
                         {!isSecondFirmMode && <span>GST: ₹{fmtINR(p.cgst_amount + p.sgst_amount)}</span>}
                       </div>
-                      <span className="text-sm font-bold text-emerald-400">₹{fmtINR(p.total_value)}</span>
+                      <span className="text-sm font-bold text-[hsl(var(--success))]">₹{fmtINR(p.total_value)}</span>
                     </div>) : null; })()}
-                  <button onClick={saveItem} className="w-full py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold text-sm shadow-md shadow-emerald-600/20">{editIdx !== null ? 'Update Item' : 'Add to Bill'}</button>
+                  <button onClick={saveItem} className="w-full py-3 bg-[hsl(var(--success))] text-white rounded-xl font-semibold text-sm shadow-md shadow-card">{editIdx !== null ? 'Update Item' : 'Add to Bill'}</button>
                 </div>
               )}
 
               {/* Items list */}
               {items.length > 0 && items.map((it, i) => (
-                <div key={i} className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+                <div key={i} className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-slate-100 text-slate-600 border border-slate-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded">Unstock</span>}</div>
-                      <div className="text-[11px] text-slate-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g{it.ghat_type && it.ghat_amount > 0 ? <span className="text-amber-500"> · Ghat:₹{fmtINR(it.ghat_amount)}{it.ghat_type === 'weight' ? ` (${parseFloat(it.ghat_value||0).toFixed(3)}g)` : ''}</span> : null}</div>
-                      {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-gray-50 text-gray-600'}`}>{a.label || a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
-                      {it.huid && !isSecondFirmMode && <div className="text-[10px] text-slate-400 mt-0.5">HUID: {it.huid}</div>}
+                      <div className="flex items-center gap-2"><span className="font-semibold text-stone-800 dark:text-stone-100 text-sm">{it.description}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${PURITY_COLORS[it.purity] || 'bg-stone-100 text-stone-600 dark:text-stone-300 border border-stone-300'}`}>{it.purity}</span>{it.is_unstock && <span className="text-[10px] px-1.5 py-0.5 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] rounded">Unstock</span>}</div>
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">{it.purity} · GW:{parseFloat(it.gross_weight||0).toFixed(3)}g · NW:{parseFloat(it.net_weight||0).toFixed(3)}g · ₹{fmtINR(parseFloat(it.metal_rate))}/g{it.ghat_type && it.ghat_amount > 0 ? <span className="text-[#9C7530] dark:text-[#C89B4B]"> · Ghat:₹{fmtINR(it.ghat_amount)}{it.ghat_type === 'weight' ? ` (${parseFloat(it.ghat_value||0).toFixed(3)}g)` : ''}</span> : null}</div>
+                      {it.addons?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{it.addons.map((a, j) => { const c = ADDON_TYPES.find(t => t.type === a.addon_type); return <span key={j} className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${c?.color || 'bg-stone-50 text-stone-600 dark:text-stone-300'}`}>{a.label || a.addon_type} ₹{fmtINR(a.amount)}</span>; })}</div>}
+                      {it.huid && !isSecondFirmMode && <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">HUID: {it.huid}</div>}
                     </div>
                     <div className="flex items-center gap-2 ml-3">
                       <div className="text-right">
-                        <div className="text-[10px] text-slate-400 font-medium leading-none mb-0.5">
-                          {isSecondFirmMode ? `₹${fmtINR(it.total_value)}` : `₹${fmtINR(it.total_value - it.cgst_amount - it.sgst_amount)}`}{!isSecondFirmMode && <span className="text-slate-300"> +GST</span>}
+                        <div className="text-[10px] text-stone-500 dark:text-stone-400 font-medium leading-none mb-0.5">
+                          {isSecondFirmMode ? `₹${fmtINR(it.total_value)}` : `₹${fmtINR(it.total_value - it.cgst_amount - it.sgst_amount)}`}{!isSecondFirmMode && <span className="text-stone-300"> +GST</span>}
                         </div>
-                        <span className="text-sm font-bold text-emerald-600">₹{fmtINR(it.total_value)}</span>
+                        <span className="text-sm font-bold text-[hsl(var(--success))]">₹{fmtINR(it.total_value)}</span>
                       </div>
-                      <button aria-label="Edit item" onClick={() => { setEditing({ ...it }); setEditIdx(i); setShowForm(true); }} className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100"><Pencil size={12} className="text-slate-400" /></button>
-                      <button aria-label="Remove item" onClick={() => setItems(items.filter((_, j) => j !== i))} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100"><Trash2 size={12} className="text-red-400" /></button>
+                      <button aria-label="Edit item" onClick={() => { setEditing({ ...it }); setEditIdx(i); setShowForm(true); }} className="p-1.5 rounded-lg bg-stone-50 hover:bg-stone-100"><Pencil size={12} className="text-stone-500 dark:text-stone-400" /></button>
+                      <button aria-label="Remove item" onClick={() => setItems(items.filter((_, j) => j !== i))} className="p-1.5 rounded-lg bg-[hsl(var(--destructive)/0.08)] hover:bg-[hsl(var(--destructive)/0.08)]"><Trash2 size={12} className="text-destructive" /></button>
                     </div>
                   </div>
                 </div>
@@ -1317,8 +1317,8 @@ export default function POS() {
               <div className="lg:hidden"><Summary /></div>
 
               <div className="flex gap-2">
-                <button onClick={() => goStep('customer')} className="flex-1 py-3 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
-                <button onClick={() => goStep('payment')} disabled={!items.length} className="flex-[2] py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-1 shadow-md shadow-emerald-600/20">Payment <ChevronRight size={16} /></button>
+                <button onClick={() => goStep('customer')} className="flex-1 py-3 border-2 border-stone-200 rounded-xl text-stone-600 dark:text-stone-300 text-sm font-medium flex items-center justify-center gap-1"><ChevronLeft size={16} /> Back</button>
+                <button onClick={() => goStep('payment')} disabled={!items.length} className="flex-[2] py-3 bg-[hsl(var(--success))] text-white rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-1 shadow-md shadow-card">Payment <ChevronRight size={16} /></button>
               </div>
             </div>
           )}
@@ -1327,83 +1327,83 @@ export default function POS() {
           {step === 'payment' && (
             <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-4">
               {/* Discount */}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-                <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><Percent size={14} className="text-emerald-600" /> Discount</span>
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+                <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><Percent size={14} className="text-[hsl(var(--success))]" /> Discount</span>
                 <div className="flex gap-2 items-center">
-                  <div className="flex bg-slate-100 rounded-lg p-0.5"><button onClick={() => setDiscountMode('amount')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${discountMode === 'amount' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}>₹ Amt</button><button onClick={() => setDiscountMode('percent')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${discountMode === 'percent' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}>% Pct</button></div>
+                  <div className="flex bg-stone-100 rounded-lg p-0.5"><button onClick={() => setDiscountMode('amount')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${discountMode === 'amount' ? 'bg-[hsl(var(--success))] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>₹ Amt</button><button onClick={() => setDiscountMode('percent')} className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${discountMode === 'percent' ? 'bg-[hsl(var(--success))] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>% Pct</button></div>
                   {discountMode === 'amount' ? <Input className="flex-1" type="number" value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} placeholder="0" /> : <Input className="flex-1" type="number" value={discountPct} onChange={e => setDiscountPct(e.target.value)} placeholder="0" />}
-                  {discount > 0 && <span className="text-sm font-bold text-red-500 whitespace-nowrap">-₹{fmtINR(discount)}</span>}
+                  {discount > 0 && <span className="text-sm font-bold text-destructive whitespace-nowrap">-₹{fmtINR(discount)}</span>}
                 </div>
               </div>
               {/* Advance */}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-                <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-amber-500" /> Advance Paid Earlier</span>
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+                <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><RotateCcw size={14} className="text-[#9C7530] dark:text-[#C89B4B]" /> Advance Paid Earlier</span>
                 <div className="flex gap-2 items-center mb-2">
                   <Input className="flex-1" type="number" value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} onBlur={() => setAdvanceAmount(advance > 0 ? String(advance) : '')} placeholder="₹ Advance amount" />
                   <select value={advanceMode} onChange={e => setAdvanceMode(e.target.value)}
-                    className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-amber-400 min-w-[90px]">
+                    className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] min-w-[90px]">
                     {['Cash','UPI','Card','Bank Transfer','Cheque'].map(m => <option key={m}>{m}</option>)}
                   </select>
                 </div>
                 {advance > 0 && (
                   <input value={advanceRef} onChange={e => setAdvanceRef(e.target.value)}
                     placeholder={advanceMode === 'Cash' ? 'Receipt no. (optional)' : 'UTR / Transaction ID'}
-                    className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-amber-400 mb-2" />
+                    className="w-full border-2 border-stone-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A] mb-2" />
                 )}
                 {advance > 0 && (
-                  <p className="text-xs text-amber-600">
+                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B]">
                     ₹{fmtINR(advance)} via {advanceMode}{advanceRef ? ` · ${advanceRef}` : ''} — Net payable: ₹{fmtINR(netPayable)}
                   </p>
                 )}
               </div>
               {/* Payments */}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-                <span className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3"><CreditCard size={14} className="text-emerald-600" /> Payment Methods</span>
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+                <span className="text-sm font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2 mb-3"><CreditCard size={14} className="text-[hsl(var(--success))]" /> Payment Methods</span>
                 {payments.map((p, i) => (
                   <div key={i} className="flex gap-2 items-center mb-2">
-                    <select value={p.mode} onChange={e => setPay(i, 'mode', e.target.value)} className="border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-emerald-400 min-w-[90px]">{['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'].map(m => <option key={m}>{m}</option>)}</select>
-                    <input value={p.reference} onChange={e => setPay(i, 'reference', e.target.value)} placeholder="Ref" className="flex-1 border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-emerald-400" />
-                    <input value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} type="number" placeholder="₹" className="w-24 border-2 border-slate-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-emerald-400 font-semibold" />
-                    <button onClick={() => fillPay(i)} className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1.5 rounded-lg">Full</button>
-                    {payments.length > 1 && <button aria-label="Remove payment method" onClick={() => rmPay(i)}><X size={14} className="text-slate-400" /></button>}
+                    <select value={p.mode} onChange={e => setPay(i, 'mode', e.target.value)} className="border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs bg-white focus:outline-none focus:border-[hsl(var(--success)/0.3)] min-w-[90px]">{['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'].map(m => <option key={m}>{m}</option>)}</select>
+                    <input value={p.reference} onChange={e => setPay(i, 'reference', e.target.value)} placeholder="Ref" className="flex-1 border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
+                    <input value={p.amount} onChange={e => setPay(i, 'amount', e.target.value)} type="number" placeholder="₹" className="w-24 border-2 border-stone-200 rounded-lg px-2 py-2.5 text-xs focus:outline-none focus:border-[hsl(var(--success)/0.3)] font-semibold" />
+                    <button onClick={() => fillPay(i)} className="text-[10px] font-bold text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] px-2 py-1.5 rounded-lg">Full</button>
+                    {payments.length > 1 && <button aria-label="Remove payment method" onClick={() => rmPay(i)}><X size={14} className="text-stone-500 dark:text-stone-400" /></button>}
                   </div>
                 ))}
-                <button onClick={addPay} className="text-xs font-semibold text-emerald-600 mt-1">+ Add payment method</button>
+                <button onClick={addPay} className="text-xs font-semibold text-[hsl(var(--success))] mt-1">+ Add payment method</button>
               </div>
               {/* Payment Due Date — shown when balance will remain after payments */}
               {balanceDue > 0.5 && (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border border-[#D9C9A8] dark:border-[#4A3D2A] rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-sm font-semibold text-amber-800">⏰ Set Reminder — ₹{fmtINR(balanceDue)} still due</span>
+                    <span className="text-sm font-semibold text-[#9C7530] dark:text-[#C89B4B]">⏰ Set Reminder — ₹{fmtINR(balanceDue)} still due</span>
                   </div>
-                  <p className="text-xs text-amber-600 mb-3">When should this customer pay the remaining balance? Set a date and the system will highlight it as overdue after that date.</p>
+                  <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] mb-3">When should this customer pay the remaining balance? Set a date and the system will highlight it as overdue after that date.</p>
                   <div className="flex items-center gap-3">
                     <input type="date" value={paymentDueDate} onChange={e => setPaymentDueDate(e.target.value)}
                       min={new Date().toISOString().split('T')[0]}
-                      className="flex-1 border-2 border-amber-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-amber-500" />
+                      className="flex-1 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]" />
                     {paymentDueDate && (
-                      <button onClick={() => setPaymentDueDate('')} className="text-xs text-amber-600 underline">Clear</button>
+                      <button onClick={() => setPaymentDueDate('')} className="text-xs text-[#9C7530] dark:text-[#C89B4B] underline">Clear</button>
                     )}
                   </div>
                   {paymentDueDate && (
-                    <p className="text-xs text-amber-700 font-medium mt-2">
+                    <p className="text-xs text-[#9C7530] dark:text-[#C89B4B] font-medium mt-2">
                       Reminder set for {new Date(paymentDueDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
                     </p>
                   )}
                 </div>
               )}
 
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4">
-                <label className="block text-xs font-medium text-slate-500 mb-1">Notes (optional)</label>
-                <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border-2 border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-400 resize-none" />
+              <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-4">
+                <label className="block text-xs font-medium text-stone-500 dark:text-stone-400 mb-1">Notes (optional)</label>
+                <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full border-2 border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)] resize-none" />
               </div>
               <div className="lg:hidden"><Summary /></div>
               <div className="flex gap-2">
-                <button onClick={() => !submitting && goStep('items')} disabled={submitting} className="py-3 px-4 border-2 border-slate-200 rounded-xl text-slate-600 text-sm font-medium flex items-center justify-center gap-1 disabled:opacity-40"><ChevronLeft size={16} /> Back</button>
-                <button onClick={saveEstimate} disabled={submitting || !items.length} className="flex-1 py-3.5 border-2 border-amber-300 bg-amber-50 text-amber-700 rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
+                <button onClick={() => !submitting && goStep('items')} disabled={submitting} className="py-3 px-4 border-2 border-stone-200 rounded-xl text-stone-600 dark:text-stone-300 text-sm font-medium flex items-center justify-center gap-1 disabled:opacity-40"><ChevronLeft size={16} /> Back</button>
+                <button onClick={saveEstimate} disabled={submitting || !items.length} className="flex-1 py-3.5 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2">
                   Save as Estimate
                 </button>
-                <button onClick={checkout} disabled={submitting || !items.length} className="flex-[2] py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-semibold disabled:opacity-40 flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+                <button onClick={checkout} disabled={submitting || !items.length} className="flex-[2] py-3.5 bg-[hsl(var(--success))] text-white rounded-xl font-semibold disabled:opacity-40 flex items-center justify-center gap-2 shadow-lg shadow-card">
                   {submitting ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : <><FileText size={16} /> Generate Invoice</>}
                 </button>
               </div>
@@ -1412,12 +1412,12 @@ export default function POS() {
         </div>
 
         {/* ── Desktop Sidebar ── */}
-        <div className="hidden lg:flex w-80 flex-col bg-slate-800 border-l border-slate-700">
-          <div className="p-5 border-b border-slate-700">
-            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Customer</div>
+        <div className="hidden lg:flex w-80 flex-col bg-stone-800 border-l border-stone-700">
+          <div className="p-5 border-b border-stone-700">
+            <div className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-widest mb-1">Customer</div>
             <div className="font-semibold text-white text-sm">{customer.name || '—'}</div>
-            {customer.father_name && <div className="text-xs text-slate-500 mt-0.5">S/o {customer.father_name}</div>}
-            {customer.whatsapp && <div className="text-xs text-slate-400 mt-0.5">{customer.whatsapp}{customer.city ? ` · ${customer.city}` : ''}</div>}
+            {customer.father_name && <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">S/o {customer.father_name}</div>}
+            {customer.whatsapp && <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{customer.whatsapp}{customer.city ? ` · ${customer.city}` : ''}</div>}
           </div>
           <div className="flex-1 overflow-auto p-5"><Summary /></div>
         </div>

@@ -30,46 +30,46 @@ const ActivityFeed = () => {
       const transformedActivities = response.data.activity.map(item => {
         // Determine icon, color, and path based on type
         let icon = 'Package';
-        let color = 'text-blue-600 dark:text-blue-400';
-        let bgColor = 'bg-blue-50 dark:bg-blue-900/20';
+        let color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
+        let bgColor = 'bg-[#F1ECE3] dark:bg-muted';
         let path = '/ledger';
         let title = item.description;
 
         switch (item.type) {
           case 'entry':
             icon = 'Sparkles';
-            color = 'text-purple-600 dark:text-purple-400';
-            bgColor = 'bg-purple-50 dark:bg-purple-900/20';
+            color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
+            bgColor = 'bg-[#F1ECE3] dark:bg-muted';
             title = `📝 ${item.description}`;
             // Include supplier_id AND entry_id for auto-selection and highlight
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&entry=${item.id}` : '/ledger';
             break;
           case 'settlement':
             icon = 'HandCoins';
-            color = 'text-emerald-600 dark:text-emerald-400';
-            bgColor = 'bg-emerald-50 dark:bg-emerald-900/20';
+            color = 'text-[hsl(var(--success))] dark:text-[hsl(var(--success))]';
+            bgColor = 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]';
             title = `💰 ${item.description}`;
             // Include supplier_id AND settlement_id for auto-selection and highlight
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&settlement=${item.id}` : '/ledger';
             break;
           case 'order':
             icon = 'ShoppingCart';
-            color = 'text-blue-600 dark:text-blue-400';
-            bgColor = 'bg-blue-50 dark:bg-blue-900/20';
+            color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
+            bgColor = 'bg-[#F1ECE3] dark:bg-muted';
             title = `🛒 ${item.description}`;
             path = `/orders/${item.id}`;
             break;
           case 'return':
             icon = 'PackageX';
-            color = 'text-red-600 dark:text-red-400';
-            bgColor = 'bg-red-50 dark:bg-red-900/20';
+            color = 'text-destructive dark:text-destructive';
+            bgColor = 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]';
             title = `📦 ${item.description}`;
             path = '/supplier-returns';
             break;
           case 'approval':
             icon = 'CheckSquare';
-            color = 'text-orange-600 dark:text-orange-400';
-            bgColor = 'bg-orange-50 dark:bg-orange-900/20';
+            color = 'text-[#9C7530] dark:text-[#C89B4B]';
+            bgColor = 'bg-[#E9D9B4]/40 dark:bg-amber-900/20';
             title = `✅ ${item.description}`;
             path = '/notifications';
             break;
@@ -142,16 +142,16 @@ const ActivityFeed = () => {
 
   if (loading && activities.length === 0) {
     return (
-      <Card className="p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700">
+      <Card className="p-6 bg-card border-2 border-stone-200 dark:border-stone-700">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            🔥 Live Activity
+          <h2 className="text-lg md:text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
+            Live activity
           </h2>
-          <RefreshCw className="h-4 w-4 animate-spin text-emerald-600" />
+          <RefreshCw className="h-4 w-4 animate-spin text-[hsl(var(--success))]" />
         </div>
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 bg-slate-100 dark:bg-gray-700 rounded-xl animate-pulse" />
+            <div key={i} className="h-16 bg-stone-100 dark:bg-stone-700 rounded-xl animate-pulse" />
           ))}
         </div>
       </Card>
@@ -159,23 +159,23 @@ const ActivityFeed = () => {
   }
 
   return (
-    <Card className="p-4 md:p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm border-2 border-slate-200 dark:border-gray-700">
+    <Card className="p-4 md:p-6 bg-card border-2 border-stone-200 dark:border-stone-700">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-          🔥 Live Activity
+        <h2 className="text-lg md:text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
+          Live activity
         </h2>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+          <span className="text-xs text-[hsl(var(--success))] font-semibold">
             Auto-refresh • 30s
           </span>
           <button
             onClick={fetchActivities}
             disabled={loading}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+            className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors disabled:opacity-50"
             title="Refresh now"
           >
-            <RefreshCw className={`h-4 w-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 text-stone-500 dark:text-stone-400 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -189,27 +189,27 @@ const ActivityFeed = () => {
               <button
                 key={activity.id}
                 onClick={() => navigate(activity.path)}
-                className={`w-full group ${activity.bgColor} rounded-xl p-3 md:p-4 border-2 border-transparent hover:border-emerald-400 dark:hover:border-emerald-600 text-left transition-[background-color,border-color] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)]`}
+                className={`w-full group ${activity.bgColor} rounded-xl p-3 md:p-4 border-2 border-transparent hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] text-left transition-[background-color,border-color] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)]`}
               >
                 <div className="flex items-center gap-3">
                   {/* Time */}
                   <div className="flex items-center gap-1.5 min-w-[45px]">
-                    <Clock className="h-3.5 w-3.5 text-slate-400" />
-                    <span className="text-xs font-semibold text-slate-600 dark:text-gray-400">
+                    <Clock className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" />
+                    <span className="text-xs font-semibold text-stone-600 dark:text-stone-400">
                       {getRelativeTime(activity.timestamp)}
                     </span>
                   </div>
 
                   {/* Separator */}
-                  <div className="w-px h-6 bg-slate-300 dark:bg-gray-600" />
+                  <div className="w-px h-6 bg-stone-300 dark:bg-stone-600" />
 
                   {/* Icon */}
-                  <div className={`p-2 rounded-lg ${activity.color} bg-white dark:bg-gray-800 shadow-sm`}>
+                  <div className={`p-2 rounded-lg ${activity.color} bg-white dark:bg-stone-800 shadow-sm`}>
                     <Icon className="h-4 w-4" />
                   </div>
 
                   {/* Title */}
-                  <p className="flex-1 text-sm md:text-base font-medium text-slate-800 dark:text-white line-clamp-1">
+                  <p className="flex-1 text-sm md:text-base font-medium text-stone-800 dark:text-white line-clamp-1">
                     {activity.title}
                   </p>
 
@@ -223,7 +223,7 @@ const ActivityFeed = () => {
           })}
         </div>
       ) : (
-        <div className="text-center py-8 text-slate-500 dark:text-gray-400">
+        <div className="text-center py-8 text-stone-500 dark:text-stone-400">
           <div className="text-4xl mb-2">📭</div>
           <p className="text-sm font-semibold">No recent activity</p>
           <p className="text-xs mt-1">Activities will appear here as they happen</p>
@@ -232,12 +232,12 @@ const ActivityFeed = () => {
 
       {/* View All Link */}
       {activities.length > 5 && (
-        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-gray-700">
+        <div className="mt-4 pt-4 border-t border-stone-200 dark:border-stone-700">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate('/notifications')}
-            className="w-full text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
+            className="w-full text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)]"
           >
             View All Activity ({activities.length}) →
           </Button>
@@ -246,7 +246,7 @@ const ActivityFeed = () => {
 
       {/* Last Refresh Time */}
       <div className="mt-2 text-center">
-        <p className="text-[10px] md:text-xs text-slate-400 dark:text-gray-500">
+        <p className="text-[10px] md:text-xs text-stone-500 dark:text-stone-400">
           Last updated: {lastRefresh.toLocaleTimeString()}
         </p>
       </div>

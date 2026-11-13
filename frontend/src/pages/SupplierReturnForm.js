@@ -256,9 +256,9 @@ const SupplierReturnForm = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-24 md:pb-0">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-900 pb-24 md:pb-0">
       {/* Header */}
-      <div className="bg-gradient-to-r from-red-600 to-red-700 shadow-lg sticky top-0 z-10">
+      <div className="bg-destructive shadow-lg sticky top-0 z-10">
         <div className="p-4">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
@@ -272,10 +272,10 @@ const SupplierReturnForm = () => {
               </Button>
               <div>
                 <h1 className="text-xl font-bold text-white">Supplier Return</h1>
-                <p className="text-sm text-red-100">Return faulty/damaged items</p>
+                <p className="text-sm text-destructive">Return faulty/damaged items</p>
               </div>
             </div>
-            <Badge className="bg-red-500 text-white border-0">
+            <Badge className="bg-destructive text-white border-0">
               Step {currentStep} of {totalSteps}
             </Badge>
           </div>
@@ -287,7 +287,7 @@ const SupplierReturnForm = () => {
                 <div className={`flex flex-col items-center ${idx < steps.length - 1 ? 'flex-1' : ''}`}>
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                     currentStep >= step.num
-                      ? 'bg-white text-red-600'
+                      ? 'bg-white text-destructive'
                       : 'bg-red-800 text-white'
                   }`}>
                     {currentStep > step.num ? (
@@ -297,7 +297,7 @@ const SupplierReturnForm = () => {
                     )}
                   </div>
                   <p className={`text-xs mt-1 text-center ${
-                    currentStep >= step.num ? 'text-white font-semibold' : 'text-red-200'
+                    currentStep >= step.num ? 'text-white font-semibold' : 'text-destructive'
                   }`}>
                     {step.label}
                   </p>
@@ -317,30 +317,30 @@ const SupplierReturnForm = () => {
         {/* Step 1: Select Supplier */}
         {currentStep === 1 && (
           <Card className="p-6">
-            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+            <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">
               Select Supplier
             </h3>
 
             {loading ? (
-              <p className="text-gray-500">Loading suppliers...</p>
+              <p className="text-stone-500 dark:text-stone-400">Loading suppliers...</p>
             ) : fetchError ? (
               <div className="text-center py-8">
-                <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-                <p className="text-red-600 dark:text-red-400 mb-4">{fetchError}</p>
+                <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+                <p className="text-destructive mb-4">{fetchError}</p>
                 <Button
                   onClick={fetchSuppliers}
-                  className="bg-red-600 hover:bg-red-700 text-white"
+                  className="bg-destructive hover:bg-destructive text-white"
                 >
                   Retry Loading Suppliers
                 </Button>
               </div>
             ) : suppliers.length === 0 ? (
               <div className="text-center py-8">
-                <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500 mb-4">No suppliers found. Please add suppliers first.</p>
+                <Package className="h-12 w-12 text-stone-500 dark:text-stone-400 mx-auto mb-4" />
+                <p className="text-stone-500 dark:text-stone-400 mb-4">No suppliers found. Please add suppliers first.</p>
                 <Button
                   onClick={() => navigate('/suppliers')}
-                  className="bg-red-600 hover:bg-red-700 text-white"
+                  className="bg-destructive hover:bg-destructive text-white"
                 >
                   Add Supplier
                 </Button>
@@ -351,11 +351,11 @@ const SupplierReturnForm = () => {
                   <Card
                     key={supplier.id}
                     onClick={() => handleSupplierSelect(supplier)}
-                    className="p-4 cursor-pointer hover:border-red-500 hover:shadow-lg transition-all"
+                    className="p-4 cursor-pointer hover:border-[hsl(var(--destructive)/0.3)] hover:shadow-lg transition-colors"
                   >
-                    <h4 className="font-bold text-gray-900 dark:text-white">{supplier.name}</h4>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">{supplier.contact}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-500">{supplier.address}</p>
+                    <h4 className="font-bold text-stone-900 dark:text-white">{supplier.name}</h4>
+                    <p className="text-sm text-stone-600 dark:text-stone-400">{supplier.contact}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">{supplier.address}</p>
                   </Card>
                 ))}
               </div>
@@ -366,35 +366,35 @@ const SupplierReturnForm = () => {
         {/* Step 2: Select Entry */}
         {currentStep === 2 && selectedSupplier && (
           <Card className="p-6">
-            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+            <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">
               Select Entry from {selectedSupplier.name}
             </h3>
 
             {loading ? (
-              <p className="text-gray-500">Loading entries...</p>
+              <p className="text-stone-500 dark:text-stone-400">Loading entries...</p>
             ) : entries.length === 0 ? (
-              <p className="text-gray-500">No entries found for this supplier</p>
+              <p className="text-stone-500 dark:text-stone-400">No entries found for this supplier</p>
             ) : (
               <div className="space-y-3">
                 {entries.map((entry) => (
                   <Card
                     key={entry.id}
                     onClick={() => handleEntrySelect(entry)}
-                    className="p-4 cursor-pointer hover:border-red-500 hover:shadow-lg transition-all"
+                    className="p-4 cursor-pointer hover:border-[hsl(var(--destructive)/0.3)] hover:shadow-lg transition-colors"
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <h4 className="font-bold text-gray-900 dark:text-white">
+                        <h4 className="font-bold text-stone-900 dark:text-white">
                           Entry Date: {new Date(entry.entry_date).toLocaleDateString()}
                         </h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                        <p className="text-sm text-stone-600 dark:text-stone-400">
                           {entry.items.length} item(s)
                         </p>
                         {entry.notes && (
-                          <p className="text-xs text-gray-500 mt-1">{entry.notes}</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">{entry.notes}</p>
                         )}
                       </div>
-                      <ArrowRight className="h-5 w-5 text-gray-400" />
+                      <ArrowRight className="h-5 w-5 text-stone-500 dark:text-stone-400" />
                     </div>
                   </Card>
                 ))}
@@ -406,7 +406,7 @@ const SupplierReturnForm = () => {
         {/* Step 3: Select Item */}
         {currentStep === 3 && selectedEntry && (
           <Card className="p-6">
-            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+            <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">
               Select Item to Return
             </h3>
 
@@ -424,44 +424,44 @@ const SupplierReturnForm = () => {
                       }
                       handleItemSelect(item, itemIdx);
                     }}
-                    className={`p-4 transition-all ${
+                    className={`p-4 transition-colors ${
                       isAlreadyReturned
-                        ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-800'
-                        : 'cursor-pointer hover:border-red-500 hover:shadow-lg'
+                        ? 'opacity-50 cursor-not-allowed bg-stone-100 dark:bg-stone-800'
+                        : 'cursor-pointer hover:border-[hsl(var(--destructive)/0.3)] hover:shadow-lg'
                     }`}
                   >
                     <div className="flex items-start justify-between mb-3">
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1">
                         <div>
-                          <p className="text-xs text-gray-500">Purity</p>
-                          <p className="font-bold text-gray-900 dark:text-white">{item.purity}</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400">Purity</p>
+                          <p className="font-bold text-stone-900 dark:text-white">{item.purity}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">Gross Weight</p>
-                          <p className="font-bold text-gray-900 dark:text-white">{item.gross_weight}g</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400">Gross Weight</p>
+                          <p className="font-bold text-stone-900 dark:text-white">{item.gross_weight}g</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">Net Weight</p>
-                          <p className="font-bold text-gray-900 dark:text-white">{item.net_weight}g</p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400">Net Weight</p>
+                          <p className="font-bold text-stone-900 dark:text-white">{item.net_weight}g</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">Fine Payable</p>
-                          <p className={`font-bold ${isAlreadyReturned ? 'text-gray-400' : 'text-red-600'}`}>
+                          <p className="text-xs text-stone-500 dark:text-stone-400">Fine Payable</p>
+                          <p className={`font-bold ${isAlreadyReturned ? 'text-stone-500 dark:text-stone-400' : 'text-destructive'}`}>
                             {item.fine_payable}g
                           </p>
                         </div>
                       </div>
                       {isAlreadyReturned && (
-                        <Badge className="bg-gray-500 text-white">Already Returned</Badge>
+                        <Badge className="bg-stone-500 text-white">Already Returned</Badge>
                       )}
                     </div>
                     {item.item_description && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                      <p className="text-sm text-stone-600 dark:text-stone-400 mt-2">
                         {item.item_description}
                       </p>
                     )}
                     {isAlreadyReturned && (
-                      <p className="text-xs text-gray-500 mt-2 italic">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-2 italic">
                         ⚠️ This item has already been returned to the supplier
                       </p>
                     )}
@@ -475,26 +475,26 @@ const SupplierReturnForm = () => {
         {/* Step 4: Shipping Details */}
         {currentStep === 4 && selectedItem && (
           <Card className="p-6">
-            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
+            <h3 className="text-lg font-bold mb-4 text-stone-900 dark:text-white">
               Shipping & Insurance Details
             </h3>
 
             <div className="space-y-4">
               {/* Selected Item Summary */}
-              <Card className="p-4 bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800">
-                <h4 className="font-bold text-red-900 dark:text-red-100 mb-2">Item to Return:</h4>
+              <Card className="p-4 bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)] border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)]">
+                <h4 className="font-bold text-destructive mb-2">Item to Return:</h4>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400">Purity:</p>
-                    <p className="font-bold text-gray-900 dark:text-white">{selectedItem.purity}</p>
+                    <p className="text-stone-600 dark:text-stone-400">Purity:</p>
+                    <p className="font-bold text-stone-900 dark:text-white">{selectedItem.purity}</p>
                   </div>
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400">Net Weight:</p>
-                    <p className="font-bold text-gray-900 dark:text-white">{selectedItem.net_weight}g</p>
+                    <p className="text-stone-600 dark:text-stone-400">Net Weight:</p>
+                    <p className="font-bold text-stone-900 dark:text-white">{selectedItem.net_weight}g</p>
                   </div>
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400">Fine Metal:</p>
-                    <p className="font-bold text-red-600">{selectedItem.fine_payable}g</p>
+                    <p className="text-stone-600 dark:text-stone-400">Fine Metal:</p>
+                    <p className="font-bold text-destructive">{selectedItem.fine_payable}g</p>
                   </div>
                 </div>
               </Card>
@@ -505,7 +505,7 @@ const SupplierReturnForm = () => {
                 <select
                   value={returnDetails.return_reason}
                   onChange={(e) => setReturnDetails({ ...returnDetails, return_reason: e.target.value })}
-                  className="w-full p-2 border rounded dark:bg-gray-800 dark:border-gray-700"
+                  className="w-full p-2 border rounded dark:bg-stone-800 dark:border-stone-700"
                 >
                   <option value="faulty">Faulty</option>
                   <option value="wrong_item">Wrong Item</option>
@@ -566,7 +566,7 @@ const SupplierReturnForm = () => {
               <Button
                 onClick={handleSubmit}
                 disabled={submitting}
-                className="w-full bg-red-600 hover:bg-red-700 text-white"
+                className="w-full bg-destructive hover:bg-destructive text-white"
               >
                 {submitting ? 'Creating Return...' : 'Create Supplier Return'}
               </Button>
@@ -576,7 +576,7 @@ const SupplierReturnForm = () => {
                 <Button
                   onClick={handleDownloadPDF}
                   variant="outline"
-                  className="w-full border-red-600 text-red-600 hover:bg-red-50"
+                  className="w-full border-[hsl(var(--destructive)/0.3)] text-destructive hover:bg-[hsl(var(--destructive)/0.08)]"
                 >
                   <Download className="h-4 w-4 mr-2" />
                   Download Return Voucher PDF

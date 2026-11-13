@@ -19,10 +19,10 @@ const DebitManagement = ({
   return (
     <div className="space-y-6">
       {/* Header Card */}
-      <Card className="overflow-hidden border-2 border-purple-100 dark:border-purple-900/30 shadow-lg">
-        <div className="bg-gradient-to-r from-purple-600 via-violet-600 to-purple-700 p-6">
+      <Card className="overflow-hidden border-2 border-border shadow-lg">
+        <div className="bg-primary p-6">
           <div className="flex items-center gap-3">
-            <div className="bg-white/20 backdrop-blur-sm p-3 rounded-xl">
+            <div className="bg-white/15 p-3 rounded-xl">
               <FileText className="h-6 w-6 text-white" />
             </div>
             <div>
@@ -40,17 +40,17 @@ const DebitManagement = ({
 
       {/* Empty State */}
       {!customerDebits || customerDebits.length === 0 ? (
-        <Card className="p-12 text-center border-2 border-dashed border-purple-300 dark:border-purple-700 bg-gradient-to-br from-purple-50/50 to-violet-50/50 dark:from-purple-900/10 dark:to-violet-900/10 shadow-lg">
-          <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-purple-100 dark:bg-purple-900/30 mb-6">
-            <FileText className="h-12 w-12 text-purple-600 dark:text-purple-400" />
+        <Card className="p-12 text-center border-2 border-dashed border-border bg-muted shadow-lg">
+          <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-[#F1ECE3] dark:bg-muted mb-6">
+            <FileText className="h-12 w-12 text-[#5C4A3F] dark:text-[#CBBBA9]" />
           </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-3">
+          <h3 className="text-2xl font-bold text-stone-900 dark:text-stone-100 mb-3">
             No Pending Bills Found
           </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-2 text-lg max-w-md mx-auto">
+          <p className="text-stone-600 dark:text-stone-400 mb-2 text-lg max-w-md mx-auto">
             Track partial payments and receivables
           </p>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-8 max-w-lg mx-auto">
+          <p className="text-sm text-stone-500 dark:text-stone-400 mb-8 max-w-lg mx-auto">
             <span className="font-semibold">Example:</span> Customer bought jewelry worth ₹2,00,000,
             paid ₹1,90,000 today, owes ₹10,000 - track the remaining balance here
           </p>
@@ -63,7 +63,7 @@ const DebitManagement = ({
               onAddDebit();
             }}
             type="button"
-            className="bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-all duration-300"
+            className="bg-primary text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-colors duration-300"
           >
             <Plus className="h-5 w-5 mr-2" />
             Add First Pending Bill

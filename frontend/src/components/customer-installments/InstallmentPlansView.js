@@ -30,16 +30,16 @@ const InstallmentPlansView = ({
   return (
     <div className="space-y-6">
       {/* View Mode Toggle Header */}
-      <Card className="overflow-hidden border-2 border-green-100 dark:border-green-900/30 shadow-lg">
-        <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 p-6">
+      <Card className="overflow-hidden border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-lg">
+        <div className="bg-[hsl(var(--success))] p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="bg-white/20 backdrop-blur-sm p-3 rounded-xl">
+              <div className="bg-white/15 p-3 rounded-xl">
                 <TrendingUp className="h-6 w-6 text-white" />
               </div>
               <div>
                 <h4 className="text-2xl font-bold text-white">Installment Plans</h4>
-                <p className="text-green-50">
+                <p className="text-[hsl(var(--success))]">
                   {installmentPlans.length} {installmentPlans.length === 1 ? 'plan' : 'plans'} active
                 </p>
               </div>
@@ -50,9 +50,9 @@ const InstallmentPlansView = ({
               <div className="flex gap-2">
                 <Button
                   onClick={() => onViewModeChange('grid')}
-                  className={`flex items-center gap-2 px-4 py-2.5 font-semibold transition-all duration-300 ${
+                  className={`flex items-center gap-2 px-4 py-2.5 font-semibold transition-colors duration-300 ${
                     viewMode === 'grid'
-                      ? 'bg-white text-green-700 shadow-lg scale-105'
+                      ? 'bg-white text-[hsl(var(--success))] shadow-lg scale-105'
                       : 'bg-transparent text-white hover:bg-white/10'
                   }`}
                 >
@@ -61,9 +61,9 @@ const InstallmentPlansView = ({
                 </Button>
                 <Button
                   onClick={() => onViewModeChange('calendar')}
-                  className={`flex items-center gap-2 px-4 py-2.5 font-semibold transition-all duration-300 ${
+                  className={`flex items-center gap-2 px-4 py-2.5 font-semibold transition-colors duration-300 ${
                     viewMode === 'calendar'
-                      ? 'bg-white text-green-700 shadow-lg scale-105'
+                      ? 'bg-white text-[hsl(var(--success))] shadow-lg scale-105'
                       : 'bg-transparent text-white hover:bg-white/10'
                   }`}
                 >
@@ -78,14 +78,14 @@ const InstallmentPlansView = ({
 
       {/* Empty State */}
       {installmentPlans.length === 0 ? (
-        <Card className="p-12 text-center border-2 border-dashed border-green-300 dark:border-green-700 bg-gradient-to-br from-green-50/50 to-emerald-50/50 dark:from-green-900/10 dark:to-emerald-900/10 shadow-lg">
-          <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-green-100 dark:bg-green-900/30 mb-6">
-            <TrendingUp className="h-12 w-12 text-green-600 dark:text-green-400" />
+        <Card className="p-12 text-center border-2 border-dashed border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] shadow-lg">
+          <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] mb-6">
+            <TrendingUp className="h-12 w-12 text-[hsl(var(--success))]" />
           </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-3">
+          <h3 className="text-2xl font-bold text-stone-900 dark:text-stone-100 mb-3">
             No Installment Plans Found
           </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-8 text-lg max-w-md mx-auto">
+          <p className="text-stone-600 dark:text-stone-400 mb-8 text-lg max-w-md mx-auto">
             Create an installment plan to start tracking customer payments and due dates
           </p>
           <Button
@@ -97,7 +97,7 @@ const InstallmentPlansView = ({
               onAddPlan();
             }}
             type="button"
-            className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-all duration-300"
+            className="bg-[hsl(var(--success))] text-white px-8 py-4 text-lg font-semibold shadow-xl hover:shadow-2xl transition-colors duration-300"
           >
             <TrendingUp className="h-5 w-5 mr-2" />
             Create First Plan
@@ -142,16 +142,16 @@ const InstallmentPlansView = ({
 
       {/* Selected Plan Details */}
       {selectedPlan && (
-        <Card className="overflow-hidden border-2 border-green-300 dark:border-green-700 shadow-2xl">
+        <Card className="overflow-hidden border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)] shadow-2xl">
           {/* Header */}
-          <div className="bg-gradient-to-r from-green-600 to-emerald-600 p-6">
+          <div className="bg-[hsl(var(--success))] p-6">
             <div className="flex justify-between items-start">
               <div>
                 <h4 className="text-2xl font-bold text-white mb-2">Plan Details</h4>
-                <p className="text-green-50 text-lg font-semibold">
+                <p className="text-[hsl(var(--success))] text-lg font-semibold">
                   Total: ₹{selectedPlan.total_amount?.toLocaleString('en-IN')}
                 </p>
-                <p className="text-green-100 text-sm mt-1">
+                <p className="text-[hsl(var(--success))] text-sm mt-1">
                   Installment: ₹{selectedPlan.installment_amount?.toLocaleString('en-IN')} / {selectedPlan.frequency}
                 </p>
               </div>
@@ -165,41 +165,41 @@ const InstallmentPlansView = ({
           </div>
 
           {/* Payment History */}
-          <div className="p-6 bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-800/50">
+          <div className="p-6 bg-muted">
             <div className="flex items-center gap-3 mb-4">
-              <div className="bg-green-100 dark:bg-green-900/30 p-2 rounded-lg">
-                <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400" />
+              <div className="bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] p-2 rounded-lg">
+                <TrendingUp className="h-5 w-5 text-[hsl(var(--success))]" />
               </div>
-              <h5 className="text-xl font-bold text-gray-900 dark:text-gray-100">Payment History</h5>
+              <h5 className="text-xl font-bold text-stone-900 dark:text-stone-100">Payment History</h5>
             </div>
 
             {installmentPayments.length === 0 ? (
-              <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-700 mb-4">
-                  <TrendingUp className="h-8 w-8 text-gray-400" />
+              <div className="text-center py-12 bg-white dark:bg-stone-800 rounded-xl border-2 border-dashed border-stone-300 dark:border-stone-600">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-stone-100 dark:bg-stone-700 mb-4">
+                  <TrendingUp className="h-8 w-8 text-stone-500 dark:text-stone-400" />
                 </div>
-                <p className="text-gray-600 dark:text-gray-400 font-medium">No payments recorded yet</p>
+                <p className="text-stone-600 dark:text-stone-400 font-medium">No payments recorded yet</p>
               </div>
             ) : (
               <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                 {installmentPayments.map((payment) => (
                   <div
                     key={payment.id}
-                    className="group p-5 bg-white dark:bg-gray-800 rounded-xl border-2 border-gray-200 dark:border-gray-700 hover:border-green-300 dark:hover:border-green-600 hover:shadow-lg transition-all duration-300"
+                    className="group p-5 bg-white dark:bg-stone-800 rounded-xl border-2 border-stone-200 dark:border-stone-700 hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] hover:shadow-lg transition-colors duration-300"
                   >
                     <div className="flex justify-between items-start gap-4">
                       <div className="flex-1">
-                        <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-1">
+                        <p className="text-2xl font-bold text-stone-900 dark:text-stone-100 mb-1">
                           ₹{payment.amount?.toLocaleString('en-IN')}
                         </p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                        <p className="text-sm text-stone-600 dark:text-stone-400 mb-2">
                           {formatDate(payment.payment_date)}
                         </p>
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-700">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] border border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]">
                           {payment.payment_method}
                         </span>
                         {payment.notes && (
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 italic">
+                          <p className="text-sm text-stone-600 dark:text-stone-400 mt-2 italic">
                             Note: {payment.notes}
                           </p>
                         )}
@@ -209,14 +209,14 @@ const InstallmentPlansView = ({
                       <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Button
                           onClick={() => onEditPayment(payment)}
-                          className="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 h-auto"
+                          className="bg-[#B58A3A] hover:bg-[#B58A3A] text-white px-3 py-2 h-auto"
                           title="Edit payment"
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
                           onClick={() => onDeletePayment(payment.id, payment.amount)}
-                          className="bg-red-500 hover:bg-red-600 text-white px-3 py-2 h-auto"
+                          className="bg-destructive hover:bg-destructive text-white px-3 py-2 h-auto"
                           title="Delete payment"
                         >
                           <Trash2 className="h-4 w-4" />

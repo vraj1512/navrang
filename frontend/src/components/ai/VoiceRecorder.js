@@ -174,15 +174,15 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
   };
 
   return (
-    <Card className="p-6 bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-purple-300">
+    <Card className="p-6 bg-muted border-2 border-border">
       <div className="flex flex-col items-center gap-4">
         {/* Header */}
         <div className="text-center">
-          <h3 className="text-lg font-bold text-purple-900 flex items-center justify-center gap-2">
+          <h3 className="text-lg font-bold text-[#5C4A3F] dark:text-[#CBBBA9] flex items-center justify-center gap-2">
             <Mic className="h-5 w-5" />
             Voice Order Entry (AI)
           </h3>
-          <p className="text-xs text-purple-700 mt-1">
+          <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">
             Speak order details in {language === 'gujarati' ? 'Gujarati (ગુજરાતી)' : language === 'hindi' ? 'Hindi (हिन्दी)' : 'English'}
           </p>
         </div>
@@ -190,18 +190,18 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
         {/* Recording Timer */}
         {isRecording && (
           <div className="text-center">
-            <div className={`text-3xl font-mono font-bold ${isPaused ? 'text-orange-600' : 'text-red-600'}`}>
+            <div className={`text-3xl font-mono font-bold ${isPaused ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-destructive'}`}>
               {formatTime(recordingTime)}
             </div>
             <div className="flex items-center justify-center gap-2 mt-1">
               {!isPaused && (
                 <div className="flex gap-1">
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse delay-75"></div>
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse delay-150"></div>
+                  <div className="w-2 h-2 bg-destructive rounded-full animate-pulse"></div>
+                  <div className="w-2 h-2 bg-destructive rounded-full animate-pulse delay-75"></div>
+                  <div className="w-2 h-2 bg-destructive rounded-full animate-pulse delay-150"></div>
                 </div>
               )}
-              <span className="text-xs text-gray-600">
+              <span className="text-xs text-stone-600 dark:text-stone-300">
                 {isPaused ? 'Paused' : 'Recording...'}
               </span>
             </div>
@@ -213,7 +213,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
           {!isRecording && !processing ? (
             <Button
               onClick={startRecording}
-              className="flex items-center gap-2 px-6 py-6 bg-gradient-to-r from-red-500 to-pink-600 text-white hover:from-red-600 hover:to-pink-700 shadow-lg"
+              className="flex items-center gap-2 px-6 py-6 bg-destructive text-white shadow-lg"
             >
               <Mic className="h-6 w-6" />
               Start Voice Recording
@@ -223,7 +223,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
               <Button
                 onClick={togglePause}
                 variant="outline"
-                className="flex items-center gap-2 px-4 py-6 border-2 border-orange-500 text-orange-700 hover:bg-orange-50"
+                className="flex items-center gap-2 px-4 py-6 border-2 border-[#D9C9A8] dark:border-[#4A3D2A] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
               >
                 {isPaused ? (
                   <>
@@ -239,7 +239,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
               </Button>
               <Button
                 onClick={stopRecording}
-                className="flex items-center gap-2 px-6 py-6 bg-gradient-to-r from-gray-600 to-gray-700 text-white hover:from-gray-700 hover:to-gray-800 shadow-lg"
+                className="flex items-center gap-2 px-6 py-6 bg-primary text-white shadow-lg"
               >
                 <StopCircle className="h-5 w-5" />
                 Stop & Process
@@ -258,17 +258,17 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
 
         {/* Transcription Display */}
         {transcription && (
-          <div className="w-full mt-4 p-4 bg-white rounded-lg border-2 border-purple-300">
-            <p className="text-xs font-semibold text-purple-900 mb-2">📝 Transcription:</p>
-            <p className="text-sm text-gray-800 leading-relaxed">{transcription}</p>
+          <div className="w-full mt-4 p-4 bg-white rounded-lg border-2 border-border">
+            <p className="text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9] mb-2">📝 Transcription:</p>
+            <p className="text-sm text-stone-800 dark:text-stone-100 leading-relaxed">{transcription}</p>
           </div>
         )}
 
         {/* Instructions */}
         {!isRecording && !processing && (
-          <div className="w-full mt-2 p-3 bg-purple-100 rounded-lg border border-purple-300">
-            <p className="text-xs text-purple-800 font-semibold mb-1">💡 Tips for best results:</p>
-            <ul className="text-xs text-purple-700 space-y-1">
+          <div className="w-full mt-2 p-3 bg-[#F1ECE3] dark:bg-[#2A231D] rounded-lg border border-border">
+            <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold mb-1">💡 Tips for best results:</p>
+            <ul className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] space-y-1">
               <li>• Speak clearly and at normal pace</li>
               <li>• Include customer name, phone number</li>
               <li>• Mention item type, purity (22K/18K), weight</li>
@@ -279,7 +279,7 @@ export default function VoiceRecorder({ onExtract, language = 'gujarati' }) {
         )}
 
         {/* File size warning */}
-        <p className="text-xs text-gray-500 text-center">
+        <p className="text-xs text-stone-500 dark:text-stone-400 text-center">
           Max recording: 10 minutes | Supported: MP3, WAV, M4A, WebM
         </p>
       </div>

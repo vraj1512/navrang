@@ -145,7 +145,7 @@ export default function InstallAppPrompt() {
             type="button"
             onClick={dismiss}
             aria-label="Dismiss install prompt"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 dark:text-stone-400 hover:bg-stone-100"
           >
             <X size={15} />
           </button>

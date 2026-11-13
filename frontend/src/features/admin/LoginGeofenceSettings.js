@@ -67,7 +67,7 @@ export default function LoginGeofenceSettings() {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 flex items-center gap-2 text-sm text-gray-500">
+      <div className="bg-white dark:bg-stone-800 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-700 p-4 flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading login location…
       </div>
     );
@@ -77,38 +77,38 @@ export default function LoginGeofenceSettings() {
   const hasCentre = typeof config.center_lat === 'number' && typeof config.center_lng === 'number';
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden mb-4">
-      <div className="px-4 py-2 text-xs font-bold text-gray-400 tracking-wider uppercase flex items-center gap-1.5">
+    <div className="bg-white dark:bg-stone-800 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-700 overflow-hidden mb-4">
+      <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase flex items-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5" /> Login location (admin)
       </div>
 
       <div className="px-4 pb-4 space-y-3.5">
         <label className="flex items-center justify-between gap-3">
-          <span className="text-sm text-gray-700 dark:text-gray-200">
+          <span className="text-sm text-stone-700 dark:text-stone-200">
             Only allow sign-in near the shop
-            <span className="block text-xs text-gray-400">Staff must be within the radius below.</span>
+            <span className="block text-xs text-stone-500 dark:text-stone-400">Staff must be within the radius below.</span>
           </span>
           <input
             type="checkbox"
             checked={Boolean(config.enabled)}
             onChange={e => patch({ enabled: e.target.checked })}
-            className="w-5 h-5 accent-emerald-600"
+            className="w-5 h-5 accent-green-600"
           />
         </label>
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs text-gray-500 dark:text-gray-400">
+          <label className="text-xs text-stone-500 dark:text-stone-400">
             Enforcement
             <select
               value={config.mode || 'warn'}
               onChange={e => patch({ mode: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-2 text-sm text-gray-800 dark:text-gray-100"
+              className="mt-1 w-full rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 px-2 py-2 text-sm text-stone-800 dark:text-stone-100"
             >
               <option value="warn">Warn only (log, don't block)</option>
               <option value="block">Block sign-in outside</option>
             </select>
           </label>
-          <label className="text-xs text-gray-500 dark:text-gray-400">
+          <label className="text-xs text-stone-500 dark:text-stone-400">
             Radius (metres)
             <input
               type="number"
@@ -116,32 +116,32 @@ export default function LoginGeofenceSettings() {
               max={5000}
               value={config.radius_m ?? 250}
               onChange={e => patch({ radius_m: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-2 text-sm text-gray-800 dark:text-gray-100"
+              className="mt-1 w-full rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 px-2 py-2 text-sm text-stone-800 dark:text-stone-100"
             />
           </label>
         </div>
 
-        <div className="rounded-xl bg-gray-50 dark:bg-gray-700/40 p-3">
-          <div className="text-xs text-gray-500 dark:text-gray-400 mb-1.5">
+        <div className="rounded-xl bg-stone-50 dark:bg-stone-700/40 p-3">
+          <div className="text-xs text-stone-500 dark:text-stone-400 mb-1.5">
             Shop centre {hasCentre
-              ? <span className="font-mono text-gray-700 dark:text-gray-200">{config.center_lat}, {config.center_lng}</span>
-              : <span className="text-amber-600 font-semibold">not set — sign-in stays unlocked</span>}
+              ? <span className="font-mono text-stone-700 dark:text-stone-200">{config.center_lat}, {config.center_lng}</span>
+              : <span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold">not set — sign-in stays unlocked</span>}
           </div>
           <button
             type="button"
             onClick={useMyLocation}
             disabled={locating}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gray-800 text-white px-3 py-2 text-xs font-semibold disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-800 text-white px-3 py-2 text-xs font-semibold disabled:opacity-60"
           >
             {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
             Use my current location
           </button>
-          <p className="mt-1.5 text-[11px] text-gray-400">
+          <p className="mt-1.5 text-[11px] text-stone-500 dark:text-stone-400">
             Stand inside the shop when you tap this.
           </p>
         </div>
 
-        <label className="text-xs text-gray-500 dark:text-gray-400 block">
+        <label className="text-xs text-stone-500 dark:text-stone-400 block">
           Location must be accurate to within (metres)
           <input
             type="number"
@@ -149,9 +149,9 @@ export default function LoginGeofenceSettings() {
             max={2000}
             value={config.max_accuracy_m ?? 200}
             onChange={e => patch({ max_accuracy_m: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-2 text-sm text-gray-800 dark:text-gray-100"
+            className="mt-1 w-full rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 px-2 py-2 text-sm text-stone-800 dark:text-stone-100"
           />
-          <span className="mt-1 block text-[11px] text-gray-400">
+          <span className="mt-1 block text-[11px] text-stone-500 dark:text-stone-400">
             Indoor GPS is often 50–200m off. Too strict locks out staff standing at the counter.
           </span>
         </label>
@@ -160,13 +160,13 @@ export default function LoginGeofenceSettings() {
           type="button"
           onClick={save}
           disabled={saving}
-          className="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
+          className="w-full py-3 rounded-xl bg-[hsl(var(--success))] text-white font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
           {saving ? 'Saving…' : 'Save login location'}
         </button>
 
-        <p className="text-[11px] leading-4 text-gray-400">
+        <p className="text-[11px] leading-4 text-stone-500 dark:text-stone-400">
           Admins are always exempt. A browser's location can be faked, so treat this as a
           policy nudge, not a lock. Grant a temporary pass from User Management when staff
           work away from the shop.

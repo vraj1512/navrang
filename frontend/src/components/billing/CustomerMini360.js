@@ -31,40 +31,40 @@ export default function CustomerMini360({ customerId, onAdvanceFound }) {
 
   if (!customerId) return null;
   if (loading) return (
-    <div className="bg-white rounded-xl border border-slate-100 p-3 flex items-center justify-center">
-      <Loader2 size={16} className="animate-spin text-slate-400" />
-      <span className="text-xs text-slate-400 ml-2">Loading history...</span>
+    <div className="bg-white rounded-xl border border-stone-100 p-3 flex items-center justify-center">
+      <Loader2 size={16} className="animate-spin text-stone-500 dark:text-stone-400" />
+      <span className="text-xs text-stone-500 dark:text-stone-400 ml-2">Loading history...</span>
     </div>
   );
   if (!data?.found) return null;
 
   return (
-    <div className="bg-gradient-to-r from-emerald-50 to-white rounded-xl border border-emerald-100 p-3">
-      <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Customer History</span>
+    <div className="bg-[hsl(var(--success)/0.08)] rounded-xl border border-[hsl(var(--success)/0.3)] p-3">
+      <span className="text-[10px] font-bold text-[hsl(var(--success))] uppercase tracking-wider">Customer History</span>
       <div className="grid grid-cols-3 gap-2 mt-2">
         <div className="text-center">
-          <ShoppingBag size={14} className="text-emerald-600 mx-auto mb-1" />
-          <div className="text-sm font-bold text-slate-800">{data.purchase_count}</div>
-          <div className="text-[9px] text-slate-500">Purchases</div>
+          <ShoppingBag size={14} className="text-[hsl(var(--success))] mx-auto mb-1" />
+          <div className="text-sm font-bold text-stone-800 dark:text-stone-100">{data.purchase_count}</div>
+          <div className="text-[9px] text-stone-500 dark:text-stone-400">Purchases</div>
         </div>
         <div className="text-center">
-          <TrendingUp size={14} className="text-emerald-600 mx-auto mb-1" />
-          <div className="text-sm font-bold text-slate-800">₹{fmt(data.total_purchases)}</div>
-          <div className="text-[9px] text-slate-500">Lifetime</div>
+          <TrendingUp size={14} className="text-[hsl(var(--success))] mx-auto mb-1" />
+          <div className="text-sm font-bold text-stone-800 dark:text-stone-100">₹{fmt(data.total_purchases)}</div>
+          <div className="text-[9px] text-stone-500 dark:text-stone-400">Lifetime</div>
         </div>
         <div className="text-center">
-          <Wallet size={14} className={`mx-auto mb-1 ${data.advance_balance > 0 ? 'text-amber-500' : 'text-slate-400'}`} />
-          <div className={`text-sm font-bold ${data.advance_balance > 0 ? 'text-amber-600' : 'text-slate-400'}`}>₹{fmt(data.advance_balance)}</div>
-          <div className="text-[9px] text-slate-500">Advance</div>
+          <Wallet size={14} className={`mx-auto mb-1 ${data.advance_balance > 0 ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`} />
+          <div className={`text-sm font-bold ${data.advance_balance > 0 ? 'text-[#9C7530] dark:text-[#C89B4B]' : 'text-stone-500 dark:text-stone-400'}`}>₹{fmt(data.advance_balance)}</div>
+          <div className="text-[9px] text-stone-500 dark:text-stone-400">Advance</div>
         </div>
       </div>
       {data.recent_invoices?.length > 0 && (
-        <div className="mt-2 pt-2 border-t border-emerald-100">
-          <span className="text-[9px] text-slate-500">Recent:</span>
+        <div className="mt-2 pt-2 border-t border-[hsl(var(--success)/0.3)]">
+          <span className="text-[9px] text-stone-500 dark:text-stone-400">Recent:</span>
           {data.recent_invoices.map((inv, i) => (
             <div key={i} className="flex justify-between text-[10px] mt-0.5">
-              <span className="text-slate-500">{inv.invoice_number} · {inv.items_count} items</span>
-              <span className="font-semibold text-slate-700">₹{fmt(inv.grand_total)}</span>
+              <span className="text-stone-500 dark:text-stone-400">{inv.invoice_number} · {inv.items_count} items</span>
+              <span className="font-semibold text-stone-700 dark:text-stone-300">₹{fmt(inv.grand_total)}</span>
             </div>
           ))}
         </div>

@@ -21,10 +21,10 @@ import {
 } from '../../utils/invoiceCorrectionCalculations';
 
 const STATUS = {
-  Draft: { bg: 'bg-slate-100', text: 'text-slate-600', icon: Clock },
-  Estimate: { bg: 'bg-amber-100', text: 'text-amber-700', icon: Clock },
-  Finalized: { bg: 'bg-emerald-50', text: 'text-emerald-700', icon: CircleCheck },
-  Cancelled: { bg: 'bg-red-50', text: 'text-red-600', icon: XCircle },
+  Draft: { bg: 'bg-stone-100', text: 'text-stone-600 dark:text-stone-300', icon: Clock },
+  Estimate: { bg: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]', text: 'text-[#9C7530] dark:text-[#C89B4B]', icon: Clock },
+  Finalized: { bg: 'bg-[hsl(var(--success)/0.08)]', text: 'text-[hsl(var(--success))]', icon: CircleCheck },
+  Cancelled: { bg: 'bg-[hsl(var(--destructive)/0.08)]', text: 'text-destructive', icon: XCircle },
 };
 const fmt = n => (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 const CASHFREE_UI_ENABLED = process.env.REACT_APP_CASHFREE_ENABLED === 'true';
@@ -318,52 +318,52 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   };
 
   return (
-    <div className={`bg-white rounded-xl shadow-sm overflow-hidden border ${(invoice.balance_due || 0) > 0.5 && invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date() ? 'border-red-300 ring-1 ring-red-200' : 'border-slate-100'}`}>
+    <div className={`bg-white rounded-xl shadow-sm overflow-hidden border ${(invoice.balance_due || 0) > 0.5 && invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date() ? 'border-[hsl(var(--destructive)/0.3)] ring-1 ring-red-200' : 'border-stone-100'}`}>
       <div className="p-3.5 cursor-pointer" onClick={() => setOpen(!open)}>
         <div className="flex justify-between items-start">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
-              <span className="text-sm font-bold text-slate-900 truncate">{invoice.invoice_number || 'DRAFT'}</span>
+              <span className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">{invoice.invoice_number || 'DRAFT'}</span>
               {currentFirmId === 'IE1' && (
-                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.firm_id === 'IE1' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.firm_id === 'IE1' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B]'}`}>
                   {invoice.firm_id === 'IE1' ? 'IE1' : 'NJ'}
                 </span>
               )}
               <span className={`text-[9px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${s.bg} ${s.text}`}><SI size={9} />{invoice.status}</span>
               {invoice.customer_gstin && (
-                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.irn ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`} title={invoice.irn ? `IRN: ${invoice.irn}` : `GSTIN: ${invoice.customer_gstin}`}>
+                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${invoice.irn ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]' : 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]'}`} title={invoice.irn ? `IRN: ${invoice.irn}` : `GSTIN: ${invoice.customer_gstin}`}>
                   {invoice.irn ? '✓ E-INV' : 'B2B'}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 truncate">
+            <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
               {invoice.customer_gstin && invoice.customer_business_name
-                ? <><span className="font-semibold text-blue-700">{invoice.customer_business_name}</span>{invoice.customer_name && invoice.customer_name !== invoice.customer_business_name && <span className="text-slate-400"> · {invoice.customer_name}</span>}</>
+                ? <><span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">{invoice.customer_business_name}</span>{invoice.customer_name && invoice.customer_name !== invoice.customer_business_name && <span className="text-stone-500 dark:text-stone-400"> · {invoice.customer_name}</span>}</>
                 : invoice.customer_name}
             </p>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-[10px] text-slate-400">{new Date(invoice.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})} · {invoice.items_count || 0} item{(invoice.items_count || 0)!==1?'s':''}</span>
-              {invoice.connected_bills?.length > 0 && <span className="text-[9px] px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded flex items-center gap-0.5 font-semibold"><Link2 size={8}/>{invoice.connected_bills.length} linked</span>}
+              <span className="text-[10px] text-stone-500 dark:text-stone-400">{new Date(invoice.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})} · {invoice.items_count || 0} item{(invoice.items_count || 0)!==1?'s':''}</span>
+              {invoice.connected_bills?.length > 0 && <span className="text-[9px] px-1.5 py-0.5 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded flex items-center gap-0.5 font-semibold"><Link2 size={8}/>{invoice.connected_bills.length} linked</span>}
             </div>
           </div>
           <div className="text-right ml-3">
-            <span className={`text-base font-bold ${invoice.status==='Finalized'?'text-emerald-600':'text-slate-800'}`}>₹{fmt(invoice.grand_total)}</span>
-            {invoice.advance_amount > 0 && <p className="text-[10px] text-amber-600 font-medium">Adv: ₹{fmt(invoice.advance_amount)}</p>}
+            <span className={`text-base font-bold ${invoice.status==='Finalized'?'text-[hsl(var(--success))]':'text-stone-800 dark:text-stone-100'}`}>₹{fmt(invoice.grand_total)}</span>
+            {invoice.advance_amount > 0 && <p className="text-[10px] text-[#9C7530] dark:text-[#C89B4B] font-medium">Adv: ₹{fmt(invoice.advance_amount)}</p>}
             {(invoice.balance_due || 0) > 0.5 && (() => {
               const overdue = invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date();
               return (
-                <p className={`text-[10px] font-bold ${overdue ? 'text-red-600' : 'text-amber-600'}`}>
+                <p className={`text-[10px] font-bold ${overdue ? 'text-destructive' : 'text-[#9C7530] dark:text-[#C89B4B]'}`}>
                   {overdue ? '⚠️ ' : ''}Due: ₹{fmt(invoice.balance_due)}
                   {invoice.payment_due_date && <span className="ml-1 font-normal opacity-80">({new Date(invoice.payment_due_date).toLocaleDateString('en-IN',{day:'numeric',month:'short'})})</span>}
                 </p>
               );
             })()}
-            <ChevronDown size={14} className={`text-slate-400 ml-auto mt-1 transition-transform ${open?'rotate-180':''}`}/>
+            <ChevronDown size={14} className={`text-stone-500 dark:text-stone-400 ml-auto mt-1 transition-transform ${open?'rotate-180':''}`}/>
           </div>
         </div>
       </div>
       {open && (
-        <div className="px-3.5 pb-3 border-t border-slate-100 pt-2.5">
+        <div className="px-3.5 pb-3 border-t border-stone-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
               <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`);}}/>
@@ -514,13 +514,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             </>}
           </div>
           {(invoice.discount_amount>0||invoice.advance_amount>0) && <div className="flex gap-3 mt-2 text-[10px]">
-            {invoice.discount_amount>0 && <span className="text-red-500">Disc: -₹{fmt(invoice.discount_amount)}</span>}
-            {invoice.advance_amount>0 && <span className="text-amber-600">Adv: -₹{fmt(invoice.advance_amount)}</span>}
+            {invoice.discount_amount>0 && <span className="text-destructive">Disc: -₹{fmt(invoice.discount_amount)}</span>}
+            {invoice.advance_amount>0 && <span className="text-[#9C7530] dark:text-[#C89B4B]">Adv: -₹{fmt(invoice.advance_amount)}</span>}
           </div>}
           {detail?.items?.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
+            <div className="mt-2 pt-2 border-t border-stone-100">
               <div className="mb-1 flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Items</span>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">Items</span>
                 <div className="flex gap-1.5">
                   {invoice.status === 'Finalized' && (
                     <button
@@ -528,8 +528,8 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                       onClick={() => setShowReview(true)}
                       className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold ${
                         reviewLog.length
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                          : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                          ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)]'
+                          : 'border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]'
                       }`}
                     >
                       <Star size={11} />
@@ -539,7 +539,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   <button
                     type="button"
                     onClick={() => setShowCards(true)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2 py-1 text-[10px] font-bold text-stone-700 dark:text-stone-300 hover:bg-stone-50"
                   >
                     <Share2 size={11} /> Card
                   </button>
@@ -562,14 +562,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   if (n !== null) updateItemField('huid', n.trim().toUpperCase());
                 };
                 return (
-                  <div key={idx} className={`flex items-start gap-2 py-1.5 text-[10px] ${showHuidWarn ? 'bg-orange-50 -mx-1 px-1 rounded' : ''}`}>
+                  <div key={idx} className={`flex items-start gap-2 py-1.5 text-[10px] ${showHuidWarn ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] -mx-1 px-1 rounded' : ''}`}>
                     <label className="cursor-pointer flex-shrink-0 mt-0.5" title="Add/change photo">
                       <InvoiceItemPhoto
                         item={item}
                         alt={item.description || "Invoice item"}
-                        className="w-9 h-9 rounded-lg object-cover border border-slate-200 cursor-zoom-in"
+                        className="w-9 h-9 rounded-lg object-cover border border-stone-200 cursor-zoom-in"
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPreviewItemIdx(idx); }}
-                        fallback={<div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 hover:bg-slate-200 transition-colors"><Camera size={12} className="text-slate-400"/></div>}
+                        fallback={<div className="w-9 h-9 rounded-lg bg-stone-100 flex items-center justify-center border border-dashed border-stone-300 hover:bg-stone-200 transition-colors"><Camera size={12} className="text-stone-500 dark:text-stone-400"/></div>}
                       />
                       <input type="file" accept="image/*" className="hidden"
                         ref={el => fileInputRefs.current[idx] = el}
@@ -578,29 +578,29 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     <button
                       type="button"
                       onClick={() => { setPickerItemIdx(idx); setPickerOpen(true); }}
-                      className="p-1 text-amber-600 hover:bg-amber-50 rounded flex-shrink-0 mt-0.5"
+                      className="p-1 text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] rounded flex-shrink-0 mt-0.5"
                       title="Browse gallery"
                     >
                       <Images size={12} />
                     </button>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-slate-700 font-medium">{item.description}</span>
-                        <span className="text-slate-400">{item.purity} · {item.net_weight}g</span>
-                        {item.huid && <span className="text-slate-500 font-mono px-1.5 py-0.5 bg-slate-100 rounded">{item.huid}</span>}
-                        {item.huid_exempt && <span className="text-emerald-700 font-semibold px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded text-[9px]">BIS EXEMPT</span>}
-                        {showHuidWarn && <span className="text-orange-600 font-semibold text-[9px]">⚠ HUID missing</span>}
+                        <span className="text-stone-700 dark:text-stone-300 font-medium">{item.description}</span>
+                        <span className="text-stone-500 dark:text-stone-400">{item.purity} · {item.net_weight}g</span>
+                        {item.huid && <span className="text-stone-500 dark:text-stone-400 font-mono px-1.5 py-0.5 bg-stone-100 rounded">{item.huid}</span>}
+                        {item.huid_exempt && <span className="text-[hsl(var(--success))] font-semibold px-1.5 py-0.5 bg-[hsl(var(--success)/0.08)] border border-[hsl(var(--success)/0.3)] rounded text-[9px]">BIS EXEMPT</span>}
+                        {showHuidWarn && <span className="text-[#9C7530] dark:text-[#C89B4B] font-semibold text-[9px]">⚠ HUID missing</span>}
                       </div>
                       {canEditHuid && (
                         <div className="flex items-center gap-1.5 mt-1">
-                          <button onClick={editHuid} className="text-[9px] font-semibold px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded border border-blue-200">
+                          <button onClick={editHuid} className="text-[9px] font-semibold px-2 py-0.5 bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded border border-border">
                             {item.huid ? 'Edit HUID' : 'Add HUID'}
                           </button>
                           <button onClick={() => updateItemField('huid_exempt', !item.huid_exempt)}
                             className={`text-[9px] font-semibold px-2 py-0.5 rounded border ${
                               item.huid_exempt
-                                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300'
-                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                                ? 'bg-[hsl(var(--success)/0.08)] hover:bg-green-200 text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]'
+                                : 'bg-stone-50 hover:bg-stone-100 text-stone-700 dark:text-stone-300 border-stone-200'
                             }`}
                             title="Mark this item as BIS-exempt (silver, jadtar, copper alloy, etc.) so the missing-HUID check skips it"
                           >
@@ -615,26 +615,26 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             </div>
           )}
           {linkedStock?.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
-              <div className="flex items-center gap-1.5 mb-1.5 text-[10px] font-semibold text-indigo-700"><Package size={11} />Linked stock</div>
+            <div className="mt-2 pt-2 border-t border-stone-100">
+              <div className="flex items-center gap-1.5 mb-1.5 text-[10px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><Package size={11} />Linked stock</div>
               {linkedStock.map(stock => {
                 const image = stock.thumbnail_url || stock.image_urls?.[0];
                 const imageSrc = image && (image.startsWith('http') ? image : `${process.env.REACT_APP_BACKEND_URL}${image}`);
-                return <button key={stock.tag_number} type="button" onClick={() => navigate(`/stock/${stock.tag_number}/edit`)} className="w-full flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-indigo-50 transition-colors">
-                  {imageSrc ? <img src={imageSrc} alt="" className="w-10 h-10 rounded-md object-cover border border-slate-200" /> : <span className="w-10 h-10 rounded-md bg-slate-100 text-slate-400 flex items-center justify-center"><Package size={15} /></span>}
-                  <span className="flex-1 min-w-0"><span className="block truncate text-[11px] font-semibold text-slate-700">{stock.item_name || stock.category || 'Stock item'}</span><span className="block text-[10px] text-slate-500">Tag #{stock.tag_number} · {stock.purity} · GW {stock.gross_weight_grams}g · NW {stock.net_weight_grams}g</span>{stock.weight_link_reason && <span className="block truncate text-[9px] text-amber-700">{stock.weight_link_reason}</span>}</span>
-                  <ExternalLink size={13} className="text-indigo-500 flex-shrink-0" />
+                return <button key={stock.tag_number} type="button" onClick={() => navigate(`/stock/${stock.tag_number}/edit`)} className="w-full flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] transition-colors">
+                  {imageSrc ? <img src={imageSrc} alt="" className="w-10 h-10 rounded-md object-cover border border-stone-200" /> : <span className="w-10 h-10 rounded-md bg-stone-100 text-stone-500 dark:text-stone-400 flex items-center justify-center"><Package size={15} /></span>}
+                  <span className="flex-1 min-w-0"><span className="block truncate text-[11px] font-semibold text-stone-700 dark:text-stone-300">{stock.item_name || stock.category || 'Stock item'}</span><span className="block text-[10px] text-stone-500 dark:text-stone-400">Tag #{stock.tag_number} · {stock.purity} · GW {stock.gross_weight_grams}g · NW {stock.net_weight_grams}g</span>{stock.weight_link_reason && <span className="block truncate text-[9px] text-[#9C7530] dark:text-[#C89B4B]">{stock.weight_link_reason}</span>}</span>
+                  <ExternalLink size={13} className="text-[#5C4A3F] dark:text-[#CBBBA9] flex-shrink-0" />
                 </button>;
               })}
             </div>
           )}
           {invoice.connected_bills?.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
+            <div className="mt-2 pt-2 border-t border-stone-100">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <Link2 size={10} className="text-blue-500" />
-                <span className="text-[10px] font-semibold text-blue-600">Linked:</span>
+                <Link2 size={10} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <span className="text-[10px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Linked:</span>
                 {invoice.connected_bills.map((billId, idx) => (
-                  <span key={idx} className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded font-mono">{billId.slice(0, 8)}</span>
+                  <span key={idx} className="text-[10px] px-1.5 py-0.5 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded font-mono">{billId.slice(0, 8)}</span>
                 ))}
               </div>
             </div>
@@ -645,43 +645,43 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       {showEinvoice && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-3" onClick={() => setShowEinvoice(false)}>
           <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
-            <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between">
+            <div className="sticky top-0 bg-white border-b border-stone-100 px-5 py-3 flex items-center justify-between">
               <div>
-                <div className="font-bold text-slate-900 flex items-center gap-2"><ReceiptIcon size={16} className="text-blue-600" /> E-Invoice (NIC IRP)</div>
-                <div className="text-xs text-slate-500">{invoice.invoice_number} · GSTIN: {invoice.customer_gstin}</div>
+                <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><ReceiptIcon size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> E-Invoice (NIC IRP)</div>
+                <div className="text-xs text-stone-500 dark:text-stone-400">{invoice.invoice_number} · GSTIN: {invoice.customer_gstin}</div>
               </div>
-              <button onClick={() => setShowEinvoice(false)}><X size={18} className="text-slate-400" /></button>
+              <button onClick={() => setShowEinvoice(false)}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
             </div>
 
             <div className="p-5 space-y-4">
               {/* Status badge */}
               <div className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
-                invoice.e_invoice_status === 'Generated' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                invoice.e_invoice_status === 'Cancelled' ? 'bg-red-50 text-red-700 border border-red-200' :
-                invoice.e_invoice_status === 'Pending' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                'bg-slate-50 text-slate-600 border border-slate-200'
+                invoice.e_invoice_status === 'Generated' ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))] border border-[hsl(var(--success)/0.3)]' :
+                invoice.e_invoice_status === 'Cancelled' ? 'bg-[hsl(var(--destructive)/0.08)] text-destructive border border-[hsl(var(--destructive)/0.3)]' :
+                invoice.e_invoice_status === 'Pending' ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]' :
+                'bg-stone-50 text-stone-600 dark:text-stone-300 border border-stone-200'
               }`}>
                 Status: {invoice.e_invoice_status || 'Not Generated'}
                 {invoice.ack_no && <span className="ml-auto opacity-70">Ack: {invoice.ack_no}</span>}
               </div>
 
               {/* Step 1 — Download JSON */}
-              <div className="border border-slate-200 rounded-xl p-3">
-                <div className="text-xs font-bold text-slate-700 mb-2">STEP 1 · Download IRP-format JSON</div>
-                <p className="text-[11px] text-slate-500 mb-2">A Schema 1.1 JSON file will be generated with all buyer/seller/item details for upload to einvoice1.gst.gov.in</p>
+              <div className="border border-stone-200 rounded-xl p-3">
+                <div className="text-xs font-bold text-stone-700 dark:text-stone-300 mb-2">STEP 1 · Download IRP-format JSON</div>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mb-2">A Schema 1.1 JSON file will be generated with all buyer/seller/item details for upload to einvoice1.gst.gov.in</p>
                 <a
                   href={`${process.env.REACT_APP_BACKEND_URL}/api/einvoice/invoices/${invoice.id}/json?download=true`}
-                  className="inline-flex items-center gap-1.5 bg-blue-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-blue-700"
+                  className="inline-flex items-center gap-1.5 bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]"
                 >
                   <Download size={12} /> Download JSON
                 </a>
               </div>
 
               {/* Step 2 — Upload to IRP */}
-              <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/50">
-                <div className="text-xs font-bold text-slate-700 mb-2">STEP 2 · Upload to IRP</div>
-                <ol className="text-[11px] text-slate-600 space-y-1 list-decimal pl-4">
-                  <li>Login at <a href="https://einvoice1.gst.gov.in" target="_blank" rel="noreferrer" className="text-blue-600 underline">einvoice1.gst.gov.in</a></li>
+              <div className="border border-stone-200 rounded-xl p-3 bg-stone-50/50">
+                <div className="text-xs font-bold text-stone-700 dark:text-stone-300 mb-2">STEP 2 · Upload to IRP</div>
+                <ol className="text-[11px] text-stone-600 dark:text-stone-300 space-y-1 list-decimal pl-4">
+                  <li>Login at <a href="https://einvoice1.gst.gov.in" target="_blank" rel="noreferrer" className="text-[#5C4A3F] dark:text-[#CBBBA9] underline">einvoice1.gst.gov.in</a></li>
                   <li>Go to <strong>E-Invoice → Bulk Upload</strong></li>
                   <li>Upload the JSON file you just downloaded</li>
                   <li>IRP will return: <strong>IRN</strong>, <strong>Ack No</strong>, <strong>Ack Date</strong> and <strong>Signed QR</strong></li>
@@ -690,35 +690,35 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               </div>
 
               {/* Step 3 — Paste IRN response */}
-              <div className="border border-slate-200 rounded-xl p-3">
-                <div className="text-xs font-bold text-slate-700 mb-3">STEP 3 · Paste IRP response</div>
+              <div className="border border-stone-200 rounded-xl p-3">
+                <div className="text-xs font-bold text-stone-700 dark:text-stone-300 mb-3">STEP 3 · Paste IRP response</div>
                 <div className="space-y-2">
                   <div>
-                    <label className="text-[10px] font-medium text-slate-500 uppercase">IRN (64 chars)</label>
+                    <label className="text-[10px] font-medium text-stone-500 dark:text-stone-400 uppercase">IRN (64 chars)</label>
                     <input value={irnDraft.irn} onChange={e => setIrnDraft({ ...irnDraft, irn: e.target.value.trim() })}
                       placeholder="64-character hash from IRP" maxLength={64}
-                      className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-mono focus:outline-none focus:border-blue-400" />
-                    <div className="text-[9px] text-slate-400 mt-0.5">{irnDraft.irn.length}/64</div>
+                      className="w-full border border-stone-200 rounded-lg px-2 py-1.5 text-[11px] font-mono focus:outline-none focus:border-border" />
+                    <div className="text-[9px] text-stone-500 dark:text-stone-400 mt-0.5">{irnDraft.irn.length}/64</div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[10px] font-medium text-slate-500 uppercase">Ack No</label>
+                      <label className="text-[10px] font-medium text-stone-500 dark:text-stone-400 uppercase">Ack No</label>
                       <input value={irnDraft.ack_no} onChange={e => setIrnDraft({ ...irnDraft, ack_no: e.target.value.trim() })}
                         placeholder="Acknowledgement number"
-                        className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-blue-400" />
+                        className="w-full border border-stone-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-border" />
                     </div>
                     <div>
-                      <label className="text-[10px] font-medium text-slate-500 uppercase">Ack Date</label>
+                      <label className="text-[10px] font-medium text-stone-500 dark:text-stone-400 uppercase">Ack Date</label>
                       <input value={irnDraft.ack_date} onChange={e => setIrnDraft({ ...irnDraft, ack_date: e.target.value.trim() })}
                         placeholder="DD/MM/YYYY HH:MM:SS"
-                        className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-blue-400" />
+                        className="w-full border border-stone-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-border" />
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-medium text-slate-500 uppercase">Signed QR (optional)</label>
+                    <label className="text-[10px] font-medium text-stone-500 dark:text-stone-400 uppercase">Signed QR (optional)</label>
                     <textarea value={irnDraft.signed_qr} onChange={e => setIrnDraft({ ...irnDraft, signed_qr: e.target.value.trim() })}
                       placeholder="Base64-encoded signed QR data from IRP" rows={3}
-                      className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] font-mono focus:outline-none focus:border-blue-400" />
+                      className="w-full border border-stone-200 rounded-lg px-2 py-1.5 text-[10px] font-mono focus:outline-none focus:border-border" />
                   </div>
                 </div>
 
@@ -738,14 +738,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                     } finally { setEinvoiceSaving(false); }
                   }}
                   disabled={einvoiceSaving}
-                  className="w-full mt-3 bg-emerald-600 text-white py-2 rounded-lg font-semibold text-xs disabled:opacity-50 flex items-center justify-center gap-1"
+                  className="w-full mt-3 bg-[hsl(var(--success))] text-white py-2 rounded-lg font-semibold text-xs disabled:opacity-50 flex items-center justify-center gap-1"
                 >
                   <Check size={12} /> {einvoiceSaving ? 'Saving...' : 'Save IRN to Invoice'}
                 </button>
               </div>
 
               {invoice.irn && (
-                <div className="text-[10px] text-slate-500 border-t border-slate-100 pt-3">
+                <div className="text-[10px] text-stone-500 dark:text-stone-400 border-t border-stone-100 pt-3">
                   <div>Saved IRN: <span className="font-mono break-all">{invoice.irn}</span></div>
                   {invoice.e_invoice_generated_at && <div>Generated: {new Date(invoice.e_invoice_generated_at).toLocaleString('en-IN')}</div>}
                 </div>
@@ -757,19 +757,19 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       {previewItemIdx !== null && detail?.items?.[previewItemIdx]?.item_image && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={() => setPreviewItemIdx(null)}>
           <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">{detail.items[previewItemIdx].description || 'Invoice item image'}</h3>
-                <p className="text-[11px] text-slate-500">Preview and replace product photo</p>
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">{detail.items[previewItemIdx].description || 'Invoice item image'}</h3>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400">Preview and replace product photo</p>
               </div>
-              <button type="button" onClick={() => setPreviewItemIdx(null)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" title="Close preview" aria-label="Close preview"><X size={17} /></button>
+              <button type="button" onClick={() => setPreviewItemIdx(null)} className="grid h-8 w-8 place-items-center rounded-lg text-stone-500 dark:text-stone-400 hover:bg-stone-100" title="Close preview" aria-label="Close preview"><X size={17} /></button>
             </div>
-            <div className="flex min-h-[280px] items-center justify-center bg-slate-100 p-4">
+            <div className="flex min-h-[280px] items-center justify-center bg-stone-100 p-4">
               <InvoiceItemPhoto item={detail.items[previewItemIdx]} alt={detail.items[previewItemIdx].description || 'Invoice item'} className="max-h-[58vh] max-w-full rounded-lg object-contain shadow-sm" />
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-3">
-              <button type="button" onClick={() => { setPickerItemIdx(previewItemIdx); setPickerOpen(true); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"><Images size={14} /> Choose from gallery</button>
-              <button type="button" onClick={() => { fileInputRefs.current[previewItemIdx]?.click(); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700"><Camera size={14} /> Replace image</button>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 px-4 py-3">
+              <button type="button" onClick={() => { setPickerItemIdx(previewItemIdx); setPickerOpen(true); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-3 py-2 text-xs font-semibold text-[#9C7530] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"><Images size={14} /> Choose from gallery</button>
+              <button type="button" onClick={() => { fileInputRefs.current[previewItemIdx]?.click(); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-700"><Camera size={14} /> Replace image</button>
             </div>
           </div>
         </div>
@@ -804,21 +804,21 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setShowDueDate(false)}>
           <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3">
-              <h3 className="text-sm font-bold text-slate-900">Payment due date</h3>
-              <p className="text-[11px] text-slate-500">{invoice.invoice_number} · reminder date for the pending amount</p>
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Payment due date</h3>
+              <p className="text-[11px] text-stone-500 dark:text-stone-400">{invoice.invoice_number} · reminder date for the pending amount</p>
             </div>
             <input
               type="date"
               value={dueDateDraft}
               onChange={(e) => setDueDateDraft(e.target.value)}
-              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-amber-400"
+              className="h-11 w-full rounded-lg border border-stone-200 px-3 text-sm outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]"
             />
             <div className="mt-4 flex gap-2">
               {invoice.payment_due_date && (
-                <button onClick={() => saveDueDate(true)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-red-200 text-xs font-semibold text-red-600 disabled:opacity-50">Remove</button>
+                <button onClick={() => saveDueDate(true)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-[hsl(var(--destructive)/0.3)] text-xs font-semibold text-destructive disabled:opacity-50">Remove</button>
               )}
-              <button onClick={() => setShowDueDate(false)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
-              <button onClick={() => saveDueDate(false)} disabled={dueDateBusy || !dueDateDraft} className="h-10 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white disabled:opacity-50">Save</button>
+              <button onClick={() => setShowDueDate(false)} disabled={dueDateBusy} className="h-10 flex-1 rounded-lg border border-stone-200 text-xs font-semibold text-stone-600 dark:text-stone-300">Cancel</button>
+              <button onClick={() => saveDueDate(false)} disabled={dueDateBusy || !dueDateDraft} className="h-10 flex-1 rounded-lg bg-stone-900 text-xs font-semibold text-white disabled:opacity-50">Save</button>
             </div>
           </div>
         </div>
@@ -826,23 +826,23 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       {showReview && (
         <div className="fixed inset-0 z-[66] flex items-center justify-center bg-black/55 p-4" onClick={() => !reviewBusy && setShowReview(false)}>
           <div className="w-full max-w-xs rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <h3 className="text-sm font-bold text-slate-900">Ask for a Google review</h3>
-            <p className="mt-1 text-[11px] leading-snug text-slate-500">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Ask for a Google review</h3>
+            <p className="mt-1 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
               Sends to {invoice.customer_name || 'this customer'} on WhatsApp. Pick the language.
             </p>
-            <div className="mt-3 rounded-xl bg-slate-50 p-2.5 text-[11px]">
-              <div className="font-semibold text-slate-700">Already asked</div>
+            <div className="mt-3 rounded-xl bg-stone-50 p-2.5 text-[11px]">
+              <div className="font-semibold text-stone-700 dark:text-stone-300">Already asked</div>
               {reviewLog.length === 0 ? (
-                <div className="mt-1 text-slate-500">Nothing sent yet for this bill.</div>
+                <div className="mt-1 text-stone-500 dark:text-stone-400">Nothing sent yet for this bill.</div>
               ) : (
                 <ul className="mt-1 space-y-1">
                   {reviewLog.map(r => (
                     <li key={`${r.language}-${r.sent_at}`} className="flex items-start justify-between gap-2">
-                      <span className="font-semibold capitalize text-slate-700">{r.language}</span>
-                      <span className="text-right text-slate-500">
+                      <span className="font-semibold capitalize text-stone-700 dark:text-stone-300">{r.language}</span>
+                      <span className="text-right text-stone-500 dark:text-stone-400">
                         {String(r.sent_at || '').slice(0, 16).replace('T', ' ')} · {r.sent_by || '—'}
                         {r.delivery_status && r.delivery_status !== 'delivered' && (
-                          <span className="mt-0.5 block text-[10px] font-semibold text-red-600">
+                          <span className="mt-0.5 block text-[10px] font-semibold text-destructive">
                             {r.delivery_status}{r.delivery_reason ? ` — ${r.delivery_reason}` : ''}
                           </span>
                         )}
@@ -856,14 +856,14 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <button
                 onClick={() => sendReviewRequest('english')}
                 disabled={!!reviewBusy}
-                className="h-11 w-full rounded-xl bg-slate-900 text-xs font-semibold text-white disabled:opacity-50"
+                className="h-11 w-full rounded-xl bg-stone-900 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {reviewBusy === 'english' ? 'Sending…' : 'English campaign'}
               </button>
               <button
                 onClick={() => sendReviewRequest('gujarati')}
                 disabled={!!reviewBusy}
-                className="h-11 w-full rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 disabled:opacity-50"
+                className="h-11 w-full rounded-xl border border-stone-200 text-xs font-semibold text-stone-800 dark:text-stone-100 disabled:opacity-50"
               >
                 {reviewBusy === 'gujarati' ? 'Sending…' : 'Gujarati campaign'}
               </button>
@@ -871,7 +871,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
             <button
               onClick={() => setShowReview(false)}
               disabled={!!reviewBusy}
-              className="mt-3 h-9 w-full rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50"
+              className="mt-3 h-9 w-full rounded-lg text-[11px] font-medium text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-100 disabled:opacity-50"
             >
               Cancel
             </button>
@@ -900,22 +900,22 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setDeleteChoice(null)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-start gap-2">
-              <Trash2 size={18} className="mt-0.5 shrink-0 text-red-600" />
+              <Trash2 size={18} className="mt-0.5 shrink-0 text-destructive" />
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
                   Delete {invoice.invoice_number || 'this bill'}?
                 </h3>
-                <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                <p className="mt-1 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
                   This bill was made from stock items. Choose what happens to the pieces.
                 </p>
               </div>
             </div>
 
-            <ul className="my-3 max-h-40 overflow-y-auto rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-600">
+            <ul className="my-3 max-h-40 overflow-y-auto rounded-xl bg-stone-50 p-2.5 text-[11px] text-stone-600 dark:text-stone-300">
               {deleteChoice.items.map((it, i) => (
                 <li key={`${it.barcode || it.item_id || i}`} className="flex justify-between gap-2 py-0.5">
                   <span className="truncate">{it.description || it.item_name || 'Item'}</span>
-                  <span className="shrink-0 font-mono text-slate-500">tag {it.barcode || it.item_id}</span>
+                  <span className="shrink-0 font-mono text-stone-500 dark:text-stone-400">tag {it.barcode || it.item_id}</span>
                 </li>
               ))}
             </ul>
@@ -925,7 +925,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                 type="button"
                 onClick={() => confirmDelete(true)}
                 disabled={busy}
-                className="w-full rounded-xl bg-emerald-600 px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
+                className="w-full rounded-xl bg-[hsl(var(--success))] px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
               >
                 Delete bill + put pieces back in stock
                 <span className="mt-0.5 block text-[10px] font-normal text-white/80">
@@ -936,7 +936,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                 type="button"
                 onClick={() => confirmDelete(false)}
                 disabled={busy}
-                className="w-full rounded-xl bg-red-600 px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
+                className="w-full rounded-xl bg-destructive px-3 py-3 text-left text-xs font-semibold text-white disabled:opacity-50"
               >
                 Delete bill + keep pieces sold
                 <span className="mt-0.5 block text-[10px] font-normal text-white/80">
@@ -947,7 +947,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                 type="button"
                 onClick={() => setDeleteChoice(null)}
                 disabled={busy}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-semibold text-stone-600 dark:text-stone-300 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -960,6 +960,6 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
 }
 
 function Btn({icon:I,label,onClick,color='slate',loading}){
-  const c={slate:'bg-slate-100 text-slate-600',green:'bg-emerald-50 text-emerald-700',emerald:'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-sm',red:'bg-red-50 text-red-600',blue:'bg-blue-50 text-blue-700',amber:'bg-amber-50 text-amber-700 border border-amber-200'};
-  return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
+  const c={slate:'bg-stone-100 text-stone-600 dark:text-stone-300',green:'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]',emerald:'bg-[hsl(var(--success))] text-white shadow-sm',red:'bg-[hsl(var(--destructive)/0.08)] text-destructive',blue:'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]',amber:'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#9C7530] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#4A3D2A]'};
+  return <button onClick={e=>{e.stopPropagation();onClick?.()}} disabled={loading} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-colors ${c[color]||c.slate} ${loading?'opacity-50':''}`}><I size={11}/>{label}</button>;
 }
