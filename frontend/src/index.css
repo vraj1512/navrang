@@ -2,20 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Navrang app palette — one warm ramp (DESIGN.md "Modern Luxe") ──────────
+   Paper cream field, white surfaces, warm ink text, wine for primary actions,
+   gold as the one accent. Semantic colors: owed red, paid green.
+   Dark mode is the same world after hours: warm near-black, lifted gold. */
+
 body {
     margin: 0;
-    font-family: 'Inter Tight', 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
-        "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans",
+    font-family: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
         "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #FDFAF3;
+    background-color: #F7F4EF;
     font-feature-settings: "tnum";
 }
 
 code {
-    font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New",
-        monospace;
+    font-family: 'JetBrains Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
 }
 
 /* ── app-wide mobile snappiness (PWA + web): kill 300ms tap delay + grey tap flash, momentum scroll ── */
@@ -30,135 +33,158 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 
 @layer base {
   :root {
-        /* Editorial Gold — mirrors the invoice PDF identity (v1_editorial.html) */
+        color-scheme: light;
 
         /* Backgrounds */
-        --background: 42 68% 97%;  /* #FDFAF3 - warm paper cream */
-        --foreground: 19 27% 10%;  /* #1F1612 - ink */
+        --background: 38 29% 95%;   /* #F7F4EF — warm paper field */
+        --foreground: 19 27% 10%;   /* #1F1612 — ink */
 
         /* Cards */
-        --card: 42 68% 97%;
+        --card: 0 0% 100%;
         --card-foreground: 19 27% 10%;
 
         /* Popovers */
-        --popover: 42 68% 97%;
+        --popover: 0 0% 100%;
         --popover-foreground: 19 27% 10%;
 
-        /* Primary: Maroon */
-        --primary: 350 74% 21%;  /* #5C0E1B */
-        --primary-foreground: 42 68% 97%;
+        /* Primary: Wine */
+        --primary: 350 74% 21%;     /* #5C0E1B */
+        --primary-foreground: 42 60% 94%;
 
-        /* Secondary: Gold */
-        --secondary: 39 51% 47%;  /* #B58A3A */
+        /* Secondary: sunken paper */
+        --secondary: 38 31% 92%;    /* #F1ECE3 */
         --secondary-foreground: 19 27% 10%;
 
-        /* Muted (subtle backgrounds) */
-        --muted: 43 49% 92%;  /* #F4EEDF - paper edge */
-        --muted-foreground: 26 15% 47%;  /* #8A7565 - ink mute */
+        /* Muted */
+        --muted: 38 31% 92%;
+        --muted-foreground: 26 15% 47%;  /* #8A7565 — ink mute */
 
-        /* Accent (interactive elements) */
-        --accent: 43 49% 92%;
+        /* Accent (interactive highlight surfaces) */
+        --accent: 38 31% 92%;
         --accent-foreground: 350 74% 21%;
 
-        /* Destructive/Error */
-        --destructive: 0 75% 31%;  /* #8A1414 - balance-due red */
-        --destructive-foreground: 42 68% 97%;
+        /* Destructive: owed red */
+        --destructive: 0 75% 31%;   /* #8A1414 */
+        --destructive-foreground: 42 60% 94%;
 
-        /* Success */
-        --success: 146 55% 27%;  /* #1F6A3F - paid green */
-        --success-foreground: 42 68% 97%;
+        /* Success: paid green */
+        --success: 146 55% 27%;     /* #1F6A3F */
+        --success-foreground: 42 60% 94%;
 
-        /* Warning */
-        --warning: 39 51% 47%;  /* gold, reused for warning */
-        --warning-foreground: 19 27% 10%;
+        /* Warning: gold, darkened for text contrast */
+        --warning: 39 56% 36%;
+        --warning-foreground: 42 60% 94%;
 
-        /* Info */
-        --info: 199 89% 30%;
-        --info-foreground: 42 68% 97%;
+        /* Info stays inside the warm world */
+        --info: 26 15% 40%;
+        --info-foreground: 42 60% 94%;
 
-        /* Borders & Inputs */
-        --border: 40 39% 76%;  /* #D9C9A8 - rule */
-        --input: 40 39% 76%;
-        --ring: 350 74% 21%;  /* maroon focus ring */
+        /* Borders & inputs: quiet hairlines on cream */
+        --border: 35 29% 89%;       /* #ECE5DA */
+        --input: 35 22% 82%;
+        --ring: 39 51% 47%;         /* gold focus ring */
 
-        /* Chart Colors */
-        --chart-1: 350 74% 21%;  /* maroon */
-        --chart-2: 39 51% 47%;   /* gold */
-        --chart-3: 146 55% 27%;  /* paid green */
-        --chart-4: 26 15% 47%;   /* ink mute */
-        --chart-5: 0 75% 31%;    /* balance red */
+        /* Charts: gold leads, wine and quiet warm steps follow */
+        --chart-1: 39 51% 47%;      /* gold */
+        --chart-2: 350 74% 21%;     /* wine */
+        --chart-3: 146 55% 27%;     /* paid green */
+        --chart-4: 26 15% 47%;      /* ink mute */
+        --chart-5: 0 75% 31%;       /* owed red */
 
-        --radius: 0.875rem;  /* 14px – matches card design spec */
+        --radius: 0.75rem;          /* 12px — controls; cards use rounded-card */
 
-        /* Navrang brand CSS vars */
+        /* Navrang brand CSS vars (also read by inline styles across pages) */
         --color-primary: #5C0E1B;
-        --color-sidebar: #5C0E1B;
+        --color-sidebar: #FFFFFF;
         --color-amber: #B58A3A;
-        --app-bg: #FDFAF3;
+        --app-bg: #F7F4EF;
+
+        /* Named ramp for inline styles and legacy screens */
+        --nj-bg: #F7F4EF;
+        --nj-surface: #FFFFFF;
+        --nj-sunk: #F1ECE3;
+        --nj-ink: #1F1612;
+        --nj-ink-soft: #5C4A3F;
+        --nj-ink-mute: #8A7565;
+        --nj-gold: #B58A3A;
+        --nj-gold-ink: #9C7530;     /* gold dark enough for small text on paper */
+        --nj-gold-soft: #E9D9B4;
+        --nj-wine: #5C0E1B;
+        --nj-wine-soft: #7A1F2E;
+        --nj-line: #ECE5DA;
+        --nj-owed: #8A1414;
+        --nj-paid: #1F6A3F;
     }
 
   .dark {
-        /* 🌙 Dark Mode: Refined emerald/gold theme */
+        color-scheme: dark;
 
-        /* Backgrounds */
-        --background: 222 47% 11%;  /* Slate-900 */
-        --foreground: 210 40% 98%;  /* Slate-50 */
+        /* After hours: warm near-black, never cool slate */
+        --background: 20 18% 8%;    /* #181310 */
+        --foreground: 40 33% 92%;   /* #F1EAE0 */
 
-        /* Cards */
-        --card: 217 33% 17%;  /* Slate-800 */
-        --card-foreground: 210 40% 98%;
+        --card: 22 18% 11%;         /* #211B16 */
+        --card-foreground: 40 33% 92%;
 
-        /* Popovers */
-        --popover: 217 33% 17%;
-        --popover-foreground: 210 40% 98%;
+        --popover: 22 18% 12%;
+        --popover-foreground: 40 33% 92%;
 
-        /* Primary: Lighter emerald for dark mode */
-        --primary: 156 73% 74%;  /* #6EE7B7 - Emerald-300 */
-        --primary-foreground: 160 84% 15%;  /* Dark emerald */
+        /* Cream primary button with wine text — deliberate on dark */
+        --primary: 40 33% 90%;
+        --primary-foreground: 350 74% 18%;
 
-        /* Secondary: Warmer gold for dark mode */
-        --secondary: 43 96% 56%;  /* #FBBF24 - Amber-400 */
-        --secondary-foreground: 26 83% 14%;
+        --secondary: 22 15% 16%;
+        --secondary-foreground: 40 33% 92%;
 
-        /* Muted */
-        --muted: 215 28% 17%;  /* Slate-800 */
-        --muted-foreground: 217 19% 60%;  /* Slate-400 */
+        --muted: 22 15% 15%;
+        --muted-foreground: 30 14% 62%;
 
-        /* Accent */
-        --accent: 160 84% 20%;  /* Dark emerald */
-        --accent-foreground: 156 73% 74%;
+        --accent: 24 16% 18%;
+        --accent-foreground: 39 45% 66%;
 
-        /* Destructive */
-        --destructive: 0 63% 31%;  /* Darker red */
-        --destructive-foreground: 210 40% 98%;
+        --destructive: 0 55% 55%;
+        --destructive-foreground: 20 18% 8%;
 
-        /* Success */
-        --success: 142 71% 45%;  /* Green-500 */
-        --success-foreground: 0 0% 100%;
+        --success: 146 40% 52%;
+        --success-foreground: 20 18% 8%;
 
-        /* Warning */
-        --warning: 32 95% 44%;  /* Orange-600 */
-        --warning-foreground: 0 0% 100%;
+        --warning: 39 55% 60%;
+        --warning-foreground: 20 18% 8%;
 
-        /* Info */
-        --info: 199 89% 48%;  /* Blue-600 */
-        --info-foreground: 0 0% 100%;
+        --info: 30 14% 62%;
+        --info-foreground: 20 18% 8%;
 
-        /* Borders & Inputs */
-        --border: 215 28% 17%;  /* Slate-800 */
-        --input: 215 28% 17%;
-        --ring: 156 73% 74%;  /* Lighter emerald for focus */
+        --border: 24 14% 19%;
+        --input: 24 14% 24%;
+        --ring: 39 45% 60%;
 
-        /* Chart Colors (adjusted for dark mode) */
-        --chart-1: 156 73% 74%;  /* Emerald-300 */
-        --chart-2: 43 96% 56%;   /* Amber-400 */
-        --chart-3: 199 89% 48%;  /* Blue-600 */
-        --chart-4: 262 83% 58%;  /* Purple-500 */
-        --chart-5: 0 72% 51%;    /* Red-600 */
+        --chart-1: 39 50% 60%;
+        --chart-2: 350 45% 62%;
+        --chart-3: 146 40% 52%;
+        --chart-4: 30 14% 62%;
+        --chart-5: 0 55% 55%;
+
+        --color-primary: #E8DCC8;
+        --color-sidebar: #211B16;
+        --color-amber: #C89B4B;
+        --app-bg: #181310;
+
+        --nj-bg: #181310;
+        --nj-surface: #211B16;
+        --nj-sunk: #2A231D;
+        --nj-ink: #F1EAE0;
+        --nj-ink-soft: #CBBBA9;
+        --nj-ink-mute: #A08D7B;
+        --nj-gold: #C89B4B;
+        --nj-gold-ink: #C89B4B;
+        --nj-gold-soft: #3A2F1D;
+        --nj-wine: #E8DCC8;
+        --nj-wine-soft: #D9C8AC;
+        --nj-line: #362D25;
+        --nj-owed: #D97B6C;
+        --nj-paid: #6FBF8F;
     }
 }
-
-
 
 @layer base {
   * {
@@ -169,47 +195,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
     }
 }
 
-/* 🎨 Custom Animations */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-fadeIn {
-  /* 600ms was slow enough to feel like a loading state. */
-  animation: fadeIn var(--motion-dur-base) var(--motion-ease-out) forwards;
-  opacity: 0;
-}
-
-.animate-shimmer {
-  animation: shimmer 2s infinite;
-}
-
-/* 📱 Mobile Responsive Utilities */
+/* ── Mobile Responsive Utilities ── */
 @layer utilities {
   /* Prevent text selection on mobile tap (improves UX) */
   .no-tap-highlight {
@@ -226,21 +212,10 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   }
 
   /* Safe area padding for iOS notch */
-  .safe-top {
-    padding-top: env(safe-area-inset-top);
-  }
-
-  .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .safe-left {
-    padding-left: env(safe-area-inset-left);
-  }
-
-  .safe-right {
-    padding-right: env(safe-area-inset-right);
-  }
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .safe-left { padding-left: env(safe-area-inset-left); }
+  .safe-right { padding-right: env(safe-area-inset-right); }
 
   /* Truncate text properly */
   .truncate-2-lines {
@@ -260,9 +235,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   }
 }
 
-/* 📱 Mobile-first responsive breakpoints */
+/* ── Mobile-first responsive base ── */
 @layer base {
-  /* Responsive overflow handling - works on mobile AND desktop */
   html, body {
     overflow-x: hidden;
     max-width: 100vw;
@@ -271,7 +245,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 
   /* Better mobile input focus */
   input, textarea, select {
-    @apply focus:outline-none focus:ring-2 focus:ring-primary;
+    @apply focus:outline-none focus:ring-2 focus:ring-ring;
   }
 
   /* Prevent zoom on input focus (iOS) */
@@ -291,7 +265,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   }
 }
 
-/* 🔔 Toast Notifications Mobile Optimizations */
+/* ── Toast notifications, mobile-safe ── */
 [data-sonner-toaster] {
   padding-top: max(1rem, env(safe-area-inset-top)) !important;
   padding-left: env(safe-area-inset-left) !important;
@@ -305,7 +279,6 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   font-size: 0.875rem !important;
 }
 
-/* Mobile: Full width toasts on small screens */
 @media (max-width: 640px) {
   [data-sonner-toast] {
     width: calc(100vw - 2rem) !important;
@@ -315,447 +288,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   🚀 2026 FUTURISTIC AI DESIGN SYSTEM - HUB DASHBOARDS
-   ═══════════════════════════════════════════════════════════════ */
-
-:root {
-  /* 🌌 Background Colors - Deep Space Theme */
-  --navy-bg: #0a1628;
-  --charcoal-bg: #1a1f36;
-  --deep-space: #050a14;
-
-  /* ✨ Glassmorphism */
-  --glass-bg: rgba(255, 255, 255, 0.05);
-  --glass-bg-hover: rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-
-  /* 🎨 Accent Colors */
-  --gold-primary: #FFD700;
-  --gold-secondary: #FFA500;
-  --gold-gradient: linear-gradient(135deg, #FFD700, #FFA500);
-  --ai-blue: #00D4FF;
-  --electric-blue: #0099FF;
-  --futuristic-purple: #8B5CF6;
-  --neon-purple: #A855F7;
-  --success-green: #10B981;
-  --warning-amber: #F59E0B;
-  --danger-red: #EF4444;
-
-  /* 💫 Glow Effects */
-  --blue-glow: 0 0 30px rgba(0, 212, 255, 0.5);
-  --purple-glow: 0 0 30px rgba(139, 92, 246, 0.5);
-  --gold-glow: 0 0 20px rgba(255, 215, 0, 0.4);
-  --green-glow: 0 0 20px rgba(16, 185, 129, 0.4);
-  --red-glow: 0 0 20px rgba(239, 68, 68, 0.4);
-}
-
-/* 🌟 Glassmorphism Card Component */
-.glass-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: 20px;
-  box-shadow: var(--glass-shadow);
-  transition:
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  position: relative;
-  overflow: hidden;
-}
-
-.glass-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.1),
-    transparent
-  );
-  /* Shine sweep on the compositor: translateX, not left. */
-  transform: translateX(-100%);
-  transition: transform var(--motion-dur-slow) var(--motion-ease-in-out);
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .glass-card:hover::before {
-    transform: translateX(100%);
-  }
-}
-
-.glass-card:active {
-  transform: scale(0.98);
-}
-
-/* AI Pulse Animation for Active Elements */
-.glass-card.ai-glow {
-  animation: aiPulse 2s ease-in-out infinite;
-}
-
-@keyframes aiPulse {
-  0%, 100% {
-    box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
-    border-color: rgba(0, 212, 255, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 30px rgba(0, 212, 255, 0.6);
-    border-color: rgba(0, 212, 255, 0.6);
-  }
-}
-
-/* Hub-specific glow effects */
-.glass-card.order-glow {
-  border-color: rgba(59, 130, 246, 0.3);
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
-}
-
-.glass-card.operations-glow {
-  border-color: rgba(139, 92, 246, 0.3);
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
-}
-
-.glass-card.finance-glow {
-  border-color: rgba(16, 185, 129, 0.3);
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
-}
-
-.glass-card.analytics-glow {
-  border-color: rgba(0, 212, 255, 0.3);
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
-}
-
-.glass-card.admin-glow {
-  border-color: rgba(99, 102, 241, 0.3);
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
-}
-
-.glass-card.system-glow {
-  border-color: rgba(148, 163, 184, 0.3);
-  box-shadow: 0 0 20px rgba(148, 163, 184, 0.2);
-}
-
-/* Gold gradient text */
-.gold-text {
-  background: var(--gold-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Futuristic button styles */
-.futuristic-btn {
-  background: var(--gold-gradient);
-  border: none;
-  border-radius: 16px;
-  padding: 16px 24px;
-  font-weight: 600;
-  color: #0a1628;
-  cursor: pointer;
-  transition:
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  box-shadow: var(--gold-glow);
-  position: relative;
-  overflow: hidden;
-}
-
-.futuristic-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.3),
-    transparent
-  );
-  transform: translateX(-100%);
-  transition: transform var(--motion-dur-slow) var(--motion-ease-in-out);
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .futuristic-btn:hover::before {
-    transform: translateX(100%);
-  }
-}
-
-.futuristic-btn:active {
-  transform: scale(0.95);
-}
-
-/* Particle canvas background */
-.particle-background {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.4;
-}
-
-/* Dark theme overrides for hub dashboards */
-.hub-dashboard {
-  background: linear-gradient(135deg, var(--deep-space) 0%, var(--navy-bg) 50%, var(--charcoal-bg) 100%);
-  min-height: 100vh;
-  color: #ffffff;
-}
-
-/* Hub button grid */
-.hub-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-  padding: 16px;
-}
-
-@media (min-width: 768px) {
-  .hub-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-    padding: 24px;
-  }
-}
-
-/* Hub button card */
-.hub-button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-  border-radius: 20px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  cursor: pointer;
-  transition:
-    background-color var(--motion-dur-fast) var(--motion-ease-out),
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-  min-height: 140px;
-}
-
-.hub-button:active {
-  transform: scale(0.96);
-}
-
-.hub-button .hub-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
-  font-size: 28px;
-}
-
-/* Hub-specific colors */
-.hub-button.order-hub .hub-icon {
-  background: linear-gradient(135deg, #3B82F6, #1D4ED8);
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
-}
-
-.hub-button.operations-hub .hub-icon {
-  background: linear-gradient(135deg, #8B5CF6, #6D28D9);
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
-}
-
-.hub-button.finance-hub .hub-icon {
-  background: linear-gradient(135deg, #10B981, #059669);
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
-}
-
-.hub-button.analytics-hub .hub-icon {
-  background: linear-gradient(135deg, #00D4FF, #0099FF);
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.4);
-}
-
-.hub-button.admin-hub .hub-icon {
-  background: linear-gradient(135deg, #6366F1, #4F46E5);
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
-}
-
-.hub-button.system-hub .hub-icon {
-  background: linear-gradient(135deg, #64748B, #475569);
-  box-shadow: 0 0 20px rgba(148, 163, 184, 0.4);
-}
-
-/* Pending items badge */
-.pending-badge {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  background: linear-gradient(135deg, #EF4444, #DC2626);
-  color: white;
-  font-size: 12px;
-  font-weight: 700;
-  min-width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--red-glow);
-}
-
-/* KPI Metric Card */
-.kpi-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: 16px;
-  padding: 16px;
-  transition:
-    box-shadow var(--motion-dur-fast) var(--motion-ease-out),
-    transform var(--motion-dur-fast) var(--motion-ease-out);
-}
-
-.kpi-card:active {
-  transform: scale(0.98);
-}
-
-.kpi-value {
-  font-size: 28px;
-  font-weight: 700;
-  background: var(--gold-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.kpi-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-top: 4px;
-}
-
-/* AI Status Indicator */
-.ai-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px);
-  border-radius: 20px;
-  border: 1px solid rgba(0, 212, 255, 0.3);
-}
-
-.ai-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ai-blue);
-  animation: aiPulse 2s ease-in-out infinite;
-}
-
-/* Timeline for recent activity */
-.activity-timeline {
-  position: relative;
-  padding-left: 24px;
-}
-
-.activity-timeline::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: linear-gradient(180deg, var(--ai-blue), transparent);
-}
-
-.activity-item {
-  position: relative;
-  padding-bottom: 16px;
-}
-
-.activity-item::before {
-  content: '';
-  position: absolute;
-  left: -29px;
-  top: 4px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ai-blue);
-  box-shadow: var(--blue-glow);
-}
-
-/* Business health pulse animation */
-.health-pulse {
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.health-pulse::before,
-.health-pulse::after {
-  content: '';
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  animation: pulse-ring 2s ease-out infinite;
-}
-
-.health-pulse::after {
-  animation-delay: 1s;
-}
-
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.8);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.4);
-    opacity: 0;
-  }
-}
-
-/* Scrollbar styling for hub dashboards */
-.hub-dashboard::-webkit-scrollbar {
-  width: 6px;
-}
-
-.hub-dashboard::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.hub-dashboard::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-}
-
-.hub-dashboard::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-/* Fixed bars escape the safe-area padding on .App, so they need their own.
-   OrderDetail already used this class name but nothing defined it. */
+/* Fixed bars escape the safe-area padding on .App, so they need their own. */
 .safe-area-inset-bottom {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
@@ -789,24 +322,38 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
     --popover-foreground: 19 27% 10%;
     --primary: 350 74% 21%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 39 51% 47%;
+    --secondary: 38 31% 92%;
     --secondary-foreground: 19 27% 10%;
-    --muted: 43 49% 92%;
+    --muted: 38 31% 92%;
     --muted-foreground: 26 15% 47%;
-    --accent: 43 49% 92%;
+    --accent: 38 31% 92%;
     --accent-foreground: 350 74% 21%;
     --destructive: 0 75% 31%;
     --destructive-foreground: 0 0% 100%;
     --success: 146 55% 27%;
     --success-foreground: 0 0% 100%;
-    --warning: 39 51% 47%;
-    --warning-foreground: 19 27% 10%;
-    --info: 199 89% 30%;
+    --warning: 39 56% 36%;
+    --warning-foreground: 0 0% 100%;
+    --info: 26 15% 40%;
     --info-foreground: 0 0% 100%;
-    --border: 40 39% 76%;
-    --input: 40 39% 76%;
-    --ring: 350 74% 21%;
+    --border: 35 29% 89%;
+    --input: 35 22% 82%;
+    --ring: 39 51% 47%;
     --app-bg: #fff;
+    --nj-bg: #fff;
+    --nj-surface: #fff;
+    --nj-sunk: #F1ECE3;
+    --nj-ink: #1F1612;
+    --nj-ink-soft: #5C4A3F;
+    --nj-ink-mute: #8A7565;
+    --nj-gold: #B58A3A;
+    --nj-gold-ink: #9C7530;
+    --nj-gold-soft: #E9D9B4;
+    --nj-wine: #5C0E1B;
+    --nj-wine-soft: #7A1F2E;
+    --nj-line: #ECE5DA;
+    --nj-owed: #8A1414;
+    --nj-paid: #1F6A3F;
   }
 
   /* Shadows print as grey mud; drop them. Backgrounds and colours must survive
@@ -833,19 +380,19 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   .nj-sheet { animation: none; }
 }
 
-/* WhatsApp hub: one authored entrance (blur + rise), never on reduced motion. */
+/* WhatsApp hub: one authored entrance, never on reduced motion. */
 @keyframes nj-rise {
-  from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
-  to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-.nj-rise { animation: nj-rise 800ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+.nj-rise { animation: nj-rise 240ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .nj-rise { animation: none; }
 }
 
 /* Bottom-nav clearance.
    The mobile nav is fixed with a raised POS button that sits ~32px above the
-   bar, so the real occupied height is bar (~76px) + offset (10px) + the part
+   bar, so the real occupied height is bar (~76px) + offset (8px) + the part
    that pokes up (~32px). 7.5rem covers it; 6rem (pb-24) did not, which is how
    the last card and the logout row ended up underneath it. */
 .pb-bottom-nav {
