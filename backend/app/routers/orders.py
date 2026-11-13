@@ -105,8 +105,32 @@ async def _notify_customer_whatsapp(
     order_number: str,
     status_text: str,
     legacy_message: str,
+    payment_template_params: list[str] | None = None,
 ) -> dict:
     """AiSensy template when configured, otherwise the legacy provider."""
+    from app.config import Config
+    from app.services.whatsapp_service import NotificationType
+
+    if (
+        notification_type == NotificationType.PAYMENT_CONFIRMATION
+        and Config.PAYMENT_NOTIFY_SENDER == "wacrm"
+        and payment_template_params
+    ):
+        from app.services.wacrm_service import WacrmError, send_payment_template
+
+        try:
+            return await send_payment_template(
+                destination=phone,
+                customer_name=customer_name,
+                item_description=payment_template_params[0],
+                total_bill=payment_template_params[1],
+                amount_paid_today=payment_template_params[2],
+                balance_remaining=payment_template_params[3],
+            )
+        except WacrmError as exc:
+            logging.warning("WACRM payment update failed: %s", exc)
+            return {"success": False, "error": str(exc)}
+
     from app.services.aisensy_service import AiSensyError, aisensy_order_configured, send_order_update
 
     if aisensy_order_configured():
@@ -1679,6 +1703,11 @@ async def record_payment(
         }
 
         message = format_payment_confirmation_message(payment_info)
+        item_description = ", ".join(
+            str(item.get("description") or "").strip()
+            for item in order.get("items", [])
+            if str(item.get("description") or "").strip()
+        )[:120] or "Jewellery order"
         whatsapp_result = await _notify_customer_whatsapp(
             notification_type=NotificationType.PAYMENT_CONFIRMATION,
             phone=order["customer_phone"],
@@ -1686,6 +1715,12 @@ async def record_payment(
             order_number=order["order_number"],
             status_text="payment received",
             legacy_message=message,
+            payment_template_params=[
+                item_description,
+                f"{float(order['grand_total'] or 0):,.0f}",
+                f"{float(payment_amount or 0):,.0f}",
+                f"{float(balance_after or 0):,.0f}",
+            ],
         )
 
         if whatsapp_result.get("success"):
