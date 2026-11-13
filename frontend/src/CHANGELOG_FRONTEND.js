@@ -426,6 +426,48 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.3.0',
+    date: '2026-11-14',
+    title: 'One Rate Book, Faster Bills, Honest Counters',
+    changes: [
+      {
+        emoji: '🏷️',
+        what: 'One place for every rate list',
+        eli5: 'The shop quotes different prices to WhatsApp, the website and the billing counter. Now the owner sets all three lists on one card on the Gold Rates page, like one master price board instead of three sticky notes that disagree.',
+      },
+      {
+        emoji: '🧾',
+        what: 'Bills use the billing rate list automatically',
+        eli5: 'The billing screen picks its gold rate from the billing list on its own, so nobody has to remember which rate source to switch on.',
+      },
+      {
+        emoji: '💳',
+        what: 'Card payments show on the bill the same day',
+        eli5: 'Before, a card payment froze the bill until the money actually reached the bank the next day. Now the bill can show the payment as soon as Cashfree says it is paid, so the customer leaves with a correct receipt.',
+      },
+      {
+        emoji: '🔢',
+        what: 'The invoice number counter tells the truth',
+        eli5: 'Cancelled bills still hold their numbers, like a torn page still uses a page number. Repair and Reset now count those too, and if you ask for a used number the app tells you the next free one instead of silently skipping ahead.',
+      },
+      {
+        emoji: '💬',
+        what: 'A new WhatsApp lane, tested before switching',
+        eli5: 'Review requests and payment notices can travel through WACRM instead of AiSensy. The switch stays off until the new templates pass their test, so nothing changes for customers yet.',
+      },
+      {
+        emoji: '🥇',
+        what: 'Challans support unrefined gold',
+        eli5: 'Rough gold that has not been purified can now go out to the refinery on a challan with the right tax code (HSN 7108), so the paperwork matches what actually moves.',
+      },
+      {
+        emoji: '🚫',
+        what: 'No more pretend 999 gold rate',
+        eli5: 'The app stopped quoting a 999 purity rate it did not really have. Asking for it now gets a clear "not available" instead of a made-up number.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
