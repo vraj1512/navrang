@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { post } from '../utils/api';
 
 /**
  * NotificationCards — WhatsApp-style in-app notification toast stack.
@@ -113,6 +114,9 @@ const NotificationCards = () => {
             data-shown={entered[c.id] && !c.exiting ? 'true' : 'false'}
             onClick={() => {
               dismiss(c.id);
+              // Persist read state so the bell/unread count agrees across devices.
+              // Best-effort: never block navigation on it.
+              if (c.id) post('/notifications/feed/mark-read', { ids: [c.id] }).catch(() => {});
               if (c.url) navigate(c.url);
             }}
             style={{

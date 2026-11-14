@@ -11,6 +11,7 @@ import GlobalSearch from '../components/GlobalSearch';
 import BiometricSetupModal from '../components/BiometricSetupModal';
 import BiometricSettings from '../components/BiometricSettings';
 import AISearch from '../components/AISearch';
+import BusinessPulse from '../features/dashboard/BusinessPulse';
 import { get } from '../utils/api';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
@@ -453,6 +454,7 @@ const Dashboard = () => {
               ))}
             </div>
           )}
+          {showSummary && <BusinessPulse firmId={currentFirmId} />}
         </div>
 
         {/* 3 — PENDING ALERTS BAR */}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { Card } from '../components/ui/card';
+import FinancePulse from '../features/finance/FinancePulse';
 import { get, post, put, del } from '../utils/api';
 import {
   Wallet, Plus, ArrowDownCircle, ArrowUpCircle, Users, RefreshCw,
@@ -393,6 +394,9 @@ const CashFlow = () => {
                 <p className="text-xs opacity-70 mt-1">Awaiting approval</p>
               </Card>
             </div>
+
+            {/* Receivables & installments — /analytics/finance-metrics */}
+            <FinancePulse firmId="NJ" />
 
             {/* Quick Actions */}
             <div className="flex gap-3">
