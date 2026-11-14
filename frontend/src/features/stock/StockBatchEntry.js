@@ -1037,7 +1037,7 @@ export default function StockBatchEntry() {
 
     {/* Review overlay — outside AppLayout so iOS overflow-auto stacking can't trap it */}
     {reviewOpen && (
-      <div className="fixed inset-0 z-[200] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => !saving && setReviewOpen(false)}>
+      <div className="fixed inset-0 z-[80] grid place-items-end bg-[#1F1612]/50 backdrop-blur-sm sm:place-items-center" onClick={() => !saving && setReviewOpen(false)}>
         <div className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-[#E7D9BE] bg-[#FFFDF8] shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)] sm:max-h-[90dvh] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between border-b border-[#EFE5D2] bg-[#5C0E1B] px-6 py-4 text-white">
             <div>
@@ -1104,7 +1104,7 @@ export default function StockBatchEntry() {
     )}
 
     {restoreStatus === 'available' && (
-      <div className="fixed inset-0 z-[220] grid place-items-end bg-[#1F1612]/55 p-0 backdrop-blur-sm sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="batch-draft-title">
+      <div className="fixed inset-0 z-[85] grid place-items-end bg-[#1F1612]/55 p-0 backdrop-blur-sm sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="batch-draft-title">
         <div className="w-full max-w-lg rounded-t-3xl border border-[#E7D9BE] bg-[#FFFDF8] p-6 shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)] sm:rounded-card">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#F5EEDC] text-[#5C0E1B]"><ArchiveRestore size={21} /></span>
           <h2 id="batch-draft-title" className="mt-4 text-xl font-semibold text-[#1F1612]">Unsaved batch draft found</h2>
@@ -1133,7 +1133,7 @@ export default function StockBatchEntry() {
       confirmVariant="destructive"
     />
 
-    <div className="fixed bottom-0 left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+    <div className="fixed bottom-0 left-0 right-0 z-[55] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
       <button
         type="button"
         onClick={attemptReview}

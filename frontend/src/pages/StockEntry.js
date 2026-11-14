@@ -1214,7 +1214,7 @@ function SingleStockEntry({ tagNumber }) {
       </div>
       </AppLayout>
 
-      <div className="fixed bottom-0 left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-3 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+      <div className="fixed bottom-0 left-0 right-0 z-[55] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-3 pt-3 backdrop-blur-md md:hidden" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
         <div className="mx-auto flex max-w-2xl gap-2">
           <button
             onClick={save}

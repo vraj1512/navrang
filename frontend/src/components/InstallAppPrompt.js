@@ -110,8 +110,10 @@ export default function InstallAppPrompt() {
   if (!visible || pushPromptVisible) return null;
 
   return (
+    // z-55: above the bottom nav (z-50), below every modal (z-60+) so the
+    // install pitch never covers an open billing sheet.
     <div
-      className="fixed inset-x-0 bottom-0 z-[100] px-3"
+      className="fixed inset-x-0 bottom-0 z-[55] px-3"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
       <div className="m-sheet mx-auto max-w-lg rounded-card border border-border bg-card p-4 shadow-card-lg">
@@ -145,7 +147,7 @@ export default function InstallAppPrompt() {
             type="button"
             onClick={dismiss}
             aria-label="Dismiss install prompt"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-stone-500 dark:text-stone-400 hover:bg-stone-100"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={15} />
           </button>

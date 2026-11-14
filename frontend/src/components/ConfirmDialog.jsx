@@ -48,10 +48,10 @@ const ConfirmDialog = ({
   };
 
   const confirmButtonClass = {
-    default: "bg-amber-600 hover:bg-amber-700 text-white",
-    destructive: "bg-red-600 hover:bg-red-700 text-white",
-    warning: "bg-orange-600 hover:bg-orange-700 text-white",
-  }[confirmVariant] || "bg-amber-600 hover:bg-amber-700 text-white";
+    default: "bg-[#5C0E1B] hover:bg-[#7A1F2E] text-[#F7EFDD] dark:bg-[#7A1F2E] dark:hover:bg-[#8E2A3A]",
+    destructive: "bg-destructive hover:bg-destructive/90 text-destructive-foreground",
+    warning: "bg-[#7A591D] hover:bg-[#8A6828] text-[#F7EFDD] dark:bg-[#C89B4B] dark:hover:bg-[#D4AC60] dark:text-[#241C18]",
+  }[confirmVariant] || "bg-[#5C0E1B] hover:bg-[#7A1F2E] text-[#F7EFDD] dark:bg-[#7A1F2E] dark:hover:bg-[#8E2A3A]";
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -61,15 +61,15 @@ const ConfirmDialog = ({
         aria-describedby="confirm-dialog-description"
       >
         <AlertDialogHeader>
-          <AlertDialogTitle id="confirm-dialog-title" className="text-gray-900 dark:text-gray-100">
-            {title}
+          <AlertDialogTitle id="confirm-dialog-title" className="font-display text-foreground">
+            {title || 'Are you sure?'}
           </AlertDialogTitle>
-          <AlertDialogDescription id="confirm-dialog-description" className="text-gray-600 dark:text-gray-400 whitespace-pre-line">
-            {description}
+          <AlertDialogDescription id="confirm-dialog-description" className="text-muted-foreground whitespace-pre-line">
+            {description || 'Please confirm this action.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={handleCancel} className="border-gray-300 hover:bg-gray-100">
+          <AlertDialogCancel onClick={handleCancel} className="border-border hover:bg-muted">
             {cancelText}
           </AlertDialogCancel>
           <AlertDialogAction onClick={handleConfirm} className={confirmButtonClass}>

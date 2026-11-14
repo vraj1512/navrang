@@ -1521,7 +1521,7 @@ const CustomerInstallments = () => {
 
       {/* Add Customer Modal */}
       {showAddCustomerModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => { setShowAddCustomerModal(false); setDirectorySearch(''); setDirectoryResults([]); }} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -1642,7 +1642,7 @@ const CustomerInstallments = () => {
 
       {/* Edit Customer Modal */}
       {showEditCustomerModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowEditCustomerModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -1693,7 +1693,7 @@ const CustomerInstallments = () => {
 
       {/* Create Installment Plan Modal */}
       {showAddPlanModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowAddPlanModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -1818,7 +1818,7 @@ const CustomerInstallments = () => {
 
       {/* Record Payment Modal (Installment) */}
       {showPaymentModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowPaymentModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -1917,7 +1917,7 @@ const CustomerInstallments = () => {
 
       {/* Add Debit Modal */}
       {showDebitModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -1975,7 +1975,7 @@ const CustomerInstallments = () => {
 
       {/* Debit Payment Modal */}
       {showDebitPaymentModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitPaymentModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -2075,7 +2075,7 @@ const CustomerInstallments = () => {
 
       {/* Reminder Modal */}
       {showEditPlanModal && selectedPlan && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => !editPlanSaving && setShowEditPlanModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -2165,7 +2165,7 @@ const CustomerInstallments = () => {
       )}
 
       {showReminderModal && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowReminderModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
@@ -2206,7 +2206,7 @@ const CustomerInstallments = () => {
 
       {/* Voucher Modal */}
       {showVoucherModal && generatedVoucher && (
-        <div className="fixed inset-0 z-[99999] flex items-end justify-center">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowVoucherModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
