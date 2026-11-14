@@ -53,7 +53,14 @@ const APP_VERSION = 'v' + (CHANGELOG[CHANGELOG.length - 1]?.version || '2.5.0').
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
 // browser history continue to work even when a legacy route is no longer linked.
 export const navConfig = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
+  {
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    children: [
+      { label: 'Home', icon: LayoutGrid, path: '/', exact: true },
+      { label: 'Main Dashboard', icon: BarChart2, path: '/dashboard', exact: true },
+    ],
+  },
   {
     label: 'Billing',
     icon: Receipt,
@@ -173,6 +180,11 @@ function childIsActive(child, location) {
   if (childPath === '/stock/new') {
     return location.pathname === '/stock/new' && currentMode === childMode;
   }
+  // Home covers every role landing: "/" redirects admin → Command Center,
+  // staff → Staff Dashboard, karigar → Karigar Dashboard.
+  if (childPath === '/') {
+    return ['/', '/command-center', '/staff-dashboard', '/karigar-dashboard'].includes(location.pathname);
+  }
   if (child.exact) return location.pathname === childPath;
   return location.pathname === childPath || location.pathname.startsWith(childPath + '/');
 }
@@ -231,15 +243,24 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
     }
   };
 
-  // Auto-open section when a child route becomes active.
-  // Uses visibleNav indices to match the render's iteration index.
+  // Auto-open the section holding the active route. Also handles firm switches:
+  // stale section indices are cleared first, then the active section re-opens.
+  // (Two separate effects used to race on mount — the firm-reset wiped the
+  // auto-open, so the drawer opened with every section collapsed.)
+  const prevFirmRef = useRef(isSecondFirmMode);
   useEffect(() => {
-    visibleNav.forEach((item, i) => {
-      if (item.children && sectionHasActiveChild(item.children, location)) {
-        setOpenSections(prev => prev[i] ? prev : { ...prev, [i]: true });
-      }
+    const firmChanged = prevFirmRef.current !== isSecondFirmMode;
+    prevFirmRef.current = isSecondFirmMode;
+    setOpenSections(prev => {
+      let next = firmChanged ? {} : prev;
+      visibleNav.forEach((item, i) => {
+        if (item.children && !next[i] && sectionHasActiveChild(item.children, location)) {
+          next = { ...next, [i]: true };
+        }
+      });
+      return next;
     });
-  }, [location.pathname, location.search, visibleNav]);
+  }, [location.pathname, location.search, visibleNav, isSecondFirmMode]);
 
   // Close drawer on route change (mobile)
   useEffect(() => {
@@ -250,11 +271,6 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   useEffect(() => {
     return () => { clearTimeout(clickTimerRef.current); };
   }, []);
-
-  // Reset accordion state when firm switches so stale section indices don't persist
-  useEffect(() => {
-    setOpenSections({});
-  }, [isSecondFirmMode]);
 
   const toggleSection = (index) => {
     setOpenSections(prev => ({ ...prev, [index]: !prev[index] }));

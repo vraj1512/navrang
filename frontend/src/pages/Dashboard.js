@@ -13,6 +13,7 @@ import BiometricSettings from '../components/BiometricSettings';
 import AISearch from '../components/AISearch';
 import BusinessPulse from '../features/dashboard/BusinessPulse';
 import { get } from '../utils/api';
+import AppLayout from '../components/AppLayout';
 import {
   Package, Users, HandCoins, BarChart3, Bell, LogOut,
   PlusCircle, Sparkles, Moon, Sun, CreditCard,
@@ -316,6 +317,7 @@ const Dashboard = () => {
   // ─── RENDER ──────────────────────────────────────────────────────────────────
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-background text-foreground">
 
       {/* ── HEADER ── sticky, quiet paper surface ───────────────────────── */}
@@ -676,6 +678,7 @@ const Dashboard = () => {
         onSuccess={() => toast.success('Passkey registered successfully!')}
       />
     </div>
+    </AppLayout>
   );
 };
 

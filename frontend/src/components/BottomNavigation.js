@@ -1,37 +1,73 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import {
-  Home, Users, IndianRupee, BarChart3, Menu,
+  Home, Users, IndianRupee, BarChart3, Menu, LayoutDashboard,
 } from 'lucide-react';
 import { hapticFeedback } from '../utils/mobileUtils';
 
 /**
  * BottomNavigation – Navrang ERP mobile bottom tab bar.
  *
- * 5 tabs: Home | POS | Customers | Reports | Menu
+ * 6 tabs: Home | Dashboard | POS | Customers | Reports | Menu
+ * Home = role landing (admin → Command Center). Dashboard = the main
+ * business dashboard (/dashboard) for every role.
  * The Menu tab opens the full sidebar drawer (via 'navrang:open-sidebar' event),
  * which contains all navigation + the IE1 firm switcher.
  * Active: gold icon + label. Inactive: muted. POS = raised wine/gold FAB.
  * Floating rounded card near the bottom with safe-area padding for iOS notch.
  */
+// Many pages render <BottomNavigation /> themselves INSIDE <AppLayout>, which
+// already renders one. Two stacked navs double the DOM and make taps hit the
+// covered copy. Exactly one instance claims the slot; duplicates render null
+// until the owner unmounts (route change), then a survivor re-renders.
+let navOwner = null;
+const navWaiters = new Set();
+
 const BottomNavigation = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAdmin, hasModuleAccess } = useAuth();
   const { isSecondFirmMode } = useSecondFirm();
+  const [slotToken] = useState(() => ({}));
+  const [hasSlot, setHasSlot] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const tryClaim = () => {
+      if (cancelled) return;
+      if (!navOwner) {
+        navOwner = slotToken;
+        setHasSlot(true);
+      } else {
+        navWaiters.add(tryClaim);
+      }
+    };
+    tryClaim();
+    return () => {
+      cancelled = true;
+      navWaiters.delete(tryClaim);
+      if (navOwner === slotToken) {
+        navOwner = null;
+        // Wake one waiter (or all — each re-checks ownership atomically).
+        [...navWaiters].forEach(fn => fn());
+      }
+    };
+  }, [slotToken]);
 
   // Hide on login, panic-entry, or when not authenticated
   const hiddenPaths = ['/login', '/v'];
   if (hiddenPaths.includes(location.pathname)) return null;
   if (!user) return null;
+  if (!hasSlot) return null;
 
   const allItems = [
-    { id: 'home',      label: 'Home',      Icon: Home,        path: '/',          module: null },
-    { id: 'pos',       label: 'POS',       Icon: IndianRupee, path: '/pos',       module: 'billing.create' },
-    { id: 'customers', label: 'Customers', Icon: Users,       path: '/customers', module: 'customers' },
-    { id: 'reports',   label: 'Reports',   Icon: BarChart3,   path: '/reports',   module: 'reports' },
+    { id: 'home',      label: 'Home',      Icon: Home,            path: '/',          module: null },
+    { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard, path: '/dashboard', module: null },
+    { id: 'pos',       label: 'POS',       Icon: IndianRupee,     path: '/pos',       module: 'billing.create' },
+    { id: 'customers', label: 'Customers', Icon: Users,           path: '/customers', module: 'customers' },
+    { id: 'reports',   label: 'Reports',   Icon: BarChart3,       path: '/reports',   module: 'reports' },
   ];
 
   const navItems = allItems.filter(item =>
@@ -41,7 +77,7 @@ const BottomNavigation = () => {
   if (navItems.length === 0) navItems.push(allItems[0]);
 
   const isActive = (path) => {
-    if (path === '/') return location.pathname === '/' || location.pathname === '/command-center' || location.pathname === '/dashboard' || location.pathname === '/staff-dashboard' || location.pathname === '/karigar-dashboard';
+    if (path === '/') return location.pathname === '/' || location.pathname === '/command-center' || location.pathname === '/staff-dashboard' || location.pathname === '/karigar-dashboard';
     return location.pathname === path || location.pathname.startsWith(path + '/');
   };
 
