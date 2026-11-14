@@ -40,6 +40,36 @@
   "display_override": [
     "standalone"
   ],
+  "screenshots": [
+    {
+      "src": "screenshots/desktop-counter.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Command Center — the day at a glance"
+    },
+    {
+      "src": "screenshots/desktop-pos.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Counter billing"
+    },
+    {
+      "src": "screenshots/mobile-counter.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Command Center on phone"
+    },
+    {
+      "src": "screenshots/mobile-invoices.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Invoices on phone"
+    }
+  ],
   "theme_color": "#5C0E1B",
   "background_color": "#F7F4EF",
   "orientation": "any",
