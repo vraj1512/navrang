@@ -914,7 +914,7 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => !e.isSupplierReturn && !e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-stone-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="font-display text-3xl font-semibold text-stone-900 dark:text-white">
                     Jewellery Entries
                   </h3>
                   <span className="text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-4 py-2 rounded-full font-semibold">
@@ -946,7 +946,7 @@ const LedgerView = () => {
             {filteredEntries && filteredEntries.filter(e => e.settlement_date).length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-stone-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="font-display text-3xl font-semibold text-stone-900 dark:text-white">
                     Settlements
                   </h3>
                   <span className="text-sm text-stone-600 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 px-4 py-2 rounded-full font-semibold">
@@ -981,7 +981,7 @@ const LedgerView = () => {
             })() && (
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-3xl font-bold text-stone-900 dark:text-white" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  <h3 className="font-display text-3xl font-semibold text-stone-900 dark:text-white">
                     Supplier Returns
                   </h3>
                   <div className="flex items-center gap-3">
