@@ -2840,7 +2840,19 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(stock): register needs-hallmarking + stats/by-location before /{tag_number} catch-all (live 422)",commit:"2cf8466f"},
     {type:"fix",title:"fix(hallmark): queue shows a retryable error instead of false 'all hallmarked' on failed fetch",commit:"7d9cb146"},
     {type:"fix",title:"fix(csp): allow data:/blob: media so notification chimes are not blocked",commit:"b61193a6"},
-    {type:"fix",title:"fix(ui): version badge tracks changelog (v2.5); log hallmark hotfixes",commit:"1bf0c87b"}
+    {type:"fix",title:"fix(ui): version badge tracks changelog (v2.5); log hallmark hotfixes",commit:"1bf0c87b"},
+    {type:"feat",title:"feat(nav): Main Dashboard button in mobile bottom nav + sidebar group",commit:"d59a8462"},
+    {type:"fix",title:"fix(billing): portal every invoice modal above the bottom nav; keep list mounted on refresh",commit:"6c8ffdda"},
+    {type:"fix",title:"fix(ui): one z-index ladder across overlays, search, toasts and prompts",commit:"a02e2651"},
+    {type:"feat",title:"feat(dashboard): compact house-style activity feed and approvals widget",commit:"6581098d"},
+    {type:"fix",title:"fix(ui): readable selected chips on cream, house KPI tiles",commit:"e8e4faef"},
+    {type:"fix",title:"fix(command-center): display figures use loaded Fraunces, not unloaded Cormorant",commit:"a2624ac5"},
+    {type:"fix",title:"fix(ui): drop unloaded Playfair/Space Grotesk stacks",commit:"80000177"},
+    {type:"fix",title:"fix(ui): deterministic toast layer at top of the z ladder",commit:"19eb6f76"},
+    {type:"fix",title:"fix(installments): cancel/close buttons readable in dark mode",commit:"4c77c527"},
+    {type:"fix",title:"fix(challan): close-form inputs use card surface tokens in both modes",commit:"95825536"},
+    {type:"fix",title:"fix(gold-purchase): don't fire preview with empty date/invoice filters",commit:"e91f1c57"},
+    {type:"fix",title:"fix(ui): lift every modal, sheet and overlay above the mobile bottom nav",commit:"78eb1a3f"}
   ]},
 ];
 export default GIT_UPDATES;
