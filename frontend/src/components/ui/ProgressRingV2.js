@@ -33,7 +33,7 @@ const ProgressRing = ({
         {/* Background circle */}
         <circle
           className="progress-ring-background"
-          stroke="#e5e7eb"
+          stroke="#E7DCC6"
           fill="transparent"
           strokeWidth={strokeWidth}
           r={radius}

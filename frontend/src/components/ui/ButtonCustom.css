@@ -5,8 +5,8 @@
   justify-content: center;
   gap: 8px;
   font-family: inherit;
-  font-weight: 500;
-  border-radius: 8px;
+  font-weight: 600;
+  border-radius: 12px;
   border: none;
   cursor: pointer;
   transition:
@@ -26,7 +26,7 @@
 }
 
 .btn:focus-visible {
-  box-shadow: 0 0 0 3px rgba(98, 0, 238, 0.3);
+  box-shadow: 0 0 0 3px rgba(181, 138, 58, 0.35);
 }
 
 .btn-disabled {
@@ -59,60 +59,101 @@
   width: 100%;
 }
 
-/* Variant: Primary */
+/* Variant: Primary — house wine */
 .btn-primary {
-  background: linear-gradient(135deg, #6200EE 0%, #3700B3 100%);
-  color: white;
+  background: #5C0E1B;
+  color: #F3E6CC;
 }
 
 .btn-primary:hover:not(.btn-disabled) {
-  background: linear-gradient(135deg, #7722FF 0%, #4911C7 100%);
-  box-shadow: 0 4px 12px rgba(98, 0, 238, 0.3);
+  background: #7A1F2E;
+  box-shadow: 0 4px 12px rgba(92, 14, 27, 0.3);
 }
 
-/* Variant: Secondary */
+/* Variant: Secondary — gold tint on paper */
 .btn-secondary {
-  background: linear-gradient(135deg, #03DAC6 0%, #018786 100%);
-  color: white;
+  background: #F1ECE3;
+  color: #5C4A3F;
+  border: 1px solid #D9C9A8;
 }
 
 .btn-secondary:hover:not(.btn-disabled) {
-  background: linear-gradient(135deg, #0EF4E3 0%, #02A09A 100%);
-  box-shadow: 0 4px 12px rgba(3, 218, 198, 0.3);
+  background: #E9D9B4;
+  color: #7A591D;
+  box-shadow: 0 4px 12px rgba(181, 138, 58, 0.2);
 }
 
 /* Variant: Outline */
 .btn-outline {
   background: transparent;
-  border: 2px solid #6200EE;
-  color: #6200EE;
+  border: 1.5px solid #5C0E1B;
+  color: #5C0E1B;
 }
 
 .btn-outline:hover:not(.btn-disabled) {
-  background: rgba(98, 0, 238, 0.05);
-  border-color: #7722FF;
+  background: rgba(92, 14, 27, 0.05);
+  border-color: #7A1F2E;
 }
 
 /* Variant: Ghost */
 .btn-ghost {
   background: transparent;
-  color: #6b7280;
+  color: #8A7565;
 }
 
 .btn-ghost:hover:not(.btn-disabled) {
-  background: #f3f4f6;
-  color: #111827;
+  background: #F1ECE3;
+  color: #1F1612;
 }
 
-/* Variant: Danger */
+/* Variant: Danger — owed red */
 .btn-danger {
-  background: linear-gradient(135deg, #B00020 0%, #8B0016 100%);
-  color: white;
+  background: #8A1414;
+  color: #FBF1F1;
 }
 
 .btn-danger:hover:not(.btn-disabled) {
-  background: linear-gradient(135deg, #D00028 0%, #A0001C 100%);
-  box-shadow: 0 4px 12px rgba(176, 0, 32, 0.3);
+  background: #A83232;
+  box-shadow: 0 4px 12px rgba(138, 20, 20, 0.3);
+}
+
+/* After hours */
+html.dark .btn-primary {
+  background: #E8DCC8;
+  color: #430A14;
+}
+
+html.dark .btn-primary:hover:not(.btn-disabled) {
+  background: #F3E6CC;
+}
+
+html.dark .btn-secondary {
+  background: #2A231D;
+  color: #CBBBA9;
+  border-color: #4A3D2A;
+}
+
+html.dark .btn-secondary:hover:not(.btn-disabled) {
+  background: #3A2F1D;
+  color: #C89B4B;
+}
+
+html.dark .btn-outline {
+  border-color: #E8DCC8;
+  color: #E8DCC8;
+}
+
+html.dark .btn-outline:hover:not(.btn-disabled) {
+  background: rgba(232, 220, 200, 0.08);
+}
+
+html.dark .btn-ghost {
+  color: #A08D7B;
+}
+
+html.dark .btn-ghost:hover:not(.btn-disabled) {
+  background: #2A231D;
+  color: #F1EAE0;
 }
 
 /* Loading Spinner */

@@ -8,7 +8,7 @@
   position: fixed;
   inset: 0;
   z-index: 9998;
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgba(31, 22, 18, 0.55);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
@@ -17,9 +17,10 @@
 .dialog-content {
   position: fixed;
   z-index: 9999;
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  background: var(--nj-surface, #FFFFFF);
+  border: 1px solid #E7DCC6;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px -18px rgba(43, 27, 18, 0.35);
   
   /* Center in viewport (Using margin:auto to avoid transform conflict with Framer Motion) */
   top: 0;
@@ -72,10 +73,10 @@
   justify-content: space-between;
   align-items: flex-start;
   padding: 16px 20px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #F0E8D6;
   flex: 0 0 auto; /* Don't grow, don't shrink */
-  background: #ffffff;
-  border-radius: 12px 12px 0 0;
+  background: var(--nj-surface, #FFFFFF);
+  border-radius: 22px 22px 0 0;
   gap: 12px;
 }
 
@@ -87,14 +88,14 @@
 .dialog-title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--nj-ink, #1F1612);
   margin: 0;
   line-height: 1.4;
 }
 
 .dialog-description {
   font-size: 0.8125rem;
-  color: #6b7280;
+  color: var(--nj-ink-mute, #8A7565);
   margin-top: 2px;
   line-height: 1.4;
 }
@@ -102,10 +103,10 @@
 .dialog-close {
   background: transparent;
   border: none;
-  color: #6b7280;
+  color: var(--nj-ink-mute, #8A7565);
   cursor: pointer;
   padding: 6px;
-  border-radius: 6px;
+  border-radius: 8px;
   transition:
     background-color var(--motion-dur-fast) var(--motion-ease-out),
     color var(--motion-dur-fast) var(--motion-ease-out),
@@ -118,13 +119,13 @@
 }
 
 .dialog-close:hover {
-  background: #f3f4f6;
-  color: #111827;
+  background: #F1ECE3;
+  color: var(--nj-ink, #1F1612);
 }
 
 .dialog-close:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 0 0 2px rgba(181, 138, 58, 0.35);
 }
 
 /* Dialog Body - SCROLLABLE content */
@@ -145,17 +146,17 @@
 }
 
 .dialog-body::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #F1ECE3;
   border-radius: 3px;
 }
 
 .dialog-body::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #D9C9A8;
   border-radius: 3px;
 }
 
 .dialog-body::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #9A8674;
 }
 
 /* Dialog Footer - FIXED at bottom, never scrolls */
@@ -164,10 +165,37 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 12px 20px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid #F0E8D6;
   flex: 0 0 auto; /* Don't grow, don't shrink */
-  background: #f9fafb;
-  border-radius: 0 0 12px 12px;
+  background: #FBF8F1;
+  border-radius: 0 0 22px 22px;
+}
+
+/* After hours: same world, warm near-black */
+html.dark .dialog-content {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.6);
+}
+
+html.dark .dialog-header {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+html.dark .dialog-footer {
+  background: #2A231D;
+  border-top-color: rgba(255, 255, 255, 0.07);
+}
+
+html.dark .dialog-close:hover {
+  background: #2A231D;
+}
+
+html.dark .dialog-body::-webkit-scrollbar-track {
+  background: #2A231D;
+}
+
+html.dark .dialog-body::-webkit-scrollbar-thumb {
+  background: #4A3D2A;
 }
 
 /* Section Header */
