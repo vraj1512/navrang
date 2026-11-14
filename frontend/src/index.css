@@ -314,6 +314,25 @@ html.dark [data-sonner-toast][data-type="warning"] {
   background: #3A2F1D !important; border-color: #9C7530 !important; color: #EBDCB6 !important;
 }
 
+/* Info toasts join the house palette — sonner richColors defaults to blue. */
+[data-sonner-toast][data-type="info"] {
+  background: #FBF8F1 !important; border-color: #E7DCC6 !important; color: #1A1310 !important;
+  border-left: 4px solid #B58A3A !important;
+}
+[data-sonner-toast][data-type="info"] [data-title] { color: #1A1310 !important; }
+[data-sonner-toast][data-type="info"] [data-description] { color: #5C4A3F !important; }
+[data-sonner-toast][data-type="info"] [data-icon] { color: #7A591D !important; }
+[data-sonner-toast][data-type="info"] [data-close-button] {
+  background: #F1ECE3 !important; border-color: #E7DCC6 !important; color: #7A591D !important;
+}
+html.dark [data-sonner-toast][data-type="info"] {
+  background: #241C18 !important; border-color: #3A2F26 !important; color: #F1EAE0 !important;
+  border-left: 4px solid #C89B4B !important;
+}
+html.dark [data-sonner-toast][data-type="info"] [data-title] { color: #F1EAE0 !important; }
+html.dark [data-sonner-toast][data-type="info"] [data-description] { color: #C4A882 !important; }
+html.dark [data-sonner-toast][data-type="info"] [data-icon] { color: #C89B4B !important; }
+
 @media (max-width: 640px) {
   [data-sonner-toast] {
     width: calc(100vw - 2rem) !important;
