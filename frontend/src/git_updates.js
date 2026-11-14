@@ -2828,7 +2828,15 @@ const GIT_UPDATES = [
     {type:"feat",title:"ui(tokens): house palette aliases + one card system in shared primitives",commit:"67242f0b"},
     {type:"feat",title:"ui(sweep): every page in the Command Center palette + one card design",commit:"c965f9b9"},
     {type:"fix",title:"fix(ui): orders crash, reports 422, truncated supplier lists",commit:"1acfc70c"},
-    {type:"feat",title:"ui(pwa): manifest shortcuts + apple-touch icon cache-bust URL",commit:"7f664821"}
+    {type:"feat",title:"ui(pwa): manifest shortcuts + apple-touch icon cache-bust URL",commit:"7f664821"},
+    {type:"feat",title:"ui(polish): command palette, calm progress shimmer, AI widget palette, HUID pagination, counter time guard, order gallery fix",commit:"3ec9a145"},
+    {type:"feat",title:"feat(wire): live pulses on dashboard/admin/cashflow, alerts feed, maintenance tools, integrity check, change password, session heartbeat",commit:"ec39a7d0"},
+    {type:"feat",title:"feat(wire): payments-today + receipt lookup, sales analytics, pending collections, karigar activity, dues-hub mark-sent + failed reminders + refresh-overdue",commit:"13fbb38e"},
+    {type:"feat",title:"feat(stock): RFID stock tally end-to-end (create/scan/record/complete/CSV), hallmark queue, location chips, ZPL labels, HUID push",commit:"0010dedf"},
+    {type:"feat",title:"feat(routes): stock tally pages + house-palette info toasts",commit:"7abdf2bf"},
+    {type:"feat",title:"feat(wire): RAG reindex, template languages, e-invoice seller strip, rejected-approvals purge, per-image duplicate check, order status guide",commit:"072782ff"},
+    {type:"fix",title:"fix(ui): sessions array guards stop /users ErrorBoundary; info toasts join house palette in both themes",commit:"0d5d961e"},
+    {type:"feat",title:"ui(pwa): regenerate install screenshots from unified build, banner-free",commit:"ca5837c1"}
   ]},
 ];
 export default GIT_UPDATES;

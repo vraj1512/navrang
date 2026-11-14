@@ -520,6 +520,78 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.5.0',
+    date: '2026-11-14',
+    title: 'Every Wire Connected — The Whole Shop Talks to the Ledger',
+    changes: [
+      {
+        emoji: '📡',
+        what: 'RFID stock tally, start to finish',
+        eli5: 'Press Start, walk the trays scanning every piece, and the app tells you instantly what is present, what is missing and what showed up that should not be there. Finish with one tap and download the count sheet — like a roll-call for every ornament in the shop.',
+      },
+      {
+        emoji: '🏷️',
+        what: 'Hallmarking queue and one-tap labels',
+        eli5: 'The dispatch screen now lists every piece still waiting for hallmarking, and the stock list can print a barcode label or send a HUID to the manager without leaving the page.',
+      },
+      {
+        emoji: '💰',
+        what: 'Payments today, right on the orders dashboard',
+        eli5: 'A live strip shows how much money came in today and how — cash, UPI or card. Type a receipt number or order number and jump straight to it, like asking the counter boy to pull one bill from the drawer.',
+      },
+      {
+        emoji: '📊',
+        what: 'Real sales reports and pending collections',
+        eli5: 'Order Reports now shows sales by status, purity and item type, your best customers, and exactly who still owes money — no more blank cards.',
+      },
+      {
+        emoji: '🧑‍🎨',
+        what: 'Karigar activity report',
+        eli5: 'Pick a karigar and a time window, and see all the gold and cash that moved between you — like a mini passbook for each craftsman.',
+      },
+      {
+        emoji: '🔔',
+        what: 'Reminders you can mark sent yourself',
+        eli5: 'If you reminded a customer on your own phone, tap Mark sent and the app remembers. Failed reminders now have their own red badge and filter so nothing slips through.',
+      },
+      {
+        emoji: '🩺',
+        what: 'Health pulses on Dashboard, Admin and Cash Book',
+        eli5: 'Small live meters show the shop\'s heartbeat — pending approvals, today\'s collections, backup freshness — so the owner sees trouble before it becomes trouble.',
+      },
+      {
+        emoji: '🛠️',
+        what: 'Maintenance corner in Admin',
+        eli5: 'Re-value gold balances at today\'s rate, clean old voucher images and expired logins, and run a data-integrity check — the shop\'s toolbox, all in one drawer.',
+      },
+      {
+        emoji: '🔑',
+        what: 'Change your password from Settings',
+        eli5: 'A proper card with strength hints. Other devices sign out automatically after a change, like changing the shop lock and giving out only the new key.',
+      },
+      {
+        emoji: '🖼️',
+        what: 'Duplicate photo detective',
+        eli5: 'Paste any image link and the app checks if the same photo was uploaded twice — so the photo store stays lean, like not keeping two copies of the same receipt.',
+      },
+      {
+        emoji: '🧾',
+        what: 'E-invoice shows who is really selling',
+        eli5: 'Before generating an e-invoice you now see the registered seller name, GSTIN and address — so the bill always goes out in the right firm\'s name.',
+      },
+      {
+        emoji: '🌙',
+        what: 'Night mode and colours finished everywhere',
+        eli5: 'The last few bright spots — info messages, the hallmark queue, tally screens — now wear the same warm lamp-light colours at night and the same wine-and-gold by day.',
+      },
+      {
+        emoji: '🧯',
+        what: 'Users page crash fixed',
+        eli5: 'The Users & Access page could show an error wall if the sessions list arrived in an unexpected shape. It now shrugs that off and opens normally.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
