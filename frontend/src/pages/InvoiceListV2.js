@@ -64,7 +64,7 @@ function ExportModal({ onClose, currentFirmId }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
+        <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
             <div className="w-full max-w-sm rounded-t-3xl md:rounded-card-lg p-5 shadow-card-lg" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex items-center gap-3 mb-4">
@@ -185,7 +185,7 @@ function CaPackModal({ onClose, currentFirmId }) {
     const statusColor = { done: '#1F6A3F', error: '#8A1414', queued: '#9A6B18', processing: '#7A591D' };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
+        <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
             <div className="w-full max-w-sm rounded-t-3xl md:rounded-card-lg p-5 shadow-card-lg" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
                 <div className="flex items-center gap-3 mb-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>

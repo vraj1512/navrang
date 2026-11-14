@@ -375,7 +375,7 @@ export default function AdvanceMoney() {
 
       {/* Use Advance Modal */}
       {showUseModal && useTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeUseModal}>
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center" onClick={closeUseModal}>
           <div className="bg-card rounded-t-3xl md:rounded-card p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto shadow-card" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Use Advance</h2>
@@ -452,7 +452,7 @@ export default function AdvanceMoney() {
 
       {/* Add Advance Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeAddModal}>
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center" onClick={closeAddModal}>
           <div className="bg-card rounded-t-3xl md:rounded-card p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto shadow-card" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">New Advance</h2>

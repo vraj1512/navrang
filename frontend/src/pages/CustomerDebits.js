@@ -843,7 +843,7 @@ const CustomerDebits = () => {
 
       {/* ── Payment Modal ── */}
       {paymentModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
           <Card className="w-full max-w-sm p-5 bg-white dark:bg-stone-800 shadow-card-lg">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-stone-800 dark:text-white">Record Payment</h3>

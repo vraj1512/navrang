@@ -958,7 +958,7 @@ export default function StockList() {
         )}
       </div>
       {linkModal && linkModal.item && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !linkSaving && setLinkModal(null)}>
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !linkSaving && setLinkModal(null)}>
           <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-card" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Link invoice · tag #{linkModal.item.tag_number}</h2>
@@ -1028,7 +1028,7 @@ export default function StockList() {
         </div>
       )}
       {setModal && setModal.item && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !setSaving && setSetModal(null)}>
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !setSaving && setSetModal(null)}>
           <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-card" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Combine size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Combine into set · tag #{setModal.item.tag_number}</h2>

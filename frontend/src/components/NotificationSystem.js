@@ -350,7 +350,7 @@ const NotificationSystem = () => {
       {/* Close dropdown when clicking outside */}
       {showDropdown && (
         <div
-          className="fixed inset-0 z-[40]"
+          className="fixed inset-0 z-[90]"
           onClick={() => setShowDropdown(false)}
         />
       )}

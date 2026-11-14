@@ -78,7 +78,7 @@ const SkeletonCard = () => (
 const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, loading }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 px-4 pb-safe">
       <div className="bg-card rounded-card shadow-card-lg w-full max-w-sm p-6">
         <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-2">{title}</h3>
         <p className="text-stone-600 dark:text-stone-300 text-sm mb-6">{message}</p>

@@ -80,7 +80,7 @@ export default function StockPhotoPickerModal({ open, onClose, onSelect, multipl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Browse uploaded photos">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Browse uploaded photos">
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-card bg-card shadow-card-lg">
         <div className="flex items-center justify-between border-b border-[#E7D9BE] px-4 py-3">
           <div>

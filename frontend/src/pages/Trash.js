@@ -210,7 +210,7 @@ export default function Trash() {
 
       {/* Empty All confirmation modal */}
       {showEmptyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !emptying && setShowEmptyModal(false)}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => !emptying && setShowEmptyModal(false)}>
           <div className="bg-card rounded-card shadow-card-lg max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
