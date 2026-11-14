@@ -264,7 +264,7 @@ const StaffDashboard = () => {
                 <LayoutGrid className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-base sm:text-lg font-bold text-stone-900 dark:text-white">{user?.full_name || 'Staff'}</h1>
+                <h1 className="font-display text-base sm:text-lg font-bold text-stone-900 dark:text-white">{user?.full_name || 'Staff'}</h1>
                 <p className="text-[10px] sm:text-xs text-stone-500 dark:text-stone-400">
                   {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
                 </p>
@@ -295,7 +295,7 @@ const StaffDashboard = () => {
         {/* 1. PRIMARY CTA — New Invoice (POS) */}
         {canAccess('billing.create') && <button
           onClick={() => handleNavigate('/pos')}
-          className="w-full mb-4 py-4 bg-[hsl(var(--success))] rounded-2xl flex items-center justify-center gap-3 active:scale-[0.98] transition-transform shadow-lg shadow-card"
+          className="w-full mb-4 py-4 bg-[hsl(var(--success))] rounded-card flex items-center justify-center gap-3 active:scale-[0.98] transition-transform shadow-lg shadow-card"
         >
           <IndianRupee className="w-6 h-6 text-white" />
           <span className="text-white text-lg font-bold">New Invoice / POS</span>

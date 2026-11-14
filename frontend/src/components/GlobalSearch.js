@@ -256,7 +256,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 setShowResults(true);
               }
             }}
-            className="w-80 pl-12 pr-24 py-3 bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-2xl text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base shadow-lg"
+            className="w-80 pl-12 pr-24 py-3 bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-card text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base shadow-card"
           />
           <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
             {searchQuery && (
@@ -294,7 +294,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                   placeholder="Search invoices, customers, modules..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-10 py-4 bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-2xl text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base"
+                  className="w-full pl-12 pr-10 py-4 bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-xl text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base"
                 />
                 {searchQuery && (
                   <button
@@ -429,7 +429,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
             zIndex: 9999,
             transformOrigin: 'top center'
           }}
-          className="m-pop bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-2xl shadow-card-lg max-h-[400px] overflow-y-auto"
+          className="m-pop bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-card shadow-card-lg max-h-[400px] overflow-y-auto"
         >
           {(filteredModules.length > 0 || invoiceResults.length > 0 || customerResults.length > 0) ? (
             <div className="p-2">

@@ -159,7 +159,7 @@ export default function HuidManagerPicker({
 
   return createPortal((
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="Import from HUID Manager">
-      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-[#FBF8F1] shadow-card-lg sm:rounded-2xl">
+      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-[#FBF8F1] shadow-card-lg sm:rounded-card">
         <header className="flex items-center justify-between gap-3 border-b border-[#E7D9BE] bg-[#5C0E1B] px-4 py-3 text-white sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <ShieldCheck size={19} className="shrink-0 text-[#D8BB7B]" />

@@ -427,7 +427,7 @@ const SettlementForm = () => {
             <ChevronLeft className="w-5 h-5 mr-1" />
             <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
-          <h1 className="text-3xl font-bold tracking-tight">Record Settlement</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight">Record Settlement</h1>
           <p className="text-[#E9D9B4] mt-1">Pay suppliers for received jewellery</p>
         </div>
       </div>
@@ -470,7 +470,7 @@ const SettlementForm = () => {
         <form onSubmit={handleSubmit}>
           {/* Step 1: Supplier Selection */}
           {currentStep === 1 && (
-            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
                 <Users className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Select Supplier</h2>
@@ -534,7 +534,7 @@ const SettlementForm = () => {
 
           {/* Step 2: Settlement Details */}
           {currentStep === 2 && (
-            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
                 <DollarSign className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Settlement Details</h2>
@@ -684,7 +684,7 @@ const SettlementForm = () => {
 
           {/* Step 3: Courier & Insurance */}
           {currentStep === 3 && (
-            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
                   <Truck className="w-8 h-8 text-[#7A591D] dark:text-[#C89B4B] mr-3" />
@@ -859,7 +859,7 @@ const SettlementForm = () => {
               </div>
 
               {/* Supplier Summary */}
-              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+              <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3 flex items-center">
                   <Users className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                   Supplier
@@ -876,7 +876,7 @@ const SettlementForm = () => {
               </Card>
 
               {/* Settlement Details Summary */}
-              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+              <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-4 flex items-center">
                   <DollarSign className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                   Settlement Details
@@ -922,7 +922,7 @@ const SettlementForm = () => {
 
               {/* Courier & Insurance Summary - Only show if voucher details provided */}
               {(selectedCourier || insuranceValue) && (
-                <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                   <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-4 flex items-center">
                     <Truck className="w-5 h-5 text-[#7A591D] dark:text-[#C89B4B] mr-2" />
                     Voucher Details

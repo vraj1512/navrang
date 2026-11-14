@@ -23,7 +23,7 @@ const TABS = [
 function Card({ title, children, tone = 'white' }) {
   const bg = tone === 'amber' ? 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] border-[#D9C9A8] dark:border-[#4A3D2A]' : tone === 'green' ? 'bg-[hsl(var(--success)/0.08)] border-[hsl(var(--success)/0.3)]' : 'bg-white border-stone-200';
   return (
-    <section className={`rounded-2xl border ${bg} p-4 shadow-sm`}>
+    <section className={`rounded-card border ${bg} p-4 shadow-sm`}>
       {title && <h3 className="mb-3 text-sm font-bold text-stone-900 dark:text-stone-100">{title}</h3>}
       {children}
     </section>
@@ -102,12 +102,12 @@ export default function BusinessInsights() {
   const search = data.search;
 
   return (
-    <div className="min-h-screen bg-[#FAFBFC] pb-24">
+    <div className="min-h-screen bg-[#FBF8F1] pb-24">
       <div className="flex items-center justify-between border-b border-stone-100 bg-card px-4 py-4 md:px-8">
         <div className="flex items-center gap-3">
           <button onClick={() => navigate('/command-center')} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-stone-100" aria-label="Back"><ArrowLeft size={18} /></button>
           <div>
-            <h1 className="text-lg font-bold text-stone-900 dark:text-stone-100">Business Insights</h1>
+            <h1 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">Business Insights</h1>
             <p className="text-xs text-stone-500 dark:text-stone-400">Health, ageing, duplicates, suppliers and activity</p>
           </div>
         </div>

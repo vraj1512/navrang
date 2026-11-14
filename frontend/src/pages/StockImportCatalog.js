@@ -9,7 +9,7 @@ const inputCls = 'h-10 w-full rounded-lg border border-[#E7D9BE] bg-white px-2.5
 
 function CatalogTable({ title, icon: Icon, rows, values, onChange, label }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card">
+    <section className="overflow-hidden rounded-card border border-[#E7D9BE] bg-card shadow-card">
       <div className="flex items-center gap-2 border-b border-[#E7D9BE] px-4 py-3">
         <Icon size={17} className="text-[#5C0E1B]" />
         <h2 className="text-sm font-semibold text-[#1F1612]">{title}</h2>
@@ -104,7 +104,7 @@ export default function StockImportCatalog() {
 
         <main className="mx-auto max-w-5xl px-4 py-5 md:px-6">
           <div className="mb-5 border-l-4 border-[#B58A3A] bg-[#F7EEDB] px-4 py-3 text-sm text-[#5C4A3F]">Only rows you edit are changed. The same selected replacement updates both the old import record and its matching live product. Nothing is merged automatically.</div>
-          {loading ? <div className="rounded-2xl border border-[#E7D9BE] bg-card p-8 text-center text-[#9A8674]">Loading imported catalog...</div> : (
+          {loading ? <div className="rounded-card border border-[#E7D9BE] bg-card p-8 text-center text-[#9A8674] shadow-card">Loading imported catalog...</div> : (
             <div className="space-y-5">
               <CatalogTable title="Imported item names" icon={Tags} rows={catalog.item_names || []} values={nameValues} label="Item name" onChange={(source, value) => setNameValues((current) => ({ ...current, [source]: value }))} />
               <CatalogTable title="Imported categories" icon={FolderTree} rows={catalog.categories || []} values={categoryValues} label="Category" onChange={(source, value) => setCategoryValues((current) => ({ ...current, [source]: value }))} />

@@ -207,7 +207,7 @@ export default function StockBatchDetail() {
         </header>
 
         <div className="mx-auto max-w-6xl space-y-4 px-3 py-4 md:px-6 md:py-6">
-          <section className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card shadow-[0_12px_30px_rgba(73,43,18,.05)] md:grid-cols-4">
+          <section className="grid grid-cols-2 overflow-hidden rounded-card border border-[#E7D9BE] bg-card shadow-[0_12px_30px_rgba(73,43,18,.05)] md:grid-cols-4">
             <div className="p-3 md:p-5"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Saved</div><div className="mt-1 font-mono text-xl font-semibold">{items.length}</div></div>
             <div className="border-l border-[#E7D9BE] p-3 md:p-5"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Printed</div><div className="mt-1 font-mono text-xl font-semibold">{printedCount}</div></div>
             <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-5"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">No tag</div><div className="mt-1 font-mono text-xl font-semibold">{noTagCount}</div></div>
@@ -240,7 +240,7 @@ export default function StockBatchDetail() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#D6C08E] bg-[#F7EEDB] p-4 md:flex md:items-center md:justify-between md:gap-5">
+          <section className="rounded-card border border-[#D6C08E] bg-[#F7EEDB] p-4 md:flex md:items-center md:justify-between md:gap-5">
             <div className="flex items-start gap-3">
               <div className="rounded-xl bg-[#5C0E1B] p-2.5 text-[#FFF7E8]"><Printer size={19} /></div>
               <div><h2 className="font-semibold">Print selected tags in list order</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-[#6E5B46]">Selection never changes the saved order. Heavy no-HUID items can stay untagged or be manually selected here.</p></div>
@@ -275,9 +275,9 @@ export default function StockBatchDetail() {
           </section>
 
           {filteredItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D6C08E] bg-card p-10 text-center text-sm text-[#7A685C]">{filter === 'excluded' ? 'No products are marked already completed.' : 'No products match this filter.'}</div>
+            <div className="rounded-card border border-dashed border-[#D6C08E] bg-card p-10 text-center text-sm text-[#7A685C] shadow-card">{filter === 'excluded' ? 'No products are marked already completed.' : 'No products match this filter.'}</div>
           ) : (
-            <section className="overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card">
+            <section className="overflow-hidden rounded-card border border-[#E7D9BE] bg-card shadow-card">
               <div className="hidden grid-cols-[3rem_4rem_7rem_1fr_8rem_11rem_3rem] gap-3 border-b border-[#E7D9BE] bg-[#F5EEDC] px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#7A685C] md:grid">
                 <span>Print</span><span>Choose</span><span>Tag</span><span>Item</span><span>Weight</span><span>Tag status</span><span />
               </div>
@@ -313,9 +313,9 @@ export default function StockBatchDetail() {
           )}
 
           <section className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-2xl bg-[#5C0E1B] p-4 text-white"><PackageCheck size={19} className="text-[#D8BB7B]" /><div className="mt-3 text-sm font-semibold">1. Items saved</div><p className="mt-1 text-xs text-[#E6D7BE]">Each product now has its own ERP tag number.</p></div>
-            <div className="rounded-2xl border border-[#E7D9BE] bg-card p-4"><Printer size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">2. Print and attach</div><p className="mt-1 text-xs text-[#7A685C]">Keep the printed order and attach every label to the matching item.</p></div>
-            <div className="rounded-2xl border border-[#E7D9BE] bg-card p-4"><ScanLine size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">3. Bulk scan on UTouch2</div><p className="mt-1 text-xs text-[#7A685C]">The gun verifies all attached tags. You can name the tray or box afterward.</p></div>
+            <div className="rounded-card bg-[#5C0E1B] p-4 text-white"><PackageCheck size={19} className="text-[#D8BB7B]" /><div className="mt-3 text-sm font-semibold">1. Items saved</div><p className="mt-1 text-xs text-[#E6D7BE]">Each product now has its own ERP tag number.</p></div>
+            <div className="rounded-card border border-[#E7D9BE] bg-card p-4 shadow-card"><Printer size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">2. Print and attach</div><p className="mt-1 text-xs text-[#7A685C]">Keep the printed order and attach every label to the matching item.</p></div>
+            <div className="rounded-card border border-[#E7D9BE] bg-card p-4 shadow-card"><ScanLine size={19} className="text-[#7A591D]" /><div className="mt-3 text-sm font-semibold">3. Bulk scan on UTouch2</div><p className="mt-1 text-xs text-[#7A685C]">The gun verifies all attached tags. You can name the tray or box afterward.</p></div>
           </section>
         </div>
       </main>

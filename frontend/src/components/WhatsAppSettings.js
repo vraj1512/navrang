@@ -15,7 +15,7 @@ export default function WhatsAppSettings() {
   return (
     <div className="mb-4">
       <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase">WhatsApp</div>
-      <div className="bg-card rounded-2xl shadow-sm border border-stone-100 px-4 py-3.5">
+      <div className="bg-card rounded-card shadow-card border border-stone-100 px-4 py-3.5">
         <div className="flex items-center gap-2">
           <MessageCircle size={15} className={on ? 'text-[hsl(var(--success))]' : 'text-stone-500 dark:text-stone-400'} />
           <span className="text-sm font-semibold text-stone-900 dark:text-stone-100">AiSensy</span>

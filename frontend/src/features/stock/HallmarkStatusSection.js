@@ -44,7 +44,7 @@ export default function HallmarkStatusSection({ hallmarkState, hasBisHallmark, h
   const effectiveHallmarkState = hallmarkState === 'huid_done' ? 'stamped_no_huid' : hallmarkState;
 
   return (
-    <section className="rounded-2xl border border-[#E7D9BE] bg-card p-4 sm:p-5">
+    <section className="rounded-card border border-[#E7D9BE] bg-card p-4 sm:p-5 shadow-card">
       <div className="mb-3 flex items-center gap-2">
         <Stamp size={16} className="text-[#9A8674]" />
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9A8674]">Hallmark status</span>

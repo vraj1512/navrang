@@ -240,11 +240,11 @@ const InstallmentPlansView = ({
           border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: linear-gradient(to bottom, #10b981, #059669);
+          background: linear-gradient(to bottom, #2E7D4F, #1F6A3F);
           border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(to bottom, #059669, #047857);
+          background: linear-gradient(to bottom, #1F6A3F, #185432);
         }
       `}</style>
     </div>

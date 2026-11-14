@@ -217,16 +217,16 @@ const NotificationCenter = () => {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#FAFBFC] dark:bg-[#0F172A]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
+      <div className="min-h-screen bg-[#FBF8F1] dark:bg-[#1F1612]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
         {/* ── HEADER ── */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
+        <div className="bg-white dark:bg-[#1F1612] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
           <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#B58A3A] grid place-items-center flex-shrink-0">
                 <Bell className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-stone-900 dark:text-white leading-tight">Approvals & Alerts</h1>
+                <h1 className="font-display text-lg font-bold text-stone-900 dark:text-white leading-tight">Approvals & Alerts</h1>
                 <p className="text-[11px] text-stone-500 dark:text-stone-400">
                   {isLoading ? 'Loading…' : `${pendingApprovals.length} pending · ${paymentReminders.length} reminders`}
                 </p>
@@ -239,7 +239,7 @@ const NotificationCenter = () => {
         </div>
 
         {/* ── TABS ── */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6">
+        <div className="bg-white dark:bg-[#1F1612] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6">
           <div className="mx-auto flex max-w-[1800px] gap-0">
             {[
               { id: 'approvals', label: 'Approvals', count: pendingApprovals.length, Icon: CheckCircle },
@@ -322,7 +322,7 @@ const NotificationCenter = () => {
                       <p className="text-sm font-medium">No payment reminders</p>
                     </div>
                   ) : paymentReminders.map((reminder) => (
-                    <div key={reminder.id} className={`bg-white dark:bg-white/[0.03] rounded-2xl border overflow-hidden flex ${
+                    <div key={reminder.id} className={`bg-white dark:bg-white/[0.03] rounded-card border overflow-hidden flex shadow-card ${
                       reminder.reminder_type === 'overdue'
                         ? 'border-[hsl(var(--destructive)/0.3)] dark:border-[hsl(var(--destructive)/0.3)]'
                         : 'border-[#D9C9A8] dark:border-[#B58A3A]/30'
@@ -395,7 +395,7 @@ const NotificationCenter = () => {
       {/* ══ REJECT MODAL ══ */}
       {showRejectModal && selectedApproval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setShowRejectModal(false)}>
-          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-card-lg w-full max-w-md" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-stone-900 rounded-card shadow-card-lg w-full max-w-md" onClick={e => e.stopPropagation()}>
             <div className="p-5 border-b border-stone-100 dark:border-white/10">
               <h2 className="font-bold text-stone-900 dark:text-white text-base">Reject Entry</h2>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
@@ -424,7 +424,7 @@ const NotificationCenter = () => {
       {/* ══ EDIT & APPROVE MODAL ══ */}
       {showEditModal && selectedApproval && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={() => setShowEditModal(false)}>
-          <div className="bg-white dark:bg-stone-900 rounded-2xl shadow-card-lg w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-stone-900 rounded-card shadow-card-lg w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="p-5 border-b border-stone-100 dark:border-white/10 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900">
               <div>
                 <h2 className="font-bold text-stone-900 dark:text-white text-base">Edit &amp; Approve</h2>

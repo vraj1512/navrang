@@ -270,7 +270,7 @@ export default function AISearch({ firmId = 'NJ' }) {
       />
 
       {/* Modal */}
-      <div className="fixed inset-x-4 top-16 z-50 max-w-2xl mx-auto rounded-2xl bg-card shadow-card-lg overflow-hidden flex flex-col max-h-[80vh]">
+      <div className="fixed inset-x-4 top-16 z-50 max-w-2xl mx-auto rounded-card bg-card shadow-card-lg overflow-hidden flex flex-col max-h-[80vh]">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">

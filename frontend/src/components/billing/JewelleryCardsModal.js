@@ -174,7 +174,7 @@ export default function JewelleryCardsModal({ invoiceId, onClose, onSent }) {
     return (
         <div className="fixed inset-0 z-[65] flex items-end justify-center bg-[#1F1612]/45 p-0 sm:items-center sm:p-4" onClick={onClose}>
             <div
-                className="nj-sheet w-full max-w-lg overflow-hidden rounded-t-[20px] sm:rounded-2xl"
+                className="nj-sheet w-full max-w-lg overflow-hidden rounded-t-[20px] sm:rounded-card"
                 style={{ backgroundColor: C.surface, boxShadow: '0 24px 60px -24px rgba(31,22,18,0.45), 0 2px 8px rgba(31,22,18,0.08)' }}
                 onClick={e => e.stopPropagation()}
             >

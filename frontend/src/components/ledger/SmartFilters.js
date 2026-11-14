@@ -123,7 +123,7 @@ const SmartFilters = ({
                 Search: "{searchTerm}"
                 <button
                   onClick={() => onSearchChange('')}
-                  className="hover:bg-blue-200 rounded-full p-0.5"
+                  className="hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] rounded-full p-0.5"
                 >
                   ✕
                 </button>
@@ -134,7 +134,7 @@ const SmartFilters = ({
                 {quickFilters.find(f => f.id === selectedFilter)?.label}
                 <button
                   onClick={() => onFilterChange('all')}
-                  className="hover:bg-blue-200 rounded-full p-0.5"
+                  className="hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] rounded-full p-0.5"
                 >
                   ✕
                 </button>
@@ -145,7 +145,7 @@ const SmartFilters = ({
                 {entryTypes.find(t => t.id === entryTypeFilter)?.label}
                 <button
                   onClick={() => onEntryTypeChange('all')}
-                  className="hover:bg-purple-200 rounded-full p-0.5"
+                  className="hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] rounded-full p-0.5"
                 >
                   ✕
                 </button>

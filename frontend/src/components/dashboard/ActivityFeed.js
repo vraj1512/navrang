@@ -145,7 +145,7 @@ const ActivityFeed = () => {
       <Card className="p-6 bg-card border-2 border-stone-200 dark:border-stone-700">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg md:text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
-            Live activity
+            🔥 Live Activity
           </h2>
           <RefreshCw className="h-4 w-4 animate-spin text-[hsl(var(--success))]" />
         </div>
@@ -163,7 +163,7 @@ const ActivityFeed = () => {
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg md:text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
-          Live activity
+          🔥 Live Activity
         </h2>
         <div className="flex items-center gap-2">
           <span className="text-xs text-[hsl(var(--success))] font-semibold">

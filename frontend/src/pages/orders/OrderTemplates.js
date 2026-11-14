@@ -135,7 +135,7 @@ const OrderTemplates = () => {
               <ArrowLeft size={20} />
             </button>
             <div>
-              <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Order Templates</h1>
+              <h1 className="font-display text-xl font-bold text-stone-900 dark:text-stone-100">Order Templates</h1>
               <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
                 Save and reuse common order configurations
               </p>
@@ -232,7 +232,7 @@ const OrderTemplates = () => {
               return (
                 <div
                   key={template.id}
-                  className="bg-card border border-stone-200 rounded-2xl p-4 hover:shadow-md transition-shadow flex flex-col"
+                  className="bg-card border border-stone-200 rounded-card p-4 hover:shadow-card transition-shadow flex flex-col"
                 >
                   {/* Top row: name + category badge */}
                   <div className="flex items-start justify-between gap-2 mb-2">

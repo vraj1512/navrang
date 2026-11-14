@@ -146,7 +146,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             onChange={(e) => setFamilySearch(e.target.value)}
             placeholder="Search households by name, member, phone, caste or religion"
             aria-label="Search households"
-            className="w-full rounded-2xl border border-stone-200 bg-card py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full rounded-xl border border-stone-200 bg-card py-2.5 pl-9 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
           {familySearch && (
             <button
@@ -201,7 +201,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
           </div>
           <div className="space-y-2">
             {suggestions.slice(0, 40).map((s, i) => (
-              <div key={`${s.reason}-${i}`} className="bg-card border border-stone-100 rounded-2xl p-3 shadow-sm">
+              <div key={`${s.reason}-${i}`} className="bg-card border border-stone-100 rounded-card p-3 shadow-card">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${CONFIDENCE_STYLE[s.confidence]}`}>
                     {REASON_LABEL[s.reason] || s.reason}
@@ -238,7 +238,7 @@ function FamiliesTab({ families, rollups, unlinked, suggestions, onRefresh, busy
             const rollup = rollups[f.family_id];
             const editing = groupEdit?.family_id === f.family_id;
             return (
-              <div key={f.family_id} className="bg-card border border-stone-100 rounded-2xl shadow-sm">
+              <div key={f.family_id} className="bg-card border border-stone-100 rounded-card shadow-card">
                 <div className="flex items-start gap-2 p-3">
                   <button
                     type="button"
@@ -491,14 +491,14 @@ function CommunitiesTab({ busy, setBusy, onChanged }) {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Filter surname..."
-          className="w-full pl-9 pr-4 py-2.5 bg-card rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full pl-9 pr-4 py-2.5 bg-card rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
       <div className="space-y-2">
         {filtered.map(row => {
           const edit = edits[row.surname] || {};
           return (
-            <div key={row.surname} className="bg-card border border-stone-100 rounded-2xl p-3 shadow-sm">
+            <div key={row.surname} className="bg-card border border-stone-100 rounded-card p-3 shadow-card">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold text-stone-900 dark:text-stone-100 capitalize">{row.surname}</div>
@@ -580,7 +580,7 @@ export default function FamiliesPage() {
           <span>/</span>
           <span>Families &amp; Communities</span>
         </div>
-        <h1 className="font-bold text-xl text-stone-900 dark:text-stone-100 mt-1 flex items-center gap-2">
+        <h1 className="font-display font-bold text-xl text-stone-900 dark:text-stone-100 mt-1 flex items-center gap-2">
           <Users size={20} /> Families &amp; Communities
         </h1>
         <p className="text-sm text-stone-500 dark:text-stone-400">

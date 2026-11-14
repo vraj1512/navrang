@@ -941,8 +941,8 @@ const OrderForm = () => {
               </div>
 
               <div className="text-center p-3 md:p-4 bg-white dark:bg-stone-700 rounded-lg border-2 border-border">
-                <p className="text-xs md:text-sm text-[#5C4A3F] dark:text-purple-100 font-semibold mb-2">
-                  How it works:
+                <p className="text-xs md:text-sm text-[#5C4A3F] dark:text-[#CBBBA9] font-semibold mb-2">
+                  ✨ How it works:
                 </p>
                 <p className="text-[10px] md:text-xs text-stone-700 dark:text-stone-300">
                   <strong>Voice:</strong> Speak order details and AI will transcribe & extract data •
@@ -1719,7 +1719,7 @@ const OrderForm = () => {
       {/* ── R2 Image Browser Modal ─────────────────────────────────── */}
       {showR2Browser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowR2Browser(false)}>
-          <div className="bg-card rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-card-lg" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-card w-full max-w-2xl max-h-[80vh] flex flex-col shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
               <div>
                 <div className="font-bold text-stone-900 dark:text-stone-100">Browse R2 Images</div>
@@ -1744,7 +1744,7 @@ const OrderForm = () => {
                     return (
                       <button key={i} type="button" onClick={() => pickR2Image(key)}
                         className="relative group rounded-lg overflow-hidden border-2 border-stone-200 hover:border-[hsl(var(--success)/0.3)] transition-colors aspect-square">
-                        <img src={url} alt={key} className="w-full h-full object-cover" onError={e => { e.target.style.background = '#f3f4f6'; e.target.src = ''; }} />
+                        <img src={url} alt={key} className="w-full h-full object-cover" onError={e => { e.target.style.background = '#F1ECE3'; e.target.src = ''; }} />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition-colors">
                           <span className="text-white text-xs font-semibold opacity-0 group-hover:opacity-100">Select</span>
                         </div>

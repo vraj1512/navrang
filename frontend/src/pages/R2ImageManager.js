@@ -166,7 +166,7 @@ function ImageGrid({
 
 function InvoiceGroup({ group, onImageClick }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden">
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card overflow-hidden shadow-card">
       <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
         <div className="min-w-0">
           <span className="text-[11px] font-bold font-mono text-[hsl(var(--success))] bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] px-1.5 py-0.5 rounded mr-2">
@@ -187,7 +187,7 @@ function InvoiceGroup({ group, onImageClick }) {
 
 function EntryGroup({ group, onImageClick, ...thumbnailProps }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden">
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card overflow-hidden shadow-card">
       <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
         <span className="text-[13px] font-semibold text-stone-800 dark:text-white truncate">{group.supplier_name || 'Unknown Supplier'}</span>
         <span className="text-[11px] text-stone-500 dark:text-stone-400 flex-shrink-0 ml-2">{fmtDate(group.entry_date)}</span>
@@ -204,7 +204,7 @@ function EntryGroup({ group, onImageClick, ...thumbnailProps }) {
 
 function VoucherGroup({ group, dateKey, nameKey, onImageClick }) {
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden">
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card overflow-hidden shadow-card">
       <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
         <span className="text-[13px] font-semibold text-stone-800 dark:text-white truncate">{group[nameKey] || '—'}</span>
         <span className="text-[11px] text-stone-500 dark:text-stone-400 flex-shrink-0 ml-2">{fmtDate(group[dateKey])}</span>
@@ -272,7 +272,7 @@ function StatCard({ icon: Icon, label, count, colorClass, onClick }) {
   return (
     <button
       onClick={onClick}
-      className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3 text-left hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] hover:shadow-sm transition-colors w-full"
+      className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card p-4 flex items-center gap-3 text-left hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] hover:shadow-card transition-colors w-full"
     >
       <div className={`w-10 h-10 rounded-xl grid place-items-center flex-shrink-0 ${colorClass}`}>
         <Icon size={18} className="text-white" />
@@ -637,10 +637,10 @@ export default function R2ImageManager() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#FAFBFC] dark:bg-[#0F172A]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
+      <div className="min-h-screen bg-[#FBF8F1] dark:bg-[#1F1612]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
 
         {/* Header */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
+        <div className="bg-white dark:bg-[#1F1612] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#F1ECE3] dark:bg-[#2A231D] grid place-items-center flex-shrink-0">
@@ -648,7 +648,7 @@ export default function R2ImageManager() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-base font-bold text-stone-900 dark:text-white leading-tight">R2 Image Manager</h1>
+                  <h1 className="font-display text-base font-bold text-stone-900 dark:text-white leading-tight">R2 Image Manager</h1>
                   {isSecondFirmMode ? (
                     <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/15 text-[#7A591D] dark:text-[#C89B4B] border border-[#D9C9A8] dark:border-[#B58A3A]/30">IE1</span>
                   ) : (
@@ -670,7 +670,7 @@ export default function R2ImageManager() {
         </div>
 
         {/* Tab bar — horizontally scrollable on mobile */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6 overflow-x-auto">
+        <div className="bg-white dark:bg-[#1F1612] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6 overflow-x-auto">
           <div className="max-w-5xl mx-auto flex gap-0 min-w-max">
             {TABS.map(({ id, label, Icon }) => (
               <button
@@ -697,7 +697,7 @@ export default function R2ImageManager() {
 
         {/* Supplier filter — only on entries + vouchers tabs */}
         {(tab === 'entries' || tab === 'vouchers') && suppliers.length > 0 && (
-          <div className="bg-white dark:bg-[#0F172A] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6 py-3">
+          <div className="bg-white dark:bg-[#1F1612] border-b border-stone-100 dark:border-white/10 px-4 sm:px-6 py-3">
             <div className="max-w-5xl mx-auto flex items-center gap-3">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex-shrink-0">
                 Supplier
@@ -871,7 +871,7 @@ export default function R2ImageManager() {
                     {duplicates.groups.map((g) => (
                       <div
                         key={g.md5}
-                        className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl overflow-hidden"
+                        className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card overflow-hidden shadow-card"
                       >
                         <div className="px-4 py-3 border-b border-stone-100 dark:border-white/[0.06] flex items-center justify-between">
                           <div className="min-w-0">
@@ -923,7 +923,7 @@ export default function R2ImageManager() {
                   </div>
 
                   {/* Total */}
-                  <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl p-5 flex items-center gap-4">
+                  <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card p-5 flex items-center gap-4 shadow-card">
                     <Database size={20} className="text-stone-500 dark:text-stone-400 flex-shrink-0" />
                     <div>
                       <p className="text-2xl font-bold text-stone-900 dark:text-white tabular-nums">{stats.total}</p>

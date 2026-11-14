@@ -861,11 +861,11 @@ function SingleStockEntry({ tagNumber }) {
       <AppLayout hideBottomNavigation>
       <div className="min-h-screen bg-[#FBF8F1] pb-28 md:pb-8">
         <div className="mx-auto max-w-2xl px-3 sm:px-5">
-        <div className="sticky top-0 z-30 -mx-3 flex items-center gap-2 border-b border-[#E7D9BE] bg-[#5C0E1B] px-3 py-3 text-white sm:-mx-5 sm:px-5 md:static md:mt-5 md:rounded-2xl md:border">
+        <div className="sticky top-0 z-30 -mx-3 flex items-center gap-2 border-b border-[#E7D9BE] bg-[#5C0E1B] px-3 py-3 text-white sm:-mx-5 sm:px-5 md:static md:mt-5 md:rounded-card-lg md:border">
           <button onClick={() => navigate(isMunimImport ? '/stock/import' : '/stock')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label={isMunimImport ? 'Back to old-stock import' : 'Back to stock'}>
             <ChevronLeft size={20} />
           </button>
-          <h1 className="text-lg font-semibold">
+          <h1 className="font-display text-lg font-semibold">
             {isEdit ? `Edit Tag #${tagNumber}` : (isMunimImport ? 'Review old-stock product' : 'Add Stock Item')}
             {!isEdit && nextTag ? <span className="text-sm text-stone-500 dark:text-stone-400 font-normal"> → next tag #{nextTag}</span> : null}
           </h1>
@@ -888,7 +888,7 @@ function SingleStockEntry({ tagNumber }) {
           </section>
         )}
 
-        <div className="mt-4 space-y-4 rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
+        <div className="mt-4 space-y-4 rounded-card border border-[#E7D9BE] bg-card p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] sm:p-5">
           <section>
           <div className="mb-3 text-xs font-semibold text-stone-500 dark:text-stone-400">WHAT IS THIS ITEM?</div>
           <Field label="Metal *">
@@ -898,7 +898,7 @@ function SingleStockEntry({ tagNumber }) {
                 Gold
               </button>
               <button type="button" onClick={() => changeMetal('Silver')}
-                className={`rounded-lg py-2 text-sm font-semibold transition ${isSilverRow(f) ? 'bg-[#8A929C] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
+                className={`rounded-lg py-2 text-sm font-semibold transition ${isSilverRow(f) ? 'bg-[#9A8674] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
                 Silver
               </button>
             </div>

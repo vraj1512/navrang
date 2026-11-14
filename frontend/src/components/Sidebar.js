@@ -273,11 +273,14 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         ].join(' ')}
       >
         {/* Logo row — close button on mobile */}
-        <div className="flex items-center gap-3 px-4 py-5 border-b border-border flex-shrink-0">
-          <span className="w-9 h-9 rounded-xl bg-[#5C0E1B] flex items-center justify-center text-[#EBDCB6] font-bold text-sm flex-shrink-0 border border-[#B58A3A]">
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-border flex-shrink-0 relative">
+          <span
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-[#EBDCB6] font-bold text-sm flex-shrink-0 font-display"
+            style={{ background: 'linear-gradient(155deg,#6E1424,#5C0E1B 55%,#430A14)', border: '1px solid #B58A3A', boxShadow: '0 1px 0 rgba(255,240,210,.22) inset, 0 4px 10px rgba(92,14,27,.25)' }}
+          >
             NJ
           </span>
-          <span className="font-semibold text-sm leading-tight flex-1 text-foreground">
+          <span className="font-display font-semibold text-[15px] leading-tight flex-1 text-foreground tracking-tight">
             {isSecondFirmMode ? (
               <span>
                 IE1 Firm
@@ -331,9 +334,9 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                           <Link
                             key={child.path}
                             to={child.path}
-                            className={`flex items-center gap-2.5 px-2.5 py-2.5 md:py-2 rounded-lg text-xs font-medium transition-colors ${
+                            className={`relative flex items-center gap-2.5 px-2.5 py-2.5 md:py-2 rounded-lg text-xs font-medium transition-colors ${
                               isActive
-                                ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD]'
+                                ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD] shadow-card before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-[#D9B36A]'
                                 : 'text-muted-foreground hover:bg-[#F1ECE3] hover:text-foreground dark:hover:bg-[#2A231D]'
                             }`}
                           >
@@ -356,9 +359,9 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                className={`relative flex items-center gap-3 px-3 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD]'
+                    ? 'bg-[#5C0E1B] text-[#EBDCB6] dark:bg-[#7A1F2E] dark:text-[#F7EFDD] shadow-card before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-[#D9B36A]'
                     : 'text-[#5C4A3F] hover:bg-[#F1ECE3] hover:text-[#1F1612] dark:text-[#CBBBA9] dark:hover:bg-[#2A231D] dark:hover:text-[#F1EAE0]'
                 } ${item.mobileOnly ? 'md:hidden' : ''}`}
               >

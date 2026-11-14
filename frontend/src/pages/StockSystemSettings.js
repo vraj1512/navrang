@@ -130,7 +130,7 @@ export default function StockSystemSettings() {
           <ArrowLeft size={18} className="text-stone-600 dark:text-stone-300" />
         </button>
         <div className="flex-1">
-          <h1 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Stock System Settings</h1>
+          <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-lg">Stock System Settings</h1>
           <p className="text-xs text-stone-500 dark:text-stone-400">Print mode, bulk print, tag counter</p>
         </div>
       </div>

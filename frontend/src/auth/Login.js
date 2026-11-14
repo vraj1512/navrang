@@ -285,19 +285,30 @@ const Login = () => {
 
   // -- MAIN LOGIN FORM --
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-sm mx-auto m-enter">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
+      {/* Boutique backdrop: warm paper with a faint gold aura, no blobs */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(60% 42% at 50% 0%, rgba(181,138,58,0.10), rgba(181,138,58,0) 70%)' }} />
+      <div className="w-full max-w-sm mx-auto m-enter relative">
         {/* Logo / Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-[#5C0E1B] rounded-2xl border border-[#B58A3A] shadow-card mb-4">
-            <span className="text-[#EBDCB6] font-bold text-xl">NJ</span>
+          <div
+            className="inline-flex items-center justify-center w-16 h-16 rounded-card shadow-card-lg mb-4"
+            style={{ background: 'linear-gradient(155deg,#6E1424,#5C0E1B 55%,#430A14)', border: '1px solid #B58A3A', boxShadow: '0 1px 0 rgba(255,240,210,.25) inset, 0 10px 24px rgba(92,14,27,.28)' }}
+          >
+            <span className="text-[#EBDCB6] font-bold text-xl font-display">NJ</span>
           </div>
-          <h1 className="text-3xl font-semibold text-foreground">Navrang</h1>
-          <p className="text-muted-foreground mt-1 text-sm">Jewellers Management System</p>
+          <h1 className="text-4xl font-display font-medium text-foreground tracking-tight">Navrang</h1>
+          <div className="flex items-center justify-center gap-2 mt-2" aria-hidden="true">
+            <span className="h-px w-10" style={{ background: 'linear-gradient(90deg, rgba(181,138,58,0), #B58A3A)' }} />
+            <span className="text-[9px] text-[#B58A3A]">◆</span>
+            <span className="h-px w-10" style={{ background: 'linear-gradient(90deg, #B58A3A, rgba(181,138,58,0))' }} />
+          </div>
+          <p className="text-muted-foreground mt-2 text-[11px] uppercase tracking-[0.22em] font-semibold">Jewellers · Est. Junagadh</p>
         </div>
 
-        <div className="bg-card border border-border rounded-card-lg shadow-card p-6 sm:p-8">
-          <h2 className="text-xl font-semibold text-foreground mb-6">Sign in</h2>
+        <div className="bg-card border border-border rounded-card-lg shadow-card-lg p-6 sm:p-8 relative overflow-hidden">
+          <div aria-hidden="true" className="absolute top-0 left-6 right-6 h-[2px] rounded-b" style={{ background: 'linear-gradient(90deg, rgba(181,138,58,0), #B58A3A 30%, #D9B36A 50%, #B58A3A 70%, rgba(181,138,58,0))' }} />
+          <h2 className="text-xl font-display font-semibold text-foreground mb-6">Sign in</h2>
 
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             {/* Username */}
@@ -390,7 +401,7 @@ const Login = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-6 bg-primary text-primary-foreground font-medium rounded-xl hover:bg-[#7A1F2E] dark:hover:bg-[#D9C8AC] transition-colors flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
+              className="w-full py-3.5 px-6 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-[#7A1F2E] dark:hover:bg-[#D9C8AC] transition-colors flex items-center justify-center gap-2 disabled:opacity-70 mt-2 shadow-card"
             >
               {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
               {isLoading ? 'Signing in...' : 'Sign in'}
@@ -424,7 +435,7 @@ const Login = () => {
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
-          Secured with end-to-end encryption
+          🔒 Secured with end-to-end encryption
         </p>
       </div>
     </div>

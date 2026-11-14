@@ -536,7 +536,7 @@ export default function StockList() {
             <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-stone-100">
               <ChevronLeft size={20} />
             </button>
-            <h1 className="text-lg font-semibold flex items-center gap-2">
+            <h1 className="font-display text-lg font-semibold flex items-center gap-2">
               <Package size={18} /> Stock Items
             </h1>
           </div>
@@ -587,7 +587,7 @@ export default function StockList() {
         )}
 
         {recentBatches.length > 0 && (
-          <section className="mb-4 rounded-2xl border border-[#E7D9BE] bg-[#F7EEDB] p-3">
+          <section className="mb-4 rounded-card border border-[#E7D9BE] bg-[#F7EEDB] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#4A2F1E]"><Boxes size={16} /> Recent stock batches</div>
               <button type="button" onClick={() => navigate('/stock/new?mode=batch')} className="text-xs font-semibold text-[#7A1A2C] hover:underline">Add mixed items</button>
@@ -843,7 +843,7 @@ export default function StockList() {
       </div>
       {linkModal && linkModal.item && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !linkSaving && setLinkModal(null)}>
-          <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-card" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Link invoice · tag #{linkModal.item.tag_number}</h2>
               <button type="button" onClick={() => setLinkModal(null)} disabled={linkSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
@@ -913,7 +913,7 @@ export default function StockList() {
       )}
       {setModal && setModal.item && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => !setSaving && setSetModal(null)}>
-          <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-t-2xl bg-card p-4 shadow-card-lg md:rounded-card" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold"><Combine size={18} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Combine into set · tag #{setModal.item.tag_number}</h2>
               <button type="button" onClick={() => setSetModal(null)} disabled={setSaving} className="rounded p-1 hover:bg-stone-100 disabled:opacity-40" aria-label="Close"><X size={18} /></button>
@@ -958,7 +958,7 @@ export default function StockList() {
       )}
       {findOpen && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4" onClick={() => setFindOpen(false)}>
-          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-card shadow-card-lg md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-card shadow-card-lg md:rounded-card" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-stone-100 p-4">
               <h3 className="text-base font-semibold">Find finalized bill</h3>
               <button type="button" onClick={() => setFindOpen(false)} className="rounded p-1 hover:bg-stone-100" aria-label="Close"><X size={18} /></button>

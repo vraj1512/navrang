@@ -90,7 +90,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
                 {getStatusLabel(fineStatus)}
               </p>
               {fineStatus === 'clear' && (
-                <span className="text-xs bg-green-200 text-[hsl(var(--success))] px-2 py-1 rounded-full font-semibold">
+                <span className="text-xs bg-[#E4EFE8] dark:bg-[#123F26] text-[hsl(var(--success))] px-2 py-1 rounded-full font-semibold">
                   Settled ✓
                 </span>
               )}
@@ -129,7 +129,7 @@ const BalanceTracker = ({ supplierDetails, className = '' }) => {
                 {getStatusLabel(cashStatus)}
               </p>
               {cashStatus === 'clear' && (
-                <span className="text-xs bg-green-200 text-[hsl(var(--success))] px-2 py-1 rounded-full font-semibold">
+                <span className="text-xs bg-[#E4EFE8] dark:bg-[#123F26] text-[hsl(var(--success))] px-2 py-1 rounded-full font-semibold">
                   Settled ✓
                 </span>
               )}

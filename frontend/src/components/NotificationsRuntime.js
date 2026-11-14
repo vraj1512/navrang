@@ -161,7 +161,7 @@ const NotificationsRuntime = () => {
         gap: 10,
         padding: '12px 14px',
         borderRadius: 14,
-        background: '#111827',
+        background: '#1F1612',
         color: '#fff',
         boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
       }}
@@ -174,7 +174,7 @@ const NotificationsRuntime = () => {
         onClick={enableAlerts}
         style={{
           border: 'none',
-          background: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+          background: 'linear-gradient(135deg, #B58A3A, #9C7530)',
           color: '#fff',
           fontWeight: 700,
           fontSize: 13,
@@ -189,7 +189,7 @@ const NotificationsRuntime = () => {
       <button
         onClick={dismissPrompt}
         aria-label="Dismiss"
-        style={{ border: 'none', background: 'transparent', color: '#9ca3af', fontSize: 16, cursor: 'pointer' }}
+        style={{ border: 'none', background: 'transparent', color: '#9A8674', fontSize: 16, cursor: 'pointer' }}
       >
         ✕
       </button>

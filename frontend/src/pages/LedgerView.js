@@ -791,7 +791,7 @@ const LedgerView = () => {
             </button>
 
             <div className="flex-1 text-center">
-              <h1 className="text-base sm:text-2xl font-bold text-foreground">
+              <h1 className="font-display text-base sm:text-2xl font-bold text-foreground">
                 Supplier Ledger
               </h1>
             </div>
@@ -831,7 +831,7 @@ const LedgerView = () => {
 
       <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-6 md:py-8">
         {/* 🎨 REDESIGNED: Supplier Selection Card with Modern Gradient Design */}
-        <Card className="bg-card rounded-2xl shadow-card-lg border-2 border-stone-200 dark:border-stone-700 p-6 md:p-8 mb-6 animate-fadeIn">
+        <Card className="bg-card rounded-card shadow-card-lg border-2 border-stone-200 dark:border-stone-700 p-6 md:p-8 mb-6 animate-fadeIn">
           <div className="flex items-center mb-6">
             <div className="bg-[hsl(var(--success))] p-3 rounded-xl mr-3 shadow-lg">
               <Scale className="w-6 h-6 text-white" />
@@ -1174,7 +1174,7 @@ const LedgerView = () => {
                           readOnly
                           title="This is auto-calculated from purity, net weight, wastage%, and ghat weight"
                         />
-                        <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">Auto-calculated from weights & purity</p>
+                        <p className="text-xs text-[#5C4A3F] dark:text-[#CBBBA9] mt-1">✨ Auto-calculated from weights & purity</p>
                       </div>
 
                       <div>

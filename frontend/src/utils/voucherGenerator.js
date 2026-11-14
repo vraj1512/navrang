@@ -10,63 +10,63 @@ export const generateVoucherImage = async (paymentData) => {
   
   // Background gradient
   const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  gradient.addColorStop(0, '#FEF3C7'); // Light yellow
-  gradient.addColorStop(1, '#F59E0B'); // Amber
+  gradient.addColorStop(0, '#F5EEDC'); // Light yellow
+  gradient.addColorStop(1, '#B58A3A'); // Amber
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   
   // Border
-  ctx.strokeStyle = '#D97706';
+  ctx.strokeStyle = '#9C7530';
   ctx.lineWidth = 8;
   ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
   
   // Inner border
-  ctx.strokeStyle = '#92400E';
+  ctx.strokeStyle = '#5C4315';
   ctx.lineWidth = 2;
   ctx.strokeRect(35, 35, canvas.width - 70, canvas.height - 70);
   
   // Title
   ctx.font = 'bold 36px Arial';
-  ctx.fillStyle = '#92400E';
+  ctx.fillStyle = '#5C4315';
   ctx.textAlign = 'center';
   ctx.fillText('NAVRANG JEWELLERS', canvas.width / 2, 100);
   
   // Subtitle
   ctx.font = 'bold 24px Arial';
-  ctx.fillStyle = '#B45309';
+  ctx.fillStyle = '#7A591D';
   ctx.fillText('PAYMENT RECEIPT', canvas.width / 2, 140);
   
   // Date and Receipt No
   ctx.font = 'normal 18px Arial';
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#374151';
+  ctx.fillStyle = '#3A2E26';
   ctx.fillText(`Date: ${paymentData.date}`, canvas.width - 60, 180);
   ctx.fillText(`Receipt No: ${paymentData.receiptNo}`, canvas.width - 60, 210);
   
   // Customer details
   ctx.font = 'bold 20px Arial';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#1F2937';
+  ctx.fillStyle = '#2A231D';
   ctx.fillText('RECEIVED FROM:', 60, 260);
   
   ctx.font = 'normal 22px Arial';
-  ctx.fillStyle = '#374151';
+  ctx.fillStyle = '#3A2E26';
   ctx.fillText(paymentData.customerName.toUpperCase(), 60, 290);
   
   // Amount section
   ctx.font = 'bold 20px Arial';
-  ctx.fillStyle = '#1F2937';
+  ctx.fillStyle = '#2A231D';
   ctx.fillText('AMOUNT RECEIVED:', 60, 340);
   
   // Amount in numbers
   ctx.font = 'bold 32px Arial';
-  ctx.fillStyle = '#DC2626';
+  ctx.fillStyle = '#8A1414';
   ctx.fillText(`₹${paymentData.amountReceived.toLocaleString('en-IN')}`, 60, 380);
   
   // Amount in words
   const { words } = formatCurrency(paymentData.amountReceived);
   ctx.font = 'normal 16px Arial';
-  ctx.fillStyle = '#374151';
+  ctx.fillStyle = '#3A2E26';
   
   // Wrap text for amount in words
   const maxWidth = canvas.width - 120;
@@ -79,11 +79,11 @@ export const generateVoucherImage = async (paymentData) => {
   
   // Balance section
   ctx.font = 'bold 20px Arial';
-  ctx.fillStyle = '#1F2937';
+  ctx.fillStyle = '#2A231D';
   ctx.fillText('REMAINING BALANCE:', 60, yPos + 30);
   
   ctx.font = 'bold 28px Arial';
-  ctx.fillStyle = paymentData.remainingBalance === 0 ? '#059669' : '#DC2626';
+  ctx.fillStyle = paymentData.remainingBalance === 0 ? '#1F6A3F' : '#8A1414';
   ctx.fillText(
     paymentData.remainingBalance === 0 
       ? 'FULLY PAID ✓' 
@@ -95,7 +95,7 @@ export const generateVoucherImage = async (paymentData) => {
   // Footer
   ctx.font = 'normal 16px Arial';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#6B7280';
+  ctx.fillStyle = '#8A7565';
   ctx.fillText('Thank you for your payment!', canvas.width / 2, canvas.height - 80);
   ctx.fillText('Navrang Jewellers - Your Trusted Partner', canvas.width / 2, canvas.height - 50);
   

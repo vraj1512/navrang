@@ -79,7 +79,7 @@ export default function PiecesHuidSection({
   ));
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border-2 border-[#B58A3A]/45 bg-[#F7EEDB] p-4 shadow-[0_1px_2px_rgba(31,22,18,.04)] sm:p-5">
+    <section className="relative overflow-hidden rounded-card border-2 border-[#B58A3A]/45 bg-[#F7EEDB] p-4 shadow-[0_1px_2px_rgba(31,22,18,.04)] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
           <ShieldCheck size={17} className="text-[#B58A3A]" />

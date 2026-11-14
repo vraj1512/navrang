@@ -135,7 +135,7 @@ const NotificationCards = () => {
                 width: 38,
                 height: 38,
                 borderRadius: 12,
-                background: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+                background: 'linear-gradient(135deg, #B58A3A, #9C7530)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -150,7 +150,7 @@ const NotificationCards = () => {
                 style={{
                   fontWeight: 700,
                   fontSize: 14,
-                  color: '#111827',
+                  color: '#1F1612',
                   lineHeight: 1.25,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -163,7 +163,7 @@ const NotificationCards = () => {
                 <div
                   style={{
                     fontSize: 12.5,
-                    color: '#4b5563',
+                    color: '#5C4A3F',
                     marginTop: 2,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
@@ -186,7 +186,7 @@ const NotificationCards = () => {
                 flexShrink: 0,
                 border: 'none',
                 background: 'transparent',
-                color: '#9ca3af',
+                color: '#9A8674',
                 fontSize: 16,
                 lineHeight: 1,
                 cursor: 'pointer',

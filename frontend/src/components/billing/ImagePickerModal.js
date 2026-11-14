@@ -63,7 +63,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
     >
       {/* Panel — stop click propagation so backdrop click doesn't fire from inside */}
       <div
-        className="bg-card w-full max-h-[85vh] rounded-t-2xl md:rounded-2xl md:max-w-2xl flex flex-col"
+        className="bg-card w-full max-h-[85vh] rounded-t-2xl md:rounded-card md:max-w-2xl flex flex-col shadow-card"
         onClick={e => e.stopPropagation()}
       >
         {/* Header: tab switcher + close button */}

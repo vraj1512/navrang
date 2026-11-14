@@ -158,7 +158,7 @@ export default function ChallanDetail() {
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <h1 className="text-lg font-bold text-stone-900 dark:text-white font-mono">{challan.challan_number}</h1>
+              <h1 className="font-display text-lg font-bold text-stone-900 dark:text-white font-mono">{challan.challan_number}</h1>
               <p className="text-xs text-stone-500 dark:text-stone-400">{challan.consignee_name}</p>
             </div>
             <span className={`text-xs font-bold px-3 py-1 rounded-full border capitalize ${STATUS_COLORS[challan.status] || STATUS_COLORS.open}`}>
@@ -194,7 +194,7 @@ export default function ChallanDetail() {
           </div>
 
           {/* Summary card */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-4 space-y-3">
+          <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-4 space-y-3 shadow-card">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div><span className="text-xs text-stone-500 dark:text-stone-400">Date & Time</span><p className="font-medium dark:text-white">{fmtDate(challan.challan_date)}</p></div>
               <div><span className="text-xs text-stone-500 dark:text-stone-400">Purpose</span><p className="font-medium dark:text-white">{challan.purpose}{challan.purpose_detail ? ` — ${challan.purpose_detail}` : ''}</p></div>
@@ -206,7 +206,7 @@ export default function ChallanDetail() {
           </div>
 
           {/* Items */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 overflow-hidden">
+          <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 overflow-hidden shadow-card">
             <div className="px-4 py-3 border-b dark:border-stone-700">
               <span className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
                 <Package className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
@@ -245,7 +245,7 @@ export default function ChallanDetail() {
 
           {/* Logistics */}
           {(challan.vehicle_number || challan.driver_name || challan.security_seal) && (
-            <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-4">
+            <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-4 shadow-card">
               <h3 className="font-bold text-sm text-stone-900 dark:text-white mb-3 flex items-center gap-2">
                 <Truck className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Logistics
               </h3>
@@ -261,7 +261,7 @@ export default function ChallanDetail() {
 
           {/* Geo-tag */}
           {challan.issue_latitude && (
-            <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-4 flex items-center gap-3">
+            <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-4 flex items-center gap-3 shadow-card">
               <MapPin className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B] shrink-0" />
               <div>
                 <p className="text-xs text-stone-500 dark:text-stone-400">Issued from (GPS)</p>
@@ -272,7 +272,7 @@ export default function ChallanDetail() {
 
           {/* Reconciliation result if closed */}
           {challan.status === 'closed' && challan.return_date && (
-            <div className="bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border border-[hsl(var(--success)/0.3)] rounded-2xl p-4">
+            <div className="bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border border-[hsl(var(--success)/0.3)] rounded-card p-4">
               <h3 className="font-bold text-sm text-[hsl(var(--success))] mb-2 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4" /> Goods Received
               </h3>
@@ -302,7 +302,7 @@ export default function ChallanDetail() {
       {/* Close/Reconcile Modal */}
       {showCloseModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center p-4">
-          <div className="bg-white dark:bg-stone-800 w-full max-w-md rounded-2xl shadow-card-lg p-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-stone-800 w-full max-w-md rounded-card shadow-card-lg p-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-stone-900 dark:text-white">Receive & Close Challan</h3>
               <button onClick={() => setShowCloseModal(false)}><X className="h-5 w-5 text-stone-500 dark:text-stone-400" /></button>

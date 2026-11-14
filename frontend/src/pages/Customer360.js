@@ -202,7 +202,7 @@ export default function Customer360() {
 
       <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
         {/* Profile card */}
-        <div className="bg-card rounded-2xl p-4 shadow-sm border border-stone-100 mb-4">
+        <div className="bg-card rounded-card p-4 shadow-card border border-stone-100 mb-4">
           <div className="flex items-start gap-4">
             <div className="w-14 h-14 rounded-full bg-[hsl(var(--success))] flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
               {initials(c.name)}
@@ -224,16 +224,16 @@ export default function Customer360() {
 
         {/* KPIs */}
         <div className="grid grid-cols-3 gap-2 mb-4">
-          <div className="bg-[hsl(var(--success)/0.08)] rounded-2xl px-3 py-3">
+          <div className="bg-[hsl(var(--success)/0.08)] rounded-card px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-[hsl(var(--success))]">PURCHASES</div>
             <div className="font-bold text-base mt-0.5 text-[hsl(var(--success))] tabular-nums">{fmt(s.total_purchases)}</div>
             <div className="text-[10px] text-[hsl(var(--success))]">{s.total_invoices || 0} invoices</div>
           </div>
-          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-2xl px-3 py-3">
+          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-card px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-[#5C4A3F] dark:text-[#CBBBA9]">ADVANCE</div>
             <div className="font-bold text-base mt-0.5 text-[#5C4A3F] dark:text-[#CBBBA9] tabular-nums">{fmt(s.total_advance_active)}</div>
           </div>
-          <div className={`rounded-2xl px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]'}`}>
+          <div className={`rounded-card px-3 py-3 ${(s.total_invoice_outstanding > 0) ? 'bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)]' : 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]'}`}>
             <div className={`text-[10px] font-bold tracking-wide ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>BALANCE DUE</div>
             <div className={`font-bold text-base mt-0.5 tabular-nums ${s.total_invoice_outstanding > 0 ? 'text-destructive' : 'text-[#7A591D] dark:text-[#C89B4B]'}`}>
               {fmt(s.total_invoice_outstanding || s.net_balance)}
@@ -265,7 +265,7 @@ export default function Customer360() {
           <div className="flex flex-col gap-2.5">
             {/* Outstanding invoices banner */}
             {invoices.filter(inv => inv.status === 'Finalized' && (inv.balance_due || 0) > 0.5).length > 0 && (
-              <div className="bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)] rounded-2xl p-3">
+              <div className="bg-[hsl(var(--destructive)/0.08)] border border-[hsl(var(--destructive)/0.3)] rounded-card p-3">
                 <div className="text-xs font-bold text-destructive mb-2 flex items-center gap-1.5">
                   ⚠️ Outstanding Balances
                 </div>
@@ -293,7 +293,7 @@ export default function Customer360() {
               </div>
             )}
             {invoices.length === 0 && (
-              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
+              <div className="bg-card rounded-card border border-stone-100 shadow-card p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No invoices yet
               </div>
             )}
@@ -307,12 +307,12 @@ export default function Customer360() {
         {activeTab === 1 && (
           <div className="flex flex-col gap-2.5">
             {advances.length === 0 && (
-              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
+              <div className="bg-card rounded-card border border-stone-100 shadow-card p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No advances on record
               </div>
             )}
             {advances.map(adv => (
-              <div key={adv.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
+              <div key={adv.id} className="bg-card rounded-card border border-stone-100 shadow-card p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
@@ -338,12 +338,12 @@ export default function Customer360() {
         {activeTab === 2 && (
           <div className="flex flex-col gap-2.5">
             {sales.length === 0 && (
-              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
+              <div className="bg-card rounded-card border border-stone-100 shadow-card p-8 text-center text-stone-500 dark:text-stone-400 text-sm">
                 No ledger entries
               </div>
             )}
             {sales.map(entry => (
-              <div key={entry.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center justify-between">
+              <div key={entry.id} className="bg-card rounded-card border border-stone-100 shadow-card p-4 flex items-center justify-between">
                 <div>
                   <div className="text-sm font-medium text-stone-900 dark:text-stone-100">{entry.description || entry.transaction_type}</div>
                   <div className="text-xs text-stone-500 dark:text-stone-400">

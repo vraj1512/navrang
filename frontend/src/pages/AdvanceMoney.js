@@ -230,7 +230,7 @@ export default function AdvanceMoney() {
       {/* Desktop header */}
       <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
         <div>
-          <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Advance Money</h1>
+          <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Advance Money</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400">Track customer advance deposits</p>
         </div>
         <div className="flex items-center gap-3">
@@ -265,15 +265,15 @@ export default function AdvanceMoney() {
       <div className="px-4 md:px-6 py-3 pb-24 md:pb-8">
         {/* KPI row */}
         <div className="grid grid-cols-3 gap-2 mb-4">
-          <div className="bg-[hsl(var(--success)/0.08)] rounded-2xl px-3 py-3">
+          <div className="bg-[hsl(var(--success)/0.08)] rounded-card px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-[hsl(var(--success))]">ACTIVE</div>
             <div className="font-bold text-base mt-0.5 text-[hsl(var(--success))]">{fmt(activeTotal)}</div>
           </div>
-          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-2xl px-3 py-3">
+          <div className="bg-[#F1ECE3] dark:bg-[#2A231D] rounded-card px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-[#5C4A3F] dark:text-[#CBBBA9]">USED</div>
             <div className="font-bold text-base mt-0.5 text-[#5C4A3F] dark:text-[#CBBBA9]">{fmt(usedTotal)}</div>
           </div>
-          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-2xl px-3 py-3">
+          <div className="bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-card px-3 py-3">
             <div className="text-[10px] font-bold tracking-wide text-[#7A591D] dark:text-[#C89B4B]">TOTAL</div>
             <div className="font-bold text-base mt-0.5 text-[#7A591D] dark:text-[#C89B4B]">{fmt(allTotal)}</div>
           </div>
@@ -316,7 +316,7 @@ export default function AdvanceMoney() {
         {/* Advance cards */}
         <div className="flex flex-col gap-3">
           {filtered.map(adv => (
-            <div key={adv.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
+            <div key={adv.id} className="bg-card rounded-card border border-stone-100 shadow-card p-4">
               <div className="flex items-start justify-between mb-2">
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-stone-900 dark:text-stone-100 truncate">{adv.customer_name}</div>
@@ -376,7 +376,7 @@ export default function AdvanceMoney() {
       {/* Use Advance Modal */}
       {showUseModal && useTarget && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeUseModal}>
-          <div className="bg-card rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-t-3xl md:rounded-card p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto shadow-card" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">Use Advance</h2>
               <button onClick={closeUseModal} className="p-1 rounded-lg hover:bg-stone-100">
@@ -453,7 +453,7 @@ export default function AdvanceMoney() {
       {/* Add Advance Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center" onClick={closeAddModal}>
-          <div className="bg-card rounded-t-3xl md:rounded-2xl p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-t-3xl md:rounded-card p-5 w-full md:max-w-md max-h-[85vh] overflow-y-auto shadow-card" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-stone-900 dark:text-stone-100 text-lg">New Advance</h2>
               <button onClick={closeAddModal} className="p-1 rounded-lg hover:bg-stone-100">

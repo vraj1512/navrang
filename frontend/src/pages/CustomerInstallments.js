@@ -20,14 +20,14 @@ import ConfirmDialog from '../components/ConfirmDialog';
 
 // Avatar gradient pairs based on first letter
 const getAvatarGradient = (name) => {
-  if (!name) return ['#D4A843', '#B8860B'];
+  if (!name) return ['#B58A3A', '#9C7530'];
   const ch = name.charAt(0).toUpperCase();
-  if (ch >= 'A' && ch <= 'D') return ['#D4A843', '#B8860B'];
-  if (ch >= 'E' && ch <= 'H') return ['#6366F1', '#4F46E5'];
-  if (ch >= 'I' && ch <= 'L') return ['#059669', '#047857'];
-  if (ch >= 'M' && ch <= 'P') return ['#EC4899', '#DB2777'];
-  if (ch >= 'Q' && ch <= 'T') return ['#F59E0B', '#D97706'];
-  return ['#8B5CF6', '#7C3AED'];
+  if (ch >= 'A' && ch <= 'D') return ['#B58A3A', '#9C7530'];
+  if (ch >= 'E' && ch <= 'H') return ['#9B2C3D', '#7A1F2E'];
+  if (ch >= 'I' && ch <= 'L') return ['#1F6A3F', '#185432'];
+  if (ch >= 'M' && ch <= 'P') return ['#C98F98', '#9B2C3D'];
+  if (ch >= 'Q' && ch <= 'T') return ['#B58A3A', '#9C7530'];
+  return ['#9B2C3D', '#7A1F2E'];
 };
 
 const CustomerInstallments = () => {
@@ -816,8 +816,8 @@ const CustomerInstallments = () => {
     return (
       <div className="min-h-screen bg-[#F8F6F2] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 rounded-full border-4 border-[#E5E1DB] border-t-[#D4A843] animate-spin mx-auto" />
-          <p className="mt-4 text-[#6B7280] font-medium text-sm">Loading customer data...</p>
+          <div className="w-12 h-12 rounded-full border-4 border-[#E7DCC6] border-t-[#B58A3A] animate-spin mx-auto" />
+          <p className="mt-4 text-[#8A7565] font-medium text-sm">Loading customer data...</p>
         </div>
       </div>
     );
@@ -861,20 +861,20 @@ const CustomerInstallments = () => {
       {selectedCustomer && selectedPlan ? (
         <div className="pb-24">
           {/* Header */}
-          <div className="bg-card border-b border-[#E5E1DB] px-4 py-3">
+          <div className="bg-card border-b border-[#E7DCC6] px-4 py-3">
             <div className="flex items-center justify-between max-w-lg mx-auto">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setSelectedPlan(null)}
                   className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5 text-[#1A1A1A]" />
+                  <ChevronLeft className="w-5 h-5 text-[#1F1612]" />
                 </button>
                 <div>
-                  <h1 className="text-[17px] font-bold text-[#1A1A1A] leading-tight">
+                  <h1 className="font-display text-[17px] font-bold text-[#1F1612] leading-tight">
                     {selectedPlan.description || 'Installment Plan'}
                   </h1>
-                  <p className="text-[13px] text-[#6B7280]">{selectedCustomer.name}</p>
+                  <p className="text-[13px] text-[#8A7565]">{selectedCustomer.name}</p>
                 </div>
               </div>
               <button
@@ -882,13 +882,13 @@ const CustomerInstallments = () => {
                 className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
                 title="Edit plan amount / schedule"
               >
-                <Edit2 className="w-5 h-5 text-[#6B7280]" />
+                <Edit2 className="w-5 h-5 text-[#8A7565]" />
               </button>
               <button
                 onClick={() => openReminderModal('plan', selectedPlan)}
                 className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
               >
-                <Bell className="w-5 h-5 text-[#6B7280]" />
+                <Bell className="w-5 h-5 text-[#8A7565]" />
               </button>
             </div>
           </div>
@@ -898,10 +898,10 @@ const CustomerInstallments = () => {
             <div className="flex justify-center">
               <div className="relative w-[140px] h-[140px]">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128">
-                  <circle cx="64" cy="64" r="56" fill="none" stroke="#E5E1DB" strokeWidth="8" />
+                  <circle cx="64" cy="64" r="56" fill="none" stroke="#E7DCC6" strokeWidth="8" />
                   <circle
                     cx="64" cy="64" r="56" fill="none"
-                    stroke={progress >= 100 ? '#059669' : '#D4A843'}
+                    stroke={progress >= 100 ? '#1F6A3F' : '#B58A3A'}
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
@@ -910,8 +910,8 @@ const CustomerInstallments = () => {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-2xl font-bold text-[#1A1A1A]">{Math.round(progress)}%</span>
-                  <span className="text-xs text-[#6B7280]">complete</span>
+                  <span className="text-2xl font-bold text-[#1F1612]">{Math.round(progress)}%</span>
+                  <span className="text-xs text-[#8A7565]">complete</span>
                 </div>
               </div>
             </div>
@@ -919,60 +919,60 @@ const CustomerInstallments = () => {
             {/* Stats Row */}
             <div className="grid grid-cols-3 gap-2">
               <div className="bg-[#F8F6F2] rounded-xl p-3 text-center">
-                <p className="text-[15px] font-bold text-[#1A1A1A]">
+                <p className="text-[15px] font-bold text-[#1F1612]">
                   {formatCurrency(selectedPlan.installment_amount, false)}
                 </p>
-                <p className="text-[11px] text-[#6B7280] mt-0.5">Per {selectedPlan.frequency === 'weekly' ? 'Week' : 'Month'}</p>
+                <p className="text-[11px] text-[#8A7565] mt-0.5">Per {selectedPlan.frequency === 'weekly' ? 'Week' : 'Month'}</p>
               </div>
               <div className="bg-[#F8F6F2] rounded-xl p-3 text-center">
-                <p className="text-[15px] font-bold text-[#D4A843]">
+                <p className="text-[15px] font-bold text-[#B58A3A]">
                   {paidCount}/{totalInstallments}
                 </p>
-                <p className="text-[11px] text-[#6B7280] mt-0.5">Installments</p>
+                <p className="text-[11px] text-[#8A7565] mt-0.5">Installments</p>
               </div>
               <div className="bg-[#F8F6F2] rounded-xl p-3 text-center">
-                <p className="text-[15px] font-bold text-[#DC2626]">
+                <p className="text-[15px] font-bold text-[#8A1414]">
                   {formatCurrency(selectedPlan.remaining_amount || 0, false)}
                 </p>
-                <p className="text-[11px] text-[#6B7280] mt-0.5">Remaining</p>
+                <p className="text-[11px] text-[#8A7565] mt-0.5">Remaining</p>
               </div>
             </div>
 
             {/* Payment History */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Payment History</h3>
-                <span className="text-[13px] text-[#6B7280]">{installmentPayments.length} payments</span>
+                <h3 className="text-[15px] font-semibold text-[#1F1612]">Payment History</h3>
+                <span className="text-[13px] text-[#8A7565]">{installmentPayments.length} payments</span>
               </div>
 
               <div className="space-y-2">
                 {installmentPayments.length === 0 && installmentSchedule.length === 0 && (
                   <div className="text-center py-8">
-                    <p className="text-[#9CA3AF] text-sm">No payments recorded yet</p>
+                    <p className="text-[#9A8674] text-sm">No payments recorded yet</p>
                   </div>
                 )}
 
                 {/* Paid payments */}
                 {installmentPayments.map((payment) => (
-                  <div key={payment.id} className="bg-card rounded-xl border border-[#E5E1DB] p-3.5 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#D1FAE5] flex items-center justify-center flex-shrink-0">
-                      <CheckCircle className="w-4.5 h-4.5 text-[#059669]" />
+                  <div key={payment.id} className="bg-card rounded-xl border border-[#E7DCC6] p-3.5 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-[#E4EFE8] flex items-center justify-center flex-shrink-0">
+                      <CheckCircle className="w-4.5 h-4.5 text-[#1F6A3F]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[14px] font-semibold text-[#1A1A1A]">
+                      <p className="text-[14px] font-semibold text-[#1F1612]">
                         {formatCurrency(payment.amount, false)} — {(payment.payment_method || 'Cash').charAt(0).toUpperCase() + (payment.payment_method || 'cash').slice(1)}
                       </p>
-                      <p className="text-[12px] text-[#9CA3AF]">{formatDate(payment.payment_date)}</p>
+                      <p className="text-[12px] text-[#9A8674]">{formatDate(payment.payment_date)}</p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#D1FAE5] text-[#059669]">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#E4EFE8] text-[#1F6A3F]">
                       Paid
                     </span>
                     <button
                       onClick={() => handleDeletePayment(payment)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#FEE2E2] transition-colors flex-shrink-0"
+                      className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#F6E4E4] transition-colors flex-shrink-0"
                       title="Delete payment"
                     >
-                      <Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />
+                      <Trash2 className="w-3.5 h-3.5 text-[#8A1414]" />
                     </button>
                   </div>
                 ))}
@@ -982,17 +982,17 @@ const CustomerInstallments = () => {
                   .filter(s => s.status !== 'paid')
                   .slice(0, 3)
                   .map((entry, idx) => (
-                  <div key={`schedule-${idx}`} className="bg-[#FEF2F2] rounded-xl border border-[#FECACA] p-3.5 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#FEE2E2] flex items-center justify-center flex-shrink-0">
-                      <Clock className="w-4.5 h-4.5 text-[#DC2626]" />
+                  <div key={`schedule-${idx}`} className="bg-[#FBF1F1] rounded-xl border border-[#EBC8C8] p-3.5 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-[#F6E4E4] flex items-center justify-center flex-shrink-0">
+                      <Clock className="w-4.5 h-4.5 text-[#8A1414]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[14px] font-semibold text-[#DC2626]">
+                      <p className="text-[14px] font-semibold text-[#8A1414]">
                         {formatCurrency(entry.amount || selectedPlan.installment_amount, false)} — Due
                       </p>
-                      <p className="text-[12px] text-[#DC2626]/60">{formatDate(entry.due_date)}</p>
+                      <p className="text-[12px] text-[#8A1414]/60">{formatDate(entry.due_date)}</p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FEE2E2] text-[#DC2626]">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F6E4E4] text-[#8A1414]">
                       Due
                     </span>
                   </div>
@@ -1011,7 +1011,7 @@ const CustomerInstallments = () => {
                   e.stopPropagation();
                   openPaymentModal(selectedPlan);
                 }}
-                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-xl bg-[#B58A3A] text-white font-semibold text-[15px] shadow-lg shadow-[#B58A3A]/25 active:scale-[0.98] transition-transform"
               >
                 ₹ Record Payment
               </button>
@@ -1023,7 +1023,7 @@ const CustomerInstallments = () => {
         /* ============ SCREEN 2: CUSTOMER DETAIL ============ */
         <div>
           {/* Header */}
-          <div className="bg-card border-b border-[#E5E1DB] px-4 py-3">
+          <div className="bg-card border-b border-[#E7DCC6] px-4 py-3">
             <div className="flex items-center justify-between max-w-lg mx-auto">
               <div className="flex items-center gap-3">
                 <button
@@ -1036,11 +1036,11 @@ const CustomerInstallments = () => {
                   }}
                   className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5 text-[#1A1A1A]" />
+                  <ChevronLeft className="w-5 h-5 text-[#1F1612]" />
                 </button>
                 <div>
-                  <h1 className="text-[17px] font-bold text-[#1A1A1A] leading-tight">{selectedCustomer.name}</h1>
-                  <p className="text-[13px] text-[#6B7280]">{selectedCustomer.contact || 'No contact'}</p>
+                  <h1 className="font-display text-[17px] font-bold text-[#1F1612] leading-tight">{selectedCustomer.name}</h1>
+                  <p className="text-[13px] text-[#8A7565]">{selectedCustomer.contact || 'No contact'}</p>
                 </div>
               </div>
               <div className="relative">
@@ -1048,16 +1048,16 @@ const CustomerInstallments = () => {
                   onClick={() => setShowCustomerMenu(!showCustomerMenu)}
                   className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
                 >
-                  <MoreVertical className="w-5 h-5 text-[#6B7280]" />
+                  <MoreVertical className="w-5 h-5 text-[#8A7565]" />
                 </button>
                 {showCustomerMenu && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setShowCustomerMenu(false)} />
-                    <div className="absolute right-0 top-10 bg-card rounded-xl shadow-card-lg border border-[#E5E1DB] z-50 min-w-[160px] py-1 animate-sheet-slide-up">
-                      <button onClick={() => { handleEditCustomer(selectedCustomer); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#1A1A1A] hover:bg-[#F8F6F2] flex items-center gap-2">
-                        <Edit2 className="w-4 h-4 text-[#6B7280]" /> Edit Customer
+                    <div className="absolute right-0 top-10 bg-card rounded-xl shadow-card-lg border border-[#E7DCC6] z-50 min-w-[160px] py-1 animate-sheet-slide-up">
+                      <button onClick={() => { handleEditCustomer(selectedCustomer); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#1F1612] hover:bg-[#F8F6F2] flex items-center gap-2">
+                        <Edit2 className="w-4 h-4 text-[#8A7565]" /> Edit Customer
                       </button>
-                      <button onClick={() => { handleDeleteCustomer(selectedCustomer.id); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2">
+                      <button onClick={() => { handleDeleteCustomer(selectedCustomer.id); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#8A1414] hover:bg-[#FBF1F1] flex items-center gap-2">
                         <Trash2 className="w-4 h-4" /> Delete Customer
                       </button>
                     </div>
@@ -1071,50 +1071,50 @@ const CustomerInstallments = () => {
             {/* Summary Cards */}
             {activeTab === 'installments' ? (
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-[#FEF3C7] p-4">
-                  <p className="text-[11px] font-medium text-[#92400E]/70 uppercase tracking-wide">Total Due</p>
-                  <p className="text-xl font-bold text-[#92400E] mt-1">{formatCurrency(totalDue, false)}</p>
+                <div className="rounded-card bg-[#F5EEDC] p-4">
+                  <p className="text-[11px] font-medium text-[#5C4315]/70 uppercase tracking-wide">Total Due</p>
+                  <p className="text-xl font-bold text-[#5C4315] mt-1">{formatCurrency(totalDue, false)}</p>
                 </div>
-                <div className="rounded-2xl bg-[#D1FAE5] p-4">
-                  <p className="text-[11px] font-medium text-[#065F46]/70 uppercase tracking-wide">Paid</p>
-                  <p className="text-xl font-bold text-[#065F46] mt-1">{formatCurrency(totalPaid, false)}</p>
+                <div className="rounded-card bg-[#E4EFE8] p-4">
+                  <p className="text-[11px] font-medium text-[#123F26]/70 uppercase tracking-wide">Paid</p>
+                  <p className="text-xl font-bold text-[#123F26] mt-1">{formatCurrency(totalPaid, false)}</p>
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-[#FEE2E2] p-4">
-                  <p className="text-[11px] font-medium text-[#991B1B]/70 uppercase tracking-wide">Udhar Due</p>
-                  <p className="text-xl font-bold text-[#991B1B] mt-1">{formatCurrency(udharDue, false)}</p>
+                <div className="rounded-card bg-[#F6E4E4] p-4">
+                  <p className="text-[11px] font-medium text-[#560C0C]/70 uppercase tracking-wide">Udhar Due</p>
+                  <p className="text-xl font-bold text-[#560C0C] mt-1">{formatCurrency(udharDue, false)}</p>
                 </div>
-                <div className="rounded-2xl bg-[#D1FAE5] p-4">
-                  <p className="text-[11px] font-medium text-[#065F46]/70 uppercase tracking-wide">Cleared</p>
-                  <p className="text-xl font-bold text-[#065F46] mt-1">{formatCurrency(udharCleared, false)}</p>
+                <div className="rounded-card bg-[#E4EFE8] p-4">
+                  <p className="text-[11px] font-medium text-[#123F26]/70 uppercase tracking-wide">Cleared</p>
+                  <p className="text-xl font-bold text-[#123F26] mt-1">{formatCurrency(udharCleared, false)}</p>
                 </div>
               </div>
             )}
 
             {/* Tab Bar */}
-            <div className="flex border-b border-[#E5E1DB]">
+            <div className="flex border-b border-[#E7DCC6]">
               <button
                 onClick={() => setActiveTab('installments')}
                 className={`flex-1 pb-3 text-[14px] font-semibold text-center relative transition-colors ${
-                  activeTab === 'installments' ? 'text-[#D4A843]' : 'text-[#9CA3AF]'
+                  activeTab === 'installments' ? 'text-[#B58A3A]' : 'text-[#9A8674]'
                 }`}
               >
                 Installments
                 {activeTab === 'installments' && (
-                  <div className="absolute bottom-0 left-4 right-4 h-[3px] rounded-full bg-[#D4A843]" />
+                  <div className="absolute bottom-0 left-4 right-4 h-[3px] rounded-full bg-[#B58A3A]" />
                 )}
               </button>
               <button
                 onClick={() => setActiveTab('debits')}
                 className={`flex-1 pb-3 text-[14px] font-semibold text-center relative transition-colors ${
-                  activeTab === 'debits' ? 'text-[#DC2626]' : 'text-[#9CA3AF]'
+                  activeTab === 'debits' ? 'text-[#8A1414]' : 'text-[#9A8674]'
                 }`}
               >
                 Udhar (Bills)
                 {activeTab === 'debits' && (
-                  <div className="absolute bottom-0 left-4 right-4 h-[3px] rounded-full bg-[#DC2626]" />
+                  <div className="absolute bottom-0 left-4 right-4 h-[3px] rounded-full bg-[#8A1414]" />
                 )}
               </button>
             </div>
@@ -1124,8 +1124,8 @@ const CustomerInstallments = () => {
               <div className="space-y-4">
                 {/* Section header */}
                 <div className="flex items-center gap-2">
-                  <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Plans</h3>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF3C7] text-[#D97706]">
+                  <h3 className="text-[15px] font-semibold text-[#1F1612]">Plans</h3>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F5EEDC] text-[#9C7530]">
                     {installmentPlans.length} plan{installmentPlans.length !== 1 ? 's' : ''}
                   </span>
                 </div>
@@ -1133,10 +1133,10 @@ const CustomerInstallments = () => {
                 {installmentPlans.length === 0 ? (
                   <div className="text-center py-10">
                     <div className="w-14 h-14 rounded-full bg-[#F8F6F2] flex items-center justify-center mx-auto mb-3">
-                      <DollarSign className="w-6 h-6 text-[#9CA3AF]" />
+                      <DollarSign className="w-6 h-6 text-[#9A8674]" />
                     </div>
-                    <p className="text-[#6B7280] text-sm">No installment plans yet</p>
-                    <p className="text-[#9CA3AF] text-xs mt-1">Create one to get started</p>
+                    <p className="text-[#8A7565] text-sm">No installment plans yet</p>
+                    <p className="text-[#9A8674] text-xs mt-1">Create one to get started</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1148,24 +1148,24 @@ const CustomerInstallments = () => {
                       return (
                         <div
                           key={plan.id}
-                          className="rounded-2xl border border-[#E5E1DB] bg-card p-4 space-y-3"
+                          className="rounded-card border border-[#E7DCC6] bg-card p-4 space-y-3 shadow-card"
                         >
                           {/* Plan header */}
                           <div className="flex items-start justify-between">
                             <div className="flex-1 min-w-0">
-                              <p className="text-[14px] font-semibold text-[#1A1A1A]">
+                              <p className="text-[14px] font-semibold text-[#1F1612]">
                                 {plan.description || 'Installment Plan'}
                               </p>
-                              <p className="text-[12px] text-[#9CA3AF] mt-0.5">
+                              <p className="text-[12px] text-[#9A8674] mt-0.5">
                                 {getPlanFrequencyLabel(plan)}
                               </p>
                             </div>
                             <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium flex-shrink-0 ml-2 ${
                               isCompleted
-                                ? 'bg-[#D1FAE5] text-[#059669]'
+                                ? 'bg-[#E4EFE8] text-[#1F6A3F]'
                                 : plan.status === 'overdue'
-                                  ? 'bg-[#FEE2E2] text-[#DC2626]'
-                                  : 'bg-[#FEF3C7] text-[#D97706]'
+                                  ? 'bg-[#F6E4E4] text-[#8A1414]'
+                                  : 'bg-[#F5EEDC] text-[#9C7530]'
                             }`}>
                               {isCompleted ? 'Completed' : plan.status === 'overdue' ? 'Overdue' : 'Active'}
                             </span>
@@ -1175,17 +1175,17 @@ const CustomerInstallments = () => {
                           <div>
                             <div className="flex items-center justify-between mb-1.5">
                               <p className="text-[13px]">
-                                <span className={`font-semibold ${isCompleted ? 'text-[#059669]' : 'text-[#059669]'}`}>
+                                <span className={`font-semibold ${isCompleted ? 'text-[#1F6A3F]' : 'text-[#1F6A3F]'}`}>
                                   {formatCurrency(plan.paid_amount || 0, false)} paid
                                 </span>
-                                <span className="text-[#9CA3AF]"> of {formatCurrency(plan.total_amount, false)}</span>
+                                <span className="text-[#9A8674]"> of {formatCurrency(plan.total_amount, false)}</span>
                               </p>
-                              <span className="text-[12px] font-medium text-[#6B7280]">{Math.round(planProgress)}%</span>
+                              <span className="text-[12px] font-medium text-[#8A7565]">{Math.round(planProgress)}%</span>
                             </div>
-                            <div className="w-full h-2 rounded-full bg-[#E5E1DB]">
+                            <div className="w-full h-2 rounded-full bg-[#E7DCC6]">
                               <div
                                 className={`h-2 rounded-full transition-colors duration-500 ${
-                                  isCompleted ? 'bg-[#059669]' : 'bg-[#D4A843]'
+                                  isCompleted ? 'bg-[#1F6A3F]' : 'bg-[#B58A3A]'
                                 }`}
                                 style={{ width: `${planProgress}%` }}
                               />
@@ -1200,7 +1200,7 @@ const CustomerInstallments = () => {
                                   e.stopPropagation();
                                   openPaymentModal(plan);
                                 }}
-                                className="flex-1 py-2.5 rounded-xl bg-[#D4A843] text-white text-[13px] font-semibold active:scale-[0.98] transition-transform"
+                                className="flex-1 py-2.5 rounded-xl bg-[#B58A3A] text-white text-[13px] font-semibold active:scale-[0.98] transition-transform"
                               >
                                 Record Payment
                               </button>
@@ -1210,13 +1210,13 @@ const CustomerInstallments = () => {
                                 e.stopPropagation();
                                 handlePlanSelect(plan);
                               }}
-                              className="flex-1 py-2.5 rounded-xl border border-[#E5E1DB] text-[#1A1A1A] text-[13px] font-semibold hover:bg-[#F8F6F2] transition-colors"
+                              className="flex-1 py-2.5 rounded-xl border border-[#E7DCC6] text-[#1F1612] text-[13px] font-semibold hover:bg-[#F8F6F2] transition-colors"
                             >
                               View Details
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); handleDeletePlan(plan); }}
-                              className="w-10 py-2.5 rounded-xl border border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2] transition-colors flex items-center justify-center"
+                              className="w-10 py-2.5 rounded-xl border border-[#EBC8C8] text-[#8A1414] hover:bg-[#FBF1F1] transition-colors flex items-center justify-center"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1230,7 +1230,7 @@ const CustomerInstallments = () => {
                 {/* Create New Plan */}
                 <button
                   onClick={() => setShowAddPlanModal(true)}
-                  className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[#D4A843]/40 text-[#D4A843] text-[14px] font-semibold hover:bg-[#FFF8ED] transition-colors"
+                  className="w-full py-3.5 rounded-xl border-2 border-dashed border-[#B58A3A]/40 text-[#B58A3A] text-[14px] font-semibold hover:bg-[#FFF8ED] transition-colors"
                 >
                   + Create New Plan
                 </button>
@@ -1243,10 +1243,10 @@ const CustomerInstallments = () => {
                 {customerDebits.length === 0 ? (
                   <div className="text-center py-10">
                     <div className="w-14 h-14 rounded-full bg-[#F8F6F2] flex items-center justify-center mx-auto mb-3">
-                      <AlertCircle className="w-6 h-6 text-[#9CA3AF]" />
+                      <AlertCircle className="w-6 h-6 text-[#9A8674]" />
                     </div>
-                    <p className="text-[#6B7280] text-sm">No pending bills</p>
-                    <p className="text-[#9CA3AF] text-xs mt-1">Add a bill to track udhar</p>
+                    <p className="text-[#8A7565] text-sm">No pending bills</p>
+                    <p className="text-[#9A8674] text-xs mt-1">Add a bill to track udhar</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1259,36 +1259,36 @@ const CustomerInstallments = () => {
                       return (
                         <div
                           key={debit.id}
-                          className={`rounded-2xl border bg-white p-4 space-y-3 ${
-                            isOverdue ? 'border-[#FECACA]' : isCleared ? 'border-[#A7F3D0]' : 'border-[#E5E1DB]'
+                          className={`rounded-card border bg-white p-4 space-y-3 shadow-card ${
+                            isOverdue ? 'border-[#EBC8C8]' : isCleared ? 'border-[#C2DECD]' : 'border-[#E7DCC6]'
                           }`}
                         >
                           {/* Header */}
                           <div className="flex items-start justify-between">
                             <div className="flex-1 min-w-0">
-                              <p className="text-[14px] font-semibold text-[#1A1A1A]">
+                              <p className="text-[14px] font-semibold text-[#1F1612]">
                                 {debit.description || 'Pending Bill'}
                               </p>
-                              <p className={`text-[12px] mt-0.5 ${isOverdue ? 'text-[#DC2626]' : 'text-[#9CA3AF]'}`}>
+                              <p className={`text-[12px] mt-0.5 ${isOverdue ? 'text-[#8A1414]' : 'text-[#9A8674]'}`}>
                                 Due: {formatDate(debit.due_date)}
                               </p>
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                               <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${
                                 isCleared
-                                  ? 'bg-[#D1FAE5] text-[#059669]'
+                                  ? 'bg-[#E4EFE8] text-[#1F6A3F]'
                                   : isOverdue
-                                    ? 'bg-[#FEE2E2] text-[#DC2626]'
-                                    : 'bg-[#FEF3C7] text-[#D97706]'
+                                    ? 'bg-[#F6E4E4] text-[#8A1414]'
+                                    : 'bg-[#F5EEDC] text-[#9C7530]'
                               }`}>
                                 {isCleared ? 'Cleared' : isOverdue ? 'Overdue' : 'Pending'}
                               </span>
                               {!isCleared && (
                                 <button
                                   onClick={() => handleDeleteDebit(debit.id)}
-                                  className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-[#FEE2E2] transition-colors"
+                                  className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-[#F6E4E4] transition-colors"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />
+                                  <Trash2 className="w-3.5 h-3.5 text-[#8A1414]" />
                                 </button>
                               )}
                             </div>
@@ -1297,20 +1297,20 @@ const CustomerInstallments = () => {
                           {/* Amount row */}
                           <div className="grid grid-cols-3 gap-2">
                             <div className="rounded-lg bg-[#FFF1F1] p-2 text-center">
-                              <p className="text-[10px] text-[#DC2626]/60 uppercase">Total</p>
-                              <p className="text-[13px] font-bold text-[#DC2626]">
+                              <p className="text-[10px] text-[#8A1414]/60 uppercase">Total</p>
+                              <p className="text-[13px] font-bold text-[#8A1414]">
                                 {formatCurrency(debit.debit_amount, false)}
                               </p>
                             </div>
-                            <div className="rounded-lg bg-[#F0FDF4] p-2 text-center">
-                              <p className="text-[10px] text-[#059669]/60 uppercase">Paid</p>
-                              <p className="text-[13px] font-bold text-[#059669]">
+                            <div className="rounded-lg bg-[#EEF6F1] p-2 text-center">
+                              <p className="text-[10px] text-[#1F6A3F]/60 uppercase">Paid</p>
+                              <p className="text-[13px] font-bold text-[#1F6A3F]">
                                 {formatCurrency(debit.paid_amount || 0, false)}
                               </p>
                             </div>
                             <div className="rounded-lg bg-[#FFF1F1] p-2 text-center">
-                              <p className="text-[10px] text-[#DC2626]/60 uppercase">Remaining</p>
-                              <p className="text-[13px] font-bold text-[#DC2626]">
+                              <p className="text-[10px] text-[#8A1414]/60 uppercase">Remaining</p>
+                              <p className="text-[13px] font-bold text-[#8A1414]">
                                 {formatCurrency(remaining, false)}
                               </p>
                             </div>
@@ -1323,25 +1323,25 @@ const CustomerInstallments = () => {
                                 onClick={() => openDebitPaymentModal(debit)}
                                 className={`flex-1 py-2.5 rounded-xl text-white text-[13px] font-semibold active:scale-[0.98] transition-transform ${
                                   isOverdue
-                                    ? 'bg-[#DC2626]'
-                                    : 'bg-[#D4A843]'
+                                    ? 'bg-[#8A1414]'
+                                    : 'bg-[#B58A3A]'
                                 }`}
                               >
                                 Record Payment
                               </button>
                               <button
                                 onClick={() => openReminderModal('debit', debit)}
-                                className="w-11 h-11 flex items-center justify-center rounded-xl border border-[#E5E1DB] hover:bg-[#F8F6F2] transition-colors"
+                                className="w-11 h-11 flex items-center justify-center rounded-xl border border-[#E7DCC6] hover:bg-[#F8F6F2] transition-colors"
                               >
-                                <Bell className="w-4 h-4 text-[#6B7280]" />
+                                <Bell className="w-4 h-4 text-[#8A7565]" />
                               </button>
                             </div>
                           )}
 
                           {isCleared && (
-                            <div className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#F0FDF4]">
-                              <CheckCircle className="w-4 h-4 text-[#059669]" />
-                              <span className="text-[13px] font-medium text-[#059669]">Fully Cleared</span>
+                            <div className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#EEF6F1]">
+                              <CheckCircle className="w-4 h-4 text-[#1F6A3F]" />
+                              <span className="text-[13px] font-medium text-[#1F6A3F]">Fully Cleared</span>
                             </div>
                           )}
                         </div>
@@ -1353,7 +1353,7 @@ const CustomerInstallments = () => {
                 {/* Add New Bill */}
                 <button
                   onClick={() => setShowDebitModal(true)}
-                  className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[#DC2626]/30 text-[#DC2626] text-[14px] font-semibold hover:bg-[#FFF1F1] transition-colors"
+                  className="w-full py-3.5 rounded-xl border-2 border-dashed border-[#8A1414]/30 text-[#8A1414] text-[14px] font-semibold hover:bg-[#FFF1F1] transition-colors"
                 >
                   + Add New Bill (Udhar)
                 </button>
@@ -1366,23 +1366,23 @@ const CustomerInstallments = () => {
         /* ============ SCREEN 1: CUSTOMER LIST ============ */
         <div>
           {/* Header */}
-          <div className="bg-card border-b border-[#E5E1DB] px-4 py-3">
+          <div className="bg-card border-b border-[#E7DCC6] px-4 py-3">
             <div className="flex items-center justify-between max-w-lg mx-auto">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => navigate('/dashboard')}
                   className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#F8F6F2] transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5 text-[#1A1A1A]" />
+                  <ChevronLeft className="w-5 h-5 text-[#1F1612]" />
                 </button>
                 <div>
-                  <h1 className="text-[17px] font-bold text-[#1A1A1A] leading-tight">Installments & Udhar</h1>
-                  <p className="text-[13px] text-[#6B7280]">{totalItems} customers</p>
+                  <h1 className="font-display text-[17px] font-bold text-[#1F1612] leading-tight">Installments & Udhar</h1>
+                  <p className="text-[13px] text-[#8A7565]">{totalItems} customers</p>
                 </div>
               </div>
               <button
                 onClick={() => { setAddCustomerTab('pick'); setDirectorySearch(''); setDirectoryResults([]); setShowAddCustomerModal(true); }}
-                className="w-10 h-10 rounded-full bg-[#D4A843] flex items-center justify-center shadow-md shadow-[#D4A843]/20"
+                className="w-10 h-10 rounded-full bg-[#B58A3A] flex items-center justify-center shadow-md shadow-[#B58A3A]/20"
               >
                 <Plus className="w-5 h-5 text-white" />
               </button>
@@ -1393,21 +1393,21 @@ const CustomerInstallments = () => {
             {/* Search Bar */}
             <form onSubmit={handleSearch}>
               <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#9CA3AF]" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#9A8674]" />
                 <input
                   type="text"
                   placeholder="Search customers..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="w-full pl-11 pr-10 py-3 rounded-xl bg-card border border-[#E5E1DB] text-[14px] text-[#1A1A1A] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] transition-colors"
+                  className="w-full pl-11 pr-10 py-3 rounded-xl bg-card border border-[#E7DCC6] text-[14px] text-[#1F1612] placeholder-[#9A8674] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A] transition-colors"
                 />
                 {searchInput && (
                   <button
                     type="button"
                     onClick={handleClearSearch}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#E5E1DB] flex items-center justify-center"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#E7DCC6] flex items-center justify-center"
                   >
-                    <X className="w-3.5 h-3.5 text-[#6B7280]" />
+                    <X className="w-3.5 h-3.5 text-[#8A7565]" />
                   </button>
                 )}
               </div>
@@ -1426,8 +1426,8 @@ const CustomerInstallments = () => {
                   onClick={() => setFilterStatus(filter.key)}
                   className={`px-4 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors ${
                     filterStatus === filter.key
-                      ? 'bg-[#D4A843] text-white shadow-sm'
-                      : 'bg-white border border-[#E5E1DB] text-[#6B7280] hover:border-[#D4A843]/40'
+                      ? 'bg-[#B58A3A] text-white shadow-sm'
+                      : 'bg-white border border-[#E7DCC6] text-[#8A7565] hover:border-[#B58A3A]/40'
                   }`}
                 >
                   {filter.label}
@@ -1438,15 +1438,15 @@ const CustomerInstallments = () => {
             {/* Customer List */}
             {loading ? (
               <div className="flex justify-center py-12">
-                <div className="w-8 h-8 rounded-full border-3 border-[#E5E1DB] border-t-[#D4A843] animate-spin" />
+                <div className="w-8 h-8 rounded-full border-3 border-[#E7DCC6] border-t-[#B58A3A] animate-spin" />
               </div>
             ) : filteredCustomers.length === 0 ? (
               <div className="text-center py-12">
-                <div className="w-16 h-16 rounded-full bg-card flex items-center justify-center mx-auto mb-3 border border-[#E5E1DB]">
-                  <Search className="w-7 h-7 text-[#9CA3AF]" />
+                <div className="w-16 h-16 rounded-full bg-card flex items-center justify-center mx-auto mb-3 border border-[#E7DCC6]">
+                  <Search className="w-7 h-7 text-[#9A8674]" />
                 </div>
-                <p className="text-[#6B7280] font-medium text-[15px]">No customers found</p>
-                <p className="text-[#9CA3AF] text-[13px] mt-1">Try a different search or add a new customer</p>
+                <p className="text-[#8A7565] font-medium text-[15px]">No customers found</p>
+                <p className="text-[#9A8674] text-[13px] mt-1">Try a different search or add a new customer</p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -1458,7 +1458,7 @@ const CustomerInstallments = () => {
                     <button
                       key={customer.id}
                       onClick={() => handleCustomerSelect(customer)}
-                      className="w-full rounded-[14px] border border-[#E5E1DB] bg-card p-4 flex items-center gap-3.5 text-left hover:border-[#D4A843]/40 active:scale-[0.99] transition-colors"
+                      className="w-full rounded-[14px] border border-[#E7DCC6] bg-card p-4 flex items-center gap-3.5 text-left hover:border-[#B58A3A]/40 active:scale-[0.99] transition-colors"
                     >
                       {/* Avatar */}
                       <div
@@ -1470,8 +1470,8 @@ const CustomerInstallments = () => {
 
                       {/* Info */}
                       <div className="flex-1 min-w-0">
-                        <p className="text-[14px] font-semibold text-[#1A1A1A] truncate">{customer.name}</p>
-                        <p className="text-[12px] text-[#9CA3AF] truncate">
+                        <p className="text-[14px] font-semibold text-[#1F1612] truncate">{customer.name}</p>
+                        <p className="text-[12px] text-[#9A8674] truncate">
                           {customer.contact || customer.address || 'No details'}
                         </p>
                       </div>
@@ -1485,16 +1485,16 @@ const CustomerInstallments = () => {
                           }}
                           className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F8F6F2] transition-colors"
                         >
-                          <Edit2 className="w-3.5 h-3.5 text-[#9CA3AF]" />
+                          <Edit2 className="w-3.5 h-3.5 text-[#9A8674]" />
                         </button>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteCustomer(customer.id);
                           }}
-                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#FEE2E2] transition-colors"
+                          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F6E4E4] transition-colors"
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-[#DC2626]/60" />
+                          <Trash2 className="w-3.5 h-3.5 text-[#8A1414]/60" />
                         </button>
                       </div>
                     </button>
@@ -1525,21 +1525,21 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => { setShowAddCustomerModal(false); setDirectorySearch(''); setDirectoryResults([]); }} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pt-2 pb-3">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Add Customer</h3>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Add Customer</h3>
               {/* Tabs */}
               <div className="flex gap-1 mt-3 bg-[#F8F6F2] rounded-xl p-1">
                 <button
                   onClick={() => setAddCustomerTab('pick')}
-                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors ${addCustomerTab === 'pick' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
+                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors ${addCustomerTab === 'pick' ? 'bg-white text-[#B58A3A] shadow-sm' : 'text-[#8A7565]'}`}
                 >
                   Pick from Directory
                 </button>
                 <button
                   onClick={() => setAddCustomerTab('create')}
-                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors ${addCustomerTab === 'create' ? 'bg-white text-[#D4A843] shadow-sm' : 'text-[#6B7280]'}`}
+                  className={`flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors ${addCustomerTab === 'create' ? 'bg-white text-[#B58A3A] shadow-sm' : 'text-[#8A7565]'}`}
                 >
                   Create New
                 </button>
@@ -1550,26 +1550,26 @@ const CustomerInstallments = () => {
             {addCustomerTab === 'pick' && (
               <div className="px-5 pb-8 space-y-3">
                 <div className="relative">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9A8674]" />
                   <input
                     type="text"
                     autoFocus
                     value={directorySearch}
                     onChange={(e) => searchDirectory(e.target.value)}
                     placeholder="Search customer name or phone..."
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                   />
                 </div>
                 {directoryLoading && (
                   <div className="flex justify-center py-6">
-                    <div className="w-6 h-6 rounded-full border-2 border-[#E5E1DB] border-t-[#D4A843] animate-spin" />
+                    <div className="w-6 h-6 rounded-full border-2 border-[#E7DCC6] border-t-[#B58A3A] animate-spin" />
                   </div>
                 )}
                 {!directoryLoading && directorySearch && directoryResults.length === 0 && (
-                  <p className="text-center text-[13px] text-[#9CA3AF] py-6">No customers found</p>
+                  <p className="text-center text-[13px] text-[#9A8674] py-6">No customers found</p>
                 )}
                 {!directoryLoading && !directorySearch && (
-                  <p className="text-center text-[13px] text-[#9CA3AF] py-6">Type a name or phone to search</p>
+                  <p className="text-center text-[13px] text-[#9A8674] py-6">Type a name or phone to search</p>
                 )}
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {directoryResults.map((c) => (
@@ -1585,8 +1585,8 @@ const CustomerInstallments = () => {
                         {c.name?.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-[#1A1A1A] truncate">{c.name}</p>
-                        {c.contact && <p className="text-[12px] text-[#6B7280]">{c.contact}</p>}
+                        <p className="text-[14px] font-semibold text-[#1F1612] truncate">{c.name}</p>
+                        {c.contact && <p className="text-[12px] text-[#8A7565]">{c.contact}</p>}
                       </div>
                     </button>
                   ))}
@@ -1598,39 +1598,39 @@ const CustomerInstallments = () => {
             {addCustomerTab === 'create' && (
               <form onSubmit={handleAddCustomer} className="px-5 pb-8 space-y-4">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Name *</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Name *</label>
                   <input
                     type="text"
                     value={customerForm.name}
                     onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                     required
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="Customer name"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Contact</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Contact</label>
                   <input
                     type="text"
                     value={customerForm.contact}
                     onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="Phone number"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Address</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Address</label>
                   <input
                     type="text"
                     value={customerForm.address}
                     onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="Address"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                  className="w-full py-3.5 rounded-xl bg-[#B58A3A] text-white font-semibold text-[15px] shadow-lg shadow-[#B58A3A]/25 active:scale-[0.98] transition-transform"
                 >
                   Add Customer
                 </button>
@@ -1646,43 +1646,43 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowEditCustomerModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Edit Customer</h3>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Edit Customer</h3>
             </div>
             <form onSubmit={handleUpdateCustomer} className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Name *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Name *</label>
                 <input
                   type="text"
                   value={customerForm.name}
                   onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
                   required
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Contact</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Contact</label>
                 <input
                   type="text"
                   value={customerForm.contact}
                   onChange={(e) => setCustomerForm({ ...customerForm, contact: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Address</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Address</label>
                 <input
                   type="text"
                   value={customerForm.address}
                   onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-xl bg-[#B58A3A] text-white font-semibold text-[15px] shadow-lg shadow-[#B58A3A]/25 active:scale-[0.98] transition-transform"
               >
                 Update Customer
               </button>
@@ -1697,44 +1697,44 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowAddPlanModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Create Installment Plan</h3>
-              <p className="text-[13px] text-[#9CA3AF] mt-0.5">for {selectedCustomer?.name}</p>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Create Installment Plan</h3>
+              <p className="text-[13px] text-[#9A8674] mt-0.5">for {selectedCustomer?.name}</p>
             </div>
             <form onSubmit={handleAddPlan} className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Total Amount *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Total Amount *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold">&#8377;</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#B58A3A] font-semibold">&#8377;</span>
                   <input
                     type="number"
                     value={planForm.total_amount}
                     onChange={(e) => setPlanForm({ ...planForm, total_amount: e.target.value })}
                     required
-                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="0"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Installment Amount *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Installment Amount *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold">&#8377;</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#B58A3A] font-semibold">&#8377;</span>
                   <input
                     type="number"
                     value={planForm.installment_amount}
                     onChange={(e) => setPlanForm({ ...planForm, installment_amount: e.target.value })}
                     required
-                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="0"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Due Day (1-31) *</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Due Day (1-31) *</label>
                   <input
                     type="number"
                     min="1"
@@ -1742,25 +1742,25 @@ const CustomerInstallments = () => {
                     value={planForm.due_day}
                     onChange={(e) => setPlanForm({ ...planForm, due_day: e.target.value })}
                     required
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="15"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Start Date *</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Start Date *</label>
                   <input
                     type="date"
                     value={planForm.start_date}
                     onChange={(e) => setPlanForm({ ...planForm, start_date: e.target.value })}
                     required
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                   />
                 </div>
               </div>
 
               {/* Frequency chips */}
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Frequency</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Frequency</label>
                 <div className="flex gap-2">
                   {['monthly', 'weekly', 'yearly', 'custom'].map((freq) => (
                     <button
@@ -1769,8 +1769,8 @@ const CustomerInstallments = () => {
                       onClick={() => setPlanForm({ ...planForm, frequency: freq })}
                       className={`px-4 py-2 rounded-full text-[13px] font-medium transition-colors ${
                         planForm.frequency === freq
-                          ? 'bg-[#D4A843] text-white'
-                          : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
+                          ? 'bg-[#B58A3A] text-white'
+                          : 'bg-white border border-[#E7DCC6] text-[#8A7565]'
                       }`}
                     >
                       {freq.charAt(0).toUpperCase() + freq.slice(1)}
@@ -1782,14 +1782,14 @@ const CustomerInstallments = () => {
               {/* Custom interval input */}
               {planForm.frequency === 'custom' && (
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Interval (days)</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Interval (days)</label>
                   <input
                     type="number"
                     min="1"
                     max="365"
                     value={planForm.custom_interval_days}
                     onChange={(e) => setPlanForm({ ...planForm, custom_interval_days: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[15px] focus:border-[#D4A843] focus:ring-1 focus:ring-[#D4A843] outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[15px] focus:border-[#B58A3A] focus:ring-1 focus:ring-[#B58A3A] outline-none"
                     placeholder="E.g. 15 for every 15 days"
                     required
                   />
@@ -1798,8 +1798,8 @@ const CustomerInstallments = () => {
 
               {/* Info banner */}
               {computePlanInfo() && (
-                <div className="rounded-xl bg-[#FEF3C7] p-3 text-center">
-                  <p className="text-[13px] font-medium text-[#92400E]">
+                <div className="rounded-xl bg-[#F5EEDC] p-3 text-center">
+                  <p className="text-[13px] font-medium text-[#5C4315]">
                     {computePlanInfo().numInstallments} installments · Ends {computePlanInfo().endDate}
                   </p>
                 </div>
@@ -1807,7 +1807,7 @@ const CustomerInstallments = () => {
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-xl bg-[#B58A3A] text-white font-semibold text-[15px] shadow-lg shadow-[#B58A3A]/25 active:scale-[0.98] transition-transform"
               >
                 Create Plan
               </button>
@@ -1822,16 +1822,16 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowPaymentModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Record Payment</h3>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Record Payment</h3>
             </div>
 
             {/* Context banner */}
             {selectedPlan && (
               <div className="mx-5 mb-3 rounded-xl bg-[#F8F6F2] p-3">
-                <p className="text-[13px] font-medium text-[#6B7280]">
+                <p className="text-[13px] font-medium text-[#8A7565]">
                   {selectedPlan.description || 'Installment Plan'} · {formatCurrency(selectedPlan.remaining_amount || 0, false)} remaining
                 </p>
               </div>
@@ -1839,36 +1839,36 @@ const CustomerInstallments = () => {
 
             <form onSubmit={handleRecordPayment} className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Amount *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Amount *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold text-lg">&#8377;</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#B58A3A] font-semibold text-lg">&#8377;</span>
                   <input
                     type="number"
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
                     required
-                    className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#E5E1DB] text-[18px] font-semibold text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#E7DCC6] text-[18px] font-semibold text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="0"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Date *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Date *</label>
                 <div className="relative">
                   <input
                     type="date"
                     value={paymentForm.payment_date}
                     onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
                     required
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                   />
                 </div>
               </div>
 
               {/* Payment method chips */}
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Payment Method</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Payment Method</label>
                 <div className="flex gap-2 flex-wrap">
                   {[
                     { key: 'cash', label: 'Cash', icon: Banknote },
@@ -1882,8 +1882,8 @@ const CustomerInstallments = () => {
                       onClick={() => setPaymentForm({ ...paymentForm, payment_method: key })}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-colors ${
                         paymentForm.payment_method === key
-                          ? 'bg-[#D4A843] text-white'
-                          : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
+                          ? 'bg-[#B58A3A] text-white'
+                          : 'bg-white border border-[#E7DCC6] text-[#8A7565]'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -1894,19 +1894,19 @@ const CustomerInstallments = () => {
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Notes (optional)</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Notes (optional)</label>
                 <textarea
                   value={paymentForm.notes}
                   onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
                   rows={2}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A] resize-none"
                   placeholder="Add a note..."
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-xl bg-[#B58A3A] text-white font-semibold text-[15px] shadow-lg shadow-[#B58A3A]/25 active:scale-[0.98] transition-transform"
               >
                 Confirm Payment
               </button>
@@ -1921,50 +1921,50 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Add Pending Bill (Udhar)</h3>
-              <p className="text-[13px] text-[#9CA3AF] mt-0.5">for {selectedCustomer?.name}</p>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Add Pending Bill (Udhar)</h3>
+              <p className="text-[13px] text-[#9A8674] mt-0.5">for {selectedCustomer?.name}</p>
             </div>
             <form onSubmit={handleAddDebit} className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Amount *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Amount *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#DC2626] font-semibold">&#8377;</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A1414] font-semibold">&#8377;</span>
                   <input
                     type="number"
                     value={debitForm.total_amount}
                     onChange={(e) => setDebitForm({ ...debitForm, total_amount: e.target.value })}
                     required
-                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#DC2626]/20 focus:border-[#DC2626]"
+                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#8A1414]/20 focus:border-[#8A1414]"
                     placeholder="0"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Description</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Description</label>
                 <input
                   type="text"
                   value={debitForm.description}
                   onChange={(e) => setDebitForm({ ...debitForm, description: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                   placeholder="Jewelry purchase, repairs, etc."
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Due Date *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Due Date *</label>
                 <input
                   type="date"
                   value={debitForm.due_date}
                   onChange={(e) => setDebitForm({ ...debitForm, due_date: e.target.value })}
                   required
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#DC2626] text-white font-semibold text-[15px] shadow-lg shadow-[#DC2626]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-xl bg-[#8A1414] text-white font-semibold text-[15px] shadow-lg shadow-[#8A1414]/25 active:scale-[0.98] transition-transform"
               >
                 Add Bill
               </button>
@@ -1979,16 +1979,16 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowDebitPaymentModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Record Payment</h3>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Record Payment</h3>
             </div>
 
             {/* Context banner */}
             {selectedDebit && (
-              <div className="mx-5 mb-3 rounded-xl bg-[#FEF2F2] p-3">
-                <p className="text-[13px] font-medium text-[#DC2626]">
+              <div className="mx-5 mb-3 rounded-xl bg-[#FBF1F1] p-3">
+                <p className="text-[13px] font-medium text-[#8A1414]">
                   {selectedDebit.description || 'Pending Bill'} · {formatCurrency(
                     selectedDebit.remaining_amount !== undefined ? selectedDebit.remaining_amount : selectedDebit.debit_amount,
                     false
@@ -1999,34 +1999,34 @@ const CustomerInstallments = () => {
 
             <form onSubmit={handleRecordDebitPayment} className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Amount *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Amount *</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D4A843] font-semibold text-lg">&#8377;</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#B58A3A] font-semibold text-lg">&#8377;</span>
                   <input
                     type="number"
                     value={debitPaymentForm.payment_amount}
                     onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_amount: e.target.value })}
                     required
-                    className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#E5E1DB] text-[18px] font-semibold text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#E7DCC6] text-[18px] font-semibold text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                     placeholder="0"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Date *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Date *</label>
                 <input
                   type="date"
                   value={debitPaymentForm.payment_date}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, payment_date: e.target.value })}
                   required
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                 />
               </div>
 
               {/* Payment method chips */}
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Payment Method</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Payment Method</label>
                 <div className="flex gap-2 flex-wrap">
                   {[
                     { key: 'cash', label: 'Cash', icon: Banknote },
@@ -2040,8 +2040,8 @@ const CustomerInstallments = () => {
                       onClick={() => setDebitPaymentForm({ ...debitPaymentForm, payment_method: key })}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium transition-colors ${
                         debitPaymentForm.payment_method === key
-                          ? 'bg-[#D4A843] text-white'
-                          : 'bg-white border border-[#E5E1DB] text-[#6B7280]'
+                          ? 'bg-[#B58A3A] text-white'
+                          : 'bg-white border border-[#E7DCC6] text-[#8A7565]'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -2052,19 +2052,19 @@ const CustomerInstallments = () => {
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Notes (optional)</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Notes (optional)</label>
                 <textarea
                   value={debitPaymentForm.notes}
                   onChange={(e) => setDebitPaymentForm({ ...debitPaymentForm, notes: e.target.value })}
                   rows={2}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843] resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A] resize-none"
                   placeholder="Add a note..."
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] shadow-lg shadow-[#D4A843]/25 active:scale-[0.98] transition-transform"
+                className="w-full py-3.5 rounded-xl bg-[#B58A3A] text-white font-semibold text-[15px] shadow-lg shadow-[#B58A3A]/25 active:scale-[0.98] transition-transform"
               >
                 Confirm Payment
               </button>
@@ -2079,46 +2079,46 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => !editPlanSaving && setShowEditPlanModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Edit Installment Plan</h3>
-              <p className="text-[13px] text-[#9CA3AF] mt-0.5">
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Edit Installment Plan</h3>
+              <p className="text-[13px] text-[#9A8674] mt-0.5">
                 {selectedPlan.description || 'Plan'} · already paid {formatCurrency(selectedPlan.paid_amount || 0)}
               </p>
             </div>
             <div className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Total Amount (₹) *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Total Amount (₹) *</label>
                 <input
                   type="number"
                   step="0.01"
                   value={editPlanForm.total_amount}
                   onChange={(e) => setEditPlanForm({ ...editPlanForm, total_amount: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[15px] font-semibold text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[15px] font-semibold text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                   placeholder="50000"
                 />
-                <p className="text-[11px] text-[#9CA3AF] mt-1">
+                <p className="text-[11px] text-[#9A8674] mt-1">
                   Cannot be less than already paid ({formatCurrency(selectedPlan.paid_amount || 0)}). Past payments are kept; future installments are rescheduled.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Per Installment (₹)</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Per Installment (₹)</label>
                   <input
                     type="number"
                     step="0.01"
                     value={editPlanForm.installment_amount}
                     onChange={(e) => setEditPlanForm({ ...editPlanForm, installment_amount: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Frequency</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Frequency</label>
                   <select
                     value={editPlanForm.frequency}
                     onChange={(e) => setEditPlanForm({ ...editPlanForm, frequency: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30"
                   >
                     <option value="monthly">Monthly</option>
                     <option value="weekly">Weekly</option>
@@ -2128,33 +2128,33 @@ const CustomerInstallments = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Due Day</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Due Day</label>
                   <input
                     type="number"
                     min="1"
                     max="31"
                     value={editPlanForm.due_day}
                     onChange={(e) => setEditPlanForm({ ...editPlanForm, due_day: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Start Date</label>
+                  <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Start Date</label>
                   <input
                     type="date"
                     value={editPlanForm.start_date}
                     onChange={(e) => setEditPlanForm({ ...editPlanForm, start_date: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30"
+                    className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30"
                   />
                 </div>
               </div>
               <button
                 onClick={handleSavePlanEdit}
                 disabled={editPlanSaving}
-                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-colors active:scale-[0.98] ${
+                className={`w-full py-3.5 rounded-xl font-semibold text-[15px] transition-colors active:scale-[0.98] ${
                   editPlanSaving
-                    ? 'bg-[#E5E1DB] text-[#9CA3AF] cursor-not-allowed'
-                    : 'bg-[#D4A843] text-white shadow-lg shadow-[#D4A843]/25'
+                    ? 'bg-[#E7DCC6] text-[#9A8674] cursor-not-allowed'
+                    : 'bg-[#B58A3A] text-white shadow-lg shadow-[#B58A3A]/25'
                 }`}
               >
                 {editPlanSaving ? 'Saving...' : 'Save Changes'}
@@ -2169,32 +2169,32 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowReminderModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[85vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Set Reminder</h3>
-              <p className="text-[13px] text-[#9CA3AF] mt-0.5">
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Set Reminder</h3>
+              <p className="text-[13px] text-[#9A8674] mt-0.5">
                 {followUpTarget?.type === 'debit' ? 'Pending bill reminder' : 'Installment plan reminder'}
               </p>
             </div>
             <div className="px-5 pb-8 space-y-4">
               <div>
-                <label className="block text-[13px] font-medium text-[#6B7280] mb-1.5">Follow-up Date *</label>
+                <label className="block text-[13px] font-medium text-[#8A7565] mb-1.5">Follow-up Date *</label>
                 <input
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
                   min={new Date().toISOString().split('T')[0]}
-                  className="w-full px-4 py-3 rounded-xl border border-[#E5E1DB] text-[14px] text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#D4A843]/30 focus:border-[#D4A843]"
+                  className="w-full px-4 py-3 rounded-xl border border-[#E7DCC6] text-[14px] text-[#1F1612] focus:outline-none focus:ring-2 focus:ring-[#B58A3A]/30 focus:border-[#B58A3A]"
                 />
               </div>
               <button
                 onClick={handleSaveReminder}
                 disabled={!followUpDate}
-                className={`w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-colors active:scale-[0.98] ${
+                className={`w-full py-3.5 rounded-xl font-semibold text-[15px] transition-colors active:scale-[0.98] ${
                   followUpDate
-                    ? 'bg-[#D4A843] text-white shadow-lg shadow-[#D4A843]/25'
-                    : 'bg-[#E5E1DB] text-[#9CA3AF] cursor-not-allowed'
+                    ? 'bg-[#B58A3A] text-white shadow-lg shadow-[#B58A3A]/25'
+                    : 'bg-[#E7DCC6] text-[#9A8674] cursor-not-allowed'
                 }`}
               >
                 Set Reminder
@@ -2210,19 +2210,19 @@ const CustomerInstallments = () => {
           <div className="absolute inset-0 bg-black/60" onClick={() => setShowVoucherModal(false)} />
           <div className="relative bg-card rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-sheet-slide-up">
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-[#E5E1DB]" />
+              <div className="w-10 h-1 rounded-full bg-[#E7DCC6]" />
             </div>
             <div className="px-5 pb-2 pt-2 flex items-center justify-between">
-              <h3 className="text-[17px] font-bold text-[#1A1A1A]">Payment Voucher</h3>
+              <h3 className="text-[17px] font-bold text-[#1F1612]">Payment Voucher</h3>
               <button
                 onClick={() => setShowVoucherModal(false)}
                 className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F8F6F2]"
               >
-                <X className="w-4 h-4 text-[#6B7280]" />
+                <X className="w-4 h-4 text-[#8A7565]" />
               </button>
             </div>
             <div className="px-5 pb-8 space-y-4">
-              <div className="rounded-2xl overflow-hidden border border-[#E5E1DB]">
+              <div className="rounded-card overflow-hidden border border-[#E7DCC6]">
                 <img
                   src={generatedVoucher}
                   alt="Payment Voucher"
@@ -2232,14 +2232,14 @@ const CustomerInstallments = () => {
               <div className="flex gap-3">
                 <button
                   onClick={downloadVoucher}
-                  className="flex-1 py-3.5 rounded-2xl bg-[#D4A843] text-white font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+                  className="flex-1 py-3.5 rounded-card bg-[#B58A3A] text-white font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
                 >
                   <Download className="w-4 h-4" />
                   Download
                 </button>
                 <button
                   onClick={() => setShowVoucherModal(false)}
-                  className="flex-1 py-3.5 rounded-2xl border border-[#E5E1DB] text-[#6B7280] font-semibold text-[15px] hover:bg-[#F8F6F2] transition-colors"
+                  className="flex-1 py-3.5 rounded-card border border-[#E7DCC6] text-[#8A7565] font-semibold text-[15px] hover:bg-[#F8F6F2] transition-colors"
                 >
                   Close
                 </button>

@@ -337,11 +337,11 @@ const CustomerList = ({
           border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: linear-gradient(to bottom, #f59e0b, #ea580c);
+          background: linear-gradient(to bottom, #B58A3A, #9C7530);
           border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(to bottom, #d97706, #c2410c);
+          background: linear-gradient(to bottom, #9C7530, #c2410c);
         }
       `}</style>
     </Card>

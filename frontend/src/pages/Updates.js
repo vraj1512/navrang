@@ -11,11 +11,11 @@ import GIT_UPDATES from '../git_updates';
 const UPDATES = GIT_UPDATES;
 
 const typeConfig = {
-  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', dot: 'bg-[hsl(var(--success))]' },
-  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', dot: 'bg-[#B58A3A]' },
-  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', dot: 'bg-[#F1ECE3] dark:bg-[#2A231D]' },
-  security: { icon: Shield, label: 'Security', color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', dot: 'bg-destructive' },
-  chore: { icon: Wrench, label: 'Chore', color: 'bg-stone-100 text-stone-700 dark:text-stone-300', dot: 'bg-stone-400' },
+  feat: { icon: Sparkles, label: 'New Feature', color: 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]', dot: 'bg-[hsl(var(--success))]', emoji: '✨' },
+  fix: { icon: Bug, label: 'Bug Fix', color: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B]', dot: 'bg-[#B58A3A]', emoji: '🐛' },
+  infra: { icon: Wrench, label: 'Infrastructure', color: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9]', dot: 'bg-[#F1ECE3] dark:bg-[#2A231D]', emoji: '🔧' },
+  security: { icon: Shield, label: 'Security', color: 'bg-[hsl(var(--destructive)/0.08)] text-destructive', dot: 'bg-destructive', emoji: '🛡️' },
+  chore: { icon: Wrench, label: 'Chore', color: 'bg-stone-100 text-stone-700 dark:text-stone-300', dot: 'bg-stone-400', emoji: '🧹' },
 };
 
 function splitSentences(text) {
@@ -111,7 +111,7 @@ export default function Updates() {
               <ArrowLeft size={18} className="text-stone-600 dark:text-stone-300" />
             </button>
             <div>
-              <h1 className="text-lg font-bold text-stone-900 dark:text-stone-100">Updates</h1>
+              <h1 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">Updates</h1>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">{totalCount} changes · {featCount} features · {fixCount} fixes</p>
             </div>
           </div>
@@ -143,7 +143,7 @@ export default function Updates() {
         {allUpdates.map(day => {
           const isOpen = expanded[day.date] !== false; // default open
           return (
-            <div key={day.date} className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+            <div key={day.date} className="bg-card rounded-card shadow-card border border-stone-100 overflow-hidden">
               <button onClick={() => toggleDay(day.date)}
                 className="w-full flex items-center justify-between px-4 py-3 hover:bg-stone-50 transition-colors">
                 <div className="flex items-center gap-3">
@@ -157,7 +157,6 @@ export default function Updates() {
                 <div className="border-t border-stone-100">
                   {day.updates.map((u, i) => {
                     const cfg = typeConfig[u.type] || typeConfig.feat;
-                    const Icon = cfg.icon;
                     return (
                       <div key={i} className="flex gap-3 px-4 py-3 border-b border-stone-50 last:border-0 hover:bg-stone-50/50 transition-colors">
                         <div className="flex flex-col items-center pt-1">
@@ -167,7 +166,7 @@ export default function Updates() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${cfg.color} flex items-center gap-1`}>
-                              <Icon size={10} /> {cfg.label}
+                              <span aria-hidden="true">{cfg.emoji}</span> {cfg.label}
                             </span>
                             <span className="text-sm font-semibold text-stone-800 dark:text-stone-100">{u.title}</span>
                           </div>
@@ -195,7 +194,7 @@ export default function Updates() {
           {releaseNotes.map((entry) => {
             const isLatest = entry.version === latestVersion;
             return (
-              <div key={entry.version} className={`rounded-2xl bg-white p-4 shadow-sm ${isLatest ? 'border-2 border-[hsl(var(--success)/0.3)]' : 'border border-stone-100'}`}>
+              <div key={entry.version} className={`rounded-card bg-white p-4 shadow-card ${isLatest ? 'border-2 border-[hsl(var(--success)/0.3)]' : 'border border-stone-100'}`}>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isLatest ? 'bg-[hsl(var(--success))] text-white' : 'bg-stone-100 text-stone-600 dark:text-stone-300'}`}>{entry.version}</span>
                   {isLatest && <span className="rounded-full bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] px-2 py-0.5 text-[10px] font-bold text-[#7A591D] dark:text-[#C89B4B]">LATEST</span>}

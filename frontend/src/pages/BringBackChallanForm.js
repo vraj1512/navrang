@@ -149,7 +149,7 @@ export default function BringBackChallanForm() {
 
         <div className="px-4 space-y-5">
           {/* Supplier */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+          <div className="bg-white dark:bg-stone-800 rounded-card p-4 border border-stone-100 dark:border-stone-700 shadow-card">
             <h2 className="text-sm font-bold text-stone-900 dark:text-white mb-3 flex items-center gap-2">
               <User className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9]" /> Supplier (Bringing From)
             </h2>
@@ -181,7 +181,7 @@ export default function BringBackChallanForm() {
           </div>
 
           {/* Items */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+          <div className="bg-white dark:bg-stone-800 rounded-card p-4 border border-stone-100 dark:border-stone-700 shadow-card">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-bold text-stone-900 dark:text-white flex items-center gap-2">
                 <Package className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9]" /> Items Being Brought Back
@@ -241,7 +241,7 @@ export default function BringBackChallanForm() {
           </div>
 
           {/* Insurance & Delivery */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+          <div className="bg-white dark:bg-stone-800 rounded-card p-4 border border-stone-100 dark:border-stone-700 shadow-card">
             <h2 className="text-sm font-bold text-stone-900 dark:text-white mb-3 flex items-center gap-2">
               <Truck className="h-4 w-4 text-[#5C4A3F] dark:text-[#CBBBA9]" /> Insurance &amp; Delivery Person
             </h2>
@@ -292,7 +292,7 @@ export default function BringBackChallanForm() {
           </div>
 
           {/* Order & Payment */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+          <div className="bg-white dark:bg-stone-800 rounded-card p-4 border border-stone-100 dark:border-stone-700 shadow-card">
             <label className="flex items-center gap-2 mb-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -340,7 +340,7 @@ export default function BringBackChallanForm() {
           </div>
 
           {/* Remarks */}
-          <div className="bg-white dark:bg-stone-800 rounded-2xl p-4 border border-stone-100 dark:border-stone-700">
+          <div className="bg-white dark:bg-stone-800 rounded-card p-4 border border-stone-100 dark:border-stone-700 shadow-card">
             <label className="text-xs text-stone-500 dark:text-stone-400 mb-1 block">Remarks (Optional)</label>
             <textarea
               placeholder="Any additional notes…"

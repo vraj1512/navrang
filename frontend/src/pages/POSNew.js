@@ -555,6 +555,33 @@ const STYLES = `
    next card. backwards lets the stack context drop once the 0.22s fade ends. */
 .posx .stepcontent > *{ animation:posxstep .22s var(--ease) backwards; }
 @media (prefers-reduced-motion:reduce){ .posx .stepcontent > *{ animation:none; } }
+
+/* ===== after hours: same boutique world, warm near-black ===== */
+html.dark .posx{
+  --bg:#1A1310; --card:#241C18; --card-2:#2C221D; --sunk:#2E2320;
+  --ink:#F3E6CC; --ink-soft:#C4A882; --ink-mute:#8A7060;
+  --wine:#E8DCC8; --wine-soft:#D9C8AC; --gold:#C89B4B; --gold-deep:#C89B4B; --gold-soft:#3A2F1D;
+  --rule:#3A2E26; --rule-soft:#2E2320; --red:#D97B6C; --green:#6FBF8F; --amber-bg:#3A2F1D;
+  --sh:0 6px 20px rgba(0,0,0,.35); --sh-soft:0 4px 14px rgba(0,0,0,.25);
+  --sh-lg:0 12px 34px rgba(0,0,0,.45); --sh-wine:0 14px 34px rgba(92,14,27,.5);
+}
+html.dark .posx .stepseg.active{ background:#7A1F2E; color:#F7EFDD; }
+html.dark .posx .stepseg.active .n{ background:var(--gold); color:#241608; }
+html.dark .posx .pillrow button.on{ background:#7A1F2E; color:#F7EFDD; }
+html.dark .posx .pillrow.gold button.on{ background:var(--gold); color:#241608; }
+html.dark .posx .dupbox{ background:#3A2F1D; border-color:#4A3D2A; }
+html.dark .posx .resrow .rav{ color:#E9D9B4; border-color:rgba(200,155,75,.25); }
+html.dark .posx .modechip{ color:#E8DCC8; }
+html.dark .posx .modechip.ie1{ color:#C89B4B; background:#3A2F1D; }
+html.dark .posx .stepseg.done{ color:#C89B4B; background:#3A2F1D; }
+html.dark .posx .advchip{ color:#C89B4B; background:#3A2F1D; }
+html.dark .posx .field > label .adm{ color:#C89B4B; background:#3A2F1D; }
+html.dark .posx .linkbtn.solid{ background:#7A1F2E; color:#F7EFDD; }
+html.dark .posx .ratestrip{ background:#430A14; }
+html.dark .posx .rail{ background:linear-gradient(155deg,#6E1424 0%,#5C0E1B 46%,#430A14 100%); }
+html.dark .posx .photoremove{ background:#7A1F2E; color:#F7EFDD; }
+html.dark .posx .checkrow.on .checkbox{ background:#7A1F2E; border-color:#7A1F2E; color:#F7EFDD; }
+html.dark .posx .itemcard .ith{ background:linear-gradient(150deg,#3A2F1D,#4A3D2A); color:#E9D9B4; }
 `;
 
 // ═══════════════════════════════════════════════════════════════════════════════

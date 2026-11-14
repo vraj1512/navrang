@@ -717,7 +717,7 @@ const JewelleryEntry = () => {
             <ChevronLeft className="w-5 h-5 mr-1" />
             <span className="text-sm font-medium">Back to Dashboard</span>
           </button>
-          <h1 className="text-3xl font-bold tracking-tight">New Jewellery Entry</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight">New Jewellery Entry</h1>
           <p className="text-[hsl(var(--success))] mt-1">Add received jewellery from suppliers</p>
         </div>
       </div>
@@ -808,7 +808,7 @@ const JewelleryEntry = () => {
             <>
               {/* Step 1: Supplier Selection (Same for both modes) */}
               {currentStep === 1 && (
-                <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
                   <div className="flex items-center mb-6">
                     <Package className="w-8 h-8 text-[#5C4A3F] dark:text-[#CBBBA9] mr-3" />
                     <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Select Supplier</h2>
@@ -925,7 +925,7 @@ const JewelleryEntry = () => {
 
               {/* Step 3: Voucher Upload (after bulk generation) */}
               {currentStep === 3 && (
-                <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+                <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
                   <div className="flex items-center mb-6">
                     <FileText className="w-8 h-8 text-[#5C4A3F] dark:text-[#CBBBA9] mr-3" />
                     <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Upload Voucher</h2>
@@ -1052,7 +1052,7 @@ const JewelleryEntry = () => {
                   </div>
 
                   {/* Supplier Summary */}
-                  <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                  <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                     <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">Supplier</h3>
                     <div className="flex items-center">
                       <CheckCircle className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9] mr-2" />
@@ -1066,7 +1066,7 @@ const JewelleryEntry = () => {
                   </Card>
 
                   {/* Bulk Item Summary */}
-                  <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                  <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                     <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">Bulk Entry Details</h3>
                     <div className="space-y-4">
                       {items.map((item, index) => (
@@ -1107,7 +1107,7 @@ const JewelleryEntry = () => {
                   </Card>
 
                   {/* Voucher Summary */}
-                  <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+                  <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                     <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">
                       {canSkipVoucher && voucherPreviews.length === 0 
                         ? "No Voucher Uploaded" 
@@ -1177,7 +1177,7 @@ const JewelleryEntry = () => {
             <>
               {/* Step 1: Supplier Selection */}
               {currentStep === 1 && (
-            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
                 <Package className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Select Supplier</h2>
@@ -1276,7 +1276,7 @@ const JewelleryEntry = () => {
               </div>
 
               {items.map((item, index) => (
-                <Card key={index} className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 animate-slide-in">
+                <Card key={index} className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 animate-slide-in">
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-lg font-semibold text-stone-800 dark:text-stone-100">Item #{index + 1}</h3>
                     {items.length > 1 && (
@@ -1614,7 +1614,7 @@ const JewelleryEntry = () => {
 
           {/* Step 3: Voucher & Notes */}
           {currentStep === 3 && (
-            <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6 sm:p-8 animate-fade-in">
+            <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6 sm:p-8 animate-fade-in">
               <div className="flex items-center mb-6">
                 <FileText className="w-8 h-8 text-[hsl(var(--success))] mr-3" />
                 <h2 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Voucher & Notes</h2>
@@ -1740,7 +1740,7 @@ const JewelleryEntry = () => {
               </div>
 
               {/* Supplier Summary */}
-              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+              <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">Supplier</h3>
                 <div className="flex items-center">
                   <CheckCircle className="w-5 h-5 text-[hsl(var(--success))] mr-2" />
@@ -1754,7 +1754,7 @@ const JewelleryEntry = () => {
               </Card>
 
               {/* Items Summary */}
-              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+              <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">
                   Items ({items.length})
                 </h3>
@@ -1794,7 +1794,7 @@ const JewelleryEntry = () => {
               </Card>
 
               {/* Voucher Summary */}
-              <Card className="bg-white dark:bg-stone-800 rounded-2xl shadow-lg border-0 p-6">
+              <Card className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-[#E7DCC6] dark:border-white/10 p-6">
                 <h3 className="font-semibold text-stone-800 dark:text-stone-100 mb-3">
                   Voucher Images ({voucherPreviews.length} page{voucherPreviews.length !== 1 ? 's' : ''})
                 </h3>
