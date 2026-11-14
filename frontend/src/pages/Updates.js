@@ -27,7 +27,7 @@ function makeRealExample(update) {
   const sentences = splitSentences(update.desc);
   const concrete = sentences.find(sentence => /example|e\.g\.|when |if |try |asking |rule:|₹|invoice|bill|customer|stock|huid|tag|phone|screen|button|search/i.test(sentence));
   if (concrete) return concrete;
-  return `Example: A staff member can use “${update.title}” during the normal shop workflow and see the change immediately.`;
+  return `A staff member can use “${update.title}” during the normal shop workflow and see the change immediately.`;
 }
 
 function explainUpdate(update) {
