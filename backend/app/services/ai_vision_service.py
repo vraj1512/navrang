@@ -208,7 +208,7 @@ async def _scan_via_openai_vision(image_base64: str, system_prompt: str) -> Dict
     """
     🚨 CRITICAL FIX #17: Scan using OpenAI GPT-4 Vision with timeout protection.
     """
-    from openai import OpenAI
+    from openai import AsyncOpenAI
     import json
     import httpx
 
@@ -217,13 +217,17 @@ async def _scan_via_openai_vision(image_base64: str, system_prompt: str) -> Dict
         timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
     )
 
-    client = OpenAI(**{
+    # AsyncOpenAI pairs with httpx.AsyncClient (the sync OpenAI client
+    # rejects an async http_client — that mismatch made every vision call
+    # fail with "Expected an instance of httpx.Client"). Await the call so
+    # the event loop is never blocked on the provider round trip.
+    client = AsyncOpenAI(**{
         **ai_config.openai_client_kwargs(),
         "http_client": http_client,
     })
 
     try:
-        response = client.chat.completions.create(
+        response = await client.chat.completions.create(
             model=ai_config.OPENAI_VISION_MODEL,
             messages=[
                 {
@@ -262,7 +266,7 @@ async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Di
     """
     🚨 CRITICAL FIX #17: Detect jewelry using OpenAI GPT-4 Vision with timeout protection.
     """
-    from openai import OpenAI
+    from openai import AsyncOpenAI
     import json
     import httpx
 
@@ -271,13 +275,17 @@ async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Di
         timeout=httpx.Timeout(ai_config.API_TIMEOUT_SECONDS, connect=10.0)
     )
 
-    client = OpenAI(**{
+    # AsyncOpenAI pairs with httpx.AsyncClient (the sync OpenAI client
+    # rejects an async http_client — that mismatch made every vision call
+    # fail with "Expected an instance of httpx.Client"). Await the call so
+    # the event loop is never blocked on the provider round trip.
+    client = AsyncOpenAI(**{
         **ai_config.openai_client_kwargs(),
         "http_client": http_client,
     })
 
     try:
-        response = client.chat.completions.create(
+        response = await client.chat.completions.create(
             model=ai_config.OPENAI_VISION_MODEL,
             messages=[
                 {
