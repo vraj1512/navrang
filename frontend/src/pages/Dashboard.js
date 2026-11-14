@@ -423,7 +423,7 @@ const Dashboard = () => {
         {/* 2 — TODAY + KPI STRIP */}
         <div className="bg-card border border-border rounded-card-lg px-4 sm:px-5 py-4 mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div>
-            <h2 className="text-[22px] sm:text-[26px] font-semibold leading-tight tracking-tight text-foreground">
+            <h2 className="font-display text-[22px] sm:text-[26px] font-semibold leading-tight tracking-tight text-foreground">
               Today
             </h2>
             <p className="text-[11px] sm:text-[12px] text-muted-foreground mt-1 flex items-center gap-2">
@@ -651,7 +651,7 @@ const Dashboard = () => {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#B58A3A]" /> Live
                 </span>
               </div>
-              <ActivityFeed limit={10} />
+              <ActivityFeed limit={6} />
             </div>
           </div>
         </div>
@@ -659,7 +659,7 @@ const Dashboard = () => {
 
       {/* ── HIDDEN PANIC-EXIT INPUT ─────────────────────────────────────── */}
       {showHiddenInput && (
-        <form onSubmit={handleHiddenExit} className="fixed bottom-4 right-4 z-[9999]">
+        <form onSubmit={handleHiddenExit} className="fixed bottom-4 right-4 z-[95]">
           <input
             ref={hiddenInputRef}
             type="password"

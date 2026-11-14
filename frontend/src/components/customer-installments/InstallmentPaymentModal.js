@@ -76,7 +76,7 @@ const InstallmentPaymentModal = ({
     <div
       ref={backdropRef}
       className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-      style={{ zIndex: 99999 }}
+      style={{ zIndex: 80 }}
       onClick={handleBackdropClick}
       onMouseDown={(e) => {
         // Prevent default only if clicking the modal content, not backdrop

@@ -99,7 +99,8 @@ const NotificationCards = () => {
           top: 'max(0.75rem, calc(env(safe-area-inset-top) + 0.5rem))',
           right: 'max(0.5rem, env(safe-area-inset-right))',
           left: 'auto',
-          zIndex: 2147483000,
+          // Above nav (z-50) and prompts (z-55), below every modal (z-60+).
+          zIndex: 58,
           display: 'flex',
           flexDirection: 'column',
           gap: 8,

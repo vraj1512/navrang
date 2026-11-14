@@ -150,7 +150,7 @@ export default function StockPhotoCapture() {
         </main>
 
         {item && (
-          <div className="fixed bottom-0 left-0 right-0 z-[180] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 pt-3 backdrop-blur-md" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+          <div className="fixed bottom-0 left-0 right-0 z-[55] border-t border-[#E7D9BE] bg-[#FFFDF8]/95 px-4 pt-3 backdrop-blur-md" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
             <div className="mx-auto max-w-xl">
               <button type="button" onClick={savePhotos} disabled={saving} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#5C0E1B] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
                 <Camera size={18} /> {saving ? 'Saving photos...' : 'Save photos'}

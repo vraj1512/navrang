@@ -234,15 +234,15 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
             setIsMobileSearchOpen(true);
             setTimeout(() => inputRef.current?.focus(), 100);
           }}
-          className="lg:hidden p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors relative"
+          className="lg:hidden p-2 rounded-lg hover:bg-muted transition-colors relative"
           title="Search (Ctrl+K)"
         >
-          <Search className="w-5 h-5 text-stone-600 dark:text-stone-300" />
+          <Search className="w-5 h-5 text-muted-foreground" />
         </button>
 
         {/* Desktop Search Input */}
         <div className="hidden lg:block relative" ref={searchRef}>
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-stone-500 dark:text-stone-400" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <input
             ref={inputRef}
             id="global-search"
@@ -256,19 +256,19 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 setShowResults(true);
               }
             }}
-            className="w-80 pl-12 pr-24 py-3 bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-card text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base shadow-card"
+            className="w-80 pl-12 pr-24 py-3 bg-card border border-border rounded-card text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base shadow-card"
           />
           <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
             {searchQuery && (
               <button
                 onClick={clearSearch}
-                className="p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
+                className="p-1 rounded-lg hover:bg-muted transition-colors"
                 title="Clear search"
               >
-                <X className="h-4 w-4 text-stone-500 dark:text-stone-400" />
+                <X className="h-4 w-4 text-muted-foreground" />
               </button>
             )}
-            <kbd className="px-2 py-1 text-xs font-semibold text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-700 border border-stone-300 dark:border-stone-600 rounded">
+            <kbd className="px-2 py-1 text-xs font-semibold text-muted-foreground bg-muted border border-border rounded">
               Ctrl+K
             </kbd>
           </div>
@@ -281,33 +281,33 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
           role="dialog"
           aria-modal="true"
           aria-label="Search invoices, customers and modules"
-          className="fixed inset-0 z-[10000] bg-card dark:bg-stone-900/95 backdrop-blur-xl lg:hidden"
+          className="fixed inset-0 z-[110] bg-card backdrop-blur-xl lg:hidden"
         >
-          <div className="flex flex-col h-full p-4">
+          <div className="flex flex-col h-full p-4" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
             {/* Mobile Search Header */}
             <div className="flex items-center gap-3 mb-4">
               <div className="flex-1 relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-stone-500 dark:text-stone-400" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   type="text"
                   placeholder="Search invoices, customers, modules..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-10 py-4 bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-xl text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base"
+                  className="w-full pl-12 pr-10 py-4 bg-muted border border-border rounded-xl text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-[border-color,box-shadow] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)] text-base"
                 />
                 {searchQuery && (
                   <button
                     onClick={clearSearch}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-muted transition-colors"
                   >
-                    <X className="h-5 w-5 text-stone-500 dark:text-stone-400" />
+                    <X className="h-5 w-5 text-muted-foreground" />
                   </button>
                 )}
               </div>
               <button
                 onClick={closeMobileSearch}
-                className="p-3 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium"
+                className="p-3 rounded-lg bg-muted text-foreground font-medium"
               >
                 Cancel
               </button>
@@ -319,7 +319,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                 <div className="space-y-2">
                   {filteredModules.length > 0 && (
                     <>
-                      <div className="px-3 py-2 text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wide">
+                      <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                         Modules ({filteredModules.length})
                       </div>
                       {filteredModules.map((module, index) => {
@@ -331,16 +331,16 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                               handleModuleClick(module);
                               setIsMobileSearchOpen(false);
                             }}
-                            className="w-full flex items-center gap-3 px-4 py-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700 transition-[background-color,border-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
+                            className="w-full flex items-center gap-3 px-4 py-4 bg-card rounded-card border border-border hover:bg-muted transition-[background-color,border-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                           >
-                            <div className="bg-[hsl(var(--success))] p-3 rounded-xl">
-                              <Icon className="h-5 w-5 text-white" />
+                            <div className="bg-[#F1ECE3] dark:bg-[#2A231D] p-3 rounded-xl">
+                              <Icon className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B]" />
                             </div>
                             <div className="flex-1 text-left">
-                              <p className="text-base font-semibold text-stone-800 dark:text-white">
+                              <p className="text-base font-semibold text-foreground">
                                 {module.title}
                               </p>
-                              <p className="text-sm text-stone-500 dark:text-stone-400">
+                              <p className="text-sm text-muted-foreground">
                                 {module.category}
                               </p>
                             </div>
@@ -353,19 +353,19 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                   {/* Invoice Results (Mobile) */}
                   {invoiceResults.length > 0 && (
                     <div className="px-2 pt-2">
-                      <div className="px-2 py-1 text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Invoices</div>
+                      <div className="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Invoices</div>
                       {invoiceResults.map((inv) => (
                         <button
                           key={inv.id}
                           onClick={() => { navigate('/invoices'); setSearchQuery(''); setShowResults(false); setIsMobileSearchOpen(false); }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[hsl(var(--success)/0.08)] text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                         >
-                          <div className="w-8 h-8 rounded-lg bg-[hsl(var(--success)/0.08)] flex items-center justify-center flex-shrink-0">
-                            <Receipt size={14} className="text-[hsl(var(--success))]" />
+                          <div className="w-8 h-8 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0">
+                            <Receipt size={14} className="text-[#7A591D] dark:text-[#C89B4B]" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">{inv?.invoice_number || 'Draft'}</div>
-                            <div className="text-xs text-stone-500 dark:text-stone-400 truncate">{inv?.customer_name || 'Unknown'} · ₹{(inv?.grand_total || 0).toLocaleString('en-IN')}</div>
+                            <div className="text-sm font-semibold text-foreground truncate">{inv?.invoice_number || 'Draft'}</div>
+                            <div className="text-xs text-muted-foreground truncate">{inv?.customer_name || 'Unknown'} · ₹{(inv?.grand_total || 0).toLocaleString('en-IN')}</div>
                           </div>
                         </button>
                       ))}
@@ -375,7 +375,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                   {/* Customer Results (Mobile) */}
                   {customerResults.length > 0 && (
                     <div className="px-2 pt-2">
-                      <div className="px-2 py-1 text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Customers</div>
+                      <div className="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Customers</div>
                       {customerResults.map((c) => (
                         <button
                           key={c.id}
@@ -386,8 +386,8 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                             <Users size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">{c.name}</div>
-                            <div className="text-xs text-stone-500 dark:text-stone-400 truncate">{c.contact || ''} {c.city ? `· ${c.city}` : ''}</div>
+                            <div className="text-sm font-semibold text-foreground truncate">{c.name}</div>
+                            <div className="text-xs text-muted-foreground truncate">{c.contact || ''} {c.city ? `· ${c.city}` : ''}</div>
                           </div>
                         </button>
                       ))}
@@ -397,20 +397,20 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
               ) : searchQuery.trim() ? (
                 apiLoading ? (
                   <div className="flex flex-col items-center justify-center h-full text-center">
-                    <p className="text-sm text-stone-500 dark:text-stone-400">Searching...</p>
+                    <p className="text-sm text-muted-foreground">Searching...</p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full text-center">
                     <div className="text-6xl mb-4">🔍</div>
-                    <p className="text-lg font-semibold text-stone-800 dark:text-white">No results found</p>
-                    <p className="text-sm text-stone-500 dark:text-stone-400 mt-2">Try a different search term</p>
+                    <p className="text-lg font-semibold text-foreground">No results found</p>
+                    <p className="text-sm text-muted-foreground mt-2">Try a different search term</p>
                   </div>
                 )
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-center">
                   <div className="text-6xl mb-4">🔍</div>
-                  <p className="text-lg font-semibold text-stone-800 dark:text-white">Search Modules</p>
-                  <p className="text-sm text-stone-500 dark:text-stone-400 mt-2">Type to search across all modules</p>
+                  <p className="text-lg font-semibold text-foreground">Search modules</p>
+                  <p className="text-sm text-muted-foreground mt-2">Type to search across all modules</p>
                 </div>
               )}
             </div>
@@ -426,17 +426,17 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
             top: `${dropdownPosition.top}px`,
             left: `${dropdownPosition.left}px`,
             width: `${dropdownPosition.width}px`,
-            zIndex: 9999,
+            zIndex: 110,
             transformOrigin: 'top center'
           }}
-          className="m-pop bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 rounded-card shadow-card-lg max-h-[400px] overflow-y-auto"
+          className="m-pop bg-card border border-border rounded-card shadow-card-lg max-h-[400px] overflow-y-auto"
         >
           {(filteredModules.length > 0 || invoiceResults.length > 0 || customerResults.length > 0) ? (
             <div className="p-2">
               {/* Module Results */}
               {filteredModules.length > 0 && (
                 <>
-                  <div className="px-3 py-2 text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wide">
+                  <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                     Modules ({filteredModules.length})
                   </div>
 
@@ -449,28 +449,28 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                         onClick={() => handleModuleClick(module)}
                         className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-[background-color,border-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] ${
                           isSelected
-                            ? 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] border-2 border-[hsl(var(--success)/0.3)] dark:border-[hsl(var(--success)/0.3)]'
-                            : 'hover:bg-stone-50 dark:hover:bg-stone-700/50 border-2 border-transparent'
+                            ? 'bg-[#F1ECE3] dark:bg-[#2A231D] border border-[#B58A3A]/50'
+                            : 'hover:bg-muted border border-transparent'
                         }`}
                       >
-                        <div className="bg-[hsl(var(--success))] p-2 rounded-lg">
-                          <Icon className="h-4 w-4 text-white" />
+                        <div className="bg-[#F1ECE3] dark:bg-[#2A231D] p-2 rounded-lg">
+                          <Icon className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
                         </div>
                         <div className="flex-1 text-left">
-                          <p className="text-sm font-semibold text-stone-800 dark:text-white">
+                          <p className="text-sm font-semibold text-foreground">
                             {module.title}
                           </p>
-                          <p className="text-xs text-stone-500 dark:text-stone-400">
+                          <p className="text-xs text-muted-foreground">
                             {module.category}
                           </p>
                         </div>
                         {module.badge && (
-                          <span className="text-xs bg-primary text-white px-2 py-0.5 rounded-full">
+                          <span className="text-xs bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
                             {module.badge}
                           </span>
                         )}
                         {isSelected && (
-                          <ArrowRight className="h-4 w-4 text-[hsl(var(--success))]" />
+                          <ArrowRight className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
                         )}
                       </button>
                     );
@@ -481,19 +481,19 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
               {/* Invoice Results (Desktop) */}
               {invoiceResults.length > 0 && (
                 <div className="px-2 pt-2">
-                  <div className="px-2 py-1 text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Invoices</div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Invoices</div>
                   {invoiceResults.map((inv) => (
                     <button
                       key={inv.id}
                       onClick={() => { navigate('/invoices'); setShowResults(false); setSearchQuery(''); }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[hsl(var(--success)/0.08)] text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] text-left transition-[background-color] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-[hsl(var(--success)/0.08)] flex items-center justify-center flex-shrink-0">
-                        <Receipt size={14} className="text-[hsl(var(--success))]" />
+                      <div className="w-8 h-8 rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] flex items-center justify-center flex-shrink-0">
+                        <Receipt size={14} className="text-[#7A591D] dark:text-[#C89B4B]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">{inv.invoice_number || 'Draft'}</div>
-                        <div className="text-xs text-stone-500 dark:text-stone-400 truncate">{inv.customer_name} · ₹{(inv.grand_total || 0).toLocaleString('en-IN')}</div>
+                        <div className="text-sm font-semibold text-foreground truncate">{inv.invoice_number || 'Draft'}</div>
+                        <div className="text-xs text-muted-foreground truncate">{inv.customer_name} · ₹{(inv.grand_total || 0).toLocaleString('en-IN')}</div>
                       </div>
                     </button>
                   ))}
@@ -503,7 +503,7 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
               {/* Customer Results (Desktop) */}
               {customerResults.length > 0 && (
                 <div className="px-2 pt-2">
-                  <div className="px-2 py-1 text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Customers</div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Customers</div>
                   {customerResults.map((c) => (
                     <button
                       key={c.id}
@@ -514,8 +514,8 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
                         <Users size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">{c.name}</div>
-                        <div className="text-xs text-stone-500 dark:text-stone-400 truncate">{c.contact || ''} {c.city ? `· ${c.city}` : ''}</div>
+                        <div className="text-sm font-semibold text-foreground truncate">{c.name}</div>
+                        <div className="text-xs text-muted-foreground truncate">{c.contact || ''} {c.city ? `· ${c.city}` : ''}</div>
                       </div>
                     </button>
                   ))}
@@ -523,18 +523,18 @@ const GlobalSearch = ({ modules = [], hasRole = () => true }) => {
               )}
 
               {/* Search Tip */}
-              <div className="px-3 py-2 mt-2 border-t border-stone-200 dark:border-stone-700">
-                <p className="text-[10px] md:text-xs text-stone-500 dark:text-stone-400">
+              <div className="px-3 py-2 mt-2 border-t border-border">
+                <p className="text-[10px] md:text-xs text-muted-foreground">
                   Use arrow keys to navigate, Enter to select, Esc to close
                 </p>
               </div>
             </div>
           ) : apiLoading ? (
-            <div className="p-8 text-center text-stone-500 dark:text-stone-400">
+            <div className="p-8 text-center text-muted-foreground">
               <p className="text-sm font-semibold">Searching...</p>
             </div>
           ) : (
-            <div className="p-8 text-center text-stone-500 dark:text-stone-400">
+            <div className="p-8 text-center text-muted-foreground">
               <div className="text-4xl mb-2">🔍</div>
               <p className="text-sm font-semibold">No results found</p>
               <p className="text-xs mt-1">Try a different search term</p>

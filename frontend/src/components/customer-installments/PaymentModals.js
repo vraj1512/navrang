@@ -96,7 +96,7 @@ const ModalWrapper = ({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     <div
       ref={backdropRef}
       className={`fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn ${!isInteractable ? 'pointer-events-none' : ''}`}
-      style={{ zIndex: 9999 }}
+      style={{ zIndex: 80 }}
       onClick={handleBackdropClick}
       onMouseDown={handleMouseDown}
     >

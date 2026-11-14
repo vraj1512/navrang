@@ -154,7 +154,10 @@ const NotificationsRuntime = () => {
         bottom: 'max(1rem, calc(env(safe-area-inset-bottom) + 4.5rem))',
         left: '50%',
         transform: 'translateX(-50%)',
-        zIndex: 2147482000,
+        // Above the bottom nav (z-50) but BELOW every modal (z-60+): this pill
+        // used to sit at near-max z and covered the second card inside the
+        // Jewellery-cards sheet on phones.
+        zIndex: 55,
         width: 'min(420px, calc(100vw - 1.5rem))',
         display: 'flex',
         alignItems: 'center',
