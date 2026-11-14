@@ -11,6 +11,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { del, get, getApiBase, getApiErrorMessage, getApiFirmId, getApiFirmToken, post, put } from '../utils/api';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { getBatchList } from '../features/stock/stockBatchUtils';
+import HallmarkQueue from '../features/stock/HallmarkQueue';
 import {
   buildCentreAssignments, dispatchTotals, getDispatchCentres,
   getInitialReturnPieces, indiaDate, normalizeReturnHuid,
@@ -390,6 +391,7 @@ function CreateDispatch() {
 
         <div className="mx-auto grid max-w-7xl gap-5 px-3 py-5 md:px-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-5">
+            <HallmarkQueue />
             <section>
               <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold">1. Select stock batches</h2><span className="font-mono text-xs text-[#7A685C]">{selectedBatches.size} selected</span></div>
               <div className="flex gap-2 overflow-x-auto pb-2">

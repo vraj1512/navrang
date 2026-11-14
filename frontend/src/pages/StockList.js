@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Combine, Filter, ImageOff, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, Unlink, X } from 'lucide-react';
+import { AlertTriangle, Barcode, Boxes, Calendar, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Combine, Filter, ImageOff, Library, Link2, MapPin, Package, Pencil, Plus, Printer, RefreshCw, ScanLine, Search, Send, Tag, Tags, Trash2, Unlink, X } from 'lucide-react';
 import { get, post, del } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
@@ -152,6 +152,9 @@ export default function StockList() {
   const canMeltStock = isAdmin || hasModuleAccess('stock.melt');
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
+  const [locationStats, setLocationStats] = useState([]);
+  const [zplBusy, setZplBusy] = useState(() => new Set());
+  const [managerBusy, setManagerBusy] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [printingTags, setPrintingTags] = useState(() => new Set());
@@ -254,6 +257,9 @@ export default function StockList() {
     get('/stock/stats/summary')
       .then((res) => setStats(res.data || res))
       .catch(() => { /* stats are optional; ignore */ });
+    get('/stock/stats/by-location')
+      .then((res) => setLocationStats(Array.isArray(res.data) ? res.data : []))
+      .catch(() => { /* location chips are optional */ });
   }, []);
 
   useEffect(() => {
@@ -305,6 +311,60 @@ export default function StockList() {
       toast.error(e?.response?.data?.detail || 'Could not queue RFID tag');
     } finally {
       setPrintingTags((current) => {
+        const next = new Set(current);
+        next.delete(tagNumber);
+        return next;
+      });
+    }
+  }
+
+  async function downloadZpl(tagNumber) {
+    setZplBusy((current) => new Set(current).add(tagNumber));
+    try {
+      const res = await get(`/stock/${tagNumber}/zpl`);
+      const zpl = (res.data || res)?.zpl;
+      if (!zpl) throw new Error('No ZPL returned');
+      const blob = new Blob([zpl], { type: 'text/plain;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tag-${tagNumber}-label.zpl`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Barcode label for tag ${tagNumber} downloaded (Zebra ZD220, 81×12mm)`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || e?.message || 'Could not generate label');
+    } finally {
+      setZplBusy((current) => {
+        const next = new Set(current);
+        next.delete(tagNumber);
+        return next;
+      });
+    }
+  }
+
+  async function pushHuidsToManager(tagNumber) {
+    if (!window.confirm(`Copy tag ${tagNumber}'s piece HUIDs into the HUID Manager library? Existing library entries are left untouched.`)) return;
+    setManagerBusy((current) => new Set(current).add(tagNumber));
+    try {
+      const res = await post(`/stock/${tagNumber}/huids/to-manager`);
+      const data = res.data || res;
+      const pushed = (data?.pushed || []).length;
+      const already = (data?.already_in_manager || []).length;
+      const skipped = (data?.skipped_bis_july2026 || []).length;
+      const parts = [`${pushed} added to HUID Manager`];
+      if (already) parts.push(`${already} already there`);
+      if (skipped) parts.push(`${skipped} skipped (BIS July-2026 review)`);
+      toast.success(parts.join(' · '));
+      if (data?.also_on_other_tags && Object.keys(data.also_on_other_tags).length) {
+        toast.warning('Some HUIDs also appear on other tags — check the audit log');
+      }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not push HUIDs');
+    } finally {
+      setManagerBusy((current) => {
         const next = new Set(current);
         next.delete(tagNumber);
         return next;
@@ -544,6 +604,15 @@ export default function StockList() {
             <button onClick={load} className="p-2 rounded-lg hover:bg-stone-100" title="Refresh">
               <RefreshCw size={16} />
             </button>
+            <button
+              type="button"
+              onClick={() => navigate('/stock/tally')}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D]"
+              title="Stock tally (count stock by scanning)"
+              aria-label="Open stock tally"
+            >
+              <ClipboardCheck size={16} />
+            </button>
             {canEditStock && (
               <button
                 type="button"
@@ -583,6 +652,31 @@ export default function StockList() {
               <div className="text-xs text-stone-500 dark:text-stone-400">Showing</div>
               <div className="text-xl font-semibold">{total} matches</div>
             </div>
+          </div>
+        )}
+
+        {locationStats.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-500 dark:text-stone-400"><MapPin size={12} /> By location:</span>
+            {locationStats
+              .filter((l) => l._id)
+              .sort((a, b) => (b.count || 0) - (a.count || 0))
+              .map((l) => (
+                <button
+                  key={l._id}
+                  type="button"
+                  onClick={() => { setPage(1); setLocationFilter(locationFilter === l._id ? '' : l._id); }}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${locationFilter === l._id ? 'border-[#B58A3A] bg-[#F7EEDB] text-[#5C0E1B] dark:bg-[#3A2F1D] dark:text-[#C89B4B]' : 'border-[#E7DCC6] bg-card text-stone-600 hover:border-[#B58A3A] dark:border-[#3A2F26] dark:text-stone-300'}`}
+                  title={`${Number(l.total_weight || 0).toFixed(3)}g gross`}
+                >
+                  {l._id} · {l.count}
+                </button>
+              ))}
+            {locationStats.filter((l) => !l._id).map((l) => (
+              <span key="unassigned" className="rounded-full border border-dashed border-[#E7DCC6] px-2.5 py-1 text-xs text-stone-400 dark:border-[#3A2F26]" title="Items without a location">
+                Unassigned · {l.count}
+              </span>
+            ))}
           </div>
         )}
 
@@ -761,6 +855,28 @@ export default function StockList() {
                           aria-label={it.rfid_epc ? `RFID tag ${it.tag_number} is already encoded` : `Print RFID tag ${it.tag_number}`}
                         >
                           <Printer size={15} />
+                        </button>
+                      )}
+                      {canPrintStock && (
+                        <button
+                          onClick={() => downloadZpl(it.tag_number)}
+                          disabled={zplBusy.has(it.tag_number)}
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-stone-100 disabled:opacity-40"
+                          title="Download barcode label (ZPL for Zebra)"
+                          aria-label={`Download barcode label for tag ${it.tag_number}`}
+                        >
+                          <Barcode size={15} />
+                        </button>
+                      )}
+                      {isAdmin && Array.isArray(it.huids) && it.huids.length > 0 && (
+                        <button
+                          onClick={() => pushHuidsToManager(it.tag_number)}
+                          disabled={managerBusy.has(it.tag_number)}
+                          className="h-10 w-10 inline-flex items-center justify-center rounded hover:bg-[#E9D9B4]/40 dark:hover:bg-[#3A2F1D] text-[#7A591D] dark:text-[#C89B4B] disabled:opacity-40"
+                          title="Copy piece HUIDs into HUID Manager (admin)"
+                          aria-label={`Send tag ${it.tag_number} HUIDs to HUID Manager`}
+                        >
+                          <Library size={15} />
                         </button>
                       )}
                       {canEditStock && tagState === 'tag_printed' && (
