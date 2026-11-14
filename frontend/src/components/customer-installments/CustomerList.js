@@ -244,7 +244,7 @@ const CustomerList = ({
                               }}
                               className={`p-2.5 rounded-lg transition-colors duration-300 ${
                                 isSelected
-                                  ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] shadow-md'
+                                  ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C0E1B] dark:text-[#E8D9C4] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] shadow-md'
                                   : 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9] hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D] dark:hover:bg-muted'
                               }`}
                               title="Edit customer"

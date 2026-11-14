@@ -459,7 +459,7 @@ const OrderReports = () => {
                 onClick={() => setRangeKey(key)}
                 className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
                   rangeKey === key
-                    ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white shadow-sm'
+                    ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C0E1B] dark:text-[#E8D9C4] shadow-sm'
                     : 'bg-white dark:bg-stone-700 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-600 hover:bg-stone-50 dark:hover:bg-stone-600'
                 }`}
               >

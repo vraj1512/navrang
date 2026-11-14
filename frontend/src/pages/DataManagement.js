@@ -443,7 +443,7 @@ const DataManagement = () => {
                 }}
                 className={`p-3 rounded-lg border transition-colors ${
                   selectedCollection === collection.key
-                    ? 'bg-[#F1ECE3] text-white border-border dark:bg-[#2A231D] dark:border-border'
+                    ? 'bg-[#F1ECE3] text-[#5C0E1B] border-border dark:bg-[#2A231D] dark:text-[#E8D9C4] dark:border-border'
                     : 'bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-200 border-stone-300 dark:border-stone-600 hover:border-border dark:hover:border-border'
                 }`}
               >

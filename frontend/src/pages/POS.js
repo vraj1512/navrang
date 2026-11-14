@@ -926,7 +926,7 @@ export default function POS() {
                       👤 Individual
                     </button>
                     <button onClick={() => setCustomerType('firm')}
-                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-colors ${customerType === 'firm' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>
+                      className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-colors ${customerType === 'firm' ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C0E1B] dark:text-[#E8D9C4] shadow-sm' : 'text-stone-500 dark:text-stone-400'}`}>
                       🏢 Firm (GST)
                     </button>
                   </div>
