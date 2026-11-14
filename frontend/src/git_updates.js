@@ -2838,7 +2838,9 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(ui): sessions array guards stop /users ErrorBoundary; info toasts join house palette in both themes",commit:"0d5d961e"},
     {type:"feat",title:"ui(pwa): regenerate install screenshots from unified build, banner-free",commit:"ca5837c1"},
     {type:"fix",title:"fix(stock): register needs-hallmarking + stats/by-location before /{tag_number} catch-all (live 422)",commit:"2cf8466f"},
-    {type:"fix",title:"fix(hallmark): queue shows a retryable error instead of false 'all hallmarked' on failed fetch",commit:"7d9cb146"}
+    {type:"fix",title:"fix(hallmark): queue shows a retryable error instead of false 'all hallmarked' on failed fetch",commit:"7d9cb146"},
+    {type:"fix",title:"fix(csp): allow data:/blob: media so notification chimes are not blocked",commit:"b61193a6"},
+    {type:"fix",title:"fix(ui): version badge tracks changelog (v2.5); log hallmark hotfixes",commit:"1bf0c87b"}
   ]},
 ];
 export default GIT_UPDATES;
