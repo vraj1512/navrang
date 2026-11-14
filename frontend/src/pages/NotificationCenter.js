@@ -430,7 +430,7 @@ const NotificationCenter = () => {
       {showEditModal && selectedApproval && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60" onClick={() => setShowEditModal(false)}>
           <div className="bg-white dark:bg-stone-900 rounded-card shadow-card-lg w-full max-w-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="p-5 border-b border-stone-100 dark:border-white/10 flex items-center justify-between sticky top-0 bg-white dark:bg-stone-900">
+            <div className="p-5 border-b border-stone-100 dark:border-white/10 flex items-center justify-between sticky top-0 z-10 bg-white dark:bg-stone-900">
               <div>
                 <h2 className="font-bold text-stone-900 dark:text-white text-base">Edit &amp; Approve</h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{getSupplierName(selectedApproval)}</p>
