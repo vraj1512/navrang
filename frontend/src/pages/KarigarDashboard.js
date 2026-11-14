@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { Card } from '../components/ui/card';
 import { get } from '../utils/api';
+import AppLayout from '../components/AppLayout';
 import {
   LogOut, Moon, Sun, LayoutGrid, Activity, Clock,
   Sparkles, CheckCircle, Package, Wrench, AlertCircle
@@ -153,6 +154,7 @@ const KarigarDashboard = () => {
   };
 
   return (
+    <AppLayout>
     <div className="min-h-screen bg-muted">
       {/* Header */}
       <div className="bg-card border-b border-stone-200 dark:border-stone-700 sticky top-0 z-50">
@@ -346,6 +348,7 @@ const KarigarDashboard = () => {
         </div>
       </main>
     </div>
+    </AppLayout>
   );
 };
 
