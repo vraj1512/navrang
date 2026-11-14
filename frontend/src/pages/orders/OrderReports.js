@@ -284,25 +284,35 @@ const OrderReports = () => {
   const fetchAllOrders = useCallback(async () => {
     setOrdersLoading(true);
     try {
-      // Fetch up to 500 orders — sufficient for a small jewellery shop
-      const params = new URLSearchParams({ page: 1, page_size: 500 });
-      if (range.from_date) params.set('from_date', range.from_date);
-      if (range.to_date) params.set('to_date', range.to_date);
-      params.set('firm_id', currentFirmId);
-      const res = await get(`/orders?${params.toString()}`);
-      if (res && res.data) {
-        const orders = res.data.orders || res.data.items || [];
-        setAllOrders(orders);
-        // Overdue from server response (already filtered)
-        setOverdueOrders(
-          orders.filter((o) => {
-            const due = (o.expected_delivery_date || '').split('T')[0];
-            return (
-              due && due < today && o.status !== 'delivered' && o.status !== 'cancelled'
-            );
-          })
-        );
-      }
+      // Backend caps page_size at 100 (Query le=100) — asking for 500 in one
+      // shot returns 422 and the reports show empty. Page through up to 500.
+      const collected = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const params = new URLSearchParams({ page, page_size: 100 });
+        if (range.from_date) params.set('from_date', range.from_date);
+        if (range.to_date) params.set('to_date', range.to_date);
+        params.set('firm_id', currentFirmId);
+        const res = await get(`/orders?${params.toString()}`);
+        if (!res || !res.data) break;
+        const batch = res.data.orders || res.data.items || [];
+        collected.push(...batch);
+        totalPages = Math.min(res.data.total_pages || 1, 5);
+        if (batch.length === 0) break;
+        page += 1;
+      } while (page <= totalPages);
+      const orders = collected;
+      setAllOrders(orders);
+      // Overdue from server response (already filtered)
+      setOverdueOrders(
+        orders.filter((o) => {
+          const due = (o.expected_delivery_date || '').split('T')[0];
+          return (
+            due && due < today && o.status !== 'delivered' && o.status !== 'cancelled'
+          );
+        })
+      );
     } catch (err) {
       toast.error('Could not load orders. Showing available data.');
       console.error('orders fetch error:', err);
@@ -414,7 +424,7 @@ const OrderReports = () => {
               ← <span className="hidden sm:inline">Back</span>
             </button>
 
-            <h1 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-stone-900 dark:text-white flex-1 justify-center">
+            <h1 className="font-display flex items-center gap-2 text-lg sm:text-xl font-bold text-stone-900 dark:text-white flex-1 justify-center">
               <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
               Order Reports
             </h1>

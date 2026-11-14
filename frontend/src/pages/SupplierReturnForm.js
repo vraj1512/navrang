@@ -110,8 +110,20 @@ const SupplierReturnForm = () => {
   const fetchSupplierEntries = async (supplierId) => {
     try {
       setLoading(true);
-      const response = await get(`/jewellery-entries?supplier_id=${supplierId}&page_size=200`);
-      const entries = (response.data || response).items || [];
+      // Backend caps page_size at 100; walk pages so all entries are returnable.
+      const collected = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const response = await get(`/jewellery-entries?supplier_id=${supplierId}&page=${page}&page_size=100`);
+        const data = response.data || response;
+        const batch = data.items || [];
+        collected.push(...batch);
+        totalPages = data.total_pages || 1;
+        if (batch.length === 0) break;
+        page += 1;
+      } while (page <= totalPages && page <= 20);
+      const entries = collected;
       setEntries(entries);
 
       if (entries.length === 0) {
@@ -271,7 +283,7 @@ const SupplierReturnForm = () => {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-xl font-bold text-white">Supplier Return</h1>
+                <h1 className="font-display text-xl font-bold text-white">Supplier Return</h1>
                 <p className="text-sm text-destructive">Return faulty/damaged items</p>
               </div>
             </div>

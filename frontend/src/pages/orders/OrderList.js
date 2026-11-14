@@ -136,6 +136,9 @@ function dueDateClass(dateStr) {
 
 function OrderCard({ order, onRefresh }) {
   const navigate = useNavigate();
+  // IE1 firm badge below needs this; without it the whole /orders page
+  // crashes with "currentFirmId is not defined" as soon as one order renders.
+  const { currentFirmId } = useSecondFirm();
   const [expanded, setExpanded] = useState(false);
   const [markingReady, setMarkingReady] = useState(false);
 
@@ -470,7 +473,7 @@ export default function OrderList() {
       {/* ── Desktop header ─────────────────────────────────────────────────── */}
       <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
         <div>
-          <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Orders</h1>
+          <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Orders</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400">{total} total records</p>
         </div>
         <div className="flex items-center gap-3">
