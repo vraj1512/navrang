@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { getApiErrorMessage, post } from '../utils/api';
+import { getApiErrorMessage, post, get } from '../utils/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -33,6 +33,19 @@ const TrackOrder = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [order, setOrder] = useState(null);
   const [accessToken, setAccessToken] = useState(null);
+  const [statusInfo, setStatusInfo] = useState({});
+
+  // Public endpoint: customer-friendly status labels/descriptions from backend.
+  useEffect(() => {
+    get('/customer-portal/status-info')
+      .then((res) => {
+        const list = (res.data || res)?.statuses || [];
+        const map = {};
+        list.forEach((s) => { map[s.status] = s; });
+        setStatusInfo(map);
+      })
+      .catch(() => { /* fall back to built-in labels */ });
+  }, []);
 
   const handleTrack = async () => {
     if (!orderNumber.trim() || !customerPhone.trim()) {
@@ -108,6 +121,10 @@ const TrackOrder = () => {
   };
 
   const getStatusLabel = (status) => {
+    if (statusInfo[status]?.label) {
+      const s = statusInfo[status];
+      return `${s.icon ? s.icon + ' ' : ''}${s.label}`;
+    }
     const labels = {
       booked: 'Booked',
       in_progress: 'In Progress',

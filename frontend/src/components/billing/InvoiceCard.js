@@ -44,6 +44,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [detail, setDetail] = useState(null);
   const [linkedStock, setLinkedStock] = useState(null);
   const [showEinvoice, setShowEinvoice] = useState(false);
+  const [sellerConfig, setSellerConfig] = useState(null);
   const [irnDraft, setIrnDraft] = useState({ irn: '', ack_no: '', ack_date: '', signed_qr: '' });
   const [einvoiceSaving, setEinvoiceSaving] = useState(false);
   const fileInputRefs = useRef({});
@@ -381,6 +382,11 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                   color={invoice.e_invoice_status === 'Generated' ? 'green' : invoice.e_invoice_status === 'Cancelled' ? 'red' : 'blue'}
                   onClick={() => {
                     setShowEinvoice(true);
+                    if (!sellerConfig) {
+                      get('/einvoice/seller-config')
+                        .then((res) => setSellerConfig(res.data || res))
+                        .catch(() => { /* seller strip is informational */ });
+                    }
                     setIrnDraft({
                       irn: invoice.irn || '',
                       ack_no: invoice.ack_no || '',
@@ -664,6 +670,15 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
                 Status: {invoice.e_invoice_status || 'Not Generated'}
                 {invoice.ack_no && <span className="ml-auto opacity-70">Ack: {invoice.ack_no}</span>}
               </div>
+
+              {/* Seller registration used in the JSON (from backend config) */}
+              {sellerConfig?.gstin && (
+                <div className="rounded-xl bg-[#FBF8F1] dark:bg-[#241C18] border border-[#E7DCC6] dark:border-[#3A2F26] px-3 py-2 text-[11px] text-stone-600 dark:text-stone-300">
+                  <span className="font-semibold text-[#7A591D] dark:text-[#C89B4B]">Seller in JSON:</span>{' '}
+                  {sellerConfig.legal_name || sellerConfig.trade_name} · GSTIN <span className="font-mono">{sellerConfig.gstin}</span>
+                  {sellerConfig.location ? ` · ${sellerConfig.location}, ${sellerConfig.state_name || ''} ${sellerConfig.pincode || ''}` : ''}
+                </div>
+              )}
 
               {/* Step 1 — Download JSON */}
               <div className="border border-stone-200 rounded-xl p-3">

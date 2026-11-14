@@ -144,6 +144,7 @@ const inputStyle = {
 export default function WhatsAppTemplates() {
   const [templates, setTemplates] = useState([]);
   const [counts, setCounts] = useState({});
+  const [languages, setLanguages] = useState(LANGUAGES);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [open, setOpen] = useState(false);
@@ -180,6 +181,14 @@ export default function WhatsAppTemplates() {
       const d = r.data || r;
       setTemplates(d.templates || []);
       setCounts(d.counts || {});
+      // Language list comes from the backend so the studio never drifts from
+      // what the shop actually writes in; fall back to the built-in list.
+      get('/whatsapp/templates/languages')
+        .then((lr) => {
+          const langs = (lr.data || lr)?.languages;
+          if (Array.isArray(langs) && langs.length) setLanguages(langs);
+        })
+        .catch(() => { /* keep built-in list */ });
     } catch (err) {
       setLoadError(getApiErrorMessage(err, 'Could not reach Meta for the template list'));
     } finally {
@@ -367,7 +376,7 @@ export default function WhatsAppTemplates() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Language">
                 <select style={inputStyle} value={draft.language} onChange={(e) => patch('language', e.target.value)}>
-                  {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+                  {languages.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
                 </select>
               </Field>
               <Field label="Category" hint="Utility for order news, marketing for offers">

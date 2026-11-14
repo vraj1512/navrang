@@ -351,6 +351,9 @@ export default function R2ImageManager() {
   // Duplicates tab
   const [duplicates, setDuplicates] = useState(null); // null = not loaded
   const [duplicatesLoading, setDuplicatesLoading] = useState(false);
+  const [dupCheckUrl, setDupCheckUrl] = useState('');
+  const [dupCheckBusy, setDupCheckBusy] = useState(false);
+  const [dupCheckResult, setDupCheckResult] = useState(null);
 
   // Supplier filter (applies to entries + vouchers tabs)
   const [suppliers, setSuppliers] = useState([]);
@@ -453,6 +456,22 @@ export default function R2ImageManager() {
     }
   }, [tab, currentFirmId]); // eslint-disable-line
 
+  const runDuplicateCheck = async (e) => {
+    e?.preventDefault?.();
+    const url = dupCheckUrl.trim();
+    if (!url || dupCheckBusy) return;
+    setDupCheckBusy(true);
+    setDupCheckResult(null);
+    try {
+      const res = await get('/r2/duplicate-check', { params: { image_url: url } });
+      setDupCheckResult(res.data || res);
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Duplicate check failed — paste an image URL or R2 key');
+    } finally {
+      setDupCheckBusy(false);
+    }
+  };
+
   const runOrphanedScan = async () => {
     setOrphanedLoading(true);
     setOrphaned(null);
@@ -531,7 +550,7 @@ export default function R2ImageManager() {
   const saveEntryImageRotation = async (image, rotation) => {
     if (!image?.entry_id) return true;
     try {
-      await put('/entry-image-rotations', {
+      await put('/r2/entry-image-rotations', {
         entry_id: image.entry_id,
         item_index: image.item_index,
         image_index: image.image_index,
@@ -855,6 +874,47 @@ export default function R2ImageManager() {
                 Files with identical content (same bytes, possibly different filenames). Only counts uploads made
                 after the hash was enabled — older uploads have no hash and will not appear here.
               </p>
+
+              {/* Single-image check (GET /r2/duplicate-check) */}
+              <form onSubmit={runDuplicateCheck} className="flex flex-col sm:flex-row gap-2 rounded-card border border-[#E7DCC6] dark:border-[#3A2F26] bg-card p-3 shadow-card">
+                <input
+                  value={dupCheckUrl}
+                  onChange={(e) => setDupCheckUrl(e.target.value)}
+                  placeholder="Check one image: paste its URL, /api/images/… path, or R2 key"
+                  className="flex-1 rounded-xl border border-[#E7DCC6] dark:border-[#3A2F26] bg-white dark:bg-[#241C18] px-3 py-2 text-sm outline-none focus:border-[#B58A3A] dark:text-stone-100"
+                  aria-label="Image URL or key to check"
+                />
+                <button
+                  type="submit"
+                  disabled={dupCheckBusy || !dupCheckUrl.trim()}
+                  className="rounded-xl bg-[#5C0E1B] px-4 py-2 text-sm font-semibold text-[#F7F0E2] hover:bg-[#7A1F2E] disabled:opacity-40"
+                >
+                  {dupCheckBusy ? 'Checking…' : 'Check duplicates'}
+                </button>
+              </form>
+              {dupCheckResult && (
+                <div className="rounded-card border border-[#E7DCC6] dark:border-[#3A2F26] bg-card p-3 shadow-card">
+                  {dupCheckResult.md5 === null ? (
+                    <p className="text-xs text-[#7A591D] dark:text-[#C89B4B]">{dupCheckResult.note || 'This file predates MD5 hashing — re-upload it to enable dedup.'}</p>
+                  ) : dupCheckResult.count === 0 ? (
+                    <p className="text-xs font-semibold text-[hsl(var(--success))] flex items-center gap-1.5"><CheckCircle size={14} /> Unique — no other upload shares this file's bytes.</p>
+                  ) : (
+                    <>
+                      <p className="text-xs font-semibold text-destructive mb-2">{dupCheckResult.count} identical cop{dupCheckResult.count !== 1 ? 'ies' : 'y'} found · MD5 <span className="font-mono">{dupCheckResult.md5}</span></p>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                        {(dupCheckResult.duplicates || []).map((f) => (
+                          <Thumbnail
+                            key={f.key}
+                            presignedUrl={`/api/images/${f.key}`}
+                            description={`${f.key} · ${fmtBytes(f.size_bytes)}`}
+                            onClick={() => openModal(`/api/images/${f.key}`, f.key)}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
               {duplicatesLoading && <Spinner label="Scanning for duplicates…" />}
               {!duplicatesLoading && duplicates && duplicates.groups?.length === 0 && (
                 <div className="flex flex-col items-center py-12 gap-3 text-[hsl(var(--success))]">
