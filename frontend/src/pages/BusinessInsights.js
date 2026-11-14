@@ -174,7 +174,7 @@ export default function BusinessInsights() {
               </div>
               <div className="max-h-96 overflow-auto">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
+                  <thead className="sticky top-0 z-10 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                     <tr><th className="px-2 py-2">Tag</th><th className="px-2 py-2">Item</th><th className="px-2 py-2">Purity</th><th className="px-2 py-2">Net</th><th className="px-2 py-2">Age</th><th className="px-2 py-2">Entered</th></tr>
                   </thead>
                   <tbody>
@@ -217,7 +217,7 @@ export default function BusinessInsights() {
           <Card title={`Supplier activity (${suppliers.count})`}>
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
+                <thead className="sticky top-0 z-10 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                   <tr><th className="px-2 py-2">Supplier</th><th className="px-2 py-2">Entries</th><th className="px-2 py-2">Fine from entries</th><th className="px-2 py-2">Settlements</th><th className="px-2 py-2">Fine settled</th><th className="px-2 py-2">Cash settled</th><th className="px-2 py-2">Last entry</th></tr>
                 </thead>
                 <tbody>
@@ -260,7 +260,7 @@ export default function BusinessInsights() {
           <Card title={`Recent activity (${audit.count})`}>
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
+                <thead className="sticky top-0 z-10 bg-stone-50 text-left text-xs uppercase text-stone-500 dark:text-stone-400">
                   <tr><th className="px-2 py-2">When</th><th className="px-2 py-2">Action</th><th className="px-2 py-2">Type</th><th className="px-2 py-2">By</th><th className="px-2 py-2">Firm</th></tr>
                 </thead>
                 <tbody>

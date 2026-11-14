@@ -652,7 +652,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       {showEinvoice && (
         <Modal onClose={() => setShowEinvoice(false)} z={60} align="end-mobile" backdropClass="bg-black/40 backdrop-blur-sm" className="p-3">
           <div className="bg-card rounded-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-card-lg" onClick={e => e.stopPropagation()}>
-            <div className="sticky top-0 bg-card border-b border-stone-100 px-5 py-3 flex items-center justify-between">
+            <div className="sticky top-0 z-10 bg-card border-b border-stone-100 px-5 py-3 flex items-center justify-between">
               <div>
                 <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><ReceiptIcon size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> E-Invoice (NIC IRP)</div>
                 <div className="text-xs text-stone-500 dark:text-stone-400">{invoice.invoice_number} · GSTIN: {invoice.customer_gstin}</div>
