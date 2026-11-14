@@ -2855,7 +2855,8 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(ui): lift every modal, sheet and overlay above the mobile bottom nav",commit:"78eb1a3f"},
     {type:"fix",title:"fix(updates): stop doubling the Example: label on generated examples",commit:"3ef5a64e"},
     {type:"fix",title:"fix(ui): remove blanket .fixed/.sticky z-index:50 that flattened the whole z ladder",commit:"f529fd3d"},
-    {type:"fix",title:"fix(ui): explicit z-10 on sticky table headers and modal headers",commit:"98456f7c"}
+    {type:"fix",title:"fix(ui): explicit z-10 on sticky table headers and modal headers",commit:"98456f7c"},
+    {type:"fix",title:"fix(a11y): let Radix own confirm-dialog title/description ids",commit:"7b5b2af9"}
   ]},
 ];
 export default GIT_UPDATES;

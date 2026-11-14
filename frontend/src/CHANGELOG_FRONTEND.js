@@ -650,7 +650,7 @@ const CHANGELOG = [
       {
         emoji: '🛡️',
         what: 'Every confirm box introduces itself',
-        eli5: 'Screen readers need every confirmation pop-up to announce its question. Any confirm box missing a title now says "Are you sure?" instead of staying silent.',
+        eli5: 'Screen readers need every confirmation pop-up to announce its question. Any confirm box missing a title now says "Are you sure?" instead of staying silent — and the question and its details are now properly wired to the pop-up itself, so the announcement is always right.',
       },
     ],
   },
