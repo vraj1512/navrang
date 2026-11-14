@@ -1,9 +1,12 @@
-# Navrang Jewellers ERP — App Design System (Modern Luxe)
+# Navrang Jewellers ERP — App Design System (Modern Luxe · Boutique Edition)
 
 > Goal: a MODERN, award-tier jewellery ERP app. Soft rounded cards, big numbers,
 > soft warm shadows, generous whitespace — in the family of premium consumer
 > app UIs — but with a warm cream + gold + deep-wine luxury palette that reads
 > unmistakably as a high-end jeweller, not a generic SaaS/fintech dashboard.
+> Owner direction (Nov 2026): this serves a ₹50cr house — it must feel like a
+> boutique ledger, not a flat productivity tool. Serif display headlines,
+> gold-foil depth on hero surfaces, and the shop's emoji warmth are all IN.
 > NOTE: the printed invoice PDF is a SEPARATE editorial design and is NOT
 > governed by this file. This system is for the APP screens only.
 
@@ -46,16 +49,18 @@ glassmorphism-for-its-own-sake, never a cold blue/teal fintech look.
 
 ## 3. Typography Rules
 
-- **Headlines & big numbers:** a bold geometric sans — Space Grotesk (already
-  loaded) or Inter Tight at 600–700. Big, confident hero figures (today's
-  sales, balances) like the reference mockups' large numerals. Tight tracking.
+- **Display headlines (page titles, greeting, brand):** Fraunces serif
+  (`font-display`), 500–600, optical sizing on. This is the boutique signature.
+- **Big numbers:** JetBrains Mono 700, tabular — hero figures (today's sales,
+  balances) stay mono so digits align and read as ledger figures.
 - **Body / UI:** Inter Tight, 400/500/600.
 - **Data / mono:** JetBrains Mono — invoice numbers (NJ/1/INV/0847), weights
   (grams), gold rates (₹7,142/g), HUID codes, phone numbers. Always
   `font-variant-numeric: tabular-nums` in lists/tables.
 - Sentence case for headers, not Title Case. Small uppercase wide-tracked
   labels (0.08–0.14em) for eyebrows/section labels, in ink-mute or gold.
-- No serif in the app (serif belongs to the separate invoice PDF, not here).
+- Serif is for DISPLAY moments only (h1/page titles/brand). Never body text,
+  never table cells, never buttons.
 
 ## 4. Component Stylings
 
@@ -63,9 +68,14 @@ glassmorphism-for-its-own-sake, never a cold blue/teal fintech look.
   (e.g. `0 6px 20px rgba(60,40,20,0.06), 0 2px 6px rgba(60,40,20,0.04)`),
   no hard border (or a 1px `line` only when on white-on-white). Generous inner
   padding (20–24px). This soft rounded card is the primary building block.
-- **Hero / dark cards:** `wine` background, cream text, gold accents — used for
-  the single most important stat or the primary CTA card (like the black hero
-  cards in the references). One per screen, max two.
+- **Hero / dark cards:** `wine` background with a subtle depth gradient
+  (`#6E1424 → #5C0E1B → #430A14`), cream text, gold accents, a 1px gold-tinted
+  border and a faint top-left foil sheen — used for the single most important
+  stat or the primary CTA card. One per screen, max two.
+- **Gold foil:** the ONE hero action may use a metallic gold gradient
+  (`#D9B36A → #B58A3A → #9C7530`) with inset highlight. Stat tiles get a 2px
+  gold hairline across the top edge. Gold hairline + ◆ divider under display
+  headlines. Foil is jewelry-shop craft, not decoration spam.
 - **Buttons:** primary = `wine` fill, cream text, radius 12–14px, soft shadow,
   pressed = `wine-soft` + slight scale(0.98). Secondary = `surface` with `line`
   border, ink text. Gold reserved for ONE hero action per screen, not every
@@ -80,7 +90,10 @@ glassmorphism-for-its-own-sake, never a cold blue/teal fintech look.
 - **Lists / rows:** avatar/icon squircle + name + value right-aligned in mono;
   soft row hover (`surface-sunk`); no heavy table rules — whitespace separates.
 - **Icons:** one consistent stroke weight, ink or gold, no multicolor icon
-  sets, no literal emoji in product chrome.
+  sets. Emoji ARE allowed and encouraged as warm content accents (💎 entries,
+  💰 settlements, 📦 returns, 🔥 live activity, ✨ AI hints, type badges on
+  Updates) — owner's explicit preference. Keep them in content, sized
+  consistently, `aria-hidden` when decorative.
 - **Badges:** small rounded, `gold-soft`/`ink` for neutral, `owed`/`paid` tints
   for money states. No bright saturated default badge colors.
 
@@ -123,7 +136,9 @@ glassmorphism-for-its-own-sake, never a cold blue/teal fintech look.
 - No rainbow per-category colors.
 - No pure white background (use warm `#F7F4EF`) or pure black dark cards
   (use `wine`).
-- No serif headlines in the app.
+- No serif in body text, tables, or buttons (display headlines only).
+- No flat "productivity-tool" minimalism: every primary surface needs its
+  warm shadow, hairline, or foil detail. Cheap-flat is the failure mode.
 - No lorem ipsum, no "Acme Corp" names, no AI clichés (Elevate/Seamless/etc.).
 - No `#` dead links, no `window.alert()` errors.
 

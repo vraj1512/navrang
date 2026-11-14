@@ -1,53 +1,55 @@
-/* Base Card */
+/* CardV2 — one card system: Directory surface, warm Counter shadows.
+   Elevation levels map onto the house warm shadow ramp. */
 .card {
-  background: white;
-  border-radius: 12px;
+  background: var(--nj-surface, #FFFFFF);
+  border: 1px solid #E7DCC6;
+  border-radius: 18px;
   overflow: hidden;
   transition:
     box-shadow var(--motion-dur-fast) var(--motion-ease-out),
     transform var(--motion-dur-fast) var(--motion-ease-out);
 }
 
-/* Elevation levels (Material Design) */
+html.dark .card {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Elevation levels — warm ink shadows only */
 .card-elevation-0 {
   box-shadow: none;
 }
 
 .card-elevation-1 {
-  box-shadow:
-    0 1px 3px rgba(0,0,0,0.12),
-    0 1px 2px rgba(0,0,0,0.24);
+  box-shadow: 0 6px 20px rgba(60, 40, 20, 0.06);
 }
 
 .card-elevation-2 {
-  box-shadow:
-    0 3px 6px rgba(0,0,0,0.16),
-    0 3px 6px rgba(0,0,0,0.23);
+  box-shadow: 0 8px 24px rgba(60, 40, 20, 0.08);
 }
 
 .card-elevation-3 {
-  box-shadow:
-    0 10px 20px rgba(0,0,0,0.19),
-    0 6px 6px rgba(0,0,0,0.23);
+  box-shadow: 0 14px 34px rgba(60, 40, 20, 0.10);
 }
 
 .card-elevation-4 {
-  box-shadow:
-    0 14px 28px rgba(0,0,0,0.25),
-    0 10px 10px rgba(0,0,0,0.22);
+  box-shadow: 0 18px 44px rgba(60, 40, 20, 0.12);
 }
 
 .card-elevation-5 {
-  box-shadow:
-    0 19px 38px rgba(0,0,0,0.30),
-    0 15px 12px rgba(0,0,0,0.22);
+  box-shadow: 0 24px 56px rgba(60, 40, 20, 0.14);
+}
+
+html.dark .card-elevation-1,
+html.dark .card-elevation-2,
+html.dark .card-elevation-3,
+html.dark .card-elevation-4,
+html.dark .card-elevation-5 {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 /* Hover effect */
 .card-hover:hover {
-  box-shadow:
-    0 10px 20px rgba(0,0,0,0.19),
-    0 6px 6px rgba(0,0,0,0.23);
+  box-shadow: 0 10px 28px rgba(60, 40, 20, 0.10), 0 3px 8px -2px rgba(60, 40, 20, 0.06);
 }
 
 /* Interactive card (clickable) */
@@ -80,20 +82,24 @@
 /* Card Header */
 .card-header {
   padding: 20px 24px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid #F0E8D6;
+}
+
+html.dark .card-header {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
 }
 
 .card-title {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--nj-ink, #1F1612);
   margin: 0;
   line-height: 1.4;
 }
 
 .card-description {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: var(--nj-ink-mute, #8A7565);
   margin: 4px 0 0;
   line-height: 1.5;
 }
@@ -106,10 +112,14 @@
 /* Card Footer */
 .card-footer {
   padding: 16px 24px;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid #F0E8D6;
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+html.dark .card-footer {
+  border-top-color: rgba(255, 255, 255, 0.07);
 }
 
 /* Compact variants */
@@ -128,18 +138,14 @@
 /* Mobile adjustments */
 @media (max-width: 640px) {
   .card-header {
-    padding: 16px;
+    padding: 16px 18px;
   }
 
   .card-content {
-    padding: 16px;
+    padding: 18px;
   }
 
   .card-footer {
-    padding: 12px 16px;
-  }
-
-  .card-title {
-    font-size: 1.125rem;
+    padding: 14px 18px;
   }
 }

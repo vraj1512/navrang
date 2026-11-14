@@ -279,6 +279,41 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   font-size: 0.875rem !important;
 }
 
+/* Dark theme: sonner's own vars stay light unless overridden — the draft
+   restore toast rendered white-on-white in dark mode. House warm-dark card. */
+html.dark [data-sonner-toast] {
+  --normal-bg: #241C18;
+  --normal-border: #3A2E26;
+  --normal-text: #F3E6CC;
+  background: #241C18 !important;
+  border-color: #3A2E26 !important;
+  color: #F3E6CC !important;
+}
+html.dark [data-sonner-toast] [data-title] { color: #F3E6CC !important; }
+html.dark [data-sonner-toast] [data-description] { color: #C4A882 !important; }
+html.dark [data-sonner-toast] [data-button] {
+  background: #B58A3A !important;
+  color: #241608 !important;
+}
+html.dark [data-sonner-toast] [data-cancel] {
+  background: #2C221D !important;
+  color: #C4A882 !important;
+}
+html.dark [data-sonner-toast] [data-close-button] {
+  background: #2C221D !important;
+  border-color: #3A2E26 !important;
+  color: #C4A882 !important;
+}
+html.dark [data-sonner-toast][data-type="success"] {
+  background: #123F26 !important; border-color: #1F6A3F !important; color: #D9EFE1 !important;
+}
+html.dark [data-sonner-toast][data-type="error"] {
+  background: #400909 !important; border-color: #8A1414 !important; color: #F6E4E4 !important;
+}
+html.dark [data-sonner-toast][data-type="warning"] {
+  background: #3A2F1D !important; border-color: #9C7530 !important; color: #EBDCB6 !important;
+}
+
 @media (max-width: 640px) {
   [data-sonner-toast] {
     width: calc(100vw - 2rem) !important;

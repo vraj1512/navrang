@@ -45,10 +45,10 @@ const renderApp = () => {
 
 const renderRecoveryScreen = () => {
   root.render(
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f8fafc', fontFamily: 'system-ui, sans-serif' }}>
-      <section style={{ width: 'min(420px, 100%)', padding: 24, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-        <h1 style={{ margin: '0 0 10px', fontSize: 22, color: '#0f172a' }}>App recovery</h1>
-        <p style={{ margin: '0 0 18px', lineHeight: 1.5, color: '#475569' }}>Safari repeatedly restarted the app. Cached files have been disabled to stop the loop.</p>
+    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#FBF8F1', fontFamily: 'system-ui, sans-serif' }}>
+      <section style={{ width: 'min(420px, 100%)', padding: 24, background: '#fff', border: '1px solid #E7DCC6', borderRadius: 8 }}>
+        <h1 style={{ margin: '0 0 10px', fontSize: 22, color: '#1F1612' }}>App recovery</h1>
+        <p style={{ margin: '0 0 18px', lineHeight: 1.5, color: '#5C4A3F' }}>Safari repeatedly restarted the app. Cached files have been disabled to stop the loop.</p>
         <button
           type="button"
           onClick={() => {

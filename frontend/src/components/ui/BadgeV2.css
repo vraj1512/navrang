@@ -27,36 +27,44 @@
 
 /* Variant: Default */
 .badge-default {
-  background: #f3f4f6;
-  color: #374151;
+  background: #F1ECE3;
+  color: #5C4A3F;
 }
 
-/* Variant: Success */
+/* Variant: Success — paid green */
 .badge-success {
-  background: #dcfce7;
-  color: #166534;
+  background: #E4EFE8;
+  color: #1F6A3F;
 }
 
-/* Variant: Warning */
+/* Variant: Warning — house gold */
 .badge-warning {
-  background: #fef3c7;
-  color: #92400e;
+  background: #F5EEDC;
+  color: #7A591D;
 }
 
-/* Variant: Error */
+/* Variant: Error — owed red */
 .badge-error {
-  background: #fee2e2;
-  color: #991b1b;
+  background: #F6E4E4;
+  color: #8A1414;
 }
 
-/* Variant: Info */
+/* Variant: Info — warm ink */
 .badge-info {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #F1ECE3;
+  color: #5C4A3F;
 }
 
-/* Variant: Primary */
+/* Variant: Primary — house wine */
 .badge-primary {
-  background: #ede7f6;
-  color: #6200EE;
+  background: #F1E4E6;
+  color: #5C0E1B;
 }
+
+/* After hours */
+html.dark .badge-default { background: #2A231D; color: #CBBBA9; }
+html.dark .badge-success { background: #123F26; color: #8FC4A6; }
+html.dark .badge-warning { background: #3A2F1D; color: #C89B4B; }
+html.dark .badge-error { background: #400909; color: #D99A9A; }
+html.dark .badge-info { background: #2A231D; color: #CBBBA9; }
+html.dark .badge-primary { background: #3A0912; color: #C98F98; }
