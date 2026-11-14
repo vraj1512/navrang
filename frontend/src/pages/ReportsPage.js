@@ -5,6 +5,8 @@ import { get } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
+import SupplierActivity from '../features/reports/SupplierActivity';
+import { useSecondFirm } from '../contexts/SecondFirmContext';
 
 const fmt = n => `₹${Math.round(n || 0).toLocaleString('en-IN')}`;
 const fmtL = n => {
@@ -67,6 +69,7 @@ const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov
 
 export default function ReportsPage() {
   const navigate = useNavigate();
+  const { currentFirmId } = useSecondFirm();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -265,6 +268,9 @@ export default function ReportsPage() {
             </div>
           </div>
         )}
+
+        {/* Karigar activity (server-side, follows month picker) */}
+        <SupplierActivity firmId={currentFirmId} />
 
         {/* Recent Invoices */}
         {!loading && invoices.length > 0 && (

@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import { get, post, put } from '../utils/api';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
+import { useAuth } from '../contexts/AuthContext';
 
 const fmtINR = (v) =>
   '₹' + parseFloat(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -37,6 +38,22 @@ const StatusBadge = ({ status, daysOld }) => {
 const CustomerDebits = () => {
   const navigate = useNavigate();
   const { currentFirmId } = useSecondFirm();
+  const { isAdmin } = useAuth();
+  const [refreshingOverdue, setRefreshingOverdue] = useState(false);
+
+  const refreshOverdue = async () => {
+    if (refreshingOverdue) return;
+    setRefreshingOverdue(true);
+    try {
+      const res = await post('/customer-debits/update-overdue', {});
+      toast.success(`${res?.updated ?? res?.data?.updated ?? 0} debits re-checked for overdue status`);
+      fetchDebits();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not refresh overdue statuses');
+    } finally {
+      setRefreshingOverdue(false);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState('debits');
   const [debits, setDebits] = useState([]);
@@ -112,8 +129,13 @@ const CustomerDebits = () => {
 
   const handleReminderAction = async (reminderId, action) => {
     try {
-      await put(`/payment-reminders/${reminderId}/${action}`);
-      toast.success(action === 'mark-paid' ? 'Marked paid' : 'Reminder cancelled');
+      // mark-sent requires notification_type (backend reminders.py); the
+      // manual path records a WhatsApp reminder the owner sent themselves.
+      const url = action === 'mark-sent'
+        ? `/payment-reminders/${reminderId}/mark-sent?notification_type=whatsapp&success=true`
+        : `/payment-reminders/${reminderId}/${action}`;
+      await put(url);
+      toast.success(action === 'mark-paid' ? 'Marked paid' : action === 'mark-sent' ? 'Marked as sent' : 'Reminder cancelled');
       fetchReminders();
     } catch (error) {
       toast.error(error?.response?.data?.detail || `Failed to ${action.replace('-', ' ')}`);
@@ -483,7 +505,7 @@ const CustomerDebits = () => {
             </div>
             {(activeTab === 'debits' || activeTab === 'reminders') && (
               <div className="flex gap-1.5 flex-wrap">
-                {(activeTab === 'reminders' ? ['all', 'pending', 'sent', 'paid', 'cancelled'] : ['all', 'pending', 'partial', 'overdue', 'paid']).map(s => (
+                {(activeTab === 'reminders' ? ['all', 'pending', 'failed', 'sent', 'paid', 'cancelled'] : ['all', 'pending', 'partial', 'overdue', 'paid']).map(s => (
                   <Button
                     key={s} size="sm"
                     variant={statusFilter === s ? 'default' : 'outline'}
@@ -493,6 +515,18 @@ const CustomerDebits = () => {
                     {s}
                   </Button>
                 ))}
+                {activeTab === 'debits' && isAdmin() && (
+                  <Button
+                    size="sm" variant="outline"
+                    onClick={refreshOverdue}
+                    disabled={refreshingOverdue}
+                    className="text-xs border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B]"
+                    title="Re-check every debit against its due date now"
+                  >
+                    <Clock className="h-3 w-3 mr-1" />
+                    {refreshingOverdue ? 'Checking…' : 'Refresh overdue'}
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -696,6 +730,7 @@ const CustomerDebits = () => {
                         </Badge>
                       )}
                       {r.status === 'sent' && <Badge className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#1F1612] dark:text-[#F1EAE0] text-xs">Sent</Badge>}
+                      {r.status === 'failed' && <Badge className="bg-[hsl(var(--destructive)/0.08)] text-destructive dark:bg-[hsl(var(--destructive)/0.1)] text-xs">Failed</Badge>}
                       {r.status === 'paid' && <Badge className="bg-[hsl(var(--success))] text-white text-xs">Paid</Badge>}
                       {r.status === 'cancelled' && <Badge className="bg-stone-400 text-white text-xs">Cancelled</Badge>}
                       {r.reminder_type === 'installment' && <Badge className="bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] text-xs">Auto · Installment</Badge>}
@@ -705,7 +740,18 @@ const CustomerDebits = () => {
                     </div>
                   </div>
                   {['pending', 'sent', 'failed'].includes(r.status) && (
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex gap-2 shrink-0 flex-wrap justify-end">
+                      {['pending', 'failed'].includes(r.status) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleReminderAction(r.id, 'mark-sent')}
+                          className="border-[#D9C9A8] dark:border-[#4A3D2A] text-[#7A591D] dark:text-[#C89B4B]"
+                          title="Record that you reminded this customer yourself"
+                        >
+                          <Bell className="h-3 w-3 mr-1" /> Mark sent
+                        </Button>
+                      )}
                       <Button size="sm" onClick={() => handleReminderAction(r.id, 'mark-paid')} className="bg-[hsl(var(--success))] hover:bg-[hsl(var(--success))] text-white">
                         <CheckCircle2 className="h-3 w-3 mr-1" /> Paid
                       </Button>

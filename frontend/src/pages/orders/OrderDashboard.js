@@ -9,6 +9,7 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { get } from '../../utils/api';
+import PaymentsToday from '../../features/orders/PaymentsToday';
 import {
   Package,
   AlertCircle,
@@ -217,6 +218,9 @@ const OrderDashboard = () => {
 
       <PullToRefresh onRefresh={handleRefresh} pullingContent="">
         <div className="px-4 py-6 max-w-7xl mx-auto space-y-6">
+
+          {/* ── Today's payments + receipt/order lookup ── */}
+          <PaymentsToday firmId={currentFirmId} />
 
           {/* ── Today's snapshot strip ── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { get } from '../../utils/api';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
+import SalesAnalytics from '../../features/orders/SalesAnalytics';
 import { toast } from 'sonner';
 import {
   BarChart3,
@@ -660,6 +661,9 @@ const OrderReports = () => {
             </div>
           )}
         </div>
+
+        {/* ── Server-side sales analytics + pending collections ── */}
+        <SalesAnalytics firmId={currentFirmId} fromDate={range.from_date} toDate={range.to_date} rangeLabel={range.label} />
 
         {/* ── Overdue Orders ── */}
         <div className="bg-white dark:bg-stone-800 rounded-xl shadow-sm border border-stone-200 dark:border-stone-700 p-4 sm:p-6">
