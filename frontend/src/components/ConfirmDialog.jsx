@@ -55,16 +55,12 @@ const ConfirmDialog = ({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent
-        role="alertdialog"
-        aria-labelledby="confirm-dialog-title"
-        aria-describedby="confirm-dialog-description"
-      >
+      <AlertDialogContent role="alertdialog">
         <AlertDialogHeader>
-          <AlertDialogTitle id="confirm-dialog-title" className="font-display text-foreground">
+          <AlertDialogTitle className="font-display text-foreground">
             {title || 'Are you sure?'}
           </AlertDialogTitle>
-          <AlertDialogDescription id="confirm-dialog-description" className="text-muted-foreground whitespace-pre-line">
+          <AlertDialogDescription className="text-muted-foreground whitespace-pre-line">
             {description || 'Please confirm this action.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
