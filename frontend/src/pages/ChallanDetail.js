@@ -341,7 +341,7 @@ export default function ChallanDetail() {
                           ir[idx] = { ...ir[idx], item_idx: idx, returned_weight: e.target.value };
                           return { ...f, items_returned: ir };
                         })}
-                        className="w-full px-2 py-1.5 border border-stone-200 dark:border-stone-600 rounded-lg text-sm dark:bg-stone-600 dark:text-white"
+                        className="w-full px-2 py-1.5 border border-border rounded-lg text-sm bg-card text-foreground"
                       />
                     </div>
                     <div>
@@ -354,7 +354,7 @@ export default function ChallanDetail() {
                           return { ...f, items_returned: ir };
                         })}
                         placeholder="e.g. 14 Payal rings"
-                        className="w-full px-2 py-1.5 border border-stone-200 dark:border-stone-600 rounded-lg text-sm dark:bg-stone-600 dark:text-white"
+                        className="w-full px-2 py-1.5 border border-border rounded-lg text-sm bg-card text-foreground"
                       />
                     </div>
                   </div>
