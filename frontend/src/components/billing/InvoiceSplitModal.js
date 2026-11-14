@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, RefreshCw, Scissors, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { post } from '../../utils/api';
+import Modal from '../ui/Modal';
 import {
   buildSafeSplitAllocationSuggestion,
   calculateSplitInvoicePreviews,
@@ -9,7 +10,7 @@ import {
 
 const number = value => Number.isFinite(Number.parseFloat(value)) ? Number.parseFloat(value) : 0;
 const fmt = value => number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const inputClass = 'h-10 w-full rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-800 dark:text-stone-100 outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]';
+const inputClass = 'h-10 w-full rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-800 dark:bg-[#2A211B] dark:text-stone-100 outline-none focus:border-[#D9C9A8] dark:focus:border-[#4A3D2A]';
 
 export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
   const [selected, setSelected] = useState(() => new Set());
@@ -97,7 +98,7 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <Modal onClose={() => !saving && onClose()} dismissible={!saving} z={70} align="end" className="p-0 sm:p-4">
       <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl bg-card shadow-card-lg sm:rounded-xl" onMouseDown={event => event.stopPropagation()}>
         <header className="flex items-start justify-between border-b border-stone-200 px-4 py-3 sm:px-5">
           <div><div className="flex items-center gap-2 text-sm font-bold text-stone-900 dark:text-stone-100"><Scissors size={17} /> Split finalized invoice</div><p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">{invoice.invoice_number} keeps its number; the moved items get the next {firmId} number.</p></div>
@@ -147,6 +148,6 @@ export default function InvoiceSplitModal({ invoice, onClose, onSplit }) {
           <button onClick={submit} disabled={saving || !selectedIndexes.length || selectedIndexes.length >= items.length} className="flex h-10 items-center gap-2 rounded-md bg-[#B58A3A] px-4 text-xs font-bold text-white transition-transform active:scale-[0.97] disabled:opacity-50"><Check size={15} /> {saving ? 'Splitting safely...' : 'Create split invoice'}</button>
         </footer>
       </div>
-    </div>
+    </Modal>
   );
 }

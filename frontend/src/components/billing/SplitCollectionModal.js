@@ -283,7 +283,7 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
       onClose={onClose}
       maxWidth="sm:max-w-xl"
     >
-      {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="animate-spin text-[#5C0E1B]" /></div> : (
+      {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="animate-spin text-[#5C0E1B] dark:text-[#C89B4B]" /></div> : (
         <div className="space-y-5">
           {blockingRequest && !result && (
             <section className="flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
@@ -307,9 +307,9 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                 </div>
               </div>
               {result.link ? (
-                <div className="space-y-3 border border-[#E7D9BE] bg-[#FFFDF8] p-4">
-                  <p className="text-sm font-bold text-[#241813]">Payment link for the rest: {money(result.link.requested_amount)}</p>
-                  <p className="break-all rounded-lg bg-card p-2 font-mono text-[11px] text-[#5C4A3F]">{result.link.public_url}</p>
+                <div className="space-y-3 border border-[#E7D9BE] dark:border-[#3A2F26] bg-[#FFFDF8] dark:bg-[#241C18] p-4">
+                  <p className="text-sm font-bold text-[#241813] dark:text-[#F1EAE0]">Payment link for the rest: {money(result.link.requested_amount)}</p>
+                  <p className="break-all rounded-lg bg-card p-2 font-mono text-[11px] text-[#5C4A3F] dark:text-[#CBBBA9]">{result.link.public_url}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {whatsappEnabled && (
                       <button onClick={sendWhatsapp} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#128C7E] text-sm font-semibold text-white disabled:opacity-50">
@@ -317,10 +317,10 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                       </button>
                     )}
                     <button onClick={shareLink} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white"><Share2 size={16} />Share</button>
-                    <button onClick={copyLink} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] text-sm font-semibold text-[#5C4A3F]"><Copy size={16} />Copy link</button>
-                    <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#B58A3A] text-sm font-semibold text-[#7A5B22]"><Layers size={16} />Cashfree panel</button>
+                    <button onClick={copyLink} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] text-sm font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><Copy size={16} />Copy link</button>
+                    <button onClick={() => { onClose?.(); onOpenCashfree?.(); }} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#B58A3A] text-sm font-semibold text-[#7A5B22] dark:text-[#C89B4B]"><Layers size={16} />Cashfree panel</button>
                   </div>
-                  <p className="text-[11px] leading-4 text-[#7A685C]">The invoice balance reduces only when the customer actually pays and an admin posts the verified payment. Nothing is marked paid in advance.</p>
+                  <p className="text-[11px] leading-4 text-[#7A685C] dark:text-[#CBBBA9]">The invoice balance reduces only when the customer actually pays and an admin posts the verified payment. Nothing is marked paid in advance.</p>
                 </div>
               ) : result.linkFailed ? (
                 <div className="border border-[#D9C9A8] dark:border-[#4A3D2A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]">
@@ -339,13 +339,13 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                   const Icon = spec.icon;
                   const locked = row.status === 'done';
                   return (
-                    <div key={index} className={`rounded-xl border p-3 ${locked ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)]' : 'border-[#E7D9BE] bg-white'}`}>
+                    <div key={index} className={`rounded-xl border p-3 ${locked ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.1)]' : 'border-[#E7D9BE] dark:border-[#3A2F26] bg-white'}`}>
                       <div className="flex items-center gap-2">
                         <select
                           value={row.method}
                           disabled={locked || busy}
                           onChange={(event) => updateRow(index, { method: event.target.value })}
-                          className="h-11 flex-1 rounded-lg border border-[#D9CEBE] px-2 text-sm font-semibold text-[#241813] outline-none focus:border-[#B58A3A] disabled:opacity-60"
+                          className="h-11 flex-1 rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] px-2 text-sm font-semibold text-[#241813] dark:text-[#F1EAE0] outline-none focus:border-[#B58A3A] disabled:opacity-60"
                         >
                           {METHODS.map((m) => <option key={m.value} value={m.value}>{m.value}</option>)}
                         </select>
@@ -357,39 +357,39 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                           disabled={locked || busy}
                           value={row.amount}
                           onChange={(event) => updateRow(index, { amount: event.target.value })}
-                          className="h-11 flex-1 rounded-lg border border-[#D9CEBE] px-3 text-right font-mono text-base outline-none focus:border-[#B58A3A] disabled:opacity-60"
+                          className="h-11 flex-1 rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] px-3 text-right font-mono text-base outline-none focus:border-[#B58A3A] disabled:opacity-60"
                         />
                         {!started && rows.length > 1 && (
-                          <button onClick={() => removeRow(index)} className="grid h-11 w-11 place-items-center rounded-lg border border-[#D9CEBE] text-[#5C4A3F]" title="Remove row"><X size={15} /></button>
+                          <button onClick={() => removeRow(index)} className="grid h-11 w-11 place-items-center rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] text-[#5C4A3F] dark:text-[#CBBBA9]" title="Remove row"><X size={15} /></button>
                         )}
                         {statusChip(row.status)}
                       </div>
                       <div className="mt-2 flex items-center gap-2">
-                        <Icon size={14} className="text-[#8A7565]" />
+                        <Icon size={14} className="text-[#8A7565] dark:text-stone-400" />
                         <input
                           value={row.reference || ''}
                           disabled={locked || busy}
                           onChange={(event) => updateRow(index, { reference: event.target.value })}
                           placeholder={spec.refLabel}
-                          className="h-9 flex-1 rounded-lg border border-[#EDE5D9] bg-[#FFFDF8] px-2 text-xs outline-none focus:border-[#B58A3A] disabled:opacity-60"
+                          className="h-9 flex-1 rounded-lg border border-[#EDE5D9] bg-[#FFFDF8] dark:bg-[#241C18] px-2 text-xs outline-none focus:border-[#B58A3A] disabled:opacity-60"
                         />
                       </div>
                     </div>
                   );
                 })}
                 {!started && (
-                  <button onClick={addRow} disabled={busy} className="text-xs font-semibold text-[#7A5B22] underline underline-offset-2">+ Add another part payment</button>
+                  <button onClick={addRow} disabled={busy} className="text-xs font-semibold text-[#7A5B22] dark:text-[#C89B4B] underline underline-offset-2">+ Add another part payment</button>
                 )}
               </div>
 
-              <section className="rounded-xl border border-[#E7D9BE] bg-[#FFFDF8] p-4">
+              <section className="rounded-xl border border-[#E7D9BE] dark:border-[#3A2F26] bg-[#FFFDF8] dark:bg-[#241C18] p-4">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-[#5C4A3F]">Recorded now</span>
+                  <span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Recorded now</span>
                   <span className="font-mono font-bold text-[hsl(var(--success))]">{money(fromPaise(recordedPaise))}</span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-sm">
-                  <span className="font-semibold text-[#5C4A3F]">Payment link for the rest</span>
-                  <span className={`font-mono font-bold ${remainingPaise > 0 ? 'text-[#5C0E1B]' : 'text-[hsl(var(--success))]'}`}>
+                  <span className="font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Payment link for the rest</span>
+                  <span className={`font-mono font-bold ${remainingPaise > 0 ? 'text-[#5C0E1B] dark:text-[#E5B7C0]' : 'text-[hsl(var(--success))]'}`}>
                     {remainingPaise > 0 ? money(fromPaise(remainingPaise)) : 'Fully paid'}
                   </span>
                 </div>
@@ -411,12 +411,12 @@ export default function SplitCollectionModal({ invoice, onClose, onUpdated, onOp
                 {resumeAvailable ? 'Resume recording' : remainingPaise > 0 ? 'Record parts & create link for the rest' : 'Record payments'}
               </button>
               {started && (
-                <button onClick={startOver} disabled={busy} className="flex h-9 w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#5C4A3F]">
+                <button onClick={startOver} disabled={busy} className="flex h-9 w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">
                   <RefreshCw size={13} /> Start over (recorded payments stay on the invoice)
                 </button>
               )}
               {remainingPaise > 0 && !started && (
-                <p className="text-[11px] leading-4 text-[#7A685C]">Order of operations is enforced: cash/UPI are recorded first, then one secure link is created for exactly the remaining balance. The customer&apos;s payment reduces the invoice only after it is verified with Cashfree and posted by an admin — a screen, a QR scan, or this link can never mark it paid on its own.</p>
+                <p className="text-[11px] leading-4 text-[#7A685C] dark:text-[#CBBBA9]">Order of operations is enforced: cash/UPI are recorded first, then one secure link is created for exactly the remaining balance. The customer&apos;s payment reduces the invoice only after it is verified with Cashfree and posted by an admin — a screen, a QR scan, or this link can never mark it paid on its own.</p>
               )}
             </>
           )}

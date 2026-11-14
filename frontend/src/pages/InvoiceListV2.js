@@ -5,7 +5,6 @@ import { get, getApiErrorMessage } from '../utils/api';
 import apiClient from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
-import BottomNavigation from '../components/BottomNavigation';
 import InvoiceCard from '../components/billing/InvoiceCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
@@ -744,8 +743,8 @@ export default function InvoiceListV2() {
                     </div>
                 </div>
 
-                {/* Skeleton Loading */}
-                {loading && (
+                {/* Skeleton Loading — only for a cold load, never over a populated list */}
+                {loading && invoices.length === 0 && (
                     <div className="space-y-3">
                         {[1, 2, 3, 4, 5].map(i => (
                             <div key={i} className="flex items-center gap-3 p-4 rounded-card" style={{ backgroundColor: COLORS.card }}>
@@ -793,9 +792,10 @@ export default function InvoiceListV2() {
                     </div>
                 )}
 
-                {/* Invoice Cards List */}
-                {!loading && invoices.length > 0 && (
-                    <div className={`space-y-2.5 inv-rows${staggerList ? ' m-stagger' : ''}`}>
+                {/* Invoice Cards List — kept mounted while a background refetch runs:
+                    unmounting here closed any open card modal (cards send → refresh). */}
+                {invoices.length > 0 && (
+                    <div className={`space-y-2.5 inv-rows${staggerList ? ' m-stagger' : ''}${loading ? ' opacity-60 transition-opacity' : ''}`}>
                         {invoices.map(inv => (
                             <InvoiceCard
                                 key={inv.id}
@@ -845,7 +845,6 @@ export default function InvoiceListV2() {
                 )}
             </div>
 
-            <BottomNavigation />
             {showExport && <ExportModal onClose={() => setShowExport(false)} currentFirmId={currentFirmId} />}
             {showCaPack && <CaPackModal onClose={() => setShowCaPack(false)} currentFirmId={currentFirmId} />}
         </AppLayout>
