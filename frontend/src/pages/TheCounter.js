@@ -27,7 +27,11 @@ const fmtTime = (d) => {
 };
 const timeAgo = (d) => {
   try {
-    const diff = (Date.now() - new Date(d)) / 60000;
+    if (!d) return '';
+    const t = new Date(d).getTime();
+    if (!Number.isFinite(t)) return '';
+    const diff = (Date.now() - t) / 60000;
+    if (!Number.isFinite(diff)) return '';
     if (diff < 1) return 'just now';
     if (diff < 60) return `${Math.round(diff)}m ago`;
     if (diff < 1440) return `${Math.round(diff / 60)}h ago`;

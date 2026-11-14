@@ -126,13 +126,24 @@ export default function HUIDManager() {
   async function fetchData(searchTerm = '') {
     setLoading(true);
     try {
-      const [entriesRes, catsRes] = await Promise.all([
-        get('/huid-entries', { params: { page_size: 500, ...(searchTerm ? { search: searchTerm } : {}) } }),
+      // Backend paginate_results silently caps page_size at 100 — walk pages
+      // so the client-side filters/sort see the FULL registry, not the first 100.
+      const params = (pageNo) => ({ page: pageNo, page_size: 100, ...(searchTerm ? { search: searchTerm } : {}) });
+      const [firstRes, catsRes] = await Promise.all([
+        get('/huid-entries', { params: params(1) }),
         get('/huid-entries/categories'),
       ]);
-      const eData = entriesRes.data || entriesRes;
+      const first = firstRes.data || firstRes;
+      let allEntries = first.entries || [];
+      const totalPages = Number(first.total_pages) || 1;
+      for (let p = 2; p <= totalPages; p++) {
+        const res = await get('/huid-entries', { params: params(p) });
+        const d = res.data || res;
+        allEntries = allEntries.concat(d.entries || []);
+        if (!(d.entries || []).length) break;
+      }
       const cData = catsRes.data || catsRes;
-      setEntries(eData.entries || []);
+      setEntries(allEntries);
       setCategories(Array.isArray(cData) ? cData : []);
     } catch {
       toast.error('Failed to load HUID entries');

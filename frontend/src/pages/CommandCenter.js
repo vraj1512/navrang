@@ -9,24 +9,24 @@ import AISearch from '../components/AISearch';
 /* ─── Design tokens ─────────────────────────────────────────────────────── */
 function tok(mode) {
   if (mode === 'dark') return {
-    bg: '#0F172A', card: '#1E293B', cardBorder: 'rgba(255,255,255,.07)',
-    rule: 'rgba(255,255,255,.08)', ruleSoft: 'rgba(255,255,255,.04)',
-    ink: '#F8FAFC', inkSoft: '#CBD5E1', inkMute: '#94A3B8', inkFaint: '#64748B',
-    accent: '#10B981', accentSoft: 'rgba(16,185,129,.12)',
-    amber: '#FBBF24', amberSoft: 'rgba(245,158,11,.12)',
-    danger: '#F87171', blue: '#60A5FA',
-    heroFrom: '#064E3B', heroTo: '#059669',
-    headerBg: '#0F172A', sectionRule: '#F8FAFC',
+    bg: '#1A1310', card: '#241C18', cardBorder: 'rgba(243,230,204,.08)',
+    rule: 'rgba(243,230,204,.10)', ruleSoft: 'rgba(243,230,204,.05)',
+    ink: '#F3E6CC', inkSoft: '#C4A882', inkMute: '#8A7060', inkFaint: '#6E5A4C',
+    accent: '#C89B4B', accentSoft: 'rgba(200,155,75,.14)',
+    amber: '#C89B4B', amberSoft: 'rgba(181,138,58,.14)',
+    danger: '#E4B8B8', blue: '#C4A882',
+    heroFrom: '#5C0E1B', heroTo: '#7A1F2E',
+    headerBg: '#1A1310', sectionRule: '#F3E6CC',
   };
   return {
-    bg: '#F1F5F9', card: '#FFFFFF', cardBorder: '#E2E8F0',
-    rule: '#E2E8F0', ruleSoft: '#F1F5F9',
-    ink: '#0F172A', inkSoft: '#374151', inkMute: '#64748B', inkFaint: '#94A3B8',
-    accent: '#059669', accentSoft: '#ECFDF5',
-    amber: '#D97706', amberSoft: '#FFFBEB',
-    danger: '#DC2626', blue: '#2563EB',
-    heroFrom: '#047857', heroTo: '#10B981',
-    headerBg: '#FFFFFF', sectionRule: '#0F172A',
+    bg: '#F7F4EF', card: '#FFFFFF', cardBorder: '#E7DCC6',
+    rule: '#E7DCC6', ruleSoft: '#F1ECE3',
+    ink: '#1F1612', inkSoft: '#5C4A3F', inkMute: '#9A8674', inkFaint: '#B3A18E',
+    accent: '#7A591D', accentSoft: '#F5EEDC',
+    amber: '#9C7530', amberSoft: '#F5EEDC',
+    danger: '#8A1414', blue: '#5C4A3F',
+    heroFrom: '#5C0E1B', heroTo: '#7A1F2E',
+    headerBg: '#FFFFFF', sectionRule: '#1F1612',
   };
 }
 
@@ -74,7 +74,11 @@ const fmtTime = d => {
 };
 const timeAgo = d => {
   try {
-    const diff = (Date.now() - new Date(d)) / 60000;
+    if (!d) return '';
+    const t = new Date(d).getTime();
+    if (!Number.isFinite(t)) return '';
+    const diff = (Date.now() - t) / 60000;
+    if (!Number.isFinite(diff)) return '';
     if (diff < 1) return 'just now';
     if (diff < 60) return `${Math.round(diff)}m ago`;
     if (diff < 1440) return `${Math.round(diff / 60)}h ago`;
@@ -259,7 +263,7 @@ export default function CommandCenter() {
            keyframe here was overriding the transform-based one in
            InstallmentGrid.css. Renamed cc-shimmer to stop the collision. */
         .cc-skel { position: relative; overflow: hidden; background: #E2E8F0; }
-        .cc-skel::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #F1F5F9, transparent); transform: translateX(-100%); animation: cc-shimmer 1.4s ease-in-out infinite; }
+        .cc-skel::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #F6EFDD, transparent); transform: translateX(-100%); animation: cc-shimmer 1.4s ease-in-out infinite; }
         @keyframes cc-shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
         @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.4} }
 
