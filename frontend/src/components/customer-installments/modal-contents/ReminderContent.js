@@ -77,7 +77,7 @@ const ReminderContent = ({ item, itemType, reminderDate, onDateChange, onSubmit,
           <Button
             type="button"
             onClick={onCancel}
-            className="bg-stone-300 dark:bg-stone-600 hover:bg-stone-400 dark:hover:bg-stone-500 text-stone-800 dark:text-stone-100 h-12 px-6"
+            className="bg-muted hover:bg-[#E7DCC6] dark:hover:bg-[#3A2F26] text-foreground h-12 px-6"
           >
             Cancel
           </Button>
