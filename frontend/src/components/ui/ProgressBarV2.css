@@ -38,37 +38,8 @@
   position: relative;
 }
 
-/* Animated shimmer effect (optional) */
-.progress-bar-fill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  right: 0;
-  background-image: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.3) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  animation: shimmer 2s infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .progress-bar-fill::after {
-    animation: none;
-  }
-}
+/* No looping shimmer — a progress bar's width already tells the story.
+   (unslop: motion only when it explains something.) */
 
 /* Size variants */
 .progress-bar-sm {

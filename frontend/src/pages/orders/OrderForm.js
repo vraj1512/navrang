@@ -382,7 +382,8 @@ const OrderForm = () => {
       const imageUrl = (res.data || res).url;
       setCurrentItem(prev => ({
         ...prev,
-        design_images: [...(prev.design_images || []), imageUrl]
+        design_images: [...(prev.design_images || []), imageUrl],
+        _uploadedKeys: [...(prev._uploadedKeys || []), imageUrl]
       }));
       toast.success(`Image ${(currentItem.design_images?.length || 0) + 1} uploaded ✓`, { id: loadingToastId });
       return imageUrl;
@@ -397,17 +398,26 @@ const OrderForm = () => {
     setShowR2Browser(true);
     setR2Loading(true);
     try {
-      const res = await get('/images');
-      const data = res.data || res;
-      // Images can be array or {items:[...]}
-      setR2Images(Array.isArray(data) ? data : (data.items || data.images || []));
+      // Real endpoint: /r2/image-picker-gallery (staff-accessible, paginated ≤50).
+      // Old get('/images') did not exist → picker always failed.
+      let items = [];
+      let pageNo = 1;
+      // Walk up to 4 pages (200 images) so the picker is useful without a full scan.
+      while (pageNo <= 4) {
+        const res = await get('/r2/image-picker-gallery', { params: { source: 'entries', page: pageNo, page_size: 50 } });
+        const data = res.data || res;
+        items = items.concat(data.items || []);
+        if (!data.has_next) break;
+        pageNo++;
+      }
+      setR2Images(items);
     } catch { toast.error('Failed to load R2 images'); }
     finally { setR2Loading(false); }
   };
 
-  const pickR2Image = (imageKey) => {
-    const url = `/api/images/${imageKey}`;
-    setCurrentItem(prev => ({ ...prev, design_images: [...(prev.design_images || []), url] }));
+  const pickR2Image = (imageUrl) => {
+    // Backend returns ready-to-use "/api/images/{key}" URLs — store as-is.
+    setCurrentItem(prev => ({ ...prev, design_images: [...(prev.design_images || []), imageUrl] }));
     setShowR2Browser(false);
     toast.success('Image added from R2');
   };
@@ -417,12 +427,12 @@ const OrderForm = () => {
   const removeItemImage = async (indexToRemove) => {
     const imageToDelete = currentItem.design_images[indexToRemove];
 
-    if (imageToDelete) {
+    // Only delete from R2 if this image was uploaded for THIS draft order.
+    // Images picked from the shared jewellery-entry gallery belong to the entry —
+    // deleting them would destroy another record's photo (data safety).
+    if (imageToDelete && (currentItem._uploadedKeys || []).includes(imageToDelete)) {
       try {
-        // Extract filename from "/api/images/filename.jpg"
         const imageKey = imageToDelete.split('/').pop();
-
-        // Delete from R2 storage
         await del(`/upload/${imageKey}`);
       } catch (error) {
         console.error('Failed to delete image from R2:', error);
@@ -463,8 +473,10 @@ const OrderForm = () => {
     const stoneCharges = parseFloat(currentItem.stone_charges) || 0;
     const itemTotal = (weight * rate) + makingCharges + stoneCharges;
 
+    const itemFields = { ...currentItem };
+    delete itemFields._uploadedKeys; // local upload-tracking only, never persisted
     const newItem = {
-      ...currentItem,
+      ...itemFields,
       id: `temp_${Date.now()}`,
       making_charges: makingCharges,
       item_total: itemTotal,
@@ -1739,17 +1751,17 @@ const OrderForm = () => {
               ) : (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                   {r2Images.map((img, i) => {
-                    const key = img.key || img.filename || img;
-                    const url = `${process.env.REACT_APP_BACKEND_URL}/api/images/${key}`;
+                    const imageUrl = img.image_url || '';
+                    const label = img.description || 'Jewellery item';
                     return (
-                      <button key={i} type="button" onClick={() => pickR2Image(key)}
-                        className="relative group rounded-lg overflow-hidden border-2 border-stone-200 hover:border-[hsl(var(--success)/0.3)] transition-colors aspect-square">
-                        <img src={url} alt={key} className="w-full h-full object-cover" onError={e => { e.target.style.background = '#F1ECE3'; e.target.src = ''; }} />
+                      <button key={i} type="button" onClick={() => pickR2Image(imageUrl)}
+                        className="relative group rounded-card overflow-hidden border border-[#E7DCC6] dark:border-[#3A2F26] hover:border-[#B58A3A] transition-colors aspect-square">
+                        <img src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`} alt={label} loading="lazy" className="w-full h-full object-cover" onError={e => { e.target.style.background = '#F1ECE3'; e.target.src = ''; }} />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition-colors">
                           <span className="text-white text-xs font-semibold opacity-0 group-hover:opacity-100">Select</span>
                         </div>
                         <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[9px] px-1 py-0.5 truncate">
-                          {key.split('_').pop()?.split('.')[0] || key}
+                          {label}
                         </div>
                       </button>
                     );
