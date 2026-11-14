@@ -9,6 +9,7 @@ import { convertToApiUrl } from '../utils/imageUtils';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import ApprovalReviewWorkspace from '../components/approvals/ApprovalReviewWorkspace';
+import AlertsFeed from '../features/notifications/AlertsFeed';
 import { CheckCircle, XCircle, RefreshCw, Eye, Clock, AlertTriangle, Bell } from 'lucide-react';
 
 const fmt = (n) => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -244,6 +245,7 @@ const NotificationCenter = () => {
             {[
               { id: 'approvals', label: 'Approvals', count: pendingApprovals.length, Icon: CheckCircle },
               { id: 'payment_reminders', label: 'Reminders', count: paymentReminders.length, Icon: AlertTriangle },
+              { id: 'alerts', label: 'Alerts', count: 0, Icon: Bell },
             ].map(({ id, label, count, Icon }) => (
               <button
                 key={id}
@@ -276,7 +278,7 @@ const NotificationCenter = () => {
               <RefreshCw size={28} className="animate-spin" />
               <span className="text-sm">Loading notifications…</span>
             </div>
-          ) : totalCount === 0 ? (
+          ) : totalCount === 0 && activeTab !== 'alerts' ? (
             <div className="flex flex-col items-center justify-center py-20 gap-3 text-stone-500 dark:text-stone-400">
               <CheckCircle size={40} className="text-[hsl(var(--success))]" />
               <h3 className="text-base font-semibold text-stone-700 dark:text-stone-300">All Caught Up!</h3>
@@ -387,6 +389,9 @@ const NotificationCenter = () => {
                   ))}
                 </div>
               )}
+
+              {/* ══ ALERTS FEED TAB ══ */}
+              {activeTab === 'alerts' && <AlertsFeed isAdmin={isAdmin()} />}
             </>
           )}
         </div>

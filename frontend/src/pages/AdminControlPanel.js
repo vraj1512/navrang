@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { get, post } from '../utils/api';
 import { toast } from 'sonner';
 import AppLayout from '../components/AppLayout';
+import MaintenanceTools from '../features/admin/MaintenanceTools';
 import {
   ShieldCheck, HardDrive, Activity, DownloadCloud, Users as UsersIcon,
   Trash2, Database, ImageIcon, FileDown, Coins, Bell, ArrowLeft, Server, Settings, Zap
@@ -18,6 +19,8 @@ import {
 export default function AdminControlPanel() {
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState(null);
+  const [adminMetrics, setAdminMetrics] = useState(null);
+  const [serverInfo, setServerInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
 
@@ -25,8 +28,16 @@ export default function AdminControlPanel() {
     let cancelled = false;
     (async () => {
       try {
-        const r = await get('/system/health').catch(() => ({ data: {} }));
-        if (!cancelled) setMetrics(r.data || {});
+        const [r, am, si] = await Promise.all([
+          get('/system/health').catch(() => ({ data: {} })),
+          get('/analytics/admin-metrics').catch(() => null),
+          get('/server-info').catch(() => null),
+        ]);
+        if (!cancelled) {
+          setMetrics(r.data || {});
+          if (am?.data) setAdminMetrics(am.data);
+          if (si?.data) setServerInfo(si.data);
+        }
       } catch {} finally {
         if (!cancelled) setLoading(false);
       }
@@ -156,6 +167,39 @@ export default function AdminControlPanel() {
           </div>
         </section>
 
+        {/* STORE PULSE — admin-metrics endpoint */}
+        {adminMetrics && (
+          <section>
+            <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">Store Pulse</h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-card border border-[#E7DCC6] dark:border-[#3A2F26] rounded-card p-3 shadow-card">
+                <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Active staff</div>
+                <div className="text-lg font-bold text-stone-900 dark:text-stone-100">{adminMetrics.active_users ?? '—'}</div>
+              </div>
+              <div className="bg-card border border-[#E7DCC6] dark:border-[#3A2F26] rounded-card p-3 shadow-card">
+                <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Gold 22K today</div>
+                <div className="text-lg font-bold text-[#7A591D] dark:text-[#C89B4B]">
+                  ₹{Number(adminMetrics.gold_rate || 0).toLocaleString('en-IN')}
+                  {adminMetrics.gold_rate_change ? (
+                    <span className={`ml-1 text-[11px] font-semibold ${adminMetrics.gold_rate_change > 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
+                      {adminMetrics.gold_rate_change > 0 ? '▲' : '▼'}{Math.abs(adminMetrics.gold_rate_change)}%
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <button onClick={() => navigate('/approvals')} className="bg-card border border-[#E7DCC6] dark:border-[#3A2F26] rounded-card p-3 shadow-card text-left hover:border-[#B58A3A]/60 transition-colors">
+                <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Pending approvals</div>
+                <div className={`text-lg font-bold ${adminMetrics.pending_approvals > 0 ? 'text-[hsl(var(--warning))]' : 'text-stone-900 dark:text-stone-100'}`}>{adminMetrics.pending_approvals ?? 0}</div>
+              </button>
+              <div className="bg-card border border-[#E7DCC6] dark:border-[#3A2F26] rounded-card p-3 shadow-card">
+                <div className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 uppercase">Environment</div>
+                <div className="text-lg font-bold text-stone-900 dark:text-stone-100 capitalize">{serverInfo?.environment || '—'}</div>
+                {serverInfo?.version && <div className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">API v{serverInfo.version}</div>}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* BACKUP CONTROLS */}
         <section className="bg-card border border-stone-200 rounded-xl p-4">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -198,6 +242,8 @@ export default function AdminControlPanel() {
             ))}
           </div>
         </section>
+
+        <MaintenanceTools />
 
       </div>
     </AppLayout>

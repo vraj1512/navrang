@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { get } from '../utils/api';
+import DataIntegrityCheck from '../features/admin/DataIntegrityCheck';
 import {
   Server, Database, HardDrive, Clock, RefreshCw, AlertTriangle,
   CheckCircle2, HelpCircle, Container, ListChecks, Activity
@@ -211,6 +212,9 @@ export default function SystemOps() {
 
       {/* Book consistency — sold stock must trace to a live invoice (Issue 3) */}
       {consistency && <ConsistencyBanner consistency={consistency} />}
+
+      {/* Deep data integrity check — /verify/data-integrity */}
+      <DataIntegrityCheck />
 
       {/* Quick stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

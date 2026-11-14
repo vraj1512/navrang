@@ -8,6 +8,7 @@ import AIProviderSettings from '../components/AIProviderSettings';
 import WhatsAppSettings from '../components/WhatsAppSettings';
 import { useAuth } from '../contexts/AuthContext';
 import { pushSupported, ensurePushSubscription } from '../utils/push';
+import ChangePasswordCard from '../features/settings/ChangePasswordCard';
 
 const isIosDevice = /iphone|ipad|ipod/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '')
   || (/macintosh/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') && (typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0) > 1);
@@ -199,6 +200,7 @@ export default function SettingsPage() {
 
         {/* Sections */}
         <NotificationSettings />
+        <ChangePasswordCard />
         <SettingsSection title="Billing" rows={BILLING_SETTINGS} navigate={navigate} />
         <SettingsSection title="Rates" rows={isAdmin ? RATE_SETTINGS : RATE_SETTINGS.filter((row) => !row.path)} navigate={navigate} />
         {isAdmin && <SettingsSection title="Account" rows={ACCOUNT_SETTINGS} navigate={navigate} />}

@@ -81,6 +81,25 @@ export const AuthProvider = ({ children }) => {
     };
   }, [user, resetIdleTimer]);
 
+  // Server-side session heartbeat — keeps sessions.last_activity fresh so the
+  // admin session monitor reflects reality. Every 5 min while the tab is
+  // visible; best-effort, never blocks or logs out on failure.
+  useEffect(() => {
+    if (!user) return undefined;
+    const beat = () => {
+      if (document.visibilityState !== 'visible') return;
+      axios.post(`${API_BASE_URL}/api/sessions/update-activity`, {}, { withCredentials: true })
+        .catch(() => { /* heartbeat is advisory */ });
+    };
+    beat();
+    const interval = setInterval(beat, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', beat);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', beat);
+    };
+  }, [user, API_BASE_URL]);
+
   const login = async (username, password, rememberMe = false, location = null) => {
     try {
       // 🔒 P1 FIX #5: Login sets httpOnly cookie ONLY (no localStorage)
