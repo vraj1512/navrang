@@ -656,7 +656,7 @@ export default function R2ImageManager() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#FBF8F1] dark:bg-[#1F1612]" style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif" }}>
+      <div className="min-h-screen bg-[#FBF8F1] dark:bg-[#1F1612]">
 
         {/* Header */}
         <div className="bg-white dark:bg-[#1F1612] border-b border-stone-200 dark:border-white/10 px-4 sm:px-6 py-4 sticky top-0 z-40">
