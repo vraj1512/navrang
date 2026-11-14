@@ -602,6 +602,58 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.5.1',
+    date: '2026-11-14',
+    title: 'The Click-Through Release — Every Button Opened, Every Pop-up Fixed',
+    changes: [
+      {
+        emoji: '📱',
+        what: 'Pop-ups never hide behind the bottom menu',
+        eli5: 'On a phone, forms like New Customer used to slide under the bottom menu bar, so the Save button was trapped behind it. Every pop-up in the whole shop — customers, stock, advances, challans, settings, all of them — now opens on top of the menu, like a sheet of paper laid over the counter instead of tucked under it.',
+      },
+      {
+        emoji: '🧾',
+        what: 'Billing pop-ups stay put while the list refreshes',
+        eli5: 'Opening an invoice and tapping around could make the whole list blink and throw you back to the top. The list now stays quietly in place while it refreshes, and every invoice pop-up opens above the phone menu.',
+      },
+      {
+        emoji: '🏠',
+        what: 'Main Dashboard is one tap away',
+        eli5: 'The bottom menu on phones now has a Main Dashboard button, and the side menu lists it too — like putting the front door back on the map.',
+      },
+      {
+        emoji: '🔔',
+        what: 'Alert messages always land on top',
+        eli5: 'The little success and error notes used to sometimes appear behind a form, so you could not tell if your save worked. They now always float above everything, like a sticky note placed on the very top of the pile.',
+      },
+      {
+        emoji: '🌗',
+        what: 'Buttons and chips readable in night mode',
+        eli5: 'Some Cancel and Close buttons were tan-on-brown — nearly invisible at night — and a few selected chips were white-on-cream by day. They now wear proper contrast in both themes, like ink on the right paper.',
+      },
+      {
+        emoji: '✒️',
+        what: 'One lettering style, everywhere',
+        eli5: 'A few pages were asking for fancy fonts the app never carried, so headings silently fell back to plain type. Every display number and heading now uses the same loaded serif — one handwriting across the whole shop.',
+      },
+      {
+        emoji: '📋',
+        what: 'A tidier activity feed on the Dashboard',
+        eli5: 'The recent-activity list and the approvals box now match the house style — compact rows, warm colours, real timestamps — instead of looking like notes from a different notebook.',
+      },
+      {
+        emoji: '⚖️',
+        what: 'Gold reconciliation asks before it guesses',
+        eli5: 'The new-period screen used to ask the server for a preview before you had picked an invoice or date, and the server would scold it with an error. It now waits until you have actually chosen something — like weighing only after the gold is on the scale.',
+      },
+      {
+        emoji: '🛡️',
+        what: 'Every confirm box introduces itself',
+        eli5: 'Screen readers need every confirmation pop-up to announce its question. Any confirm box missing a title now says "Are you sure?" instead of staying silent.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;
