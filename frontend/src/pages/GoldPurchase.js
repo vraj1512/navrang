@@ -235,7 +235,9 @@ function CreatePeriodModal({ onClose, onDone }) {
   const [saving, setSaving] = useState(false);
 
   const fetchPreview = useCallback(async () => {
-    if (!form.use_invoice && !form.use_date) { setPreview(null); return; }
+    const hasInvoice = form.use_invoice && (form.start_invoice || form.end_invoice);
+    const hasDate = form.use_date && (form.start_date || form.end_date);
+    if (!hasInvoice && !hasDate) { setPreview(null); return; }
     setLoadingPreview(true);
     const params = new URLSearchParams();
     if (form.use_invoice && form.start_invoice) params.set('start_invoice', form.start_invoice);
