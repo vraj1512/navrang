@@ -384,7 +384,7 @@ export default function CommandCenter() {
             <div className="cc-mast" style={{ borderBottom: `2px solid ${t.sectionRule}`, paddingBottom: 14, marginBottom: 20 }}>
               <div style={{ flex: 1, minWidth: 260 }}>
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase', color: t.inkMute }}>The Daily Ledger</div>
-                <h1 className="cc-h1" style={{ margin: '5px 0 0', fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, lineHeight: 1, color: t.ink }}>
+                <h1 className="cc-h1" style={{ margin: '5px 0 0', fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontWeight: 600, lineHeight: 1, color: t.ink }}>
                   {greeting ? `${greeting}, ${firstName}. ${greetingIcon}` : `Welcome, ${firstName}.`}
                 </h1>
                 {loading ? (
@@ -404,7 +404,7 @@ export default function CommandCenter() {
               {goldPrice22 > 0 && (
                 <div className="cc-gold" onClick={() => navigate('/gold-rates')} role="button" style={{ cursor: 'pointer', textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ fontSize: 9.5, color: t.inkMute, letterSpacing: '0.2em', textTransform: 'uppercase', fontWeight: 700 }}>Gold · 22K · 10g</div>
-                  <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: 32, fontWeight: 600, lineHeight: 1.1, color: t.ink, fontVariantNumeric: 'tabular-nums' }}>
+                  <div style={{ fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontSize: 32, fontWeight: 600, lineHeight: 1.1, color: t.ink, fontVariantNumeric: 'tabular-nums' }}>
                     ₹{fmt(goldPrice22 * 10)}
                   </div>
                   {goldChange !== 0 && (
@@ -432,7 +432,7 @@ export default function CommandCenter() {
                   </div>
                   {loading ? <div style={{ marginTop: 8 }}><Skeleton h={36} w="70%" /></div> : (
                     <>
-                      <div className="cc-hero-val" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, marginTop: 4, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                      <div className="cc-hero-val" style={{ fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontWeight: 600, marginTop: 4, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                         ₹{fmt(todayAmount)}
                       </div>
                       <div style={{ fontSize: 11, color: '#D1FAE5', marginTop: 8 }}>
@@ -486,7 +486,7 @@ export default function CommandCenter() {
                   </div>
                   {loading ? <Skeleton h={28} w="60%" /> : (
                     <>
-                      <div className="cc-kpi-val" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, color: t.ink, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{k.value}</div>
+                      <div className="cc-kpi-val" style={{ fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontWeight: 600, color: t.ink, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>{k.value}</div>
                       <div style={{ fontSize: 11, color: t.inkMute, marginTop: 7 }}>{k.sub}</div>
                     </>
                   )}
@@ -526,7 +526,7 @@ export default function CommandCenter() {
               {/* Watchlist — real pending estimates */}
               <div style={card}>
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: t.inkMute, marginBottom: 6 }}>Pending Estimates</div>
-                <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
+                <div style={{ fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
                   {loading ? <Skeleton h={18} w="70%" /> : `${pendingCount} estimate${pendingCount !== 1 ? 's' : ''} to finalize`}
                 </div>
                 {loading ? (
@@ -545,7 +545,7 @@ export default function CommandCenter() {
                         <div style={{ fontSize: 9.5, color: t.inkMute, fontFamily: 'ui-monospace, monospace' }}>{inv.invoice_number || inv.id?.slice(-8)}</div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontFamily: '"Cormorant Garamond", serif', fontSize: 16, fontWeight: 600, color: t.amber, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontFamily: 'Fraunces, Georgia, serif', fontSize: 16, fontWeight: 600, color: t.amber, fontVariantNumeric: 'tabular-nums' }}>
                           ₹{fmt(inv.grand_total)}
                         </div>
                         <div style={{ fontSize: 9.5, color: t.inkMute, fontStyle: 'italic' }}>{timeAgo(inv.created_at)}</div>
@@ -561,7 +561,7 @@ export default function CommandCenter() {
               {/* Workshop — real orders */}
               <div style={card}>
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: t.inkMute, marginBottom: 6 }}>Workshop Orders</div>
-                <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
+                <div style={{ fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
                   {loading ? <Skeleton h={18} w="60%" /> : `${workshopCount} active order${workshopCount !== 1 ? 's' : ''}`}
                 </div>
                 {loading ? (
@@ -609,7 +609,7 @@ export default function CommandCenter() {
             {user?.role === 'admin' && (
               <div style={card}>
                 <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: t.inkMute, marginBottom: 6 }}>Bring Back Challans</div>
-                <div style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
+                <div style={{ fontFamily: 'Fraunces, Georgia, "Times New Roman", serif', fontWeight: 600, fontSize: 17, lineHeight: 1.2, color: t.ink, marginBottom: 12 }}>
                   {loading ? <Skeleton h={18} w="60%" /> : `${challanPending} pending deliver${challanPending !== 1 ? 'ies' : 'y'}`}
                 </div>
                 {loading ? (
@@ -663,7 +663,7 @@ export default function CommandCenter() {
                       ].map(s => (
                         <div key={s.label} style={{ background: t.ruleSoft, borderRadius: 10, padding: '12px 14px' }}>
                           <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.14em', color: t.inkMute }}>{s.label}</div>
-                          <div style={{ fontFamily: '"Cormorant Garamond", serif', fontSize: 26, fontWeight: 600, color: s.color, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1, marginTop: 2 }}>{s.value}</div>
+                          <div style={{ fontFamily: 'Fraunces, Georgia, serif', fontSize: 26, fontWeight: 600, color: s.color, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1, marginTop: 2 }}>{s.value}</div>
                           <div style={{ fontSize: 10, color: t.inkMute }}>{s.unit}</div>
                         </div>
                       ))}
@@ -677,7 +677,7 @@ export default function CommandCenter() {
                         ].map(g => (
                           <div key={g.label}>
                             <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.14em', color: t.inkMute }}>{g.label}</div>
-                            <div style={{ fontFamily: '"Cormorant Garamond", serif', fontSize: 18, fontWeight: 600, color: t.amber, fontVariantNumeric: 'tabular-nums' }}>₹{fmt(g.value)}</div>
+                            <div style={{ fontFamily: 'Fraunces, Georgia, serif', fontSize: 18, fontWeight: 600, color: t.amber, fontVariantNumeric: 'tabular-nums' }}>₹{fmt(g.value)}</div>
                           </div>
                         ))}
                       </div>
