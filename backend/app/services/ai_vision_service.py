@@ -21,6 +21,24 @@ from fastapi import UploadFile, HTTPException
 from app.config.ai_config import ai_config, AIProvider
 
 
+def _parse_json_content(raw: Optional[str]) -> Dict:
+    """Parse a model's JSON reply, tolerating markdown code fences.
+
+    OpenAI's json_object mode returns bare JSON, but OpenAI-compatible
+    gateways that front Claude (the configured proxy) wrap it in
+    ```json ... ``` even when asked for JSON only. Strip the fence before
+    json.loads so a perfectly good description isn't thrown away.
+    """
+    import json
+    import re
+
+    text = (raw or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
+
+
 async def scan_order_form(
     image_file: UploadFile,
     provider: Optional[str] = None
@@ -256,7 +274,7 @@ async def _scan_via_openai_vision(image_base64: str, system_prompt: str) -> Dict
             temperature=0.2
         )
 
-        result = json.loads(response.choices[0].message.content)
+        result = _parse_json_content(response.choices[0].message.content)
         return result
     finally:
         await http_client.aclose()
@@ -314,7 +332,7 @@ async def _detect_via_openai_vision(image_base64: str, system_prompt: str) -> Di
             temperature=0.3
         )
 
-        result = json.loads(response.choices[0].message.content)
+        result = _parse_json_content(response.choices[0].message.content)
         return result
     finally:
         await http_client.aclose()
