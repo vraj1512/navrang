@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
 import { useAuth } from '../contexts/AuthContext';
 import SecondFirmModal from './SecondFirmModal';
+import CHANGELOG from '../CHANGELOG_FRONTEND';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -45,6 +46,9 @@ import {
   Flame,
   MessageCircle,
 } from 'lucide-react';
+
+// Display version always tracks the newest changelog entry (major.minor).
+const APP_VERSION = 'v' + (CHANGELOG[CHANGELOG.length - 1]?.version || '2.5.0').replace(/^v/, '').split('.').slice(0, 2).join('.');
 
 // Workflow-first navigation. Routes remain registered in App.js so bookmarks and
 // browser history continue to work even when a legacy route is no longer linked.
@@ -383,7 +387,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               isSecondFirmMode ? 'text-[#7A591D] dark:text-[#C89B4B] font-bold' : 'text-muted-foreground',
             ].join(' ')}
           >
-            {isSecondFirmMode ? 'v2.1 · IE1' : 'v2.1 · NJ'}
+            {isSecondFirmMode ? `${APP_VERSION} · IE1` : `${APP_VERSION} · NJ`}
           </span>
         </div>
       </aside>
