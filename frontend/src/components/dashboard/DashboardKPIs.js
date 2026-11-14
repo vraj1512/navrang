@@ -72,26 +72,26 @@ const DashboardKPIs = () => {
       {tiles.map((tile) => (
         <div
           key={tile.label}
-          className="bg-card rounded-[14px] border border-stone-100 p-4 sm:p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.07)] flex flex-col gap-2"
+          className="bg-card rounded-card border border-border p-4 sm:p-5 shadow-card flex flex-col gap-2"
         >
           {/* Header */}
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-medium text-stone-500 dark:text-stone-400">{tile.label}</span>
+            <span className="text-xs sm:text-sm font-medium text-muted-foreground">{tile.label}</span>
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${tile.iconBg}`}>
               {tile.icon && <tile.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${tile.iconClr}`} />}
             </div>
           </div>
           {/* Value */}
-          <div className={`text-xl sm:text-2xl font-bold tracking-tight ${tile.amber ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-stone-900 dark:text-stone-100'}`}>
+          <div className={`font-display text-xl sm:text-2xl font-semibold tracking-tight tabular-nums ${tile.amber ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-foreground'}`}>
             {loading ? (
-              <div className="h-7 w-24 bg-stone-100 rounded animate-pulse" />
+              <div className="h-7 w-24 bg-muted rounded animate-pulse" />
             ) : (
               tile.value
             )}
           </div>
           {/* Trend */}
           {tile.trend != null && !loading && (
-            <div className={`flex items-center gap-1 text-xs font-medium ${tile.trend >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
+            <div className={`flex items-center gap-1 text-xs font-medium tabular-nums ${tile.trend >= 0 ? 'text-[hsl(var(--success))]' : 'text-destructive'}`}>
               <TrendingUp className="w-3.5 h-3.5" />
               {Math.abs(tile.trend)}% vs yesterday
             </div>

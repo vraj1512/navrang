@@ -73,7 +73,7 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
             onClick={() => setFilter('orphaned')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
               filter === 'orphaned'
-                ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white'
+                ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C0E1B] dark:text-[#E8D9C4]'
                 : 'bg-white text-stone-700 dark:text-stone-300 hover:bg-stone-100'
             }`}
           >
@@ -83,7 +83,7 @@ const ImageBrowser = ({ onSelectImage, onClose, imageType = 'all' }) => {
             onClick={() => setFilter('all')}
             className={`px-4 py-2 rounded-lg font-medium transition-colors ${
               filter === 'all'
-                ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-white'
+                ? 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C0E1B] dark:text-[#E8D9C4]'
                 : 'bg-white text-stone-700 dark:text-stone-300 hover:bg-stone-100'
             }`}
           >
