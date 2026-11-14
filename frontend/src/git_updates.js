@@ -2852,7 +2852,10 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(installments): cancel/close buttons readable in dark mode",commit:"4c77c527"},
     {type:"fix",title:"fix(challan): close-form inputs use card surface tokens in both modes",commit:"95825536"},
     {type:"fix",title:"fix(gold-purchase): don't fire preview with empty date/invoice filters",commit:"e91f1c57"},
-    {type:"fix",title:"fix(ui): lift every modal, sheet and overlay above the mobile bottom nav",commit:"78eb1a3f"}
+    {type:"fix",title:"fix(ui): lift every modal, sheet and overlay above the mobile bottom nav",commit:"78eb1a3f"},
+    {type:"fix",title:"fix(updates): stop doubling the Example: label on generated examples",commit:"3ef5a64e"},
+    {type:"fix",title:"fix(ui): remove blanket .fixed/.sticky z-index:50 that flattened the whole z ladder",commit:"f529fd3d"},
+    {type:"fix",title:"fix(ui): explicit z-10 on sticky table headers and modal headers",commit:"98456f7c"}
   ]},
 ];
 export default GIT_UPDATES;
