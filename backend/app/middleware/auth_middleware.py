@@ -33,6 +33,7 @@ PUBLIC_PATH_PREFIXES: Iterable[str] = {
     "/api/delivery/",  # 📦 DELIVERY: API endpoints for confirmation and lookup
     "/api/v1/",  # Public REST API: auth is the X-API-Key header, checked per route
     "/api/rate-profiles/",  # Public read-only rate percentages for WACRM and website
+    "/api/wacrm-media/",  # WhatsApp bot vision/voice: x-erp-secret checked per route
 }
 
 

@@ -82,6 +82,9 @@ from .einvoice import router as einvoice_router
 from .settings import router as settings_router
 from .insights import router as insights_router
 
+# 🤖 WACRM MEDIA (vision + voice for the WhatsApp bot, shared-secret auth)
+from .wacrm_media import router as wacrm_media_router
+
 # 🖼️ R2 IMAGE GALLERY
 from .r2_images import router as r2_images_router
 
@@ -160,6 +163,7 @@ __all__ = [
     "bring_back_challan_router",
     # APP SETTINGS
     "settings_router",
+    "wacrm_media_router",
     "insights_router",
     # R2 IMAGE GALLERY
     "r2_images_router",
