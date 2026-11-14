@@ -117,7 +117,7 @@ export default function Updates() {
           </div>
           <div className="flex items-center gap-2">
             <Package size={18} className="text-[hsl(var(--success))]" />
-            <span className="text-xs font-bold text-[hsl(var(--success))]">{latestVersion || 'v2.1.0'}</span>
+            <span className="text-xs font-bold text-[hsl(var(--success))]">{latestVersion || 'v2.5.0'}</span>
           </div>
         </div>
       </div>

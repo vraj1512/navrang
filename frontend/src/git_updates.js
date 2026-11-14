@@ -2836,7 +2836,9 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(routes): stock tally pages + house-palette info toasts",commit:"7abdf2bf"},
     {type:"feat",title:"feat(wire): RAG reindex, template languages, e-invoice seller strip, rejected-approvals purge, per-image duplicate check, order status guide",commit:"072782ff"},
     {type:"fix",title:"fix(ui): sessions array guards stop /users ErrorBoundary; info toasts join house palette in both themes",commit:"0d5d961e"},
-    {type:"feat",title:"ui(pwa): regenerate install screenshots from unified build, banner-free",commit:"ca5837c1"}
+    {type:"feat",title:"ui(pwa): regenerate install screenshots from unified build, banner-free",commit:"ca5837c1"},
+    {type:"fix",title:"fix(stock): register needs-hallmarking + stats/by-location before /{tag_number} catch-all (live 422)",commit:"2cf8466f"},
+    {type:"fix",title:"fix(hallmark): queue shows a retryable error instead of false 'all hallmarked' on failed fetch",commit:"7d9cb146"}
   ]},
 ];
 export default GIT_UPDATES;

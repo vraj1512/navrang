@@ -590,6 +590,16 @@ const CHANGELOG = [
         what: 'Users page crash fixed',
         eli5: 'The Users & Access page could show an error wall if the sessions list arrived in an unexpected shape. It now shrugs that off and opens normally.',
       },
+      {
+        emoji: '🔕',
+        what: 'Notification chimes can ring again',
+        eli5: 'The shop\'s security guard (which decides what the app may load) was quietly blocking the little bell sound. The guard now allows the built-in chime, so alerts can ding like before.',
+      },
+      {
+        emoji: '🏷️',
+        what: 'The version badge tells the truth',
+        eli5: 'The little version number at the bottom of the menu was stuck on an old release. It now reads itself from the What\'s New list, so it always shows the release you are actually using.',
+      },
     ],
   },
 ];
