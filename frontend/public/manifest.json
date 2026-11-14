@@ -94,6 +94,32 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Orders",
+      "short_name": "Orders",
+      "description": "Workshop orders and karigar work",
+      "url": "/orders",
+      "icons": [
+        {
+          "src": "icon-app-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Gold Rates",
+      "short_name": "Rates",
+      "description": "Today's locked gold rates",
+      "url": "/gold-rates",
+      "icons": [
+        {
+          "src": "icon-app-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
