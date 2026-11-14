@@ -64,17 +64,17 @@ export default function ApprovalsWidget() {
 
   if (loading) return null;
   if (approvals.length === 0) return (
-    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card p-4 flex items-center gap-3 shadow-card">
+    <div className="bg-card border border-border rounded-card p-4 flex items-center gap-3 shadow-card">
       <CheckCircle className="w-5 h-5 text-[hsl(var(--success))] flex-shrink-0" />
       <div>
-        <p className="text-sm font-semibold text-stone-800 dark:text-white">All Caught Up</p>
-        <p className="text-xs text-stone-500 dark:text-stone-400">No pending approvals</p>
+        <p className="text-sm font-semibold text-foreground">All caught up</p>
+        <p className="text-xs text-muted-foreground">No pending approvals</p>
       </div>
     </div>
   );
 
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-[#D9C9A8] dark:border-[#B58A3A]/30 rounded-card overflow-hidden shadow-card">
+    <div className="bg-card border border-[#D9C9A8] dark:border-[#B58A3A]/30 rounded-card overflow-hidden shadow-card">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#D9C9A8] dark:border-[#B58A3A]/30 bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/[0.05]">
         <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export default function ApprovalsWidget() {
             <Bell className="w-3.5 h-3.5 text-white" />
           </div>
           <div>
-            <span className="text-sm font-bold text-stone-900 dark:text-white">Pending Approvals</span>
+            <span className="font-display text-sm font-semibold text-foreground">Pending approvals</span>
             <span className="ml-2 text-[10px] font-bold bg-[#B58A3A] text-white px-1.5 py-0.5 rounded-full">{approvals.length}{approvals.length === 5 ? '+' : ''}</span>
           </div>
         </div>
@@ -90,19 +90,19 @@ export default function ApprovalsWidget() {
           onClick={() => navigate('/approvals')}
           className="flex items-center gap-1 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:underline"
         >
-          View All <ArrowRight size={11} />
+          View all <ArrowRight size={11} />
         </button>
       </div>
 
       {/* Approval list */}
-      <div className="divide-y divide-stone-100 dark:divide-white/[0.06]">
+      <div className="divide-y divide-border">
         {approvals.map((approval) => {
           const isSettlement = approval.type === 'settlement';
           const isRestrictedHuidSale = approval.type === 'ie1_huid_sale';
           return (
             <div
               key={approval.id}
-              className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors"
+              className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 cursor-pointer transition-colors"
               onClick={() => navigate('/approvals')}
             >
               {/* Type icon */}
@@ -124,11 +124,11 @@ export default function ApprovalsWidget() {
                     isRestrictedHuidSale ? 'bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/15 text-[#7A591D] dark:text-[#C89B4B]' : isSettlement ? 'bg-[#F1ECE3] dark:bg-muted text-[#5C4A3F] dark:text-[#CBBBA9]' : 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] text-[hsl(var(--success))] dark:text-[hsl(var(--success))]'
                   }`}>{isRestrictedHuidSale ? 'HUID sale' : isSettlement ? 'Settl.' : 'Entry'}</span>
                   <FirmBadge firmId={approval.firm_id} />
-                  <span className="text-[11px] font-bold text-stone-900 dark:text-white truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
+                  <span className="text-[11px] font-bold text-foreground truncate">{isRestrictedHuidSale ? `Bill review · ${(approval.data.restricted_stock || []).map(item => `#${item.tag_number}`).join(', ')}` : getSupplierName(approval)}</span>
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-400">{isRestrictedHuidSale ? 'Open Approvals to verify HUID details' : formatAmount(approval.data, approval.type)}</span>
-                  <span className="text-[10px] text-stone-500 dark:text-stone-400">· {timeAgo(approval.submitted_at)}</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground">{isRestrictedHuidSale ? 'Open Approvals to verify HUID details' : formatAmount(approval.data, approval.type)}</span>
+                  <span className="text-[10px] text-muted-foreground tabular-nums">· {timeAgo(approval.submitted_at)}</span>
                 </div>
               </div>
 
@@ -136,8 +136,8 @@ export default function ApprovalsWidget() {
               {!isRestrictedHuidSale && <button
                 onClick={(e) => handleQuickApprove(e, approval.id)}
                 disabled={approvingId === approval.id}
-                className="flex-shrink-0 w-7 h-7 rounded-lg bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)] grid place-items-center transition-colors disabled:opacity-50"
-                title="Quick Approve"
+                className="flex-shrink-0 w-7 h-7 rounded-lg bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)] hover:bg-[hsl(var(--success)/0.18)] grid place-items-center transition-colors disabled:opacity-50"
+                title="Quick approve" aria-label="Quick approve"
               >
                 {approvingId === approval.id
                   ? <RefreshCw size={12} className="text-[hsl(var(--success))] animate-spin" />
@@ -150,12 +150,12 @@ export default function ApprovalsWidget() {
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-2.5 border-t border-stone-100 dark:border-white/[0.06]">
+      <div className="px-4 py-2.5 border-t border-border">
         <button
           onClick={() => navigate('/approvals')}
           className="w-full text-center text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:text-[#7A591D] dark:hover:text-[#C89B4B] py-1 transition-colors"
         >
-          Open Approvals Command Center →
+          Open approvals →
         </button>
       </div>
     </div>

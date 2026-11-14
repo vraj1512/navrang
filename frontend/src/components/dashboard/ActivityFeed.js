@@ -1,256 +1,174 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card } from '../ui/card';
-import { Button } from '../ui/button';
 import { get } from '../../utils/api';
 import {
   Package, Sparkles, HandCoins, PackageX, CheckSquare,
-  Users, TrendingUp, Clock, ArrowRight, RefreshCw, ShoppingCart
+  TrendingUp, ShoppingCart, RefreshCw, Inbox,
 } from 'lucide-react';
 import './ActivityFeed.css';
 
 /**
- * 🔥 LIVE ACTIVITY FEED - REAL DATA
+ * Live activity list — real backend data, refreshed every 30s.
  *
- * Shows recent activities across the system with REAL backend data
+ * Two presentation modes:
+ *  - compact (default when embedded in the Dashboard's narrow right column):
+ *    no card chrome or second heading, rows sized for ~300px so titles are
+ *    readable instead of clipping to "Jewel…".
+ *  - full: standalone card with its own header (kept for wide placements).
  */
-const ActivityFeed = () => {
+const ActivityFeed = ({ limit = 5, compact = true }) => {
   const navigate = useNavigate();
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [failed, setFailed] = useState(false);
+  const aliveRef = useRef(true);
 
-  // Fetch activities from backend
   const fetchActivities = async () => {
     try {
       setLoading(true);
-      const response = await get('/analytics/recent-activity?limit=10');
-
-      // Transform backend data to UI format
-      const transformedActivities = response.data.activity.map(item => {
-        // Determine icon, color, and path based on type
-        let icon = 'Package';
-        let color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
-        let bgColor = 'bg-[#F1ECE3] dark:bg-muted';
+      const response = await get(`/analytics/recent-activity?limit=${Math.max(limit, 10)}`);
+      if (!aliveRef.current) return;
+      const rows = (response.data?.activity || []).map(item => {
+        let icon = Package;
+        let tone = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
         let path = '/ledger';
-        let title = item.description;
-
         switch (item.type) {
           case 'entry':
-            icon = 'Sparkles';
-            color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
-            bgColor = 'bg-[#F1ECE3] dark:bg-muted';
-            title = item.description;
-            // Include supplier_id AND entry_id for auto-selection and highlight
+            icon = Sparkles;
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&entry=${item.id}` : '/ledger';
             break;
           case 'settlement':
-            icon = 'HandCoins';
-            color = 'text-[hsl(var(--success))] dark:text-[hsl(var(--success))]';
-            bgColor = 'bg-[hsl(var(--success)/0.08)] dark:bg-[hsl(var(--success)/0.1)]';
-            title = item.description;
-            // Include supplier_id AND settlement_id for auto-selection and highlight
+            icon = HandCoins;
+            tone = 'text-[hsl(var(--success))]';
             path = item.supplier_id ? `/ledger?supplier=${item.supplier_id}&settlement=${item.id}` : '/ledger';
             break;
           case 'order':
-            icon = 'ShoppingCart';
-            color = 'text-[#5C4A3F] dark:text-[#CBBBA9]';
-            bgColor = 'bg-[#F1ECE3] dark:bg-muted';
-            title = item.description;
+            icon = ShoppingCart;
             path = `/orders/${item.id}`;
             break;
           case 'return':
-            icon = 'PackageX';
-            color = 'text-destructive dark:text-destructive';
-            bgColor = 'bg-[hsl(var(--destructive)/0.08)] dark:bg-[hsl(var(--destructive)/0.1)]';
-            title = item.description;
+            icon = PackageX;
+            tone = 'text-destructive';
             path = '/supplier-returns';
             break;
           case 'approval':
-            icon = 'CheckSquare';
-            color = 'text-[#7A591D] dark:text-[#C89B4B]';
-            bgColor = 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]';
-            title = item.description;
+            icon = CheckSquare;
+            tone = 'text-[#7A591D] dark:text-[#C89B4B]';
             path = '/notifications';
+            break;
+          case 'sale':
+            icon = TrendingUp;
+            tone = 'text-[hsl(var(--success))]';
+            path = '/invoices';
             break;
           default:
             break;
         }
-
-        return {
-          id: item.id,
-          type: item.type,
-          icon,
-          title,
-          timestamp: new Date(item.date),
-          path,
-          color,
-          bgColor
-        };
+        return { id: item.id, icon, tone, title: item.description, timestamp: new Date(item.date), path };
       });
-
-      setActivities(transformedActivities);
-      setLastRefresh(new Date());
-    } catch (error) {
-      console.error('Error fetching activities:', error);
-      // If API fails, show empty state (no mock data fallback)
-      setActivities([]);
+      setActivities(rows);
+      setFailed(false);
+    } catch {
+      if (aliveRef.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (aliveRef.current) setLoading(false);
     }
   };
 
-  // Initial fetch
   useEffect(() => {
+    aliveRef.current = true;
     fetchActivities();
-  }, []);
+    const interval = setInterval(fetchActivities, 30000);
+    return () => { aliveRef.current = false; clearInterval(interval); };
+  }, []); // limit is fixed per placement
 
-  // Auto-refresh every 30 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchActivities();
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // Format relative time
-  const getRelativeTime = (timestamp) => {
-    const now = new Date();
-    const diff = Math.floor((now - timestamp) / 1000);
-
+  const relative = (ts) => {
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
     if (diff < 60) return `${diff}s`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m`;
     if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
     return `${Math.floor(diff / 86400)}d`;
   };
 
-  // Get icon component
-  const getIcon = (iconName) => {
-    const icons = {
-      Package,
-      Sparkles,
-      HandCoins,
-      PackageX,
-      CheckSquare,
-      Users,
-      TrendingUp,
-      ShoppingCart
-    };
-    return icons[iconName] || Package;
-  };
+  const rows = activities.slice(0, limit);
 
-  if (loading && activities.length === 0) {
+  const list = failed && rows.length === 0 ? (
+    <div className="py-6 text-center">
+      <p className="text-xs text-muted-foreground">Could not load activity</p>
+      <button onClick={fetchActivities} className="mt-2 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:opacity-80">
+        Try again
+      </button>
+    </div>
+  ) : rows.length === 0 && !loading ? (
+    <div className="py-6 text-center text-muted-foreground">
+      <Inbox className="mx-auto mb-2 h-5 w-5 opacity-60" />
+      <p className="text-xs">No recent activity</p>
+    </div>
+  ) : (
+    <div className="m-stagger activity-feed-list space-y-1">
+      {rows.map(a => {
+        const Icon = a.icon;
+        return (
+          <button
+            key={a.id}
+            onClick={() => navigate(a.path)}
+            className="group flex w-full items-start gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-[#F1ECE3] dark:hover:bg-[#2A231D]"
+            title={a.title}
+          >
+            <span className={`mt-0.5 grid h-7 w-7 flex-shrink-0 place-items-center rounded-lg bg-[#F1ECE3] dark:bg-[#2A231D] ${a.tone}`}>
+              <Icon className="h-3.5 w-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs leading-snug text-foreground line-clamp-2">{a.title}</span>
+            </span>
+            <span className="mt-0.5 flex-shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">{relative(a.timestamp)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const footer = (
+    <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+      <button
+        onClick={() => navigate('/notifications')}
+        className="text-[11px] font-semibold text-[#7A591D] transition-opacity hover:opacity-80 dark:text-[#C89B4B]"
+      >
+        View all activity →
+      </button>
+      <button
+        onClick={fetchActivities}
+        disabled={loading}
+        className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+        aria-label="Refresh activity"
+        title="Refresh now"
+      >
+        <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
+      </button>
+    </div>
+  );
+
+  if (compact) {
     return (
-      <Card className="p-6 bg-card border-2 border-stone-200 dark:border-stone-700">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg md:text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
-            🔥 Live Activity
-          </h2>
-          <RefreshCw className="h-4 w-4 animate-spin text-[hsl(var(--success))]" />
-        </div>
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 bg-stone-100 dark:bg-stone-700 rounded-xl animate-pulse" />
-          ))}
-        </div>
-      </Card>
+      <div>
+        {loading && rows.length === 0 ? (
+          <div className="space-y-1.5">{[1, 2, 3].map(i => <div key={i} className="h-10 animate-pulse rounded-xl bg-muted" />)}</div>
+        ) : list}
+        {footer}
+      </div>
     );
   }
 
   return (
-    <Card className="p-4 md:p-6 bg-card border-2 border-stone-200 dark:border-stone-700">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg md:text-xl font-bold text-stone-800 dark:text-white flex items-center gap-2">
-          🔥 Live Activity
-        </h2>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[hsl(var(--success))] font-semibold">
-            Auto-refresh • 30s
-          </span>
-          <button
-            onClick={fetchActivities}
-            disabled={loading}
-            className="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors disabled:opacity-50"
-            title="Refresh now"
-          >
-            <RefreshCw className={`h-4 w-4 text-stone-500 dark:text-stone-400 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+    <div className="rounded-card border border-border bg-card p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <TrendingUp className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" />
+        <h2 className="font-display text-base font-semibold text-foreground">Live activity</h2>
+        <span className="ml-auto text-[10px] font-medium text-muted-foreground">Auto-refresh · 30s</span>
       </div>
-
-      {/* Activity List */}
-      {activities.length > 0 ? (
-        <div className="space-y-2 m-stagger activity-feed-list">
-          {activities.slice(0, 5).map((activity) => {
-            const Icon = getIcon(activity.icon);
-            return (
-              <button
-                key={activity.id}
-                onClick={() => navigate(activity.path)}
-                className={`w-full group ${activity.bgColor} rounded-xl p-3 md:p-4 border-2 border-transparent hover:border-[hsl(var(--success)/0.3)] dark:hover:border-[hsl(var(--success)/0.3)] text-left transition-[background-color,border-color] [transition-duration:var(--motion-dur-fast)] [transition-timing-function:var(--motion-ease-out)]`}
-              >
-                <div className="flex items-center gap-3">
-                  {/* Time */}
-                  <div className="flex items-center gap-1.5 min-w-[45px]">
-                    <Clock className="h-3.5 w-3.5 text-stone-500 dark:text-stone-400" />
-                    <span className="text-xs font-semibold text-stone-600 dark:text-stone-400">
-                      {getRelativeTime(activity.timestamp)}
-                    </span>
-                  </div>
-
-                  {/* Separator */}
-                  <div className="w-px h-6 bg-stone-300 dark:bg-stone-600" />
-
-                  {/* Icon */}
-                  <div className={`p-2 rounded-lg ${activity.color} bg-white dark:bg-stone-800 shadow-sm`}>
-                    <Icon className="h-4 w-4" />
-                  </div>
-
-                  {/* Title */}
-                  <p className="flex-1 text-sm md:text-base font-medium text-stone-800 dark:text-white line-clamp-1">
-                    {activity.title}
-                  </p>
-
-                  {/* Arrow */}
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                    <ArrowRight className={`h-4 w-4 ${activity.color}`} />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="text-center py-8 text-stone-500 dark:text-stone-400">
-          <div className="text-4xl mb-2">📭</div>
-          <p className="text-sm font-semibold">No recent activity</p>
-          <p className="text-xs mt-1">Activities will appear here as they happen</p>
-        </div>
-      )}
-
-      {/* View All Link */}
-      {activities.length > 5 && (
-        <div className="mt-4 pt-4 border-t border-stone-200 dark:border-stone-700">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/notifications')}
-            className="w-full text-[hsl(var(--success))] hover:bg-[hsl(var(--success)/0.08)] dark:hover:bg-[hsl(var(--success)/0.1)]"
-          >
-            View All Activity ({activities.length}) →
-          </Button>
-        </div>
-      )}
-
-      {/* Last Refresh Time */}
-      <div className="mt-2 text-center">
-        <p className="text-[10px] md:text-xs text-stone-500 dark:text-stone-400">
-          Last updated: {lastRefresh.toLocaleTimeString()}
-        </p>
-      </div>
-    </Card>
+      {list}
+      {footer}
+    </div>
   );
 };
 
