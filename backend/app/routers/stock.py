@@ -2913,6 +2913,80 @@ async def get_stock_linked_to_invoice(
     return [StockItem(**item) async for item in cursor]
 
 
+# Static-path routes MUST be registered before the /{tag_number} catch-all
+# below, or FastAPI tries to parse their path segment as an int tag and 422s.
+@router.get("/needs-hallmarking")
+async def get_needs_hallmarking(
+    request: Request,
+    state: Optional[str] = Query(None, description="Filter by hallmark_state: not_hallmarked | stamped_no_huid | all (default: both)"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(100, ge=1, le=500),
+    current_user: dict = Depends(require_stock_view),
+):
+    """
+    Items that need hallmarking or HUID capture.
+    Used by web filter and future scanner send-for-hallmarking workflow.
+
+    Returns items where hallmark_state is:
+      not_hallmarked  — no BIS stamp; needs to be sent to hallmarking centre.
+      stamped_no_huid — hallmark exists without HUID; has_bis_hallmark says
+                         whether the BIS triangle is visible.
+    """
+    valid_states = {"not_hallmarked", "stamped_no_huid"}
+    if state and state not in valid_states:
+        raise HTTPException(status_code=400, detail=f"state must be one of: {', '.join(valid_states)}")
+
+    query: dict = {
+        "deleted_at": None,
+        "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
+        "metal": "Gold",  # hallmarking workflow is gold-specific
+    }
+    if state:
+        query["hallmark_state"] = state
+    else:
+        query["hallmark_state"] = {"$in": list(valid_states)}
+
+    total = await database.db.stock_items.count_documents(query)
+    skip = (page - 1) * page_size
+    items_cursor = database.db.stock_items.find(query).sort("entry_date", -1).skip(skip).limit(page_size)
+    items = await items_cursor.to_list(page_size)
+
+    return {
+        "items": [sanitize_doc(item) for item in items],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": max(1, -(-total // page_size)),
+        "not_hallmarked_count": await database.db.stock_items.count_documents({**query, "hallmark_state": "not_hallmarked"})
+        if not state else None,
+        "stamped_no_huid_count": await database.db.stock_items.count_documents({**query, "hallmark_state": "stamped_no_huid"})
+        if not state else None,
+    }
+
+
+@router.get("/stats/by-location")
+async def get_stock_by_location(
+    request: Request,
+    current_user: dict = Depends(require_stock_view)
+):
+    """Get stock breakdown by location"""
+    pipeline = [
+        {"$match": {
+            "status": StockStatus.IN_STOCK.value,
+            "deleted_at": None,
+        }},
+        {
+            "$group": {
+                "_id": "$location",
+                "count": {"$sum": 1},
+                "total_weight": {"$sum": "$gross_weight_grams"},
+            }
+        }
+    ]
+
+    return await database.db.stock_items.aggregate(pipeline).to_list(100)
+
+
 @router.get("/{tag_number}", response_model=StockItem)
 async def get_stock_item(
     tag_number: int,
@@ -4294,74 +4368,6 @@ async def get_stock_stats(
         "total_weight_grams": total_weight,
         "by_status": status_stats,
         "by_category": category_stats
-    }
-@router.get("/stats/by-location")
-async def get_stock_by_location(
-    request: Request,
-    current_user: dict = Depends(require_stock_view)
-):
-    """Get stock breakdown by location"""
-    pipeline = [
-        {"$match": {
-            "status": StockStatus.IN_STOCK.value,
-            "deleted_at": None,
-        }},
-        {
-            "$group": {
-                "_id": "$location",
-                "count": {"$sum": 1},
-                "total_weight": {"$sum": "$gross_weight_grams"},
-            }
-        }
-    ]
-
-    return await database.db.stock_items.aggregate(pipeline).to_list(100)
-@router.get("/needs-hallmarking")
-async def get_needs_hallmarking(
-    request: Request,
-    state: Optional[str] = Query(None, description="Filter by hallmark_state: not_hallmarked | stamped_no_huid | all (default: both)"),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(100, ge=1, le=500),
-    current_user: dict = Depends(require_stock_view),
-):
-    """
-    Items that need hallmarking or HUID capture.
-    Used by web filter and future scanner send-for-hallmarking workflow.
-
-    Returns items where hallmark_state is:
-      not_hallmarked  — no BIS stamp; needs to be sent to hallmarking centre.
-      stamped_no_huid — hallmark exists without HUID; has_bis_hallmark says
-                         whether the BIS triangle is visible.
-    """
-    valid_states = {"not_hallmarked", "stamped_no_huid"}
-    if state and state not in valid_states:
-        raise HTTPException(status_code=400, detail=f"state must be one of: {', '.join(valid_states)}")
-
-    query: dict = {
-        "deleted_at": None,
-        "status": {"$nin": [StockStatus.SOLD.value, StockStatus.MELTED.value]},
-        "metal": "Gold",  # hallmarking workflow is gold-specific
-    }
-    if state:
-        query["hallmark_state"] = state
-    else:
-        query["hallmark_state"] = {"$in": list(valid_states)}
-
-    total = await database.db.stock_items.count_documents(query)
-    skip = (page - 1) * page_size
-    items_cursor = database.db.stock_items.find(query).sort("entry_date", -1).skip(skip).limit(page_size)
-    items = await items_cursor.to_list(page_size)
-
-    return {
-        "items": [sanitize_doc(item) for item in items],
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "total_pages": max(1, -(-total // page_size)),
-        "not_hallmarked_count": await database.db.stock_items.count_documents({**query, "hallmark_state": "not_hallmarked"})
-        if not state else None,
-        "stamped_no_huid_count": await database.db.stock_items.count_documents({**query, "hallmark_state": "stamped_no_huid"})
-        if not state else None,
     }
 
 
