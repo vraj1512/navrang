@@ -48,8 +48,19 @@ const SupplierPurge = () => {
   useEffect(() => {
     (async () => {
       try {
-        const response = await get("/suppliers?include_deleted=true&page_size=500");
-        setSuppliers(response.data?.items || []);
+        // Backend caps page_size at 100; walk pages to include every supplier.
+        const collected = [];
+        let page = 1;
+        let totalPages = 1;
+        do {
+          const response = await get(`/suppliers?include_deleted=true&page=${page}&page_size=100`);
+          const batch = response.data?.items || [];
+          collected.push(...batch);
+          totalPages = response.data?.total_pages || 1;
+          if (batch.length === 0) break;
+          page += 1;
+        } while (page <= totalPages && page <= 20);
+        setSuppliers(collected);
       } catch (error) {
         toast.error("Failed to load suppliers");
       } finally {

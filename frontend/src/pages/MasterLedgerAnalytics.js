@@ -47,9 +47,20 @@ const MasterLedgerAnalytics = () => {
 
   const fetchSuppliers = async () => {
     try {
-      const response = await apiClient.get('/suppliers?page=1&page_size=1000');
-      const supplierList = response.data.items || response.data;
-      setSuppliers(supplierList);
+      // Backend paginate_results silently caps page_size at 100 — ask for the
+      // real max and walk pages so large supplier lists are not truncated.
+      const collected = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const response = await apiClient.get(`/suppliers?page=${page}&page_size=100`);
+        const batch = response.data.items || [];
+        collected.push(...batch);
+        totalPages = response.data.total_pages || 1;
+        if (batch.length === 0) break;
+        page += 1;
+      } while (page <= totalPages && page <= 20);
+      setSuppliers(collected);
     } catch (error) {
       console.error('Error fetching suppliers:', error);
       toast.error('Failed to load suppliers');
@@ -176,7 +187,7 @@ const MasterLedgerAnalytics = () => {
         <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-3 md:py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-xl md:text-3xl font-bold text-foreground flex items-center gap-3">
+              <h1 className="font-display text-xl md:text-3xl font-bold text-foreground flex items-center gap-3">
                 <BarChart3 className="h-6 w-6 md:h-8 md:w-8 text-[hsl(var(--success))]" />
                 Master Ledger Analytics
               </h1>
