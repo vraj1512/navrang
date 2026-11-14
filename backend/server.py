@@ -95,6 +95,8 @@ from app.routers import (
     # ⚙️ APP SETTINGS
     settings_router,
     insights_router,
+    # 🤖 WACRM MEDIA (WhatsApp bot vision + voice)
+    wacrm_media_router,
     # 🖼️ R2 IMAGE GALLERY
     r2_images_router,
     # 🏅 HUID MANAGER
@@ -490,6 +492,10 @@ app.include_router(bring_back_challan_router, prefix="/api")
 # ⚙️ APP SETTINGS
 app.include_router(settings_router, prefix="/api")
 app.include_router(insights_router, prefix="/api")
+
+# 🤖 WACRM MEDIA — vision + voice for the WhatsApp bot. Shared-secret auth
+# is checked inside each route (see routers/wacrm_media.py).
+app.include_router(wacrm_media_router, prefix="/api")
 
 # 🖼️ R2 IMAGE GALLERY (read-only, presigned URLs, firm-scoped)
 app.include_router(r2_images_router, prefix="/api/r2", tags=["R2 Images"])
