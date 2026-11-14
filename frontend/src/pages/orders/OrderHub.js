@@ -286,7 +286,7 @@ const OrderHub = () => {
       <div className="max-w-7xl mx-auto mb-6 md:mb-8">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-800 dark:text-stone-100 flex items-center gap-2 md:gap-3">
+            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-800 dark:text-stone-100 flex items-center gap-2 md:gap-3">
               <Package className="h-8 w-8 md:h-10 md:w-10 text-[hsl(var(--success))]" />
               Order Management Hub
             </h1>

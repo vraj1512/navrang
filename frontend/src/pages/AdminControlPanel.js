@@ -113,7 +113,7 @@ export default function AdminControlPanel() {
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck size={20} className="text-[hsl(var(--success))]" />
-            <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Admin Control Panel</h1>
+            <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Admin Control Panel</h1>
           </div>
           <p className="text-sm text-stone-500 dark:text-stone-400">System tools, user management, and backup controls</p>
         </div>

@@ -14,10 +14,7 @@ import {
   Scale,
   HandCoins,
   User,
-  ImagePlus,
-  Package,
-  Hourglass,
-  Sparkles
+  ImagePlus
 } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 
@@ -186,7 +183,7 @@ const TimelineEntry = ({
         gradient: 'bg-[hsl(var(--destructive)/0.08)]',
         border: 'border-l-4 border-[hsl(var(--destructive)/0.3)]',
         badgeColor: 'bg-destructive',
-        icon: Package,
+        icon: '📦',
         title: 'Supplier Return'
       };
     }
@@ -196,7 +193,7 @@ const TimelineEntry = ({
         gradient: 'bg-[hsl(var(--success)/0.08)]',
         border: 'border-l-4 border-[hsl(var(--success)/0.3)]',
         badgeColor: 'bg-[hsl(var(--success))]',
-        icon: HandCoins,
+        icon: '💰',
         title: 'Settlement'
       };
     }
@@ -206,7 +203,7 @@ const TimelineEntry = ({
         gradient: 'bg-[#E9D9B4]/40 dark:bg-[#3A2F1D]',
         border: 'border-l-4 border-[#D9C9A8] dark:border-[#4A3D2A]',
         badgeColor: 'bg-[#B58A3A]',
-        icon: Hourglass,
+        icon: '⏳',
         title: 'Jewellery Entry'
       };
     }
@@ -215,7 +212,7 @@ const TimelineEntry = ({
       gradient: 'bg-muted',
       border: 'border-l-4 border-border',
       badgeColor: 'bg-[#F1ECE3] dark:bg-[#2A231D]',
-      icon: Sparkles,
+      icon: '💎',
       title: 'Jewellery Entry'
     };
   };
@@ -252,7 +249,7 @@ const TimelineEntry = ({
             {/* Icon & Title */}
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <cardStyle.icon className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                <span className="text-2xl leading-none" aria-hidden="true">{cardStyle.icon}</span>
                 <h3 className="text-xl font-bold text-stone-900 dark:text-stone-100">{cardStyle.title}</h3>
                 {isPending && (
                   <Badge className="bg-[#B58A3A] text-white text-xs">PENDING</Badge>
@@ -458,7 +455,7 @@ const TimelineEntry = ({
                     const imgUrl = convertToApiUrl(img);
                     onViewImage && onViewImage(imgUrl, itemImages.length > 1 ? `Item ${idx + 1} · Photo ${imgIdx + 1}` : `Item ${idx + 1}`);
                   }}
-                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <ImageIcon className="w-3 h-3 mr-1" />
                   {itemImages.length > 1 ? `Item ${idx + 1}·${imgIdx + 1}` : `Item ${idx + 1}`}
@@ -477,7 +474,7 @@ const TimelineEntry = ({
                       const imgUrl = convertToApiUrl(img);
                       onViewImage && onViewImage(imgUrl, `Voucher Page ${idx + 1}`);
                     }}
-                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
+                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                   >
                     <FileText className="w-3 h-3 mr-1" />
                     Page {idx + 1}
@@ -493,7 +490,7 @@ const TimelineEntry = ({
                       a.target = '_blank';
                       a.click();
                     }}
-                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-blue-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-2 py-1.5"
+                    className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-2 py-1.5"
                     title="Download"
                   >
                     <Download className="w-3 h-3" />
@@ -509,7 +506,7 @@ const TimelineEntry = ({
                     const imgUrl = convertToApiUrl(entry.voucher_image);
                     onViewImage && onViewImage(imgUrl, 'Voucher');
                   }}
-                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <FileText className="w-3 h-3 mr-1" />
                   Voucher
@@ -525,7 +522,7 @@ const TimelineEntry = ({
                     a.target = '_blank';
                     a.click();
                   }}
-                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-blue-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-2 py-1.5"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-2 py-1.5"
                   title="Download"
                 >
                   <Download className="w-3 h-3" />
@@ -546,7 +543,7 @@ const TimelineEntry = ({
                     const imgUrl = convertToApiUrl(img);
                     onViewImage && onViewImage(imgUrl, arr.length > 1 ? `Settlement Voucher ${idx + 1}` : 'Settlement Voucher');
                   }}
-                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-purple-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
+                  className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
                 >
                   <FileText className="w-3 h-3 mr-1" />
                   {arr.length > 1 ? `Voucher ${idx + 1}` : 'Voucher'}
@@ -560,7 +557,7 @@ const TimelineEntry = ({
                   e.stopPropagation();
                   onDownloadPDF && onDownloadPDF(entry.id);
                 }}
-                className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-blue-200 text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
+                className="bg-[#F1ECE3] dark:bg-[#2A231D] hover:bg-[#E9D9B4] dark:hover:bg-[#3A2F1D] text-[#5C4A3F] dark:text-[#CBBBA9] rounded-full px-3 py-1.5 text-xs font-semibold"
               >
                 <Download className="w-3 h-3 mr-1" />
                 PDF
@@ -591,7 +588,7 @@ const TimelineEntry = ({
                     console.error('Error downloading return PDF:', error);
                   }
                 }}
-                className="bg-[hsl(var(--destructive)/0.08)] hover:bg-red-200 text-destructive rounded-full px-3 py-1.5 text-xs font-semibold"
+                className="bg-[hsl(var(--destructive)/0.08)] hover:bg-[#F6E4E4] dark:hover:bg-[#400909] text-destructive rounded-full px-3 py-1.5 text-xs font-semibold"
               >
                 <Download className="w-3 h-3 mr-1" />
                 Return PDF

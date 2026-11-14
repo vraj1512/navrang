@@ -65,7 +65,7 @@ const SilverCodeCalculator = () => {
   return (
     <div className="rounded-xl border border-[#E8DCC8] bg-card p-6 shadow-sm">
       <div className="mb-4 flex items-center gap-2">
-        <Calculator className="h-5 w-5 text-[#8A929C]" />
+        <Calculator className="h-5 w-5 text-[#9A8674]" />
         <h3 className="text-lg font-semibold text-[#1F1612]">Silver Tag Code Calculator</h3>
       </div>
 
@@ -92,7 +92,7 @@ const SilverCodeCalculator = () => {
                 placeholder="Melting (e.g., 60)"
                 value={melting}
                 onChange={(e) => setMelting(e.target.value)}
-                className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 pr-8 text-sm focus:border-[#8A929C] focus:outline-none focus:ring-1 focus:ring-[#8A929C]"
+                className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 pr-8 text-sm focus:border-[#9A8674] focus:outline-none focus:ring-1 focus:ring-[#9A8674]"
               />
               <span className="absolute right-3 top-2.5 text-sm text-[#9A8674]">%</span>
             </div>
@@ -102,13 +102,13 @@ const SilverCodeCalculator = () => {
                 placeholder="Touch (e.g., 70)"
                 value={touch}
                 onChange={(e) => setTouch(e.target.value)}
-                className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 pr-8 text-sm focus:border-[#8A929C] focus:outline-none focus:ring-1 focus:ring-[#8A929C]"
+                className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 pr-8 text-sm focus:border-[#9A8674] focus:outline-none focus:ring-1 focus:ring-[#9A8674]"
               />
               <span className="absolute right-3 top-2.5 text-sm text-[#9A8674]">%</span>
             </div>
             <button
               onClick={handleEncode}
-              className="rounded-lg bg-[#8A929C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A828C] transition"
+              className="rounded-lg bg-[#9A8674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A828C] transition"
             >
               Generate Code
             </button>
@@ -116,7 +116,7 @@ const SilverCodeCalculator = () => {
           {encodedCode && (
             <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#F5F1EA] p-3">
               <span className="text-sm font-semibold text-[#5C4A3A]">Code:</span>
-              <span className="font-mono text-lg font-bold text-[#8A929C]">{encodedCode}</span>
+              <span className="font-mono text-lg font-bold text-[#9A8674]">{encodedCode}</span>
               <button
                 onClick={() => copyToClipboard(encodedCode)}
                 className="flex items-center gap-1 rounded-lg border border-[#D4C4B0] bg-card px-3 py-1 text-xs font-semibold text-[#5C4A3A] hover:bg-[#F5F1EA] transition"
@@ -140,11 +140,11 @@ const SilverCodeCalculator = () => {
               value={decodeInput}
               onChange={(e) => setDecodeInput(e.target.value.toUpperCase())}
               maxLength={10}
-              className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 font-mono text-sm focus:border-[#8A929C] focus:outline-none focus:ring-1 focus:ring-[#8A929C]"
+              className="w-40 rounded-lg border border-[#D4C4B0] px-3 py-2 font-mono text-sm focus:border-[#9A8674] focus:outline-none focus:ring-1 focus:ring-[#9A8674]"
             />
             <button
               onClick={handleDecode}
-              className="rounded-lg bg-[#8A929C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A828C] transition"
+              className="rounded-lg bg-[#9A8674] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A828C] transition"
             >
               Decode
             </button>
@@ -169,15 +169,15 @@ const SilverCodeCalculator = () => {
         <div>
           <h4 className="mb-3 text-sm font-semibold text-[#5C4A3A]">Melting Reference Table</h4>
           <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#F9F7F4] p-4 sm:grid-cols-5">
-            <div className="text-sm"><strong className="text-[#8A929C]">A</strong> = 60%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">B</strong> = 65%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">C</strong> = 70%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">D</strong> = 75%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">E</strong> = 80%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">F</strong> = 85%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">G</strong> = 90%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">H</strong> = 95%</div>
-            <div className="text-sm"><strong className="text-[#8A929C]">I</strong> = 100%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">A</strong> = 60%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">B</strong> = 65%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">C</strong> = 70%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">D</strong> = 75%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">E</strong> = 80%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">F</strong> = 85%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">G</strong> = 90%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">H</strong> = 95%</div>
+            <div className="text-sm"><strong className="text-[#9A8674]">I</strong> = 100%</div>
           </div>
           <p className="mt-2 text-xs text-[#9A8674]">
             Example: A70 = Melting 60%, Touch 70%

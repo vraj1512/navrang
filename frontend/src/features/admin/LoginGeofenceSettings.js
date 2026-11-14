@@ -67,7 +67,7 @@ export default function LoginGeofenceSettings() {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-stone-800 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-700 p-4 flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
+      <div className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-stone-100 dark:border-stone-700 p-4 flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading login location…
       </div>
     );
@@ -77,7 +77,7 @@ export default function LoginGeofenceSettings() {
   const hasCentre = typeof config.center_lat === 'number' && typeof config.center_lng === 'number';
 
   return (
-    <div className="bg-white dark:bg-stone-800 rounded-2xl shadow-sm border border-stone-100 dark:border-stone-700 overflow-hidden mb-4">
+    <div className="bg-white dark:bg-stone-800 rounded-card shadow-card border border-stone-100 dark:border-stone-700 overflow-hidden mb-4">
       <div className="px-4 py-2 text-xs font-bold text-stone-500 dark:text-stone-400 tracking-wider uppercase flex items-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5" /> Login location (admin)
       </div>

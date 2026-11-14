@@ -303,7 +303,7 @@ export default function CustomersPage() {
       {/* ── DESKTOP HEADER ── */}
       <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-card">
         <div>
-          <div className="font-bold text-stone-900 dark:text-stone-100 text-xl">Customers</div>
+          <div className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Customers</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">{customers.length} customers · tap Edit to update details</div>
         </div>
         <button onClick={handleRepairMissing} disabled={repairing}
@@ -321,7 +321,7 @@ export default function CustomersPage() {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by name or phone..."
-            className="w-full pl-9 pr-4 py-2.5 bg-card rounded-2xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-9 pr-4 py-2.5 bg-card rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -336,7 +336,7 @@ export default function CustomersPage() {
             return (
               <div
                 key={id || idx}
-                className={`bg-white rounded-2xl border shadow-sm p-4 ${isEditing ? 'border-[hsl(var(--success)/0.3)] ring-1 ring-green-200' : 'border-stone-100 hover:bg-stone-50'}`}
+                className={`bg-white rounded-card border shadow-card p-4 ${isEditing ? 'border-[hsl(var(--success)/0.3)] ring-1 ring-green-200' : 'border-stone-100 hover:bg-stone-50'}`}
                 style={{ transition: 'background-color var(--motion-dur-press) var(--motion-ease-out)' }}
               >
                 {/* Top row */}
@@ -446,7 +446,7 @@ export default function CustomersPage() {
           {hidden > 0 && (
             <button
               onClick={() => setVisibleCount(n => n + LIST_WINDOW)}
-              className="mt-1 w-full rounded-2xl border border-stone-200 bg-card py-3 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))]"
+              className="mt-1 w-full rounded-card border border-stone-200 bg-card py-3 text-sm font-semibold text-stone-600 dark:text-stone-300 hover:border-[hsl(var(--success)/0.3)] hover:text-[hsl(var(--success))] shadow-card"
             >
               Show {Math.min(hidden, LIST_WINDOW)} more of {filtered.length}
             </button>

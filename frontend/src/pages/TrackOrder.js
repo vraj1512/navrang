@@ -123,7 +123,7 @@ const TrackOrder = () => {
     <div className="min-h-screen bg-muted p-6">
       {/* Header */}
       <div className="max-w-4xl mx-auto mb-8 text-center">
-        <h1 className="text-4xl font-bold text-stone-800 dark:text-stone-100 mb-2">
+        <h1 className="font-display text-4xl font-bold text-stone-800 dark:text-stone-100 mb-2">
           🔍 Track Your Order
         </h1>
         <p className="text-stone-600 dark:text-stone-300">

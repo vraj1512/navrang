@@ -329,7 +329,7 @@ const SupplierMaster = () => {
         <div className="max-w-[1800px] mx-auto px-4 md:px-6 py-3 md:py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-xl md:text-3xl font-bold text-foreground">
+              <h1 className="font-display text-xl md:text-3xl font-bold text-foreground">
                 Supplier Master Dashboard
               </h1>
               <p className="text-xs md:text-sm text-stone-600 dark:text-stone-400 mt-0.5">
@@ -352,14 +352,14 @@ const SupplierMaster = () => {
           <div className="mb-6 md:mb-8 animate-fadeIn flex flex-wrap gap-3">
             <Button
               onClick={() => navigate('/supplier-card-capture')}
-              className="bg-[#B58A3A] text-white font-semibold px-6 py-6 text-lg rounded-2xl shadow-lg hover:shadow-card-lg transition-colors duration-300"
+              className="bg-[#B58A3A] text-white font-semibold px-6 py-6 text-lg rounded-card shadow-lg hover:shadow-card-lg transition-colors duration-300"
               data-testid="capture-card-btn"
             >
               📷 Scan Exhibition Cards
             </Button>
             <Button
               onClick={() => setShowForm(true)}
-              className="bg-[hsl(var(--success))] text-white font-semibold px-8 py-6 text-lg rounded-2xl shadow-lg hover:shadow-card-lg transition-colors duration-300"
+              className="bg-[hsl(var(--success))] text-white font-semibold px-8 py-6 text-lg rounded-card shadow-lg hover:shadow-card-lg transition-colors duration-300"
               data-testid="add-supplier-btn"
             >
               + Add New Supplier
@@ -370,7 +370,7 @@ const SupplierMaster = () => {
         {/* Add/Edit Form */}
         {showForm && (
           <div className="mb-8 animate-fadeIn">
-            <Card className="bg-card p-6 md:p-8 rounded-2xl shadow-card-lg border-2 border-stone-200 dark:border-stone-700">
+            <Card className="bg-card p-6 md:p-8 rounded-card shadow-card-lg border-2 border-stone-200 dark:border-stone-700">
               <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">
                 {editingId ? "Edit Supplier" : "Add New Supplier"}
               </h2>

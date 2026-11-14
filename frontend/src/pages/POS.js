@@ -803,7 +803,7 @@ export default function POS() {
 
   // ─── Bill Summary Component ────────────────────────────────────────────────
   const Summary = ({ className = '' }) => (
-    <div className={`bg-stone-800 rounded-2xl p-4 sm:p-5 ${className}`}>
+    <div className={`bg-stone-800 rounded-card p-4 sm:p-5 ${className}`}>
       <h3 className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-3 uppercase tracking-wider">Bill Summary</h3>
       {items.length === 0 ? <p className="text-xs text-stone-500 dark:text-stone-400 text-center py-6">No items yet</p> : (
         <div className="space-y-1.5 mb-3">{items.map((it, i) => (
@@ -838,7 +838,7 @@ export default function POS() {
   // ═══ DONE SCREEN ═══
   if (step === 'done') return (
     <div className="min-h-[calc(100vh-64px)] bg-[hsl(var(--success)/0.08)] flex items-center justify-center p-4">
-      <div className="bg-card rounded-2xl shadow-card-lg max-w-lg w-full overflow-hidden">
+      <div className="bg-card rounded-card shadow-card-lg max-w-lg w-full overflow-hidden">
         <div className="text-center p-8">
           <div className="w-16 h-16 rounded-full bg-[hsl(var(--success))] flex items-center justify-center mx-auto mb-4 shadow-lg shadow-card">
             <CheckCircle size={32} className="text-white" />

@@ -155,6 +155,27 @@ function HomeRedirect() {
 function App() {
   const [showBiometricModal, setShowBiometricModal] = useState(false);
 
+  // Theme boot: apply the saved theme on EVERY route (previously only
+  // Dashboard.js applied it, so the Counter and other pages opened light even
+  // when the user had chosen dark). Also keeps the browser/PWA chrome color in
+  // step with the app theme, and follows theme toggles from any page.
+  useEffect(() => {
+    const apply = () => {
+      let dark = false;
+      try { dark = localStorage.getItem('darkMode') === 'true'; } catch {}
+      document.documentElement.classList.toggle('dark', dark);
+      const meta = document.querySelector('meta[name="theme-color"]:not([media])');
+      if (meta) meta.setAttribute('content', dark ? '#181310' : '#5C0E1B');
+    };
+    apply();
+    window.addEventListener('navrang:theme-changed', apply);
+    window.addEventListener('storage', apply);
+    return () => {
+      window.removeEventListener('navrang:theme-changed', apply);
+      window.removeEventListener('storage', apply);
+    };
+  }, []);
+
   // Listen for biometric prompt needed event
   useEffect(() => {
     const handleBiometricPrompt = (event) => {

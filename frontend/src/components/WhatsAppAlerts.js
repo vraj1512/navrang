@@ -152,7 +152,7 @@ export default function WhatsAppAlerts() {
     && failed.length === 0 && !quotaLow;
 
   return (
-    <section className="mt-4 overflow-hidden rounded-2xl"
+    <section className="mt-4 overflow-hidden rounded-card"
              style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
       <div className="flex items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${T.line}` }}>
         <Bell size={14} style={{ color: T.gold }} />

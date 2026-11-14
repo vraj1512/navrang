@@ -64,7 +64,7 @@ export default function ApprovalsWidget() {
 
   if (loading) return null;
   if (approvals.length === 0) return (
-    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3">
+    <div className="bg-white dark:bg-white/[0.03] border border-stone-200 dark:border-white/10 rounded-card p-4 flex items-center gap-3 shadow-card">
       <CheckCircle className="w-5 h-5 text-[hsl(var(--success))] flex-shrink-0" />
       <div>
         <p className="text-sm font-semibold text-stone-800 dark:text-white">All Caught Up</p>
@@ -74,7 +74,7 @@ export default function ApprovalsWidget() {
   );
 
   return (
-    <div className="bg-white dark:bg-white/[0.03] border border-[#D9C9A8] dark:border-[#B58A3A]/30 rounded-2xl overflow-hidden">
+    <div className="bg-white dark:bg-white/[0.03] border border-[#D9C9A8] dark:border-[#B58A3A]/30 rounded-card overflow-hidden shadow-card">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#D9C9A8] dark:border-[#B58A3A]/30 bg-[#E9D9B4]/40 dark:bg-[#B58A3A]/[0.05]">
         <div className="flex items-center gap-2">

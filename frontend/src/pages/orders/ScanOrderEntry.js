@@ -198,7 +198,7 @@ const ScanOrderEntry = () => {
             </div>
           </div>
           <Badge className="bg-[hsl(var(--success))] text-white border-0 font-bold text-xs">
-            AI-Powered OCR
+            ✨ AI-Powered OCR
           </Badge>
         </div>
       </div>

@@ -123,7 +123,7 @@ export default function StaffInvoiceReport() {
           ) : (
             <>
               {/* Summary card */}
-              <div className="bg-card rounded-2xl border border-stone-100 shadow-sm px-5 py-4">
+              <div className="bg-card rounded-card border border-stone-100 shadow-card px-5 py-4">
                 <p className="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wide mb-3">
                   Total — {periodLabel}
                 </p>
@@ -154,7 +154,7 @@ export default function StaffInvoiceReport() {
 
               {/* Per-staff cards */}
               {rows.map(row => (
-                <div key={row.username} className="bg-card rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+                <div key={row.username} className="bg-card rounded-card border border-stone-100 shadow-card overflow-hidden">
                   {/* Card header */}
                   <div className="flex items-center gap-3 px-5 py-4 border-b border-stone-100">
                     <div className="w-9 h-9 rounded-full bg-stone-100 flex items-center justify-center flex-shrink-0">

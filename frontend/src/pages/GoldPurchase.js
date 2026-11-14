@@ -51,7 +51,7 @@ function AddDepositModal({ period, suggested, onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="font-bold text-stone-900 dark:text-stone-100">Record Cash Deposit</div>
@@ -145,7 +145,7 @@ function AddPurchaseModal({ period, onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="font-bold text-stone-900 dark:text-stone-100">Log Supplier Purchase</div>
@@ -281,7 +281,7 @@ function CreatePeriodModal({ onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4" onClick={onClose}>
-      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-2xl p-5 shadow-card-lg my-auto" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-2xl p-5 shadow-card-lg my-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div className="font-bold text-stone-900 dark:text-stone-100 text-lg">New Reconciliation Period</div>
           <button onClick={onClose}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
@@ -645,7 +645,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         {activeTab === 'summary' && (<>
 
         {/* Cash deposit panel */}
-        <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
+        <div className="bg-card rounded-card border border-stone-100 shadow-card p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><Wallet size={16} className="text-[#7A591D] dark:text-[#C89B4B]" /> Cash Deposit Plan</div>
             {!isClosed && (
@@ -707,7 +707,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         </div>
 
         {/* Supplier purchases */}
-        <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
+        <div className="bg-card rounded-card border border-stone-100 shadow-card p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"><Building2 size={16} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Supplier Purchases (Input GST)</div>
             {!isClosed && (
@@ -755,7 +755,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
         </div>
 
         {/* Net GST Payable hero — live */}
-        <div className={`rounded-2xl p-5 text-white shadow-lg ${liveNetGst > 0 ? 'bg-[#B58A3A]' : 'bg-[hsl(var(--success))]'}`}>
+        <div className={`rounded-card p-5 text-white shadow-lg ${liveNetGst > 0 ? 'bg-[#B58A3A]' : 'bg-[hsl(var(--success))]'}`}>
           <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">Net GST Payable{liveSnap ? ' · LIVE' : ''}</div>
           <div className="text-3xl font-extrabold mt-1">{fmt(liveNetGst)}</div>
           <div className="text-xs opacity-90 mt-2">
@@ -772,7 +772,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
 
         {/* ── Invoices tab ── */}
         {activeTab === 'invoices' && (
-        <div className="bg-card rounded-2xl border border-stone-100 shadow-sm">
+        <div className="bg-card rounded-card border border-stone-100 shadow-card">
           {/* Tab header */}
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-stone-100">
             <div className="font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
@@ -971,7 +971,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
       {/* Add Invoice Modal */}
       {showAddInvoice && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowAddInvoice(false)}>
-          <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <div className="font-bold text-stone-900 dark:text-stone-100">Add Invoice to Period</div>
               <button onClick={() => setShowAddInvoice(false)}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
@@ -1037,7 +1037,7 @@ function PeriodList({ periods, loading, onSelect, onCreate }) {
     <div className="px-4 md:px-6 py-4 pb-24 md:pb-8">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Reconciliation Periods</h1>
+          <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Reconciliation Periods</h1>
           <p className="text-xs text-stone-500 dark:text-stone-400">Monthly cash deposit plan + GST input/output tracking</p>
         </div>
         <button onClick={onCreate} className="flex items-center gap-2 bg-[hsl(var(--success))] text-white px-4 py-2 rounded-xl text-sm font-semibold">
@@ -1052,7 +1052,7 @@ function PeriodList({ periods, loading, onSelect, onCreate }) {
       )}
 
       {!loading && periods.length === 0 && (
-        <div className="text-center py-16 text-stone-500 dark:text-stone-400 bg-card rounded-2xl border border-stone-100">
+        <div className="text-center py-16 text-stone-500 dark:text-stone-400 bg-card rounded-card border border-stone-100 shadow-card">
           <Receipt size={36} className="mx-auto mb-3 opacity-40" />
           <div className="text-sm font-medium">No periods saved yet</div>
           <div className="text-xs mt-1">Create one for this month to plan cash deposits + track GST</div>
@@ -1068,7 +1068,7 @@ function PeriodList({ periods, loading, onSelect, onCreate }) {
           const isClosed = p.status === 'closed';
           return (
             <button key={p.id} onClick={() => onSelect(p)}
-              className={`w-full text-left bg-white rounded-2xl border shadow-sm p-4 hover:border-[hsl(var(--success)/0.3)] hover:shadow-md transition-colors ${isClosed ? 'border-stone-200 opacity-90' : 'border-stone-100'}`}>
+              className={`w-full text-left bg-white rounded-card border shadow-sm p-4 hover:border-[hsl(var(--success)/0.3)] hover:shadow-card transition-colors ${isClosed ? 'border-stone-200 opacity-90' : 'border-stone-100'}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">

@@ -68,7 +68,7 @@ function CollectModal({ invoice, onClose, onDone }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-card rounded-t-2xl md:rounded-2xl w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="font-bold text-stone-900 dark:text-stone-100">Collect Payment</div>
@@ -275,7 +275,7 @@ export default function GSTQueue() {
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] flex items-center justify-center text-[#7A591D] dark:text-[#C89B4B] text-sm font-bold">{queue.length}</div>
               <div>
-                <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Quotations</h1>
+                <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Quotations</h1>
                 <p className="text-sm text-stone-500 dark:text-stone-400">Create, share, edit, and finalize saved customer quotes</p>
               </div>
             </div>
@@ -365,7 +365,7 @@ export default function GSTQueue() {
                 };
 
                 return (
-                  <div key={item.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+                  <div key={item.id} className="bg-card rounded-card border border-stone-100 shadow-card overflow-hidden">
                     {/* Clickable header row */}
                     <div
                       className="p-4 cursor-pointer select-none"
@@ -503,7 +503,7 @@ export default function GSTQueue() {
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center text-destructive text-sm font-bold">{grouped.length}</div>
               <div>
-                <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Udhaar / Outstanding</h1>
+                <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Udhaar / Outstanding</h1>
                 <p className="text-sm text-stone-500 dark:text-stone-400">Finalized invoices with pending balance + customer debits</p>
               </div>
             </div>
@@ -537,7 +537,7 @@ export default function GSTQueue() {
             )}
             <div className="flex flex-col gap-3">
               {grouped.map((group, gi) => (
-                <div key={gi} className="bg-card rounded-2xl border border-[hsl(var(--destructive)/0.3)] shadow-sm overflow-hidden">
+                <div key={gi} className="bg-card rounded-card border border-[hsl(var(--destructive)/0.3)] shadow-card overflow-hidden">
                   {/* Customer header */}
                   <div className="flex items-center justify-between px-4 py-3 bg-[hsl(var(--destructive)/0.08)] border-b border-[hsl(var(--destructive)/0.3)]">
                     <div>

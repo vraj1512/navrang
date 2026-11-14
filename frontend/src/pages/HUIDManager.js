@@ -313,7 +313,7 @@ export default function HUIDManager() {
         {/* ── Desktop header ── */}
         <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
           <div>
-            <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">HUID Manager</h1>
+            <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">HUID Manager</h1>
             <p className="text-sm text-stone-500 dark:text-stone-400">{entries.length} entries</p>
           </div>
         </div>
@@ -327,7 +327,7 @@ export default function HUIDManager() {
         <div className="px-4 py-4 pb-24 md:pb-8 max-w-2xl mx-auto space-y-4">
 
           {/* ── Add Form ── */}
-          <div className="bg-card rounded-2xl border border-stone-100 shadow-sm p-5">
+          <div className="bg-card rounded-card border border-stone-100 shadow-card p-5">
             <div className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-4 flex items-center gap-2">
               🏷 Add New Entry
             </div>
@@ -497,7 +497,7 @@ export default function HUIDManager() {
           </div>
 
           {/* ── Filter bar ── */}
-          <div className="bg-card border border-stone-100 rounded-2xl shadow-sm px-4 py-3 space-y-3">
+          <div className="bg-card border border-stone-100 rounded-card shadow-card px-4 py-3 space-y-3">
             {/* Search */}
             <div className="relative">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
@@ -653,7 +653,7 @@ export default function HUIDManager() {
               ) : (
                 <div className="space-y-2">
                   {visible.map(entry => (
-                    <div key={entry.id} className="bg-card rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+                    <div key={entry.id} className="bg-card rounded-card border border-stone-100 shadow-card overflow-hidden">
 
                       {editingId === entry.id && isAdmin ? (
                         /* ── Edit card ── */

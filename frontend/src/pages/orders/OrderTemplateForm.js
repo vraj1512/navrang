@@ -192,7 +192,7 @@ const OrderTemplateForm = () => {
       <form onSubmit={handleSubmit} className="max-w-3xl mx-auto px-4 md:px-6 pt-5 space-y-5">
 
         {/* ── Template Details ───────────────────────────────────────────────── */}
-        <div className="bg-card border border-stone-200 rounded-2xl p-5">
+        <div className="bg-card border border-stone-200 rounded-card p-5 shadow-card">
           <h2 className="font-semibold text-stone-800 dark:text-stone-100 mb-4">Template Details</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
@@ -296,7 +296,7 @@ const OrderTemplateForm = () => {
         </div>
 
         {/* ── Items ──────────────────────────────────────────────────────────── */}
-        <div className="bg-card border border-stone-200 rounded-2xl p-5">
+        <div className="bg-card border border-stone-200 rounded-card p-5 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-stone-800 dark:text-stone-100">
               Items{' '}

@@ -70,7 +70,7 @@ const BottomNavigation = () => {
               onClick={() => handleNav(path)}
               aria-label={label}
               className={[
-                'flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap',
+                'flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-card no-tap-highlight no-min-tap',
                 'transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)]',
                 'active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active ? 'text-[#7A591D] dark:text-[#C89B4B]' : 'text-muted-foreground active:text-foreground',
@@ -78,7 +78,7 @@ const BottomNavigation = () => {
             >
               {id === 'pos' ? (
                 <div className={[
-                  'w-14 h-14 rounded-2xl flex items-center justify-center -mt-8 mb-0.5 border-4 border-card',
+                  'w-14 h-14 rounded-card flex items-center justify-center -mt-8 mb-0.5 border-4 border-card',
                   'transition-colors [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] motion-reduce:transition-none',
                   active
                     ? 'bg-[#B58A3A] text-[#241608] shadow-card'
@@ -100,7 +100,7 @@ const BottomNavigation = () => {
         <button
           onClick={openSidebar}
           aria-label="Open menu"
-          className="flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-2xl no-tap-highlight no-min-tap relative text-muted-foreground active:text-foreground transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="flex flex-col items-center justify-center flex-1 gap-1 px-1 py-2 rounded-card no-tap-highlight no-min-tap relative text-muted-foreground active:text-foreground transition-[color,transform] [transition-duration:var(--motion-dur-press)] [transition-timing-function:var(--motion-ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <div className="relative">
             <Menu className="w-5 h-5" strokeWidth={1.8} />

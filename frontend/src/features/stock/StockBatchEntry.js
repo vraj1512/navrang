@@ -120,7 +120,7 @@ const ItemCard = memo(function ItemCard({ row, index, active, onSelect }) {
       type="button"
       onClick={() => onSelect(index)}
       aria-label={`Edit item ${index + 1}: ${row.item_name || 'New item'}`}
-      className={`group relative w-full rounded-2xl border p-3.5 text-left transition-colors ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
+      className={`group relative w-full rounded-card border p-3.5 text-left transition-colors ${active ? 'border-[#5C0E1B] bg-[#FFFDF8] shadow-[0_1px_3px_rgba(31,22,18,.05),0_18px_40px_-24px_rgba(74,10,21,.22)] ring-1 ring-[#5C0E1B]/20' : statusTone(row.create_status) + ' hover:border-[#B58A3A] hover:bg-[#FFFDF8]'}`}
     >
       {active && <span className="absolute left-0 top-3.5 h-8 w-1 rounded-r-full bg-[#5C0E1B]" />}
       <div className="flex items-start justify-between gap-2">
@@ -258,7 +258,7 @@ function ItemEditor({ row, index, rowCount, supplier, isAdmin, onPurityChange, o
                 Gold
               </button>
               <button type="button" onClick={() => onUpdateRow('metal', 'Silver')}
-                className={`rounded-lg py-2 text-sm font-semibold transition ${isSilverRow(row) ? 'bg-[#8A929C] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
+                className={`rounded-lg py-2 text-sm font-semibold transition ${isSilverRow(row) ? 'bg-[#9A8674] text-white shadow-sm' : 'text-[#9A8674] hover:text-[#1F1612]'}`}>
                 Silver
               </button>
             </div>
@@ -917,7 +917,7 @@ export default function StockBatchEntry() {
 
         <div className="mx-auto max-w-[1600px] px-4 py-5 pb-28 md:px-6 md:py-6 md:pb-6">
           {isMunimImport && (
-            <section className="mb-4 flex items-start gap-3 rounded-2xl border border-[#D9C394] bg-[#F7EEDB] p-4 text-[#5C4A3F]">
+            <section className="mb-4 flex items-start gap-3 rounded-card border border-[#D9C394] bg-[#F7EEDB] p-4 text-[#5C4A3F]">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5C0E1B] text-white"><ArchiveRestore size={19} /></span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-[#1F1612]">{munimPrefill?.item_name || 'Selected old stock product'}</p>
@@ -927,7 +927,7 @@ export default function StockBatchEntry() {
           )}
 
           {/* Batch fields */}
-          <section className="mb-5 grid gap-3 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3 md:gap-4">
+          <section className="mb-5 grid gap-3 overflow-hidden rounded-card border border-[#E7D9BE] bg-card p-4 shadow-[0_12px_30px_rgba(73,43,18,.06)] md:grid-cols-3 md:gap-4">
             <Field label="Supplier">
               <select
                 className={selectF}
@@ -956,7 +956,7 @@ export default function StockBatchEntry() {
           </section>
 
           {/* Summary strip */}
-          <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card md:grid-cols-5">
+          <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-card border border-[#E7D9BE] bg-card md:grid-cols-5 shadow-card">
             <div className="p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Items</div><div className="font-mono text-xl font-semibold">{rows.length}</div></div>
             <div className="border-l border-[#E7D9BE] p-3 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Gross</div><div className="font-mono text-xl font-semibold">{fmt(totalGross, 3)}g</div></div>
             <div className="border-t border-[#E7D9BE] p-3 md:border-l md:border-t-0 md:p-4"><div className="text-[10px] uppercase tracking-wider text-[#9A8674]">Difference</div><div className={`font-mono text-xl font-semibold ${grossDifference !== null && Math.abs(grossDifference) >= 0.0005 ? 'text-[#9B2C3D]' : 'text-[hsl(var(--success))]'}`}>{grossDifference === null ? '—' : `${grossDifference >= 0 ? '+' : ''}${fmt(grossDifference, 3)}g`}</div></div>
@@ -966,7 +966,7 @@ export default function StockBatchEntry() {
 
           {/* Validation banner */}
           {reviewAttempted && !allValid && (
-            <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
+            <div className="mb-5 flex flex-col gap-2 rounded-card border border-[#9B2C3D]/30 bg-[#9B2C3D]/6 px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[#9B2C3D]" />
                 <p><span className="font-semibold text-[#9B2C3D]">{isMunimImport ? 'Product needs attention. ' : 'Batch needs attention. '}</span>
@@ -992,7 +992,7 @@ export default function StockBatchEntry() {
                   <ItemCard key={r.client_id} row={r} index={i} active={activeIndex === i} onSelect={setActiveIndex} />
                 ))}
                 {!munimRef && <button type="button" onClick={addItem}
-                  className="min-w-[12rem] rounded-2xl border-2 border-dashed border-[#B58A3A]/50 bg-card px-4 py-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-[.99] lg:min-w-0 lg:py-3.5">
+                  className="min-w-[12rem] rounded-card border-2 border-dashed border-[#B58A3A]/50 bg-card px-4 py-3 text-sm font-semibold text-[#5C0E1B] transition hover:border-[#B58A3A] hover:bg-[#B58A3A]/8 active:scale-[.99] lg:min-w-0 lg:py-3.5 shadow-card">
                   <Plus size={15} className="mr-1.5 inline-block" />Add another item
                 </button>}
               </div>
@@ -1105,7 +1105,7 @@ export default function StockBatchEntry() {
 
     {restoreStatus === 'available' && (
       <div className="fixed inset-0 z-[220] grid place-items-end bg-[#1F1612]/55 p-0 backdrop-blur-sm sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="batch-draft-title">
-        <div className="w-full max-w-lg rounded-t-3xl border border-[#E7D9BE] bg-[#FFFDF8] p-6 shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)] sm:rounded-2xl">
+        <div className="w-full max-w-lg rounded-t-3xl border border-[#E7D9BE] bg-[#FFFDF8] p-6 shadow-[0_24px_80px_-24px_rgba(31,22,18,.45)] sm:rounded-card">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#F5EEDC] text-[#5C0E1B]"><ArchiveRestore size={21} /></span>
           <h2 id="batch-draft-title" className="mt-4 text-xl font-semibold text-[#1F1612]">Unsaved batch draft found</h2>
           <p className="mt-2 text-sm leading-relaxed text-[#7A685C]">Choose whether to continue the saved batch or start clean. Nothing will overwrite the saved draft until you decide.</p>
@@ -1137,7 +1137,7 @@ export default function StockBatchEntry() {
       <button
         type="button"
         onClick={attemptReview}
-        className={'flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-semibold transition active:scale-[.98] '
+        className={'flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold transition active:scale-[.98] '
           + (allValid
             ? 'bg-[#5C0E1B] text-white shadow-[0_2px_12px_rgba(92,14,27,.30)]'
             : 'bg-[#5C0E1B]/20 text-[#5C0E1B]')}

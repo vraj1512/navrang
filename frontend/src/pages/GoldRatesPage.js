@@ -631,7 +631,7 @@ export default function GoldRatesPage() {
                 <ChevronLeft size={20} />
               </button>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-bold text-stone-900 dark:text-stone-100 md:text-xl">Gold Rate Manager</h1>
+                <h1 className="font-display truncate text-lg font-bold text-stone-900 dark:text-stone-100 md:text-xl">Gold Rate Manager</h1>
                 <p className="truncate text-xs text-stone-500 dark:text-stone-400">Radhika Live · International Markets</p>
               </div>
             </div>

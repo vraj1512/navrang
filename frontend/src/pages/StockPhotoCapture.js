@@ -92,7 +92,7 @@ export default function StockPhotoCapture() {
         </header>
 
         <main className="mx-auto max-w-xl px-4 py-5">
-          <form onSubmit={findProduct} className="rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)]">
+          <form onSubmit={findProduct} className="rounded-card border border-[#E7D9BE] bg-card p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)]">
             <label className="mb-2 block text-xs font-semibold text-[#5C4A3F]">Navrang tag number</label>
             <div className="flex gap-2">
               <input
@@ -112,7 +112,7 @@ export default function StockPhotoCapture() {
 
           {item && (
             <section className="mt-4 space-y-4">
-              <div className="rounded-2xl border border-[#E7D9BE] bg-card p-4">
+              <div className="rounded-card border border-[#E7D9BE] bg-card p-4 shadow-card">
                 <div className="flex items-start gap-3">
                   <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#F5EEDC] text-[#5C0E1B]"><Tag size={20} /></div>
                   <div className="min-w-0">
@@ -123,7 +123,7 @@ export default function StockPhotoCapture() {
                 </div>
               </div>
 
-              <div className="space-y-5 rounded-2xl border border-[#E7D9BE] bg-card p-4">
+              <div className="space-y-5 rounded-card border border-[#E7D9BE] bg-card p-4 shadow-card">
                 <StockImageField
                   label="Jewellery photos"
                   value={imageUrls}

@@ -124,6 +124,8 @@ const Dashboard = () => {
     const m = !darkMode;
     setDarkMode(m);
     localStorage.setItem('darkMode', m.toString());
+    // App.js listens and syncs the PWA/browser theme-color meta.
+    window.dispatchEvent(new Event('navrang:theme-changed'));
   };
 
   // Biometric popover
@@ -324,7 +326,7 @@ const Dashboard = () => {
             <div className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer select-none" onClick={handleShopNameTap}>
               <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#5C0E1B] text-[#EBDCB6] border border-[#B58A3A] grid place-items-center font-bold text-[11px] sm:text-sm flex-shrink-0">NJ</div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-semibold text-foreground leading-tight truncate">Navrang Jewellers</h1>
+                <h1 className="font-display text-sm sm:text-base font-semibold text-foreground leading-tight truncate">Navrang Jewellers</h1>
                 <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">
                   Admin · {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>

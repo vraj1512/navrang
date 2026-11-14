@@ -145,18 +145,18 @@ const InstallmentCalendar = ({
 
     if (resource?.isOverdue) {
       // Overdue payments - RED
-      style.backgroundColor = '#fee2e2';
-      style.borderColor = '#ef4444';
-      style.color = '#991b1b';
+      style.backgroundColor = '#F6E4E4';
+      style.borderColor = '#A83232';
+      style.color = '#560C0C';
     } else if (resource?.type === 'installment-due' || resource?.type === 'debit-due') {
       // Due payments - AMBER
-      style.backgroundColor = '#fef3c7';
-      style.borderColor = '#f59e0b';
-      style.color = '#92400e';
+      style.backgroundColor = '#F5EEDC';
+      style.borderColor = '#B58A3A';
+      style.color = '#5C4315';
     } else if (resource?.type === 'follow-up' || resource?.type === 'debit-follow-up') {
       // Follow-up reminders - BLUE
-      style.backgroundColor = '#dbeafe';
-      style.borderColor = '#3b82f6';
+      style.backgroundColor = '#F1E4E6';
+      style.borderColor = '#7A1F2E';
       style.color = '#1e40af';
     }
 

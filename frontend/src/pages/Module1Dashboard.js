@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card } from '../components/ui/card';
-import { Users, Sparkles, HandCoins, BarChart3, Archive, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 const Module1Dashboard = () => {
   const navigate = useNavigate();
@@ -13,7 +13,7 @@ const Module1Dashboard = () => {
       id: 1,
       title: 'Supplier Management',
       description: 'Add, edit & manage suppliers',
-      icon: Users,
+      icon: '👥',
       path: '/supplier-master',
       requiredRoles: ['admin', 'staff', 'karigar'],
     },
@@ -21,7 +21,7 @@ const Module1Dashboard = () => {
       id: 2,
       title: 'Jewellery Entry',
       description: 'Record new jewellery entries',
-      icon: Sparkles,
+      icon: '💎',
       path: '/jewellery-entry',
       requiredRoles: ['admin', 'staff', 'karigar'],
     },
@@ -29,7 +29,7 @@ const Module1Dashboard = () => {
       id: 3,
       title: 'Settlement Form',
       description: 'Create payment settlements',
-      icon: HandCoins,
+      icon: '💰',
       path: '/settlement',
       requiredRoles: ['admin', 'staff'],
     },
@@ -37,7 +37,7 @@ const Module1Dashboard = () => {
       id: 4,
       title: 'Ledger View',
       description: 'View balances & entries',
-      icon: BarChart3,
+      icon: '📊',
       path: '/ledger',
       requiredRoles: ['admin', 'staff'],
     },
@@ -45,7 +45,7 @@ const Module1Dashboard = () => {
       id: 5,
       title: 'Purge Module',
       description: 'Archive settled accounts',
-      icon: Archive,
+      icon: '🗂️',
       path: '/purge',
       requiredRoles: ['admin'],
     }
@@ -67,7 +67,7 @@ const Module1Dashboard = () => {
       <div className="container mx-auto px-4 py-6">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-2xl font-semibold text-foreground mb-2">
+          <h1 className="font-display text-2xl font-semibold text-foreground mb-2">
             Module 1 — Supplier Operations
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl">
@@ -85,7 +85,7 @@ const Module1Dashboard = () => {
             >
               <div className="p-5">
                 <div className="w-11 h-11 rounded-xl bg-muted grid place-items-center mb-3">
-                  <module.icon className="w-5 h-5 text-[#5C4A3F] dark:text-[#CBBBA9]" />
+                  <span className="text-2xl leading-none" aria-hidden="true">{module.icon}</span>
                 </div>
                 <h3 className="text-base font-semibold text-foreground mb-1">{module.title}</h3>
                 <p className="text-muted-foreground text-sm">{module.description}</p>

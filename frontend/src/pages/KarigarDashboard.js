@@ -163,7 +163,7 @@ const KarigarDashboard = () => {
                 <Wrench className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white">Karigar Workspace</h1>
+                <h1 className="font-display text-lg sm:text-xl font-bold text-stone-900 dark:text-white">Karigar Workspace</h1>
                 <p className="text-xs text-stone-500 dark:text-stone-400 hidden sm:block">
                   Welcome, {user?.full_name || user?.username}
                 </p>
@@ -223,7 +223,7 @@ const KarigarDashboard = () => {
         <div className="mb-6">
           <button
             onClick={() => handleNavigate('/jewellery-entry')}
-            className="w-full group relative overflow-hidden bg-primary rounded-2xl p-6 sm:p-8 shadow-lg transition-colors active:scale-[0.98]"
+            className="w-full group relative overflow-hidden bg-primary rounded-card p-6 sm:p-8 shadow-lg transition-colors active:scale-[0.98]"
           >
             <div className="relative flex items-center justify-between gap-3">
               <div className="text-left min-w-0">
@@ -231,7 +231,7 @@ const KarigarDashboard = () => {
                 <h3 className="text-white text-lg sm:text-2xl font-bold">Add Jewellery Entry</h3>
                 <p className="text-purple-100 text-xs sm:text-sm mt-1">Record finished jewellery work</p>
               </div>
-              <div className="w-14 h-14 sm:w-20 sm:h-20 bg-white/20 rounded-2xl flex items-center justify-center transition-transform flex-shrink-0">
+              <div className="w-14 h-14 sm:w-20 sm:h-20 bg-white/20 rounded-card flex items-center justify-center transition-transform flex-shrink-0 shadow-card">
                 <Sparkles className="w-7 h-7 sm:w-10 sm:h-10 text-white" />
               </div>
             </div>

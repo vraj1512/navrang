@@ -73,7 +73,7 @@ function Chip({ status }) {
 
 function Card({ children, className = '' }) {
   return (
-    <section className={`overflow-hidden rounded-2xl ${className}`}
+    <section className={`overflow-hidden rounded-card ${className}`}
              style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
       {children}
     </section>
@@ -330,7 +330,7 @@ export default function WhatsAppMetaPage() {
                   { n: failed, label: 'Failed', icon: AlertTriangle, fg: T.owed },
                   { n: inbound, label: 'Replied to us', icon: MessageCircle, fg: T.gold },
                 ].map(({ n, label, icon: Icon, fg }) => (
-                  <div key={label} className="rounded-2xl p-4"
+                  <div key={label} className="rounded-card p-4"
                        style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
                     <div className="flex items-center gap-2" style={{ color: fg }}>
                       <Icon size={15} />

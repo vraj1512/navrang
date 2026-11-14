@@ -114,7 +114,7 @@ export default function InstallAppPrompt() {
       className="fixed inset-x-0 bottom-0 z-[100] px-3"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="m-sheet mx-auto max-w-lg rounded-2xl border border-border bg-card p-4 shadow-card-lg">
+      <div className="m-sheet mx-auto max-w-lg rounded-card border border-border bg-card p-4 shadow-card-lg">
         <div className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-muted">
             <img src="/nj-icon-192.png" alt="" className="h-9 w-9 rounded-lg" />

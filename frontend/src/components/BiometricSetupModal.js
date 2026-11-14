@@ -122,7 +122,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
           {/* Icon */}
           <div className="flex justify-center mb-6">
             <div className="relative">
-              <div className="w-20 h-20 bg-[hsl(var(--success))] rounded-2xl flex items-center justify-center shadow-lg">
+              <div className="w-20 h-20 bg-[hsl(var(--success))] rounded-card flex items-center justify-center shadow-lg">
                 <Fingerprint className="w-10 h-10 text-white" />
               </div>
               <div className="absolute -top-1 -right-1">

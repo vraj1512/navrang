@@ -104,7 +104,7 @@ export default function WhatsAppDashboardExtras() {
 
   if (loading) {
     return (
-      <p className="mt-4 flex items-center justify-center gap-2 rounded-2xl px-5 py-8 text-[11px]"
+      <p className="mt-4 flex items-center justify-center gap-2 rounded-card px-5 py-8 text-[11px]"
          style={{ backgroundColor: T.surface, border: `1px solid ${T.line}`, color: T.mute }}>
         <Loader2 size={12} className="animate-spin" /> Reading the week
       </p>
@@ -113,7 +113,7 @@ export default function WhatsAppDashboardExtras() {
 
   if (error) {
     return (
-      <p className="mt-4 rounded-2xl px-5 py-6 text-center text-[11px]"
+      <p className="mt-4 rounded-card px-5 py-6 text-center text-[11px]"
          style={{ backgroundColor: T.badBg, color: T.owed }}>{error}</p>
     );
   }
@@ -130,7 +130,7 @@ export default function WhatsAppDashboardExtras() {
   ];
 
   return (
-    <section className="mt-4 overflow-hidden rounded-2xl"
+    <section className="mt-4 overflow-hidden rounded-card"
              style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
       <div className="flex items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${T.line}` }}>
         <Activity size={14} style={{ color: T.gold }} />

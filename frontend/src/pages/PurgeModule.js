@@ -291,7 +291,7 @@ const PurgeModule = () => {
                     </div>
                   </div>
                   <p className="text-sm text-[hsl(var(--success))] mt-3 text-center">
-                    Form refreshed and ready for next purge
+                    ✨ Form refreshed and ready for next purge
                   </p>
                 </div>
               </div>

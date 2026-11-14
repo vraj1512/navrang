@@ -846,12 +846,25 @@ const UserManagement = () => {
                       { value: 'karigar', label: 'Karigar', color: 'amber', desc: 'Workshop worker — can only see their own assigned orders.' },
                     ].map(({ value, label, color, desc }) => {
                       const isSelected = (userPermissions.role || editingPermissions?.role) === value;
+                      // Literal class maps — `border-${color}-400` etc. never reach Tailwind's JIT.
+                      const roleSelected = {
+                        red: 'border-[#8A1414] bg-[#F6E4E4] dark:bg-[#400909]/40 dark:border-[#8A1414]',
+                        purple: 'border-[#7A1F2E] bg-[#F1ECE3] dark:bg-[#2A231D] dark:border-[#7A1F2E]',
+                        blue: 'border-[#5C4A3F] bg-[#F1ECE3] dark:bg-[#2A231D] dark:border-[#5C4A3F]',
+                        amber: 'border-[#B58A3A] bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] dark:border-[#9C7530]',
+                      };
+                      const roleText = {
+                        red: 'text-[#8A1414] dark:text-[#E4B8B8]',
+                        purple: 'text-[#5C0E1B] dark:text-[#C98F98]',
+                        blue: 'text-[#3A2E26] dark:text-[#CBBBA9]',
+                        amber: 'text-[#7A591D] dark:text-[#C89B4B]',
+                      };
                       return (
                         <label
                           key={value}
                           className={`flex items-start p-2.5 border rounded-lg cursor-pointer transition-colors ${
                             isSelected
-                              ? `border-${color}-400 bg-${color}-50 dark:bg-${color}-900/20 dark:border-${color}-600`
+                              ? roleSelected[color]
                               : 'border-stone-200 dark:border-stone-600 hover:bg-stone-50 dark:hover:bg-stone-700'
                           }`}
                         >
@@ -864,7 +877,7 @@ const UserManagement = () => {
                             className="mr-2.5 mt-0.5"
                           />
                           <div>
-                            <div className={`text-sm font-medium ${isSelected ? `text-${color}-800 dark:text-${color}-200` : 'text-stone-900 dark:text-stone-100'}`}>
+                            <div className={`text-sm font-medium ${isSelected ? roleText[color] : 'text-stone-900 dark:text-stone-100'}`}>
                               {label}
                             </div>
                             <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">{desc}</div>

@@ -86,18 +86,18 @@ function TagPreview({ profile, form }) {
   const step = front.line_step_mm ?? 3;
 
   const marks = [
-    { kind: 'text', x: textX, y: startY, label: 'Item name', color: '#2563eb' },
-    { kind: 'text', x: textX, y: startY + step, label: 'Gross wt', color: '#2563eb' },
-    { kind: 'text', x: textX, y: startY + step * 2, label: 'Net wt', color: '#2563eb' },
-    { kind: 'text', x: textX, y: startY + step * 3, label: 'Karat+tag', color: '#2563eb' },
-    { kind: 'logo', x: logo.x_mm ?? 0, y: logo.y_mm ?? 0, w: logo.width_mm ?? 7, label: 'Logo', color: '#0f172a' },
-    { kind: 'text', x: back.huid?.x_mm ?? textX, y: back.huid?.y_mm ?? 0, label: 'HUID', color: '#059669' },
-    { kind: 'barcode', x: back.barcode?.x_mm ?? textX, y: back.barcode?.y_mm ?? 0, w: 30, h: 3.5, label: 'Barcode', color: '#059669' },
-    { kind: 'text', x: back.size_text?.x_mm ?? 0, y: back.size_text?.y_mm ?? 0, label: 'Size', color: '#059669' },
-    { kind: 'text', x: charges.col1_x_mm ?? textX, y: charges.row1_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
-    { kind: 'text', x: charges.col2_x_mm ?? 0, y: charges.row1_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
-    { kind: 'text', x: charges.col1_x_mm ?? textX, y: charges.row2_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
-    { kind: 'text', x: charges.col2_x_mm ?? 0, y: charges.row2_y_mm ?? 0, label: 'Rs', color: '#7c3aed' },
+    { kind: 'text', x: textX, y: startY, label: 'Item name', color: '#5C0E1B' },
+    { kind: 'text', x: textX, y: startY + step, label: 'Gross wt', color: '#5C0E1B' },
+    { kind: 'text', x: textX, y: startY + step * 2, label: 'Net wt', color: '#5C0E1B' },
+    { kind: 'text', x: textX, y: startY + step * 3, label: 'Karat+tag', color: '#5C0E1B' },
+    { kind: 'logo', x: logo.x_mm ?? 0, y: logo.y_mm ?? 0, w: logo.width_mm ?? 7, label: 'Logo', color: '#1F1612' },
+    { kind: 'text', x: back.huid?.x_mm ?? textX, y: back.huid?.y_mm ?? 0, label: 'HUID', color: '#1F6A3F' },
+    { kind: 'barcode', x: back.barcode?.x_mm ?? textX, y: back.barcode?.y_mm ?? 0, w: 30, h: 3.5, label: 'Barcode', color: '#1F6A3F' },
+    { kind: 'text', x: back.size_text?.x_mm ?? 0, y: back.size_text?.y_mm ?? 0, label: 'Size', color: '#1F6A3F' },
+    { kind: 'text', x: charges.col1_x_mm ?? textX, y: charges.row1_y_mm ?? 0, label: 'Rs', color: '#7A1F2E' },
+    { kind: 'text', x: charges.col2_x_mm ?? 0, y: charges.row1_y_mm ?? 0, label: 'Rs', color: '#7A1F2E' },
+    { kind: 'text', x: charges.col1_x_mm ?? textX, y: charges.row2_y_mm ?? 0, label: 'Rs', color: '#7A1F2E' },
+    { kind: 'text', x: charges.col2_x_mm ?? 0, y: charges.row2_y_mm ?? 0, label: 'Rs', color: '#7A1F2E' },
   ];
 
   return (
@@ -112,11 +112,11 @@ function TagPreview({ profile, form }) {
         preserveAspectRatio="xMidYMid meet"
       >
         {/* the label itself */}
-        <rect x="0" y="0" width={sizeW} height={sizeH} fill="#fff" stroke="#cbd5e1" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
+        <rect x="0" y="0" width={sizeW} height={sizeH} fill="#fff" stroke="#CBBBA9" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
         {/* middle fold guide */}
-        <line x1="0" y1={sizeH / 2} x2={sizeW} y2={sizeH / 2} stroke="#e2e8f0" strokeWidth="0.3" strokeDasharray="1.5 1.5" vectorEffect="non-scaling-stroke" />
+        <line x1="0" y1={sizeH / 2} x2={sizeW} y2={sizeH / 2} stroke="#E7DCC6" strokeWidth="0.3" strokeDasharray="1.5 1.5" vectorEffect="non-scaling-stroke" />
         {/* the RFID pad (26mm square on the left, per current tag) */}
-        <rect x="1" y="1" width={Math.min(26, sizeW)} height={sizeH - 2} fill="none" stroke="#fbbf24" strokeWidth="0.3" strokeDasharray="1 1" vectorEffect="non-scaling-stroke" />
+        <rect x="1" y="1" width={Math.min(26, sizeW)} height={sizeH - 2} fill="none" stroke="#C89B4B" strokeWidth="0.3" strokeDasharray="1 1" vectorEffect="non-scaling-stroke" />
 
         {marks.map((m, i) => {
           const cx = Math.max(0, Math.min(m.x, sizeW - 0.5));
@@ -124,19 +124,19 @@ function TagPreview({ profile, form }) {
           if (m.kind === 'barcode') {
             return (
               <g key={i}>
-                <rect x={cx} y={cy} width={m.w} height={m.h} fill="#ecfdf5" stroke={m.color} strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
+                <rect x={cx} y={cy} width={m.w} height={m.h} fill="#EEF6F1" stroke={m.color} strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
                 {[0, 1, 2, 3, 4, 5].map((b) => (
                   <line key={b} x1={cx + 1 + b * 4} y1={cy + 0.4} x2={cx + 1 + b * 4} y2={cy + m.h - 0.4} stroke={m.color} strokeWidth="0.5" vectorEffect="non-scaling-stroke" />
                 ))}
-                <text x={cx} y={cy - 0.4} fontSize="1.6" fill="#059669">Barcode</text>
+                <text x={cx} y={cy - 0.4} fontSize="1.6" fill="#1F6A3F">Barcode</text>
               </g>
             );
           }
           if (m.kind === 'logo') {
             return (
               <g key={i}>
-                <rect x={cx} y={cy} width={m.w} height={6} fill="#f1f5f9" stroke={m.color} strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
-                <text x={cx} y={cy + 3.6} fontSize="1.6" fill="#0f172a" textAnchor="middle">{'LOGO'.slice(0, Math.max(1, Math.floor(m.w / 1.2)))}</text>
+                <rect x={cx} y={cy} width={m.w} height={6} fill="#F1ECE3" stroke={m.color} strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
+                <text x={cx} y={cy + 3.6} fontSize="1.6" fill="#1F1612" textAnchor="middle">{'LOGO'.slice(0, Math.max(1, Math.floor(m.w / 1.2)))}</text>
               </g>
             );
           }

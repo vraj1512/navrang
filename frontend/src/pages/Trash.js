@@ -116,7 +116,7 @@ export default function Trash() {
 
         <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-card">
           <div>
-            <h1 className="font-bold text-stone-900 dark:text-stone-100 text-xl">Trash</h1>
+            <h1 className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Trash</h1>
             <p className="text-sm text-stone-500 dark:text-stone-400">{total} soft-deleted records</p>
           </div>
           {total > 0 && (
@@ -172,7 +172,7 @@ export default function Trash() {
         {/* Items */}
         <div className="flex flex-col gap-2.5">
           {filtered.map(item => (
-            <div key={`${item.collection}-${item.id}`} className="bg-card rounded-2xl border border-stone-100 shadow-sm p-4">
+            <div key={`${item.collection}-${item.id}`} className="bg-card rounded-card border border-stone-100 shadow-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -211,7 +211,7 @@ export default function Trash() {
       {/* Empty All confirmation modal */}
       {showEmptyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !emptying && setShowEmptyModal(false)}>
-          <div className="bg-card rounded-2xl shadow-card-lg max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
+          <div className="bg-card rounded-card shadow-card-lg max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-[hsl(var(--destructive)/0.08)] flex items-center justify-center">

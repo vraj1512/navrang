@@ -66,7 +66,7 @@ function ExportModal({ onClose, currentFirmId }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
-            <div className="w-full max-w-sm rounded-t-3xl md:rounded-2xl p-5 shadow-card-lg" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
+            <div className="w-full max-w-sm rounded-t-3xl md:rounded-card-lg p-5 shadow-card-lg" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex items-center gap-3 mb-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>
@@ -187,7 +187,7 @@ function CaPackModal({ onClose, currentFirmId }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" style={{ backgroundColor: 'rgba(31,22,18,0.5)' }} onClick={onClose}>
-            <div className="w-full max-w-sm rounded-t-3xl md:rounded-2xl p-5 shadow-card-lg" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
+            <div className="w-full max-w-sm rounded-t-3xl md:rounded-card-lg p-5 shadow-card-lg" style={{ backgroundColor: '#FFFFFF' }} onClick={e => e.stopPropagation()}>
                 <div className="flex items-center gap-3 mb-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#EBDCB6', color: '#7A591D' }}>
                         <Download size={18} />
@@ -468,7 +468,7 @@ export default function InvoiceListV2() {
                             <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse flex-shrink-0" />
                             Live · Counter 1
                         </div>
-                        <div className="text-base font-bold mt-0.5 leading-tight" style={{ color: '#FFF7E8' }}>
+                        <div className="text-base font-bold mt-0.5 leading-tight font-display" style={{ color: '#FFF7E8' }}>
                             Invoices <span className="font-mono" style={{ color: COLORS.gold }}>· {total}</span>
                         </div>
                     </div>
@@ -748,7 +748,7 @@ export default function InvoiceListV2() {
                 {loading && (
                     <div className="space-y-3">
                         {[1, 2, 3, 4, 5].map(i => (
-                            <div key={i} className="flex items-center gap-3 p-4 rounded-2xl" style={{ backgroundColor: COLORS.card }}>
+                            <div key={i} className="flex items-center gap-3 p-4 rounded-card" style={{ backgroundColor: COLORS.card }}>
                                 <div className="w-12 h-12 rounded-xl flex-shrink-0 animate-pulse" style={{ background: `linear-gradient(90deg, ${COLORS.rule} 25%, #F6EFDD 50%, ${COLORS.rule} 75%)`, backgroundSize: '200% 100%' }} />
                                 <div className="flex-1">
                                     <div className="h-3 w-1/2 rounded animate-pulse mb-2" style={{ backgroundColor: COLORS.rule }} />
@@ -765,7 +765,7 @@ export default function InvoiceListV2() {
 
                 {/* Empty State */}
                 {!loading && invoices.length === 0 && (
-                    <div className="flex flex-col items-center justify-center py-16 rounded-2xl"
+                    <div className="flex flex-col items-center justify-center py-16 rounded-card"
                         style={{ backgroundColor: COLORS.card, color: COLORS.inkMute }}>
                         <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
                             style={{ border: `1.5px dashed ${COLORS.rule}`, color: COLORS.gold }}>

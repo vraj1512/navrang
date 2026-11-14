@@ -59,7 +59,7 @@ export default function AIAssistantWidget() {
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 w-96 h-[500px] bg-card rounded-2xl shadow-card-lg border border-stone-200 flex flex-col z-50 overflow-hidden transform transition-colors">
+        <div className="fixed bottom-6 right-6 w-96 h-[500px] bg-card rounded-card shadow-card-lg border border-stone-200 flex flex-col z-50 overflow-hidden transform transition-colors">
           {/* Header */}
           <div className="bg-stone-900 text-white p-4 flex justify-between items-center">
             <div className="flex items-center space-x-2">
@@ -94,7 +94,7 @@ export default function AIAssistantWidget() {
             ))}
             {isLoading && (
               <div className="flex justify-start">
-                <div className="bg-card border border-stone-200 text-stone-500 dark:text-stone-400 rounded-2xl rounded-bl-none px-4 py-2 flex items-center space-x-2">
+                <div className="bg-card border border-stone-200 text-stone-500 dark:text-stone-400 rounded-card rounded-bl-none px-4 py-2 flex items-center space-x-2 shadow-card">
                   <Loader2 size={16} className="animate-spin" />
                   <span className="text-sm">Agent thinking...</span>
                 </div>

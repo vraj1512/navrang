@@ -204,7 +204,7 @@ const ParcelDelivery = () => {
               </button>
               <div className="flex items-center gap-2">
                 <Truck className="w-6 h-6 text-[#5C4A3F] dark:text-[#CBBBA9]" />
-                <h1 className="text-xl sm:text-2xl font-bold text-stone-900 dark:text-white">Parcel Delivery</h1>
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-stone-900 dark:text-white">Parcel Delivery</h1>
               </div>
             </div>
             <div className="flex items-center gap-2">

@@ -79,7 +79,7 @@ export default function ChallanList() {
         <div className="sticky top-0 z-10 bg-card border-b border-[#D9C9A8] dark:border-stone-700 px-4 py-3">
           <div className="max-w-5xl mx-auto flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
+              <h1 className="font-display text-xl font-bold text-stone-900 dark:text-white flex items-center gap-2">
                 <Truck className="h-5 w-5 text-[#7A591D] dark:text-[#C89B4B]" />
                 Delivery Challans
               </h1>

@@ -22,10 +22,18 @@ function KpiCard({ label, value, sub, icon: Icon, color = 'emerald', loading }) 
     red: 'bg-[hsl(var(--destructive)/0.08)] text-destructive border-[hsl(var(--destructive)/0.3)]',
     purple: 'bg-[#F1ECE3] dark:bg-[#2A231D] text-[#5C4A3F] dark:text-[#CBBBA9] border-border',
   };
+  // Literal classes only — `text-${color}-600` is invisible to Tailwind's JIT.
+  const iconColors = {
+    emerald: 'text-[hsl(var(--success))]',
+    amber: 'text-[#7A591D] dark:text-[#C89B4B]',
+    blue: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+    red: 'text-destructive',
+    purple: 'text-[#5C4A3F] dark:text-[#CBBBA9]',
+  };
   return (
-    <div className={`bg-white rounded-2xl p-4 shadow-sm border ${colors[color]} flex flex-col gap-1`}>
+    <div className={`bg-white rounded-card p-4 shadow-card border ${colors[color]} flex flex-col gap-1`}>
       <div className="flex items-center gap-2 mb-1">
-        {Icon && <Icon size={14} className={`text-${color}-600`} />}
+        {Icon && <Icon size={14} className={iconColors[color] || iconColors.emerald} />}
         <span className="text-xs text-stone-500 dark:text-stone-400 font-medium">{label}</span>
       </div>
       {loading ? (
@@ -136,7 +144,7 @@ export default function ReportsPage() {
       {/* Desktop header */}
       <div className="hidden md:flex items-center justify-between px-8 py-5 border-b border-stone-100 bg-card">
         <div>
-          <div className="font-bold text-stone-900 dark:text-stone-100 text-xl">Reports &amp; Analytics</div>
+          <div className="font-display font-bold text-stone-900 dark:text-stone-100 text-xl">Reports &amp; Analytics</div>
           <div className="text-sm text-stone-500 dark:text-stone-400">Real billing data — {monthLabel}</div>
         </div>
         <div className="flex items-center gap-3">
@@ -184,7 +192,7 @@ export default function ReportsPage() {
         {/* Top Customers + Payment methods */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Top customers */}
-          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4">
+          <div className="bg-card rounded-card shadow-card border border-stone-100 p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="font-bold text-stone-900 dark:text-stone-100 text-sm flex items-center gap-2">
                 <Users size={14} className="text-[hsl(var(--success))]" /> Top Customers — {monthLabel}
@@ -214,7 +222,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Payment methods */}
-          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4">
+          <div className="bg-card rounded-card shadow-card border border-stone-100 p-4">
             <div className="font-bold text-stone-900 dark:text-stone-100 text-sm mb-3 flex items-center gap-2">
               <IndianRupee size={14} className="text-[#5C4A3F] dark:text-[#CBBBA9]" /> Payment Methods — {monthLabel}
             </div>
@@ -235,7 +243,7 @@ export default function ReportsPage() {
 
         {/* Jewellery Entries (from monthly summary) */}
         {monthlySummary && (
-          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 p-4">
+          <div className="bg-card rounded-card shadow-card border border-stone-100 p-4">
             <div className="font-bold text-stone-900 dark:text-stone-100 text-sm mb-3">Jewellery Operations — {monthLabel}</div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="text-center p-3 bg-stone-50 rounded-xl">
@@ -260,7 +268,7 @@ export default function ReportsPage() {
 
         {/* Recent Invoices */}
         {!loading && invoices.length > 0 && (
-          <div className="bg-card rounded-2xl shadow-sm border border-stone-100 overflow-hidden">
+          <div className="bg-card rounded-card shadow-card border border-stone-100 overflow-hidden">
             <div className="px-4 py-3 border-b border-stone-50 flex items-center justify-between">
               <span className="font-bold text-stone-900 dark:text-stone-100 text-sm">Finalized Invoices — {monthLabel}</span>
               <button onClick={() => navigate('/invoices')} className="text-xs text-[hsl(var(--success))] font-medium">View All →</button>

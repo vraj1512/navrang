@@ -47,7 +47,7 @@ export default function AISafetyPage() {
       <header className="flex items-center gap-3 px-4 md:px-8 py-4 bg-card border-b border-stone-100">
         <button onClick={() => navigate('/admin')} className="text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100" aria-label="Back to admin"><ChevronLeft size={20} /></button>
         <div className="min-w-0">
-          <h1 className="font-bold text-stone-900 dark:text-stone-100">Assisted Workflow Safety</h1>
+          <h1 className="font-display font-bold text-stone-900 dark:text-stone-100">Assisted Workflow Safety</h1>
           <p className="text-xs text-stone-500 dark:text-stone-400">Draft-only controls and policy decisions</p>
         </div>
         <button onClick={load} className="ml-auto p-2 text-stone-500 dark:text-stone-400 hover:text-[hsl(var(--success))]" aria-label="Refresh safety ledger"><RefreshCw size={17} className={loading ? 'animate-spin' : ''} /></button>

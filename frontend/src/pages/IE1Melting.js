@@ -99,13 +99,13 @@ export default function IE1Melting() {
             </button>
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#D8BB7B]">IE1 firm</p>
-              <h1 className="text-lg font-semibold">Melting</h1>
+              <h1 className="font-display text-lg font-semibold">Melting</h1>
             </div>
           </div>
         </header>
 
         <main className="mx-auto max-w-xl space-y-4 px-4 py-5">
-          <form onSubmit={findProduct} className="rounded-2xl border border-[#E7D9BE] bg-card p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)]">
+          <form onSubmit={findProduct} className="rounded-card border border-[#E7D9BE] bg-card p-4 shadow-[0_10px_28px_rgba(73,43,18,.05)]">
             <label className="mb-2 block text-xs font-semibold text-[#5C4A3F]">Product barcode / tag number</label>
             <div className="flex gap-2">
               <input
@@ -124,7 +124,7 @@ export default function IE1Melting() {
           </form>
 
           {item && (
-            <section className="rounded-2xl border border-[#E7D9BE] bg-card p-4">
+            <section className="rounded-card border border-[#E7D9BE] bg-card p-4 shadow-card">
               <div className="flex items-start gap-3">
                 {item.image_urls?.[0] ? (
                   <img src={convertToApiUrl(item.image_urls[0])} alt={item.item_name} className="h-16 w-16 shrink-0 rounded-xl border border-[#E7D9BE] object-cover" />
@@ -157,9 +157,9 @@ export default function IE1Melting() {
           <section>
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-[.12em] text-[#9A8674]">Melted pieces</h2>
             {melted.length === 0 ? (
-              <p className="rounded-2xl border border-[#E7D9BE] bg-card px-4 py-6 text-center text-sm text-[#9A8674]">Nothing melted yet.</p>
+              <p className="rounded-card border border-[#E7D9BE] bg-card px-4 py-6 text-center text-sm text-[#9A8674] shadow-card">Nothing melted yet.</p>
             ) : (
-              <ul className="divide-y divide-[#F0E8D6] overflow-hidden rounded-2xl border border-[#E7D9BE] bg-card">
+              <ul className="divide-y divide-[#F0E8D6] overflow-hidden rounded-card border border-[#E7D9BE] bg-card shadow-card">
                 {melted.map((row) => (
                   <li key={row.tag_number} className="flex items-center gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1">

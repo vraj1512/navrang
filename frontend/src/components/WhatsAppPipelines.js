@@ -124,7 +124,7 @@ export default function WhatsAppPipelines() {
   };
 
   return (
-    <section className="mt-4 overflow-hidden rounded-2xl"
+    <section className="mt-4 overflow-hidden rounded-card"
              style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}>
       <div className="flex flex-wrap items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${T.line}` }}>
         <h2 className="text-sm font-bold" style={{ color: T.ink }}>Deal pipeline</h2>

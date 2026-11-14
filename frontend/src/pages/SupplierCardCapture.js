@@ -263,7 +263,7 @@ export default function SupplierCardCapture() {
 
   return (
     <AppLayout>
-      <div className="px-4 md:px-8 py-4 pb-28 bg-[#FAFBFC] min-h-screen">
+      <div className="px-4 md:px-8 py-4 pb-28 bg-[#FBF8F1] min-h-screen">
         <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
           <div>
             <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Card Capture</h1>

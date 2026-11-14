@@ -29,7 +29,7 @@ const CustomerDetails = ({
             <div className="flex items-start gap-4">
               {/* Avatar */}
               <div className="flex-shrink-0">
-                <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center border-2 border-white/30 shadow-lg">
+                <div className="w-16 h-16 rounded-card bg-white/15 flex items-center justify-center border-2 border-white/30 shadow-card">
                   <User className="h-8 w-8 text-white" />
                 </div>
               </div>
@@ -151,7 +151,7 @@ const CustomerDetails = ({
       {/* Active Tab Indicator */}
       <div className="h-1.5 bg-background"
         style={{
-          color: activeTab === 'installments' ? '#3b82f6' : '#a855f7'
+          color: activeTab === 'installments' ? '#7A1F2E' : '#a855f7'
         }}
       ></div>
     </Card>

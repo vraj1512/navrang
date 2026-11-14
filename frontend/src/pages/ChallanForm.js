@@ -197,7 +197,7 @@ export default function ChallanForm() {
           {/* ─── Step 1: Consignee & Purpose ─── */}
           {step === 1 && (
             <div className="space-y-4">
-              <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-4">
+              <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-5 space-y-4 shadow-card">
                 <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
                   <User className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Consignee (Recipient)
                 </h2>
@@ -244,7 +244,7 @@ export default function ChallanForm() {
                 ))}
               </div>
 
-              <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-4">
+              <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-5 space-y-4 shadow-card">
                 <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
                   <Package className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Purpose of Supply
                 </h2>
@@ -303,7 +303,7 @@ export default function ChallanForm() {
           {step === 2 && (
             <div className="space-y-3">
               {items.map((item, idx) => (
-                <div key={idx} className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-4 space-y-3">
+                <div key={idx} className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-4 space-y-3 shadow-card">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-sm text-stone-700 dark:text-stone-300">Item {idx + 1}</span>
                     {items.length > 1 && (
@@ -405,7 +405,7 @@ export default function ChallanForm() {
           {/* ─── Step 3: Logistics + Review ─── */}
           {step === 3 && (
             <div className="space-y-4">
-              <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-4">
+              <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-5 space-y-4 shadow-card">
                 <h2 className="font-bold text-stone-900 dark:text-white flex items-center gap-2">
                   <Truck className="h-4 w-4 text-[#7A591D] dark:text-[#C89B4B]" /> Logistics & Security
                   <span className="text-xs font-normal text-stone-500 dark:text-stone-400 ml-1">(what stops police from seizing goods)</span>
@@ -431,7 +431,7 @@ export default function ChallanForm() {
               </div>
 
               {/* Review summary */}
-              <div className="bg-white dark:bg-stone-800 rounded-2xl border border-stone-100 dark:border-stone-700 p-5 space-y-3">
+              <div className="bg-white dark:bg-stone-800 rounded-card border border-stone-100 dark:border-stone-700 p-5 space-y-3 shadow-card">
                 <h2 className="font-bold text-stone-900 dark:text-white">Review</h2>
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div><span className="text-stone-500 dark:text-stone-400 text-xs">Consignee</span><p className="font-medium dark:text-white">{form.consignee_name || '—'}</p></div>

@@ -82,7 +82,7 @@ function Bubble({ draft }) {
 
   const body = fill(draft.body).trim();
   return (
-    <div className="rounded-2xl p-3" style={{ backgroundColor: '#EFE7DB' }}>
+    <div className="rounded-card p-3" style={{ backgroundColor: '#EFE7DB' }}>
       <div
         className="relative max-w-[280px] rounded-xl px-3 py-2"
         style={{ backgroundColor: '#FFFFFF', boxShadow: '0 1px 1px rgba(31,22,18,0.08)' }}
@@ -304,7 +304,7 @@ export default function WhatsAppTemplates() {
 
   return (
     <section
-      className="mt-4 overflow-hidden rounded-2xl"
+      className="mt-4 overflow-hidden rounded-card"
       style={{ backgroundColor: T.surface, border: `1px solid ${T.line}` }}
     >
       <div className="flex flex-wrap items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${T.line}` }}>
