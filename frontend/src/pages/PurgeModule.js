@@ -15,6 +15,8 @@ const PurgeModule = () => {
   const [loading, setLoading] = useState(false);
   const [purgeResult, setPurgeResult] = useState(null);
   const [dataLoading, setDataLoading] = useState(true);
+  const [rejectedBusy, setRejectedBusy] = useState(false);
+  const [rejectedResult, setRejectedResult] = useState(null);
 
   // Confirmation dialog state
   const [confirmDialog, setConfirmDialog] = useState({
@@ -43,6 +45,30 @@ const PurgeModule = () => {
     } finally {
       setDataLoading(false);
     }
+  };
+
+  const handlePurgeRejected = () => {
+    setConfirmDialog({
+      open: true,
+      title: '⚠️ Delete ALL rejected approvals',
+      description: 'This permanently deletes every REJECTED pending approval and its voucher/jewellery/settlement images from cloud storage.\n\n⚠️ THIS ACTION CANNOT BE UNDONE!\n\nApproved and pending approvals are not touched. Continue?',
+      confirmText: 'Delete rejected approvals',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        setConfirmDialog((d) => ({ ...d, open: false }));
+        setRejectedBusy(true);
+        try {
+          const res = await del('/purge/rejected-approvals');
+          const data = res.data || res;
+          setRejectedResult(data);
+          toast.success(`Cleaned ${data.deleted_approvals ?? 0} rejected approvals · ${data.deleted_images ?? 0} images removed`);
+        } catch (error) {
+          toast.error(error?.response?.data?.detail || 'Failed to purge rejected approvals');
+        } finally {
+          setRejectedBusy(false);
+        }
+      },
+    });
   };
 
   const handlePurge = () => {
@@ -298,6 +324,38 @@ const PurgeModule = () => {
             </div>
           </Card>
         )}
+
+        {/* Rejected approvals cleanup */}
+        <Card className="border-2 border-[#D9C9A8] dark:border-[#4A3D2A]">
+          <div className="p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <UserX className="w-6 h-6 text-[#7A591D] dark:text-[#C89B4B] flex-shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-display text-base sm:text-lg font-semibold text-stone-900 dark:text-stone-100">Rejected approvals cleanup</h3>
+                  <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
+                    Rejected entries keep their voucher and jewellery images in cloud storage. Remove them all in one go — approved and pending approvals stay untouched.
+                  </p>
+                  {rejectedResult && (
+                    <p className="text-xs font-semibold text-[hsl(var(--success))] mt-2">
+                      ✅ Last run: {rejectedResult.deleted_approvals ?? 0} approvals · {rejectedResult.deleted_images ?? 0} images
+                      {rejectedResult.breakdown ? ` (vouchers ${rejectedResult.breakdown.voucher_images ?? 0}, jewellery ${rejectedResult.breakdown.jewellery_images ?? 0}, settlements ${rejectedResult.breakdown.settlement_images ?? 0})` : ''}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={handlePurgeRejected}
+                disabled={rejectedBusy}
+                className="border-destructive text-destructive hover:bg-[hsl(var(--destructive)/0.08)] flex-shrink-0"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                {rejectedBusy ? 'Cleaning…' : 'Purge rejected'}
+              </Button>
+            </div>
+          </div>
+        </Card>
 
         {/* Info Card */}
         <Card className="bg-muted border border-border">

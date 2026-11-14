@@ -12,6 +12,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { post, get } from '../utils/api';
 import { Sparkles, X, Search, Loader2, AlertCircle, ChevronRight, Database, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '../contexts/AuthContext';
 
 function renderMarkdown(text) {
   if (!text) return null;
@@ -136,7 +138,25 @@ export default function AISearch({ firmId = 'NJ' }) {
   const [bothFirms, setBothFirms] = useState(() => sessionStorage.getItem(_BOTH_KEY) === '1');
   const [suggestions, setSuggestions] = useState(_STATIC_SUGGESTIONS);
   const [suggestLoading, setSuggestLoading] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
+  const { user } = useAuth();
+  const isAdminUser = user?.role === 'admin';
   const inputRef = useRef(null);
+
+  const handleReindex = async () => {
+    if (reindexing) return;
+    if (!window.confirm('Rebuild the AI search index from scratch?\n\nSearch keeps working during the rebuild (a few minutes). Only admins can do this.')) return;
+    setReindexing(true);
+    try {
+      await post('/rag/reindex', {});
+      toast.success('AI index rebuild started — check back in a few minutes');
+      setTimeout(fetchStatus, 5000);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not start reindex');
+    } finally {
+      setReindexing(false);
+    }
+  };
 
   // Focus input when modal opens
   useEffect(() => {
@@ -282,6 +302,18 @@ export default function AISearch({ firmId = 'NJ' }) {
             )}
             {indexStatus && (
               <span className="text-xs text-stone-500 dark:text-stone-400">{indexStatus.total_docs} records indexed</span>
+            )}
+            {isAdminUser && indexStatus && (
+              <button
+                type="button"
+                onClick={handleReindex}
+                disabled={reindexing}
+                className="inline-flex items-center gap-1 rounded-full border border-[#D9C9A8] dark:border-[#4A3D2A] px-2 py-0.5 text-[10px] font-semibold text-[#7A591D] dark:text-[#C89B4B] hover:bg-[#F7EEDB] dark:hover:bg-[#3A2F1D] disabled:opacity-50"
+                title="Force rebuild of the AI search index (admin)"
+              >
+                <RefreshCw className={`w-3 h-3 ${reindexing ? 'animate-spin' : ''}`} />
+                {reindexing ? 'Starting…' : 'Reindex'}
+              </button>
             )}
           </div>
           <button onClick={() => setOpen(false)} className="text-stone-500 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-colors">
