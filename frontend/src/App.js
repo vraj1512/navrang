@@ -105,6 +105,7 @@ const CustomerDebits = lazy(() => import("./pages/CustomerDebits"));
 // 🏦 Inventory
 const GoldInventory = lazy(() => import("./pages/GoldInventory"));
 const StockList = lazy(() => import("./pages/StockList"));
+const StockTallyPage = lazy(() => import("./pages/StockTallyPage"));
 const StockEntry = lazy(() => import("./pages/StockEntry"));
 const StockReport = lazy(() => import("./pages/StockReport"));
 const StockImport = lazy(() => import("./pages/StockImport"));
@@ -773,6 +774,22 @@ function App() {
                         }
                       />
                       <Route
+                        path="/stock/tally"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_read']}>
+                            <StockTallyPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/stock/tally/:tallyId"
+                        element={
+                          <ProtectedRoute requiredModules={['inventory_read']}>
+                            <StockTallyPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
                         path="/stock/hallmark-dispatches"
                         element={
                           <ProtectedRoute requiredRoles={['admin', 'staff']} requiredModules={['inventory_write']}>
@@ -1124,7 +1141,10 @@ function App() {
                         success: 'border-l-emerald-500 dark:border-l-emerald-600',
                         error: 'border-l-red-500 dark:border-l-red-600',
                         warning: 'border-l-[#B58A3A] dark:border-l-[#9C7530]',
-                        info: 'border-l-blue-500 dark:border-l-blue-600',
+                        // Info stays in the house palette: sonner richColors
+                        // otherwise paints it default blue (off-brand).
+                        info: '!bg-[#FBF8F1] !border-[#E7DCC6] !border-l-[#B58A3A] !text-[#1A1310] dark:!bg-[#241C18] dark:!border-[#3A2F26] dark:!border-l-[#C89B4B] dark:!text-[#F1EAE0] [&_[data-icon]]:!text-[#7A591D] dark:[&_[data-icon]]:!text-[#C89B4B]',
+                        infoIcon: 'text-[#7A591D] dark:text-[#C89B4B]',
                       }
                     }}
                   />
