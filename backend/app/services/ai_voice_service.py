@@ -86,6 +86,7 @@ async def transcribe_audio(
 
 async def _transcribe_openai_whisper(audio_path: str, language: str) -> Dict:
     """Transcribe using OpenAI Whisper API"""
+    import asyncio
     from openai import OpenAI
 
     client = OpenAI(**ai_config.openai_client_kwargs())
@@ -93,13 +94,18 @@ async def _transcribe_openai_whisper(audio_path: str, language: str) -> Dict:
     # Map language to OpenAI language code
     lang_code = ai_config.SUPPORTED_LANGUAGES.get(language, "en")[:2]  # "gu", "hi", "en"
 
-    with open(audio_path, "rb") as audio_file:
-        response = client.audio.transcriptions.create(
-            model=ai_config.OPENAI_WHISPER_MODEL,
-            file=audio_file,
-            language=lang_code,
-            response_format="verbose_json"
-        )
+    # The sync SDK call blocks; run it in a worker thread so one customer's
+    # voice note never stalls every other request on this event loop.
+    def _call() -> object:
+        with open(audio_path, "rb") as audio_file:
+            return client.audio.transcriptions.create(
+                model=ai_config.OPENAI_WHISPER_MODEL,
+                file=audio_file,
+                language=lang_code,
+                response_format="verbose_json"
+            )
+
+    response = await asyncio.to_thread(_call)
 
     return {
         "transcription": response.text,
