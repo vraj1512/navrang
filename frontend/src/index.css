@@ -267,6 +267,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 
 /* ── Toast notifications, mobile-safe ── */
 [data-sonner-toaster] {
+  /* Top of the house ladder: above modals (60-85), search (110), palette (120). */
+  z-index: 130 !important;
   padding-top: max(1rem, env(safe-area-inset-top)) !important;
   padding-left: env(safe-area-inset-left) !important;
   padding-right: env(safe-area-inset-right) !important;

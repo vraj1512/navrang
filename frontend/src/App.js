@@ -1126,6 +1126,7 @@ function App() {
                     style={{
                       top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
                       right: 'max(1rem, env(safe-area-inset-right))',
+                      zIndex: 130,
                     }}
                     toastOptions={{
                       duration: 3000,
