@@ -468,6 +468,58 @@ const CHANGELOG = [
       },
     ],
   },
+  {
+    version: 'v2.4.0',
+    date: '2026-11-14',
+    title: 'One House Style — Every Room in the Same Palace',
+    changes: [
+      {
+        emoji: '🎨',
+        what: 'The whole app now wears the Command Center colours',
+        eli5: 'Before, every page was painted by a different painter — some blue, some grey, some purple. Now every room of the shop uses the same wine, gold and cream colours as the main counter, so it feels like one palace instead of a street of mismatched shops.',
+      },
+      {
+        emoji: '🃏',
+        what: 'One card design everywhere',
+        eli5: 'Every information card — bills, orders, stock, customers — now has the same soft rounded corners, the same thin gold-tinted border and the same gentle shadow. Like all the shop\'s signboards being made by one craftsman.',
+      },
+      {
+        emoji: '🌙',
+        what: 'Night mode works on every screen, including Billing',
+        eli5: 'The dark theme used to stop at some doors — the billing counter stayed bright white at night. Now every screen dims to the same warm lamp-light colours, and the choice is remembered everywhere.',
+      },
+      {
+        emoji: '🛠️',
+        what: 'Dashboard and Billing open again',
+        eli5: 'A missing part made two important screens show an error page on the live app. The part is back in place, so the Dashboard and the billing counter open normally again.',
+      },
+      {
+        emoji: '📋',
+        what: 'Orders page opens again',
+        eli5: 'The Orders list crashed the moment even one order appeared, because a small label looked for information it was never given. Fixed — the list opens and each order expands to show its details.',
+      },
+      {
+        emoji: '📊',
+        what: 'Order Reports show real numbers again',
+        eli5: 'The reports page asked the server for 500 orders in one gulp, but the server only hands out 100 at a time and refused the whole request. Now it politely asks in batches, so the reports fill up instead of showing an error.',
+      },
+      {
+        emoji: '📚',
+        what: 'Supplier lists are complete',
+        eli5: 'A few pages could only ever see the first 100 suppliers, like a phone book with the last pages glued shut. They now turn every page, so analytics and other tools see every supplier.',
+      },
+      {
+        emoji: '✒️',
+        what: 'Elegant headings on every page',
+        eli5: 'Page titles now use the same graceful serif lettering as the main counter — like every room\'s nameplate being engraved by the same hand.',
+      },
+      {
+        emoji: '🔔',
+        what: 'Pop-up messages match the night theme',
+        eli5: 'Small alert messages used to flash bright white even in night mode, like a torch in a dark room. They now glow in the same warm dark colours as everything else.',
+      },
+    ],
+  },
 ];
 
 export default CHANGELOG;

@@ -2824,7 +2824,11 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(pos): price billing from ERP rate profiles",commit:"4b302bb9"},
     {type:"feat",title:"feat(whatsapp): add WACRM review and payment sender lane",commit:"eb850428"},
     {type:"fix",title:"fix(billing): count cancelled serials in counter repair and reset",commit:"66c77679"},
-    {type:"feat",title:"feat(payments): allow Cashfree 'verified' release policy in production",commit:"912c3482"}
+    {type:"feat",title:"feat(payments): allow Cashfree 'verified' release policy in production",commit:"912c3482"},
+    {type:"feat",title:"ui(tokens): house palette aliases + one card system in shared primitives",commit:"67242f0b"},
+    {type:"feat",title:"ui(sweep): every page in the Command Center palette + one card design",commit:"c965f9b9"},
+    {type:"fix",title:"fix(ui): orders crash, reports 422, truncated supplier lists",commit:"1acfc70c"},
+    {type:"feat",title:"ui(pwa): manifest shortcuts + apple-touch icon cache-bust URL",commit:"7f664821"}
   ]},
 ];
 export default GIT_UPDATES;
