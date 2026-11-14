@@ -20,7 +20,9 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
       setIsLoading(true);
       const params = showAllSessions ? '' : '?active_only=true';
       const response = await get(`/sessions${params}`);
-      setSessions(response.data || []);
+      // Backend returns a bare array; guard so an unexpected object shape
+      // can never crash the reduce() below (ErrorBoundary on /users).
+      setSessions(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Error fetching sessions:', error);
       toast.error('Failed to load sessions');
@@ -33,7 +35,7 @@ const SessionManager = ({ userId, userName, isAdmin }) => {
     try {
       setIsLoading(true);
       const response = await get(`/sessions/user/${uid}?active_only=true`);
-      setSessions(response.data || []);
+      setSessions(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Error fetching sessions:', error);
       toast.error('Failed to load sessions');

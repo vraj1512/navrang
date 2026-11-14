@@ -63,7 +63,7 @@ export default function UserActivityPanel({ user, onClose }) {
         get(`/sessions/user/${user.id}?active_only=false`),
       ]);
       setActivity(activityResponse.data);
-      setSessions(sessionsResponse.data || []);
+      setSessions(Array.isArray(sessionsResponse.data) ? sessionsResponse.data : []);
     } catch (error) {
       console.error('Failed to load user activity:', error);
       toast.error(error.response?.data?.detail || 'Failed to load user activity');
