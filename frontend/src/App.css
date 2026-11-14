@@ -348,11 +348,10 @@ p, span, div {
   }
 }
 
-/* Fix for overlapping content */
-.fixed,
-.sticky {
-  z-index: 50;
-}
+/* NOTE: no blanket z-index here. A `.fixed, .sticky { z-index: 50 }` rule
+   used to live here and silently flattened every Tailwind z-* utility
+   (unlayered CSS beats @layer utilities), pinning all modals to the same
+   layer as the bottom nav. Stacking is owned by the Tailwind z ladder. */
 
 img {
   max-width: 100%;
