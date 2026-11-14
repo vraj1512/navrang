@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, Gem, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
-import { get } from '../../utils/api';
+import { get, getApiErrorMessage } from '../../utils/api';
 
 /**
  * Needs-hallmarking queue — wires GET /stock/needs-hallmarking, which existed
@@ -13,17 +13,21 @@ export default function HallmarkQueue() {
   const [state, setState] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const params = new URLSearchParams({ page: String(page), page_size: '20' });
       if (state) params.set('state', state);
       const res = await get(`/stock/needs-hallmarking?${params.toString()}`);
       setData(res.data || res);
-    } catch {
+    } catch (err) {
+      // Never let a failed fetch masquerade as "all stock is hallmarked".
       setData(null);
+      setError(getApiErrorMessage(err, 'Could not load the hallmarking queue'));
     } finally {
       setLoading(false);
     }
@@ -61,6 +65,12 @@ export default function HallmarkQueue() {
 
       {loading && !data ? (
         <div className="flex items-center justify-center gap-2 p-6 text-sm text-[#7A685C] dark:text-stone-400"><Loader2 size={15} className="animate-spin" /> Checking gold stock…</div>
+      ) : error ? (
+        <div className="flex flex-col items-center gap-1.5 p-6 text-center">
+          <AlertTriangle size={22} className="text-[hsl(var(--destructive))]" />
+          <p className="text-sm font-medium text-[#2D211B] dark:text-stone-100">{error}</p>
+          <button type="button" onClick={load} className="mt-1 rounded-md border border-[#D9C9AD] dark:border-[#3A2F26] px-2.5 py-1 text-[11px] font-semibold text-[#67564A] dark:text-stone-300 hover:border-[#7A591D]">Try again</button>
+        </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-1.5 p-6 text-center">
           <ShieldCheck size={22} className="text-[hsl(var(--success))]" />
