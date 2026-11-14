@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, Images } from 'lucide-react';
 import { get } from '../../utils/api';
+import Modal from '../ui/Modal';
 
 /**
  * ImagePickerModal — browse existing R2 images and attach one to an invoice line item.
@@ -57,10 +58,7 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center"
-      onClick={onClose}
-    >
+    <Modal onClose={onClose} z={68} align="end-mobile" backdropClass="bg-black/50">
       {/* Panel — stop click propagation so backdrop click doesn't fire from inside */}
       <div
         className="bg-card w-full max-h-[85vh] rounded-t-2xl md:rounded-card md:max-w-2xl flex flex-col shadow-card"
@@ -189,6 +187,6 @@ export default function ImagePickerModal({ isOpen, onClose, onSelect }) {
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

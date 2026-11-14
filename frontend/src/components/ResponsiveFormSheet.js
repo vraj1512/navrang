@@ -68,7 +68,7 @@ export default function ResponsiveFormSheet({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed left-0 top-0 flex items-stretch justify-center overflow-hidden bg-[#F7F4EF] sm:items-center sm:bg-black/55 sm:p-4"
+      className="fixed left-0 top-0 flex items-stretch justify-center overflow-hidden bg-[#F7F4EF] dark:bg-[#1A1310] sm:items-center sm:bg-black/55 dark:sm:bg-black/60 sm:p-4"
       style={{
         zIndex: 100,
         width: `${viewport.width}px`,
@@ -78,16 +78,16 @@ export default function ResponsiveFormSheet({
       }}
       onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className={`flex h-full w-full flex-col overflow-hidden bg-[#FFFDF8] sm:h-auto sm:max-h-full ${maxWidth} sm:rounded-lg sm:shadow-2xl`}>
-        <header className="flex flex-none items-start justify-between gap-4 border-b border-[#E7D9BE] bg-[#FFFDF8] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4">
+      <div className={`flex h-full w-full flex-col overflow-hidden bg-[#FFFDF8] dark:bg-[#241C18] sm:h-auto sm:max-h-full ${maxWidth} sm:rounded-card sm:shadow-card-lg`}>
+        <header className="flex flex-none items-start justify-between gap-4 border-b border-[#E7D9BE] bg-[#FFFDF8] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-[#3A2F26] dark:bg-[#241C18] sm:px-5 sm:py-4">
           <div className="min-w-0 pt-1">
-            <h2 className="text-lg font-semibold leading-6 text-[#241813]">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs leading-5 text-[#7A685C]">{subtitle}</p>}
+            <h2 className="font-display text-lg font-semibold leading-6 text-[#241813] dark:text-[#F1EAE0]">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs leading-5 text-[#7A685C] dark:text-[#CBBBA9]">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#E7D9BE] text-[#6E5A4E] active:bg-[#F7F4EF]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#E7D9BE] text-[#6E5A4E] active:bg-[#F7F4EF] dark:border-[#3A2F26] dark:text-[#CBBBA9] dark:active:bg-[#3A2F26]"
             aria-label="Close"
           >
             <X size={19} />
@@ -99,7 +99,7 @@ export default function ResponsiveFormSheet({
         </div>
 
         {footer && (
-          <footer className="flex-none border-t border-[#E7D9BE] bg-[#FFFDF8] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(60,40,20,0.06)] sm:px-5 sm:pb-4">
+          <footer className="flex-none border-t border-[#E7D9BE] bg-[#FFFDF8] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(60,40,20,0.06)] dark:border-[#3A2F26] dark:bg-[#241C18] sm:px-5 sm:pb-4">
             {footer}
           </footer>
         )}
@@ -111,10 +111,10 @@ export default function ResponsiveFormSheet({
 
 export function SheetSection({ title, description, children, className = '' }) {
   return (
-    <section className={`border-b border-[#EEE5D8] pb-5 last:border-b-0 last:pb-0 ${className}`}>
+    <section className={`border-b border-[#EEE5D8] pb-5 last:border-b-0 last:pb-0 dark:border-[#3A2F26] ${className}`}>
       <div className="mb-3">
-        <h3 className="text-sm font-semibold text-[#35251E]">{title}</h3>
-        {description && <p className="mt-0.5 text-xs leading-5 text-[#8E7E72]">{description}</p>}
+        <h3 className="text-sm font-semibold text-[#35251E] dark:text-[#F1EAE0]">{title}</h3>
+        {description && <p className="mt-0.5 text-xs leading-5 text-[#8E7E72] dark:text-[#CBBBA9]">{description}</p>}
       </div>
       {children}
     </section>

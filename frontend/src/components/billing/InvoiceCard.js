@@ -14,6 +14,7 @@ import InvoiceItemPhoto from './InvoiceItemPhoto';
 import CashfreeCollectionSheet from './CashfreeCollectionSheet';
 import SplitCollectionModal from './SplitCollectionModal';
 import InvoiceSplitModal from './InvoiceSplitModal';
+import Modal from '../ui/Modal';
 import {
   canAdminEditFinalizedInvoice,
   finalizedInvoiceEditPath,
@@ -319,7 +320,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   };
 
   return (
-    <div className={`bg-white rounded-xl shadow-sm overflow-hidden border ${(invoice.balance_due || 0) > 0.5 && invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date() ? 'border-[hsl(var(--destructive)/0.3)] ring-1 ring-red-200' : 'border-stone-100'}`}>
+    <div data-inv-id={invoice.id} className={`bg-card rounded-card shadow-card overflow-hidden border ${(invoice.balance_due || 0) > 0.5 && invoice.payment_due_date && new Date(invoice.payment_due_date) < new Date() ? 'border-[hsl(var(--destructive)/0.3)] ring-1 ring-red-200 dark:ring-red-900/40' : 'border-stone-100 dark:border-[#3A2F26]'}`}>
       <div className="p-3.5 cursor-pointer" onClick={() => setOpen(!open)}>
         <div className="flex justify-between items-start">
           <div className="flex-1 min-w-0">
@@ -649,7 +650,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
       )}
 
       {showEinvoice && (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-3" onClick={() => setShowEinvoice(false)}>
+        <Modal onClose={() => setShowEinvoice(false)} z={60} align="end-mobile" backdropClass="bg-black/40 backdrop-blur-sm" className="p-3">
           <div className="bg-card rounded-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-card border-b border-stone-100 px-5 py-3 flex items-center justify-between">
               <div>
@@ -767,10 +768,10 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               )}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
       {previewItemIdx !== null && detail?.items?.[previewItemIdx]?.item_image && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={() => setPreviewItemIdx(null)}>
+        <Modal onClose={() => setPreviewItemIdx(null)} z={60} backdropClass="bg-black/70" className="p-4">
           <div className="w-full max-w-lg overflow-hidden rounded-card bg-card shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
               <div>
@@ -787,7 +788,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <button type="button" onClick={() => { fileInputRefs.current[previewItemIdx]?.click(); setPreviewItemIdx(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-700"><Camera size={14} /> Replace image</button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
       <ImagePickerModal
         isOpen={pickerOpen}
@@ -816,7 +817,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         />
       )}
       {showDueDate && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setShowDueDate(false)}>
+        <Modal onClose={() => setShowDueDate(false)} z={60} backdropClass="bg-black/50" className="p-4">
           <div className="w-full max-w-xs rounded-card bg-card p-5 shadow-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3">
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Payment due date</h3>
@@ -836,10 +837,10 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               <button onClick={() => saveDueDate(false)} disabled={dueDateBusy || !dueDateDraft} className="h-10 flex-1 rounded-lg bg-stone-900 text-xs font-semibold text-white disabled:opacity-50">Save</button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
       {showReview && (
-        <div className="fixed inset-0 z-[66] flex items-center justify-center bg-black/55 p-4" onClick={() => !reviewBusy && setShowReview(false)}>
+        <Modal onClose={() => setShowReview(false)} dismissible={!reviewBusy} z={66} backdropClass="bg-black/55" className="p-4">
           <div className="w-full max-w-xs rounded-card bg-card p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
             <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Ask for a Google review</h3>
             <p className="mt-1 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
@@ -891,7 +892,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               Cancel
             </button>
           </div>
-        </div>
+        </Modal>
       )}
       {showCards && (
         <JewelleryCardsModal
@@ -912,7 +913,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         />
       )}
       {deleteChoice && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setDeleteChoice(null)}>
+        <Modal onClose={() => setDeleteChoice(null)} z={70} backdropClass="bg-black/50" className="p-4">
           <div className="w-full max-w-sm rounded-card bg-card p-5 shadow-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-start gap-2">
               <Trash2 size={18} className="mt-0.5 shrink-0 text-destructive" />
@@ -968,7 +969,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

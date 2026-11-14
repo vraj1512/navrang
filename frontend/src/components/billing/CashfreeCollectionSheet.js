@@ -52,51 +52,51 @@ function CampaignTracker({ tracker, title = 'Cashfree campaign tracker' }) {
   }
 
   return (
-    <section className={`border p-4 ${risk ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)]' : 'border-[#D9CEBE] bg-[#FFFDF8]'}`}>
+    <section className={`border p-4 ${risk ? 'border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)]' : 'border-[#D9CEBE] dark:border-[#3A2F26] bg-[#FFFDF8] dark:bg-[#241C18]'}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 gap-2.5">
-          <BarChart3 size={19} className={`mt-0.5 shrink-0 ${risk ? 'text-destructive' : 'text-[#7A5B22]'}`} />
+          <BarChart3 size={19} className={`mt-0.5 shrink-0 ${risk ? 'text-destructive' : 'text-[#7A5B22] dark:text-[#C89B4B]'}`} />
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#241813]">{title}</p>
-            <p className="mt-0.5 text-[11px] leading-4 text-[#7A685C]">{tracker.month} · {tracker.transaction_count} verified transaction{tracker.transaction_count === 1 ? '' : 's'}</p>
+            <p className="text-sm font-bold text-[#241813] dark:text-[#F1EAE0]">{title}</p>
+            <p className="mt-0.5 text-[11px] leading-4 text-[#7A685C] dark:text-[#CBBBA9]">{tracker.month} · {tracker.transaction_count} verified transaction{tracker.transaction_count === 1 ? '' : 's'}</p>
           </div>
         </div>
-        <a href={tracker.terms_url} target="_blank" rel="noopener noreferrer" className="flex h-9 shrink-0 items-center gap-1.5 border border-[#D9CEBE] bg-card px-2.5 text-[11px] font-semibold text-[#5C0E1B]" aria-label="Open official Cashfree campaign terms">
+        <a href={tracker.terms_url} target="_blank" rel="noopener noreferrer" className="flex h-9 shrink-0 items-center gap-1.5 border border-[#D9CEBE] dark:border-[#3A2F26] bg-card px-2.5 text-[11px] font-semibold text-[#5C0E1B] dark:text-[#E5B7C0]" aria-label="Open official Cashfree campaign terms">
           Terms <ExternalLink size={12} />
         </a>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 divide-x divide-[#E7D9BE] border-y border-[#E7D9BE] bg-card py-3">
+      <div className="mt-4 grid grid-cols-3 divide-x divide-[#E7D9BE] border-y border-[#E7D9BE] dark:border-[#3A2F26] bg-card py-3">
         <div className="min-w-0 px-2 first:pl-0">
-          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><IndianRupee size={11} />Monthly GTV</div>
-          <p className="mt-1 truncate text-sm font-bold text-[#241813]">{money(tracker.total_gtv)}</p>
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565] dark:text-stone-400"><IndianRupee size={11} />Monthly GTV</div>
+          <p className="mt-1 truncate text-sm font-bold text-[#241813] dark:text-[#F1EAE0]">{money(tracker.total_gtv)}</p>
         </div>
         <div className="min-w-0 px-2">
-          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><Smartphone size={11} />UPI</div>
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565] dark:text-stone-400"><Smartphone size={11} />UPI</div>
           <p className={`mt-1 text-sm font-bold ${hasActivity && !tracker.official_upi_minimum_met ? 'text-destructive' : 'text-[hsl(var(--success))]'}`}>{percent(tracker.upi_share)}</p>
         </div>
         <div className="min-w-0 px-2 pr-0">
-          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565]"><CreditCard size={11} />Credit card</div>
-          <p className={`mt-1 text-sm font-bold ${tracker.rm_credit_card_review_required ? 'text-destructive' : 'text-[#241813]'}`}>{percent(tracker.credit_card_share)}</p>
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#8A7565] dark:text-stone-400"><CreditCard size={11} />Credit card</div>
+          <p className={`mt-1 text-sm font-bold ${tracker.rm_credit_card_review_required ? 'text-destructive' : 'text-[#241813] dark:text-[#F1EAE0]'}`}>{percent(tracker.credit_card_share)}</p>
         </div>
       </div>
 
       <div className="mt-4 space-y-3">
         <div>
-          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px] font-semibold text-[#5C4A3F]"><span>New-account review checkpoint</span><span>{money(tracker.total_gtv)} / {money(tracker.account_review_gtv)}</span></div>
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><span>New-account review checkpoint</span><span>{money(tracker.total_gtv)} / {money(tracker.account_review_gtv)}</span></div>
           <div className="h-2 overflow-hidden bg-[#EDE5D9]"><div className="h-full bg-[#B58A3A]" style={{ width: `${Math.min(Number(tracker.account_review_progress || 0), 100)}%` }} /></div>
         </div>
         <div>
-          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px] font-semibold text-[#5C4A3F]"><span>Monthly free-MDR GTV cap</span><span>{money(tracker.total_gtv)} / {money(tracker.monthly_gtv_cap)}</span></div>
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px] font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><span>Monthly free-MDR GTV cap</span><span>{money(tracker.total_gtv)} / {money(tracker.monthly_gtv_cap)}</span></div>
           <div className="h-2 overflow-hidden bg-[#EDE5D9]"><div className={`h-full ${tracker.monthly_cap_exceeded ? 'bg-destructive' : 'bg-[#5C0E1B]'}`} style={{ width: `${Math.min(Number(tracker.monthly_cap_progress || 0), 100)}%` }} /></div>
         </div>
       </div>
 
-      <div className={`mt-4 flex gap-2 border-l-4 px-3 py-2.5 text-xs font-semibold leading-5 ${risk ? 'border-[hsl(var(--destructive)/0.3)] bg-white text-destructive' : 'border-[#B58A3A] bg-white text-[#5C4A3F]'}`}>
+      <div className={`mt-4 flex gap-2 border-l-4 px-3 py-2.5 text-xs font-semibold leading-5 ${risk ? 'border-[hsl(var(--destructive)/0.3)] bg-white text-destructive' : 'border-[#B58A3A] bg-white text-[#5C4A3F] dark:text-[#CBBBA9]'}`}>
         {risk ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <ShieldCheck size={16} className="mt-0.5 shrink-0" />}
         <span>{status}</span>
       </div>
-      <p className="mt-3 text-[11px] leading-4 text-[#7A685C]">Official published rule: UPI must be at least 40% of monthly GTV. Account-specific RM instruction: Cashfree reviews this new account at ₹5 lakh and 60% card share is a cancellation risk. Other non-UPI share: {percent(tracker.non_upi_share)}.</p>
+      <p className="mt-3 text-[11px] leading-4 text-[#7A685C] dark:text-[#CBBBA9]">Official published rule: UPI must be at least 40% of monthly GTV. Account-specific RM instruction: Cashfree reviews this new account at ₹5 lakh and 60% card share is a cancellation risk. Other non-UPI share: {percent(tracker.non_upi_share)}.</p>
       <p className="mt-2 text-[10px] leading-4 text-[#9A8778]">{tracker.source_note}</p>
     </section>
   );
@@ -305,35 +305,35 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
       onClose={onClose}
       maxWidth="sm:max-w-xl"
     >
-      {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="animate-spin text-[#5C0E1B]" /></div> : (
+      {loading ? <div className="grid min-h-48 place-items-center"><Loader2 className="animate-spin text-[#5C0E1B] dark:text-[#C89B4B]" /></div> : (
         <div className="space-y-5">
           <section className="border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.08)] p-3 text-destructive">
             <div className="flex gap-2"><AlertTriangle size={18} className="mt-0.5 shrink-0" /><div><p className="text-sm font-bold">Do not release gold from a customer screen or QR result.</p><p className="mt-1 text-xs leading-5">Release only after Cashfree is re-verified and the payment is posted to this invoice by an admin.</p></div></div>
           </section>
 
-          {!cashfreeEnabled && <section className="flex items-center gap-2 border border-[#D9CEBE] bg-[#FFFDF8] p-3 text-xs font-semibold text-[#5C4A3F]"><LockKeyhole size={15} />Cashfree collection is disabled until the approved payment website and sandbox checks are complete.</section>}
+          {!cashfreeEnabled && <section className="flex items-center gap-2 border border-[#D9CEBE] dark:border-[#3A2F26] bg-[#FFFDF8] dark:bg-[#241C18] p-3 text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><LockKeyhole size={15} />Cashfree collection is disabled until the approved payment website and sandbox checks are complete.</section>}
 
           {admin && <CampaignTracker tracker={campaignTracker} />}
       {admin && reportedTracker && <CampaignTracker tracker={reportedTracker} title={`Cashfree tracker · ${reportedTracker.month || 'prior month'} (dashboard-reported)`} />}
 
           {cashfreeEnabled && !active && !pendingPost && Number(invoice.balance_due || 0) > 0.5 && (
             <section>
-              <label className="block"><span className="mb-1.5 block text-xs font-semibold text-[#5C4A3F]">Amount to collect</span><input type="number" min="1" max={invoice.balance_due} value={amount} onChange={(event) => setAmount(event.target.value)} className="h-12 w-full rounded-lg border border-[#D9CEBE] px-3 font-mono text-base outline-none focus:border-[#B58A3A]" /></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]">Amount to collect</span><input type="number" min="1" max={invoice.balance_due} value={amount} onChange={(event) => setAmount(event.target.value)} className="h-12 w-full rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] px-3 font-mono text-base outline-none focus:border-[#B58A3A]" /></label>
               <button onClick={createRequest} disabled={busy} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={17} className="animate-spin" /> : <QrCode size={17} />} Create secure request</button>
             </section>
           )}
 
           {active && (
             <section className="text-center">
-              <div className="mx-auto w-fit rounded-lg border border-[#E7D9BE] bg-card p-3"><QRCodeSVG value={active.public_url} size={210} level="H" includeMargin /></div>
-              <p className="mt-3 text-2xl font-semibold text-[#5C0E1B]">{money(active.requested_amount)}</p>
-              <p className="mt-1 text-xs text-[#7A685C]">Awaiting payment on the approved Navrang Jewellers website.</p>
+              <div className="mx-auto w-fit rounded-lg border border-[#E7D9BE] dark:border-[#3A2F26] bg-card p-3"><QRCodeSVG value={active.public_url} size={210} level="H" includeMargin /></div>
+              <p className="mt-3 text-2xl font-semibold text-[#5C0E1B] dark:text-[#E5B7C0]">{money(active.requested_amount)}</p>
+              <p className="mt-1 text-xs text-[#7A685C] dark:text-[#CBBBA9]">Awaiting payment on the approved Navrang Jewellers website.</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {whatsappEnabled && <button onClick={() => sendWhatsApp(active)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#128C7E] text-sm font-semibold text-white disabled:opacity-50"><MessageCircle size={16} />Send on WhatsApp</button>}
                 <button onClick={() => share(active)} className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#5C0E1B] text-sm font-semibold text-white"><Share2 size={16} />Share</button>
-                <button onClick={() => window.open(active.public_url, '_blank', 'noopener,noreferrer')} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] text-sm font-semibold text-[#5C4A3F]"><ExternalLink size={16} />Open</button>
-                <button onClick={() => copy(active)} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] text-sm font-semibold text-[#5C4A3F]"><Copy size={16} />Copy</button>
-                <button onClick={() => verifyRequest(active)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#B58A3A] text-sm font-semibold text-[#7A5B22] disabled:opacity-50"><RefreshCw size={16} />Verify</button>
+                <button onClick={() => window.open(active.public_url, '_blank', 'noopener,noreferrer')} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] text-sm font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><ExternalLink size={16} />Open</button>
+                <button onClick={() => copy(active)} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] text-sm font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><Copy size={16} />Copy</button>
+                <button onClick={() => verifyRequest(active)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#B58A3A] text-sm font-semibold text-[#7A5B22] dark:text-[#C89B4B] disabled:opacity-50"><RefreshCw size={16} />Verify</button>
               </div>
               <button onClick={() => cancelRequest(active)} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-destructive disabled:opacity-50"><XCircle size={16} />Cancel request</button>
             </section>
@@ -348,14 +348,14 @@ export default function CashfreeCollectionSheet({ invoice, onClose, onUpdated, a
               ) : (
                 <div className="mt-4 flex items-center gap-2 border border-[#D9C9A8] dark:border-[#4A3D2A] bg-card p-3 text-xs font-semibold text-[#7A591D] dark:text-[#C89B4B]"><LockKeyhole size={15} className="shrink-0" />{pendingPost.refund_alert ? 'Do not release goods. Resolve this refund in Cashfree Dashboard and accounting.' : admin ? 'Invoice posting is locked until sandbox acceptance is complete.' : 'An admin must confirm and post this payment.'}</div>
               )}
-              <button onClick={() => verifyRequest(pendingPost)} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center gap-2 text-xs font-semibold text-[#5C4A3F] disabled:opacity-50"><RefreshCw size={15} /> Recheck Cashfree status</button>
+              <button onClick={() => verifyRequest(pendingPost)} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center gap-2 text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9] disabled:opacity-50"><RefreshCw size={15} /> Recheck Cashfree status</button>
             </section>
           )}
 
           {latest && !active && !pendingPost && (
-            <section className="border border-[#E7D9BE] bg-[#FFFDF8] p-4">
-              <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-[#241813]">Latest request</p><p className="mt-1 text-xs text-[#7A685C]">{money(latest.requested_amount)} · {statusLabel(latest.status)}</p></div><button onClick={() => verifyRequest(latest)} disabled={busy} className="grid h-11 w-11 place-items-center rounded-lg border border-[#D9CEBE] text-[#5C0E1B]"><RefreshCw size={16} /></button></div>
-              {admin && latest.status === 'PAID' && <div className={`mt-3 grid gap-2 ${refundsEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}><button onClick={() => settlement(latest)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] text-xs font-semibold text-[#5C4A3F]"><RotateCcw size={15} />Settlement</button>{refundsEnabled && <button onClick={() => refund(latest)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[hsl(var(--destructive)/0.3)] text-xs font-semibold text-destructive"><RotateCcw size={15} />Refund</button>}</div>}
+            <section className="border border-[#E7D9BE] dark:border-[#3A2F26] bg-[#FFFDF8] dark:bg-[#241C18] p-4">
+              <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-[#241813] dark:text-[#F1EAE0]">Latest request</p><p className="mt-1 text-xs text-[#7A685C] dark:text-[#CBBBA9]">{money(latest.requested_amount)} · {statusLabel(latest.status)}</p></div><button onClick={() => verifyRequest(latest)} disabled={busy} className="grid h-11 w-11 place-items-center rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] text-[#5C0E1B]"><RefreshCw size={16} /></button></div>
+              {admin && latest.status === 'PAID' && <div className={`mt-3 grid gap-2 ${refundsEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}><button onClick={() => settlement(latest)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[#D9CEBE] dark:border-[#3A2F26] text-xs font-semibold text-[#5C4A3F] dark:text-[#CBBBA9]"><RotateCcw size={15} />Settlement</button>{refundsEnabled && <button onClick={() => refund(latest)} disabled={busy} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-[hsl(var(--destructive)/0.3)] text-xs font-semibold text-destructive"><RotateCcw size={15} />Refund</button>}</div>}
             </section>
           )}
         </div>
