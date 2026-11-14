@@ -301,7 +301,7 @@ export default function ChallanDetail() {
 
       {/* Close/Reconcile Modal */}
       {showCloseModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center p-4">
           <div className="bg-white dark:bg-stone-800 w-full max-w-md rounded-card shadow-card-lg p-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-stone-900 dark:text-white">Receive & Close Challan</h3>

@@ -67,7 +67,7 @@ function CollectModal({ invoice, onClose, onDone }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
       <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>

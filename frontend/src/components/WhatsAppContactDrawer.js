@@ -220,7 +220,7 @@ export default function WhatsAppContactDrawer({ phone, name, onClose, onSaved })
   );
 
   return (
-    <div className="fixed inset-0 z-40" style={{ backgroundColor: T.overlay }}>
+    <div className="fixed inset-0 z-[60]" style={{ backgroundColor: T.overlay }}>
       <button
         type="button"
         aria-label="Close"

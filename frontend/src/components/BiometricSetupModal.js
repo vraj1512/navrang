@@ -100,7 +100,7 @@ const BiometricSetupModal = ({ isOpen, onClose, onSuccess }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4 animate-bio-fade-in"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4 animate-bio-fade-in"
       onClick={handleDismiss}
     >
       <div

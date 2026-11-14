@@ -184,8 +184,8 @@ export default function DirectoryDetailDrawer({
     <>
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#2B1B12]/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-[480px] flex-col border-l border-[#E7DCC6] bg-[#FFFDF8] shadow-[-24px_0_60px_-30px_rgba(43,27,18,0.55)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right data-[state=open]:duration-200 data-[state=closed]:duration-150">
+        <Dialog.Overlay className="fixed inset-0 z-[60] bg-[#2B1B12]/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-[65] flex h-full w-full max-w-[480px] flex-col border-l border-[#E7DCC6] bg-[#FFFDF8] shadow-[-24px_0_60px_-30px_rgba(43,27,18,0.55)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right data-[state=open]:duration-200 data-[state=closed]:duration-150">
           <div className="flex items-start justify-between gap-3 border-b border-[#E7DCC6] bg-[#FBF8F1] px-5 py-4">
             <div className="flex min-w-0 items-start gap-3">
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F0E8D6] font-['Space_Grotesk'] text-[13px] font-semibold text-[#5C0E1B]">

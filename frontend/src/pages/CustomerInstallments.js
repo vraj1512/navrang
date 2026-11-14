@@ -1052,8 +1052,8 @@ const CustomerInstallments = () => {
                 </button>
                 {showCustomerMenu && (
                   <>
-                    <div className="fixed inset-0 z-40" onClick={() => setShowCustomerMenu(false)} />
-                    <div className="absolute right-0 top-10 bg-card rounded-xl shadow-card-lg border border-[#E7DCC6] z-50 min-w-[160px] py-1 animate-sheet-slide-up">
+                    <div className="fixed inset-0 z-[55]" onClick={() => setShowCustomerMenu(false)} />
+                    <div className="absolute right-0 top-10 bg-card rounded-xl shadow-card-lg border border-[#E7DCC6] z-[56] min-w-[160px] py-1 animate-sheet-slide-up">
                       <button onClick={() => { handleEditCustomer(selectedCustomer); setShowCustomerMenu(false); }} className="w-full px-4 py-2.5 text-left text-[14px] text-[#1F1612] hover:bg-[#F8F6F2] flex items-center gap-2">
                         <Edit2 className="w-4 h-4 text-[#8A7565]" /> Edit Customer
                       </button>

@@ -454,7 +454,7 @@ const ParcelDelivery = () => {
 
       {/* Add Delivery Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4">
           <Card className="w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <h2 className="text-xl font-bold mb-4">Add Manual Delivery</h2>
             <form onSubmit={handleAddDelivery} className="space-y-4">
@@ -546,7 +546,7 @@ const ParcelDelivery = () => {
 
       {/* Edit Delivery Modal */}
       {showEditModal && selectedDelivery && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4">
           <Card className="w-full max-w-md p-6">
             <h2 className="text-xl font-bold mb-1">Edit Delivery</h2>
             <p className="text-xs text-stone-500 dark:text-stone-400 mb-4">{selectedDelivery.supplier_name} · {selectedDelivery.type === 'settlement' ? 'Settlement' : 'Return'}</p>

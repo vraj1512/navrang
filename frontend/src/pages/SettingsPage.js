@@ -256,7 +256,7 @@ export default function SettingsPage() {
 
       {/* Logout confirm modal */}
       {showLogoutConfirm && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center">
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center">
           <div className="bg-card rounded-t-3xl md:rounded-card p-6 w-full md:max-w-sm shadow-card">
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="text-[#7A591D] dark:text-[#C89B4B]" size={20} />

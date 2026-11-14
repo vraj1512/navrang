@@ -50,7 +50,7 @@ function AddDepositModal({ period, suggested, onClose, onDone }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
       <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -144,7 +144,7 @@ function AddPurchaseModal({ period, onClose, onDone }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
       <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -282,7 +282,7 @@ function CreatePeriodModal({ onClose, onDone }) {
   const snap = preview?.snapshot;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4" onClick={onClose}>
       <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-2xl p-5 shadow-card-lg my-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div className="font-bold text-stone-900 dark:text-stone-100 text-lg">New Reconciliation Period</div>
@@ -972,7 +972,7 @@ function PeriodDetail({ period, onBack, onRefresh }) {
 
       {/* Add Invoice Modal */}
       {showAddInvoice && (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowAddInvoice(false)}>
+        <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowAddInvoice(false)}>
           <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-md p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <div className="font-bold text-stone-900 dark:text-stone-100">Add Invoice to Period</div>

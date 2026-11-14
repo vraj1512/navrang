@@ -1730,7 +1730,7 @@ const OrderForm = () => {
 
       {/* ── R2 Image Browser Modal ─────────────────────────────────── */}
       {showR2Browser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowR2Browser(false)}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowR2Browser(false)}>
           <div className="bg-card rounded-card w-full max-w-2xl max-h-[80vh] flex flex-col shadow-card-lg" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
               <div>

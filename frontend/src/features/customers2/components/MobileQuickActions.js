@@ -108,7 +108,7 @@ export default function MobileQuickActions({ customer, onAddAddress, onMerge, on
   const sheet = (
     <div className="md:hidden" data-testid="mobile-quick-actions">
       <div
-        className="fixed inset-0 z-40 bg-[#1F1612]/40 backdrop-blur-[1px]"
+        className="fixed inset-0 z-[60] bg-[#1F1612]/40 backdrop-blur-[1px]"
         onClick={close}
         aria-hidden="true"
       />
@@ -118,7 +118,7 @@ export default function MobileQuickActions({ customer, onAddAddress, onMerge, on
         aria-modal="true"
         aria-label={`Quick actions for ${name}`}
         tabIndex={-1}
-        className="fixed inset-x-0 bottom-0 z-50 rounded-t-[20px] border-t border-[#E7DCC6] bg-[#FFFDF8] pb-[calc(env(safe-area-inset-bottom,0px)+12px)] shadow-[0_-8px_30px_rgba(60,40,20,0.18)] focus:outline-none"
+        className="fixed inset-x-0 bottom-0 z-[65] rounded-t-[20px] border-t border-[#E7DCC6] bg-[#FFFDF8] pb-[calc(env(safe-area-inset-bottom,0px)+12px)] shadow-[0_-8px_30px_rgba(60,40,20,0.18)] focus:outline-none"
       >
         <div className="flex justify-center pt-2">
           <span className="h-1 w-9 rounded-full bg-[#D8CDBB]" aria-hidden="true" />
