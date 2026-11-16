@@ -603,6 +603,33 @@ const CHANGELOG = [
     ],
   },
   {
+    version: 'v2.5.2',
+    date: '2026-11-16',
+    title: 'Take Money, Get the Receipt — Every Jama Comes with a Photo',
+    changes: [
+      {
+        emoji: '📸',
+        what: 'Take money on any due bill and get a receipt photo',
+        eli5: 'When a customer pays part of a bill, tap Take Money, enter how much came in, and the app makes a beautiful receipt picture — which bill it was, how much was jama, and how much is still left. Share it straight to WhatsApp or save it, just like the installment plan receipts.',
+      },
+      {
+        emoji: '✅',
+        what: 'The photo says FULLY PAID when the bill is done',
+        eli5: 'If the payment finishes the whole bill, the receipt proudly shows FULLY PAID in green instead of a leftover amount — like stamping the ledger page closed.',
+      },
+      {
+        emoji: '📒',
+        what: 'Udhaar collections get receipts too',
+        eli5: 'The Udhaar / Outstanding list now uses the same Take Money window, so collecting money there also hands you the receipt photo. One way of taking money everywhere in the shop.',
+      },
+      {
+        emoji: '✒️',
+        what: 'Amount in words reads cleanly',
+        eli5: 'Receipt photos used to say "Rupees: Five Thousand Rupees Only" — the word Rupees twice. Now it reads simply "Five Thousand Rupees Only", on both bill receipts and installment receipts.',
+      },
+    ],
+  },
+  {
     version: 'v2.5.1',
     date: '2026-11-14',
     title: 'The Click-Through Release — Every Button Opened, Every Pop-up Fixed',
