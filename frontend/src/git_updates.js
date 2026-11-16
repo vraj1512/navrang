@@ -2858,5 +2858,8 @@ const GIT_UPDATES = [
     {type:"fix",title:"fix(ui): explicit z-10 on sticky table headers and modal headers",commit:"98456f7c"},
     {type:"fix",title:"fix(a11y): let Radix own confirm-dialog title/description ids",commit:"7b5b2af9"}
   ]},
+  {date:"2026-11-16",updates:[
+    {type:"feat",title:"feat(billing): Take Money on due invoices with a receipt photo",commit:"c560b1d8"}
+  ]},
 ];
 export default GIT_UPDATES;
