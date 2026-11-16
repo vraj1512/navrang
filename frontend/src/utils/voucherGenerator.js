@@ -68,9 +68,9 @@ export const generateVoucherImage = async (paymentData) => {
   ctx.font = 'normal 16px Arial';
   ctx.fillStyle = '#3A2E26';
   
-  // Wrap text for amount in words
+  // Wrap text for amount in words (formatCurrency already appends "Rupees Only")
   const maxWidth = canvas.width - 120;
-  const lines = wrapText(ctx, `Rupees: ${words}`, maxWidth);
+  const lines = wrapText(ctx, words, maxWidth);
   let yPos = 410;
   lines.forEach(line => {
     ctx.fillText(line, 60, yPos);

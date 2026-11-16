@@ -5,7 +5,7 @@ import { get, put, del, postFormData, getApiFirmId, getApiFirmToken } from '../.
 import { openPrintDocument } from '../../utils/printDocument';
 import apiClient from '../../utils/api';
 import { toast } from 'sonner';
-import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink, Star } from 'lucide-react';
+import { Printer, Award, Link2, ChevronDown, Trash2, Lock, Share2, Clock, CircleCheck, XCircle, FileText, User, Plus, Pencil, Camera, Check, X, PlayCircle, Receipt as ReceiptIcon, Download, RotateCcw, Images, ArrowLeftRight, QrCode, FilePenLine, Scissors, FileX, Wallet, CalendarClock, Package, ExternalLink, Star, HandCoins } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSecondFirm } from '../../contexts/SecondFirmContext';
 import ImagePickerModal from './ImagePickerModal';
@@ -13,6 +13,7 @@ import JewelleryCardsModal from './JewelleryCardsModal';
 import InvoiceItemPhoto from './InvoiceItemPhoto';
 import CashfreeCollectionSheet from './CashfreeCollectionSheet';
 import SplitCollectionModal from './SplitCollectionModal';
+import TakeMoneyModal from './TakeMoneyModal';
 import InvoiceSplitModal from './InvoiceSplitModal';
 import Modal from '../ui/Modal';
 import {
@@ -54,6 +55,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
   const [previewItemIdx, setPreviewItemIdx] = useState(null);
   const [showCashfree, setShowCashfree] = useState(false);
   const [showSplitCollect, setShowSplitCollect] = useState(false);
+  const [showTakeMoney, setShowTakeMoney] = useState(false);
   const [showDueDate, setShowDueDate] = useState(false);
   const [dueDateDraft, setDueDateDraft] = useState('');
   const [dueDateBusy, setDueDateBusy] = useState(false);
@@ -374,6 +376,7 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
               {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
               {canEditFinalized && !splitBlockReason && (invoice.items_count || detail?.items?.length || 0) > 1 && <Btn icon={Scissors} label="Split" onClick={openSplit} color="amber"/>}
               {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && ((canFinalize && (invoice.balance_due || 0) > 0.5) || invoice.cashfree_review_required || (invoice.payments || []).some((p) => p.source === 'cashfree')) && <Btn icon={QrCode} label={invoice.cashfree_review_required ? 'CF Review' : 'Collect Online'} onClick={() => setShowCashfree(true)} color="amber"/>}
+              {canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={HandCoins} label="Take Money" onClick={() => setShowTakeMoney(true)} color="emerald"/>}
               {canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={CalendarClock} label={invoice.payment_due_date ? `Due ${new Date(invoice.payment_due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Date'} onClick={() => { setDueDateDraft(invoice.payment_due_date ? String(invoice.payment_due_date).slice(0, 10) : ''); setShowDueDate(true); }} color="slate"/>}
               {/* Split pay: record cash/UPI parts, then a secure link for the rest */}
               {CASHFREE_UI_ENABLED && (invoice.firm_id || 'NJ') === 'NJ' && canEditFinalized && (invoice.balance_due || 0) > 0.5 && <Btn icon={Wallet} label="Split Pay" onClick={() => setShowSplitCollect(true)} color="blue"/>}
@@ -814,6 +817,13 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
           onClose={() => setShowSplitCollect(false)}
           onUpdated={() => { setDetail(null); onRefresh?.(); }}
           onOpenCashfree={() => setShowCashfree(true)}
+        />
+      )}
+      {showTakeMoney && (
+        <TakeMoneyModal
+          invoice={detail || invoice}
+          onClose={() => { setShowTakeMoney(false); setDetail(null); onRefresh?.(); }}
+          onDone={() => { /* keep card mounted so the receipt photo survives a list refresh */ }}
         />
       )}
       {showDueDate && (

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronUp, ChevronDown, ChevronRight, Lock, RefreshCw, FileText, Trash2, User, Plus,
-  AlertCircle, Phone, CheckCircle, X, Printer, Share2, ArrowLeftRight } from 'lucide-react';
+  AlertCircle, Phone, CheckCircle, Printer, Share2, ArrowLeftRight } from 'lucide-react';
 import { get, put, del, post, getApiFirmId, getApiFirmToken } from '../utils/api';
 import { openPrintDocument } from '../utils/printDocument';
 import { useSecondFirm } from '../contexts/SecondFirmContext';
@@ -11,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../components/AppLayout';
 import BottomNavigation from '../components/BottomNavigation';
 import BillingPipeline from '../components/billing/BillingPipeline';
+import TakeMoneyModal from '../components/billing/TakeMoneyModal';
 import { canAdminEditFinalizedInvoice } from '../utils/invoiceCorrectionCalculations';
 
 const fmt = n => `₹${(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -38,77 +39,8 @@ function groupByCustomer(invoices, debits) {
   })).sort((a, b) => (b.totalInvoice + b.totalDebit) - (a.totalInvoice + a.totalDebit));
 }
 
-function CollectModal({ invoice, onClose, onDone }) {
-  const [amount, setAmount] = useState(String(Math.round(invoice.balance_due || 0)));
-  const [mode, setMode] = useState('Cash');
-  const [ref, setRef] = useState('');
-  const [saving, setSaving] = useState(false);
-  const paymentKey = useRef(newIdempotencyKey());
-  const PAY_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Old Gold Exchange'];
-
-  const save = async () => {
-    const amt = parseFloat(amount);
-    if (!amt || amt <= 0) { toast.error('Enter a valid amount'); return; }
-    if (amt > (invoice.balance_due || 0) + 1) { toast.error(`Cannot collect more than due (${fmt(invoice.balance_due)})`); return; }
-    setSaving(true);
-    try {
-      const detail = await get(`/invoices/${invoice.id}`).then(r => r.data || r);
-      await post(`/invoices/${invoice.id}/payments/manual`, {
-        expected_updated_at: detail.updated_at || null,
-        payment: { method: mode, reference_number: ref || null, amount: amt },
-      }, { headers: { 'Idempotency-Key': paymentKey.current } });
-      toast.success(`Collected ${fmt(amt)} from ${invoice.customer_name}`);
-      onDone();
-    } catch (e) {
-      toast.error(e?.sanitizedMessage || 'Failed to record payment');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-card rounded-t-2xl md:rounded-card w-full max-w-sm p-5 shadow-card-lg" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <div className="font-bold text-stone-900 dark:text-stone-100">Collect Payment</div>
-            <div className="text-xs text-stone-500 dark:text-stone-400">{invoice.invoice_number} · {invoice.customer_name}</div>
-          </div>
-          <button onClick={onClose}><X size={18} className="text-stone-500 dark:text-stone-400" /></button>
-        </div>
-        <div className="text-center mb-4 py-3 bg-[#E9D9B4]/40 dark:bg-[#3A2F1D] rounded-xl">
-          <div className="text-xs text-[#7A591D] dark:text-[#C89B4B] font-medium">Outstanding</div>
-          <div className="text-2xl font-bold text-[#7A591D] dark:text-[#C89B4B]">{fmt(invoice.balance_due)}</div>
-        </div>
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Amount Collecting (₹)</label>
-            <input type="number" value={amount} onChange={e => setAmount(e.target.value)}
-              className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Payment Mode</label>
-            <select value={mode} onChange={e => setMode(e.target.value)}
-              className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm bg-card focus:outline-none focus:border-[hsl(var(--success)/0.3)]">
-              {PAY_MODES.map(m => <option key={m}>{m}</option>)}
-            </select>
-          </div>
-          {mode !== 'Cash' && (
-            <div>
-              <label className="text-xs font-medium text-stone-600 dark:text-stone-300 mb-1 block">Reference / UTR</label>
-              <input value={ref} onChange={e => setRef(e.target.value)} placeholder="Transaction ID"
-                className="w-full border-2 border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[hsl(var(--success)/0.3)]" />
-            </div>
-          )}
-          <button onClick={save} disabled={saving}
-            className="w-full bg-[hsl(var(--success))] text-white py-3 rounded-xl font-semibold text-sm disabled:opacity-50 flex items-center justify-center gap-2">
-            <CheckCircle size={16} /> {saving ? 'Saving...' : `Collect ${fmt(parseFloat(amount) || 0)}`}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+// Collecting money on a due invoice uses the shared TakeMoneyModal: same
+// safety contract as before, plus a receipt photo (bill, jama, balance left).
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function GSTQueue() {
@@ -566,9 +498,9 @@ export default function GSTQueue() {
                           <div className="text-[10px] text-stone-500 dark:text-stone-400">invoice balance</div>
                         </div>
                         {canEditFinalized && (
-                          <button onClick={() => setCollectInv(inv)}
+                          <button onClick={() => setCollectInv(inv)} data-testid={`take-money-${inv.id}`}
                             className="flex items-center gap-1 bg-[hsl(var(--success))] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap">
-                            <CheckCircle size={11} /> Collect
+                            <CheckCircle size={11} /> Take Money
                           </button>
                         )}
                       </div>
@@ -613,12 +545,12 @@ export default function GSTQueue() {
         </>
       )}
 
-      {/* Collect payment modal */}
+      {/* Take money modal (records payment + receipt photo) */}
       {collectInv && (
-        <CollectModal
+        <TakeMoneyModal
           invoice={collectInv}
           onClose={() => setCollectInv(null)}
-          onDone={() => { setCollectInv(null); fetchOutstanding(); }}
+          onDone={() => { fetchOutstanding(); }}
         />
       )}
 
