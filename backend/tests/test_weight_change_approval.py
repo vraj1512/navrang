@@ -659,3 +659,53 @@ def test_admin_alerts_include_admins_with_is_active_null(monkeypatch):
 
     assert captured["query"]["is_active"] == {"$ne": False}
     assert sent == ["admin-1", "admin-2"]
+
+
+def test_owner_can_approve_his_own_request(monkeypatch):
+    """The owner is the business's final signature, so his own request is not a
+    dead end: no second admin needed (his self-approval is audited)."""
+    from app.config import Config
+
+    monkeypatch.setattr(Config, "OWNER_USERNAME", "vrajanandpara", raising=False)
+    db = install_approve_env(monkeypatch, approval=weight_change_approval())
+    db.pending_approvals.docs[0]["submitted_by"] = "vrajanandpara"
+    finalize = AsyncMock(return_value={"finalized": True, "invoice_number": "NJ/1/INV/0184", "grand_total": 169510})
+    monkeypatch.setattr(approvals, "_finalize_weight_change_bill", finalize)
+
+    result = asyncio.run(approvals.approve_entry(
+        request("/approvals/approval-w1/approve"),
+        "approval-w1",
+        current_user=admin_user("vrajanandpara"),
+    ))
+
+    assert result["finalized"] is True
+    assert db.pending_approvals.docs[0]["status"] == "approved"
+    audit_details = approvals.create_audit_log.await_args.kwargs["details"]
+    assert audit_details["self_approval"] is True
+
+
+def test_a_normal_admin_still_cannot_approve_his_own_request(monkeypatch):
+    from app.config import Config
+
+    monkeypatch.setattr(Config, "OWNER_USERNAME", "vrajanandpara", raising=False)
+    db = install_approve_env(monkeypatch)
+    db.pending_approvals.docs[0]["submitted_by"] = "nikesh"
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(approvals.approve_entry(
+            request("/approvals/approval-w1/approve"),
+            "approval-w1",
+            current_user=admin_user("nikesh"),
+        ))
+
+    assert exc.value.status_code == 403
+    assert db.pending_approvals.docs[0]["status"] == "pending"
+
+
+def test_owner_exemption_tracks_the_configured_owner_username(monkeypatch):
+    from app.config import Config
+
+    monkeypatch.setattr(Config, "OWNER_USERNAME", "someone_else", raising=False)
+    assert approvals._may_self_approve({"username": "vrajanandpara"}) is False
+    assert approvals._may_self_approve({"username": "someone_else"}) is True
+    assert approvals._may_self_approve(None) is False
