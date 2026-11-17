@@ -22,6 +22,7 @@ from app.dependencies import (
     require_role, require_admin_or_staff, require_approvals_access, verify_firm_access,
     firm_scope_filter, firm_document_guard, require_document_firm,
 )
+from app.config import Config
 
 # The approvals list is firm-scoped like the supplier books: the IE1 owner-wide
 # view deliberately includes NJ rows. Without this exception an admin in that
@@ -40,6 +41,21 @@ R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME')
 
 
 router = APIRouter()
+
+
+def _may_self_approve(user: dict | None) -> bool:
+    """Whether this account is allowed to approve a request it submitted itself.
+
+    Four-eyes exists so no single employee can slip a document past a second
+    pair of eyes. The owner (Config.OWNER_USERNAME) is the business's own final
+    signature, and blocking him left his own requests (weight changes,
+    settlements) permanently stuck whenever no other admin was available. Every
+    owner self-approval is flagged in the audit log; everyone else still needs a
+    second admin.
+    """
+    if not user:
+        return False
+    return str(user.get("username") or "").strip() == str(Config.OWNER_USERNAME or "").strip()
 
 
 class ApprovalSubmission(BaseModel):
@@ -598,8 +614,9 @@ async def approve_entry(
         if not approval:
             raise HTTPException(status_code=404, detail="Approval not found")
 
-        # SECURITY FIX: Four-eyes principle - prevent self-approval
-        if approval.get("submitted_by") == current_user.get("username"):
+        # SECURITY FIX: Four-eyes principle - prevent self-approval, except for
+        # the owner (the business's own final signature; audited below).
+        if approval.get("submitted_by") == current_user.get("username") and not _may_self_approve(current_user):
             raise HTTPException(
                 status_code=403,
                 detail="Cannot approve your own request. Another admin must approve this entry."
@@ -699,7 +716,8 @@ async def approve_entry(
             details={
                 "type": approval["type"],
                 "submitted_by": approval.get("submitted_by"),
-                "status": "approved"
+                "status": "approved",
+                "self_approval": approval.get("submitted_by") == current_user.get("username"),
             }
         )
 
@@ -801,7 +819,8 @@ async def bulk_approve_entries(
                 continue
 
             # SECURITY FIX: Four-eyes principle - prevent self-approval in bulk
-            if approval.get("submitted_by") == current_user.get("username"):
+            # (owner exempt, like the single approve path).
+            if approval.get("submitted_by") == current_user.get("username") and not _may_self_approve(current_user):
                 self_approval_attempts.append(approval_id)
                 results["failed"].append({
                     "id": approval_id,
@@ -954,8 +973,8 @@ async def edit_and_approve_entry(
         allow_cross_firm=current_user.get("role") == UserRole.ADMIN.value,
     )
 
-    # SECURITY FIX: Four-eyes principle - prevent self-approval
-    if original_approval.get("submitted_by") == current_user.get("username"):
+    # SECURITY FIX: Four-eyes principle - prevent self-approval (owner exempt)
+    if original_approval.get("submitted_by") == current_user.get("username") and not _may_self_approve(current_user):
         raise HTTPException(
             status_code=403,
             detail="Cannot approve your own request. Another admin must approve this entry."

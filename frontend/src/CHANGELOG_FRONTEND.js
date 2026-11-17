@@ -603,6 +603,23 @@ const CHANGELOG = [
     ],
   },
   {
+    version: 'v2.6.2',
+    date: '2026-11-17',
+    title: 'You Can Sign Off Your Own Request — Staff Still Needs a Second Pair of Eyes',
+    changes: [
+      {
+        emoji: '👑',
+        what: 'The owner account can approve a request it submitted itself',
+        eli5: 'If you raise a weight change or a settlement yourself, you can now approve it straight away instead of waiting for another admin. That was the block you hit on Kishankumar\'s weight change. Every owner self-approval is stamped in the audit log.',
+      },
+      {
+        emoji: '👥',
+        what: 'Every other admin still needs a second admin',
+        eli5: 'Nikesh and any other admin still cannot approve their own request — that rule is unchanged, so one person can never slip a document past the books alone.',
+      },
+    ],
+  },
+  {
     version: 'v2.6.1',
     date: '2026-11-17',
     title: 'Approvals Opens Again — One Waiting Request No Longer Breaks the Queue',
