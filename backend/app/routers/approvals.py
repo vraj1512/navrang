@@ -1216,11 +1216,17 @@ async def reject_entry(
 
     try:
         from app.utils.notify import notify_username
-        _t = "settlement" if (update_result or {}).get("type") == "settlement" else "jewellery entry"
+        _approval_type = (update_result or {}).get("type")
+        _t = {
+            "settlement": "settlement",
+            "stock_weight_change": "weight change",
+        }.get(_approval_type, "jewellery entry")
+        _reject_reason = str(rejection_data.get("reason") or "").strip()
+        _reason_line = f": {_reject_reason}" if (_approval_type == "stock_weight_change" and _reject_reason) else ""
         await notify_username(
             (update_result or {}).get("submitted_by"),
             title="Approval rejected",
-            body=f"Your {_t} was rejected.",
+            body=f"Your {_t} was rejected{_reason_line}.",
             url="/notifications", ntype="approval", tag="approval",
         )
     except Exception as e:
