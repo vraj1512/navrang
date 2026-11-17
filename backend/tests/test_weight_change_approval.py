@@ -564,3 +564,64 @@ def test_bulk_approve_refuses_weight_changes(monkeypatch):
     assert result["failed_count"] == 1
     assert result["details"]["failed"][0]["reason"].startswith("Weight changes finalize a bill")
     assert db.pending_approvals.docs[0]["status"] == "pending"
+
+
+def test_every_stored_approval_type_serializes_in_the_queue():
+    """The approvals list runs PendingApproval(**row) over stored rows.
+
+    A type the model does not know turns the WHOLE queue into a 500 (the browser
+    shows "Network Error"). Production really carries all of these, including
+    rejected payment deletions and a pending weight change, so every one of them
+    must pass the model.
+    """
+    from app.models.approval import PendingApproval
+
+    stored_types = [
+        "jewellery_entry",
+        "settlement",
+        "supplier_return",
+        "ie1_huid_sale",
+        "stock_weight_change",
+        "payment_deletion",
+    ]
+    for approval_type in stored_types:
+        approval = PendingApproval(
+            **{
+                "id": f"approval-{approval_type}",
+                "type": approval_type,
+                "status": "pending",
+                "submitted_by": "vivek",
+                "submitted_by_name": "Vivek",
+                "submitted_at": "2026-11-17T13:43:45.131443+05:30",
+                "data": {"invoice_id": "inv-1"},
+            }
+        )
+        assert approval.dict()["type"] == approval_type
+
+
+def test_weight_change_row_from_production_serializes():
+    """The exact row that broke the live queue on 2026-11-17."""
+    from app.models.approval import PendingApproval
+
+    row = {
+        "id": "6eefad11-51dd-40fe-9873-1381bce120d4",
+        "firm_id": "NJ",
+        "type": "stock_weight_change",
+        "status": "pending",
+        "submitted_by": "vrajanandpara",
+        "submitted_by_name": "Vraj Anandpara",
+        "submitted_at": "2026-11-17T13:43:45.131443+05:30",
+        "data": {
+            "invoice_id": "95053110-30bb-4efc-8225-028ccc616ec3",
+            "customer_name": "Kishankumar Thesiya",
+            "reason": "gold_hook_removed",
+            "reason_label": "Gold hook removed",
+            "weight_changes": [{
+                "barcode": "15138", "tag_number": "15138",
+                "stock_net_weight": 11.84, "billed_net_weight": 11.18,
+            }],
+        },
+    }
+    approval = PendingApproval(**row).dict()
+    assert approval["type"] == "stock_weight_change"
+    assert approval["data"]["weight_changes"][0]["billed_net_weight"] == pytest.approx(11.18)

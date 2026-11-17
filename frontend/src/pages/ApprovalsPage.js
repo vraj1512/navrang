@@ -140,7 +140,14 @@ const ApprovalsPage = () => {
           </div>
         </section>
 
-        {error && <div className="led-errbar">{error}</div>}
+        {error && (
+          <div className="led-errbar">
+            {error}
+            <button type="button" className="led-btn led-btn-outline" onClick={reload} disabled={loading}>
+              {loading ? 'Retrying…' : 'Try again'}
+            </button>
+          </div>
+        )}
 
         <div className="led-columns" style={{ marginTop: 18 }}>
           <div className="led-mobtabs" role="tablist" aria-label="Approvals column">
