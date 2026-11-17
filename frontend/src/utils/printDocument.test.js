@@ -105,3 +105,71 @@ describe('openPrintDocument', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 });
+
+describe('appendPrintHints', () => {
+  test('adds the PDF, filename and title the invoice document reads', () => {
+    const { appendPrintHints } = load();
+    const url = appendPrintHints('https://api.example.com/api/invoices/5/html', {
+      pdfUrl: 'https://api.example.com/api/invoices/5/print.pdf',
+      filename: 'NJ-INV-0847.pdf',
+      title: 'Invoice NJ/1/INV/0847',
+    });
+
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get('print_pdf'))
+      .toBe('https://api.example.com/api/invoices/5/print.pdf');
+    expect(parsed.searchParams.get('print_name')).toBe('NJ-INV-0847.pdf');
+    expect(parsed.searchParams.get('print_title')).toBe('Invoice NJ/1/INV/0847');
+  });
+
+  test('keeps the firm query string intact for IE1 documents', () => {
+    const { appendPrintHints } = load();
+    const url = appendPrintHints(
+      'https://api.example.com/api/invoices/5/html?firm_id=IE1&firm_token=abc',
+      { pdfUrl: 'https://api.example.com/api/invoices/5/print.pdf?firm_id=IE1&firm_token=abc' },
+    );
+
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get('firm_id')).toBe('IE1');
+    expect(parsed.searchParams.get('firm_token')).toBe('abc');
+    expect(parsed.searchParams.get('print_pdf')).toContain('firm_token=abc');
+  });
+
+  test('returns the original url when there are no hints', () => {
+    const { appendPrintHints } = load();
+    expect(appendPrintHints('https://api.example.com/api/invoices/5/html'))
+      .toBe('https://api.example.com/api/invoices/5/html');
+  });
+});
+
+describe('isIOSDevice', () => {
+  const realUA = window.navigator.userAgent;
+
+  afterEach(() => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: realUA,
+    });
+  });
+
+  const withUserAgent = (ua) => {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      configurable: true,
+      value: ua,
+    });
+  };
+
+  test('catches iPhone and iPad Safari', () => {
+    const { isIOSDevice } = load();
+    withUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)');
+    expect(isIOSDevice()).toBe(true);
+    withUserAgent('Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X)');
+    expect(isIOSDevice()).toBe(true);
+  });
+
+  test('does not mistake Android for iOS', () => {
+    const { isIOSDevice } = load();
+    withUserAgent('Mozilla/5.0 (Linux; Android 15; Pixel 9)');
+    expect(isIOSDevice()).toBe(false);
+  });
+});

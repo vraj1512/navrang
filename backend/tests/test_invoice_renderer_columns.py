@@ -1,0 +1,77 @@
+"""The shared renderer must print the same grid the browser shows.
+
+Two bugs lived here:
+- `less_weight` and `ghat_display` were missing from the item dicts, so the
+  template's `item.ghat_display != '—'` test was true for every line. That
+  printed a phantom Ghat column and shifted rate/labour/amount one cell left.
+- `ghat_amount` and `other_charges` were missing from the pre-tax subtotal, so
+  a ghat bill's subtotal was lower than its own line totals.
+"""
+
+from app.services.invoice_renderer import _ghat_display, render_invoice_html
+
+
+def _invoice(**overrides):
+    inv = {
+        "id": "inv-test-1",
+        "invoice_number": "NJ/1/INV/0847",
+        "firm_id": "NJ",
+        "created_at": "2026-11-17T10:00:00",
+        "customer_name": "Patel Mehul",
+        "customer_prefix": "Mr.",
+        "customer_address": "Choksi Bazar",
+        "customer_city": "Junagadh",
+        "items": [{
+            "description": "Kandoro",
+            "qty": 1,
+            "gross_weight": 51.54,
+            "less_weight": 1.2,
+            "net_weight": 50.34,
+            "metal_rate": 1340,
+            "metal_value": 67455.6,
+            "ghat_type": "amount",
+            "ghat_amount": 500,
+            "making_charge_amount": 1000,
+            "addons_total": 0,
+            "other_charges": 0,
+            "purity": "22K",
+        }],
+        "grand_total": 69400,
+        "balance_due": 69400,
+        "tax_details": {},
+    }
+    inv.update(overrides)
+    return inv
+
+
+def test_item_row_has_exactly_the_header_columns():
+    html = render_invoice_html(_invoice())
+    head = html.split("<thead>")[1].split("</thead>")[0]
+    row = html.split('<tr class="item-row">')[1].split("</tr>")[0]
+    assert head.count("<th") == row.count("<td")
+
+
+def test_ghat_and_less_reach_the_printed_row():
+    html = render_invoice_html(_invoice())
+    row = html.split('<tr class="item-row">')[1].split("</tr>")[0]
+    assert "1.200" in row          # Less grams
+    assert "500.00" in row         # Ghat rupees
+    assert "22K (916)" in row      # purity is normalized like the HTML endpoint
+
+
+def test_ghat_is_inside_the_pre_tax_subtotal():
+    html = render_invoice_html(_invoice())
+    # 67,455.60 metal + 500 ghat + 1,000 labour
+    assert "68,955.60" in html
+
+
+def test_quotation_format_uses_the_quotation_template():
+    html = render_invoice_html(_invoice(), template_format="quotation")
+    assert "Quotation" in html
+    assert "Tax Invoice" not in html.split("<title>")[1].split("</title>")[0]
+
+
+def test_ghat_display_reads_the_raw_input_only():
+    assert _ghat_display({"ghat_type": "weight", "ghat_value": 0.5}) == "0.500g"
+    assert _ghat_display({"ghat_type": "amount", "ghat_amount": 500}) == "₹500.00"
+    assert _ghat_display({}) == "—"

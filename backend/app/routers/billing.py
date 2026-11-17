@@ -6144,6 +6144,47 @@ async def download_invoice_pdf(
     )
 
 
+@router.get("/invoices/{invoice_id}/print.pdf")
+async def download_invoice_print_pdf(
+    invoice_id: str,
+    request: Request,
+    firm_id: Optional[str] = Query("NJ"),
+    format: Optional[str] = Query(None, description="Use 'quotation' for the GST quotation"),
+    current_user: dict = Depends(require_billing_view),
+):
+    """The invoice HTML rendered to PDF, for iOS home-screen PWAs.
+
+    window.print() is a no-op inside a standalone iOS web app (WebKit 327504),
+    and some iOS builds print the WebView's dark chrome instead of the sheet.
+    The invoice page therefore hands this PDF to the native share sheet, which
+    carries AirPrint and Save to Files together. WeasyPrint renders the same
+    Jinja template the browser shows, so screen and paper stay one design.
+    """
+    from fastapi.concurrency import run_in_threadpool
+    from app.services.invoice_renderer import render_invoice_pdf
+
+    invoice = await database.db.invoices.find_one({"id": invoice_id})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    # Firm isolation, same rule as /html and /pdf.
+    firm_id = verify_firm_access(firm_id or "NJ", request)
+    inv_firm = invoice.get("firm_id") or "NJ"
+    if (firm_id == "IE1") != (inv_firm == "IE1"):
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    template_format = "quotation" if format == "quotation" else None
+    # The HTML view prints the customer's Aadhaar/PAN on NJ bills, so the PDF
+    # must not silently differ.
+    pdf_bytes = await run_in_threadpool(render_invoice_pdf, invoice, True, template_format)
+    number = invoice.get("quotation_number") or invoice.get("invoice_number") or "invoice"
+    filename = str(number).replace("/", "-")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"inline; filename={filename}.pdf"},
+    )
+
+
 # ── HTML Invoice (browser-printable, themeable) ───────────────────────────────
 
 @router.get("/invoices/{invoice_id}/html", response_class=HTMLResponse)

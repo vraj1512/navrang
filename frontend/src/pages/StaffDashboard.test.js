@@ -26,8 +26,16 @@ describe('staff dashboard access and firm safety', () => {
 
   test('never shows rupee figures to non-owner staff', () => {
     expect(source).toContain("const isOwner = user?.role === 'admin';");
-    expect(source).toContain('{isOwner && <div className="flex-1 bg-blue-50'); expect(source).toContain('{isOwner && <div className="flex-1 bg-amber-50');
-    expect(source).toContain('{isOwner && <div className="flex-1 bg-purple-50'); }); test('shows a failed load instead of a fake zero', () => { expect(source).toContain("const markFail = (key) => setErrors");
+    // The rupee/gram chips are all behind isOwner. They moved from the old
+    // bg-blue-50/amber-50/purple-50 palette to the design tokens, but the
+    // privacy rule is the part that must not regress.
+    expect(source).toMatch(/\{isOwner && <div className="min-w-0 rounded-card[^"]*">\s*<div[^>]*>Amount<\/div>/);
+    expect(source).toMatch(/\{isOwner && <div className="min-w-0 rounded-card[^"]*">\s*<div[^>]*>Cash due<\/div>/);
+    expect(source).toMatch(/\{isOwner && <div className="min-w-0 rounded-card[^"]*">\s*<div[^>]*>Fine due<\/div>/);
+  });
+
+  test('shows a failed load instead of a fake zero', () => {
+    expect(source).toContain("const markFail = (key) => setErrors");
     expect(source).toContain("errors.approvals ? '—' : stats.pendingApprovals");
     expect(source).toContain("errors.delivery ? '—'");
     expect(source).toContain('Activity could not be loaded');

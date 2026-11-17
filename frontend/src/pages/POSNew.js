@@ -1531,7 +1531,12 @@ export default function POSNew() {
     if (!finalInvoice?.id) return;
     const fid = getApiFirmId(), ftok = getApiFirmToken();
     const q = fid === 'IE1' ? `?firm_id=IE1&firm_token=${ftok}` : '';
-    openPrintDocument(`${API}/api/invoices/${finalInvoice.id}/html${q}`);
+    const base = `${API}/api/invoices/${finalInvoice.id}`;
+    openPrintDocument(`${base}/html${q}`, {
+      pdfUrl: `${base}/print.pdf${q}`,
+      filename: `${(finalInvoice.invoice_number || 'invoice').replace(/\//g, '-')}.pdf`,
+      title: `Invoice ${finalInvoice.invoice_number || ''}`,
+    });
   };
   const openCert = i => {
     if (!finalInvoice?.id) return;

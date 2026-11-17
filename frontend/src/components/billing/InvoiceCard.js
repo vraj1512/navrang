@@ -370,7 +370,17 @@ export default function InvoiceCard({ invoice, onRefresh, onUpdateInvoice }) {
         <div className="px-3.5 pb-3 border-t border-stone-100 pt-2.5">
           <div className="flex flex-wrap gap-1.5">
             {invoice.status==='Finalized' && <>
-              <Btn icon={Printer} label="Print" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/html${q}`);}}/>
+              <Btn icon={Printer} label="Print" onClick={()=>{
+                const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';
+                const base=`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}`;
+                // print.pdf is the same sheet rendered for iOS home-screen
+                // apps, where window.print() does nothing.
+                openPrintDocument(`${base}/html${q}`, {
+                  pdfUrl: `${base}/print.pdf${q}`,
+                  filename: `${(invoice.invoice_number || 'invoice').replace(/\//g, '-')}.pdf`,
+                  title: `Invoice ${invoice.invoice_number || ''}`,
+                });
+              }}/>
               <Btn icon={Share2} label="Share" onClick={share} color="green"/>
               <Btn icon={Award} label="Cert" onClick={()=>{const fid=getApiFirmId(),ftok=getApiFirmToken(),q=fid==='IE1'?`?firm_id=IE1&firm_token=${ftok}`:'';openPrintDocument(`${process.env.REACT_APP_BACKEND_URL}/api/invoices/${invoice.id}/certificate/0${q}`);}}/>
               {canEditFinalized && <Btn icon={FilePenLine} label="Edit Invoice" onClick={() => navigate(finalizedInvoiceEditPath(invoice.id))} color="blue"/>}
