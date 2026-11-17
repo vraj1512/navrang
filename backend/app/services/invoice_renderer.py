@@ -5,6 +5,7 @@ Used by both the /invoices/{id}/html endpoint and the bulk ZIP export.
 import os
 import re
 import base64
+import shutil
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.utils.invoice_pii import identity_numbers_for_pdf
@@ -439,11 +440,23 @@ def render_invoice_pdf(invoice: dict, show_full_pii: bool = True, template_forma
     Fonts are cached in-process so CDN is only hit once across all invoices in a batch.
     """
     from weasyprint import HTML, CSS  # imported lazily so the module loads without weasyprint installed
+    from weasyprint.text.fonts import FontConfiguration
 
     html_content = render_invoice_html(
         invoice, show_full_pii=show_full_pii, template_format=template_format
     )
-    return (
-        HTML(string=html_content, base_url=_TEMPLATE_DIR, url_fetcher=_cached_url_fetcher)
-        .write_pdf(stylesheets=[CSS(string=_PDF_CSS)])
-    )
+    font_config = FontConfiguration()
+    try:
+        return (
+            HTML(string=html_content, base_url=_TEMPLATE_DIR, url_fetcher=_cached_url_fetcher)
+            .write_pdf(
+                stylesheets=[CSS(string=_PDF_CSS)],
+                font_config=font_config,
+            )
+        )
+    finally:
+        # WeasyPrint writes per-render font subsets to /tmp/weasyprint-* and
+        # only removes them in FontConfiguration.__del__, which can be delayed
+        # by the document's reference cycle. Delete the folder now so printing
+        # a bill leaves no font or PDF residue on the server.
+        shutil.rmtree(getattr(font_config, "_folder", ""), ignore_errors=True)

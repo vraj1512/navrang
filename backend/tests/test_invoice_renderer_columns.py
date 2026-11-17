@@ -8,7 +8,11 @@ Two bugs lived here:
   a ghat bill's subtotal was lower than its own line totals.
 """
 
-from app.services.invoice_renderer import _ghat_display, render_invoice_html
+import glob
+import os
+import tempfile
+
+from app.services.invoice_renderer import _ghat_display, render_invoice_html, render_invoice_pdf
 
 
 def _invoice(**overrides):
@@ -63,6 +67,15 @@ def test_ghat_is_inside_the_pre_tax_subtotal():
     html = render_invoice_html(_invoice())
     # 67,455.60 metal + 500 ghat + 1,000 labour
     assert "68,955.60" in html
+
+
+def test_pdf_render_leaves_no_weasyprint_temp_fonts():
+    """A printed bill must not leave font/PDF residue in /tmp."""
+    pattern = os.path.join(tempfile.gettempdir(), "weasyprint-*")
+    before = set(glob.glob(pattern))
+    pdf = render_invoice_pdf(_invoice())
+    assert pdf.startswith(b"%PDF")
+    assert set(glob.glob(pattern)) == before
 
 
 def test_quotation_format_uses_the_quotation_template():
