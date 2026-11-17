@@ -288,11 +288,14 @@ export default function StockList() {
 
   async function changeStatus(tagNumber, newStatus) {
     try {
-      await post(`/stock/${tagNumber}/status`, { new_status: newStatus });
+      // The backend reads new_status from the query string, not the JSON body.
+      // Posting it in the body 422'd every quick status change ("Field required").
+      await post(`/stock/${tagNumber}/status?new_status=${encodeURIComponent(newStatus)}`, {});
       toast.success(`Tag ${tagNumber} → ${STATUS_LABELS[newStatus] || newStatus}`);
       load();
-    } catch {
-      toast.error('Status change failed');
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || err?.sanitizedMessage || 'Status change failed');
+      load();
     }
   }
 
