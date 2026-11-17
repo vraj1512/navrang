@@ -27,6 +27,8 @@ def test_share_fallback_uses_the_file_it_fetched(name):
 def test_share_is_not_started_after_an_await(name):
     """Web Share needs the live tap; a slow PDF asks for a second tap instead."""
     text = (TEMPLATES / name).read_text(encoding="utf-8")
+    assert "var IOS_PRINT = PDF_URL && isIOS();" in text
+    assert "IOS_PWA" not in text
     assert "var preparingPdf = false;" in text
     assert "PDF ready. Tap Print / Share PDF again." in text
     assert "sharePdf" not in text
