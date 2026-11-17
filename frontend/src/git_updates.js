@@ -2861,5 +2861,8 @@ const GIT_UPDATES = [
   {date:"2026-11-16",updates:[
     {type:"feat",title:"feat(billing): Take Money on due invoices with a receipt photo",commit:"c560b1d8"}
   ]},
+  {date:"2026-11-17",updates:[
+    {type:"fix",title:"fix(stock): quick status change sends new_status as query param",commit:"7626c260"}
+  ]},
 ];
 export default GIT_UPDATES;

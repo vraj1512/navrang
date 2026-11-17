@@ -603,6 +603,23 @@ const CHANGELOG = [
     ],
   },
   {
+    version: 'v2.5.3',
+    date: '2026-11-17',
+    title: 'Set Status Works Again — One Small Wire, Reconnected',
+    changes: [
+      {
+        emoji: '🏷️',
+        what: 'The Set status dropdown on Stock Items actually changes the status',
+        eli5: 'Picking a new status like In Stock used to fail every single time with a plain "Status change failed" — the app was handing the note to the wrong window. Now the note goes to the right window, the status really changes, and a piece waiting for hallmark can be cleared for sale straight from the list.',
+      },
+      {
+        emoji: '🗣️',
+        what: 'When a status change is refused, you hear the real reason',
+        eli5: 'If the server says no — like only an admin can mark melted stock — the message now tells you exactly that, instead of a vague "failed". And the dropdown snaps back to the true status so it never lies about what the piece is.',
+      },
+    ],
+  },
+  {
     version: 'v2.5.2',
     date: '2026-11-16',
     title: 'Take Money, Get the Receipt — Every Jama Comes with a Photo',
