@@ -6140,7 +6140,11 @@ async def download_invoice_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename={filename}"}
+        headers={
+            "Content-Disposition": f"inline; filename={filename}",
+            "Cache-Control": "no-store, private",
+            "Pragma": "no-cache",
+        },
     )
 
 
@@ -6181,7 +6185,13 @@ async def download_invoice_print_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"inline; filename={filename}.pdf"},
+        headers={
+            "Content-Disposition": f"inline; filename={filename}.pdf",
+            # A printed bill is personal data. Do not let the browser, a proxy,
+            # or Cloudflare keep a copy after the response has been read.
+            "Cache-Control": "no-store, private",
+            "Pragma": "no-cache",
+        },
     )
 
 
