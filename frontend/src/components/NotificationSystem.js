@@ -147,6 +147,8 @@ const NotificationSystem = () => {
       } else if (data.settlement_type === 'rate_cut') {
         // Rate cut: gold converted to cash at a specific rate
         return `${(data.amount || 0).toFixed(2)}g @ ₹${data.rate_per_gram || 0}/g`;
+      } else if (data.settlement_type === 'money_to_fine') {
+        return `₹${(data.cash_paid || 0).toFixed(2)} → +${(data.amount || 0).toFixed(3)}g`;
       } else {
         // Money settlement: cash payment
         return `₹${(data.amount || 0).toFixed(2)}`;

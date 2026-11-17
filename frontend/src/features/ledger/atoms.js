@@ -170,6 +170,10 @@ export const DateControl = ({ value, label, onSave, disabled, variant = 'inline'
 
   const handleSave = async (iso) => {
     if (!iso) return;
+    if (typeof onSave !== 'function') {
+      setError('Date editing is unavailable in this tab. Reload the page and try again.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {

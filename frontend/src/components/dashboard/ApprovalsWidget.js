@@ -18,6 +18,7 @@ const formatAmount = (data, type) => {
   if (type === 'settlement') {
     if (data.settlement_type === 'fine_metal') return `${(data.amount || 0).toFixed(2)}g fine`;
     if (data.settlement_type === 'rate_cut') return `${(data.amount || 0).toFixed(2)}g @ ₹${data.rate_per_gram || 0}/g`;
+    if (data.settlement_type === 'money_to_fine') return `₹${(data.cash_paid || 0).toLocaleString('en-IN')} → +${(data.amount || 0).toFixed(3)}g`;
     return `₹${(data.amount || 0).toLocaleString('en-IN')}`;
   }
   if (type === 'jewellery_entry' && data.items?.length) {

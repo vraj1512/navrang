@@ -94,7 +94,11 @@ const TimelineEntry = ({
       let totalFine = 0;
       let totalCash = 0;
 
-      if (settlementType.toLowerCase().includes('fine') || settlementType.toLowerCase().includes('metal')) {
+      if (settlementType === 'money_to_fine') {
+        // Cash paid, and the matching grams taken off fine payable.
+        totalFine = parseFloat(entry.amount) || 0;
+        totalCash = parseFloat(entry.cash_paid) || 0;
+      } else if (settlementType.toLowerCase().includes('fine') || settlementType.toLowerCase().includes('metal')) {
         // Fine metal payment
         totalFine = parseFloat(entry.amount) || 0;
       } else if (settlementType.toLowerCase().includes('rate') || settlementType.toLowerCase().includes('cut')) {

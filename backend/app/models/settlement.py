@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from enum import Enum
 from typing import List, Optional
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, root_validator, validator
 from app.utils.datetime_utils import get_ist_now_isoformat
 
 
@@ -13,6 +13,9 @@ class SettlementType(str, Enum):
     FINE_METAL = 'fine_metal'
     RATE_CUT = 'rate_cut'
     MONEY = 'money'
+    # Translation: cash payable is converted into fine payable at an agreed
+    # rate. Cash goes down, fine goes up by the same value.
+    MONEY_TO_FINE = 'money_to_fine'
 
 
 class Settlement(BaseModel):
@@ -54,13 +57,26 @@ class Settlement(BaseModel):
         # Ignore extra fields from database (like _id) but don't include them in output
         extra = "ignore"  # Changed from "allow" to "ignore" - this prevents _id from being included
 
-    @validator('amount', 'rate_per_gram', pre=True)
-    def coerce_to_float(cls, v):
+    @validator('amount', pre=True)
+    def coerce_amount(cls, v):
+        """Amount is grams for metal settlements and rupees for money.
+
+        Grams need three decimals: 0.201 g is a real settlement, and rounding
+        it to 0.20 g silently loses 0.5% of the metal.
+        """
         if v is None or v == '':
             return None
         try:
-            # Issue 4: quantize through Decimal so an incoming float like
-            # 52300.000000001 collapses to a clean 2dp paise value.
+            from decimal import Decimal, ROUND_HALF_UP
+            return float(Decimal(str(v)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
+        except (ValueError, TypeError, ArithmeticError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('rate_per_gram', 'cash_paid', 'insurance_value', pre=True)
+    def coerce_money(cls, v):
+        if v is None or v == '':
+            return None
+        try:
             from decimal import Decimal, ROUND_HALF_UP
             return float(Decimal(str(v)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         except (ValueError, TypeError, ArithmeticError):
@@ -71,6 +87,19 @@ class Settlement(BaseModel):
         if v < 0:
             raise ValueError('Amount cannot be negative')
         return v
+
+    @root_validator(skip_on_failure=True)
+    def round_money_amount(cls, values):
+        """Money settlements store rupees, so they keep exact paise (2dp).
+
+        Metal settlements keep the 3dp grams set by `coerce_amount`.
+        """
+        if values.get('settlement_type') == SettlementType.MONEY and values.get('amount') is not None:
+            from decimal import Decimal, ROUND_HALF_UP
+            values['amount'] = float(
+                Decimal(str(values['amount'])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            )
+        return values
 
     @validator('voucher_images', pre=True)
     def normalize_voucher_images(cls, v):
@@ -106,12 +135,21 @@ class SettlementCreate(BaseModel):
     insurance_value: Optional[float] = Field(None, gt=0, le=100_000_000)  # Insurance value for shipment
     courier: Optional[str] = Field(None, max_length=200)  # Courier service name
 
-    @validator('amount', 'rate_per_gram', 'insurance_value', pre=True)
-    def coerce_to_float(cls, v):
+    @validator('amount', pre=True)
+    def coerce_amount(cls, v):
         if v is None or v == '':
             return None
         try:
-            # Issue 4: exact paise via Decimal (matches Settlement.coerce_to_float)
+            from decimal import Decimal, ROUND_HALF_UP
+            return float(Decimal(str(v)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
+        except (ValueError, TypeError, ArithmeticError):
+            raise ValueError(f"Invalid numeric value: {v}")
+
+    @validator('rate_per_gram', 'cash_paid', 'insurance_value', pre=True)
+    def coerce_money(cls, v):
+        if v is None or v == '':
+            return None
+        try:
             from decimal import Decimal, ROUND_HALF_UP
             return float(Decimal(str(v)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         except (ValueError, TypeError, ArithmeticError):
@@ -122,6 +160,26 @@ class SettlementCreate(BaseModel):
         if v < 0:
             raise ValueError('Amount cannot be negative')
         return v
+
+    @root_validator(skip_on_failure=True)
+    def validate_money_to_fine(cls, values):
+        if values.get('settlement_type') == SettlementType.MONEY_TO_FINE:
+            amount = values.get('amount')
+            cash_paid = values.get('cash_paid')
+            if not cash_paid:
+                raise ValueError('Money-to-fine settlement needs the cash amount')
+            if amount and not values.get('rate_per_gram'):
+                values['rate_per_gram'] = round(float(cash_paid) / float(amount), 2)
+        return values
+
+    @root_validator(skip_on_failure=True)
+    def round_money_amount(cls, values):
+        if values.get('settlement_type') == SettlementType.MONEY and values.get('amount') is not None:
+            from decimal import Decimal, ROUND_HALF_UP
+            values['amount'] = float(
+                Decimal(str(values['amount'])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            )
+        return values
 
     @validator('voucher_images', pre=True)
     def normalize_voucher_images(cls, v):

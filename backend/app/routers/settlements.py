@@ -103,13 +103,23 @@ async def generate_voucher_number() -> str:
 
 
 def _normalize_settlement_money(data: dict) -> dict:
-    """Issue 4: force every money field to exact paise before persisting.
+    """Force every settlement number to its exact precision before persisting.
 
-    Settlements were verified clean in the audit — this keeps them clean.
-    money_round is Decimal HALF-UP, so no float dust can be stored.
+    Rupee fields are exact paise (2dp). `amount` is grams for metal
+    settlements, so it keeps 3dp — 0.201 g must not be stored as 0.20 g.
+    Both use Decimal HALF-UP, so no float dust can be stored.
     """
-    from app.utils.money_utils import money_round
-    for field in ("amount", "cash_paid", "insurance_value", "rate_per_gram"):
+    from decimal import Decimal, ROUND_HALF_UP
+    from app.utils.money_utils import money_round, to_decimal
+    settlement_type = data.get("settlement_type")
+    if hasattr(settlement_type, "value"):
+        settlement_type = settlement_type.value
+    amount_places = Decimal("0.01") if settlement_type == "money" else Decimal("0.001")
+    if data.get("amount") is not None:
+        data["amount"] = float(
+            to_decimal(data["amount"]).quantize(amount_places, rounding=ROUND_HALF_UP)
+        )
+    for field in ("cash_paid", "insurance_value", "rate_per_gram"):
         if data.get(field) is not None:
             data[field] = float(money_round(data[field]))
     return data

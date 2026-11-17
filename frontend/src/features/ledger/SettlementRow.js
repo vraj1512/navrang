@@ -22,15 +22,17 @@ const LOCKED_HINT = 'This row belongs to another firm. Switch firm to change it.
 const KIND_META = {
   metal: { icon: Scale, label: 'Fine metal', tint: 'metal' },
   rate: { icon: Repeat, label: 'Rate cut', tint: 'rate' },
+  m2f: { icon: Repeat, label: 'Money to fine', tint: 'rate' },
   cash: { icon: IndianRupee, label: 'Cash payment', tint: 'cash' },
   ret: { icon: Undo2, label: 'Return', tint: 'ret' },
 };
 
 /**
- * One settled-out row. Four types share this shell:
+ * One settled-out row. Four settlement types (plus returns) share this shell:
  *
  *   fine metal  removes grams of fine
  *   rate cut    removes grams AND adds their cash equivalent (then maybe pays it)
+ *   money→fine  removes rupees AND adds the grams they were converted into
  *   cash        removes rupees
  *   return      removes grams because goods went back
  *
@@ -62,6 +64,7 @@ const SettlementRow = ({
   const Icon = meta.icon;
   const isReturn = row.kind === 'ret';
   const isRateCut = row.kind === 'rate';
+  const isMoneyToFine = row.kind === 'm2f';
   const missingRate = isRateCut && !row.ratePerGram;
 
   const fineOut = row.kind === 'metal' || isRateCut || isReturn;
@@ -123,7 +126,12 @@ const SettlementRow = ({
         </div>
 
         <div className="led-rowtot">
-          {fineOut ? (
+          {isMoneyToFine ? (
+            <div className="g pos">
+              +{grams(row.amount)}
+              <span className="u">g</span>
+            </div>
+          ) : fineOut ? (
             <div className="g neg">
               −{grams(row.amount)}
               <span className="u">g</span>
@@ -133,6 +141,9 @@ const SettlementRow = ({
           )}
           {isRateCut && row.cashEquivalent ? (
             <div className="c">₹{rupees(row.cashEquivalent)}</div>
+          ) : null}
+          {isMoneyToFine ? (
+            <div className="c">−₹{rupees(row.cashPaid || 0)}</div>
           ) : null}
         </div>
 
@@ -177,6 +188,11 @@ const SettlementRow = ({
             )}
           </>
         )}
+        {isMoneyToFine && (
+          <span className="led-effect trans">
+            ₹{rupees(row.cashPaid || 0)} → +{grams(row.amount)} g fine
+          </span>
+        )}
       </div>
 
       <div className="led-expander">
@@ -202,6 +218,25 @@ const SettlementRow = ({
                     <div className="v led-mono">
                       fine −{grams(row.amount)} g · cash ₹
                       {rupees((row.cashEquivalent || 0) - (row.cashPaid || 0))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {isMoneyToFine && (
+                <>
+                  <div>
+                    <div className="k">Rate per gram</div>
+                    <div className="v led-mono">{row.ratePerGram ? rate(row.ratePerGram) : '—'}</div>
+                  </div>
+                  <div>
+                    <div className="k">Cash converted</div>
+                    <div className="v led-mono">₹{rupees(row.cashPaid || 0)}</div>
+                  </div>
+                  <div>
+                    <div className="k">Net effect</div>
+                    <div className="v led-mono">
+                      fine +{grams(row.amount)} g · cash −₹{rupees(row.cashPaid || 0)}
                     </div>
                   </div>
                 </>
@@ -322,6 +357,11 @@ const SettlementRow = ({
 const headline = (row) => {
   if (row.kind === 'rate') {
     return `${grams(row.amount)} g @ ${row.ratePerGram ? rate(row.ratePerGram) : 'rate missing'}`;
+  }
+  if (row.kind === 'm2f') {
+    return `₹${rupees(row.cashPaid || 0)} → +${grams(row.amount)} g${
+      row.ratePerGram ? ` @ ${rate(row.ratePerGram)}/g` : ''
+    }`;
   }
   if (row.kind === 'metal') {
     return row.courier ? `${row.courier}${row.insuranceValue ? ` · insured ₹${rupees(row.insuranceValue)}` : ''}` : 'Fine metal payment';

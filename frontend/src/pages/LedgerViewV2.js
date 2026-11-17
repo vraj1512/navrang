@@ -46,6 +46,7 @@ const SORTED_KINDS = [
   { id: 'all', label: 'All' },
   { id: 'metal', label: 'Metal' },
   { id: 'rate', label: 'Rate cut' },
+  { id: 'm2f', label: 'Money to fine' },
   { id: 'cash', label: 'Cash' },
   { id: 'ret', label: 'Returns' },
 ];
@@ -472,8 +473,18 @@ const LedgerViewV2 = () => {
         row.kind === 'ret' ? 'Return' : row.type,
         row.shortId,
         '',
-        (row.kind === 'metal' || row.kind === 'rate' || row.kind === 'ret' ? -row.amount : 0).toFixed(3),
-        (row.kind === 'cash' ? -row.amount : row.kind === 'rate' ? row.cashEquivalent || 0 : 0).toFixed(2),
+        (row.kind === 'metal' || row.kind === 'rate' || row.kind === 'ret'
+          ? -row.amount
+          : row.kind === 'm2f'
+            ? row.amount
+            : 0).toFixed(3),
+        (row.kind === 'cash'
+          ? -row.amount
+          : row.kind === 'rate'
+            ? row.cashEquivalent || 0
+            : row.kind === 'm2f'
+              ? -(row.cashPaid || 0)
+              : 0).toFixed(2),
         'completed',
       ]);
     });
@@ -536,8 +547,9 @@ const LedgerViewV2 = () => {
   /* ── derived header numbers ────────────────────────────────────────── */
   const entryColumnFine = totals.entriesFine;
   const entryColumnCash = totals.entriesCash;
-  const settledColumnFine = totals.settledFine + totals.returnedFine;
-  const settledColumnCash = totals.cashPaid;
+  const settledColumnFine =
+    totals.settledFine + totals.returnedFine - totals.fineFromMoney;
+  const settledColumnCash = totals.cashPaid + totals.cashToFinePaid;
 
   const loadingSupplier = loading && !supplier;
 

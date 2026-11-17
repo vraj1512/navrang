@@ -97,6 +97,39 @@ describe('ledger totals', () => {
     expect(totals.counts).toEqual({ entries: 4, settlements: 6, returns: 1 });
   });
 
+  test('money to fine converts rupees into added fine', () => {
+    const entries = [
+      toEntry(
+        { entry_id: 'e-1', entry_date: '2026-01-01', entry_fine_total: 1, entry_cash_total: 5000 },
+        'sup-1',
+        'Samor Gold'
+      ),
+    ];
+    const settledRows = [
+      toSettlement(
+        {
+          id: 's-1',
+          date: '2026-01-02',
+          settlement_type: 'money_to_fine',
+          amount: 0.201,
+          cash_paid: 3019,
+          rate_per_gram: 15019.9,
+        },
+        'sup-1',
+        'Samor Gold'
+      ),
+    ];
+
+    const totals = deriveTotals({ entries, settledRows, payload: null });
+
+    expect(totals.settledFine).toBe(0);
+    expect(totals.fineFromMoney).toBeCloseTo(0.201, 3);
+    expect(totals.cashToFinePaid).toBe(3019);
+    expect(totals.computedFinePending).toBeCloseTo(1.201, 3);
+    expect(totals.computedCashPending).toBeCloseTo(1981, 2);
+    expect(totals.cashClearedPct).toBeCloseTo(60.38, 2);
+  });
+
   test('cleared percentages stay inside 0..100', () => {
     const totals = deriveTotals(build());
     expect(totals.fineClearedPct).toBeGreaterThan(70);

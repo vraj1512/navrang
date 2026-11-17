@@ -1132,6 +1132,8 @@ def _analyze_query(query: str) -> dict:
             intent["settle_type"] = "fine_metal"
         elif re.search(r'(rate cut|rate kaat|rate kaata|discount)', q):
             intent["settle_type"] = "rate_cut"
+        elif re.search(r'(money to fine|cash to fine|money.*fine|paise.*fine)', q):
+            intent["settle_type"] = "money_to_fine"
         elif re.search(r'(money|cash payment|paise|paisa|rupaye|rupaya)', q):
             intent["settle_type"] = "money"
         if re.search(r'(highest|biggest|sabse zyada|sabse mota|sabse bada)', q):

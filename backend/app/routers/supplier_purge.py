@@ -228,7 +228,7 @@ def _balance_from_docs(supplier_id: str, data: dict) -> dict:
     """Mirror of app.routers.purge._calculate_supplier_balance, computed from
     already-collected docs (no aggregation) so preview and archive agree with
     the ledger endpoint's math:
-      fine   = sum(items.fine_payable) - fine_metal/rate_cut amounts - returned fine
+      fine   = sum(items.fine_payable) - fine_metal/rate_cut amounts + money_to_fine grams - returned fine
       cash   = sum(items.extra_charges) + rate_cut cash equivalents - cash paid
     """
     total_fine = 0.0
@@ -257,6 +257,9 @@ def _balance_from_docs(supplier_id: str, data: dict) -> dict:
                 total_cash -= cash_paid
         elif stype == "money":
             total_cash -= float(settlement.get("cash_paid") or amount)
+        elif stype == "money_to_fine":
+            total_fine += amount
+            total_cash -= float(settlement.get("cash_paid") or 0)
 
     for ret in data["returns"]:
         if ret.get("deleted_at") is None:
