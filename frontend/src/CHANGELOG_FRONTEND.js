@@ -603,6 +603,33 @@ const CHANGELOG = [
     ],
   },
   {
+    version: 'v2.6.0',
+    date: '2026-11-17',
+    title: 'Hook Cut Off? Your Admin Approves the Weight — The Bill Finishes Itself',
+    changes: [
+      {
+        emoji: '✂️',
+        what: 'Ask for a weight change on the bill, with the reason',
+        eli5: 'When a piece is altered after it was weighed — gold hook cut off, length changed, pech removed — the bill can no longer match the stock tag and used to stop with a plain "net weight does not match inventory". Now the bill asks one clear question: why did the weight change? Pick the reason, add a note, and it goes to your admin.',
+      },
+      {
+        emoji: '✅',
+        what: 'One approval finishes the bill and keeps both weights',
+        eli5: 'Your admin sees the tag, the stock weight, the bill weight and the grams saved. Approving it sets the tag to the real weight, marks it sold, keeps the original weight beside it forever, records the reason and who approved, and gives the bill its number automatically — no separate finalize step.',
+      },
+      {
+        emoji: '⚖️',
+        what: 'Stock shows "was 11.840g" next to the billed weight',
+        eli5: 'The stock row now reads the billed weight and, right beside it, the original scale weight with the approved reason, so a lighter piece is never a mystery later.',
+      },
+      {
+        emoji: '📱',
+        what: 'The approvals queue works on a phone',
+        eli5: 'The queue and the review panel now have tabs on mobile. Before, both columns were hidden on a phone and the approvals page looked empty.',
+      },
+    ],
+  },
+  {
     version: 'v2.5.3',
     date: '2026-11-17',
     title: 'Set Status Works Again — One Small Wire, Reconnected',

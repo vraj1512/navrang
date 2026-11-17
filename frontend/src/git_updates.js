@@ -2862,7 +2862,9 @@ const GIT_UPDATES = [
     {type:"feat",title:"feat(billing): Take Money on due invoices with a receipt photo",commit:"c560b1d8"}
   ]},
   {date:"2026-11-17",updates:[
-    {type:"fix",title:"fix(stock): quick status change sends new_status as query param",commit:"7626c260"}
+    {type:"fix",title:"fix(stock): quick status change sends new_status as query param",commit:"7626c260"},
+    {type:"feat",title:"feat(billing): approved weight change finalizes the bill and keeps both weights",commit:"08bcae14"},
+    {type:"fix",title:"fix(approvals): queue/review tabs so the approvals page works on a phone",commit:"1c902127"}
   ]},
 ];
 export default GIT_UPDATES;
