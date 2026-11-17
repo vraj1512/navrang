@@ -775,6 +775,11 @@ const CHANGELOG = [
         eli5: 'Newer iPhones quietly ignore the app\'s print command when the app was added to the home screen, so the button looked dead for some staff and worked for others. The button now prepares the very same bill as a PDF and opens the iPhone share sheet, where Print and Save to Files both live. Desktop and Safari keep the normal print window.',
       },
       {
+        emoji: '📤',
+        what: 'Share PDF keeps working when the iPhone refuses a file share',
+        eli5: 'Some iPhones will not hand a PDF to the share sheet from a home-screen app. The button now saves the PDF instead of stopping with a message, and if the bill is still being prepared it asks for one more tap rather than opening a sheet the phone will ignore.',
+      },
+      {
         emoji: '🌗',
         what: 'A bill prints on white paper, never black',
         eli5: 'If the phone was in night mode, some iPhones printed the dark screen instead of the invoice. Every invoice page is now pinned to paper colours, so night mode cannot reach the printer.',
