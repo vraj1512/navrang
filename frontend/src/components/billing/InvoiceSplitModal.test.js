@@ -65,17 +65,20 @@ describe('InvoiceSplitModal', () => {
       await Promise.resolve();
     });
 
-    const itemCheckboxes = container.querySelectorAll('input[type="checkbox"]');
+    // Modal renders through a portal into document.body, so the split sheet
+    // is a sibling of `container`, not a child.
+    const dialog = document.querySelector('[role="dialog"]');
+    const itemCheckboxes = dialog.querySelectorAll('input[type="checkbox"]');
     await act(async () => {
       itemCheckboxes[1].click();
       await Promise.resolve();
     });
 
-    const moneyInputs = container.querySelectorAll('input[type="number"]');
+    const moneyInputs = dialog.querySelectorAll('input[type="number"]');
     expect(moneyInputs[2].value).toBe('100.00');
-    expect(container.textContent).not.toContain('Overpaid');
+    expect(dialog.textContent).not.toContain('Overpaid');
 
-    const submit = Array.from(container.querySelectorAll('button'))
+    const submit = Array.from(dialog.querySelectorAll('button'))
       .find(button => button.textContent.includes('Create split invoice'));
     await act(async () => {
       submit.click();
