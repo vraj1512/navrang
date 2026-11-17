@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronUp, ImagePlus, Pencil } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil } from 'lucide-react';
 import { convertToApiUrl } from '../../utils/imageUtils';
 import { formatDate, formatRail, parseLedgerDate } from './format';
 
@@ -11,7 +11,7 @@ import { formatDate, formatRail, parseLedgerDate } from './format';
 
 const MAX_THUMBS = 3;
 
-export const VoucherStrip = ({ vouchers = [], photos = [], onOpen, onAttach, attachDisabled }) => {
+export const VoucherStrip = ({ vouchers = [], photos = [], onOpen }) => {
   const all = [
     ...vouchers.map((src, index) => ({ src, kind: 'voucher', index })),
     ...photos.map((src, index) => ({ src, kind: 'photo', index })),
@@ -49,19 +49,6 @@ export const VoucherStrip = ({ vouchers = [], photos = [], onOpen, onAttach, att
           }}
         >
           +{hidden}
-        </button>
-      )}
-      {all.length === 0 && !attachDisabled && (
-        <button
-          type="button"
-          className="led-addthumb"
-          aria-label="Attach voucher"
-          onClick={(event) => {
-            event.stopPropagation();
-            onAttach?.();
-          }}
-        >
-          <ImagePlus className="led-ic" />
         </button>
       )}
     </div>

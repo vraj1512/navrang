@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Info, Plus, Search } from 'lucide-react';
+import { ChevronDown, Info, Plus, Search, X } from 'lucide-react';
 import { grams, rupees } from './format';
 
 const SORT_LABEL = {
@@ -65,60 +65,66 @@ const LedgerColumn = ({
     <section className={`led-col${active ? ' active' : ''}`} aria-labelledby={`led-h-${id}`}>
       <div className="led-colhead">
         <div className="led-colhead-top">
-          <div>
+          <div className="led-colhead-main">
             <h3 id={`led-h-${id}`}>{title}</h3>
             <div className="led-colsub">{subtitle}</div>
+            <div className="led-colmeta">
+              <span>{count} {count === 1 ? 'row' : 'rows'}</span>
+              <span className="sep" />
+              <span className="mono">{grams(fineTotal)} g</span>
+              <span className="sep" />
+              <span className="mono">₹{rupees(cashTotal)}</span>
+            </div>
           </div>
 
-          {menuItems?.length ? (
-            <div className="led-dd" ref={menuRef}>
+          <div className="led-colaction">
+            {menuItems?.length ? (
+              <div className="led-dd" ref={menuRef}>
+                <button
+                  type="button"
+                  className="led-addbtn"
+                  aria-label={addLabel}
+                  title={addLabel}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                >
+                  <Plus className="led-ic" />
+                  Record
+                  <ChevronDown className="led-ic led-ic-sm" />
+                </button>
+                {menuOpen && (
+                  <div className="led-dd-menu" role="menu">
+                    {menuItems.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="led-dd-item"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          item.onClick();
+                        }}
+                      >
+                        {item.icon}
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : onAdd ? (
               <button
                 type="button"
-                className="led-hdr-add"
+                className="led-addbtn"
                 aria-label={addLabel}
                 title={addLabel}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((prev) => !prev)}
+                onClick={onAdd}
               >
                 <Plus className="led-ic" />
+                Add entry
               </button>
-              {menuOpen && (
-                <div className="led-dd-menu" role="menu">
-                  {menuItems.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className="led-dd-item"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        item.onClick();
-                      }}
-                    >
-                      {item.icon}
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : onAdd ? (
-            <button
-              type="button"
-              className="led-hdr-add"
-              aria-label={addLabel}
-              title={addLabel}
-              onClick={onAdd}
-            >
-              <Plus className="led-ic" />
-            </button>
-          ) : null}
-
-          <div className="led-coltot">
-            {count} {count === 1 ? 'row' : 'rows'}
-            <br />
-            <b>{grams(fineTotal)} g</b> · <b>₹{rupees(cashTotal)}</b>
+            ) : null}
           </div>
         </div>
 
@@ -132,19 +138,17 @@ const LedgerColumn = ({
               aria-label={searchPlaceholder}
               onChange={(event) => onSearchChange(event.target.value)}
             />
+            {searchValue && (
+              <button
+                type="button"
+                className="led-searchclear"
+                aria-label="Clear search"
+                onClick={() => onSearchChange('')}
+              >
+                <X className="led-ic" />
+              </button>
+            )}
           </div>
-
-          {chips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              className={`led-chip${activeChip === chip.id ? ' on' : ''}`}
-              onClick={() => onChipChange(chip.id)}
-            >
-              {chip.label}
-              {chip.count !== undefined && <span className="n">{chip.count}</span>}
-            </button>
-          ))}
 
           <div className="led-sortctl led-dd" ref={sortRef}>
             <button
@@ -178,6 +182,23 @@ const LedgerColumn = ({
             )}
           </div>
         </div>
+
+        {chips.length > 0 && (
+          <div className="led-chiprow" role="group" aria-label={`${title} type filter`}>
+            {chips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                className={`led-chip${activeChip === chip.id ? ' on' : ''}`}
+                aria-pressed={activeChip === chip.id}
+                onClick={() => onChipChange(chip.id)}
+              >
+                {chip.label}
+                {chip.count !== undefined && <span className="n">{chip.count}</span>}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className={`led-manualbar${sortMode === 'manual' ? ' on' : ''}`}>
           <Info className="led-ic" style={{ width: 12, height: 12 }} />

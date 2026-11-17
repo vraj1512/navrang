@@ -230,6 +230,17 @@ export const EntryEditDialog = ({ open, entry, entryId, supplierId, supplierName
                       value={item.fine_payable ?? ''}
                     />
                   </Field>
+                  <Field label="Extra charges (₹)" hint="Cash owed on this item.">
+                    <input
+                      type="number"
+                      step="0.01"
+                      style={inputStyle}
+                      value={item.extra_charges ?? ''}
+                      onChange={(event) =>
+                        patchItem(index, 'extra_charges', parseFloat(event.target.value) || 0)
+                      }
+                    />
+                  </Field>
                 </div>
               </div>
             ))}

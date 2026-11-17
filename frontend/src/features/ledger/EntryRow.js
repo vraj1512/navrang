@@ -77,7 +77,7 @@ const EntryRow = ({
           <div className="led-rowid">
             <span className="led-idtag">{row.shortId}</span>
             <FirmBadge firmId={row.firmId} />
-            <span className="led-tag">
+            <span className="led-tag count">
               {row.items.length} {row.items.length === 1 ? 'item' : 'items'}
             </span>
             <span className={`led-tag ${isPending ? 'pend' : 'ok'}`}>
@@ -116,9 +116,49 @@ const EntryRow = ({
           vouchers={row.vouchers}
           photos={row.photos}
           onOpen={onOpenVoucher}
-          onAttach={onAttach}
-          attachDisabled={actionDisabled}
         />
+        <div className="led-hoveract">
+          <button
+            type="button"
+            className="led-hbtn gold"
+            onClick={onSettle}
+            disabled={actionDisabled}
+            title="Record settlement"
+          >
+            <IndianRupee className="led-ic" />
+            Settle
+          </button>
+          <button
+            type="button"
+            className="led-hbtn"
+            onClick={onAttach}
+            disabled={actionDisabled}
+            aria-label="Attach voucher"
+            title="Attach voucher"
+          >
+            <ImagePlus className="led-ic" />
+          </button>
+          <button
+            type="button"
+            className="led-hbtn"
+            onClick={onEdit}
+            disabled={isPending || locked}
+            aria-label="Edit entry"
+            title={locked ? LOCKED_HINT : 'Edit entry'}
+          >
+            <Pencil className="led-ic" />
+          </button>
+          <button
+            type="button"
+            className="led-hbtn danger"
+            onClick={onDelete}
+            disabled={isPending || locked}
+            aria-label="Delete entry"
+            title={locked ? LOCKED_HINT : 'Delete entry'}
+          >
+            <Trash2 className="led-ic" />
+          </button>
+        </div>
       </div>
 
       <div className="led-expander">

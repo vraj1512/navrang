@@ -162,9 +162,41 @@ const SettlementRow = ({
           vouchers={row.vouchers}
           photos={row.photos}
           onOpen={onOpenVoucher}
-          onAttach={onAttach}
-          attachDisabled={actionDisabled}
         />
+        <div className="led-hoveract">
+          <button
+            type="button"
+            className="led-hbtn"
+            onClick={onAttach}
+            disabled={actionDisabled}
+            aria-label="Attach voucher"
+            title="Attach voucher"
+          >
+            <ImagePlus className="led-ic" />
+          </button>
+          {!isReturn && (
+            <button
+              type="button"
+              className="led-hbtn"
+              onClick={onEdit}
+              disabled={locked}
+              aria-label="Edit settlement"
+              title={locked ? LOCKED_HINT : 'Edit settlement'}
+            >
+              <Pencil className="led-ic" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="led-hbtn danger"
+            onClick={onDelete}
+            disabled={locked}
+            aria-label="Delete row"
+            title={locked ? LOCKED_HINT : 'Delete row'}
+          >
+            <Trash2 className="led-ic" />
+          </button>
+        </div>
         {isReturn && onJumpToEntry && row.entryShortId ? (
           <button
             type="button"
