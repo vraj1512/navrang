@@ -18,17 +18,27 @@ const TYPE = {
   settlement: ['Settlement', 'bg-[#F1ECE3] text-[#5C4A3F] border-border dark:bg-muted dark:text-[#A08D7B] dark:border-border'],
   supplier_return: ['Return', 'bg-[#F1ECE3] text-[#5C4A3F] border-border dark:bg-muted dark:text-[#A08D7B] dark:border-border'],
   ie1_huid_sale: ['HUID sale', 'bg-[#E9D9B4]/40 text-[#7A591D] border-[#D9C9A8] dark:bg-[#B58A3A]/15 dark:text-[#C89B4B] dark:border-[#B58A3A]/30'],
+  stock_weight_change: ['Weight', 'bg-[#E9D9B4]/40 text-[#7A591D] border-[#D9C9A8] dark:bg-[#B58A3A]/15 dark:text-[#C89B4B] dark:border-[#B58A3A]/30'],
 };
 
 const typeInfo = (approval) => TYPE[approval.type] || ['Approval', 'bg-stone-50 text-stone-700 dark:text-stone-300 border-stone-200'];
 const nameFor = (approval) => {
   if (approval.type === 'jewellery_entry') return approval.data.items?.[0]?.supplier_name || 'Supplier not provided';
-  return approval.type === 'ie1_huid_sale' ? approval.data.customer_name || 'Walk-in customer' : approval.data.supplier_name || 'Supplier not provided';
+  if (approval.type === 'ie1_huid_sale') return approval.data.customer_name || 'Walk-in customer';
+  if (approval.type === 'stock_weight_change') {
+    const tags = (approval.data?.weight_changes || []).map((change) => `#${change.tag_number}`);
+    return tags.length ? `${approval.data?.customer_name || 'Walk-in customer'} · ${tags.join(', ')}` : approval.data?.customer_name || 'Weight change';
+  }
+  return approval.data.supplier_name || 'Supplier not provided';
 };
 const amountFor = (approval) => {
   if (approval.type === 'jewellery_entry') return grams((approval.data.items || []).reduce((total, item) => total + n(item.fine_payable), 0));
   if (approval.type === 'supplier_return') return grams(approval.data.fine_metal_returned);
   if (approval.type === 'ie1_huid_sale') return money(approval.data.grand_total);
+  if (approval.type === 'stock_weight_change') {
+    const changedGrams = (approval.data?.weight_changes || []).reduce((total, change) => total + Math.abs(n(change.difference_grams)), 0);
+    return `${money(approval.data.grand_total)} · ${changedGrams.toFixed(3)} g`;
+  }
   return approval.data.settlement_type === 'money' ? money(approval.data.amount) : grams(approval.data.amount);
 };
 const mediaFor = (approval) => {

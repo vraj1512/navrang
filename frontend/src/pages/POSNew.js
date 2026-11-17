@@ -19,6 +19,7 @@ import { useSecondFirm } from '../contexts/SecondFirmContext';
 import ImagePickerModal from '../components/billing/ImagePickerModal';
 import ImageModal from '../components/ImageModal';
 import CashfreeCollectionSheet from '../components/billing/CashfreeCollectionSheet';
+import WeightChangeApprovalSheet from '../components/billing/WeightChangeApprovalSheet';
 import { convertToApiUrl } from '../utils/imageUtils';
 import { appendPosItemImage, normalizePosItemImages, removePosItemImage, stockToPosFields } from '../utils/stockToPosItem';
 import { clampAdvanceAmount, findTrackedStockIssue, getTrackedStockIssue } from '../utils/posSafety';
@@ -625,6 +626,7 @@ export default function POSNew() {
   const [reviewBusy, setReviewBusy] = useState('');
   const [showCashfree, setShowCashfree] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [weightChangePrompt, setWeightChangePrompt] = useState(null);
   const [connectQ, setConnectQ] = useState('');
   const [connectResults, setConnectResults] = useState([]);
   const [connectedBills, setConnectedBills] = useState([]);
@@ -1484,6 +1486,15 @@ export default function POSNew() {
         }
         return;
       }
+      // A tagged piece altered after weighing (hook removed, length changed,
+      // pech removed) can never match the stock weight. The bill is already
+      // saved, so staff can raise the reason-coded request from right here.
+      if (invoiceId && /net weight does not match inventory/i.test(String(detail))) {
+        draftKeyRef.current = null;
+        finalizeKeyRef.current = null;
+        setWeightChangePrompt({ invoiceId, detail: String(detail) });
+        return;
+      }
       toast.error(detail || 'Failed to create invoice');
     }
     finally { setSubmitting(false); }
@@ -2132,6 +2143,12 @@ export default function POSNew() {
                   <div className="field"><label>Less wt (g)</label><input className="mono" type="number" step="0.001" value={editing.less_weight} onChange={e => setEditing(p => ({ ...p, less_weight: e.target.value }))} placeholder="0.000" /></div>
                 </div>
                 <div className={`field netfield mb0${itemErrors.net_weight ? ' err' : ''}`}><label>Net wt (g){editing.quote_clone_source_barcode ? ' · editable quotation option' : ' · auto'}</label><input className="mono" type={editing.quote_clone_source_barcode ? 'number' : undefined} step={editing.quote_clone_source_barcode ? '0.001' : undefined} value={editing.net_weight} readOnly={!editing.quote_clone_source_barcode} onChange={editing.quote_clone_source_barcode ? e => changeCloneNetWeight(e.target.value) : undefined} />{itemErrors.net_weight && <div className="ferr"><AlertTriangle />{itemErrors.net_weight}</div>}</div>
+                {!editing.is_unstock && !editing.quote_clone_source_barcode && (
+                  <div style={{ marginTop: 8, fontSize: 11, lineHeight: 1.5, color: 'var(--ink-mute)' }}>
+                    Piece altered after weighing? Enter the real gross weight. The bill will ask your admin to approve
+                    the change (hook removed / length altered / pech removed) before it can be finalized.
+                  </div>
+                )}
                 <div style={{ marginTop: 12 }}><SplitRateEditor item={editing} setItem={setEditing} formatMoney={fmtINR} /></div>
 
                 <div className="sec-h" style={{ marginTop: 14 }}>
@@ -2419,6 +2436,21 @@ export default function POSNew() {
         />
       )}
       {previewImage && <ImageModal imageUrl={previewImage} onClose={() => setPreviewImage(null)} title="Item photo" />}
+      {weightChangePrompt && (
+        <WeightChangeApprovalSheet
+          invoiceId={weightChangePrompt.invoiceId}
+          detail={weightChangePrompt.detail}
+          onRequested={setWeightChangePrompt}
+          onClose={() => {
+            const wasRequested = Boolean(weightChangePrompt?.weight_changes || weightChangePrompt?.approval_id);
+            setWeightChangePrompt(null);
+            if (wasRequested) {
+              toast.message('Bill saved. It is finalized automatically when an admin approves the weight.');
+              navigate('/invoices');
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

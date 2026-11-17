@@ -96,6 +96,10 @@ const NotificationCenter = () => {
     const approval = typeof approvalOrId === 'object' ? approvalOrId : null;
     const approvalId = approval?.id || approvalOrId;
     if (approval?.type === 'ie1_huid_sale' && !window.confirm('You verified every tag number, HUID code, and issue date. Approve this restricted sale?')) return;
+    if (approval?.type === 'stock_weight_change') {
+      const tags = (approval.data?.weight_changes || []).map((change) => `#${change.tag_number} ${Number(change.stock_net_weight || 0).toFixed(3)}g → ${Number(change.billed_net_weight || 0).toFixed(3)}g`).join('\n');
+      if (!window.confirm(`Approve this weight change and finalize the bill?\n\n${tags}\n\nReason: ${approval.data?.reason_label || 'Weight change'}`)) return;
+    }
     try {
       await post(`/approvals/${approvalId}/approve`, {});
       toast.success('Entry approved successfully!');

@@ -48,6 +48,7 @@ const factsOf = (approval) => {
   const data = approval.data || {};
   const skip = new Set([
     'items', 'voucher_image', 'voucher_images', 'return_images', 'supplier_name', 'supplier_id', 'notes',
+    'weight_changes', 'reason_label', 'reason',
   ]);
   return Object.entries(data)
     .filter(([key, value]) => !skip.has(key) && (typeof value === 'string' || typeof value === 'number'))
@@ -63,6 +64,9 @@ const ApprovalsPage = () => {
   const [selectedId, setSelectedId] = useState(null);
   const [reason, setReason] = useState('');
   const [image, setImage] = useState(null);
+  // Below 1024px the two ledger columns collapse to one; without these tabs the
+  // whole queue was display:none on a phone, leaving the page blank.
+  const [mobileColumn, setMobileColumn] = useState('queue');
 
   const selected = useMemo(
     () => items.find((item) => item.id === selectedId) || items[0] || null,
@@ -139,7 +143,27 @@ const ApprovalsPage = () => {
         {error && <div className="led-errbar">{error}</div>}
 
         <div className="led-columns" style={{ marginTop: 18 }}>
-          <section className="led-col" aria-labelledby="approvals-queue">
+          <div className="led-mobtabs" role="tablist" aria-label="Approvals column">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileColumn === 'queue'}
+              className={mobileColumn === 'queue' ? 'on' : ''}
+              onClick={() => setMobileColumn('queue')}
+            >
+              Queue <span className="cnt">{items.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileColumn === 'review'}
+              className={mobileColumn === 'review' ? 'on' : ''}
+              onClick={() => setMobileColumn('review')}
+            >
+              Review
+            </button>
+          </div>
+          <section className={`led-col${mobileColumn === 'queue' ? ' active' : ''}`} aria-labelledby="approvals-queue">
             <div className="led-colhead">
               <div className="led-colhead-top">
                 <div>
@@ -171,7 +195,7 @@ const ApprovalsPage = () => {
                   key={approval.id}
                   type="button"
                   className={`led-row led-approvalcard${selected?.id === approval.id ? ' open' : ''}`}
-                  onClick={() => setSelectedId(approval.id)}
+                  onClick={() => { setSelectedId(approval.id); setMobileColumn('review'); }}
                   style={{ display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer', border: 0 }}
                 >
                   <div className="led-approvalrow">
@@ -190,7 +214,7 @@ const ApprovalsPage = () => {
             </div>
           </section>
 
-          <section className="led-col" aria-labelledby="approvals-review">
+          <section className={`led-col${mobileColumn === 'review' ? ' active' : ''}`} aria-labelledby="approvals-review">
             <div className="led-colhead">
               <div className="led-colhead-top">
                 <div>
@@ -249,6 +273,47 @@ const ApprovalsPage = () => {
                             ))}
                           </tbody>
                         </table>
+                      </div>
+                    )}
+
+                    {selected.type === 'stock_weight_change' && (selected.data?.weight_changes || []).length > 0 && (
+                      <div style={{ marginTop: 16 }}>
+                        <div className="led-colsub" style={{ marginBottom: 8 }}>
+                          {selected.data?.reason_label || 'Weight change'}
+                          {selected.data?.note ? ` · ${selected.data.note}` : ''}
+                        </div>
+                        <div className="led-tablewrap">
+                          <table className="led-items">
+                            <thead>
+                              <tr>
+                                <th>Tag</th>
+                                <th className="hidden sm:table-cell">Item</th>
+                                <th>Stock net</th>
+                                <th>Bill net</th>
+                                <th>Change</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(selected.data.weight_changes || []).map((change) => {
+                                const delta = Number(change.difference_grams) || 0;
+                                return (
+                                  <tr key={change.barcode}>
+                                    <td className="nm">#{change.tag_number}</td>
+                                    <td className="hidden sm:table-cell">{change.description}</td>
+                                    <td className="led-mono">{Number(change.stock_net_weight || 0).toFixed(3)} g</td>
+                                    <td className="led-mono">{Number(change.billed_net_weight || 0).toFixed(3)} g</td>
+                                    <td className="fine" style={{ color: delta < 0 ? 'var(--led-red, #8F3A2B)' : undefined }}>
+                                      {delta > 0 ? '+' : ''}{delta.toFixed(3)} g
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div className="led-colsub" style={{ marginTop: 8 }}>
+                          Approving sets the tag to the bill weight, keeps the original weight beside it, and finalizes this bill.
+                        </div>
                       </div>
                     )}
 
