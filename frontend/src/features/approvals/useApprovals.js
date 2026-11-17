@@ -55,6 +55,12 @@ const TYPE_LABEL = {
 export const approvalTypeLabel = (approval) => TYPE_LABEL[approval.type] || 'Approval';
 
 const errorText = (error, fallback) => {
+  // Axios reports a failed request as "Network Error". On this stack that is
+  // usually a 500 whose response the browser could not read (no CORS headers),
+  // not a dead connection, so never show the bare axios wording.
+  if (error && !error.response) {
+    return `${fallback}. The server did not answer properly — try again, and if it repeats tell an admin to check the server logs.`;
+  }
   const detail = error?.response?.data?.detail || error?.message;
   return detail ? (typeof detail === 'object' ? JSON.stringify(detail) : String(detail)) : fallback;
 };

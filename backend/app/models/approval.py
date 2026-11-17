@@ -49,7 +49,7 @@ class PendingApproval(BaseModel):
     """Pending approval model"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     firm_id: Optional[str] = None
-    type: str  # "jewellery_entry", "settlement", "supplier_return", or "ie1_huid_sale"
+    type: str  # see validate_type for the allowed set
     data: dict  # The actual entry data
     submitted_by: str  # Username
     submitted_by_name: str  # Full name
@@ -73,7 +73,17 @@ class PendingApproval(BaseModel):
     @classmethod
     def validate_type(cls, v: str) -> str:
         """Only allow known approval types"""
-        allowed_types = ['jewellery_entry', 'settlement', 'supplier_return', 'ie1_huid_sale']
+        # Every type the system can create must be listed here: the approvals
+        # list serializes stored rows through this model, so one unlisted type
+        # turns the whole queue into a 500 ("Network Error" in the browser).
+        allowed_types = [
+            'jewellery_entry',
+            'settlement',
+            'supplier_return',
+            'ie1_huid_sale',
+            'stock_weight_change',
+            'payment_deletion',
+        ]
         if v not in allowed_types:
             raise ValueError(f"Invalid approval type. Must be one of: {allowed_types}")
         return v
