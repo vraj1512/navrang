@@ -49,9 +49,16 @@ const factsOf = (approval) => {
   const skip = new Set([
     'items', 'voucher_image', 'voucher_images', 'return_images', 'supplier_name', 'supplier_id', 'notes',
     'weight_changes', 'reason_label', 'reason',
+    // Internal plumbing, never useful to the reviewer: the fingerprint is a
+    // hash and the totals already appear above as the amount.
+    'invoice_fingerprint', 'invoice_id', 'grand_total',
   ]);
   return Object.entries(data)
-    .filter(([key, value]) => !skip.has(key) && (typeof value === 'string' || typeof value === 'number'))
+    .filter(([key, value]) => (
+      !skip.has(key)
+      && (typeof value === 'string' || typeof value === 'number')
+      && String(value).trim() !== ''
+    ))
     .slice(0, 8);
 };
 
